@@ -189,7 +189,7 @@ func TestListMyProjects_PlatformAdmin(t *testing.T) {
 	}
 	listsEveryProject := func(t *testing.T, projects *servicemocks.MockProjectService, every bool) {
 		t.Helper()
-		page := &service.ListProjectsResponse{Projects: []*domain.Project{{ID: "proj_a"}}}
+		page := &service.ListMyProjectsResponse{Projects: []*domain.ProjectRegistryEntry{{ProjectID: "proj_a"}}}
 		if every {
 			projects.EXPECT().ListEveryProject(gomock.Any(), gomock.Any()).Return(page, nil)
 			return
@@ -250,9 +250,9 @@ func TestListMyProjects_PlatformAdmin(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			h, projects := operatorHandler(t, new(tc.operator))
-			searched := func(_ context.Context, req service.ListAuthorizedProjectsRequest) (*service.ListProjectsResponse, error) {
+			searched := func(_ context.Context, req service.ListAuthorizedProjectsRequest) (*service.ListMyProjectsResponse, error) {
 				assert.Equal(t, "acme", req.NameContains)
-				return &service.ListProjectsResponse{}, nil
+				return &service.ListMyProjectsResponse{}, nil
 			}
 			if tc.operator {
 				projects.EXPECT().ListEveryProject(gomock.Any(), gomock.Any()).DoAndReturn(searched)

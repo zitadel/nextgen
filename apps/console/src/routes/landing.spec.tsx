@@ -38,7 +38,7 @@ function overviewReads(projectReads: string[]) {
     http.get("http://localhost/api/v1/projects/:projectId", ({ params }) => {
       const id = String(params.projectId);
       projectReads.push(id);
-      return HttpResponse.json({ ...project(id, "Acme"), origins: [], owning_team_id: null });
+      return HttpResponse.json({ ...project(id, "Acme"), origins: [] });
     }),
     http.get("http://localhost/api/v1/projects/:projectId/deployments", () =>
       HttpResponse.json({ deployments: [] }),

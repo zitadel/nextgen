@@ -169,7 +169,10 @@ func TestProjectService_Create(t *testing.T) {
 				statements.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any())
 				statements.EXPECT().PutProjectRegistryEntry(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, e *domain.ProjectRegistryEntry) error {
-						assert.Equal(t, []string{"https://*-acme.vercel.app", "https://*--acme.netlify.app"}, e.Origins)
+						assert.Equal(t, []domain.Origin{
+							{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview},
+							{Pattern: "https://*--acme.netlify.app", Kind: domain.OriginKindPreview},
+						}, e.Origins)
 						return nil
 					},
 				)
@@ -321,7 +324,7 @@ func TestProjectService_Update(t *testing.T) {
 				// The update reads the whole project back, owning team included.
 				s.EXPECT().UpdateProject(gomock.Any(), gomock.Any()).Return(nil)
 				s.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_aaa", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-				s.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{OwningTeam: true}).
+				s.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{}).
 					Return(&domain.Project{
 						ID:           "proj_aaa",
 						Name:         "updated project name",
@@ -353,7 +356,7 @@ func TestProjectService_Update(t *testing.T) {
 				// The update reads the whole project back, owning team included.
 				s.EXPECT().UpdateProject(gomock.Any(), gomock.Any()).Return(nil)
 				s.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_aaa", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-				s.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{OwningTeam: true}).
+				s.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{}).
 					Return(&domain.Project{ID: "proj_aaa", Name: "updated project name"}, nil)
 			},
 			check: func(t *testing.T, got *domain.Project) {
@@ -443,7 +446,7 @@ func TestProjectService_UpdatePasswordHashPolicy(t *testing.T) {
 		// No UpdateProject: the caller named no name, so nothing renames. The
 		// row is read instead, so the answer carries the project as it stands.
 		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_aaa", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-		statements.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{OwningTeam: true}).
+		statements.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{}).
 			Return(&domain.Project{ID: "proj_aaa", Name: "kept", PasswordHashPolicy: want}, nil)
 
 		got, err := svc.Update(t.Context(), service.UpdateProjectRequest{
@@ -463,7 +466,7 @@ func TestProjectService_UpdatePasswordHashPolicy(t *testing.T) {
 
 		statements.EXPECT().SetProjectPasswordHashPolicy(gomock.Any(), "proj_aaa", nil).Return(nil)
 		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_aaa", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-		statements.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{OwningTeam: true}).
+		statements.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{}).
 			Return(&domain.Project{ID: "proj_aaa", Name: "kept"}, nil)
 
 		got, err := svc.Update(t.Context(), service.UpdateProjectRequest{
@@ -485,7 +488,7 @@ func TestProjectService_UpdatePasswordHashPolicy(t *testing.T) {
 			// The rename runs second; the read back is how the policy just
 			// written reaches the response.
 			statements.EXPECT().UpdateProject(gomock.Any(), gomock.Any()).Return(nil),
-			statements.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{OwningTeam: true}).
+			statements.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{}).
 				Return(&domain.Project{ID: "proj_aaa", Name: "renamed", PasswordHashPolicy: want}, nil),
 			statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_aaa", "renamed", gomock.Any(), gomock.Any()).Return(nil),
 		)
@@ -507,7 +510,7 @@ func TestProjectService_UpdatePasswordHashPolicy(t *testing.T) {
 		// No SetProjectPasswordHashPolicy: a rename must not clear a policy.
 		statements.EXPECT().UpdateProject(gomock.Any(), gomock.Any()).Return(nil)
 		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_aaa", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-		statements.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{OwningTeam: true}).
+		statements.EXPECT().GetProject(gomock.Any(), "proj_aaa", service.ProjectQueryOptions{}).
 			Return(&domain.Project{ID: "proj_aaa", Name: "renamed"}, nil)
 
 		_, err := svc.Update(t.Context(), service.UpdateProjectRequest{
@@ -1069,18 +1072,18 @@ func TestProjectService_ListAuthorized(t *testing.T) {
 	tests := []struct {
 		name         string
 		req          service.ListAuthorizedProjectsRequest
-		result       *database.ListResult[*domain.Project]
+		result       *database.ListResult[*domain.ProjectRegistryEntry]
 		statementErr error
 		wantErr      error
 		noCall       bool
 		checkCall    func(t *testing.T, home, user string, opts *database.ListOptions[domain.ProjectField])
-		checkResp    func(t *testing.T, resp *service.ListProjectsResponse)
+		checkResp    func(t *testing.T, resp *service.ListMyProjectsResponse)
 	}{
 		{
 			name: "defaults order by id ascending",
 			req:  service.ListAuthorizedProjectsRequest{HomeProjectID: "proj_platform", UserID: "user_a"},
-			result: &database.ListResult[*domain.Project]{
-				Items:      []*domain.Project{{ID: "proj_a"}, {ID: "proj_b"}},
+			result: &database.ListResult[*domain.ProjectRegistryEntry]{
+				Items:      []*domain.ProjectRegistryEntry{{ProjectID: "proj_a"}, {ProjectID: "proj_b"}},
 				NextCursor: []byte("next"),
 			},
 			checkCall: func(t *testing.T, home, user string, opts *database.ListOptions[domain.ProjectField]) {
@@ -1094,7 +1097,7 @@ func TestProjectService_ListAuthorized(t *testing.T) {
 					database.Col(domain.ProjectFieldID),
 				}, opts.Pagination.OrderBy.Columns)
 			},
-			checkResp: func(t *testing.T, resp *service.ListProjectsResponse) {
+			checkResp: func(t *testing.T, resp *service.ListMyProjectsResponse) {
 				assert.Len(t, resp.Projects, 2)
 				assert.Equal(t, "next", resp.NextPageToken)
 			},
@@ -1102,7 +1105,7 @@ func TestProjectService_ListAuthorized(t *testing.T) {
 		{
 			name:   "limit clamped to max",
 			req:    service.ListAuthorizedProjectsRequest{HomeProjectID: "proj_platform", UserID: "user_a", Limit: 500},
-			result: &database.ListResult[*domain.Project]{},
+			result: &database.ListResult[*domain.ProjectRegistryEntry]{},
 			checkCall: func(t *testing.T, _, _ string, opts *database.ListOptions[domain.ProjectField]) {
 				assert.Equal(t, uint32(100), opts.Pagination.Limit)
 			},
@@ -1110,7 +1113,7 @@ func TestProjectService_ListAuthorized(t *testing.T) {
 		{
 			name:   "page token is passed through as the cursor",
 			req:    service.ListAuthorizedProjectsRequest{HomeProjectID: "proj_platform", UserID: "user_a", PageToken: "tok"},
-			result: &database.ListResult[*domain.Project]{},
+			result: &database.ListResult[*domain.ProjectRegistryEntry]{},
 			checkCall: func(t *testing.T, _, _ string, opts *database.ListOptions[domain.ProjectField]) {
 				assert.Equal(t, []byte("tok"), opts.Pagination.Cursor)
 			},
@@ -1120,7 +1123,7 @@ func TestProjectService_ListAuthorized(t *testing.T) {
 			// together with the grants rather than to a page of them.
 			name:   "name search narrows the grant query",
 			req:    service.ListAuthorizedProjectsRequest{HomeProjectID: "proj_platform", UserID: "user_a", NameContains: "Acme", PageToken: "tok"},
-			result: &database.ListResult[*domain.Project]{},
+			result: &database.ListResult[*domain.ProjectRegistryEntry]{},
 			checkCall: func(t *testing.T, _, _ string, opts *database.ListOptions[domain.ProjectField]) {
 				assert.Equal(t, database.StringContainsFold(database.Col(domain.ProjectFieldName), "Acme"), opts.Filter)
 				assert.Equal(t, []byte("tok"), opts.Pagination.Cursor)
@@ -1131,7 +1134,7 @@ func TestProjectService_ListAuthorized(t *testing.T) {
 			// first sorts on created_at, with id only to break ties.
 			name:   "order desc sorts by creation time, newest first",
 			req:    service.ListAuthorizedProjectsRequest{HomeProjectID: "proj_platform", UserID: "user_a", Order: "desc", PageToken: "tok"},
-			result: &database.ListResult[*domain.Project]{},
+			result: &database.ListResult[*domain.ProjectRegistryEntry]{},
 			checkCall: func(t *testing.T, _, _ string, opts *database.ListOptions[domain.ProjectField]) {
 				assert.Equal(t, database.OrderDesc, opts.Pagination.OrderBy.Direction)
 				assert.Equal(t, []database.Column[domain.ProjectField]{
@@ -1144,7 +1147,7 @@ func TestProjectService_ListAuthorized(t *testing.T) {
 		{
 			name:   "order asc sorts by creation time, oldest first",
 			req:    service.ListAuthorizedProjectsRequest{HomeProjectID: "proj_platform", UserID: "user_a", Order: "asc"},
-			result: &database.ListResult[*domain.Project]{},
+			result: &database.ListResult[*domain.ProjectRegistryEntry]{},
 			checkCall: func(t *testing.T, _, _ string, opts *database.ListOptions[domain.ProjectField]) {
 				assert.Equal(t, database.OrderAsc, opts.Pagination.OrderBy.Direction)
 				assert.Equal(t, []database.Column[domain.ProjectField]{
@@ -1194,8 +1197,8 @@ func TestProjectService_ListAuthorized(t *testing.T) {
 			if tc.noCall {
 				times = 0
 			}
-			statements.EXPECT().ListAuthorizedProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
-				func(_ context.Context, home, user string, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error) {
+			statements.EXPECT().ListMyProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+				func(_ context.Context, home, user string, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
 					gotHome, gotUser, gotOpts = home, user, opts
 					return tc.result, tc.statementErr
 				}).Times(times)
@@ -1224,9 +1227,9 @@ func TestProjectService_ListEveryProject(t *testing.T) {
 
 	svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
 	expectActiveSessionUser(statements)
-	statements.EXPECT().ListAuthorizedProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
-	statements.EXPECT().ListProjects(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error) {
+	statements.EXPECT().ListMyProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+	statements.EXPECT().ListProjectRegistry(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
 			assert.Nil(t, opts.Filter, "every project: no filter")
 			assert.Equal(t, []byte("tok"), opts.Pagination.Cursor)
 			assert.Equal(t, uint32(20), opts.Pagination.Limit)
@@ -1234,8 +1237,8 @@ func TestProjectService_ListEveryProject(t *testing.T) {
 			assert.Equal(t, []database.Column[domain.ProjectField]{
 				database.Col(domain.ProjectFieldID),
 			}, opts.Pagination.OrderBy.Columns)
-			return &database.ListResult[*domain.Project]{
-				Items:      []*domain.Project{{ID: "proj_a"}, {ID: "proj_b"}},
+			return &database.ListResult[*domain.ProjectRegistryEntry]{
+				Items:      []*domain.ProjectRegistryEntry{{ProjectID: "proj_a"}, {ProjectID: "proj_b"}},
 				NextCursor: []byte("next"),
 			}, nil
 		})
@@ -1257,15 +1260,15 @@ func TestProjectService_ListEveryProjectNewestFirst(t *testing.T) {
 
 	svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
 	expectActiveSessionUser(statements)
-	statements.EXPECT().ListAuthorizedProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
-	statements.EXPECT().ListProjects(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error) {
+	statements.EXPECT().ListMyProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+	statements.EXPECT().ListProjectRegistry(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
 			assert.Equal(t, database.OrderDesc, opts.Pagination.OrderBy.Direction)
 			assert.Equal(t, []database.Column[domain.ProjectField]{
 				database.Col(domain.ProjectFieldCreatedAt),
 				database.Col(domain.ProjectFieldID),
 			}, opts.Pagination.OrderBy.Columns)
-			return &database.ListResult[*domain.Project]{Items: []*domain.Project{{ID: "proj_a"}}}, nil
+			return &database.ListResult[*domain.ProjectRegistryEntry]{Items: []*domain.ProjectRegistryEntry{{ProjectID: "proj_a"}}}, nil
 		})
 
 	resp, err := svc.ListEveryProject(context.Background(), service.ListAuthorizedProjectsRequest{
@@ -1284,14 +1287,14 @@ func TestProjectService_ListEveryProjectByName(t *testing.T) {
 
 	svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
 	expectActiveSessionUser(statements)
-	statements.EXPECT().ListAuthorizedProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
-	statements.EXPECT().ListProjects(gomock.Any(), gomock.Any()).DoAndReturn(
-		func(_ context.Context, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error) {
+	statements.EXPECT().ListMyProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+	statements.EXPECT().ListProjectRegistry(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
 			assert.Equal(t, database.StringContainsFold(database.Col(domain.ProjectFieldName), "acme"), opts.Filter)
 			assert.Equal(t, []database.Column[domain.ProjectField]{
 				database.Col(domain.ProjectFieldID),
 			}, opts.Pagination.OrderBy.Columns)
-			return &database.ListResult[*domain.Project]{Items: []*domain.Project{{ID: "proj_a"}}}, nil
+			return &database.ListResult[*domain.ProjectRegistryEntry]{Items: []*domain.ProjectRegistryEntry{{ProjectID: "proj_a"}}}, nil
 		})
 
 	resp, err := svc.ListEveryProject(context.Background(), service.ListAuthorizedProjectsRequest{
@@ -1319,7 +1322,7 @@ func TestProjectService_ListAuthorizedFailsClosed(t *testing.T) {
 			t.Parallel()
 
 			svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
-			statements.EXPECT().ListAuthorizedProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+			statements.EXPECT().ListMyProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
 			resp, err := svc.ListAuthorized(context.Background(), tc.req)
 			assert.Nil(t, resp)
@@ -1346,8 +1349,8 @@ func TestProjectService_ListAuthorizedRequiresActiveUser(t *testing.T) {
 
 		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
 		statements.EXPECT().UserActive(gomock.Any(), "proj_platform", "user_a").Return(true, nil)
-		statements.EXPECT().ListAuthorizedProjects(gomock.Any(), "proj_platform", "user_a", gomock.Any()).
-			Return(&database.ListResult[*domain.Project]{Items: []*domain.Project{{ID: "proj_a"}}}, nil)
+		statements.EXPECT().ListMyProjects(gomock.Any(), "proj_platform", "user_a", gomock.Any()).
+			Return(&database.ListResult[*domain.ProjectRegistryEntry]{Items: []*domain.ProjectRegistryEntry{{ProjectID: "proj_a"}}}, nil)
 
 		resp, err := svc.ListAuthorized(context.Background(), req)
 		require.NoError(t, err)
@@ -1358,8 +1361,8 @@ func TestProjectService_ListAuthorizedRequiresActiveUser(t *testing.T) {
 		t.Parallel()
 
 		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
-		statements.EXPECT().ListAuthorizedProjects(gomock.Any(), "proj_platform", "user_a", gomock.Any()).
-			Return(&database.ListResult[*domain.Project]{Items: []*domain.Project{{ID: "proj_a"}}}, nil)
+		statements.EXPECT().ListMyProjects(gomock.Any(), "proj_platform", "user_a", gomock.Any()).
+			Return(&database.ListResult[*domain.ProjectRegistryEntry]{Items: []*domain.ProjectRegistryEntry{{ProjectID: "proj_a"}}}, nil)
 
 		verified := req
 		verified.UserActiveVerified = true
@@ -1374,7 +1377,7 @@ func TestProjectService_ListAuthorizedRequiresActiveUser(t *testing.T) {
 
 		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
 		statements.EXPECT().UserActive(gomock.Any(), "proj_platform", "user_a").Return(false, nil)
-		statements.EXPECT().ListAuthorizedProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+		statements.EXPECT().ListMyProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
 		resp, err := svc.ListAuthorized(context.Background(), req)
 		assert.Nil(t, resp)
@@ -1386,7 +1389,7 @@ func TestProjectService_ListAuthorizedRequiresActiveUser(t *testing.T) {
 
 		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
 		statements.EXPECT().UserActive(gomock.Any(), "proj_platform", "user_a").Return(false, assert.AnError)
-		statements.EXPECT().ListAuthorizedProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+		statements.EXPECT().ListMyProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
 		resp, err := svc.ListAuthorized(context.Background(), req)
 		assert.Nil(t, resp)

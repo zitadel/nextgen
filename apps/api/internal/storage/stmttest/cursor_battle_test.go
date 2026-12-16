@@ -79,6 +79,7 @@ func TestCursorBattle_DrainAllListIncarnations(t *testing.T) {
 		t.Run("authorized_projects_created_at", func(t *testing.T) { battleAuthorizedProjectsByCreation(t, d) })
 		t.Run("project_members", func(t *testing.T) { battleProjectMembers(t, d) })
 		t.Run("authorized_projects_name", func(t *testing.T) { battleAuthorizedProjectsByName(t, d) })
+		t.Run("project_registry_created_at", func(t *testing.T) { battleProjectRegistryByCreation(t, d) })
 		t.Run("users", func(t *testing.T) { battleUsers(t, d) })
 		t.Run("tokens", func(t *testing.T) { battleTokens(t, d) })
 		t.Run("sessions", func(t *testing.T) { battleSessions(t, d) })
@@ -366,19 +367,19 @@ func battleAuthorizedProjects(t *testing.T, d dialect) {
 	u := seedAuthorizedUser(t, d.stmts)
 	want := make([]string, 0, 5)
 	for range 5 {
-		customer := ensureProject(t, d.stmts)
+		customer := ensureListedProject(t, d.stmts)
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), domain.NewClaimTeamAssignment(customer, u.teamID)))
 		want = append(want, customer)
 	}
 	slices.Sort(want)
-	drainIncarnation(t, want, authorizedProjectsOrderAsc, func(page database.Page[domain.ProjectField]) (*database.ListResult[*domain.Project], error) {
-		return d.stmts.ListAuthorizedProjects(t.Context(), u.platform, u.userID, &database.ListOptions[domain.ProjectField]{
+	drainIncarnation(t, want, authorizedProjectsOrderAsc, func(page database.Page[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
+		return d.stmts.ListMyProjects(t.Context(), u.platform, u.userID, &database.ListOptions[domain.ProjectField]{
 			Pagination: page,
 		})
-	}, func(p *domain.Project) string { return p.ID }, 2)
+	}, func(p *domain.ProjectRegistryEntry) string { return p.ProjectID }, 2)
 }
 
-// battleAuthorizedProjectsByCreation drains the authorized-projects query by
+// battleAuthorizedProjectsByCreation drains listMyProjects by
 // creation time: the grant predicate and the created_at keyset share one
 // statement, and descending is the console's newest-first Projects list.
 func battleAuthorizedProjectsByCreation(t *testing.T, d dialect) {
@@ -386,18 +387,19 @@ func battleAuthorizedProjectsByCreation(t *testing.T, d dialect) {
 	u := seedAuthorizedUser(t, d.stmts)
 	want := seedProjectsOutOfIDOrder(t, d.stmts)
 	for _, customer := range want {
+		registerTestProject(t, d.stmts, customer)
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), domain.NewClaimTeamAssignment(customer, u.teamID)))
 	}
 	// Created and never granted: it must not take a place on any page.
-	ensureProject(t, d.stmts)
-	drainIncarnation(t, want, projectsOrderByCreationAsc, func(page database.Page[domain.ProjectField]) (*database.ListResult[*domain.Project], error) {
-		return d.stmts.ListAuthorizedProjects(t.Context(), u.platform, u.userID, &database.ListOptions[domain.ProjectField]{
+	ensureListedProject(t, d.stmts)
+	drainIncarnation(t, want, projectsOrderByCreationAsc, func(page database.Page[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
+		return d.stmts.ListMyProjects(t.Context(), u.platform, u.userID, &database.ListOptions[domain.ProjectField]{
 			Pagination: page,
 		})
-	}, func(p *domain.Project) string { return p.ID }, 2)
+	}, func(p *domain.ProjectRegistryEntry) string { return p.ProjectID }, 2)
 }
 
-// battleAuthorizedProjectsByName drains the authorized-projects query under a
+// battleAuthorizedProjectsByName drains listMyProjects under a
 // name search: neither a reachable project whose name does not match nor a
 // match the user cannot reach may land on any page (ADR 053 §6).
 func battleAuthorizedProjectsByName(t *testing.T, d dialect) {
@@ -406,20 +408,37 @@ func battleAuthorizedProjectsByName(t *testing.T, d dialect) {
 	needle := strings.ToLower(rand.Text())
 	want := make([]string, 0, 5)
 	for range 5 {
-		customer := ensureNamedProject(t, d.stmts, "Battle "+strings.ToUpper(needle))
+		customer := ensureNamedListedProject(t, d.stmts, "Battle "+strings.ToUpper(needle))
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), domain.NewClaimTeamAssignment(customer, u.teamID)))
 		want = append(want, customer)
 	}
-	other := ensureNamedProject(t, d.stmts, "Battle other")
+	other := ensureNamedListedProject(t, d.stmts, "Battle other")
 	require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), domain.NewClaimTeamAssignment(other, u.teamID)))
-	ensureNamedProject(t, d.stmts, "Battle "+needle)
+	ensureNamedListedProject(t, d.stmts, "Battle "+needle)
 	slices.Sort(want)
 	filter := database.StringContainsFold(database.Col(domain.ProjectFieldName), needle)
-	drainIncarnation(t, want, authorizedProjectsOrderAsc, func(page database.Page[domain.ProjectField]) (*database.ListResult[*domain.Project], error) {
-		return d.stmts.ListAuthorizedProjects(t.Context(), u.platform, u.userID, &database.ListOptions[domain.ProjectField]{
+	drainIncarnation(t, want, authorizedProjectsOrderAsc, func(page database.Page[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
+		return d.stmts.ListMyProjects(t.Context(), u.platform, u.userID, &database.ListOptions[domain.ProjectField]{
 			Filter: filter, Pagination: page,
 		})
-	}, func(p *domain.Project) string { return p.ID }, 2)
+	}, func(p *domain.ProjectRegistryEntry) string { return p.ProjectID }, 2)
+}
+
+// battleProjectRegistryByCreation drains the registry of projects by creation
+// time: what a platform admin's console pages newest first (ADR 102 §2).
+func battleProjectRegistryByCreation(t *testing.T, d dialect) {
+	t.Helper()
+	want := seedProjectsOutOfIDOrder(t, d.stmts)
+	filters := make([]database.Filter[domain.ProjectField], 0, len(want))
+	for _, id := range want {
+		registerTestProject(t, d.stmts, id)
+		filters = append(filters, database.Equal(database.Col(domain.ProjectFieldID), id))
+	}
+	drainIncarnation(t, want, projectsOrderByCreationAsc, func(page database.Page[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
+		return d.stmts.ListProjectRegistry(t.Context(), &database.ListOptions[domain.ProjectField]{
+			Filter: database.Or(filters...), Pagination: page,
+		})
+	}, func(p *domain.ProjectRegistryEntry) string { return p.ProjectID }, 2)
 }
 
 // battleProjectMembers drains the members of a project with five people granted

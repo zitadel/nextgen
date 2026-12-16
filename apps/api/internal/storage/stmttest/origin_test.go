@@ -30,7 +30,7 @@ func TestOriginsRoundTrip(t *testing.T) {
 		assert.Equal(t, project.Origins, got.Origins)
 
 		// Every project read returns the same origins in the same statement.
-		withTeam, err := d.stmts.GetProject(t.Context(), project.ID, service.ProjectQueryOptions{OwningTeam: true})
+		withTeam, err := d.stmts.GetProject(t.Context(), project.ID, service.ProjectQueryOptions{})
 		require.NoError(t, err)
 		assert.Equal(t, project.Origins, withTeam.Origins)
 		page, err := d.stmts.ListProjects(t.Context(), &database.ListOptions[domain.ProjectField]{

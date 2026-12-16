@@ -61,7 +61,10 @@ func TestProjectRegistryStatements(t *testing.T) {
 			ProjectID: projectID,
 			CellID:    domain.DefaultCellID,
 			Name:      "Acme",
-			Origins:   []string{"https://acme.test", "https://*-acme.vercel.app"},
+			Origins: []domain.Origin{
+				{Pattern: "https://acme.test", Kind: domain.OriginKindPrimary},
+				{Pattern: "https://*-acme.vercel.app", Kind: domain.OriginKindPreview},
+			},
 			CreatedAt: created,
 			UpdatedAt: created,
 		}
@@ -71,11 +74,17 @@ func TestProjectRegistryStatements(t *testing.T) {
 		assert.Equal(t, entry, got, "an unclaimed project: no holding team, no claim")
 
 		updated := created.Add(time.Minute)
+		// The kind of each origin is kept beside its pattern.
+		require.NoError(t, d.stmts.UpdateProjectRegistrySummary(t.Context(), projectID, "Acme renamed",
+			[]domain.Origin{{Pattern: "https://*--acme.netlify.app", Kind: domain.OriginKindPreview}}, updated))
+		got, err = d.stmts.GetProjectRegistryEntry(t.Context(), projectID)
+		require.NoError(t, err)
+		assert.Equal(t, []domain.Origin{{Pattern: "https://*--acme.netlify.app", Kind: domain.OriginKindPreview}}, got.Origins)
 		require.NoError(t, d.stmts.UpdateProjectRegistrySummary(t.Context(), projectID, "Acme renamed", nil, updated))
 		got, err = d.stmts.GetProjectRegistryEntry(t.Context(), projectID)
 		require.NoError(t, err)
 		assert.Equal(t, "Acme renamed", got.Name)
-		assert.Equal(t, []string{}, got.Origins)
+		assert.Equal(t, []domain.Origin{}, got.Origins)
 		assert.True(t, updated.Equal(got.UpdatedAt))
 		assert.True(t, created.Equal(got.CreatedAt))
 

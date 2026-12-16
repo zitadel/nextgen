@@ -76,8 +76,9 @@ type ProjectStatus =
  * project. It is gated on the server in `zitadel.json`, not on the run's
  * source: `status --server local` rewrites the source for the health probe but
  * does not move the project, so the source would answer the wrong question.
- * A record that says unclaimed is checked with that server
- * ({@link Claim.confirmed}), so a claim made from another machine shows.
+ * The record is read as it is ({@link Claim.state}): the server does not name
+ * the team that holds a project to its secret, so a claim made from another
+ * machine shows once `zitadel claim` records it.
  *
  * @param folder - The folder whose project is read.
  * @param issuer - The issuer to report for a configured project.
@@ -85,7 +86,6 @@ type ProjectStatus =
  * @param named - Set when the run named an environment other than the default
  * development one, or a file: its project is whatever it resolves, never
  * `project create`'s.
- * @param signal - Cancels the claim check with the server.
  * @returns The project's lifecycle and what the status shows for it.
  */
 async function projectStatus(
@@ -93,7 +93,6 @@ async function projectStatus(
   issuer: string | undefined,
   resolvedProjectId: string | undefined,
   named: { name: string; envFile?: string } | undefined,
-  signal: AbortSignal,
 ): Promise<ProjectStatus> {
   if (!(await Project.at(folder).hasConfig())) {
     return {
@@ -132,10 +131,9 @@ async function projectStatus(
   if (secret === undefined || projectId !== secret.data.project_id) {
     return { lifecycle: "configured", project_id: projectId, issuer };
   }
-  const claim = await Claim.confirmed({
+  const claim = Claim.state({
     secret: secret.data,
     server: config.server ?? ZitadelRuntime.DEFAULT,
-    signal,
   });
   if (claim.kind === "not-applicable") {
     return { lifecycle: "configured", project_id: projectId, issuer };
@@ -201,11 +199,6 @@ async function detectUserPresence(connect: () => Promise<Connection>): Promise<U
  * @returns The nudge, or nothing when the claim needs no action.
  */
 function claimNudges(claim: ClaimState | undefined, suggest: Suggest): string[] {
-  if (claim?.kind === "attached" && claim.recorded === false) {
-    return [
-      `Team ${claim.team_id} owns this project, but .zitadel/secret does not record it. Run ${suggest({ id: "claim" })} to record it.`,
-    ];
-  }
   if (claim?.kind !== "detached") {
     return [];
   }
@@ -316,10 +309,7 @@ function nextCommandsFor(
     );
   } else {
     commands.push(suggest({ id: "doctor" }));
-    if (
-      project.claim?.kind === "detached" ||
-      (project.claim?.kind === "attached" && project.claim.recorded === false)
-    ) {
+    if (project.claim?.kind === "detached") {
       commands.push(suggest({ id: "claim" }));
     }
     if (users === "none") {
@@ -411,7 +401,6 @@ export default class Status extends Telemetered(ProjectCommand) {
             envFile: this.environment.envFile,
           }
         : undefined,
-      this.signal,
     );
     const target = this.environment.values.ZITADEL_URL?.value ?? this.meta.source;
     this.ui.ranAgainst(project.lifecycle === "configured" ? project.project_id : undefined, target);

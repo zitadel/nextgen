@@ -290,7 +290,7 @@ func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzRes
 		Order:         searchProjectOrder,
 		Limit:         searchProjectLimit,
 	}
-	var listed *service.ListProjectsResponse
+	var listed *service.ListMyProjectsResponse
 	if operator {
 		listed, err = h.projectService.ListEveryProject(ctx, req)
 	} else {
@@ -309,8 +309,8 @@ func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzRes
 	// most one for the platform admin path.
 	ids := make([]string, 0, len(listed.Projects))
 	for _, project := range listed.Projects {
-		if credentialCeiling(scope, project.ID) == nil {
-			ids = append(ids, project.ID)
+		if credentialCeiling(scope, project.ProjectID) == nil {
+			ids = append(ids, project.ProjectID)
 		}
 	}
 	gates := make([]projectListGate, 0, len(ids))

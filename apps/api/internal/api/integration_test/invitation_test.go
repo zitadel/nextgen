@@ -463,7 +463,7 @@ func TestInvitationRedeem(t *testing.T) {
 
 		after, err := colleague.GetProject(t.Context(), api.GetProjectParams{ProjectID: projectID})
 		require.NoError(t, err)
-		require.IsType(t, &api.ProjectDetailResponse{}, after, helpers.MustMarshal(t, after))
+		require.IsType(t, &api.ProjectResponse{}, after, helpers.MustMarshal(t, after))
 
 		// A finished invitation's token answers like an unknown one.
 		require.IsType(t, &api.LookupInvitationNotFound{}, lookup(t, colleague, token))
@@ -659,7 +659,7 @@ func TestInvitationRedeem(t *testing.T) {
 		assert.Nil(t, admin[0].ExpiresAt)
 		after, err := colleague.GetProject(t.Context(), api.GetProjectParams{ProjectID: projectID})
 		require.NoError(t, err)
-		require.IsType(t, &api.ProjectDetailResponse{}, after, helpers.MustMarshal(t, after))
+		require.IsType(t, &api.ProjectResponse{}, after, helpers.MustMarshal(t, after))
 	})
 
 	// refusedHolding checks that the client, who has access to the project,

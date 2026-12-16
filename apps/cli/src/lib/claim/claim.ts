@@ -1,9 +1,4 @@
-import pTimeout from "p-timeout";
-
-import { createZitadelClient, ProjectService } from "@/lib/backend";
-import { isCancellation } from "@/lib/errors";
 import type { ProjectSecretData } from "@/lib/project";
-import { Runtime } from "@/lib/runtime";
 import { ZitadelRuntime } from "@/lib/server";
 import type { SuggestedCommand } from "@/lib/suggestion";
 import type { BoxAction } from "@/lib/ui";
@@ -16,17 +11,13 @@ import type { BoxAction } from "@/lib/ui";
  * opposite output: the first prints nothing at all, the second nudges.
  */
 export type ClaimState =
-  /**
-   * `recorded: false` marks a team the server confirmed that the local record
-   * does not name ({@link Claim.confirmed}); running `claim` writes it down.
-   */
-  | { kind: "attached"; team_id: string; claimed_at?: string; recorded?: false }
+  | { kind: "attached"; team_id: string; claimed_at?: string }
   /**
    * `claimable` classifies the claim window from the locally recorded
    * creation time: once it has passed, nudges switch to reconciliation
    * wording (Claim.windowClosedNudge). Never proof of anything offline: the
    * local record can be stale (a project claimed from another machine reads
-   * detached until Claim.confirmed reaches the server), so the claim command
+   * detached until `zitadel claim` records its team), so the claim command
    * stays advertised as the safe check — the server resolves the grant
    * before the window. Lenient on an unknown
    * or unparsable creation time (claimable, no deadline) because the server
@@ -45,16 +36,6 @@ type ClaimInput = Readonly<{
   secret: ClaimRecord;
   /** The server the project lives on, from `zitadel.json`. */
   server: string;
-}>;
-
-/** What {@link Claim.confirmed} reads a claim from, and asks the server with. */
-type ConfirmInput = Readonly<{
-  /** The project's local secret: the record, and the credential to ask with. */
-  secret: ClaimRecord & Pick<ProjectSecretData, "project_id" | "project_secret">;
-  /** The server the project lives on, from `zitadel.json`. */
-  server: string;
-  /** Cancels the request. */
-  signal: AbortSignal;
 }>;
 
 /**
@@ -90,70 +71,6 @@ export class Claim {
    */
   static state(input: ClaimInput): ClaimState {
     return Claim.classify(input);
-  }
-
-  /**
-   * How long a best-effort claim read waits for the server before it keeps the
-   * local answer, so `status` and `doctor` stay quick on a slow network.
-   */
-  static readonly CONFIRM_TIMEOUT_MS = 1500;
-
-  /**
-   * Decides the attachment state of a project, asking the server when the
-   * local record says it is unclaimed.
-   *
-   * The local record is written only on the machine that claimed, so a
-   * project claimed from another machine, or a `.zitadel/secret` restored from
-   * a backup, reads as detached here though a team owns it. The server's
-   * owning-team grant is the source of truth, so a detached record is checked
-   * against it and an attached server answer wins. Only a detached record is
-   * checked: an attached record stays attached, since a claim cannot be
-   * undone, and a server the nudges do not apply to is never asked.
-   *
-   * Best effort by design: an unreachable server, a refused secret or a slow
-   * answer keep the local answer, so `status` and `doctor` still work offline.
-   * Cancelling is not a fallback: the person asked the command to stop.
-   *
-   * @param input - The project's secret, and the server it lives on.
-   * @returns The state, confirmed with the server when it answered.
-   * @throws {Error} Only when the run was cancelled.
-   */
-  static async confirmed(input: ConfirmInput): Promise<ClaimState> {
-    const local = Claim.classify(input);
-    if (
-      local.kind !== "detached" ||
-      !URL.canParse(input.server) ||
-      new URL(input.server).origin !== new URL(ZitadelRuntime.DEFAULT).origin
-    ) {
-      return local;
-    }
-    const service = new ProjectService(
-      createZitadelClient({
-        userAgent: Runtime.current().userAgent(),
-        baseUrl: input.server,
-        token: input.secret.project_secret,
-        signal: input.signal,
-        timeoutMs: Claim.CONFIRM_TIMEOUT_MS,
-      }),
-    );
-    try {
-      const project = await pTimeout(service.get(input.secret.project_id), {
-        milliseconds: Claim.CONFIRM_TIMEOUT_MS + 250,
-      });
-      if (project.owning_team_id) {
-        return {
-          kind: "attached",
-          team_id: project.owning_team_id,
-          recorded: false,
-        };
-      }
-      return local;
-    } catch (error) {
-      if (isCancellation(error)) {
-        throw error;
-      }
-      return local;
-    }
   }
 
   /**
@@ -285,9 +202,10 @@ export class Claim {
    *
    * **Why no network call.** This is the offline half: it reads
    * `.zitadel/secret` alone, so it is instant and works without a network.
-   * {@link Claim.confirmed} wraps it for `status` and `doctor`, asking the
-   * server (`getProject`) only when the record names no team. `zitadel
-   * claim` reads the record the same way before it decides to skip.
+   * `status` and `doctor` read it as it is: the team that holds a project is
+   * the platform's, and `getProject` does not name it to the project's secret
+   * (ADR 102 §4). `zitadel claim` reads the record the same way before it
+   * decides to skip.
    *
    * **Why cloud only.** Claiming attaches a project to a team on the platform
    * that hosts it. The cloud always has one. A local or self-hosted server has
@@ -301,9 +219,9 @@ export class Claim {
    *
    * The local record can be stale in one direction: a project claimed from
    * another machine, or a `.zitadel/secret` restored from a backup, reads as
-   * `detached` here. {@link Claim.confirmed} corrects it when the server
-   * answers, `doctor --fix` writes the answer into the record, and `zitadel
-   * claim` turns the resulting `409` into a clean skip rather than an error.
+   * `detached` here. `zitadel claim` corrects it: the server answers `409`
+   * with the team, which the command records and reports as a clean skip
+   * rather than an error.
    *
    * @param input - The project's secret, and the server it lives on.
    * @returns The state.

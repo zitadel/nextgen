@@ -9,7 +9,6 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
-	"github.com/zitadel/nextgen/internal/storage/dialect/authz"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
 	storageproject "github.com/zitadel/nextgen/internal/storage/project"
 )
@@ -70,12 +69,6 @@ const (
 	// decodes it.
 	projectOriginsColumn = `COALESCE((SELECT json_agg(json_build_array(o.pattern, o.kind) ORDER BY o.created_at, o.pattern)
 FROM zitadel_nextgen.project_origins o WHERE o.project_id = projects.id), '[]')`
-
-	// projectWithOwningTeamSelect and projectWithOwningTeamFrom frame a
-	// project read with its owning team as an extra column: the owning-team
-	// subquery goes between them, the project id after.
-	projectWithOwningTeamSelect = `SELECT id, name, password_hash_policy, created_at, updated_at, ` + projectOriginsColumn + `, (`
-	projectWithOwningTeamFrom   = `) FROM zitadel_nextgen.projects WHERE id = `
 
 	// FOR NO KEY UPDATE holds the project row until the transaction ends. A
 	// second caller waits here, then reads the first one's result. A plain SELECT
@@ -217,38 +210,10 @@ func (ps projectStatements) scanProjectWith(row pgx.CollectableRow, extra ...any
 	return project, nil
 }
 
-// writeProjectWithOwningTeam reads one project with its owning team as an extra
-// column, in one round trip. GetProject runs it only when asked for the owning
-// team: GetProjectByID runs on hot paths and stays a plain read.
-func writeProjectWithOwningTeam(c *statementCompiler, id string) {
-	c.WriteString(projectWithOwningTeamSelect)
-	authz.WriteActiveOwningTeamID(c, postgresAuthzEnv(), func(w authz.ArgWriter) { w.WriteString("projects.id") })
-	c.WriteString(projectWithOwningTeamFrom)
-	c.WriteArg(id)
-}
-
-// GetProject implements [service.ProjectStatements].
-func (ps projectStatements) GetProject(ctx context.Context, id string, opts service.ProjectQueryOptions) (*domain.Project, error) {
-	if !opts.OwningTeam {
-		return ps.GetProjectByID(ctx, id)
-	}
-	var c statementCompiler
-	writeProjectWithOwningTeam(&c, id)
-	rows, err := ps.client.Query(ctx, c.String(), c.args...)
-	if err != nil {
-		return nil, wrapError(err)
-	}
-	var owningTeamID *string
-	project, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (*domain.Project, error) {
-		return ps.scanProjectWith(row, &owningTeamID)
-	})
-	if err != nil {
-		return nil, wrapError(err)
-	}
-	if owningTeamID != nil {
-		project.OwningTeamID = *owningTeamID
-	}
-	return project, nil
+// GetProject implements [service.ProjectStatements]. The team that holds a
+// project is the platform's (ADR 102 §2), never read with the project.
+func (ps projectStatements) GetProject(ctx context.Context, id string, _ service.ProjectQueryOptions) (*domain.Project, error) {
+	return ps.GetProjectByID(ctx, id)
 }
 
 var _ service.ProjectStatements = (*projectStatements)(nil)

@@ -43,7 +43,9 @@ func (h *Harness) seedProjectRole(t testing.TB, projectID, userID, relation stri
 		Relation:      relation,
 	}
 	asgn.ApplyScope(domain.NewProjectAssignmentScope())
-	require.NoError(t, h.EnsureServiceDB(t).Statements().CreateAuthzAssignment(t.Context(), asgn))
+	// A platform user's role on a project is written by the platform's
+	// access store (ADR 102 §4); CreateAuthzAssignment refuses it.
+	require.NoError(t, h.EnsureServiceDB(t).Statements().CreatePlatformGrant(t.Context(), asgn))
 	return asgn
 }
 
@@ -58,7 +60,7 @@ func (h *Harness) seedProjectRole(t testing.TB, projectID, userID, relation stri
 func (h *Harness) SeedOwningTeam(t testing.TB, projectID, teamID string) *domain.AuthzAssignment {
 	t.Helper()
 	asgn := domain.NewClaimTeamAssignment(projectID, teamID)
-	require.NoError(t, h.EnsureServiceDB(t).Statements().CreateAuthzAssignment(t.Context(), asgn))
+	require.NoError(t, h.EnsureServiceDB(t).Statements().CreatePlatformGrant(t.Context(), asgn))
 	return asgn
 }
 

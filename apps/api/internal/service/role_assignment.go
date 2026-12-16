@@ -43,9 +43,13 @@ func isManagedGrant(a *domain.AuthzAssignment) bool {
 	}
 }
 
+// RoleAssignmentService serves a project's role assignments, members and the
+// grants invitations give: the platform's access to the project (ADR 102 §4),
+// which it reads and writes through its [PlatformAccess] store only.
 type RoleAssignmentService struct {
 	v2Pool            *DB
 	refs              UserRefResolver
+	access            PlatformAccess
 	platformProjectID string
 }
 
@@ -53,6 +57,7 @@ func NewRoleAssignmentService(v2Pool *DB, refs UserRefResolver, platformProjectI
 	return &RoleAssignmentService{
 		v2Pool:            v2Pool,
 		refs:              refs,
+		access:            NewPlatformAccess(platformProjectID),
 		platformProjectID: platformProjectID,
 	}
 }
@@ -180,10 +185,7 @@ func (s *RoleAssignmentService) writeRoleAssignment(ctx context.Context, stmts A
 		ExpiresAt:     input.ExpiresAt,
 	}
 	asgn.ApplyScope(domain.NewProjectAssignmentScope())
-	if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
-		return nil, err
-	}
-	if err := emitManagedGrant(ctx, stmts, domain.EventTypeRoleAssignmentCreated, asgn, domain.NewRoleAssignmentCreatedPayload(asgn)); err != nil {
+	if err := s.access.Grant(ctx, stmts, asgn); err != nil {
 		return nil, err
 	}
 	return asgn, nil
@@ -213,7 +215,7 @@ func (s *RoleAssignmentService) WriteUserGrant(ctx context.Context, stmts AllSta
 		return err
 	}
 	// Every assignment the user holds on the project, expired ones included.
-	held, err := stmts.ListAuthzAssignments(ctx, projectID, domain.AuthzPrincipalTypeUser, userID, false)
+	held, err := s.access.RolesOf(ctx, stmts, projectID, userID)
 	if err != nil {
 		return err
 	}
@@ -225,7 +227,7 @@ func (s *RoleAssignmentService) WriteUserGrant(ctx context.Context, stmts AllSta
 		if !isManagedGrant(asgn) || asgn.DelegationID != nil || asgn.Relation != relation {
 			continue
 		}
-		if err := revokeManagedGrant(ctx, stmts, projectID, asgn); err != nil {
+		if err := s.access.Revoke(ctx, stmts, asgn); err != nil {
 			return err
 		}
 	}
@@ -259,15 +261,12 @@ func (s *RoleAssignmentService) Get(ctx context.Context, projectID, id string, i
 	ctx, end := startSpan(ctx, "RoleAssignmentService.Get")
 	defer end(&err)
 
-	asgn, err := s.v2Pool.Statements().GetAuthzAssignment(ctx, projectID, id)
+	asgn, err := s.access.Role(ctx, s.v2Pool.Statements(), projectID, id)
 	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return nil, domain.ErrRoleAssignmentNotFound()
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return nil, de
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to get role assignment")
-	}
-	if asgn.RevokedAt != nil || !isManagedGrant(asgn) {
-		return nil, domain.ErrRoleAssignmentNotFound()
 	}
 	roleAssignments, err := s.hydrate(ctx, includePrincipal, principalRead, asgn)
 	if err != nil {
@@ -281,23 +280,11 @@ func (s *RoleAssignmentService) Revoke(ctx context.Context, projectID, id string
 	defer end(&err)
 
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		asgn, err := tx.Statements().GetAuthzAssignment(ctx, projectID, id)
+		asgn, err := s.access.Role(ctx, tx.Statements(), projectID, id)
 		if err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return domain.ErrRoleAssignmentNotFound()
-			}
 			return err
 		}
-		if asgn.RevokedAt != nil || !isManagedGrant(asgn) {
-			return domain.ErrRoleAssignmentNotFound()
-		}
-		if err := tx.Statements().RevokeAuthzAssignment(ctx, projectID, id); err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return domain.ErrRoleAssignmentNotFound()
-			}
-			return err
-		}
-		return emitManagedGrant(ctx, tx.Statements(), domain.EventTypeRoleAssignmentDeleted, asgn, domain.NewRoleAssignmentDeletedPayload(asgn))
+		return s.access.RevokeRole(ctx, tx.Statements(), asgn)
 	})
 	if err != nil {
 		if de, ok := errors.AsType[domain.Error](err); ok {
@@ -465,9 +452,12 @@ func (s *RoleAssignmentService) loadPrincipal(ctx context.Context, stmts AllStat
 	}
 }
 
-// revokeManagedGrant revokes one assignment and writes role_assignment.deleted. An
-// assignment revoked since it was read is already cleared.
-func revokeManagedGrant(ctx context.Context, stmts AllStatements, projectID string, asgn *domain.AuthzAssignment) error {
+// revokeOwnAssignment revokes an assignment of a project's own principals,
+// such as a role on a team held in the team's project, or one on the
+// platform project, and writes role_assignment.deleted there. An assignment
+// revoked since it was read is already cleared. A role on a customer project
+// of a platform user or team is revoked through [PlatformAccess] instead.
+func revokeOwnAssignment(ctx context.Context, stmts AllStatements, projectID string, asgn *domain.AuthzAssignment) error {
 	if err := stmts.RevokeAuthzAssignment(ctx, projectID, asgn.ID); err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return nil
@@ -481,12 +471,18 @@ func revokeManagedGrant(ctx context.Context, stmts AllStatements, projectID stri
 // role assignment API and for the revokes of a user delete and a team member removal.
 // The event's team_id stays empty, also for an assignment limited to a team;
 // actor home is not copied onto the row.
-func emitManagedGrant(ctx context.Context, stmts EventStatements, typ domain.EventType, a *domain.AuthzAssignment, payload any) error {
+//
+// adjust runs on the event before its payload is set: the platform-side
+// access store uses it to record the event on the platform project.
+func emitManagedGrant(ctx context.Context, stmts EventStatements, typ domain.EventType, a *domain.AuthzAssignment, payload any, adjust ...func(*domain.Event)) error {
 	ev := audit.WithEntity(audit.FromContext(ctx, typ, domain.EventCategoryAdmin), "authz_assignment", a.ID)
 	ev.ProjectID = a.ProjectID
 	ev.TeamID = nil
 	if userID := a.PrincipalUserID(); userID != "" {
 		ev.UserID = &userID
+	}
+	for _, fn := range adjust {
+		fn(ev)
 	}
 	ev, err := audit.WithPayload(ev, payload)
 	if err != nil {
@@ -610,7 +606,7 @@ func (s *RoleAssignmentService) List(ctx context.Context, req ListRoleAssignment
 	if len(filters) > 0 {
 		filter = database.And(filters...)
 	}
-	result, err := s.v2Pool.Statements().ListManagedGrants(ctx, req.ProjectID, &database.ListOptions[domain.AuthzAssignmentField]{
+	result, err := s.access.ListRoles(ctx, s.v2Pool.Statements(), req.ProjectID, &database.ListOptions[domain.AuthzAssignmentField]{
 		Filter: filter,
 		Pagination: database.Page[domain.AuthzAssignmentField]{
 			Limit:   uint32(normalizeLimit(req.Limit)),

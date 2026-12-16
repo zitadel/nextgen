@@ -38,7 +38,7 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	project, ok := res.(*api.ProjectDetailResponse)
+	project, ok := res.(*api.ProjectResponse)
 	if !ok {
 		panic(fmt.Sprintf("not a project: %T", res))
 	}

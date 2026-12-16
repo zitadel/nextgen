@@ -188,11 +188,11 @@ func (f *fakeProjectService) List(context.Context, service.ListProjectsRequest) 
 	panic("unused")
 }
 
-func (f *fakeProjectService) ListAuthorized(context.Context, service.ListAuthorizedProjectsRequest) (*service.ListProjectsResponse, error) {
+func (f *fakeProjectService) ListAuthorized(context.Context, service.ListAuthorizedProjectsRequest) (*service.ListMyProjectsResponse, error) {
 	panic("unused")
 }
 
-func (f *fakeProjectService) ListEveryProject(context.Context, service.ListAuthorizedProjectsRequest) (*service.ListProjectsResponse, error) {
+func (f *fakeProjectService) ListEveryProject(context.Context, service.ListAuthorizedProjectsRequest) (*service.ListMyProjectsResponse, error) {
 	panic("unused")
 }
 

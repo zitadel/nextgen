@@ -84,13 +84,17 @@ type ProjectService interface {
 	// The session user must be active in its home project; deactivated users are
 	// refused even if their session outlives the deactivation (#553).
 	// Returns domain.ErrSessionTokenInvalid when either id is missing.
-	ListAuthorized(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListProjectsResponse, error)
+	//
+	// It answers from the platform's side (ADR 102 §4): the registry of
+	// projects and the person's roles, never the projects table, so a
+	// project's cell-only fields (its password hashing method) are not in it.
+	ListAuthorized(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListMyProjectsResponse, error)
 
 	// ListEveryProject lists every project of the deployment for a session
 	// user the caller has established is a platform admin (ADR 075 §6),
 	// who can act on all of them. The session-user refusal, order and paging
 	// are ListAuthorized's, so a page token from one continues the other.
-	ListEveryProject(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListProjectsResponse, error)
+	ListEveryProject(ctx context.Context, req ListAuthorizedProjectsRequest) (*ListMyProjectsResponse, error)
 
 	// Delete hard-deletes a project, cascading to its child resources through the
 	// storage delete. Deleting a project that does not exist is a no-op.
@@ -160,23 +164,14 @@ func (s *projectService) CreateOwned(ctx context.Context, name string, origins [
 	if platformProjectID == "" || userID == "" {
 		return nil, domain.ErrClaimNoPersonalTeam()
 	}
+	access := NewPlatformAccess(platformProjectID)
 	return s.create(ctx, project, seedDefaults, func(ctx context.Context, stmts AllStatements, project *domain.Project) error {
-		team, err := stmts.GetPersonalTeamForUser(ctx, platformProjectID, userID)
+		team, err := access.HoldingTeamFor(ctx, stmts, userID)
 		if err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return personalTeamRefusal(ctx, stmts, platformProjectID, userID)
-			}
 			return err
 		}
-		if err := requirePersonalTeamAdmin(ctx, stmts, platformProjectID, team.ID, userID); err != nil {
-			return err
-		}
-		asgn := domain.NewClaimTeamAssignment(project.ID, team.ID)
-		if err := stmts.CreateAuthzAssignment(ctx, asgn); err != nil {
+		if _, err := access.Hold(ctx, stmts, project.ID, team.ID, nil); err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to attach the project to its owning team")
-		}
-		if err := emitRoleAssignmentCreated(ctx, stmts, asgn, nil, nil); err != nil {
-			return err
 		}
 		project.OwningTeamID = team.ID
 		return nil
@@ -205,8 +200,9 @@ func (s *projectService) CreateWithID(ctx context.Context, id, name string, orig
 
 // create stores a new project with its keys, the project secret's assignment
 // and, unless seedDefaults is false, the default schema and flows, in one
-// transaction. own, when set, runs in that transaction after the project
-// exists and attaches it to its owner; its error rolls the project back.
+// transaction. own, when set, runs in that transaction once the project
+// exists and is in the registry of projects, and attaches it to its owner on
+// the platform; its error rolls the project back.
 func (s *projectService) create(ctx context.Context, project *domain.Project, seedDefaults bool, own func(context.Context, AllStatements, *domain.Project) error) (_ *domain.Project, err error) {
 	masterKey, err := s.keyService.GetMasterKeyCrypter(ctx)
 	if err != nil {
@@ -254,13 +250,13 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 				return err
 			}
 		}
+		if err := registerProject(ctx, tx.Statements(), project); err != nil {
+			return err
+		}
 		if own != nil {
 			if err := own(ctx, tx.Statements(), project); err != nil {
 				return err
 			}
-		}
-		if err := registerProject(ctx, tx.Statements(), project); err != nil {
-			return err
 		}
 
 		if !seedDefaults {
@@ -294,9 +290,9 @@ func (s *projectService) create(ctx context.Context, project *domain.Project, se
 }
 
 // registerProject records a new project in the registry of projects (ADR 102
-// §1), in the transaction that writes it: its cell, read from its id, and the
-// team that holds it from the start, if any. The platform project belongs to
-// no cell and has no entry.
+// §1), in the transaction that writes it: its cell, read from its id. The
+// team that holds it is recorded by the platform's access store when it
+// comes to hold it. The platform project belongs to no cell and has no entry.
 func registerProject(ctx context.Context, stmts ProjectRegistryStatements, project *domain.Project) error {
 	if project.ID == domain.PlatformProjectID {
 		return nil
@@ -304,10 +300,6 @@ func registerProject(ctx context.Context, stmts ProjectRegistryStatements, proje
 	entry, err := domain.NewProjectRegistryEntry(project)
 	if err != nil {
 		return err
-	}
-	if project.OwningTeamID != "" {
-		claimedAt := project.CreatedAt
-		entry.HoldingTeamID, entry.ClaimedAt = project.OwningTeamID, &claimedAt
 	}
 	if err := stmts.PutProjectRegistryEntry(ctx, entry); err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to record the project in the registry of projects")
@@ -321,7 +313,9 @@ func updateRegisteredProject(ctx context.Context, stmts ProjectRegistryStatement
 	if project.ID == domain.PlatformProjectID {
 		return nil
 	}
-	if err := stmts.UpdateProjectRegistrySummary(ctx, project.ID, project.Name, domain.OriginPatterns(project.Origins), project.UpdatedAt); err != nil {
+	// The registry keeps an origin's pattern and kind, not its row.
+	origins := domain.RegistryOrigins(domain.OriginPatterns(project.Origins), domain.OriginKinds(project.Origins))
+	if err := stmts.UpdateProjectRegistrySummary(ctx, project.ID, project.Name, origins, project.UpdatedAt); err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to update the project in the registry of projects")
 	}
 	return nil
@@ -548,7 +542,7 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 			}
 		}
 
-		updated, err := tx.Statements().GetProject(ctx, req.ID, ProjectQueryOptions{OwningTeam: true})
+		updated, err := tx.Statements().GetProject(ctx, req.ID, ProjectQueryOptions{})
 		if err != nil {
 			return err
 		}
@@ -704,21 +698,28 @@ type ListAuthorizedProjectsRequest struct {
 	UserActiveVerified bool
 }
 
-func (s *projectService) ListAuthorized(ctx context.Context, req ListAuthorizedProjectsRequest) (_ *ListProjectsResponse, err error) {
+// ListMyProjectsResponse is a page of the projects a person can act on, as
+// the registry of projects records them.
+type ListMyProjectsResponse struct {
+	Projects      []*domain.ProjectRegistryEntry
+	NextPageToken string
+}
+
+func (s *projectService) ListAuthorized(ctx context.Context, req ListAuthorizedProjectsRequest) (_ *ListMyProjectsResponse, err error) {
 	ctx, end := startSpan(ctx, "ProjectService.ListAuthorized")
 	defer end(&err)
 
-	return s.listForSessionUser(ctx, req, func(opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error) {
-		return s.v2Pool.Statements().ListAuthorizedProjects(ctx, req.HomeProjectID, req.UserID, opts)
+	return s.listForSessionUser(ctx, req, func(opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
+		return NewPlatformAccess(req.HomeProjectID).MyProjects(ctx, s.v2Pool.Statements(), req.HomeProjectID, req.UserID, opts)
 	})
 }
 
-func (s *projectService) ListEveryProject(ctx context.Context, req ListAuthorizedProjectsRequest) (_ *ListProjectsResponse, err error) {
+func (s *projectService) ListEveryProject(ctx context.Context, req ListAuthorizedProjectsRequest) (_ *ListMyProjectsResponse, err error) {
 	ctx, end := startSpan(ctx, "ProjectService.ListEveryProject")
 	defer end(&err)
 
-	return s.listForSessionUser(ctx, req, func(opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error) {
-		return s.v2Pool.Statements().ListProjects(ctx, opts)
+	return s.listForSessionUser(ctx, req, func(opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
+		return NewPlatformAccess(req.HomeProjectID).EveryProject(ctx, s.v2Pool.Statements(), opts)
 	})
 }
 
@@ -726,7 +727,7 @@ func (s *projectService) ListEveryProject(ctx context.Context, req ListAuthorize
 // refuses a session whose user is missing or inactive, then pages list in the
 // requested order, narrowed by the name search when there is one. The two
 // differ only in which projects list reads.
-func (s *projectService) listForSessionUser(ctx context.Context, req ListAuthorizedProjectsRequest, list func(*database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error)) (*ListProjectsResponse, error) {
+func (s *projectService) listForSessionUser(ctx context.Context, req ListAuthorizedProjectsRequest, list func(*database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error)) (*ListMyProjectsResponse, error) {
 	// Fail closed: an empty id would bind an empty string into the grant
 	// predicate instead of narrowing it, so there is no safe default here.
 	if req.UserID == "" || req.HomeProjectID == "" {
@@ -773,7 +774,7 @@ func (s *projectService) listForSessionUser(ctx context.Context, req ListAuthori
 		return nil, mapListError(err, "failed to list authorized projects")
 	}
 
-	return &ListProjectsResponse{
+	return &ListMyProjectsResponse{
 		Projects:      result.Items,
 		NextPageToken: string(result.NextCursor),
 	}, nil

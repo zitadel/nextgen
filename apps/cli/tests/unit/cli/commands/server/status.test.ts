@@ -2,7 +2,6 @@ import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 import { http, HttpResponse } from "msw";
-import type { SetupServer } from "msw/node";
 import { describe, expect } from "vitest";
 import { z } from "zod";
 
@@ -20,11 +19,6 @@ import { Folder } from "@/lib/folder";
 // status keeps its lifecycle-only output.
 it.beforeEach(({ server }) => {
   server.use(http.post("*/users/query", () => HttpResponse.error()));
-  server.use(
-    http.get("*/projects/:project_id", () => {
-      return HttpResponse.json({ owning_team_id: null });
-    }),
-  );
 });
 
 const SECRET = {
@@ -213,84 +207,31 @@ describe("status command", () => {
     );
   });
 
-  describe("when the project was claimed from another machine", () => {
-    /**
-     * Configures a project whose local record says unclaimed while the server
-     * names an owning team.
-     *
-     * @param cwd - The project directory.
-     * @param server - The mock server to answer the project read on.
-     */
-    async function claimedElsewhere(cwd: string, server: SetupServer): Promise<void> {
-      await configuredProject(cwd);
-      server.use(
-        http.get("*/projects/proj-001", () => {
-          return HttpResponse.json({ owning_team_id: "team-002" });
-        }),
-      );
-    }
-
-    it("reports the project as owned but not recorded", async ({ dir: cwd, server }) => {
-      await claimedElsewhere(cwd, server);
-
-      const res = await status(cwd);
-
-      expect(STATUS.parse(parseJson(res.stdout)).data.project.claim).toEqual({
-        kind: "attached",
-        team_id: "team-002",
-        recorded: false,
-      });
-    });
-
-    it("says the local secret does not record the owner", async ({ dir: cwd, server }) => {
-      await claimedElsewhere(cwd, server);
-
-      const res = await status(cwd);
-
-      expect(STATUS.parse(parseJson(res.stdout)).data.next_actions.join("\n")).toContain(
-        "does not record it",
-      );
-    });
-
-    it("does not warn that the data may be lost", async ({ dir: cwd, server }) => {
-      await claimedElsewhere(cwd, server);
-
-      const res = await status(cwd);
-
-      expect(STATUS.parse(parseJson(res.stdout)).data.next_actions.join("\n")).not.toContain(
-        "its data may be lost",
-      );
-    });
-
-    it("suggests claim to record the owner", async ({ dir: cwd, server }) => {
-      await claimedElsewhere(cwd, server);
-
-      const res = await status(cwd);
-
-      expect(STATUS.parse(parseJson(res.stdout)).data.next_commands).toContain(
-        expectedPublicCliCommand(`claim --server https://preview.zitadel.com --cwd ${cwd}`),
-      );
-    });
-  });
-
-  it("keeps the local record when the server cannot say whether the project is claimed", async ({
-    dir: cwd,
-    server,
-  }) => {
+  // The server does not name the team that holds a project to its secret
+  // (ADR 102 §4): a project claimed from another machine reads as the record
+  // says until `zitadel claim` records its team, and status asks nothing.
+  it("reads the claim from the local record alone", async ({ dir: cwd, server }) => {
     await configuredProject(cwd);
+    const asked: string[] = [];
     server.use(
-      http.get("*/projects/proj-001", () => {
-        return HttpResponse.error();
+      http.get("*/projects/proj-001", ({ request }) => {
+        asked.push(request.url);
+        return HttpResponse.json({});
       }),
     );
 
     const res = await status(cwd);
 
-    expect(STATUS.parse(parseJson(res.stdout)).data.project.claim).toEqual({
+    const data = STATUS.parse(parseJson(res.stdout)).data;
+    expect(data.project.claim).toEqual({
       kind: "detached",
       claimable: true,
       deadline: Claim.deadline(SECRET.created_at).toISOString(),
     });
+    expect(data.next_commands).toContain(
+      expectedPublicCliCommand(`claim --server https://preview.zitadel.com --cwd ${cwd}`),
+    );
+    expect(asked).toEqual([]);
   });
 
   // The project lives wherever `zitadel.json` says, not wherever this

@@ -38,7 +38,8 @@ func newMockedEventServiceOnPlatform(t *testing.T, platformProjectID string) (*s
 func TestEventService_List_preClaimEmpty(t *testing.T) {
 	svc, stmts := newMockedEventService(t)
 
-	stmts.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_1"}, nil)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 
 	resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_1"})
 	require.NoError(t, err)
@@ -49,7 +50,8 @@ func TestEventService_List_preClaimEmpty(t *testing.T) {
 func TestEventService_Get_preClaimNotFound(t *testing.T) {
 	svc, stmts := newMockedEventService(t)
 
-	stmts.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_1"}, nil)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 
 	_, err := svc.Get(context.Background(), "proj_1", "evt_1", nil)
 	require.Error(t, err)
@@ -81,7 +83,8 @@ func TestEventService_platformProjectVisibleUnclaimed(t *testing.T) {
 func TestEventService_unclaimedCustomerProjectHiddenBesidePlatform(t *testing.T) {
 	svc, stmts := newMockedEventServiceOnPlatform(t, "proj_platform")
 
-	stmts.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_1"}, nil).Times(2)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil).Times(2)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil)).Times(2)
 
 	resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_1"})
 	require.NoError(t, err)
@@ -97,7 +100,8 @@ func TestEventService_unclaimedCustomerProjectHiddenBesidePlatform(t *testing.T)
 func TestEventService_noPlatformProjectGatesEveryProject(t *testing.T) {
 	svc, stmts := newMockedEventServiceOnPlatform(t, "")
 
-	stmts.EXPECT().GetProject(gomock.Any(), domain.PlatformProjectID, service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: domain.PlatformProjectID}, nil).Times(2)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), domain.PlatformProjectID).Return(&domain.Project{ID: domain.PlatformProjectID}, nil).Times(2)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), domain.PlatformProjectID).Return(nil, database.NewNoRowFoundError(nil)).Times(2)
 
 	resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: domain.PlatformProjectID})
 	require.NoError(t, err)
@@ -120,7 +124,8 @@ func operatorAnswers(operator bool, err error) (service.PlatformAdminCheck, *int
 // expectUnclaimed answers the claim lookups for an existing, unclaimed project
 // times times.
 func expectUnclaimed(stmts *servicemocks.MockAllStatements, projectID string, times int) {
-	stmts.EXPECT().GetProject(gomock.Any(), projectID, service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: projectID}, nil).Times(times)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), projectID).Return(&domain.Project{ID: projectID}, nil).Times(times)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), projectID).Return(nil, database.NewNoRowFoundError(nil)).Times(times)
 }
 
 // A platform admin reads a project nobody has claimed: list and get each
@@ -180,7 +185,8 @@ func TestEventService_operatorAskedOnlyOfUnclaimedProjects(t *testing.T) {
 	}
 	svc, stmts := newMockedEventServiceOnPlatform(t, "proj_platform")
 
-	stmts.EXPECT().GetProject(gomock.Any(), "proj_claimed", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_claimed", OwningTeamID: "team_1"}, nil)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_claimed").Return(&domain.Project{ID: "proj_claimed"}, nil)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_claimed").Return(&domain.AuthzAssignment{PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: "team_1"}, nil)
 	stmts.EXPECT().ListEvents(gomock.Any(), gomock.Any()).
 		Return(&database.ListResult[*domain.Event]{Items: []*domain.Event{}}, nil).Times(2)
 	resp, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_claimed", PlatformAdmin: never})
@@ -190,7 +196,7 @@ func TestEventService_operatorAskedOnlyOfUnclaimedProjects(t *testing.T) {
 	_, err = svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_platform", PlatformAdmin: never})
 	require.NoError(t, err)
 
-	stmts.EXPECT().GetProject(gomock.Any(), "proj_gone", service.ProjectQueryOptions{OwningTeam: true}).Return(nil, database.NewNoRowFoundError(nil)).Times(2)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_gone").Return(nil, database.NewNoRowFoundError(nil)).Times(2)
 	resp, err = svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_gone", PlatformAdmin: never})
 	require.NoError(t, err)
 	assert.Empty(t, resp.Events)
@@ -217,7 +223,8 @@ func TestEventService_operatorCheckFailureIsAServerFault(t *testing.T) {
 func TestEventService_List_claimedAppliesFilters(t *testing.T) {
 	svc, stmts := newMockedEventService(t)
 
-	stmts.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_1", OwningTeamID: "team_1"}, nil)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(&domain.AuthzAssignment{PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: "team_1"}, nil)
 
 	now := time.Now().UTC()
 	want := &domain.Event{
@@ -251,7 +258,8 @@ func TestEventService_List_claimedAppliesFilters(t *testing.T) {
 func TestEventService_List_readsEachCategoryOnItsOwn(t *testing.T) {
 	svc, stmts := newMockedEventService(t)
 
-	stmts.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_1", OwningTeamID: "team_1"}, nil)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(&domain.AuthzAssignment{PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: "team_1"}, nil)
 
 	at := time.Date(2026, 11, 10, 8, 0, 0, 0, time.UTC)
 	event := func(id string, category domain.EventCategory, second int) *domain.Event {
@@ -537,7 +545,8 @@ func TestEventService_List_plansEachReadOntoAnIndex(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			svc, stmts := newMockedEventService(t)
-			stmts.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_1", OwningTeamID: "team_1"}, nil)
+			stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
+			stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(&domain.AuthzAssignment{PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: "team_1"}, nil)
 
 			var lists, scans []database.Filter[domain.EventField]
 			if len(tc.lists) > 0 {
@@ -578,7 +587,8 @@ func TestEventService_List_plansEachReadOntoAnIndex(t *testing.T) {
 // themselves are loaded by id.
 func TestEventService_List_matchesOverABudget(t *testing.T) {
 	svc, stmts := newMockedEventService(t)
-	stmts.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_1", OwningTeamID: "team_1"}, nil).Times(2)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil).Times(2)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(&domain.AuthzAssignment{PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: "team_1"}, nil).Times(2)
 
 	at := time.Date(2026, 11, 10, 8, 0, 0, 0, time.UTC)
 	// A thousand rows, the budget, of which the second matches.
@@ -638,7 +648,8 @@ func TestEventService_List_orderAscEndsWhereEventsSettle(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			svc, stmts := newMockedEventService(t)
 
-			stmts.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_1", OwningTeamID: "team_1"}, nil)
+			stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
+			stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(&domain.AuthzAssignment{PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: "team_1"}, nil)
 			stmts.EXPECT().EventsSettledBefore(gomock.Any(), "proj_1").Return(tc.settled, nil)
 			stmts.EXPECT().ListEvents(gomock.Any(), gomock.Any()).
 				DoAndReturn(func(_ context.Context, opts *database.ListOptions[domain.EventField]) (*database.ListResult[*domain.Event], error) {
@@ -662,7 +673,8 @@ func TestEventService_List_orderAscEndsWhereEventsSettle(t *testing.T) {
 func TestEventService_List_invalidOrder(t *testing.T) {
 	svc, stmts := newMockedEventService(t)
 
-	stmts.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_1", OwningTeamID: "team_1"}, nil)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(&domain.AuthzAssignment{PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: "team_1"}, nil)
 
 	_, err := svc.List(context.Background(), service.ListEventsRequest{ProjectID: "proj_1", Order: "sideways"})
 	require.Error(t, err)
@@ -672,7 +684,8 @@ func TestEventService_List_invalidOrder(t *testing.T) {
 func TestEventService_Get_claimed(t *testing.T) {
 	svc, stmts := newMockedEventService(t)
 
-	stmts.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: "proj_1", OwningTeamID: "team_1"}, nil)
+	stmts.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil)
+	stmts.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), "proj_1").Return(&domain.AuthzAssignment{PrincipalType: domain.AuthzPrincipalTypeTeam, PrincipalID: "team_1"}, nil)
 	stmts.EXPECT().GetEventByID(gomock.Any(), "proj_1", "evt_1").Return(&domain.Event{
 		ProjectID: "proj_1", ID: "evt_1", EventType: domain.EventTypeUserCreated,
 	}, nil)

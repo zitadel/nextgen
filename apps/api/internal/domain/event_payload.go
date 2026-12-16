@@ -470,6 +470,10 @@ type RoleAssignmentCreatedPayload struct {
 	Role          string `json:"role,omitempty"`
 	Resource      string `json:"resource,omitempty"`
 	TeamID        string `json:"team_id,omitempty"`
+	// ProjectID names the project the role is on when the event is not
+	// recorded there: a platform user's or team's role on a project is the
+	// platform's, and so is its event (ADR 102 §4).
+	ProjectID string `json:"project_id,omitempty"`
 }
 
 // RoleAssignmentDeletedPayload is the payload of role_assignment.deleted,
@@ -480,6 +484,10 @@ type RoleAssignmentDeletedPayload struct {
 	Role          string `json:"role,omitempty"`
 	Resource      string `json:"resource,omitempty"`
 	TeamID        string `json:"team_id,omitempty"`
+	// ProjectID names the project the role is on when the event is not
+	// recorded there: a platform user's or team's role on a project is the
+	// platform's, and so is its event (ADR 102 §4).
+	ProjectID string `json:"project_id,omitempty"`
 }
 
 // NewRoleAssignmentCreatedPayload is the role_assignment.created payload of a.

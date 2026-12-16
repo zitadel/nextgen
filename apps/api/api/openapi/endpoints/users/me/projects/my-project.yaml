@@ -1,0 +1,43 @@
+type: object
+# ADR 102 §4: the list answers from the registry of projects and the
+# person's roles, on the platform, so it carries no field only a project's
+# cell knows (its password hashing method).
+description: |
+  A project the signed-in person can act on, as the platform records it:
+  its name, origins and times, and the team that holds it.
+required:
+  - id
+  - name
+  - origins
+  - created_at
+  - updated_at
+  - team_id
+properties:
+  id:
+    type: string
+    description: The unique identifier of the project.
+  name:
+    type: string
+    description: The name of the project.
+  origins:
+    type: array
+    items:
+      $ref: ../../../projects/project-origin.yaml
+    description: |
+      The project's origins. An empty list admits no origin except a loopback
+      origin, which is admitted without a pattern.
+  created_at:
+    type: string
+    format: date-time
+    description: The time when the project was created.
+  updated_at:
+    type: string
+    format: date-time
+    description: The time when the project was last updated.
+  team_id:
+    description: |
+      The team of the platform that holds the project, whose admins
+      administer it. Null when no team holds it, before it is claimed.
+    oneOf:
+      - $ref: ../../../../components/schemas/team-id.yaml
+      - type: 'null'

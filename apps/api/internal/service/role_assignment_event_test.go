@@ -16,7 +16,7 @@ import (
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 )
 
-func TestRoleAssignmentService_Create_EventUsesAssignmentProject(t *testing.T) {
+func TestRoleAssignmentService_Create_EventOnPlatformProject(t *testing.T) {
 	t.Parallel()
 
 	userID := "user_grant01"
@@ -29,7 +29,7 @@ func TestRoleAssignmentService_Create_EventUsesAssignmentProject(t *testing.T) {
 	svc := newMockedRoleAssignmentService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
 		expectActiveUserPrincipal(s, userID)
 		expectClaimedProject(s, "proj_customer")
-		s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).DoAndReturn(
+		s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).DoAndReturn(
 			func(_ context.Context, a *domain.AuthzAssignment) error {
 				a.ID = "asgn_test01"
 				a.CreatedAt = time.Now()
@@ -51,7 +51,7 @@ func TestRoleAssignmentService_Create_EventUsesAssignmentProject(t *testing.T) {
 	assertManagedGrantEvent(t, got, domain.EventTypeRoleAssignmentCreated, "asgn_test01")
 }
 
-func TestRoleAssignmentService_Revoke_EventUsesAssignmentProject(t *testing.T) {
+func TestRoleAssignmentService_Revoke_EventOnPlatformProject(t *testing.T) {
 	t.Parallel()
 
 	homeTeam := "team_home"
@@ -63,7 +63,7 @@ func TestRoleAssignmentService_Revoke_EventUsesAssignmentProject(t *testing.T) {
 	svc := newMockedRoleAssignmentService(t, grantPlatformProjID, func(s *servicemocks.MockAllStatements) {
 		s.EXPECT().GetAuthzAssignment(gomock.Any(), "proj_customer", "asgn_1").Return(
 			testManagedGrant("asgn_1", "user_grant01"), nil)
-		s.EXPECT().RevokeAuthzAssignment(gomock.Any(), "proj_customer", "asgn_1").Return(nil)
+		s.EXPECT().RevokePlatformGrant(gomock.Any(), "proj_customer", "asgn_1").Return(nil)
 		s.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(
 			func(_ context.Context, e *domain.Event) error {
 				got = e
@@ -74,12 +74,15 @@ func TestRoleAssignmentService_Revoke_EventUsesAssignmentProject(t *testing.T) {
 	assertManagedGrantEvent(t, got, domain.EventTypeRoleAssignmentDeleted, "asgn_1")
 }
 
+// assertManagedGrantEvent holds an access change of a platform user on
+// proj_customer to the platform's event list: the event is on proj_platform
+// and its payload names the project (ADR 102 §4).
 func assertManagedGrantEvent(t *testing.T, got *domain.Event, typ domain.EventType, entityID string) {
 	t.Helper()
 	require.NotNil(t, got)
 	assert.Equal(t, typ, got.EventType)
 	assert.Equal(t, domain.EventCategoryAdmin, got.Category)
-	assert.Equal(t, "proj_customer", got.ProjectID)
+	assert.Equal(t, "proj_platform", got.ProjectID)
 	assert.Nil(t, got.TeamID)
 	require.NotNil(t, got.EntityType)
 	assert.Equal(t, "authz_assignment", *got.EntityType)
@@ -95,6 +98,7 @@ func assertManagedGrantEvent(t *testing.T, got *domain.Event, typ domain.EventTy
 			PrincipalID:   "user_grant01",
 			Role:          "viewer",
 			Resource:      "project",
+			ProjectID:     "proj_customer",
 		}, payload)
 	case domain.EventTypeRoleAssignmentDeleted:
 		var payload domain.RoleAssignmentDeletedPayload
@@ -104,6 +108,7 @@ func assertManagedGrantEvent(t *testing.T, got *domain.Event, typ domain.EventTy
 			PrincipalID:   "user_grant01",
 			Role:          "viewer",
 			Resource:      "project",
+			ProjectID:     "proj_customer",
 		}, payload)
 	default:
 		t.Fatalf("unexpected event type %s", typ)
