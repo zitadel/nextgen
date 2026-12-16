@@ -130,7 +130,10 @@ function tellOtherTabs(): void {
  * that event. The `display` and `identifier` of the event are empty.
  *
  * A user who is already signed out counts as success. The event still fires, but it bubbles to
- * `window` only when this call ended a session. It runs in the browser only.
+ * `window` only when this call ended a session. Do not call `signOut()` from a listener for this
+ * event on `document`: that listener hears the event of its own call, so it would never stop.
+ *
+ * It runs in the browser only.
  *
  * @param options - Where to go once signed out.
  * @returns Once the session is revoked and any navigation has started.
