@@ -65,6 +65,8 @@ async function dispatchSignOut(): Promise<void> {
   const pending: unknown[] = [];
   document.dispatchEvent(
     new CustomEvent("zitadel-signout", {
+      bubbles: true,
+      composed: true,
       detail: {
         display: "",
         identifier: "",
@@ -85,9 +87,25 @@ async function dispatchSignOut(): Promise<void> {
 }
 
 /**
+ * Where `@zitadel/components` keeps the page's session broadcast.
+ */
+const PAGE_BROADCAST = Symbol.for("@zitadel/components/session-broadcast");
+
+/**
  * Tells the other tabs of the site, on the channel the components listen to.
+ *
+ * With the components on the page, it posts through their broadcast: a channel never delivers to
+ * the object that posted, while one opened here would reach their listener and make this tab read
+ * the session a second time.
  */
 function tellOtherTabs(): void {
+  const page = (globalThis as Record<symbol, { announce(change: "signed-out"): void } | undefined>)[
+    PAGE_BROADCAST
+  ];
+  if (page) {
+    page.announce("signed-out");
+    return;
+  }
   if (typeof BroadcastChannel === "undefined") {
     return;
   }

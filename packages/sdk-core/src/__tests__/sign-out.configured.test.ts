@@ -82,6 +82,33 @@ const withTab = signedIn.extend<{ heard: () => Promise<unknown[]> }>({
   },
 });
 
+/**
+ * `withTab` on a page that has the components: their broadcast sits in its slot, posting on a
+ * channel of its own, which records what reaches it.
+ */
+const withComponents = withTab.extend<{ pageHeard: unknown[] }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+  pageHeard: async ({}, use) => {
+    const slot = Symbol.for("@zitadel/components/session-broadcast");
+    const channel = new BroadcastChannel("zitadel-session");
+    const messages: unknown[] = [];
+    channel.addEventListener("message", (event) => {
+      const data = (event as MessageEvent<unknown>).data;
+      if (data !== "end") {
+        messages.push(data);
+      }
+    });
+    Reflect.set(globalThis, slot, {
+      announce: (change: string) => {
+        channel.postMessage({ change });
+      },
+    });
+    await use(messages);
+    Reflect.deleteProperty(globalThis, slot);
+    channel.close();
+  },
+});
+
 describe("signOut()", () => {
   signedIn("revokes the session, and the session store reads signed out", async () => {
     await signOut();
@@ -161,6 +188,22 @@ describe("signOut()", () => {
     expect(details).toEqual([{ display: "", identifier: "", waitUntil: expect.any(Function) }]);
   });
 
+  signedIn("fires zitadel-signout bubbling and composed, as the widgets do", async () => {
+    const events: Event[] = [];
+    const listener = (event: Event): void => {
+      events.push(event);
+    };
+    page.addEventListener("zitadel-signout", listener);
+
+    try {
+      await signOut();
+    } finally {
+      page.removeEventListener("zitadel-signout", listener);
+    }
+
+    expect(events).toMatchObject([{ bubbles: true, composed: true }]);
+  });
+
   signedIn("waits for a listener's waitUntil work before navigating", async ({ location }) => {
     const seen: string[] = [];
     const listener = (event: Event): void => {
@@ -215,6 +258,36 @@ describe("signOut()", () => {
 
     expect(await heard()).toEqual([]);
   });
+
+  withComponents(
+    "tells the other tabs once through the components' broadcast",
+    async ({ heard, pageHeard: _pageHeard }) => {
+      await signOut();
+
+      expect(await heard()).toEqual([{ change: "signed-out" }]);
+    },
+  );
+
+  withComponents(
+    "does not reach the components' own channel, so this tab reads once",
+    async ({ heard, pageHeard }) => {
+      await signOut();
+      await heard();
+
+      expect(pageHeard).toEqual([]);
+    },
+  );
+
+  withComponents(
+    "announces nothing through the components when there was no session left",
+    async ({ heard, pageHeard: _pageHeard }) => {
+      applySession(null);
+
+      await signOut();
+
+      expect(await heard()).toEqual([]);
+    },
+  );
 
   withTab("tells the other tabs nothing when the revoke fails", async ({ heard, mock }) => {
     mock.failNextSignOutWithNetworkError();
