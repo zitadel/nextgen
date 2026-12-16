@@ -599,15 +599,12 @@ func (h *Handler) DeleteMyPasskey(ctx context.Context, params api.DeleteMyPasske
 	return &api.DeleteMyPasskeyNoContent{}, nil
 }
 
-// DeleteUserPasskey removes a passkey of another user. It only takes access
-// away, so it asks what revokeUserConsents asks: admin on the user's project
-// and the cover check (ADR 094 §4), with no own-session step (ADR 098 §3).
+// DeleteUserPasskey removes a passkey of a user. It changes how the user signs
+// in, so it asks what setUserPassword asks: the credential tier (ADR 094 §4,
+// ADR 098 §3).
 func (h *Handler) DeleteUserPasskey(ctx context.Context, params api.DeleteUserPasskeyParams) (api.DeleteUserPasskeyRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opAdminWrite)
+	projectID, err := h.requireCredentialTier(ctx, string(params.UserID))
 	if err != nil {
-		return nil, err
-	}
-	if err := h.requireUserCover(ctx, userAccess, projectID, string(params.UserID)); err != nil {
 		return nil, err
 	}
 	err = h.userService.DeletePasskey(ctx, service.DeletePasskeyInput{

@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
@@ -138,6 +140,36 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 
 		require.NoError(t, self(attempt).Apply(t.Context(), stmts))
 	})
+
+	for name, tc := range map[string]struct {
+		user    string
+		session string
+		chain   string
+	}{
+		"an attempt of another user joins no chain":    {user: "user_2", session: session},
+		"an attempt of another session joins no chain": {user: user, session: "sess_2"},
+		"the caller's own attempt joins its chain":     {user: user, session: session, chain: "chain_1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			stmts := found(t, passkey, "upk_2")
+			signedIn(stmts, time.Minute)
+			factor := domain.SetAuthFactorPasskey(time.Now())
+			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), project, attempt).Return(&domain.AuthAttempt{
+				ID:            attempt,
+				ProjectID:     project,
+				SessionID:     &tc.session,
+				CorrelationID: "chain_1",
+				CreatedAt:     time.Now().Add(-time.Minute),
+				TimeToLive:    new(domain.AuthAttemptTTL),
+				Checks:        []domain.AuthCheck{&domain.AuthFactorUser{UserID: tc.user}, factor},
+			}, nil)
+			ctx := audit.WithActorSlot(t.Context())
+
+			assert.ErrorIs(t, self(attempt).Apply(ctx, stmts), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+			assert.Equal(t, tc.chain, middleware.CorrelationFromContext(ctx).Chain())
+		})
+	}
 
 	t.Run("an administrator removes the last passkey without a proof", func(t *testing.T) {
 		t.Parallel()

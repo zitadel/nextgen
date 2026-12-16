@@ -157,12 +157,17 @@ func (o *DeletePasskeyUserAction) requireProof(ctx context.Context, stmts AllSta
 		if session.UserID == nil || *session.UserID != o.UserID {
 			return domain.ErrAuthAttemptUnmetAuthenticationRequirements()
 		}
-		attempt, err := loadAuthAttempt(ctx, stmts, o.ProjectID, o.AttemptID)
+		// Not loadAuthAttempt: that joins the attempt's correlation chain on
+		// reading it, and the ID is the caller's to choose.
+		attempt, err := stmts.GetAuthAttemptByID(ctx, o.ProjectID, o.AttemptID)
 		if err != nil && !errors.Is(err, domain.ErrAuthAttemptNotFound()) {
 			return signInReadFault(err, "failed to read the auth attempt of the passkey removal")
 		}
 		if err == nil {
 			in.Attempt = attempt
+			if attempt.ResolvedUserID() == o.UserID && attempt.SessionID != nil && *attempt.SessionID == o.SessionID {
+				audit.JoinCorrelation(ctx, attempt.CorrelationID)
+			}
 		}
 	}
 	if err := domain.CheckPasskeyRemoval(in); err != nil {

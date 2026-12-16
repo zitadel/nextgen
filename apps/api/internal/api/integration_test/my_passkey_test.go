@@ -5,9 +5,11 @@ package integration_test
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
+	"github.com/descope/virtualwebauthn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -597,6 +599,73 @@ func TestDeleteUserPasskey(t *testing.T) {
 		}
 		assert.Equal(t, 2, counts[domain.EventTypeSessionDeleted])
 		assert.Equal(t, 1, counts[domain.EventTypeAuthFactorPasskeyRemoved])
+	})
+
+	t.Run("a passkey check with the removed passkey fails as with an unknown one", func(t *testing.T) {
+		t.Parallel()
+		f := arrange(t, newProject(t))
+		keptAuthenticator, kept := harness.RegisterPasskeyCredential(t, f.project.ID, f.userID, "Kept")
+		removedAuthenticator, removed := harness.RegisterPasskeyCredential(t, f.project.ID, f.userID, "Removed")
+		rp := helpers.PasskeyRelyingParty
+		origin, err := url.Parse(rp.Origin)
+		require.NoError(t, err)
+		attempts := harness.EnsureAuthAttemptService(t)
+		check := func(t *testing.T, authenticator virtualwebauthn.Authenticator, credential virtualwebauthn.Credential) error {
+			t.Helper()
+			attempt, err := attempts.Create(t.Context(), service.CreateAuthAttemptInput{ProjectID: f.project.ID})
+			require.NoError(t, err)
+			_, err = harness.EnsureServiceDB(t).Statements().SetAuthAttemptFactor(t.Context(), f.project.ID, attempt.ID, &domain.AuthFactorUser{UserID: f.userID}, f.userID)
+			require.NoError(t, err)
+			issued, err := attempts.IssueChallenge(t.Context(), service.IssueChallengeInput{
+				ProjectID: f.project.ID,
+				AttemptID: attempt.ID,
+				Challenge: service.PasskeyChallenge{RPID: rp.ID, RPOrigins: []url.URL{*origin}},
+			})
+			require.NoError(t, err)
+			found, ok := issued.ChallengeByType(domain.AuthCheckTypePasskey)
+			require.True(t, ok)
+			challenge, ok := found.(*domain.AuthChallengePasskey)
+			require.True(t, ok)
+			options, err := domain.BuildPasskeyRequestOptions(challenge)
+			require.NoError(t, err)
+			assertionOptions, err := virtualwebauthn.ParseAssertionOptions(string(options))
+			require.NoError(t, err)
+			assertion := virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *assertionOptions)
+			_, err = attempts.VerifyProof(t.Context(), service.VerifyProofInput{
+				ProjectID:   f.project.ID,
+				AttemptID:   attempt.ID,
+				ChallengeID: found.GetID(),
+				Proof:       service.PasskeyProof{AssertionResponse: []byte(assertion)},
+			})
+			return err
+		}
+		require.NoError(t, check(t, removedAuthenticator, removed), "the passkey verifies before it is removed")
+
+		stored, err := harness.EnsureUserPasskeyFixture(t).ListByUser(t.Context(), f.project.ID, f.userID)
+		require.NoError(t, err)
+		var removedID string
+		for _, passkey := range stored {
+			if passkey.CredentialID == domain.EncodePasskeyCredentialID(removed.ID) {
+				removedID = passkey.ID
+			}
+		}
+		require.NotEmpty(t, removedID)
+		resp := remove(t, operatorOf(t, f.project), f, removedID)
+		require.IsType(t, &api.DeleteUserPasskeyNoContent{}, resp, helpers.MustMarshal(t, resp))
+
+		unknownAuthenticator := virtualwebauthn.NewAuthenticatorWithOptions(virtualwebauthn.AuthenticatorOptions{UserHandle: []byte(f.userID)})
+		unknown := virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+		unknownAuthenticator.AddCredential(unknown)
+		unknownErr := check(t, unknownAuthenticator, unknown)
+		require.Error(t, unknownErr)
+		removedErr := check(t, removedAuthenticator, removed)
+		require.Error(t, removedErr)
+		var unknownRefusal, removedRefusal domain.Error
+		require.ErrorAs(t, unknownErr, &unknownRefusal)
+		require.ErrorAs(t, removedErr, &removedRefusal)
+		assert.Equal(t, unknownRefusal.Code, removedRefusal.Code)
+
+		assert.NoError(t, check(t, keptAuthenticator, kept), "the passkey that stayed still verifies")
 	})
 
 	t.Run("an unknown passkey is not found", func(t *testing.T) {
