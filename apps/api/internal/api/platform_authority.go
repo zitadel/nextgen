@@ -129,8 +129,12 @@ func (a *LocalPlatformAuthority) answer(ctx context.Context, credential *platfor
 		Grants:    []cell.Grant{},
 		ExpiresAt: time.Now().Add(platformAnswerFor),
 	}
-	if expires := credential.expiresAt(); expires != nil && expires.Before(answer.ExpiresAt) {
-		answer.ExpiresAt = *expires
+	if expires := credential.expiresAt(); expires != nil {
+		at := *expires
+		answer.CredentialExpiresAt = &at
+		if expires.Before(answer.ExpiresAt) {
+			answer.ExpiresAt = at
+		}
 	}
 	if principal.UserID == "" {
 		return answer, nil
@@ -192,6 +196,7 @@ func (c *platformCredential) principal() cell.Principal {
 // expiresAt is when the credential stops being accepted, nil for never.
 func (c *platformCredential) expiresAt() *time.Time {
 	if c.kind == credentialPlatformAccessToken {
+		// A signed token carries its exp, which a cell reads itself.
 		return nil
 	}
 	return c.token.ExpiresAt

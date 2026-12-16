@@ -41,12 +41,27 @@ type database struct {
 
 var databases []database
 
-// recordingAuthority answers every question, and counts them.
-type recordingAuthority struct{ asked atomic.Int32 }
+// recordingAuthority answers every question, and counts them: a credential
+// in people stands for that person, refusedCredential is refused, and every
+// other stands for user_1.
+type recordingAuthority struct {
+	asked  atomic.Int32
+	people sync.Map
+}
+
+// refusedCredential is the credential recordingAuthority refuses.
+const refusedCredential = "zpat_refused"
 
 func (a *recordingAuthority) Authorize(_ context.Context, req cell.AuthorizeRequest) (*cell.Answer, error) {
 	a.asked.Add(1)
-	return &cell.Answer{Principal: cell.Principal{UserID: "user_1", Active: true, TokenType: "pat"}, Grants: []cell.Grant{}, ExpiresAt: time.Now().Add(10 * time.Second)}, nil
+	if req.Credential == refusedCredential {
+		return nil, cell.ErrRefused
+	}
+	userID := "user_1"
+	if person, ok := a.people.Load(req.Credential); ok {
+		userID = person.(string)
+	}
+	return &cell.Answer{Principal: cell.Principal{UserID: userID, Active: true, TokenType: "pat"}, Grants: []cell.Grant{}, ExpiresAt: time.Now().Add(10 * time.Second)}, nil
 }
 
 // platform is a platform serving /_cp/v1 over httptest, with a clock the
@@ -60,6 +75,8 @@ type platform struct {
 	keys      service.KeyService
 	projectID string
 	offset    atomic.Int64
+	// down makes the platform answer 502, as one that cannot be reached.
+	down atomic.Bool
 }
 
 func (p *platform) now() time.Time { return time.Now().Add(time.Duration(p.offset.Load())) }
@@ -97,10 +114,21 @@ func newPlatform(t *testing.T, d database) *platform {
 		cache.Disabled[service.SigningKeyCacheKey, domain.SigningKey]{},
 		cache.Disabled[service.SigningKeyCacheKey, []jose.JSONWebKey]{})
 	p.cells = service.NewCellServiceWithClock(db, project.ID, p.now)
-	p.server = httptest.NewServer(cphttp.PlatformHandler(cphttp.PlatformConfig{
+	handler := cphttp.PlatformHandler(cphttp.PlatformConfig{
 		Authority: p.authority,
 		Enroller:  p.cells,
 		Verifier:  &assertion.Verifier{Store: p.cells, Now: p.now},
+		// The platform's own cell is the test database's: every cell a
+		// test adds is another, whose projects the platform holds only
+		// placeholders of.
+		Cells: service.NewCellCallService(db, project.ID, domain.DefaultCellID),
+	})
+	p.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if p.down.Load() {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		handler.ServeHTTP(w, r)
 	}))
 	t.Cleanup(p.server.Close)
 	return p

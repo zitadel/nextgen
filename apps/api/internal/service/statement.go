@@ -35,6 +35,7 @@ type AllStatements interface {
 	ProjectRegistryStatements
 	CellStatements
 	CellSigningKeyStatements
+	CellOutboxStatements
 	OriginStatements
 	FlowDefinitionStatements
 	CryptoKeyStatements
@@ -123,6 +124,24 @@ type CellSigningKeyStatements interface {
 	ListCellSigningKeys(ctx context.Context, cellID string) ([]*domain.CellSigningKey, error)
 	// SetCellSigningKeyState moves the key to state.
 	SetCellSigningKeyState(ctx context.Context, cellID, keyID string, state domain.CellSigningKeyState) error
+}
+
+// CellOutboxStatements keep a cell's outbox (ADR 102 §4): the calls it owes
+// the platform, until the platform answers each with 2xx.
+type CellOutboxStatements interface {
+	Statements
+	// EnqueueCellOutbox records item, due at its NextAttemptAt. An item of
+	// the same key replaces the one waiting: its payload, a new revision,
+	// due again with no attempts. It sets item's Seq and Revision.
+	EnqueueCellOutbox(ctx context.Context, item *domain.CellOutboxItem) error
+	// ListDueCellOutbox returns up to limit items due at now, oldest first.
+	ListDueCellOutbox(ctx context.Context, now time.Time, limit int) ([]*domain.CellOutboxItem, error)
+	// DeleteCellOutbox deletes the item seq while it is at revision, and
+	// reports whether it did: false when a newer revision replaced it.
+	DeleteCellOutbox(ctx context.Context, seq, revision int64) (bool, error)
+	// DeferCellOutbox counts a failed attempt of the item seq at revision
+	// and makes it due at next, with why it failed.
+	DeferCellOutbox(ctx context.Context, seq, revision int64, next time.Time, lastError string) error
 }
 
 // AssertionJTIStatements remember the identity assertions (ID-JAG) used:

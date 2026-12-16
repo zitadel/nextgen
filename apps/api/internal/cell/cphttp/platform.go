@@ -30,16 +30,28 @@ type PlatformConfig struct {
 	Enroller Enroller
 	// Verifier checks the assertion of every call but the join.
 	Verifier *assertion.Verifier
+	// Cells serves the calls about the cells' projects and says where a
+	// project is placed. Without it no project is placed on any cell: a
+	// question naming one is refused, and the project calls are not served.
+	Cells CellCalls
 }
 
 // PlatformHandler serves every /_cp/v1 call a cell makes. The join is the one
 // unsigned call, since a cell has no key before it; every other call needs an
 // assertion the Verifier accepts, and its handler finds the calling cell with
-// [CallingCell].
+// [CallingCell]. /_cp/v1/authorize answers only for a project placed on the
+// calling cell (403 cell.not_placed), and, for a question naming no project,
+// the principal alone.
 func PlatformHandler(cfg PlatformConfig) http.Handler {
 	signed := http.NewServeMux()
-	signed.Handle("POST "+cell.PathAuthorize, authorizeHandler{authority: cfg.Authority})
+	signed.Handle("POST "+cell.PathAuthorize, placedAuthorizeHandler{authority: cfg.Authority, cells: cfg.Cells})
 	signed.Handle("POST "+cell.PathRotateKey, rotateKeyHandler{enroller: cfg.Enroller})
+	if cfg.Cells != nil {
+		signed.Handle("POST "+cell.PathClaimComplete, claimHandler{authority: cfg.Authority, cells: cfg.Cells})
+		signed.Handle("POST "+cell.PathProjectSummary, summaryHandler{cells: cfg.Cells})
+		signed.Handle("POST "+cell.PathProjectDeletion, deletionHandler{cells: cfg.Cells})
+		signed.Handle("POST "+cell.PathEvents, eventsHandler{cells: cfg.Cells})
+	}
 
 	mux := http.NewServeMux()
 	mux.Handle("POST "+cell.PathJoin, joinHandler{enroller: cfg.Enroller})

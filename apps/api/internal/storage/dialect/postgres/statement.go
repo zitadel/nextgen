@@ -19,6 +19,7 @@ type statements struct {
 	projectStatements
 	projectRegistryStatements
 	cellStatements
+	cellOutboxStatements
 	originStatements
 	flowDefinitionStatements
 	cryptoKeyStatements
@@ -77,6 +78,7 @@ func newStatements(client queryExecutor, cell string) statements {
 		projectStatements:             newProjectStatements(client, cell),
 		projectRegistryStatements:     newProjectRegistryStatements(client),
 		cellStatements:                newCellStatements(client),
+		cellOutboxStatements:          newCellOutboxStatements(client),
 		originStatements:              newOriginStatements(client),
 		flowDefinitionStatements:      newFlowDefinitionStatements(client),
 		cryptoKeyStatements:           newCryptoKeyStatements(client),

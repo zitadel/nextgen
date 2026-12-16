@@ -101,6 +101,11 @@ func sharedSchemaColumns(t *testing.T) []schematest.ColumnNullability {
 	cols = append(cols, schematest.ColumnNullability{Table: "cell_signing_keys", Column: "key"})
 	cols = append(cols, schematest.ColumnNullability{Table: "cell_signing_keys", Column: "state"})
 	cols = append(cols, schematest.ColumnNullability{Table: "cell_signing_keys", Column: "created_at"})
+	// ADR 102 §4: a cell's outbox.
+	for _, column := range []string{"seq", "kind", "item_key", "project_id", "payload", "revision", "attempts", "next_attempt_at", "created_at"} {
+		cols = append(cols, schematest.ColumnNullability{Table: "cell_outbox", Column: column})
+	}
+	cols = append(cols, schematest.ColumnNullability{Table: "cell_outbox", Column: "last_error", Nullable: true})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "project_id"})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "id"})
 	cols = append(cols, schematest.ColumnNullability{Table: "refresh_grants", Column: "token_id"})

@@ -200,3 +200,16 @@ func ErrCellInvalid() Error {
 func ErrCellAlreadyExists() Error {
 	return newError("cell.already_exists", "A cell with this id exists: a cell id is used once.", nil, nil)
 }
+
+// ErrPlatformUnavailable is a cell's answer to a request with a platform
+// credential while the platform does not answer in time (ADR 102 §6): 503
+// with Retry-After, never 401 or 403, so an outage signs nobody out.
+func ErrPlatformUnavailable() Error {
+	return newError("platform.unavailable", "The platform did not answer in time, so the credential could not be checked. Try again shortly.", nil, nil)
+}
+
+// ErrCellNotPlaced is the platform's refusal of a cell's call about a
+// project that is not placed on that cell (ADR 102 §3).
+func ErrCellNotPlaced() Error {
+	return newError("cell.not_placed", "The project is not placed on the calling cell.", nil, nil)
+}

@@ -281,6 +281,10 @@ const (
 	// an in-process server that answers from the same database, as a cell
 	// asks the platform.
 	PlatformAuthorityHTTP = "http"
+	// PlatformAuthoritySigned asks a platform as a cell does: signed, through
+	// /_cp/v1's Verified, as the joined cell domain.DefaultCellID, with the
+	// cell's cache of answers (NewSignedPlatform).
+	PlatformAuthoritySigned = "signed"
 	// PlatformAuthorityLegacy asks nobody: the handler verifies platform
 	// credentials itself and every check reads the platform's rows.
 	PlatformAuthorityLegacy = "legacy"
@@ -324,6 +328,9 @@ func (h *Harness) newSecurityHandler(t testing.TB, mode string, cleanup func(fun
 			cleanup(platform.Close)
 		}
 		return security.WithPlatformAuthority(cphttp.NewClient(platform.URL, platform.Client()))
+	case PlatformAuthoritySigned:
+		platform := h.newSignedPlatform(t, cleanup)
+		return security.WithPlatformAuthority(platform.Client(cphttp.WithCache()))
 	default:
 		require.FailNow(t, "unknown platform authority mode", "%q", mode)
 		return nil

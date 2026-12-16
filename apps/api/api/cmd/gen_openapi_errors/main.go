@@ -141,7 +141,7 @@ var sharedResponses = map[int][]string{
 	http.StatusUnauthorized:        {"auth.unauthorized"},
 	http.StatusInternalServerError: {"internal"},
 	http.StatusNotImplemented:      {"not_implemented"},
-	http.StatusServiceUnavailable:  {"unavailable"},
+	http.StatusServiceUnavailable:  {"platform.unavailable", "unavailable"},
 }
 
 // serverFaultStatuses carry only the server's own faults. An operation that
@@ -461,7 +461,12 @@ func writeErrorResponses(
 
 		written := map[int]string{}
 		for status, codes := range byStatus {
-			if sameCodes(codes, sharedResponses[status]) {
+			// The placeholder pass writes every operation its own files: a
+			// /platform twin (gen_platform_paths) may already reference the one
+			// the honest pass gives its project operation, and a shared
+			// reference here would leave that file missing for ogen. The
+			// honest pass removes the ones it does not write.
+			if !placeholder && sameCodes(codes, sharedResponses[status]) {
 				written[status] = strings.Repeat("../", depth) + sharedResponsesDir + "/" + sharedResponseName(status)
 				continue
 			}
@@ -1302,6 +1307,9 @@ var securityErrors = []string{
 	"domain.ErrInternal",
 	"domain.ErrNotImplemented",
 	"domain.ErrUnavailable",
+	// A cell that cannot ask the platform about a platform credential in
+	// time answers 503 platform.unavailable (ADR 102 §6).
+	"domain.ErrPlatformUnavailable",
 }
 
 // csrfErrors join for operations the session cookie may authenticate that
