@@ -392,8 +392,10 @@ select the starting step. Because choosing between the entry step and
 `authentication_requirements` depends on the session's existing proof and the
 serving release's policy, neither of which is visible to the client, the
 client cannot make this determination. Accordingly, this ADR introduces no new
-purpose, also for a passkey enrollment link
-([#3511](https://github.com/zitadel/nextgen/issues/3511), open question 1);
+purpose for a signed-in session. A flow started from a passkey enrollment
+link also keeps the `login` purpose, because the link's user is already
+registered and the flow ends with the user signed in
+([#3511](https://github.com/zitadel/nextgen/issues/3511), open question 1).
 `reauth` and `recovery` remain unimplemented in the engine.
 
 **Where the flow starts.** The server selects the starting step when the flow
