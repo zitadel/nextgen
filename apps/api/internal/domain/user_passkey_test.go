@@ -293,7 +293,7 @@ func TestNormalizePasskeyName(t *testing.T) {
 		assert.Equal(t, accepted, name)
 	}
 
-	for _, refused := range []string{"", "   ", "\t\n", "Work\x00laptop", "Work\nlaptop", "\u200b", " \u200b\ufeff ", "\u202e", "Work\u202elaptop", "Work\u2066laptop"} {
+	for _, refused := range []string{"", "   ", "\t\n", "Work\x00laptop", "Work\nlaptop", "\u200b", " \u200b\ufeff ", "\u202e", "Work\u202elaptop", "Work\u2066laptop", "\u3164", "\ufe0f"} {
 		_, err := domain.NormalizePasskeyName(refused)
 		assert.ErrorIs(t, err, domain.ErrRequestInvalid(), "%q", refused)
 	}
