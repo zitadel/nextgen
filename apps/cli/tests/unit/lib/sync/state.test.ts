@@ -151,3 +151,16 @@ describe("publishedIds", () => {
     },
   );
 });
+
+describe("readState on a root that is not an object", () => {
+  it.for(["[]", "1", "null"])(
+    "fails with a reason the CLI words, for %s",
+    async (contents, { dir }) => {
+      await writeState(dir, contents);
+
+      await expect(readState(Folder.of(dir))).rejects.toMatchObject({
+        reason: "sync-state-unreadable",
+      });
+    },
+  );
+});

@@ -1404,7 +1404,7 @@ describe("the layering of hints", () => {
     expect(readFileSync(join(source, "lib", file), "utf8")).not.toMatch(/^\s+hint[:,]/m);
   });
 
-  it("words a failure only in the base command, doctor and the named exceptions", () => {
+  it("words a failure only in the base command and doctor", () => {
     const callers = readdirSync(join(source, "cli"), { recursive: true, encoding: "utf8" })
       .filter((file) => {
         return file.endsWith(".ts") && file !== "core/advice.ts";
@@ -1417,8 +1417,6 @@ describe("the layering of hints", () => {
     expect(callers).toEqual([
       "commands/doctor/checks/types.ts",
       "commands/doctor/index.ts",
-      "commands/project/create.ts",
-      "commands/variable/set.ts",
       "core/base.ts",
     ]);
   });

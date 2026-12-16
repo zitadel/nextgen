@@ -13,7 +13,6 @@ import { z } from "zod";
 
 import { type CreatedProject, createZitadelClient, Origins, ProjectService } from "@/lib/backend";
 import { AdminClaim } from "@/lib/claim";
-import { wordedError } from "@/cli/core/advice";
 import { isCancellation, toZitadelError, ZitadelError } from "@/lib/errors";
 import { File } from "@/lib/folder";
 import { MetaSchemas } from "@/lib/meta-schemas";
@@ -210,7 +209,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       if (isCancellation(error) || this.signal.aborted) {
         throw error;
       }
-      throw ProjectCreate.namingTheProject(error, created.id, this.folder.rootDir);
+      throw this.namingTheProject(error, created.id);
     });
     const mcp = await this.connectMcpClient(project, server);
     const ownership = await this.attachToLocalAdmin(project, created, server);
@@ -322,11 +321,10 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
    *
    * @param error - What failed.
    * @param projectId - The project the server made.
-   * @param cwd - The folder the run is about, which the advice is worded for.
    * @returns The error to end the run with, with the project's id in its message and details.
    */
-  private static namingTheProject(error: unknown, projectId: string, cwd: string): ZitadelError {
-    const cause = toZitadelError(wordedError(error, cwd));
+  private namingTheProject(error: unknown, projectId: string): ZitadelError {
+    const cause = this.worded(error);
     const id = escapeControlCharacters(projectId);
     return new ZitadelError(
       cause.code,
@@ -410,7 +408,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       await this.folder
         .checkWritable(target.path, { sensitive: target.sensitive === true })
         .catch((error: unknown) => {
-          const cause = toZitadelError(wordedError(error, this.folder.rootDir));
+          const cause = this.worded(error);
           throw new ZitadelError(cause.code, `Cannot write ${target.path}: ${cause.message}`, {
             hint: `Nothing was created. ${cause.hint ?? "Make the file writable, then run the command again."}`,
             ...(cause.details === undefined ? {} : { details: cause.details }),

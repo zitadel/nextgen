@@ -185,6 +185,16 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
   private projectFolder: Folder | undefined;
 
   /**
+   * A failure as this run reports it, for a command that says more around it.
+   *
+   * @param error - What was thrown.
+   * @returns The failure, with the hint and next commands of its reason.
+   */
+  protected worded(error: unknown): ZitadelError {
+    return toZitadelError(wordedError(error, this.folder.rootDir));
+  }
+
+  /**
    * The project folder this run is about, as a {@link Folder} every file access is confined to.
    * It is built once per run from {@link cwd}.
    *
