@@ -1750,7 +1750,7 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		f := newChangePasswordFixture(t, current, nil, "pw_current")
 		*f.attempt = nil
 
-		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.ErrorIs(t, f.change(t), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 		assert.NotContains(t, *f.steps, "write")
 	})
 
@@ -1759,7 +1759,7 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		f := newChangePasswordFixture(t, current, nil, "pw_current")
 		*f.attempt = changeProofAttempt(t, domain.SetAuthFactorPassword(time.Now().Add(-3*time.Minute)))
 
-		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.ErrorIs(t, f.change(t), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 		assert.NotContains(t, *f.steps, "write")
 	})
 
@@ -1770,7 +1770,7 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		other := "sess_other"
 		(*f.attempt).SessionID = &other
 
-		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.ErrorIs(t, f.change(t), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 		assert.NotContains(t, *f.steps, "write")
 	})
 
@@ -1779,7 +1779,7 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		f := newChangePasswordFixture(t, current, nil, "pw_current")
 		*f.passkeyEnrolled = true
 
-		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.ErrorIs(t, f.change(t), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 		assert.NotContains(t, *f.steps, "write")
 	})
 
@@ -1801,7 +1801,7 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		f := newChangePasswordFixture(t, nil, nil, "")
 		*f.passkeyEnrolled = true
 
-		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.ErrorIs(t, f.change(t), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 		assert.NotContains(t, *f.steps, "write")
 	})
 
@@ -1820,7 +1820,7 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		f := newChangePasswordFixture(t, nil, nil, "")
 		*f.linkEnrolled = true
 
-		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.ErrorIs(t, f.change(t), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 		assert.NotContains(t, *f.steps, "write")
 	})
 
@@ -1856,7 +1856,7 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		f := newChangePasswordFixture(t, current, nil, "pw_current")
 		*f.passkeyEnrolled = true
 
-		assert.ErrorIs(t, underSchema(t, f, `{"password":{"enabled":true},"passkey":{"enabled":true}}`), domain.ErrUserSignInRequired())
+		assert.ErrorIs(t, underSchema(t, f, `{"password":{"enabled":true},"passkey":{"enabled":true}}`), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 	})
 
 	t.Run("a linked provider the schema turns off is not asked for", func(t *testing.T) {
@@ -1883,7 +1883,7 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		*f.passkeyEnrolled = true
 		*f.attempt = changeProofAttempt(t, domain.SetAuthFactorPasskey(time.Now().Add(-time.Minute)))
 
-		assert.ErrorIs(t, underSchema(t, f, `{"password":{"enabled":true},"passkey":{"enabled":false}}`), domain.ErrUserSignInRequired())
+		assert.ErrorIs(t, underSchema(t, f, `{"password":{"enabled":true},"passkey":{"enabled":false}}`), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 		assert.NotContains(t, *f.steps, "write")
 	})
 
@@ -1892,7 +1892,7 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		f := newChangePasswordFixture(t, nil, nil, "")
 		*f.linkEnrolled = true
 
-		assert.ErrorIs(t, underSchema(t, f, `{"password":{"enabled":true},"sso":{"enabled":true,"providers":["github"]}}`), domain.ErrUserSignInRequired())
+		assert.ErrorIs(t, underSchema(t, f, `{"password":{"enabled":true},"sso":{"enabled":true,"providers":["github"]}}`), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 		assert.NotContains(t, *f.steps, "write")
 	})
 

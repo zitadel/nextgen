@@ -1751,8 +1751,8 @@ func TestChangeMyPassword(t *testing.T) {
 			api.UpdateMyPasswordParams{ProjectID: api.ProjectID(project.ID)},
 		)
 		require.NoError(t, err)
-		require.IsType(t, &api.UpdateMyPasswordForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, domain.ErrUserSignInRequired().Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordForbidden).Type)))
+		require.IsType(t, &api.UpdateMyPasswordConflict{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordConflict).Type)))
 		assert.NoError(t, signIn(realPassword))
 	})
 
@@ -1790,8 +1790,8 @@ func TestChangeMyPassword(t *testing.T) {
 			api.UpdateMyPasswordParams{ProjectID: api.ProjectID(project.ID)},
 		)
 		require.NoError(t, err)
-		require.IsType(t, &api.UpdateMyPasswordForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, domain.ErrUserSignInRequired().Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordForbidden).Type)))
+		require.IsType(t, &api.UpdateMyPasswordConflict{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordConflict).Type)))
 	})
 
 	t.Run("a user with a password and several passkeys is asked for proof, not failed", func(t *testing.T) {
@@ -1816,8 +1816,8 @@ func TestChangeMyPassword(t *testing.T) {
 			api.UpdateMyPasswordParams{ProjectID: api.ProjectID(project.ID)},
 		)
 		require.NoError(t, err)
-		require.IsType(t, &api.UpdateMyPasswordForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, domain.ErrUserSignInRequired().Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordForbidden).Type)))
+		require.IsType(t, &api.UpdateMyPasswordConflict{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code, string(api.ErrorCode(resp.(*api.UpdateMyPasswordConflict).Type)))
 	})
 
 	t.Run("a user with a password must give it", func(t *testing.T) {

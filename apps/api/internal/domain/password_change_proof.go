@@ -1,7 +1,9 @@
 package domain
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -50,6 +52,37 @@ type PasswordChangeProof struct {
 // Holds reports whether the proof holds.
 func (p PasswordChangeProof) Holds() bool {
 	return p.Reason == ""
+}
+
+// PasswordChangeProofDetails tells a client why a password change's attempt does
+// not prove the change: the reason, one of the SignIn… reasons, and the factor
+// types the attempt does not prove in time, lowercased.
+type PasswordChangeProofDetails struct {
+	Reason         string   `json:"reason"`
+	MissingFactors []string `json:"missing_factors,omitempty"`
+}
+
+// PasswordChangeProofRefused is [ErrAuthAttemptUnmetAuthenticationRequirements]
+// for a password change whose attempt does not prove a fresh check of every
+// enrolled factor type, or is not usable for the proof at all. Its details name
+// the reason and the missing factor types.
+//
+// @param proof the decision of [DecidePasswordChangeProof], which must not hold.
+// @returns the refusal with its reason and missing factor types.
+func PasswordChangeProofRefused(proof PasswordChangeProof) Error {
+	missing := make([]string, 0, len(proof.Missing))
+	for _, typ := range proof.Missing {
+		missing = append(missing, strings.ToLower(typ.String()))
+	}
+	details := PasswordChangeProofDetails{Reason: proof.Reason, MissingFactors: missing}
+	if proof.Reason == SignInAttemptUnusable {
+		return ErrAuthAttemptUnmetAuthenticationRequirements().
+			WithMessage("Sign in again, then retry: the attempt that proves this change is missing, expired or not yours.").
+			WithDetails(details)
+	}
+	return ErrAuthAttemptUnmetAuthenticationRequirements().
+		WithMessage(fmt.Sprintf("Sign in again, then retry: this change needs a fresh check of %s in one attempt.", strings.Join(missing, " and "))).
+		WithDetails(details)
 }
 
 // DecidePasswordChangeProof decides whether the attempt proves a fresh check of

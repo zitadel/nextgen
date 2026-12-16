@@ -4393,8 +4393,9 @@ type Invoker interface {
 	// check is made in that attempt and within the last 15 minutes. A user who has only a password needs
 	// only the password check. A check that is missing, stale, or made before the attempt began does not
 	// count, and an attempt that does not exist, belongs to someone else, or has expired is not usable.
-	// Either refuses the change with `user.sign_in_required`, and nothing changes. Its
-	// `details.missing_factors` lists the factor types the attempt does not prove in time.
+	// Either refuses the change with `att.unmet_authentication_requirements` (`409`), and nothing changes.
+	// Its `details.reason` says why, `proof_missing` or `attempt_unusable`, and `details.missing_factors`
+	// lists the factor types the attempt does not prove in time.
 	//
 	// A user with no password sets a first one without a current password. A user who has a passkey or a
 	// linked identity provider proves those factors in an attempt, as above. A user who has no factor at
@@ -4447,8 +4448,9 @@ type Invoker interface {
 	// check is made in that attempt and within the last 15 minutes. A user who has only a password needs
 	// only the password check. A check that is missing, stale, or made before the attempt began does not
 	// count, and an attempt that does not exist, belongs to someone else, or has expired is not usable.
-	// Either refuses the change with `user.sign_in_required`, and nothing changes. Its
-	// `details.missing_factors` lists the factor types the attempt does not prove in time.
+	// Either refuses the change with `att.unmet_authentication_requirements` (`409`), and nothing changes.
+	// Its `details.reason` says why, `proof_missing` or `attempt_unusable`, and `details.missing_factors`
+	// lists the factor types the attempt does not prove in time.
 	//
 	// A user with no password sets a first one without a current password. A user who has a passkey or a
 	// linked identity provider proves those factors in an attempt, as above. A user who has no factor at
@@ -42778,8 +42780,9 @@ func (c *Client) sendSubmitPlatformFlowStep(ctx context.Context, request *FlowSu
 // check is made in that attempt and within the last 15 minutes. A user who has only a password needs
 // only the password check. A check that is missing, stale, or made before the attempt began does not
 // count, and an attempt that does not exist, belongs to someone else, or has expired is not usable.
-// Either refuses the change with `user.sign_in_required`, and nothing changes. Its
-// `details.missing_factors` lists the factor types the attempt does not prove in time.
+// Either refuses the change with `att.unmet_authentication_requirements` (`409`), and nothing changes.
+// Its `details.reason` says why, `proof_missing` or `attempt_unusable`, and `details.missing_factors`
+// lists the factor types the attempt does not prove in time.
 //
 // A user with no password sets a first one without a current password. A user who has a passkey or a
 // linked identity provider proves those factors in an attempt, as above. A user who has no factor at
@@ -42973,8 +42976,9 @@ func (c *Client) sendUpdateMyPassword(ctx context.Context, request *UpdateMyPass
 // check is made in that attempt and within the last 15 minutes. A user who has only a password needs
 // only the password check. A check that is missing, stale, or made before the attempt began does not
 // count, and an attempt that does not exist, belongs to someone else, or has expired is not usable.
-// Either refuses the change with `user.sign_in_required`, and nothing changes. Its
-// `details.missing_factors` lists the factor types the attempt does not prove in time.
+// Either refuses the change with `att.unmet_authentication_requirements` (`409`), and nothing changes.
+// Its `details.reason` says why, `proof_missing` or `attempt_unusable`, and `details.missing_factors`
+// lists the factor types the attempt does not prove in time.
 //
 // A user with no password sets a first one without a current password. A user who has a passkey or a
 // linked identity provider proves those factors in an attempt, as above. A user who has no factor at

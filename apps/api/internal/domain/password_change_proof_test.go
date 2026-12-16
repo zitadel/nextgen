@@ -270,3 +270,29 @@ func TestDecidePasswordChangeProof(t *testing.T) {
 		})
 	}
 }
+
+func TestPasswordChangeProofRefusedIsUnmetAuthenticationRequirements(t *testing.T) {
+	t.Parallel()
+
+	missing := domain.PasswordChangeProof{
+		Reason:  domain.SignInProofMissing,
+		Missing: []domain.AuthCheckType{domain.AuthCheckTypePassword, domain.AuthCheckTypePasskey},
+	}
+	refusal := domain.PasswordChangeProofRefused(missing)
+	assert.ErrorIs(t, refusal, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	assert.Equal(t, domain.PasswordChangeProofDetails{
+		Reason:         domain.SignInProofMissing,
+		MissingFactors: []string{"password", "passkey"},
+	}, refusal.Details)
+
+	unusable := domain.PasswordChangeProof{
+		Reason:  domain.SignInAttemptUnusable,
+		Missing: []domain.AuthCheckType{domain.AuthCheckTypePassword},
+	}
+	refusal = domain.PasswordChangeProofRefused(unusable)
+	assert.ErrorIs(t, refusal, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	assert.Equal(t, domain.PasswordChangeProofDetails{
+		Reason:         domain.SignInAttemptUnusable,
+		MissingFactors: []string{"password"},
+	}, refusal.Details)
+}

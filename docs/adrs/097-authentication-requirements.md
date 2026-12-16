@@ -852,7 +852,11 @@ session, and the following rules apply to it:
      enrolled factor the release offers, is refused, because nothing in the
      request can prove it. A user with no factor at all sets a first password on
      a recent sign-in alone. TOTP has no check type yet, so a
-     TOTP enrolment is not required until one exists.
+     TOTP enrolment is not required until one exists. Every proof that does not
+     hold, whether a check is missing or the attempt is unusable, answers
+     `409` with `att.unmet_authentication_requirements`, its details naming the
+     `reason` and the `missing_factors`; a refusal about the sign-in itself, such
+     as a session too old for a first password, stays `user.sign_in_required`.
 
 2. Requests to add/remove that arrive before these checks are complete are
    refused.

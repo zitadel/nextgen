@@ -194223,6 +194223,22 @@ func (s UpdateMyPasswordConflict) Encode(e *jx.Encoder) {
 
 func (s UpdateMyPasswordConflict) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AttUnmetAuthenticationRequirementsUpdateMyPasswordConflict:
+		e.FieldStart("code")
+		e.Str("att.unmet_authentication_requirements")
+		{
+			s := s.AttUnmetAuthenticationRequirements
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case RelNoDefaultUpdateMyPasswordConflict:
 		e.FieldStart("code")
 		e.Str("rel.no_default")
@@ -194297,6 +194313,9 @@ func (s *UpdateMyPasswordConflict) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "att.unmet_authentication_requirements":
+					s.Type = AttUnmetAuthenticationRequirementsUpdateMyPasswordConflict
+					found = true
 				case "rel.no_default":
 					s.Type = RelNoDefaultUpdateMyPasswordConflict
 					found = true
@@ -194320,6 +194339,10 @@ func (s *UpdateMyPasswordConflict) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AttUnmetAuthenticationRequirementsUpdateMyPasswordConflict:
+		if err := s.AttUnmetAuthenticationRequirements.Decode(d); err != nil {
+			return err
+		}
 	case RelNoDefaultUpdateMyPasswordConflict:
 		if err := s.RelNoDefault.Decode(d); err != nil {
 			return err

@@ -123588,10 +123588,11 @@ func (*UpdateMyPasswordBadRequest) updateMyPlatformPasswordRes() {}
 // UpdateMyPasswordConflict represents sum type.
 type UpdateMyPasswordConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type         UpdateMyPasswordConflictType
-	RelNoDefault RelNoDefault
-	RelRevoked   RelRevoked
-	UserConflict UserConflict
+	Type                               UpdateMyPasswordConflictType
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
+	RelNoDefault                       RelNoDefault
+	RelRevoked                         RelRevoked
+	UserConflict                       UserConflict
 }
 
 // UpdateMyPasswordConflictType is oneOf type of UpdateMyPasswordConflict.
@@ -123599,10 +123600,16 @@ type UpdateMyPasswordConflictType string
 
 // Possible values for UpdateMyPasswordConflictType.
 const (
-	RelNoDefaultUpdateMyPasswordConflict UpdateMyPasswordConflictType = "rel.no_default"
-	RelRevokedUpdateMyPasswordConflict   UpdateMyPasswordConflictType = "rel.revoked"
-	UserConflictUpdateMyPasswordConflict UpdateMyPasswordConflictType = "user.conflict"
+	AttUnmetAuthenticationRequirementsUpdateMyPasswordConflict UpdateMyPasswordConflictType = "att.unmet_authentication_requirements"
+	RelNoDefaultUpdateMyPasswordConflict                       UpdateMyPasswordConflictType = "rel.no_default"
+	RelRevokedUpdateMyPasswordConflict                         UpdateMyPasswordConflictType = "rel.revoked"
+	UserConflictUpdateMyPasswordConflict                       UpdateMyPasswordConflictType = "user.conflict"
 )
+
+// IsAttUnmetAuthenticationRequirements reports whether UpdateMyPasswordConflict is AttUnmetAuthenticationRequirements.
+func (s UpdateMyPasswordConflict) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsUpdateMyPasswordConflict
+}
 
 // IsRelNoDefault reports whether UpdateMyPasswordConflict is RelNoDefault.
 func (s UpdateMyPasswordConflict) IsRelNoDefault() bool {
@@ -123617,6 +123624,27 @@ func (s UpdateMyPasswordConflict) IsRelRevoked() bool {
 // IsUserConflict reports whether UpdateMyPasswordConflict is UserConflict.
 func (s UpdateMyPasswordConflict) IsUserConflict() bool {
 	return s.Type == UserConflictUpdateMyPasswordConflict
+}
+
+// SetAttUnmetAuthenticationRequirements sets UpdateMyPasswordConflict to AttUnmetAuthenticationRequirements.
+func (s *UpdateMyPasswordConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsUpdateMyPasswordConflict
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if UpdateMyPasswordConflict is AttUnmetAuthenticationRequirements.
+func (s UpdateMyPasswordConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsUpdateMyPasswordConflict returns new UpdateMyPasswordConflict from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsUpdateMyPasswordConflict(v AttUnmetAuthenticationRequirements) UpdateMyPasswordConflict {
+	var s UpdateMyPasswordConflict
+	s.SetAttUnmetAuthenticationRequirements(v)
+	return s
 }
 
 // SetRelNoDefault sets UpdateMyPasswordConflict to RelNoDefault.
@@ -123985,8 +124013,8 @@ type UpdateMyPasswordRequest struct {
 	// a passkey, or a linked identity provider. The attempt must hold a verified check of every factor
 	// type the user has enrolled, each made in that attempt and within the last 15 minutes. A user with
 	// none of these sets a first password without it, and the value is ignored. The change is refused with
-	// `user.sign_in_required` when a check is missing or stale, and its details name the missing factor
-	// types in `missing_factors`.
+	// `att.unmet_authentication_requirements` (`409`) when a check is missing or stale, and its details
+	// name the missing factor types in `missing_factors`.
 	AuthAttemptID OptAttemptID `json:"auth_attempt_id"`
 	// The password to set. It must meet the project's password policy, which also refuses a recently used
 	// one.

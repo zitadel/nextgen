@@ -1247,6 +1247,7 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 // sign-in off, domain.ErrUserPasswordInvalid when the current password is wrong,
 // domain.ErrUserConflict when the password changed after it was verified,
 // user.sign_in_required when the session is gone, or too old for a first password,
+// att.unmet_authentication_requirements when the attempt does not prove the change,
 // a policy error when the new one is refused, or an internal error.
 func (s *userService) ChangeMyPassword(ctx context.Context, input ChangeMyPasswordInput) (err error) {
 	ctx, end := startSpan(ctx, "UserService.ChangeMyPassword")
@@ -1937,8 +1938,8 @@ func (a *passwordChangeProofAction) Prepare(context.Context) error { return nil 
 //
 // @param ctx the transaction's context.
 // @param stmts the statements of the transaction.
-// @returns user.sign_in_required naming the missing factor types, or an internal
-// error when the factors or the attempt cannot be read.
+// @returns att.unmet_authentication_requirements naming the missing factor types,
+// or an internal error when the factors or the attempt cannot be read.
 func (a *passwordChangeProofAction) Apply(ctx context.Context, stmts AllStatements) error {
 	methods, err := a.pinnedMethods(ctx, stmts)
 	if err != nil {
@@ -1977,7 +1978,7 @@ func (a *passwordChangeProofAction) Apply(ctx context.Context, stmts AllStatemen
 	if proof.Holds() {
 		return nil
 	}
-	return domain.UserSignInRequiredProof(proof)
+	return domain.PasswordChangeProofRefused(proof)
 }
 
 // pinnedMethods reads the ways in the user's schema, as the release that serves
