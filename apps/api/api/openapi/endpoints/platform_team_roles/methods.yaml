@@ -46,6 +46,8 @@ get:
       $ref: ../../components/responses/bad-request-response.yaml
     '404':
       $ref: errors/getPlatformTeamRole-not-found.yaml
+    '421':
+      $ref: ../../components/responses/misdirected-request-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -122,6 +124,8 @@ put:
       $ref: errors/setPlatformTeamRole-not-found.yaml
     '409':
       $ref: errors/setPlatformTeamRole-conflict.yaml
+    '421':
+      $ref: ../../components/responses/misdirected-request-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
@@ -177,6 +181,8 @@ delete:
       $ref: errors/deletePlatformTeamRole-not-found.yaml
     '409':
       $ref: errors/deletePlatformTeamRole-conflict.yaml
+    '421':
+      $ref: ../../components/responses/misdirected-request-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:

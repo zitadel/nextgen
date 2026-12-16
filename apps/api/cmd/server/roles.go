@@ -1,0 +1,165 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	slogctx "github.com/veqryn/slog-context"
+
+	"github.com/zitadel/nextgen/internal/api"
+	"github.com/zitadel/nextgen/internal/api/middleware"
+	"github.com/zitadel/nextgen/internal/cell"
+	"github.com/zitadel/nextgen/internal/cell/cphttp"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/jobs"
+	"github.com/zitadel/nextgen/internal/service"
+)
+
+// app is what a start built: the handler the server listens with, and what
+// stops when it does.
+type app struct {
+	handler http.Handler
+	db      *service.DB
+	keys    service.KeyService
+	jobs    *jobs.Engine
+	closers []func()
+}
+
+// onClose has close run stop, after everything added later.
+func (a *app) onClose(stop func()) {
+	a.closers = append(a.closers, stop)
+}
+
+// close stops what the app started, last started first.
+func (a *app) close() {
+	for _, stop := range slices.Backward(a.closers) {
+		stop()
+	}
+	a.closers = nil
+}
+
+// inMemoryPlatformURL is the platform's URL as its built-in cell asks it: the
+// request never leaves the process (cphttp.InMemoryTransport), so the host
+// names nothing on a network.
+const inMemoryPlatformURL = "http://platform.internal"
+
+// cellOutboxPeriod is how often a cell sends what its outbox holds.
+const cellOutboxPeriod = 5 * time.Second
+
+// sideOf says which side of a deployment with cells serves a request
+// (api.SideOfPath), the console's paths included: the console signs in to
+// the platform.
+func sideOf(cfg ServerConfig) func(*http.Request) api.Side {
+	consolePath := strings.TrimRight(cfg.ConsolePath, "/")
+	return func(r *http.Request) api.Side {
+		path := r.URL.EscapedPath()
+		if path == consoleRuntimePath || (consolePath != "" && (path == consolePath || strings.HasPrefix(path, consolePath+"/"))) {
+			return api.SidePlatform
+		}
+		return api.SideOfPath(path)
+	}
+}
+
+// bySide serves a request of the cell's side with cellSide, and every other
+// with platformSide: a platform with its built-in cell, in one process.
+func bySide(sideOf func(*http.Request) api.Side, platformSide, cellSide http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if sideOf(r) == api.SideCell {
+			cellSide.ServeHTTP(w, r)
+			return
+		}
+		platformSide.ServeHTTP(w, r)
+	})
+}
+
+// mountCellCalls mounts the calls the cells make under /_cp/v1 (ADR 102 §3,
+// §4, §7), the join unsigned and every other call behind the assertion
+// check, outside the API's chain: a cell's call carries no session, no CSRF
+// token and no credential of the API.
+func mountCellCalls(cfg cphttp.PlatformConfig) muxMount {
+	return func(mux *http.ServeMux, _, observe func(http.Handler) http.Handler, _ api.Servers) error {
+		mux.Handle("/_cp/v1/", observe(cphttp.PlatformHandler(cfg)))
+		return nil
+	}
+}
+
+// enrollBuiltinCell enrolls the platform's built-in cell with the platform,
+// as a platform admin and a remote cell would (ADR 102 §7, §10), unless it
+// has joined: the platform records the cell, and the cell joins with the
+// one-time token over platform, the in-memory client.
+func enrollBuiltinCell(ctx context.Context, cfg Config, cells *service.CellService, keys *service.CellKeyService, platform *http.Client) error {
+	joined, err := keys.HasKey(ctx)
+	if err != nil || joined {
+		return err
+	}
+	cellURL, err := publicOrigin(cfg.Server.PublicBase)
+	if err != nil {
+		return err
+	}
+	jurisdiction := cfg.Cell.Jurisdiction
+	if jurisdiction == "" {
+		jurisdiction = defaultBuiltinCellJurisdiction
+	}
+	_, token, err := cells.Create(ctx, cfg.Cell.ID, jurisdiction, cellURL)
+	if errors.Is(err, domain.ErrCellAlreadyExists()) {
+		return fmt.Errorf("the built-in cell %s is a cell of the platform, but holds no key to sign with: a start stopped between adding and joining it, and its join token is gone", cfg.Cell.ID)
+	}
+	if err != nil {
+		return fmt.Errorf("add the built-in cell %s: %w", cfg.Cell.ID, err)
+	}
+	if err := cphttp.Join(ctx, platform, inMemoryPlatformURL, cfg.Cell.ID, token, keys); err != nil {
+		return fmt.Errorf("join the built-in cell %s: %w", cfg.Cell.ID, err)
+	}
+	slog.InfoContext(ctx, "the built-in cell joined the platform", slog.String("cell", cfg.Cell.ID))
+	return nil
+}
+
+// startCell is a cell's side of the platform, once it has joined: the client
+// that asks the platform signed with the cell's key, sent through transport
+// (the network when nil), keeping the platform's answers as ADR 102 §6 says;
+// and the outbox worker, registered with engine, that sends the platform what
+// the cell owes it (ADR 102 §4).
+func startCell(ctx context.Context, cellID, platformURL string, keys *service.CellKeyService, transport http.RoundTripper,
+	db *service.DB, engine *jobs.Engine,
+) (*cphttp.Client, error) {
+	client := cphttp.NewClient(platformURL, cphttp.NewSignedClient(cellID, keys, transport), cphttp.WithCache())
+	var _ cell.PlatformAuthority = client
+	sender := service.NewCellOutboxSender(db, client)
+	if err := engine.RegisterWorker("cell-outbox", service.JobNameCellOutbox, func(ctx context.Context, _ jobs.Work) error {
+		return sender.Perform(ctx)
+	}, jobs.WorkerOpts{}); err != nil {
+		return nil, err
+	}
+	setOutbox := func(ctx context.Context) error {
+		return db.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+			_, err := tx.Statements().SetPeriodic(ctx, service.JobNameCellOutbox, cellOutboxPeriod, domain.PeriodicOpts{})
+			return err
+		})
+	}
+	if err := setOutbox(ctx); err != nil {
+		// Soft-fail, as sessions.gc: the outbox waits, nothing is lost.
+		slog.WarnContext(ctx, "jobs: could not SetPeriodic cell.outbox; retrying in background", slogctx.Err(err))
+		go retrySetPeriodic(ctx, time.Second, 30*time.Second, setOutbox)
+	}
+	return client, nil
+}
+
+// observeWith is the request ID, the access log and panic recovery: the
+// middleware of a mount outside the API's chain.
+func observeWith(cfg ServerConfig, reqIDGen middleware.RequestIDGenerator) func(http.Handler) http.Handler {
+	return func(h http.Handler) http.Handler {
+		return middleware.Chain(h,
+			func(next http.Handler) http.Handler {
+				return middleware.WithRequestContextMiddleware(reqIDGen, cfg.RequestIDHeader, next)
+			},
+			middleware.WithLogging,
+			api.WithRecover,
+		)
+	}
+}
