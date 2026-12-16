@@ -384,7 +384,8 @@ another tab or by expiring, signs out without an error. It renders only once
 the read names a user: while it loads, when there is no session, or when the
 first read fails, and once signed out without a `post-sign-out-url`, it renders
 nothing. It reads the session when a project first resolves, and again when
-another tab of the site signs in or out with the components, when it is attached again, and when
+another tab of the site signs in or out with the components or an SDK's `signOut()`, when it is
+attached again, and when
 the Back button restores the page. It updates in place: a sign-in elsewhere
 shows the user, and a sign-out elsewhere hides the menu. The page itself stays
 where it is; see [Following other tabs](#following-other-tabs) to send it to

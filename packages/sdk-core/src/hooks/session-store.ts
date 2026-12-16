@@ -73,7 +73,7 @@ export interface ZitadelSessionSnapshot {
  * It reads the project and proxy path that `configureZitadel()` set up. The store holds one answer
  * for the page: it reads when something first subscribes and keeps the answer for the rest of the
  * page's life. It reads again only on `refresh()`, on sign-out, when another tab of the site signs
- * in or out with the components, when the Back button restores the page, and once
+ * in or out with the components or `signOut()`, when the Back button restores the page, and once
  * `configureZitadel()` supplies the project it lacked. A failed read is an answer too: a later
  * subscriber does not read again, so mounting a component never starts a read after the first one.
  *
