@@ -48,9 +48,6 @@
     },
     "./package.json": "./package.json"
   },
-  "bin": {
-    "zitadel-check": "./dist/zitadel-check.mjs"
-  },
   "scripts": {
     "build": "tsdown && attw --pack . --profile=esm-only --no-emoji --no-summary --ignore-rules=false-esm",
     "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
@@ -81,6 +78,7 @@
   "devDependencies": {
     "@playwright/test": "catalog:",
     "@types/node": "catalog:",
+    "@zitadel/login-checks": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
     "msw": "catalog:",
     "tsdown": "catalog:",

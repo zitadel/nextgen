@@ -1,3 +1,13 @@
+import { ConfigurationError, notJson } from "./configuration";
+import {
+  explainPromiseBreak,
+  explainPromiseUnread,
+  inChecks,
+  inItsOwnWords,
+  together,
+  type Explanation,
+  type Places,
+} from "./explain";
 import type { Credential, StuckStep } from "./journey";
 import { PROFILE_PHRASES } from "./profiles";
 import type { CheckStatus, Verdict } from "./rules";
@@ -89,13 +99,13 @@ const isEveryone = (who: string): boolean => who === "everyone";
  */
 export function parsePromises(raw: string, path: string): LoginPromise[] {
   const fail = (message: string): never => {
-    throw new Error(`${path}: ${message}`);
+    throw new ConfigurationError(path, message);
   };
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch (error) {
-    return fail(error instanceof Error ? error.message : String(error));
+    return fail(notJson(error));
   }
   if (!isRecord(parsed)) {
     return fail('must be an object with "promises"');
@@ -310,7 +320,22 @@ export interface PromiseSubject {
   title: string;
   status: CheckStatus;
   reason?: string;
+  /** What the check's own failure means, for a promise it breaks to say the same. */
+  explanation?: string;
+  suggestedFix?: string;
   outcome?: Outcome;
+}
+
+/** What a promise came to, with what it means when it is not kept. */
+export type PromiseVerdict = Verdict & Partial<Explanation>;
+
+/** Nowhere to point a fix at: what judging a promise without its configuration has. */
+const NOWHERE: Places = { flows: new Map(), connections: new Map() };
+
+/** One way a subject breaks a promise: in the engine's words, and explained. */
+interface Broken {
+  text: string;
+  explained: Explanation;
 }
 
 /**
@@ -323,32 +348,48 @@ export function judgePromise(input: {
   results: readonly PromiseSubject[];
   /** Whether the run had `--revert`. */
   revert: boolean;
-}): Verdict {
+  /** Where the configuration keeps what a fix would change. */
+  places?: Places;
+}): PromiseVerdict {
   const { promise, results } = input;
+  const places = input.places ?? NOWHERE;
   if (promise.after === "revert" && !input.revert) {
     return {
       status: "unverified",
       reason: "needs --revert: without it this run does not go the way back",
+      ...explainPromiseUnread({ kind: "needs_revert" }),
     };
   }
   const ends = endOf(promise);
   const ids = subjectsOf(promise, results);
   const subjects = results.filter((result) => ids.includes(result.id));
   const broken: string[] = [];
+  const explained: Explanation[] = [];
   const unknown: string[] = [];
   const held: string[] = [];
   if (subjects.length === 0) {
-    const nobody = `nobody to read it against: ${absent(promise)}`;
+    const why = absent(promise);
+    const nobody = `nobody to read it against: ${why}`;
     // Someone who must get in and is not even tried is locked out. Someone
     // who must be refused and is not tried shows nothing.
-    (ends === "refused" ? unknown : broken).push(nobody);
+    if (ends === "refused") {
+      unknown.push(nobody);
+    } else {
+      broken.push(nobody);
+      explained.push(explainPromiseBreak({ kind: "nobody", why }, places));
+    }
   }
   // The same problem on several checks is said once, with all of them named.
-  const problems = new Map<string, string[]>();
+  const problems = new Map<string, { ids: string[]; explained: Explanation }>();
   for (const subject of subjects) {
-    const read = readSubject(promise, ends, subject);
+    const read = readSubject(promise, ends, subject, places);
     for (const problem of read.broken) {
-      problems.set(problem, [...(problems.get(problem) ?? []), subject.id]);
+      const known = problems.get(problem.text);
+      if (known) {
+        known.ids.push(subject.id);
+      } else {
+        problems.set(problem.text, { ids: [subject.id], explained: problem.explained });
+      }
     }
     if (read.broken.length > 0) {
       continue;
@@ -359,8 +400,10 @@ export function judgePromise(input: {
       held.push(subject.id);
     }
   }
-  for (const [problem, ids] of problems) {
+  for (const [problem, { ids, explained: what }] of problems) {
     broken.push(`${ids.join(", ")}: ${problem}`);
+    // Where the promise is about several walks, say which of them it is.
+    explained.push(subjects.length > 1 ? inChecks(what, ids) : what);
   }
   // Two factor types for everyone is also the floor: what the server does
   // with someone who takes the skip link.
@@ -370,8 +413,10 @@ export function judgePromise(input: {
       broken.push(
         "MFA is not on in this configuration (mfa_enabled), so the server holds nobody to two factor types",
       );
+      explained.push(explainPromiseBreak({ kind: "mfa_off" }, places));
     } else if (floor.status === "failed") {
       broken.push(`mfa: ${floor.reason ?? "failed"}`);
+      explained.push(ownExplanation(floor, floor.reason ?? "failed"));
     } else if (floor.status === "unverified") {
       unknown.push(`mfa: ${floor.reason ?? "not verified"}`);
     } else {
@@ -379,25 +424,38 @@ export function judgePromise(input: {
     }
   }
   if (broken.length > 0) {
-    return { status: "failed", reason: broken.join("; ") };
+    return { status: "failed", reason: broken.join("; "), ...together(explained) };
   }
   if (unknown.length > 0) {
-    return { status: "unverified", reason: unknown.join("; ") };
+    const reason = unknown.join("; ");
+    return { status: "unverified", reason, ...explainPromiseUnread({ kind: "unknown", reason }) };
   }
   if (held.length === 0) {
     return {
       status: "unverified",
       reason: "nobody got in during this run, so no session shows it",
+      ...explainPromiseUnread({ kind: "nobody_got_in" }),
     };
   }
   return { status: "passed", note: `held for ${held.join(", ")}` };
+}
+
+/** What a check says of its own failure, or the engine's words for it where it says nothing. */
+function ownExplanation(subject: PromiseSubject, text: string): Explanation {
+  return subject.explanation
+    ? {
+        explanation: subject.explanation,
+        ...(subject.suggestedFix ? { suggestedFix: subject.suggestedFix } : {}),
+      }
+    : inItsOwnWords(text);
 }
 
 function readSubject(
   promise: LoginPromise,
   ends: LoginPromise["ends"],
   subject: PromiseSubject,
-): { broken: string[]; unknown?: string; held?: boolean } {
+  places: Places,
+): { broken: Broken[]; unknown?: string; held?: boolean } {
   const { outcome } = subject;
   if (!outcome) {
     return {
@@ -408,7 +466,14 @@ function readSubject(
   const session = outcome.methods.join(" + ") || "no factor";
   if (ends === "refused") {
     if (outcome.signedIn) {
-      return { broken: [`got in (signed in with ${session})`] };
+      return {
+        broken: [
+          {
+            text: `got in (signed in with ${session})`,
+            explained: explainPromiseBreak({ kind: "got_in", session }, places),
+          },
+        ],
+      };
     }
     return outcome.stopped === "broken"
       ? {
@@ -418,30 +483,53 @@ function readSubject(
       : { broken: [], held: true };
   }
   if (ends === "signed_in" && (!outcome.signedIn || outcome.problems.length > 0)) {
-    return { broken: [outcome.problems.join("; ") || "did not get in"] };
+    const text = outcome.problems.join("; ") || "did not get in";
+    // The promise is broken by what broke the walk: say what the walk's own check says.
+    return { broken: [{ text, explained: ownExplanation(subject, text) }] };
   }
   if (!outcome.signedIn) {
     // A promise about sessions has nothing to read where there is none.
     return { broken: [] };
   }
-  const broken: string[] = [];
+  const broken: Broken[] = [];
   if (promise.enrolls && !outcome.enrolled.includes(promise.enrolls)) {
-    broken.push(`got in without creating a ${promise.enrolls} (signed in with ${session})`);
+    broken.push({
+      text: `got in without creating a ${promise.enrolls} (signed in with ${session})`,
+      explained: explainPromiseBreak(
+        { kind: "not_enrolled", credential: promise.enrolls, session },
+        places,
+      ),
+    });
   }
+  // The connection a walk went through is the last part of its check's id.
+  const key = subject.id.split(":").at(-1) ?? "";
+  const connection = key === "password" || isProfile(key) ? undefined : key;
   for (const property of promise.from_provider ?? []) {
     if (!outcome.fromProvider.includes(property)) {
       const step = outcome.asked[property];
-      broken.push(
-        step
+      broken.push({
+        text: step
           ? `"${property}" did not come from the provider: the person had to type it on step "${step}"`
           : `"${property}" did not come from the provider: no claim landed in it`,
-      );
+        explained: explainPromiseBreak(
+          {
+            kind: "not_from_provider",
+            property,
+            ...(step ? { askedOn: step } : {}),
+            ...(connection ? { connection } : {}),
+          },
+          places,
+        ),
+      });
     }
   }
   if (promise.factors && outcome.factorTypes < promise.factors) {
-    broken.push(
-      `got in on ${countOf(outcome.factorTypes)} (${session}), not ${countOf(promise.factors)}`,
-    );
+    const got = countOf(outcome.factorTypes);
+    const wanted = countOf(promise.factors);
+    broken.push({
+      text: `got in on ${got} (${session}), not ${wanted}`,
+      explained: explainPromiseBreak({ kind: "factors", got, wanted, session }, places),
+    });
   }
   return { broken, held: true };
 }

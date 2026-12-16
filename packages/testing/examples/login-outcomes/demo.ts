@@ -12,8 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootLocalServer } from "../../src/lifecycle";
-import { runOutcomeChecks } from "../../src/outcomes/checks";
-import { formatReport } from "../../src/outcomes/report";
+import { formatReport, runOutcomeChecks } from "../../src/outcomes/index";
 import { base, intent, promised, returning, scenarios, traps, type Scenario } from "./scenarios";
 
 const only = process.argv.slice(2);

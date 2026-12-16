@@ -51,6 +51,16 @@ export interface JourneyIntent {
 /** The step a walk could not get past, as the person saw it. */
 export interface StuckStep {
   step: string;
+  /**
+   * How the step stopped them. `refused`: the server refused what they did.
+   * `nothing`: the step offered nothing they can do. `ended`: the flow ended
+   * there without a session. `left`: the only way on led out of what they
+   * came for. `provider`: the step asked for a password or a passkey, and
+   * they came for a provider no step before it had offered.
+   */
+  why: "refused" | "nothing" | "ended" | "left" | "provider";
+  /** The fields the step asked for, by name. */
+  fields: string[];
   /** What the step offered. */
   offers: { name: string; kind: string }[];
   /** What the step asked for that the person does not have. */
@@ -73,6 +83,8 @@ export interface JourneyResult {
   stopped?: "refused" | "stuck" | "broken";
   /** Whether the person got a session, even one that is not what they came for. */
   signedIn: boolean;
+  /** The purpose no flow serves, when the server would not start one for it. */
+  closed?: "login" | "register";
   userId?: string;
   /** What the session holds, as the handoff exchange reports it. */
   factors: SessionFactor[];
@@ -125,13 +137,14 @@ export async function walk(
   const fail = (
     failure: string,
     stopped: NonNullable<JourneyResult["stopped"]>,
-    more: Pick<JourneyResult, "refusal" | "stuck"> & { signedIn?: boolean } = {},
+    more: Pick<JourneyResult, "refusal" | "stuck" | "closed"> & { signedIn?: boolean } = {},
   ): JourneyResult => ({
     ok: false,
     trail,
     failure,
     stopped,
     signedIn: more.signedIn ?? false,
+    ...(more.closed ? { closed: more.closed } : {}),
     factors: [],
     asked,
     enrolled,
@@ -151,6 +164,7 @@ export async function walk(
       return fail(
         `${what} is closed: no flow serves the "${intent.purpose}" purpose, so the server would not start one`,
         "refused",
+        { closed: intent.purpose },
       );
     }
     for (let hop = 0; hop < MAX_HOPS; hop += 1) {
@@ -176,8 +190,10 @@ export async function walk(
         };
       }
       const step = response.step;
-      const stuckAt = (error?: string): StuckStep => ({
+      const stuckAt = (why: StuckStep["why"], error?: string): StuckStep => ({
         step: step.name,
+        why,
+        fields: step.fields.map((field) => field.name),
         offers: step.actions.map((action) => ({ name: action.name, kind: action.kind })),
         lacks: lacking(step, person.holds(), intent.purpose),
         ...(error ? { error } : {}),
@@ -185,7 +201,7 @@ export async function walk(
       // The walk is deterministic: a step that refused once refuses again.
       if (step.error) {
         trail.push(`${step.name} ✗`);
-        const stuck = stuckAt(step.error);
+        const stuck = stuckAt("refused", step.error);
         const why = stuck.lacks.length > 0 ? ` (${describeLack(step, stuck.lacks)})` : "";
         return fail(`stuck at step "${step.name}": ${step.error}${why}`, "refused", {
           refusal: { step: step.name, error: step.error },
@@ -196,7 +212,7 @@ export async function walk(
         return fail(
           `flow ended at "${step.name}" (${step.complete}) without signing the person in`,
           "stuck",
-          { stuck: stuckAt() },
+          { stuck: stuckAt("ended") },
         );
       }
       // A link that was the only thing left to take, and led out of what the
@@ -205,7 +221,7 @@ export async function walk(
         return fail(
           `the only way on led to "${step.name}", which is for ${step.purpose}, not ${intent.purpose}`,
           "stuck",
-          { stuck: stuckAt() },
+          { stuck: stuckAt("left") },
         );
       }
 
@@ -225,7 +241,7 @@ export async function walk(
         return fail(
           `step "${step.name}" asks for a ${step.challenge ? "passkey" : "password"}, and no step before it offered ${sso.slug}`,
           "stuck",
-          { stuck: stuckAt() },
+          { stuck: stuckAt("provider") },
         );
       }
 
@@ -252,7 +268,7 @@ export async function walk(
       const choice = chooseAction(step, person.holds(), intent, detours);
       if ("stuck" in choice) {
         trail.push(`${step.name} ✗`);
-        return fail(choice.stuck, "stuck", { stuck: stuckAt() });
+        return fail(choice.stuck, "stuck", { stuck: stuckAt("nothing") });
       }
       if (choice.skips) {
         skippedAt = step.name;
@@ -427,7 +443,7 @@ async function providerSignIn(
       `submitting ${slug} returned step "${started.step.name}" without a provider redirect`,
     );
   }
-  const atProvider = await fetch(authorize, { redirect: "manual" });
+  const atProvider = await fetch(authorize, { redirect: "manual", signal: target.signal });
   const callback = new URL(atProvider.headers.get("location") ?? "");
   // The redirect URI is the app's `/__nextgen/idp/<slug>/callback`; the app
   // proxies it to the server's own path, which the check calls directly.
@@ -438,6 +454,7 @@ async function providerSignIn(
   const returned = await fetch(upstream, {
     redirect: "manual",
     headers: { cookie: driver.cookieHeader(), origin: target.origin },
+    signal: target.signal,
   });
   driver.absorb(returned);
   if (returned.status >= 400) {
@@ -460,6 +477,7 @@ async function exchange(
         origin: target.origin,
       },
       body: JSON.stringify({ handoff_token: handoffToken }),
+      signal: target.signal,
     },
   );
   const body = (await response.json().catch(() => undefined)) as

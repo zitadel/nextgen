@@ -5,7 +5,7 @@ import {
   deriveProfiles,
   signUpWithoutPassword,
   waysIn,
-} from "../../../src/outcomes/profiles";
+} from "../../src/profiles";
 
 describe("deriveProfiles", () => {
   const keys = (methods: { password: boolean; passkey: boolean; passkeyAlone: boolean }) =>

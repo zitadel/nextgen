@@ -1,0 +1,530 @@
+import { Flags } from "@oclif/core";
+
+import { CommandGroups } from "@/cli/commands/groups";
+import { ChoosingServerCommand } from "@/cli/commands/server-command";
+import { type Admitted, BaseCommand, type CommandResult, nonBlankString } from "@/cli/core";
+import { filled, reads, type Refused } from "@/cli/core/flags";
+import { type Refusal, refusalError } from "@/cli/core/refusal";
+import { Telemetered } from "@/cli/telemetry/telemetered";
+import { ZitadelError } from "@/lib/errors";
+import {
+  type Baseline,
+  type CheckHost,
+  type CheckResult,
+  type CheckRun,
+  type CheckStatus,
+  LoginChecks,
+  LoginChecksError,
+} from "@/lib/login-checks";
+import { prose } from "@/lib/oclif/rendering";
+import { Project } from "@/lib/project";
+import { ZitadelRuntime } from "@/lib/server";
+import { type SuggestedCommand, WHAT_CHANGED } from "@/lib/suggestion";
+import { relatedFlags } from "@/lib/suggestion/relations";
+import { escapeControlCharacters } from "@/lib/terminal-text";
+import { warnings } from "@/lib/ui";
+
+/** What a commit is named after in `--baseline`, as in `git:HEAD`. */
+const COMMIT_PREFIX = "git:";
+
+/**
+ * What `--baseline` names: a commit, written `git:<ref>`, or a folder. It
+ * refuses a blank value and a `git:` that no commit follows, which is what a
+ * shell leaves of `git:$BASE` when the variable is unset: comparing with
+ * something else then would pass a change the baseline it meant fails.
+ */
+const BASELINE = {
+  schema: filled
+    .refine((value) => {
+      return value !== COMMIT_PREFIX;
+    }, "git: names no commit")
+    .transform((value): Baseline => {
+      if (value.startsWith(COMMIT_PREFIX)) {
+        return { commit: value.slice(COMMIT_PREFIX.length) };
+      }
+      return { folder: value };
+    }),
+  refusal: {
+    message: "{input}: {problem}",
+    hint: "Name a folder that holds the .zitadel/ folder from before the change, or a commit as git:<ref>, such as git:HEAD.",
+    details: {
+      flag: "{input}",
+    },
+  },
+} as const satisfies Refused<Baseline>;
+
+/** How a run is refused on a server that is not on this machine. */
+const REMOTE_SERVER_REFUSAL = {
+  message: "The checks run only on a server of this machine, and {server} is not one",
+  hint: "The checks sign people up in a project of their own, which only a local server lets anyone create. Leave --server out and the checks start one for the run, or name a local server that is running.",
+  next: ["{retry}"],
+} as const satisfies Refusal;
+
+/** How a run is refused in a directory that has no configuration to check. */
+const NO_CONFIGURATION_REFUSAL = {
+  message: "This directory holds no .zitadel/ folder to check",
+  hint: "Run the checks in the directory of a project, or name it with --cwd. Creating a project writes its .zitadel/ folder.",
+  next: [{ id: "project:create", flags: { origin: "<url>" } }],
+} as const satisfies Refusal;
+
+/** How a run is refused when what it is to be compared with cannot be found. */
+const NO_BASELINE_REFUSAL = {
+  message: "The baseline cannot be read: {problem}",
+  hint: "Name a folder that holds the .zitadel/ folder from before the change, or a commit that has it as git:<ref>, such as git:HEAD.",
+} as const satisfies Refusal;
+
+/** How a run is refused when a file of the configuration is not what it must be. */
+const UNREADABLE_REFUSAL = {
+  message: "The checks cannot read {problem}",
+  hint: "Fix the file and run the checks again. A file of a commit cannot be fixed, so compare with another baseline.",
+} as const satisfies Refusal;
+
+/**
+ * How a run is refused when the server it starts for itself does not come up.
+ * That server's folder and log go with it, so starting one in this directory
+ * is how a person sees why, and the checks can then run on that one.
+ */
+const NO_SERVER_REFUSAL = {
+  code: "E_NETWORK",
+  message: "The checks could not start a server to run on: {problem}",
+  hint: "Start a local server in this directory to see why, then run the checks on it.",
+  next: [{ id: "start" }, "{retry}"],
+  details: "{details}",
+} as const satisfies Refusal;
+
+/** How each check is marked on its line. */
+const MARKS: Record<CheckStatus, string> = {
+  passed: "✓",
+  failed: "✗",
+  unverified: "?",
+  accepted: "~",
+};
+
+/** One check as `--json` reports it. */
+type ReportedCheck = Readonly<{
+  /** The check's stable name, which `--accept` takes. */
+  id: string;
+  /** What the check is about: new people, people from before the change, a promise, … */
+  group: string;
+  /** What the check shows, in a sentence. */
+  title: string;
+  /** What it came to. */
+  status: CheckStatus;
+  /** What happened, for someone who has to act on it; absent on a pass. */
+  explanation: string | undefined;
+  /** What to change so that it passes, where the checks know. */
+  suggested_fix: string | undefined;
+  /** Why it did not pass, in the words of the step or the server. */
+  reason: string | undefined;
+  /** What the person saw and did, step by step. */
+  trail: readonly string[];
+  /** What else is known about it, such as which claims arrived. */
+  notes: readonly string[];
+  /** What passed and a person would still trip over. */
+  warnings: readonly string[];
+}>;
+
+/** A run's checks as a terminal shows them, in the parts a rendering picks from. */
+export type DrawnChecks = Readonly<{
+  /** A line per check, and under one that did not pass what belongs to it. */
+  checks: readonly string[];
+  /** How many checks came to what, such as `8 passed, 1 failed`. */
+  totals: string;
+  /** Where the checks ran, and that the project was left alone. */
+  where: string;
+}>;
+
+/**
+ * `zitadel check`: whether people can still sign up and sign in under the
+ * configuration in `.zitadel/`.
+ *
+ * @remarks
+ * The checks are derived from the configuration and walk the login as the
+ * people it has to work for, on a project the run creates for itself. With a
+ * baseline, people sign up under the configuration from before the change
+ * first, so the run shows whether they still get in. A check that does not
+ * pass fails the command with `E_VALIDATION`, carrying every check.
+ *
+ * It takes `--server` and never asks for one: with none it starts a server of
+ * its own and stops it again, so it runs in a pipeline and beside a local
+ * server the developer already has running.
+ */
+export default class Check extends Telemetered(ChoosingServerCommand(BaseCommand)) {
+  static override description =
+    `Check that people can still sign up and sign in under your local configuration.
+
+Reads .zitadel/, works out what its login has to let people do, and walks it as each of them: someone new, with a password and through each identity provider, and returning users by what they hold. With --baseline it also signs people up under the configuration from before the change, so you see whether they still get in. What .zitadel/checks.json promises is checked as well.
+
+The checks run on a local server, in a project they create for themselves. Without --server they start a server for the run and stop it again. Nothing is deployed to your own project, and none of your files is changed. https://preview.zitadel.com/docs/guides/check-login-changes explains each result.`;
+  static override group = CommandGroups.releases;
+  static override groupOrder = 0;
+
+  static override examples = [
+    "<%= config.bin %> check",
+    "<%= config.bin %> check --baseline git:HEAD",
+    "<%= config.bin %> check --baseline git:main --revert",
+    "<%= config.bin %> check --baseline ../before --accept existing:password",
+    "<%= config.bin %> check --server local --json",
+  ];
+  static override flags = relatedFlags(
+    {
+      baseline: Flags.custom<Baseline>({
+        parse: reads(BASELINE),
+      })({
+        description:
+          "The configuration from before the change: a folder that holds its .zitadel/ folder, or a commit as git:<ref>, such as git:HEAD for what is committed.",
+      }),
+      revert: Flags.boolean({
+        description:
+          "Also apply the baseline again after the change, and check that everyone still gets in on the way back.",
+      }),
+      accept: nonBlankString({
+        multiple: true,
+        description:
+          "The id of a check that may fail or stay unverified, such as existing:password, for a change that means it; repeat it for several.",
+      }),
+    },
+    { revert: { dependsOn: ["baseline"] } },
+  );
+
+  /**
+   * Runs the checks and reports each one. When one does not pass, the checks
+   * are the explanation: the hint shows them on a terminal, and under `--json`
+   * they travel in the error's details.
+   *
+   * @param input.flags - `--baseline`, `--revert` and `--accept`.
+   * @returns Every check, when all of them passed or were accepted.
+   * @throws {@link ZitadelError} With `E_VALIDATION` when a check failed or
+   *   could not be verified, or the checks could not start.
+   */
+  protected async execute({ flags }: Admitted<typeof Check>): Promise<CommandResult> {
+    const server = await this.givenServer();
+    if (server !== undefined) {
+      // A server that was named is the run's from here on, so a refusal and a
+      // run that fails on it name it too.
+      this.meta = { ...this.meta, source: server };
+      if (!ZitadelRuntime.fromUrl(server).isLoopback()) {
+        throw refusalError(
+          REMOTE_SERVER_REFUSAL,
+          { server },
+          { retry: await this.again("check", { without: ["server"] }) },
+        );
+      }
+    }
+    const run = await LoginChecks.of(this.cwd, {
+      cliVersion: this.config.version,
+      env: this.env,
+      signal: this.signal,
+      progress: (message) => {
+        this.info(message);
+      },
+      engine: this.engine(),
+    })
+      .run({
+        baseline: flags.baseline,
+        revert: flags.revert,
+        accept: flags.accept ?? [],
+        server,
+      })
+      .catch(async (error: unknown) => {
+        throw await this.refusalOf(error);
+      });
+    this.meta = { ...this.meta, source: run.server };
+    for (const warning of run.warnings) {
+      warnings.report(warning);
+    }
+
+    const { report } = run;
+    const { counts } = report;
+    this.annotate({
+      login_check_verdict: report.verdict,
+      login_checks_total: report.results.length,
+      login_checks_failed: counts.failed,
+      login_checks_unverified: counts.unverified,
+      login_checks_accepted: counts.accepted,
+      baseline_source:
+        flags.baseline === undefined ? "none" : "commit" in flags.baseline ? "commit" : "folder",
+      is_revert_checked: flags.revert,
+      is_throwaway_server: run.throwaway,
+    });
+
+    const data = {
+      verdict: report.verdict,
+      counts,
+      checks: report.results.map((check) => {
+        return this.reported(check);
+      }),
+      accepted: report.accepted,
+      baseline: flags.baseline ?? null,
+      server: run.server,
+      throwaway_server: run.throwaway,
+      duration_ms: report.durationMs,
+    };
+    const drawn = this.renderChecks(run, this.meta.verbose);
+    const pretty = [...drawn.checks, "", drawn.totals, "", drawn.where].join("\n");
+    if (report.verdict !== "passed") {
+      throw new ZitadelError("E_VALIDATION", this.shortfall(run), {
+        details: data,
+        hint: pretty,
+      });
+    }
+
+    const accepted = counts.accepted === 0 ? "" : `, ${counts.accepted} accepted`;
+    const title = `${this.counted(counts.passed)} passed${accepted}`;
+
+    return {
+      status: "ok",
+      data: { title, ...data },
+      pretty: prose(pretty),
+      summary: {
+        title,
+        sections: [],
+        // The title already counts the checks, so the totals stay out here.
+        lines: escapeControlCharacters([...drawn.checks, "", drawn.where].join("\n")).split("\n"),
+      },
+      next: { commands: await this.nextAfterPass(flags.baseline) },
+    };
+  }
+
+  /**
+   * The engine that runs the checks. Production names none, so the checks run
+   * the one the test kit runs too; a test overrides this to answer for it.
+   *
+   * @returns The engine, or nothing for the real one.
+   */
+  protected engine(): CheckHost["engine"] {
+    return undefined;
+  }
+
+  /**
+   * What stopped the checks from running, as the refusal the run reports.
+   *
+   * @param error - What the checks threw.
+   * @returns The refusal of a reason the checks name, or the error as it came.
+   */
+  private async refusalOf(error: unknown): Promise<unknown> {
+    if (!(error instanceof LoginChecksError)) {
+      return error;
+    }
+    switch (error.kind) {
+      case "no-configuration":
+        return refusalError(NO_CONFIGURATION_REFUSAL, {});
+      case "no-baseline":
+        return refusalError(NO_BASELINE_REFUSAL, { problem: error.message });
+      case "unreadable":
+        return refusalError(UNREADABLE_REFUSAL, { problem: error.message });
+      case "no-server":
+        return refusalError(
+          NO_SERVER_REFUSAL,
+          { problem: error.message, details: error.details ?? null },
+          { retry: await this.again("check", { with: { server: "local" } }) },
+        );
+    }
+  }
+
+  /**
+   * One check as `--json` reports it, in the wire's casing. What the walk
+   * behind it came to stays out: it is what the checks judge a promise by, and
+   * the judgement is already here.
+   *
+   * @param check - The check.
+   * @returns What the envelope carries of it.
+   */
+  private reported(check: CheckResult): ReportedCheck {
+    return {
+      id: check.id,
+      group: check.group,
+      title: check.title,
+      status: check.status,
+      explanation: check.explanation,
+      suggested_fix: check.suggestedFix,
+      reason: check.reason,
+      trail: check.trail,
+      notes: check.notes,
+      warnings: check.warnings,
+    };
+  }
+
+  /**
+   * The headline of a run that did not pass.
+   *
+   * @param run - The run.
+   * @returns How many checks failed, or how many could not be verified when
+   *   none failed, out of all of them.
+   */
+  private shortfall(run: CheckRun): string {
+    const { counts, results } = run.report;
+    const all = this.counted(results.length);
+    if (counts.failed === 0) {
+      return `${counts.unverified} of ${all} could not be verified`;
+    }
+    const unverified = counts.unverified === 0 ? "" : `, ${counts.unverified} not verified`;
+    return `${counts.failed} of ${all} failed${unverified}`;
+  }
+
+  /**
+   * A number of checks, in words.
+   *
+   * @param count - How many.
+   * @returns `1 login check`, or `<count> login checks`.
+   */
+  private counted(count: number): string {
+    return count === 1 ? "1 login check" : `${count} login checks`;
+  }
+
+  /**
+   * What to run once every check passed: the same checks against what is
+   * committed when the run compared with nothing, and the deploy when the
+   * directory is a project that can be deployed.
+   *
+   * The deploy is aimed at the directory alone: a `--server` the checks ran on
+   * is where they ran, not where the project lives.
+   *
+   * @param baseline - What the run compared with, if anything.
+   * @returns The commands, most thorough first.
+   */
+  private async nextAfterPass(baseline: Baseline | undefined): Promise<SuggestedCommand[]> {
+    const compared =
+      baseline === undefined
+        ? [await this.again("check", { with: { baseline: `${COMMIT_PREFIX}HEAD` } })]
+        : [];
+    if (!(await Project.at(this.folder).hasConfig())) {
+      return compared;
+    }
+    const deploy = this.suggestWith({ cwd: this.scope().cwd })({
+      id: "deploy",
+      flags: { message: WHAT_CHANGED },
+    });
+    return [...compared, deploy];
+  }
+
+  /**
+   * The checks for a terminal.
+   *
+   * @remarks
+   * Protected rather than private so its unit test can reach it through a
+   * subclass.
+   *
+   * @param run - The run.
+   * @param verbose - Whether each check also shows what the person saw and
+   *   did, and says in full what an earlier check already said.
+   * @returns A line per check; under one that did not pass, what happened, how
+   *   to fix it where the checks know, and the flag that goes ahead anyway;
+   *   then the totals, and where the checks ran.
+   */
+  protected renderChecks(run: CheckRun, verbose: boolean): DrawnChecks {
+    const { report } = run;
+    const { counts } = report;
+    const lines = report.results.flatMap((check) => {
+      return this.checkLines(check, verbose, verbose ? undefined : this.saidBy(check, report));
+    });
+    const totals = [
+      `${counts.passed} passed`,
+      counts.failed === 0 ? undefined : `${counts.failed} failed`,
+      counts.unverified === 0 ? undefined : `${counts.unverified} not verified`,
+      counts.accepted === 0 ? undefined : `${counts.accepted} accepted`,
+    ].filter((part) => {
+      return part !== undefined;
+    });
+    const where = run.throwaway
+      ? "The checks ran on a local server started for them and stopped again. Your project was not touched."
+      : `The checks ran on ${run.server}, in a project of their own that stays there. Your project was not touched.`;
+    return {
+      // A check that did not pass ends on a blank line, which the last one
+      // leaves to whatever follows the checks.
+      checks: lines.at(-1) === "" ? lines.slice(0, -1) : lines,
+      totals: totals.join(", "),
+      where,
+    };
+  }
+
+  /**
+   * The earlier check that already says what this one would: one change often
+   * stops several people at the same step, and reading its explanation and fix
+   * once is enough.
+   *
+   * @param check - The check.
+   * @param report - Every check of the run, in the order they are shown.
+   * @returns The first check that came to the same, for the same reason and
+   *   with the same fix, when that is not this one.
+   */
+  private saidBy(check: CheckResult, report: CheckRun["report"]): CheckResult | undefined {
+    if (check.explanation === undefined) {
+      return undefined;
+    }
+    const first = report.results.find((other) => {
+      return (
+        other.status === check.status &&
+        other.explanation === check.explanation &&
+        other.suggestedFix === check.suggestedFix
+      );
+    });
+    return first === check ? undefined : first;
+  }
+
+  /**
+   * The lines of one check.
+   *
+   * @param check - The check.
+   * @param verbose - Whether to show what the person saw and did.
+   * @param said - The earlier check whose explanation and fix are this one's
+   *   too, when they are to be shown once.
+   * @returns Its marked title and what belongs under it.
+   */
+  private checkLines(
+    check: CheckResult,
+    verbose: boolean,
+    said: CheckResult | undefined,
+  ): string[] {
+    const head = `${MARKS[check.status]} ${check.title}`;
+    const trail = verbose && check.trail.length > 0 ? [`  ${check.trail.join(" · ")}`] : [];
+    const cautions = check.warnings.map((warning) => {
+      return `  ! ${warning}`;
+    });
+    if (check.status === "passed") {
+      const notes = verbose
+        ? check.notes.map((note) => {
+            return `  ${note}`;
+          })
+        : [];
+      return [head, ...trail, ...notes, ...cautions];
+    }
+    if (check.status === "accepted") {
+      return [
+        head,
+        ...trail,
+        ...check.notes.map((note) => {
+          return `  ${note}`;
+        }),
+        ...cautions,
+      ];
+    }
+    const unverified = check.status === "unverified";
+    // The server's refusal of a configuration, and an accept nothing needed,
+    // are never accepted: there is nothing behind them to go ahead with.
+    const acceptable = check.group !== "apply" && !check.id.startsWith("accept:");
+    const goAhead = unverified
+      ? `To go ahead without it, pass --accept ${check.id}`
+      : `If the change means this, pass --accept ${check.id}`;
+    const closing = [...(acceptable ? [`  ${goAhead}`] : []), ...cautions];
+    if (said !== undefined) {
+      const fix = check.suggestedFix === undefined ? "" : " The same fix applies.";
+      const same = unverified
+        ? `Not verified, for the same reason as "${said.title}" above.`
+        : `For the same reason as "${said.title}" above.`;
+      return [head, ...trail, "", `  ${same}${fix}`, ...closing, ""];
+    }
+    const happened = check.explanation ?? check.reason ?? "no reason given";
+    const fix = check.suggestedFix === undefined ? [] : [`  Suggested fix: ${check.suggestedFix}`];
+    return [
+      head,
+      ...trail,
+      "",
+      `  ${unverified ? "Not verified: " : ""}${happened}`,
+      "",
+      ...fix,
+      ...closing,
+      ...(fix.length === 0 && closing.length === 0 ? [] : [""]),
+    ];
+  }
+}

@@ -270,82 +270,48 @@ start it inside the test files (in a `beforeAll`, say), configured from
 
 ## Check a login change by its outcomes (preview)
 
-`zitadel-check` answers "does the login still work?" after a change to
-`.zitadel/`: a schema field, a provider's claim mapping, MFA, the sign-up
-check. It derives the checks from the configuration, so nobody writes them,
-and runs them on a throwaway local instance in a few seconds, without a
-browser:
+`zitadel check`, a command of the CLI, answers "does the login still work?"
+after a change to `.zitadel/`: a schema field, a provider's claim mapping,
+MFA, the sign-up check. It derives the checks from the configuration, so
+nobody writes them, and runs them on a throwaway local instance in a few
+seconds, without a browser:
 
 ```sh
-npm i -D @zitadel/testing
-npx zitadel-check --baseline git:HEAD   # this folder's .zitadel/ against the last commit
+npx @zitadel/cli@latest check --baseline git:HEAD   # this folder's .zitadel/ against the last commit
 ```
 
-- **New people** sign up through every way in (password, each provider) and
-  sign in again. The session must hold the way in they came for: someone who
-  came for Google and could only get in with a password is a failure. Every
-  required property must end up on the user, and every claim a connection
-  maps must land in its property.
-- **People who signed up before the change** (under `--baseline`) must still
-  get in. A property the change made required, which no step asks them for,
-  is a warning. A way in that did not work before the change either leaves
-  nobody to try with, so that check is not verified.
-- **Returning users, by what they hold**: the people an older
-  configuration, an import or an administrator left with less than today's
-  sign-up gives. The checks make a user for every credential state the
-  configuration can leave someone in (only a password, a password and a
-  passkey, only a passkey) and each must still get in. See
-  [Returning users](#returning-users-by-what-they-hold).
-- **The MFA floor**: with `mfa_enabled`, a sign-in that takes the skip link
-  must be refused by the server for not meeting the policy
-  (`error.unmet_authentication_requirements`), and every session must hold
-  two factor types, counted as the server counts them. A sign-in that stops
-  for any other reason shows nothing about MFA and is not verified.
-- **What the change takes away**: turning MFA off, or removing a
-  connection, also removes the check that tested it, so it fails the run
-  unless it is accepted by name (`--accept mfa-off`,
-  `--accept connection-off:google`).
-- **What the project promises** (`.zitadel/checks.json`): who, doing what,
-  and how it must end, such as "nobody registers themselves" or "Google
-  fills the first name". See [Promises](#promises-what-must-stay-true).
-- **The way back** (`--revert`): the baseline is applied again on the same
-  project, and everyone with an account by then, from before the change and
-  under it, must still get in. People who signed up through a connection the
-  change adds are locked out on the way back. That fails, because a change
-  that adds a connection cannot be undone cleanly once people use it; accept
-  it by name (`--accept revert:new:entra`) when you mean it.
+[Check a login change](https://preview.zitadel.com/docs/guides/check-login-changes)
+is the guide to it: what each check covers and what a result means, how to
+read a failure and its suggested fix, `--baseline`, `--accept` and `--revert`,
+returning users by what they hold, promises in `.zitadel/checks.json`, and a
+workflow for CI.
 
-### What a result means
+The kit runs the same checks from a test or a script, on an instance it
+booted, as `runOutcomeChecks()` from `@zitadel/testing/outcomes`:
 
-Every check comes back in one of four states, and the run in one of three:
+```ts
+import { startLocalZitadel } from "@zitadel/testing";
+import { formatReport, runOutcomeChecks } from "@zitadel/testing/outcomes";
 
-| Check | Mark | Meaning |
-| --- | --- | --- |
-| `passed` | `✓`, or `!` with a warning | It ran, and what its title says holds. |
-| `failed` | `✗` | It ran, and it does not hold. |
-| `unverified` | `?` | It could not reach a verdict: no baseline to compare with, nobody who could sign up to try with, or a sign-in that stopped before the point the check is about. It says nothing either way. |
-| `accepted` | `~` | It failed or was unverified, and the change names it with `--accept`. |
+const zitadel = await startLocalZitadel();
+try {
+  const report = await runOutcomeChecks({
+    configDir: ".", // the folder that holds the .zitadel/ to check
+    baselineDir: "../before", // the same from before the change, optional
+    baseUrl: zitadel.handle.baseUrl,
+    accept: [], // ids of checks the change means not to pass
+    revert: false, // also check the way back to the baseline
+  });
+  console.log(formatReport(report));
+  // report.verdict is "passed", "failed" or "unverified"; report.results
+  // holds every check with its id, status, explanation and suggestedFix.
+} finally {
+  await zitadel.stop();
+}
+```
 
-| Run (`verdict`) | Exit code | When |
-| --- | --- | --- |
-| `passed` | 0 | Every check passed or was accepted by name. |
-| `failed` | 1 | At least one check failed. |
-| `unverified` | 3 | None failed, and at least one could not be verified. |
-
-So a pass never rests on a check that did not run. Exit code 2 means the
-command itself could not run.
-
-Every check has an id, printed beside it (`signup:password`,
-`signin:google`, `existing:password`, `profile:password`, `mfa`). A change that means one not to
-pass, such as dropping password sign-up, accepts it by that id with
-`--accept`; the report marks it `~`, says what failed or could not be
-verified, and lists every accepted id in the JSON report's `accepted`. An
-accept that covers no such check fails the run, so one left behind in a CI
-command cannot hide a later failure of that check.
-
-Derived checks prove the configuration is consistent, not that it does what
-you meant. What a project means goes in `.zitadel/checks.json`, as
-[promises](#promises-what-must-stay-true).
+It deploys each configuration with `zitadel deploy`, run as its own process,
+to a project the run creates on that instance.
 
 Each check walks the real Flow API the way `<zitadel-login>` does: it fills
 every field from the rules the server sends, solves the built-in sign-up
@@ -356,187 +322,14 @@ claims, so a mapping to a claim the provider never sends fails as it would in
 production. Each connection keeps an issuer of its own on the double, so a
 change the server refuses on a live connection, such as another issuer, is
 refused here too. The double proves Zitadel's mapping, not the real
-provider's configuration. Use `--server <url>` to check on an instance you
-run, and `--json` for a machine-readable report. The same is available as
-`runOutcomeChecks()` from `@zitadel/testing/outcomes`.
+provider's configuration.
 
 `pnpm run demo:outcomes` in this package runs example changes against
 [`examples/login-outcomes/base`](examples/login-outcomes/base): a good and a
 broken version of three everyday edits, changes that look harmless and are
 not, changes that take something away on purpose, and changes that lock out
 returning users. The integration lane runs the same list and expects each
-verdict.
-
-### Returning users, by what they hold
-
-Comparing a change with the configuration just before it meets only the
-people that configuration's sign-up produces. A project also has people who
-hold less: they signed up three changes ago, came in through an import, or
-were created by an administrator. Take three changes in a row. Passwords
-only; then MFA, with a passkey everyone creates at their next sign-in; then
-that step tidied away, because by now sign-up creates the passkey. Each
-change passes against the one before it, and whoever has not signed in since
-the first is locked out by the third.
-
-So the checks also make one user per credential state, through the API and
-not through sign-up, and sign each of them in:
-
-| Check | Who | Assumed when |
-| --- | --- | --- |
-| `profile:password` | holds only a password | the user schema allows passwords |
-| `profile:password+passkey` | holds a password and a passkey | some step also lets people create a passkey |
-| `profile:passkey` | holds only a passkey | sign-up can finish without a password |
-
-A configuration does not say which of these states a project has users in,
-so they are assumed from what it allows: under `--baseline` from the
-configuration before the change, otherwise from the change itself. With a
-baseline, the same kind of person also signs in before the change, and the
-check is about the change:
-
-- They got in before and are locked out now: the check fails, and says so
-  ("could sign in before the change, and now: ...").
-- They were locked out before as well: the change did not cause it. The
-  check passes with a warning, under a title that says they are locked out.
-- They were locked out before and get in now: it passes, and says so.
-
-Without a baseline there is nothing to compare with, and a profile that
-cannot sign in fails.
-
-A step may ask a returning user for something new on the way in, such as
-creating a passkey; the walk does it and the check notes it. A profile is
-locked out when a step asks for something that person does not hold and
-offers no way to get it, and the reason names the step and what it asks for.
-
-A change that means to leave a state behind accepts it by name
-(`--accept profile:password`). With `--revert`, each profile must also get
-in after the way back (`revert:profile:<key>`).
-
-What this does not cover yet: a state that neither configuration compared
-can produce any more (passkey-only sign-up two changes ago) is not assumed;
-a [promise](#promises-what-must-stay-true) about it keeps it checked. People
-who hold a provider link and a password are not made, since the API cannot
-link an identity; people who come back through a provider are the ones who
-signed up under the baseline (`existing:<connection>`). And how many real
-users are in each state is something only a running project knows.
-
-### Promises: what must stay true
-
-A promise says who, doing what, and how it must end. It names no step and no
-field, so it survives a redesign of the flows. `.zitadel/checks.json` holds
-them:
-
-```json
-{
-  "promises": [
-    {
-      "name": "password-holders-can-enroll",
-      "who": "password",
-      "ends": "signed_in",
-      "enrolls": "passkey"
-    },
-    {
-      "name": "google-fills-first-name",
-      "who": "new",
-      "with": "google",
-      "from_provider": ["first_name"]
-    },
-    { "name": "two-factors", "who": "everyone", "factors": 2 },
-    { "name": "no-self-registration", "who": "new", "does": "sign_up", "ends": "refused" }
-  ]
-}
-```
-
-| Key | Says | Values |
-| --- | --- | --- |
-| `name` | what the check is called: `promise:<name>` | lowercase letters, digits, `-` and `_` |
-| `who` | whom it is about | `new` (no account yet), `everyone`, a returning user who holds exactly `password`, `password+passkey` or `passkey`, or a connection's slug (someone with an account through it) |
-| `does` | what a new person does | `sign_up` (the default) or `sign_in` (again, after signing up) |
-| `with` | the way a new person takes | `password` or a connection's slug; every way when left out |
-| `ends` | how it must end | `signed_in` or `refused` |
-| `enrolls` | what they must create on the way in | `passkey` or `password` |
-| `from_provider` | properties the provider must fill, without a step asking for them | property names |
-| `factors` | the fewest factor types a session may hold | `1` or `2` |
-| `after` | read it after the way back instead | `revert`, which needs `--revert` |
-
-A promise has to say at least one of `ends`, `enrolls`, `from_provider` and
-`factors`; a key it does not know is an error, so a typo cannot leave a
-promise that says less than you meant.
-
-Each promise is a check of its own, read against what happened to the people
-it is about and not against the status of another check:
-
-- Accepting a check does not keep a promise about the same people. The
-  promise takes an accept of its own (`--accept promise:<name>`).
-- A returning user who was locked out before the change as well passes
-  their derived check with a warning. A promise that they get in is broken
-  all the same: a promise holds or it does not, whoever broke it.
-- A promise nobody could be tried for is not verified.
-- `"who": "everyone", "factors": 2` holds every session of the run to two
-  factor types and needs the skip-link check (`mfa`) to pass, so turning MFA
-  off breaks it even when the change accepts `mfa-off`.
-
-Promises are read from the baseline as well as from the change. One the
-change drops is still checked, and one it rewrites is checked in both
-wordings (`promise-before:<name>` is the old one). Getting out of a promise
-takes an accept by name, which a reviewer sees.
-
-A promise that someone is refused turns the derived check around. Where
-sign-up is promised closed, `signup:password` passes because the server
-refuses it ("A new person cannot sign up with a password, as promised"), and
-the promise fails when anyone gets through, by any way in. This holds for
-promises that were there before the change: the change that closes sign-up
-and adds the promise still accepts `signup:password` once.
-
-A promise about `password`, `password+passkey` or `passkey` also tells the
-checks that the project has users in that state. That profile is then tried
-even where today's configuration no longer produces it.
-
-### In CI and for agents
-
-Check every pull request that touches `.zitadel/` against its base branch:
-
-```yaml
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited]
-    paths: [".zitadel/**"]
-jobs:
-  login:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci
-      - name: Check the login
-        env:
-          BASE: ${{ github.base_ref }}
-          DESCRIPTION: ${{ github.event.pull_request.body }}
-        run: |
-          accepts=$(printf '%s\n' "$DESCRIPTION" | tr -d '\r' |
-            sed -n 's/^zitadel-accept: *\([a-z0-9:_+-][a-z0-9:_+-]*\) *$/--accept \1/p')
-          npx zitadel-check --baseline "git:origin/$BASE" --revert $accepts
-```
-
-Keep accepts out of the workflow file: an accept belongs to one change, so
-it lives where the change does. Here that is the pull request description,
-one line per check the change means not to pass:
-
-```
-zitadel-accept: revert:new:entra
-```
-
-The reviewer reads it beside the diff, the description reaches the script
-only as data, and the stale-accept check fails the run once the line is no
-longer needed.
-
-An agent that edits `.zitadel/` gets the same verdict to work against: run
-`npx zitadel-check --baseline git:HEAD --json` after each edit and keep
-going until `verdict` is `passed`. `failed` means the edit broke something;
-`unverified` means the run could not show that it did not, and each such
-check says what it lacks. The agent names any `--accept` it needs in the
-pull request, so a person sees what the change takes away.
+verdict, and runs the built `zitadel check` against two of them.
 
 ### How good are the checks?
 

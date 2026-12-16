@@ -76,6 +76,8 @@ export interface DriverTarget {
   projectSecret: string;
   /** The app origin a browser would send; it must be on the project's allowlist. */
   origin: string;
+  /** Stops every request when the run is cancelled. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -154,6 +156,7 @@ export class FlowDriver {
         ...(cookie ? { cookie } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
+      signal: this.target.signal,
     });
     this.absorb(response);
     const parsed = (await response.json().catch(() => undefined)) as

@@ -9,7 +9,7 @@ import {
   removals,
   runVerdict,
   type SessionFactor,
-} from "../../../src/outcomes/rules";
+} from "../../src/rules";
 
 const identifier: SessionFactor = { method: "identifier" };
 const password: SessionFactor = { method: "password" };

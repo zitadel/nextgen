@@ -9,6 +9,7 @@ import { CurrentCommit } from "./operations/current-commit";
 import { CurrentSubject } from "./operations/current-subject";
 import { DiffFilesSince } from "./operations/diff-files-since";
 import { DiffSince } from "./operations/diff-since";
+import { ExportAt } from "./operations/export-at";
 import { IsDirty } from "./operations/is-dirty";
 import { ReadyToCommit } from "./operations/ready-to-commit";
 import { UncommittedFiles } from "./operations/uncommitted-files";
@@ -17,6 +18,7 @@ import type {
   CommitOutcome,
   DiffedFile,
   DiffOptions,
+  ExportOutcome,
   UncommittedFile,
 } from "./types";
 
@@ -199,6 +201,19 @@ export class Repository {
     options: DiffOptions = {},
   ): Promise<DiffedFile[] | null> {
     return this.perform(new DiffFilesSince(commit, paths, options));
+  }
+
+  /**
+   * Writes the folder `path` as `commit` has it under `into`, leaving the working tree alone; see {@link ExportAt}.
+   *
+   * @param commit - Any name git resolves to a commit: a branch, a tag, `HEAD~1`, an id.
+   * @param path - A folder under the directory, named from it.
+   * @param into - An absolute path to an existing folder to write under.
+   * @returns Where the copy of the directory is, or why nothing was written.
+   * @throws {RepositoryError} When git fails.
+   */
+  exportAt(commit: string, path: string, into: string): Promise<ExportOutcome> {
+    return this.perform(new ExportAt(commit, path, into, this.prefix));
   }
 
   /** Runs `operation` once all its checks hold; what it returns when refused, otherwise. */

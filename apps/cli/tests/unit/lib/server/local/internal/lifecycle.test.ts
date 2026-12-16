@@ -21,6 +21,9 @@ import {
 
 type Fake = ServerRecord & { pid: number };
 
+/** What a run that is called off aborts its signal with, as a command's Ctrl-C does. */
+const CALLED_OFF = new Error("Cancelled");
+
 /** A machine with ports, processes and a store held in memory. */
 class World {
   record: Fake | undefined;
@@ -636,6 +639,60 @@ describe("Lifecycle", () => {
       world.ports = { isFree: async () => false, reserve: async () => async () => undefined };
 
       await expect(world.server().start()).rejects.toBeInstanceOf(NoFreePortError);
+    });
+
+    describe("when the start is called off", () => {
+      it("launches nothing once it was called off", async () => {
+        const world = new World();
+
+        await rejectionOf(() => world.server({ signal: AbortSignal.abort(CALLED_OFF) }).start());
+
+        expect(world.launched).toEqual([]);
+      });
+
+      it("fails with the reason it was called off with", async () => {
+        const world = new World();
+
+        const error = await rejectionOf(() =>
+          world.server({ signal: AbortSignal.abort(CALLED_OFF) }).start(),
+        );
+
+        expect(error).toBe(CALLED_OFF);
+      });
+
+      it("stops a server it launched that does not answer yet", async () => {
+        const world = new World();
+        const run = new AbortController();
+        world.onLaunch = (record, w) => {
+          w.alive.add(record.pid);
+          w.health.isHealthy = async () => {
+            run.abort(CALLED_OFF);
+            return false;
+          };
+        };
+
+        await rejectionOf(() => world.server({ signal: run.signal }).start());
+
+        expect(world.terminated).toEqual([100]);
+      });
+
+      it("launches no second server when the first still holds its port", async () => {
+        const world = new World();
+        const run = new AbortController();
+        world.terminateResult = "failed";
+        world.onLaunch = (record, w) => {
+          w.alive.add(record.pid);
+          w.takenPorts.add(record.port);
+          w.health.isHealthy = async () => {
+            run.abort(CALLED_OFF);
+            return false;
+          };
+        };
+
+        await rejectionOf(() => world.server({ signal: run.signal }).start());
+
+        expect(world.launched).toEqual([8080]);
+      });
     });
   });
 

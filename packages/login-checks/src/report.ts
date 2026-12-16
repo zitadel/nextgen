@@ -48,9 +48,12 @@ export function formatReport(report: OutcomeReport): string {
       if (result.status === "failed" || result.status === "unverified") {
         lines.push(
           `      → ${result.status === "unverified" ? "not verified: " : ""}${
-            result.reason ?? "no reason given"
+            result.explanation ?? result.reason ?? "no reason given"
           }`,
         );
+        if (result.suggestedFix) {
+          lines.push(`      suggested fix: ${result.suggestedFix}`);
+        }
         if (result.group !== "apply" && !result.id.startsWith("accept:")) {
           lines.push(
             `      ${

@@ -66,6 +66,7 @@ Project settings
   settings               Change the project's protocol settings
 
 Releases
+  check                  Check that people can still sign up and sign in under your local configuration
   deploy                 Apply your local configuration to Zitadel
   preview                Deploy and manage pull-request preview URLs
   pull                   Rebuild your .zitadel/ files from a release

@@ -433,6 +433,32 @@ properties:
   failed_count:
     type: number
     description: How many of those cases did not hold.
+  login_check_verdict:
+    type: string
+    values: [passed, failed, unverified]
+    description: What a run of `check` came to; never a check's name or what it found.
+  login_checks_total:
+    type: number
+    description: How many login checks `check` ran.
+  login_checks_failed:
+    type: number
+    description: How many of those checks failed.
+  login_checks_unverified:
+    type: number
+    description: How many of those checks could not be verified.
+  login_checks_accepted:
+    type: number
+    description: How many of those checks `--accept` let through; never which.
+  baseline_source:
+    type: string
+    values: [none, commit, folder]
+    description: What `check` compared the configuration with; never the commit or the folder.
+  is_revert_checked:
+    type: boolean
+    description: Whether `check` also checked the way back to the baseline.
+  is_throwaway_server:
+    type: boolean
+    description: Whether `check` ran on a server it started for the run; never an address.
   is_secret:
     type: boolean
     description: Whether a variable is secret; never its name or value.
@@ -596,6 +622,7 @@ components:
       deploy: [resources, origin_count, stage, changed_configuration_types]
       doctor: [runtime, checks_total, checks_failed, checks_warn, failed_checks]
       policy:test: [policy_source, case_count, failed_count]
+      check: [login_check_verdict, login_checks_total, login_checks_failed, login_checks_unverified, login_checks_accepted, baseline_source, is_revert_checked, is_throwaway_server]
       start: [runtime]
       variable:get: [is_secret]
       variable:list: [variable_count]

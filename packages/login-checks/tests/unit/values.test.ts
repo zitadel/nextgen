@@ -2,9 +2,9 @@ import { createHash, createPublicKey, pbkdf2Sync, verify } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
 
-import { SoftwareAuthenticator } from "../../../src/outcomes/authenticator";
-import { solveSignupPow } from "../../../src/outcomes/pow";
-import { Persona, generate, makePassword } from "../../../src/outcomes/values";
+import { SoftwareAuthenticator } from "../../src/authenticator";
+import { solveSignupPow } from "../../src/pow";
+import { Persona, generate, makePassword } from "../../src/values";
 
 describe("generate", () => {
   const persona = { email: "ada@outcome.example.com" };

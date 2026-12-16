@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ConfigurationError } from "../../src/configuration";
 import {
   declaredPromises,
   describePromise,
@@ -13,7 +14,7 @@ import {
   type LoginPromise,
   type Outcome,
   type PromiseSubject,
-} from "../../../src/outcomes/promises";
+} from "../../src/promises";
 
 const path = "/project/.zitadel/checks.json";
 const parse = (promises: unknown) => parsePromises(JSON.stringify({ promises }), path);
@@ -74,7 +75,7 @@ describe("parsePromises", () => {
   });
 
   it.each([
-    ["not JSON", "{", "checks.json"],
+    ["not JSON", "{", "not valid JSON"],
     ["a list", "[]", "must be an object"],
     ["the old format", '{"require":["mfa"]}', '"require" is not something checks.json holds'],
     ["promises that are not a list", '{"promises":{}}', "must be a list"],
@@ -114,6 +115,23 @@ describe("parsePromises", () => {
   it("refuses two promises under one name", () => {
     const promise = { name: "a", who: "new", ends: "refused" };
     expect(() => parse([promise, promise])).toThrow('the name "a" is taken');
+  });
+
+  it("refuses with the file and what is wrong with it, for whoever tells the developer", () => {
+    const refusal = (() => {
+      try {
+        return parsePromises('{"promises":{}}', path);
+      } catch (error) {
+        return error;
+      }
+    })();
+
+    expect(refusal).toBeInstanceOf(ConfigurationError);
+    expect(refusal).toMatchObject({
+      file: path,
+      problem: '"promises" must be a list',
+      side: "change",
+    });
   });
 });
 
@@ -491,5 +509,98 @@ describe("refusedTitle", () => {
 
   it("has none for a check that is not about a person", () => {
     expect(refusedTitle("mfa", "closed")).toBeUndefined();
+  });
+});
+
+describe("a promise that is not kept says why", () => {
+  const places = {
+    flows: new Map([["passkey", ".zitadel/flows/default-login.json"]]),
+    connections: new Map([["google", ".zitadel/idps/google.json"]]),
+  };
+
+  it("says what the check that broke it says, with that check's fix", () => {
+    const verdict = judge({ name: "p", who: "password", ends: "signed_in", enrolls: "passkey" }, [
+      check("profile:password", turnedAway(), {
+        explanation: 'Step "passkey" asks for a passkey.',
+        suggestedFix: 'Add an action of kind "passkey_register".',
+      }),
+    ]);
+    expect(verdict).toMatchObject({
+      status: "failed",
+      explanation: 'Step "passkey" asks for a passkey.',
+      suggestedFix: 'Add an action of kind "passkey_register".',
+    });
+  });
+
+  it("falls back to the walk's own words where its check explains nothing", () => {
+    const verdict = judge({ name: "p", who: "password", ends: "signed_in" }, [
+      check("profile:password", turnedAway()),
+    ]);
+    expect(verdict.explanation).toBe(
+      'Stuck at step "passkey": error.unmet_authentication_requirements.',
+    );
+    expect(verdict.suggestedFix).toBeUndefined();
+  });
+
+  it("explains someone who got in where the promise says refused", () => {
+    const verdict = judge({ name: "p", who: "new", ends: "refused" }, [
+      check("signup:password", gotIn()),
+    ]);
+    expect(verdict.explanation).toBe(
+      "The promise says this must end in a refusal, and the person got in (signed in with password).",
+    );
+  });
+
+  it("names the connection's file for a property the provider did not fill", () => {
+    const verdict = judgePromise({
+      promise: { name: "p", who: "new", with: "google", from_provider: ["first_name"] },
+      results: [check("signup:google", gotIn({ asked: { first_name: "register-sso" } }))],
+      revert: false,
+      places,
+    });
+    expect(verdict.suggestedFix).toBe(
+      'Map a claim the provider sends to "first_name" under "claim_mapping" in .zitadel/idps/google.json.',
+    );
+  });
+
+  it("names the walks a promise about several people is broken by", () => {
+    const verdict = judge({ name: "p", who: "everyone", factors: 2 }, [
+      check("signup:password", gotIn()),
+      check("profile:password", gotIn()),
+      check("mfa", undefined, { status: "passed" }),
+    ]);
+    expect(verdict.explanation).toBe(
+      "The sign-in ended on one factor type (password), and the promise asks for two factor types. That is what happened in signup:password and profile:password.",
+    );
+  });
+
+  it("adds that MFA is off, and how to turn it on, where two factors are promised without it", () => {
+    const verdict = judge({ name: "p", who: "everyone", factors: 2 }, [
+      check("signup:password", gotIn()),
+    ]);
+    expect(verdict.explanation).toContain("MFA is off in this configuration");
+    expect(verdict.suggestedFix).toBe(
+      'Set "mfa_enabled" to true in .zitadel/policies/authentication.json.',
+    );
+  });
+
+  it("explains a promise nobody could be read against", () => {
+    const verdict = judge({ name: "p", who: "new", with: "google", ends: "signed_in" }, []);
+    expect(verdict.explanation).toBe(
+      "Nobody signed up with google in this run; the configuration may not offer it. The promise says these people get in, so it is not kept.",
+    );
+  });
+
+  it("explains a promise it could not read, and has nothing to explain on a pass", () => {
+    const unread = judge({ name: "p", who: "password", after: "revert", ends: "signed_in" }, []);
+    expect(unread).toMatchObject({
+      status: "unverified",
+      explanation: "The promise is about the way back, and this run did not go it.",
+      suggestedFix: "Run the checks with the revert option on.",
+    });
+    const kept = judge({ name: "p", who: "password", ends: "signed_in" }, [
+      check("profile:password", gotIn()),
+    ]);
+    expect(kept.explanation).toBeUndefined();
   });
 });

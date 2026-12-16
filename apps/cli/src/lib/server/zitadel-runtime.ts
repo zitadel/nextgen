@@ -405,6 +405,8 @@ export type StartRequest = Readonly<{
   image?: string;
   /** The shell the run was given, which may name an image (`ZITADEL_LOCAL_IMAGE`) and the server's own variables. */
   shell: NodeJS.ProcessEnv;
+  /** Calls the start off: once it aborts nothing is launched, and a server that does not answer yet is stopped again. */
+  signal?: AbortSignal;
 }>;
 
 /** What a start with Docker would do. */
@@ -436,6 +438,8 @@ export type StartPlan = DockerStart | BinaryStart;
 type StartOptions = Readonly<{
   /** The port to take as asked or refuse, never move; the first free one when absent. */
   port?: number;
+  /** Calls the start off, as {@link StartRequest} says. */
+  signal?: AbortSignal;
 }>;
 
 /**
@@ -1123,7 +1127,7 @@ export class LocalRuntime extends ZitadelRuntime {
     const bootstraps =
       (serverEnv.NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT ?? "true").toLowerCase() !== "false" &&
       (!pinned || pinned === PLATFORM_PROJECT_ID);
-    const options = { port: request.port };
+    const options = { port: request.port, signal: request.signal };
     const startWith = (userFile?: string) => {
       if (plan.backend === "docker") {
         return this.start({ backend: "docker", image: plan.image, env, userFile }, options);
@@ -1221,6 +1225,7 @@ export class LocalRuntime extends ZitadelRuntime {
             reusable: (record) => {
               return version === undefined || record.server_version === version;
             },
+            signal: options.signal,
           },
         );
       }
@@ -1252,6 +1257,7 @@ export class LocalRuntime extends ZitadelRuntime {
           reusable: (record) => {
             return record.image === image;
           },
+          signal: options.signal,
         },
       );
     });

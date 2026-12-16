@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { FlowAction, FlowField, FlowStep } from "../../../src/outcomes/driver";
-import { chooseAction, lacking, Person, type Holds } from "../../../src/outcomes/journey";
-import { asksForHeldPassword } from "../../../src/outcomes/values";
+import type { FlowAction, FlowField, FlowStep } from "../../src/driver";
+import { chooseAction, lacking, Person, type Holds } from "../../src/journey";
+import { asksForHeldPassword } from "../../src/values";
 
 const email: FlowField = { name: "email", type: "email", autocomplete: "username" };
 const currentPassword: FlowField = {

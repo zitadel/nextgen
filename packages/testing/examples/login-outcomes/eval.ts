@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootLocalServer } from "../../src/lifecycle";
-import { runOutcomeChecks } from "../../src/outcomes/checks";
+import { runOutcomeChecks } from "../../src/outcomes/index";
 import { base, edit, passkeySignUp, removeGoogle, requireMfa, type Json } from "./scenarios";
 
 interface Mutation {

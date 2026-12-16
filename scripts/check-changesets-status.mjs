@@ -16,13 +16,18 @@ export const publicPackages = PUBLIC_RELEASE_PACKAGES.map((pkg) => ({
   root: `${pkg.dir}/`,
 }));
 
-// The console publishes no npm package of its own — it is built into the
-// server container, so a user-visible change there ships inside
-// `@zitadel/server` and belongs in the release notes. It is deliberately not
-// in PUBLIC_RELEASE_PACKAGES or the changesets fixed group: it is never packed
-// or published, it only makes a changeset mandatory. See
+// Workspaces that publish no npm package of their own and still reach a
+// customer inside one that does, so a user-visible change there belongs in the
+// release notes. The console is built into the server container and ships in
+// `@zitadel/server`; the login checks are bundled into `@zitadel/cli`, as
+// `zitadel check`, and into `@zitadel/testing`. They are deliberately not in
+// PUBLIC_RELEASE_PACKAGES or the changesets fixed group: they are never packed
+// or published, they only make a changeset mandatory. See
 // `.changeset/README.md#when-a-change-needs-a-changeset`.
-export const embeddedServerSurfaces = [{ name: "@zitadel/server", root: "apps/console/" }];
+export const embeddedSurfaces = [
+  { name: "@zitadel/server", root: "apps/console/" },
+  { name: "@zitadel/cli", root: "packages/login-checks/" },
+];
 
 const publicPackageNames = publicPackages.map((pkg) => pkg.name);
 const publicPackageNameSet = new Set(publicPackageNames);
@@ -156,13 +161,13 @@ export function packageForFile(file) {
     return publicPackage;
   }
 
-  // Markdown under an embedded surface is repo documentation — the container
-  // ships built output, not these files. An npm package's own README does ship
-  // in its tarball, which is why this exemption is scoped to the surfaces below.
+  // Markdown under an embedded surface is repo documentation — what ships is
+  // built output, not these files. An npm package's own README does ship in
+  // its tarball, which is why this exemption is scoped to the surfaces below.
   if (file.endsWith(".md")) {
     return undefined;
   }
-  return embeddedServerSurfaces.find((surface) => file.startsWith(surface.root));
+  return embeddedSurfaces.find((surface) => file.startsWith(surface.root));
 }
 
 export function parseChangesetPackages(source) {

@@ -1,13 +1,69 @@
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 
 import { createZitadelApi, ZitadelClient } from "@zitadel/api/client";
 
-import { runCli, tail } from "../cli";
+import { readJson } from "./configuration";
 import type { DriverTarget } from "./driver";
 import { IdpDouble } from "./idp";
 import type { Holds, Person } from "./journey";
+
+/**
+ * What a developer's `.zitadel/` holds besides the configuration, none of
+ * which is copied into the throwaway project: the secret stays that
+ * project's, `checks.json` is read by the checks only, and a local server's
+ * data and the record of what the developer's own project last synced belong
+ * to another project.
+ */
+const NOT_CONFIGURATION = new Set(["secret", "checks.json", "local", "state.json"]);
+
+/** What a deploy is asked to do: make a folder the throwaway project's configuration. */
+export interface DeployRequest {
+  /**
+   * The folder to deploy. It holds the `.zitadel/` to apply, the project's
+   * secret in it, and a `zitadel.json` that names the project and its server.
+   */
+  dir: string;
+  /** The instance the project lives on. */
+  baseUrl: string;
+  projectId: string;
+  projectSecret: string;
+  /** What the deploy is recorded as. */
+  message: string;
+}
+
+/**
+ * How a configuration reaches the server: exactly as `zitadel deploy` does
+ * it, so what the checks walk is what a deploy of the folder would serve.
+ * Whoever runs the checks supplies it: the CLI deploys in process, the test
+ * kit runs the CLI. It answers with what the deploy warned about, such as
+ * existing users the new configuration leaves without a way to sign in, and
+ * throws a {@link DeployRefusal} when the deploy is refused. Any other error
+ * is read as a refusal that says its message and suggests nothing.
+ */
+export type Deploy = (request: DeployRequest) => Promise<{ warnings: string[] }>;
+
+/**
+ * A deploy that was refused, in the words `zitadel deploy` refuses with: what
+ * it said, and what it suggests doing about it when it suggests anything. The
+ * two stay apart so a check can say the one as what happened and the other as
+ * the fix.
+ */
+export class DeployRefusal extends Error {
+  /** What the deploy suggests doing about it. */
+  readonly fix: string | undefined;
+
+  /**
+   * @param reason - What the deploy said.
+   * @param fix - What it suggests doing about it, when it suggests anything.
+   */
+  constructor(reason: string, fix?: string) {
+    super(reason);
+    this.name = "DeployRefusal";
+    this.fix = fix === undefined || fix.trim() === "" ? undefined : fix;
+  }
+}
 
 /**
  * A throwaway project on the instance under test, holding a copy of the
@@ -18,14 +74,21 @@ import type { Holds, Person } from "./journey";
 export class CheckProject {
   readonly target: DriverTarget;
   readonly dir: string;
+  private readonly deploy: Deploy;
 
-  private constructor(target: DriverTarget, dir: string) {
+  private constructor(target: DriverTarget, dir: string, deploy: Deploy) {
     this.target = target;
     this.dir = dir;
+    this.deploy = deploy;
   }
 
-  static async create(baseUrl: string, origin: string): Promise<CheckProject> {
-    const api = createZitadelApi(new ZitadelClient({ baseUrl }));
+  static async create(
+    baseUrl: string,
+    origin: string,
+    host: { deploy: Deploy; signal?: AbortSignal },
+  ): Promise<CheckProject> {
+    const { signal } = host;
+    const api = createZitadelApi(new ZitadelClient({ baseUrl, signal }));
     const project = await api.createProject({
       name: `outcome-check-${Date.now()}`,
       origins: [{ pattern: origin, kind: "primary" }],
@@ -47,57 +110,47 @@ export class CheckProject {
     });
     await writeFile(join(dir, ".zitadel", "secret"), secret, { mode: 0o600 });
     return new CheckProject(
-      { baseUrl, projectId: project.id, projectSecret: project.project_secret, origin },
+      { baseUrl, projectId: project.id, projectSecret: project.project_secret, origin, signal },
       dir,
+      host.deploy,
     );
   }
 
   /**
    * Make `configDir` (a folder holding `.zitadel/`) the project's
    * configuration, as one change: copy it in, point its connections at the
-   * double, and apply it with `zitadel deploy`.
+   * double, and deploy it.
    */
   async apply(configDir: string, idp: IdpDouble, label: string): Promise<string[]> {
     const target = join(this.dir, ".zitadel");
     const secret = await readFile(join(target, "secret"), "utf8");
     await rm(target, { recursive: true, force: true });
-    await cp(join(configDir, ".zitadel"), target, {
+    const from = join(configDir, ".zitadel");
+    await cp(from, target, {
       recursive: true,
-      // The secret stays this project's; checks.json is read by the checks only.
-      filter: (source) =>
-        !source.endsWith(join(".zitadel", "secret")) &&
-        !source.endsWith(join(".zitadel", "checks.json")),
+      filter: (source) => !NOT_CONFIGURATION.has(relative(from, source).split(sep)[0] ?? ""),
     });
     await writeFile(join(target, "secret"), secret, { mode: 0o600 });
     const variables = await pointConnectionsAtDouble(target, idp);
     if (Object.keys(variables).length > 0) {
-      const api = createZitadelApi(
-        new ZitadelClient({ baseUrl: this.target.baseUrl, token: this.target.projectSecret }),
+      await this.api().setVariables(this.target.projectId, variables);
+    }
+    try {
+      const { warnings } = await this.deploy({
+        dir: this.dir,
+        baseUrl: this.target.baseUrl,
+        projectId: this.target.projectId,
+        projectSecret: this.target.projectSecret,
+        message: `outcome check: ${label}`,
+      });
+      return warnings;
+    } catch (error) {
+      throw new ApplyError(
+        label,
+        error instanceof Error ? error.message : String(error),
+        error instanceof DeployRefusal ? error.fix : undefined,
       );
-      await api.setVariables(this.target.projectId, variables);
     }
-    const result = await runCli({
-      args: [
-        "deploy",
-        "--message",
-        `outcome check: ${label}`,
-        "--server",
-        this.target.baseUrl,
-        "--non-interactive",
-        // The project is throwaway and the checks judge who is locked out;
-        // deploy's own lockout question would stop them before they look.
-        "--force",
-        "--json",
-        "-c",
-        this.dir,
-      ],
-      // Throwaway deploys are not usage: keep them out of the CLI's analytics.
-      env: { ZITADEL_TELEMETRY: "0" },
-    });
-    if (result.exitCode !== 0) {
-      throw new ApplyError(label, describeDeployFailure(result.stdout, result.stderr));
-    }
-    return deployWarnings(result.stdout);
   }
 
   /**
@@ -112,9 +165,7 @@ export class CheckProject {
     user: { userType: string; attributes: Record<string, unknown>; passwordMinLength?: number },
   ): Promise<void> {
     const { projectId, origin } = this.target;
-    const api = createZitadelApi(
-      new ZitadelClient({ baseUrl: this.target.baseUrl, token: this.target.projectSecret }),
-    );
+    const api = this.api();
     const schemas = await api.listSchemas.all(projectId);
     const schema = schemas.find((candidate) => candidate.schema.objectType === user.userType);
     if (!schema) {
@@ -146,19 +197,30 @@ export class CheckProject {
   async dispose(): Promise<void> {
     await rm(this.dir, { recursive: true, force: true });
   }
+
+  /** The API as the project's own secret reaches it. */
+  private api() {
+    const { baseUrl, projectSecret, signal } = this.target;
+    return createZitadelApi(new ZitadelClient({ baseUrl, token: projectSecret, signal }));
+  }
 }
 
 export class ApplyError extends Error {
   readonly detail: string;
+  /** What the deploy suggests doing about it, when it suggests anything. */
+  readonly fix: string | undefined;
 
-  constructor(label: string, detail: string) {
+  constructor(label: string, detail: string, fix?: string) {
     super(`applying ${label} was refused: ${detail}`);
     this.detail = detail;
+    this.fix = fix;
   }
 }
 
 export interface ConnectionInfo {
   slug: string;
+  /** Where the connection is defined, from the folder that holds `.zitadel/`. */
+  file: string;
   template?: string;
   claimMapping: Record<string, string>;
   verifiedClaims: Record<string, string | true>;
@@ -171,18 +233,20 @@ export async function readConnections(configDir: string): Promise<ConnectionInfo
   const dir = join(configDir, ".zitadel", "idps");
   const files = await readdir(dir).catch(() => [] as string[]);
   const connections: ConnectionInfo[] = [];
-  for (const file of files.filter((name) => name.endsWith(".json"))) {
-    const parsed = JSON.parse(await readFile(join(dir, file), "utf8")) as {
+  for (const name of files.filter((name) => name.endsWith(".json"))) {
+    const file = `.zitadel/idps/${name}`;
+    const parsed = await readJson<{
       slug: string;
       protocol?: string;
       template?: string;
       claim_mapping?: Record<string, string>;
       verified_claims?: Record<string, string | true>;
       oidc?: { scopes?: string[] };
-    };
+    }>(configDir, file);
     if (parsed.protocol === "oidc") {
       connections.push({
         slug: parsed.slug,
+        file,
         template: parsed.template,
         claimMapping: parsed.claim_mapping ?? {},
         verifiedClaims: parsed.verified_claims ?? {},
@@ -227,28 +291,4 @@ async function pointConnectionsAtDouble(
     await writeFile(path, JSON.stringify(parsed, null, 2));
   }
   return variables;
-}
-
-/**
- * What deploy warned about on success, such as existing users the new
- * configuration leaves without a way to sign in: its own lockout scan.
- */
-function deployWarnings(stdout: string): string[] {
-  try {
-    const envelope = JSON.parse(stdout) as { warnings?: unknown };
-    return Array.isArray(envelope.warnings)
-      ? envelope.warnings.filter((warning): warning is string => typeof warning === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function describeDeployFailure(stdout: string, stderr: string): string {
-  try {
-    const envelope = JSON.parse(stdout) as { message?: string; hint?: string; details?: unknown };
-    return [envelope.message, envelope.hint].filter(Boolean).join(" ");
-  } catch {
-    return tail(stdout) || tail(stderr) || "no output";
-  }
 }

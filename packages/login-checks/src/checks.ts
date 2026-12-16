@@ -3,7 +3,23 @@ import { join } from "node:path";
 
 import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 
+import { fromBaseline, readJson } from "./configuration";
 import type { DriverTarget, FlowField } from "./driver";
+import {
+  explainApply,
+  explainFinding,
+  explainFloor,
+  explainNobodyBefore,
+  explainNobodyToSeed,
+  explainRemoval,
+  explainRevertedConnection,
+  explainStaleAccept,
+  explainWalk,
+  together,
+  type Explanation,
+  type Finding,
+  type Places,
+} from "./explain";
 import { IdpDouble } from "./idp";
 import { Person, walk, type JourneyIntent, type JourneyResult } from "./journey";
 import {
@@ -39,7 +55,13 @@ import {
   type SessionFactor,
 } from "./rules";
 import { generate } from "./values";
-import { ApplyError, CheckProject, readConnections, type ConnectionInfo } from "./workspace";
+import {
+  ApplyError,
+  CheckProject,
+  readConnections,
+  type ConnectionInfo,
+  type Deploy,
+} from "./workspace";
 
 export interface OutcomeCheckOptions {
   /** The folder holding the `.zitadel/` to check: the change. */
@@ -51,6 +73,10 @@ export interface OutcomeCheckOptions {
   baselineDir?: string;
   /** The instance to check on: a local `zitadel start` or an isolated project's server. */
   baseUrl: string;
+  /** How a configuration reaches the server: what `zitadel deploy` does, as the host runs it. */
+  deploy: Deploy;
+  /** Stops the run: every request in flight is given up, and the run throws the signal's reason. */
+  signal?: AbortSignal;
   /** The app origin the sign-ins come from. */
   origin?: string;
   /**
@@ -100,6 +126,16 @@ export interface CheckResult {
    * failed, or what kept it from being verified. Kept when it is accepted.
    */
   reason?: string;
+  /**
+   * What the reason means to someone who has to act on it, in a sentence or
+   * two. Set on every check that did not pass, and kept when it is accepted.
+   */
+  explanation?: string;
+  /**
+   * What to change in `.zitadel/` so that the check passes, where the
+   * checks know. Never set on a check that passed or was accepted.
+   */
+  suggestedFix?: string;
   /** Extra facts on a pass, such as which claims landed. */
   notes: string[];
   /** Passed, but something a person would trip over later. */
@@ -141,6 +177,8 @@ interface ConfigFacts {
   identifier?: string;
   /** The shortest password the policy allows, when it sets one. */
   passwordMinLength?: number;
+  /** Where its steps, connections and schema are defined, for a fix to name. */
+  places: Places;
 }
 
 interface SchemaProperty {
@@ -161,19 +199,29 @@ interface SchemaProperty {
  */
 export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<OutcomeReport> {
   const started = Date.now();
-  // Read first: a broken checks.json should fail before any walking.
-  const promisedBefore = options.baselineDir ? await readPromises(options.baselineDir) : undefined;
+  // Read both configurations first: a file that cannot be read fails the run
+  // before a project is made for it or anything is walked.
+  const promisedBefore = options.baselineDir
+    ? await fromBaseline(readPromises(options.baselineDir))
+    : undefined;
   const promisedNow = await readPromises(options.configDir);
   const promises = declaredPromises(promisedBefore, promisedNow);
   const revert = options.revert === true && options.baselineDir !== undefined;
+  const before = options.baselineDir
+    ? await fromBaseline(readFacts(options.baselineDir))
+    : undefined;
+  const facts = await readFacts(options.configDir);
   const results = await walkAll(
     options,
+    { before, facts },
     revert,
     promisedProfiles(promises.map(({ promise }) => promise)),
   );
+  // A cancelled run has no results: every walk after the cancel failed on it.
+  options.signal?.throwIfAborted();
   if (results.every((result) => result.group !== "apply" || result.status === "passed")) {
     expectRefusals(results, promisesInForce(promisedBefore, promisedNow));
-    results.push(...declared(promises, results, revert));
+    results.push(...declared(promises, results, revert, facts.places));
   }
 
   const accept = options.accept ?? [];
@@ -195,6 +243,8 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
         }${result.reason ?? "failed"}`,
       );
       result.status = "accepted";
+      // Whoever accepts it means it: what it is stays said, a fix is not asked for.
+      delete result.suggestedFix;
     }
   }
   // An accept that covers nothing is stale: left over, it would hide the
@@ -207,9 +257,18 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
       status: "failed",
       trail: [],
       reason: `no check "${id}" failed or was left unverified in this run; drop the accept so it cannot hide a later failure`,
+      ...explainStaleAccept(id),
       notes: [],
       warnings: [],
     });
+  }
+  for (const result of results) {
+    // A check that passed has nothing to explain, whatever its walk came to
+    // before a promise or the comparison with before turned it into a pass.
+    if (result.status === "passed") {
+      delete result.explanation;
+      delete result.suggestedFix;
+    }
   }
   return finish(results, started);
 }
@@ -252,9 +311,10 @@ function declared(
   promises: DeclaredPromise[],
   results: CheckResult[],
   revert: boolean,
+  places: Places,
 ): CheckResult[] {
   return promises.map(({ id, promise, origin }) => {
-    const verdict = judgePromise({ promise, results, revert });
+    const verdict = judgePromise({ promise, results, revert, places });
     const passed = verdict.status === "passed";
     return {
       id,
@@ -263,6 +323,8 @@ function declared(
       status: verdict.status,
       trail: [],
       reason: verdict.reason,
+      ...(verdict.explanation ? { explanation: verdict.explanation } : {}),
+      ...(verdict.suggestedFix ? { suggestedFix: verdict.suggestedFix } : {}),
       // Where a promise that is not in the change's file comes from: beside
       // the pass, or beside the reason it is not one.
       notes: passed ? [verdict.note, origin].filter((note) => note !== undefined) : [],
@@ -272,14 +334,14 @@ function declared(
 }
 
 async function readPromises(configDir: string): Promise<LoginPromise[]> {
-  const path = join(configDir, ".zitadel", "checks.json");
+  const file = ".zitadel/checks.json";
   let raw: string;
   try {
-    raw = await readFile(path, "utf8");
+    raw = await readFile(join(configDir, file), "utf8");
   } catch {
     return [];
   }
-  return parsePromises(raw, path);
+  return parsePromises(raw, file);
 }
 
 /** Someone who signed up in an earlier phase and signs in again in a later one. */
@@ -310,6 +372,7 @@ interface ProfileSubject {
  */
 async function walkAll(
   options: OutcomeCheckOptions,
+  { before, facts }: { before: ConfigFacts | undefined; facts: ConfigFacts },
   revert: boolean,
   namedProfiles: string[],
 ): Promise<CheckResult[]> {
@@ -317,17 +380,20 @@ async function walkAll(
   const results: CheckResult[] = [];
   const idp = new IdpDouble();
   await idp.start();
-  const project = await CheckProject.create(options.baseUrl, origin);
+  const project = await CheckProject.create(options.baseUrl, origin, {
+    deploy: options.deploy,
+    signal: options.signal,
+  }).catch(async (error: unknown) => {
+    await idp.stop();
+    throw error;
+  });
   try {
     const existing: Member[] = [];
     // Ways in that did not work before the change either: nobody to check with.
     const uncovered: { key: string; how: string; journey: JourneyResult }[] = [];
-    let before: ConfigFacts | undefined;
-    const facts = await readFacts(options.configDir);
     let subjects: ProfileSubject[] = [];
 
-    if (options.baselineDir) {
-      before = await readFacts(options.baselineDir);
+    if (options.baselineDir && before) {
       const applied = await apply(
         project,
         options.baselineDir,
@@ -435,7 +501,11 @@ async function walkAll(
           `A new person can sign up with ${connection.slug}`,
           first,
           facts,
-          { ways: ["sso"], claims: { connection, sent: intent.sso?.claims ?? {} } },
+          {
+            ways: ["sso"],
+            provider: { connection, sent: intent.sso?.claims ?? {} },
+            claims: true,
+          },
         ),
       );
       if (first.ok) {
@@ -456,7 +526,11 @@ async function walkAll(
             `…and sign in again with ${connection.slug}`,
             again,
             facts,
-            { sameUser: person.userId, ways: ["sso"] },
+            {
+              sameUser: person.userId,
+              ways: ["sso"],
+              provider: { connection, sent: intent.sso?.claims ?? {} },
+            },
           ),
         );
       }
@@ -482,6 +556,7 @@ async function walkAll(
         status: "unverified",
         trail: journey.trail,
         reason: `nobody could sign up ${how} before the change either (${journey.failure}), so there is no one to try it with`,
+        ...explainNobodyBefore(how, journey.failure),
         notes: [],
         warnings: [],
       });
@@ -506,6 +581,7 @@ async function walkAll(
         status: "failed",
         trail: [],
         reason: removal.detail,
+        ...explainRemoval(removal),
         notes: [],
         warnings: [],
       });
@@ -527,11 +603,13 @@ async function walkAll(
       const kept = new Set(before.connections.map((connection) => connection.slug));
       for (const member of existing) {
         results.push(
-          await signInAgain(project.target, idp, member, before, {
-            id: `revert:existing:${member.key}`,
-            group: "revert",
-            title: `Someone who signed up ${member.how} before the change still gets in after a revert`,
-          }),
+          wayBack(
+            await signInAgain(project.target, idp, member, before, {
+              id: `revert:existing:${member.key}`,
+              group: "revert",
+              title: `Someone who signed up ${member.how} before the change still gets in after a revert`,
+            }),
+          ),
         );
       }
       for (const subject of subjects) {
@@ -547,7 +625,9 @@ async function walkAll(
             before,
             { sameUser: person.userId, ways: waysIn(person.holds()) },
           );
-          results.push(againstBefore(result, subject, "is locked out after a revert, as before"));
+          results.push(
+            wayBack(againstBefore(result, subject, "is locked out after a revert, as before")),
+          );
         }
       }
       for (const member of newcomers) {
@@ -562,8 +642,9 @@ async function walkAll(
         // and whoever means it accepts it by name.
         if (result.status === "failed" && member.connection && !kept.has(member.connection.slug)) {
           result.reason = `the revert takes ${member.connection.slug} away again, so the people who signed up with it under the change are locked out until it is back (${result.reason})`;
+          explain(result, explainRevertedConnection(member.connection.slug));
         }
-        results.push(result);
+        results.push(wayBack(result));
       }
     }
 
@@ -631,6 +712,15 @@ async function floorCheck(
     status: verdict.status,
     trail: journey.trail,
     reason: verdict.reason,
+    ...(verdict.status === "passed"
+      ? {}
+      : explainFloor({
+          status: verdict.status,
+          methods: methodsOf(journey.factors),
+          skippedAt: journey.skippedAt,
+          failure: journey.failure,
+          places: facts.places,
+        })),
     notes: [...(verdict.note ? [verdict.note] : []), ...notes],
     warnings: [],
   };
@@ -660,6 +750,9 @@ async function signInAgain(
     // Whatever they hold by now is theirs to get in with: someone who made a
     // passkey at sign-up may use it where a step offers that first.
     ways: member.connection ? ["sso"] : waysIn(member.person.holds()),
+    ...(member.connection
+      ? { provider: { connection: member.connection, sent: intent.sso?.claims ?? {} } }
+      : {}),
   });
 }
 
@@ -723,6 +816,7 @@ async function profileCheck(
       status: "unverified",
       trail: [],
       reason: `could not make someone who holds ${profile.phrase} through the API (${subject.failure ?? "no reason given"}), so there is no one to try it with`,
+      ...explainNobodyToSeed(profile.phrase, subject.failure),
       notes: [],
       warnings: [],
     };
@@ -796,7 +890,7 @@ async function apply(
   dir: string,
   idp: IdpDouble,
   label: string,
-  id: string,
+  id: "apply:before" | "apply:change" | "apply:revert",
 ): Promise<CheckResult> {
   try {
     const warnings = await project.apply(dir, idp, label);
@@ -807,10 +901,11 @@ async function apply(
       status: "passed",
       trail: [],
       notes: [],
-      warnings: warnings.map((warning) => `zitadel deploy: ${warning}`),
+      warnings: warnings.map((warning) => `on deploy: ${warning}`),
     };
   } catch (error) {
     const failure = error instanceof ApplyError ? error.detail : String(error);
+    const fix = error instanceof ApplyError ? error.fix : undefined;
     return {
       id,
       group: "apply",
@@ -818,17 +913,50 @@ async function apply(
       status: "failed",
       trail: [],
       reason: failure,
+      ...explainApply(PHASES[id], failure, fix),
       notes: [],
       warnings: [],
     };
   }
 }
 
+const PHASES = {
+  "apply:before": "before",
+  "apply:change": "change",
+  "apply:revert": "revert",
+} as const;
+
+/** Put an explanation on a check, in place of any it had. */
+function explain(result: CheckResult, explanation: Explanation | undefined): void {
+  if (!explanation) {
+    return;
+  }
+  result.explanation = explanation.explanation;
+  if (explanation.suggestedFix) {
+    result.suggestedFix = explanation.suggestedFix;
+  } else {
+    delete result.suggestedFix;
+  }
+}
+
+/**
+ * A check of the way back is judged against the configuration before the
+ * change, which is history: what it would take to fix names files nobody can
+ * edit any more. So its explanation stands, and it suggests no fix.
+ */
+function wayBack(result: CheckResult): CheckResult {
+  delete result.suggestedFix;
+  return result;
+}
+
 interface Expectations {
   sameUser?: string;
   /** The ways this person has of getting in; the session must hold one of them. */
   ways?: string[];
-  claims?: { connection: ConnectionInfo; sent: Record<string, unknown> };
+  /** The connection they came to sign in with, and the claims it sends for them. */
+  provider?: { connection: ConnectionInfo; sent: Record<string, unknown> };
+  /** Also check that every claim the connection maps landed: what a sign-up shows. */
+  claims?: boolean;
 }
 
 const WAY_NAMES: Record<string, string> = {
@@ -873,24 +1001,59 @@ async function judge(
     warnings: [],
     outcome,
   };
+  const { places } = facts;
+  const connection = expect.provider?.connection;
   if (!journey.ok) {
     result.reason = journey.failure;
     outcome.problems.push(journey.failure ?? "no reason given");
+    explain(
+      result,
+      explainWalk({
+        stopped: journey.stopped ?? "broken",
+        failure: journey.failure ?? "no reason given",
+        signedIn: journey.signedIn,
+        closed: journey.closed,
+        stuck: journey.stuck,
+        ...(connection
+          ? {
+              provider: {
+                slug: connection.slug,
+                configured: facts.connections.some(({ slug }) => slug === connection.slug),
+                supplies: Object.entries(connection.claimMapping)
+                  .filter(([, claim]) => expect.provider?.sent[claim] !== undefined)
+                  .map(([property]) => property),
+              },
+            }
+          : {}),
+        required: [...facts.required],
+        places,
+      }),
+    );
     return result;
   }
   const { problems } = outcome;
+  const findings: Finding[] = [];
+  const found = (problem: string, finding: Finding): void => {
+    problems.push(problem);
+    findings.push(finding);
+  };
   if (expect.sameUser && journey.userId !== expect.sameUser) {
-    problems.push(
+    found(
       `signed in as ${journey.userId}, not as the account made at sign-up (${expect.sameUser})`,
+      { kind: "other_account" },
     );
   }
   if (expect.ways && !expect.ways.some((way) => methods.includes(way))) {
-    problems.push(
+    found(
       `meant to get in with ${expect.ways.map((way) => WAY_NAMES[way] ?? way).join(" or ")}, but the session holds ${methods.join(" + ") || "no factor"}`,
+      { kind: "other_way", meant: expect.ways, methods },
     );
   }
   if (facts.mfa && factorTypes(journey.factors) < 2) {
-    problems.push(`MFA is on, but the session holds only ${methods.join(" + ")}`);
+    found(`MFA is on, but the session holds only ${methods.join(" + ")}`, {
+      kind: "one_factor",
+      methods,
+    });
   }
   const attributes = journey.userId ? await readAttributes(target, journey.userId) : {};
   for (const name of facts.required) {
@@ -901,22 +1064,41 @@ async function judge(
       if (group === "existing" || group === "profiles") {
         result.warnings.push(`${message}, and no step of the sign-in asks for it`);
       } else {
-        problems.push(message);
+        found(message, {
+          kind: "missing_property",
+          property: name,
+          ...(connection ? { provider: connection.slug } : {}),
+        });
       }
     }
   }
-  if (expect.claims) {
-    const { connection, sent } = expect.claims;
+  if (expect.claims && expect.provider && connection) {
+    const { sent } = expect.provider;
+    const providerName = connection.template ?? connection.slug;
     for (const [property, claim] of Object.entries(connection.claimMapping)) {
+      const askedOn = journey.asked.get(property);
       const verdict = judgeClaim({
         property,
         claim,
-        provider: connection.template ?? connection.slug,
+        provider: providerName,
         sent: sent[claim],
         stored: attributes[property],
-        askedOn: journey.asked.get(property),
+        askedOn,
       });
-      (verdict.ok ? result.notes : problems).push(verdict.line);
+      if (verdict.ok) {
+        result.notes.push(verdict.line);
+      } else {
+        found(verdict.line, {
+          kind: "claim",
+          property,
+          claim,
+          provider: connection.slug,
+          providerName,
+          ...whyNotLanded(claim, connection, sent[claim] !== undefined),
+          ...(askedOn ? { askedOn } : {}),
+          filled: attributes[property] !== undefined && attributes[property] !== "",
+        });
+      }
       if (verdict.ok && !journey.asked.has(property)) {
         outcome.fromProvider.push(property);
       }
@@ -930,6 +1112,7 @@ async function judge(
   if (problems.length > 0) {
     result.status = "failed";
     result.reason = problems.join("; ");
+    explain(result, together(findings.map((finding) => explainFinding(finding, places))));
   } else {
     result.notes.unshift(`signed in with ${methods.join(" + ")}`);
     // What a returning user had to add to their account to get in.
@@ -1045,6 +1228,27 @@ function scopeAllows(claim: string, scopes: string[] | undefined): boolean {
 }
 
 /**
+ * Why a mapped claim did not land in its property: the provider sent it and
+ * the user holds something else, the connection does not ask for the scope
+ * that brings it, or the provider does not send it at all.
+ */
+function whyNotLanded(
+  claim: string,
+  connection: ConnectionInfo,
+  wasSent: boolean,
+): Pick<Extract<Finding, { kind: "claim" }>, "why" | "scope" | "sends"> {
+  if (wasSent) {
+    return { why: "differs" };
+  }
+  const sends = connection.template ? PROVIDER_CLAIMS[connection.template] : undefined;
+  const scope = SCOPE_OF[claim];
+  if (scope && sends?.includes(claim) && !scopeAllows(claim, connection.scopes)) {
+    return { why: "scope", scope };
+  }
+  return { why: "never", ...(sends ? { sends: sends.filter((name) => name !== "sub") } : {}) };
+}
+
+/**
  * What a provider puts in a standard OIDC claim, so a mapping is tested with
  * the shape of value it will really get. `undefined` for any other claim.
  */
@@ -1102,13 +1306,14 @@ async function readFacts(configDir: string): Promise<ConfigFacts> {
   const enabled = { password: false, passkey: false };
   let userType: string | undefined;
   let identifier: string | undefined;
-  for (const schema of await readJsonFiles<{
+  let schemaFile: string | undefined;
+  for (const { file, content: schema } of await readJsonFiles<{
     properties?: Record<string, SchemaProperty>;
     required?: string[];
     objectType?: string;
     "x-identifier"?: string;
     "x-auth-methods"?: Record<string, { enabled?: boolean } | undefined>;
-  }>(join(configDir, ".zitadel", "schemas"))) {
+  }>(configDir, "schemas")) {
     for (const [name, definition] of Object.entries(schema.properties ?? {})) {
       properties.set(name, definition);
     }
@@ -1117,6 +1322,7 @@ async function readFacts(configDir: string): Promise<ConfigFacts> {
     }
     const methods = schema["x-auth-methods"];
     if (methods) {
+      schemaFile ??= file;
       userType ??= schema.objectType;
       identifier ??= schema["x-identifier"];
       enabled.password ||= methods.password?.enabled === true;
@@ -1125,12 +1331,22 @@ async function readFacts(configDir: string): Promise<ConfigFacts> {
   }
   // A passkey is something a user can come to hold only where a step lets
   // them create one; the default schema enables passkeys for every project.
-  const flows = await readJsonFiles<FlowShape>(join(configDir, ".zitadel", "flows"));
+  const flowFiles = await readJsonFiles<FlowShape>(configDir, "flows");
+  const flows = flowFiles.map(({ content }) => content);
   const createsPasskeys = flows.some((flow) =>
     (flow.steps ?? []).some((step) =>
       (step.actions ?? []).some((action) => action.kind === "passkey_register"),
     ),
   );
+  const stepFiles = new Map<string, string>();
+  for (const { file, content } of flowFiles) {
+    for (const step of content.steps ?? []) {
+      if (step.name !== undefined && !stepFiles.has(step.name)) {
+        stepFiles.set(step.name, file);
+      }
+    }
+  }
+  const connections = await readConnections(configDir);
   const policy = async <T>(name: string): Promise<T | undefined> => {
     try {
       const file = join(configDir, ".zitadel", "policies", `${name}.json`);
@@ -1144,7 +1360,7 @@ async function readFacts(configDir: string): Promise<ConfigFacts> {
   return {
     properties,
     required,
-    connections: await readConnections(configDir),
+    connections,
     mfa: authentication?.mfa_enabled === true,
     methods: {
       password: enabled.password,
@@ -1154,16 +1370,31 @@ async function readFacts(configDir: string): Promise<ConfigFacts> {
     userType,
     identifier,
     passwordMinLength: password?.min_length,
+    places: {
+      flows: stepFiles,
+      connections: new Map(connections.map(({ slug, file }) => [slug, file])),
+      ...(schemaFile ? { schema: schemaFile } : {}),
+    },
   };
 }
 
-/** Every `.json` file of a folder, parsed; none when the folder is missing. */
-async function readJsonFiles<T>(dir: string): Promise<T[]> {
-  const files = (await readdir(dir).catch(() => [] as string[])).filter((name) =>
-    name.endsWith(".json"),
-  );
+/**
+ * Every `.json` file of a folder under `.zitadel/`, parsed, with its path
+ * from the folder that holds `.zitadel/`; none when the folder is missing.
+ */
+async function readJsonFiles<T>(
+  configDir: string,
+  folder: string,
+): Promise<{ file: string; content: T }[]> {
+  const dir = join(configDir, ".zitadel", folder);
+  const files = (await readdir(dir).catch(() => [] as string[]))
+    .filter((name) => name.endsWith(".json"))
+    .sort();
   return Promise.all(
-    files.map(async (file) => JSON.parse(await readFile(join(dir, file), "utf8")) as T),
+    files.map(async (name) => {
+      const file = `.zitadel/${folder}/${name}`;
+      return { file, content: await readJson<T>(configDir, file) };
+    }),
   );
 }
 
@@ -1175,6 +1406,7 @@ async function readAttributes(
     `${apiBaseUrl(target.baseUrl)}/projects/${encodeURIComponent(target.projectId)}/users/${encodeURIComponent(userId)}`,
     {
       headers: { authorization: `Bearer ${target.projectSecret}` },
+      signal: target.signal,
     },
   );
   if (!response.ok) {

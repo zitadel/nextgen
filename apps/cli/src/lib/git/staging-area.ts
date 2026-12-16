@@ -96,6 +96,45 @@ export class StagingArea {
   }
 
   /**
+   * Starts holding only `tree`, at `place` in the repository (`apps/web/.zitadel/`).
+   *
+   * The tree is read where its folder lives in the repository, not at the
+   * root, for two reasons. {@link writeOut} writes what is under the directory
+   * git runs in, so a tree read at the root of a repository opened on
+   * `apps/web` would write nothing at all. And `.gitattributes` are looked up
+   * by path, so only there do the files get the line endings and filters the
+   * checkout gives them.
+   *
+   * A plain `read-tree` takes every file of the tree, in a sparse checkout
+   * too: it is the merging forms (`-m`, `-u`) that mark files outside what
+   * the developer checked out as not to be written, so neither is used.
+   *
+   * @param tree - The id of a tree object.
+   * @param place - Where the tree goes, from the repository's root, ending in `/`.
+   * @returns Once the staging area holds the tree.
+   * @throws {RepositoryError} When git cannot read the tree.
+   */
+  async startFromTree(tree: string, place: string): Promise<void> {
+    await this.git.run(["read-tree", `--prefix=${place}`, tree]);
+  }
+
+  /**
+   * Writes every file it holds under the directory into `folder`, each at its place in the repository.
+   *
+   * `checkout-index` with a prefix writes there and nowhere else, so the
+   * developer's working tree is never touched, whatever it holds at the same
+   * paths. `folder` is given as an absolute path: git prepends the prefix as
+   * written, from the top of the working tree rather than from the directory.
+   *
+   * @param folder - An absolute path to the folder to write under.
+   * @returns Once the files are written.
+   * @throws {RepositoryError} When git cannot write a file.
+   */
+  async writeOut(folder: string): Promise<void> {
+    await this.git.run(["checkout-index", "--all", `--prefix=${folder}/`]);
+  }
+
+  /**
    * Stages everything under the directory but what `except` matches, as `git add --all -- .` would.
    *
    * The changed and untracked files are listed first to find the ones

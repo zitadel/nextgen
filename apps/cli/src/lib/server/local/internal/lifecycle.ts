@@ -163,6 +163,13 @@ export type LifecycleOptions<R extends ServerRecord> = Readonly<{
   pollIntervalMs?: number;
   /** Time. Tests pass one they move by hand, so none of them waits in real time. */
   clock?: Clock;
+  /**
+   * Calls the start off, as a run's Ctrl-C does. Once it aborts nothing is
+   * launched, and a server that was launched and does not answer yet is
+   * stopped again, so a start that is called off leaves nothing running. The
+   * start then fails with the signal's reason.
+   */
+  signal?: AbortSignal;
 }>;
 
 export type LifecycleDeps<R extends ServerRecord> = Readonly<{
@@ -466,16 +473,23 @@ export class Lifecycle<R extends ServerRecord> {
     }
   }
 
-  /** Launches on the port and waits until it is ready; throws {@link ServerStartError} if it does not become so. */
+  /**
+   * Launches on the port and waits until it is ready; throws {@link ServerStartError} if it does not become so.
+   *
+   * A start that was called off launches nothing, here and on any port a
+   * retry moves to, and fails with the signal's reason.
+   */
   private async launchAndWait(port: number): Promise<Launched<R>> {
+    this.options.signal?.throwIfAborted();
     const record = await this.deps.launcher.launch({ port, serverUrl: serverUrlFor(port) });
     await this.save(record);
     try {
       await this.waitUntilReady(record);
     } catch (error) {
       if (!(error instanceof ServerStartError)) {
-        // Something other than the server failing (a probe that threw): the
-        // server is still running and must not be left behind.
+        // Something other than the server failing (a probe that threw, a start
+        // that was called off): the server is still running and must not be
+        // left behind.
         await this.terminateQuietly(record);
       }
       throw error;
@@ -525,7 +539,8 @@ export class Lifecycle<R extends ServerRecord> {
    * make this rare; this is the backstop.
    *
    * It polls, because a starting server gives no event to wait on; the clock is
-   * injected so that tests do not wait in real time.
+   * injected so that tests do not wait in real time. A start that is called off
+   * stops waiting at once and throws the signal's reason.
    */
   private async waitUntilReady(record: Launched<R>): Promise<void> {
     const timeout = this.options.startTimeoutMs ?? 90_000;
@@ -533,6 +548,7 @@ export class Lifecycle<R extends ServerRecord> {
     const clock = this.options.clock ?? new SystemClock();
     const started = clock.now();
     while (clock.now() - started < timeout) {
+      this.options.signal?.throwIfAborted();
       if (!(await this.deps.launcher.isLaunchedAlive(record))) {
         throw await this.startFailure("exited", record);
       }
@@ -542,7 +558,7 @@ export class Lifecycle<R extends ServerRecord> {
         }
         return;
       }
-      await clock.wait(interval);
+      await clock.wait(interval, this.options.signal);
     }
     throw await this.startFailure("timeout", record);
   }

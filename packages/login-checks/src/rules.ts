@@ -182,6 +182,8 @@ export interface Removal {
   id: string;
   title: string;
   detail: string;
+  /** The connection taken away, when that is what the change removes. */
+  connection?: string;
 }
 
 /**
@@ -208,6 +210,7 @@ export function removals(
         id: `connection-off:${slug}`,
         title: `The change removes the ${slug} connection`,
         detail: `people who signed up with ${slug} can no longer get in that way`,
+        connection: slug,
       });
     }
   }

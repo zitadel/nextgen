@@ -10,7 +10,12 @@ import { snapshotPlatformStore } from "@zitadel/api-mock/platform";
 import { expect, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 
-import { aFakeServerBinary, trackLocalServerDir, type ServerShape } from "./local-server";
+import {
+  aFakeServerBinary,
+  FAKE_SERVER_PID_LOG,
+  trackLocalServerDir,
+  type ServerShape,
+} from "./local-server";
 import { COMMANDS } from "@/index";
 import { EXIT_CODES } from "@/lib/errors";
 import { SignInStore, signInsPath } from "@/lib/sign-in/store";
@@ -2239,6 +2244,32 @@ export class ScaffoldedApp {
   /** Runs `zitadel policy test` with `args`. */
   testPolicies(args: string[] = []): Promise<CliResult> {
     return this.run(["policy", "test", "--non-interactive", ...args]);
+  }
+
+  /** Runs `zitadel check` with `args`, on the server every run is given. */
+  checkLogin(args: string[] = []): Promise<CliResult> {
+    return this.run(["check", ...args]);
+  }
+
+  /**
+   * Runs `zitadel check` with no server named, so the run starts one of its
+   * own, from a stand-in for the server binary.
+   *
+   * @param shape - How the stand-in behaves.
+   * @param started - A `daemon` fixture's `pidLog()`, which ends the stand-in
+   *   with the test should the run leave it running.
+   * @param args - What else the run is given.
+   * @returns The finished run.
+   */
+  async checkLoginOnItsOwnServer(
+    shape: ServerShape,
+    started: string,
+    args: string[] = [],
+  ): Promise<CliResult> {
+    return this.runWithoutServer(["check", ...args], {
+      ZITADEL_SERVER_BINARY: await aFakeServerBinary(shape),
+      [FAKE_SERVER_PID_LOG]: started,
+    });
   }
 
   /** Removes the committed password policy file, as the developer owning it would. */
