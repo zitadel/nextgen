@@ -42,7 +42,7 @@ A Project cannot do this today:
   list connections by slug, so every visitor is offered the same providers.
 - A person who signs in through a provider for the first time becomes a user
   with no Team.
-- `hint.team_id` on `POST /flows` only picks the flow definition.
+- `hint.team_id` on `POST /projects/{project_id}/flows` only picks the flow definition.
 - A connection cannot be switched off for sign-in, and it cannot be deleted
   ([#1013](https://github.com/zitadel/nextgen/issues/1013)).
 - A connection is used at sign-in only when the live release pins it.
@@ -64,7 +64,7 @@ The connection document gets an optional `team_id`. A connection with a
 connection**, which is what exists today.
 
 ```http
-POST /idps?project_id=proj_01K9… HTTP/1.1
+POST /projects/proj_01K9…/idps HTTP/1.1
 
 {
   "idp": {
@@ -79,7 +79,7 @@ POST /idps?project_id=proj_01K9… HTTP/1.1
 }
 ```
 
-- A team connection has no file in `.zitadel/idps/`, and it can only be created with `POST /idps`, the call behind `zitadel idp create`.
+- A team connection has no file in `.zitadel/idps/`, and it can only be created with `POST /projects/{project_id}/idps`, the call behind `zitadel idp create`.
   So, a connection file with `team_id` will be rejected by `zitadel deploy`. The server refuses it too: `buildRelease` and `createRelease` do not accept a team connection.
 
 - The `team_id` indicates a team under the same project. The server checks at write time that the Team exists and is active.
@@ -87,7 +87,7 @@ POST /idps?project_id=proj_01K9… HTTP/1.1
 - Due to users getting a membership in the team, the team ID cannot be altered after it is written. A new revision cannot add it, change it or remove it. This prevents users being moved without notice to a different team.
 
 - A slug stays unique in the Project, across both kinds of connection. The
-  caller of `POST /idps` chooses it. In the first iteration that is the developer, not the customer. A slug names the Team and the provider, such as `acme-okta`, so two customers with the same provider do not clash. `deploy` refuses a file with a slug matching a team connection.
+  caller of `POST /projects/{project_id}/idps` chooses it. In the first iteration that is the developer, not the customer. A slug names the Team and the provider, such as `acme-okta`, so two customers with the same provider do not clash. `deploy` refuses a file with a slug matching a team connection.
 
 - Writing requires `editor` role on the Project. The operation also carries the client secret of the provider, in a field
   beside the `idp` document. The server stores it encrypted with the
@@ -99,7 +99,7 @@ POST /idps?project_id=proj_01K9… HTTP/1.1
   connection does not have this field, and the server refuses a write that
   contains it.
 
-- `POST /idps` (`publishIdp`) now receives a secret. So it gets the marker
+- `POST /projects/{project_id}/idps` (`publishIdp`) now receives a secret. So it gets the marker
   `x-zitadel-takes-secret` in the API contract, which ADR 094 §5 requires
   for such an operation. With this marker, a consent for the operation is
   never remembered: the person sees the consent step each time a client
@@ -139,7 +139,7 @@ affected.
   on a project connection. `id_jag.enabled` is another field and does not change.
 
 - A change of `enabled` is a new revision of the connection, written with
-  `POST /idps`. It takes effect at once, for every sign-in that starts after
+  `POST /projects/{project_id}/idps`. It takes effect at once, for every sign-in that starts after
   the write. No deployment is needed.
 
 - In the first iteration, only one connection per Team has `enabled: true`.
@@ -184,10 +184,10 @@ The app names the Team when it starts the flow. This Team is the **Team
 context**. The server stores it on the flow.
 
 ```http
-POST /flows HTTP/1.1
+POST /projects/proj_01K9…/flows HTTP/1.1
 Origin: https://acme.app.example
 
-{ "project_id": "proj_01K9…", "purpose": "login", "hint": { "team_id": "team_01KX…" } }
+{ "purpose": "login", "hint": { "team_id": "team_01KX…" } }
 ```
 
 - For security purposes, the step never says why no team connection is offered. With the same flow definition, the answer is the same in four cases: the Team is unknown, the Team is deactivated, the Team has no connection, or its connection is switched off.
@@ -227,7 +227,7 @@ Nothing else creates a membership.
 
 - The Team comes from the connection, never from the Team context.
 
-- The user and the membership are written the same way as `POST /users` with `lifecycle_owner_team_id` writes them. There is no caller here, so no caller's role is checked. §7 takes the place of that check.
+- The user and the membership are written the same way as `POST /projects/{project_id}/users` with `lifecycle_owner_team_id` writes them. There is no caller here, so no caller's role is checked. §7 takes the place of that check.
 
 - A returning sign-in creates no membership. So a member that a Project Admin removed stays removed.
 
@@ -313,7 +313,7 @@ explains each one.
 
 ## Open questions
 
-- The name of the secret field in the body of `POST /idps` (§1). The API
+- The name of the secret field in the body of `POST /projects/{project_id}/idps` (§1). The API
   contract story decides it.
 - How to switch a project connection off at once, without a deployment
   ("imperative runtime disable",

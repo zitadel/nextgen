@@ -29,7 +29,7 @@ configuration, the sign-in and the limits.
 | Project connection | A connection for the whole Project. This is the only kind that exists today. "Sign in with Google" is one. It is a config file under `.zitadel/idps/`. |
 | Team connection | A connection that belongs to exactly one Team. This is new. It is written through the API and is not in the config folder. |
 | Flow definition | A config file that describes the steps of a sign-in or a registration. A Project can have several, and the server picks one for each visitor. |
-| Flow | One sign-in or registration of one visitor, step by step. The app starts it with `POST /flows`. |
+| Flow | One sign-in or registration of one visitor, step by step. The app starts it with `POST /projects/{project_id}/flows`. |
 | Team context | The Team that the app names when it starts a sign-in. |
 | Enterprise SSO | The product name for sign-in through team connections. No field and no resource carries this name. |
 | Release | A fixed set of config versions. `zitadel deploy` builds a release and makes it live. |
@@ -99,7 +99,7 @@ API contract story adds them
 ### The connection names the Team
 
 ```http
-POST /idps?project_id=<id of the app's Project> HTTP/1.1
+POST /projects/<id of the app's Project>/idps HTTP/1.1
 
 {
   "idp": {
@@ -128,7 +128,7 @@ two kinds differ in how they are written:
 | | Project connection | Team connection |
 | --- | --- | --- |
 | Where it lives | A file in `.zitadel/idps/` | On the server only |
-| Who writes it | `zitadel deploy` | `POST /idps`, the call behind `zitadel idp create` |
+| Who writes it | `zitadel deploy` | `POST /projects/{project_id}/idps`, the call behind `zitadel idp create` |
 | Which revision a sign-in uses | The one the live release holds | The newest one |
 | The provider's client secret | A project variable that the file names | Sent with the write, stored beside the connection |
 
@@ -304,7 +304,7 @@ When the app starts a sign-in, it tells Zitadel which Team the visitor is
 with:
 
 ```jsonc
-// POST /flows, other fields left out
+// POST /projects/{project_id}/flows, other fields left out
 { "hint": { "team_id": "<id of the Acme Team>" } }
 ```
 
@@ -324,7 +324,7 @@ sequenceDiagram
     participant Zitadel
     participant Okta as Acme's Okta
     Maya->>App: Open Acme's workspace
-    App->>Zitadel: POST /flows with hint.team_id = Acme
+    App->>Zitadel: POST /projects/{project_id}/flows with hint.team_id = Acme
     Note over Zitadel: Store the Team context on the flow.<br/>Look up Acme's enabled connection.
     Zitadel-->>App: Step with the usual methods and "Acme Okta"
     Maya->>Zitadel: Choose "Acme Okta"
@@ -421,7 +421,7 @@ deleted, the next sign-in through the connection is a new registration, and
 the person joins the Team again. To keep a person out, block them at the
 provider.
 
-The user and the membership are written the same way as `POST /users` with
+The user and the membership are written the same way as `POST /projects/{project_id}/users` with
 `lifecycle_owner_team_id` writes them. That endpoint checks the role of the caller. Here
 there is no caller, so the rule on registration takes the place of that
 check.
@@ -443,7 +443,7 @@ user. [ADR 060](../../adrs/060-session-team-lifecycle-join.md) reads this as
 covering that tenant's SSO too. A sign-up through a team connection is such a
 case. So the connection's Team is the lifecycle owner of the user. Since
 2026-12-08 the server can write this (`lifecycle_owner_team_id` on
-`POST /users`), and the same write gives the active membership.
+`POST /projects/{project_id}/users`), and the same write gives the active membership.
 
 Team-owned means three things:
 
@@ -612,7 +612,7 @@ leaves it out. The server rejects the field on a project connection.
 is switched off as today: remove its slug from the schema and from the flow.
 
 A change of `enabled` is a new revision of the connection, written with
-`POST /idps`. It takes effect at once, for every sign-in that starts after
+`POST /projects/{project_id}/idps`. It takes effect at once, for every sign-in that starts after
 the write. No deployment is needed.
 
 Before this change, the IdP notes said two things about such a field:
@@ -742,7 +742,7 @@ For the people who build the stories. Paths are relative to `apps/api`.
 | A release holds one revision per resource. | `Pointers` of `Release` in `internal/domain/release.go` |
 | A connection gets into a release when the deployment sends its file, or when a schema or a step names its slug. A release holds at most 50 resources. | `Build`, `autoPinReferences` and `maxReleasePointers` in `internal/service/release_build.go` |
 | A sign-in finds a connection only through the release today. | `pinnedIDPConnection` in `internal/service/flow_sso_provider_resolver.go` |
-| `POST /idps` creates a connection, or a new revision when the slug exists. | `publishIdp` in `api/openapi/endpoints/idps/methods.yaml` |
+| `POST /projects/{project_id}/idps` creates a connection, or a new revision when the slug exists. | `publishIdp` in `api/openapi/endpoints/idps/methods.yaml` |
 | A deployment freezes the project's variables, and the callback reads the client secret from that set. | `resolveDeploymentVariableSet` in `internal/service/deployment_variables.go`, `resolveClientSecret` in `internal/service/flow_sso_callback.go` |
 | An application is declared in a release or registered through the API. | `IsDeclared` in `internal/domain/application.go` |
 | A user that a Team owns. | `CreateUserInput.LifecycleOwnerTeamID` in `internal/service/user.go` |
