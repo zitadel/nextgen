@@ -42,5 +42,6 @@ export {
   selectionFromFlags,
 } from "./custom";
 export { CredentialDelivery, type DeliveryRun } from "./delivery";
+export { IdpError } from "./errors";
 export { CredentialPrompt, type PromptRun } from "./prompt";
 export { ProviderChoice } from "./provider";

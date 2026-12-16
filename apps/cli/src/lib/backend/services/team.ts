@@ -129,7 +129,7 @@ export class TeamService extends ApiService {
     const current = first.teams[0];
     if (current === undefined) {
       throw new NotFoundError(`No team named "${reference}"`, {
-        hint: "Run `team list` to see the teams this project has.",
+        refused: "backend-team-unnamed",
       });
     }
     return current;
