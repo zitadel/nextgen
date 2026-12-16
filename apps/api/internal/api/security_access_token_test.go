@@ -26,9 +26,11 @@ import (
 const (
 	testAPIAudience      = "https://zitadel.example/api/v1"
 	testEndpointAudience = "https://zitadel.example/api/v1/mcp"
-	// testAccessToken has the shape of a signed token: three parts.
-	testAccessToken = "header.claims.signature"
 )
+
+// testAccessToken has the shape of a signed token of the platform's issuer:
+// three parts, the claims naming testPlatformIssuer.
+var testAccessToken = signedFixture(testPlatformIssuer)
 
 // stubAccessTokens is a verifier that answers with what a case gives it.
 type stubAccessTokens struct {
@@ -41,6 +43,8 @@ func (s *stubAccessTokens) Verify(context.Context, string) (*service.AccessToken
 	s.calls++
 	return s.token, s.err
 }
+
+func (s *stubAccessTokens) Issuer() string { return testPlatformIssuer }
 
 func personToken(audience string, scopes ...string) *service.AccessToken {
 	user := "user_1"
@@ -379,7 +383,7 @@ func TestASecretIsNoPersonOnAPersonsOwnRead(t *testing.T) {
 	handler := NewSecurityHandler(tokens)
 	full := BearerCredential{granted: []string{"project.write", "project.read"}}
 	for operation := range personOwnOperations {
-		_, err := handler.HandleOAuth2(t.Context(), operation, api.OAuth2{Token: "a.five.part.encrypted.secret"})
+		_, err := handler.HandleOAuth2(t.Context(), operation, api.OAuth2{Token: sealedFixture("proj_1")})
 		require.ErrorIs(t, err, ogenerrors.ErrSkipServerSecurity, operation)
 
 		id := strings.ToLower(string(operation)[:1]) + string(operation)[1:]
@@ -438,7 +442,7 @@ func TestCredentialOfBearer_AttachContextReusesVerifiedBearer(t *testing.T) {
 		t.Parallel()
 		ctrl := gomock.NewController(t)
 		tokens := mocks.NewMockTokenService(ctrl)
-		secret := "a.five.part.encrypted.secret"
+		secret := sealedFixture("proj_1")
 		tokens.EXPECT().IntrospectToken(gomock.Any(), secret).Return(&domain.Token{
 			ProjectID: "proj_1",
 			TokenID:   "tkn_secret",

@@ -31379,6 +31379,22 @@ func (s CompleteProjectClaimForbidden) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case AuthProjectMismatchCompleteProjectClaimForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -31414,6 +31430,9 @@ func (s *CompleteProjectClaimForbidden) Decode(d *jx.Decoder) error {
 				case "auth.csrf_invalid":
 					s.Type = AuthCsrfInvalidCompleteProjectClaimForbidden
 					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchCompleteProjectClaimForbidden
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -31438,6 +31457,10 @@ func (s *CompleteProjectClaimForbidden) Decode(d *jx.Decoder) error {
 		}
 	case AuthCsrfInvalidCompleteProjectClaimForbidden:
 		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchCompleteProjectClaimForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
 		}
 	default:

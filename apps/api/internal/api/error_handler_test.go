@@ -82,12 +82,12 @@ func TestOgenErrorHandlerInvalidSessionCookie(t *testing.T) {
 	t.Parallel()
 	mock := gomock.NewController(t)
 	tokenService := mocks.NewMockTokenService(mock)
-	tokenService.EXPECT().IntrospectToken(gomock.Any(), "garbage").Return(nil, domain.ErrInvalidToken())
+	tokenService.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(nil, domain.ErrInvalidToken())
 
 	srv := newErrorHandlerTestServer(t, tokenService)
 
 	req := httptest.NewRequest(http.MethodGet, "/projects/proj_1/sessions/me", nil)
-	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "garbage"})
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: rawCookie})
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
 
@@ -178,11 +178,11 @@ func TestOgenErrorHandlerGrantSecurityStaysCredentialNeutral(t *testing.T) {
 				t.Parallel()
 				mock := gomock.NewController(t)
 				tokenService := mocks.NewMockTokenService(mock)
-				tokenService.EXPECT().IntrospectToken(gomock.Any(), "garbage").Return(nil, domain.ErrInvalidToken())
+				tokenService.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(nil, domain.ErrInvalidToken())
 				srv := newErrorHandlerTestServer(t, tokenService)
 
 				tc.req.Header.Set("Content-Type", "application/json")
-				tc.req.Header.Set("Authorization", "Bearer garbage")
+				tc.req.Header.Set("Authorization", "Bearer "+rawCookie)
 				rec := httptest.NewRecorder()
 				srv.ServeHTTP(rec, tc.req)
 
@@ -214,12 +214,12 @@ func TestOgenErrorHandlerQueryUsersSecurityStaysCredentialNeutral(t *testing.T) 
 		t.Parallel()
 		mock := gomock.NewController(t)
 		tokenService := mocks.NewMockTokenService(mock)
-		tokenService.EXPECT().IntrospectToken(gomock.Any(), "garbage").Return(nil, domain.ErrInvalidToken())
+		tokenService.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(nil, domain.ErrInvalidToken())
 		srv := newErrorHandlerTestServer(t, tokenService)
 
 		req := httptest.NewRequest(http.MethodPost, "/projects/proj_1/users/query", strings.NewReader(`{}`))
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Authorization", "Bearer garbage")
+		req.Header.Set("Authorization", "Bearer "+rawCookie)
 		rec := httptest.NewRecorder()
 		srv.ServeHTTP(rec, req)
 
@@ -311,14 +311,14 @@ func TestOgenErrorHandlerDualSchemeInvalidCookieStaysCredentialNeutral(t *testin
 			t.Parallel()
 			mock := gomock.NewController(t)
 			tokenService := mocks.NewMockTokenService(mock)
-			tokenService.EXPECT().IntrospectToken(gomock.Any(), "garbage").Return(nil, domain.ErrInvalidToken())
+			tokenService.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(nil, domain.ErrInvalidToken())
 			srv := newErrorHandlerTestServer(t, tokenService)
 
 			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
 			if tc.body != "" {
 				req.Header.Set("Content-Type", "application/json")
 			}
-			req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "garbage"})
+			req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: rawCookie})
 			rec := httptest.NewRecorder()
 			srv.ServeHTTP(rec, req)
 
@@ -344,14 +344,14 @@ func TestOgenErrorHandlerAnonymousSessionOnDualSchemeStays401(t *testing.T) {
 			}
 			mock := gomock.NewController(t)
 			tokenService := mocks.NewMockTokenService(mock)
-			tokenService.EXPECT().IntrospectToken(gomock.Any(), "building").Return(token, nil)
+			tokenService.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(token, nil)
 			srv := newErrorHandlerTestServer(t, tokenService)
 
 			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
 			if tc.body != "" {
 				req.Header.Set("Content-Type", "application/json")
 			}
-			req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "building"})
+			req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: rawCookie})
 			rec := httptest.NewRecorder()
 			srv.ServeHTTP(rec, req)
 
@@ -794,14 +794,14 @@ func TestOgenErrorHandlerIntrospectionFailure(t *testing.T) {
 			t.Parallel()
 			mock := gomock.NewController(t)
 			tokenService := mocks.NewMockTokenService(mock)
-			tokenService.EXPECT().IntrospectToken(gomock.Any(), "credential").Return(nil, tc.err)
+			tokenService.EXPECT().IntrospectToken(gomock.Any(), rawBearer).Return(nil, tc.err)
 			srv := newErrorHandlerTestServer(t, tokenService)
 
 			req := httptest.NewRequest(tc.method, tc.path, nil)
 			if tc.bearer {
-				req.Header.Set("Authorization", "Bearer credential")
+				req.Header.Set("Authorization", "Bearer "+rawBearer)
 			} else {
-				req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "credential"})
+				req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: rawBearer})
 			}
 			rec := httptest.NewRecorder()
 			srv.ServeHTTP(rec, req)
@@ -840,7 +840,9 @@ func TestOgenErrorHandlerMalformedCredentialHeader(t *testing.T) {
 		{"unsupported alg", `{"alg":"dir","enc":"A256GCM","kid":"` + mintedKid + `"}`, http.StatusUnauthorized},
 		{"well-formed header, key store down", `{"alg":"A256GCMKW","enc":"A256GCM","kid":"` + mintedKid + `"}`, http.StatusInternalServerError},
 	} {
-		credential := base64.RawURLEncoding.EncodeToString([]byte(tc.header)) + ".key.iv.ciphertext.tag"
+		// Each names its project (ADR 102 §5), so it is refused for its key.
+		header := strings.Replace(tc.header, "{", `{"zitadel_project":"proj_1",`, 1)
+		credential := base64.RawURLEncoding.EncodeToString([]byte(header)) + ".key.iv.ciphertext.tag"
 
 		for _, scheme := range []struct {
 			name    string
@@ -1058,10 +1060,10 @@ func TestOgenErrorHandlerLogOmitsDetails(t *testing.T) {
 func TestOgenErrorHandlerLogsSecurityInternalErrorOnce(t *testing.T) {
 	mock := gomock.NewController(t)
 	tokenService := mocks.NewMockTokenService(mock)
-	tokenService.EXPECT().IntrospectToken(gomock.Any(), "credential").
+	tokenService.EXPECT().IntrospectToken(gomock.Any(), rawBearer).
 		Return(nil, domain.ErrInternal(errors.New("connection refused")).WithMessage("failed to read token record"))
 	req := httptest.NewRequest(http.MethodGet, "/projects/proj_1/sessions/me", nil)
-	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "credential"})
+	req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: rawBearer})
 
 	rec, records, operationID := serveAndRecordLogs(t, errorStubHandler{}, tokenService, req)
 
@@ -1297,12 +1299,12 @@ func TestOgenErrorHandlerNamesTheInvalidParameter(t *testing.T) {
 	t.Parallel()
 	mock := gomock.NewController(t)
 	tokenService := mocks.NewMockTokenService(mock)
-	tokenService.EXPECT().IntrospectToken(gomock.Any(), "credential").
+	tokenService.EXPECT().IntrospectToken(gomock.Any(), rawBearer).
 		Return(&domain.Token{Type: domain.TokenTypeProjectToken, ProjectID: "proj_1"}, nil)
 	srv := newErrorHandlerTestServer(t, tokenService)
 
 	req := httptest.NewRequest(http.MethodGet, "/projects/proj_1/users/123", nil)
-	req.Header.Set("Authorization", "Bearer credential")
+	req.Header.Set("Authorization", "Bearer "+rawBearer)
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
 
@@ -1318,11 +1320,11 @@ func TestOgenErrorHandlerNamesTheInvalidParameter(t *testing.T) {
 func TestOgenErrorHandlerLogsTheInvalidParameterName(t *testing.T) {
 	mock := gomock.NewController(t)
 	tokenService := mocks.NewMockTokenService(mock)
-	tokenService.EXPECT().IntrospectToken(gomock.Any(), "credential").
+	tokenService.EXPECT().IntrospectToken(gomock.Any(), rawBearer).
 		Return(&domain.Token{Type: domain.TokenTypeProjectToken, ProjectID: "proj_1"}, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/projects/proj_1/users/s3cr3t-value-xyz", nil)
-	req.Header.Set("Authorization", "Bearer credential")
+	req.Header.Set("Authorization", "Bearer "+rawBearer)
 	rec, records, _ := serveAndRecordLogs(t, errorStubHandler{}, tokenService, req)
 
 	require.Equal(t, http.StatusBadRequest, rec.Code)

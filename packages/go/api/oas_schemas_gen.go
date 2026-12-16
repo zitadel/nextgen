@@ -18859,6 +18859,7 @@ type CompleteProjectClaimForbidden struct {
 	ClaimNoPersonalTeam        ClaimNoPersonalTeam
 	ClaimPersonalTeamNotActive ClaimPersonalTeamNotActive
 	AuthCsrfInvalid            AuthCsrfInvalid
+	AuthProjectMismatch        AuthProjectMismatch
 }
 
 // CompleteProjectClaimForbiddenType is oneOf type of CompleteProjectClaimForbidden.
@@ -18869,6 +18870,7 @@ const (
 	ClaimNoPersonalTeamCompleteProjectClaimForbidden        CompleteProjectClaimForbiddenType = "claim.no_personal_team"
 	ClaimPersonalTeamNotActiveCompleteProjectClaimForbidden CompleteProjectClaimForbiddenType = "claim.personal_team_not_active"
 	AuthCsrfInvalidCompleteProjectClaimForbidden            CompleteProjectClaimForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchCompleteProjectClaimForbidden        CompleteProjectClaimForbiddenType = "auth.project_mismatch"
 )
 
 // IsClaimNoPersonalTeam reports whether CompleteProjectClaimForbidden is ClaimNoPersonalTeam.
@@ -18884,6 +18886,11 @@ func (s CompleteProjectClaimForbidden) IsClaimPersonalTeamNotActive() bool {
 // IsAuthCsrfInvalid reports whether CompleteProjectClaimForbidden is AuthCsrfInvalid.
 func (s CompleteProjectClaimForbidden) IsAuthCsrfInvalid() bool {
 	return s.Type == AuthCsrfInvalidCompleteProjectClaimForbidden
+}
+
+// IsAuthProjectMismatch reports whether CompleteProjectClaimForbidden is AuthProjectMismatch.
+func (s CompleteProjectClaimForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchCompleteProjectClaimForbidden
 }
 
 // SetClaimNoPersonalTeam sets CompleteProjectClaimForbidden to ClaimNoPersonalTeam.
@@ -18946,6 +18953,27 @@ func (s CompleteProjectClaimForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, 
 func NewAuthCsrfInvalidCompleteProjectClaimForbidden(v AuthCsrfInvalid) CompleteProjectClaimForbidden {
 	var s CompleteProjectClaimForbidden
 	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets CompleteProjectClaimForbidden to AuthProjectMismatch.
+func (s *CompleteProjectClaimForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchCompleteProjectClaimForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CompleteProjectClaimForbidden is AuthProjectMismatch.
+func (s CompleteProjectClaimForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchCompleteProjectClaimForbidden returns new CompleteProjectClaimForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchCompleteProjectClaimForbidden(v AuthProjectMismatch) CompleteProjectClaimForbidden {
+	var s CompleteProjectClaimForbidden
+	s.SetAuthProjectMismatch(v)
 	return s
 }
 

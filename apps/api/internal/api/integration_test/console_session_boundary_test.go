@@ -43,7 +43,7 @@ func unknownLike(id string) string {
 func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 	t.Parallel()
 
-	_, strangerID, cookie := ownSessionUser(t)
+	strangerID, cookie := platformSessionUser(t)
 
 	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
@@ -142,7 +142,7 @@ func TestConsoleSessionForeignTargetIsIndistinguishable(t *testing.T) {
 func TestConsoleSessionFootholdWithoutPermissionIsForbidden(t *testing.T) {
 	t.Parallel()
 
-	_, viewerID, cookie := ownSessionUser(t)
+	viewerID, cookie := platformSessionUser(t)
 
 	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
@@ -199,7 +199,7 @@ func TestConsoleSessionFootholdWithoutPermissionIsForbidden(t *testing.T) {
 func TestConsoleSessionTeamScopedCannotProbeOtherTeams(t *testing.T) {
 	t.Parallel()
 
-	_, operatorID, cookie := ownSessionUser(t)
+	operatorID, cookie := platformSessionUser(t)
 
 	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)

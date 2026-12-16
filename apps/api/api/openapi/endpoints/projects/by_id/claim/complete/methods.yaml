@@ -67,6 +67,11 @@ post:
         site, or did not carry the session's `X-Zitadel-CSRF` token (see the
         `sessionCookie` scheme). It is refused before the claim is looked at.
         Send the token with the request.
+
+        `auth.project_mismatch` is the fourth: the session cookie was sealed by
+        another project than the path names, neither this one nor the
+        platform project, so it is refused before it is read (ADR 102 §5).
+        Sign in to the platform project.
       content:
         application/json:
           schema:
@@ -77,12 +82,14 @@ post:
               - $ref: ../../../../../components/schemas/errors/claim-no_personal_team.yaml
               - $ref: ../../../../../components/schemas/errors/claim-personal_team_not_active.yaml
               - $ref: ../../../../../components/schemas/errors/auth-csrf_invalid.yaml
+              - $ref: ../../../../../components/schemas/errors/auth-project_mismatch.yaml
             discriminator:
               propertyName: code
               mapping:
                 claim.no_personal_team: ../../../../../components/schemas/errors/claim-no_personal_team.yaml
                 claim.personal_team_not_active: ../../../../../components/schemas/errors/claim-personal_team_not_active.yaml
                 auth.csrf_invalid: ../../../../../components/schemas/errors/auth-csrf_invalid.yaml
+                auth.project_mismatch: ../../../../../components/schemas/errors/auth-project_mismatch.yaml
     '404':
       $ref: errors/completeProjectClaim-not-found.yaml
       description: Challenge not found. Use the `challenge_id` from the claim URL.

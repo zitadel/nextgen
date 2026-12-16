@@ -939,7 +939,7 @@ func TestConsoleSessionExpandsUserTeams(t *testing.T) {
 func TestConsoleSessionPartialAccessDoesNotExpand(t *testing.T) {
 	t.Parallel()
 
-	_, operatorID, cookie := ownSessionUser(t)
+	operatorID, cookie := platformSessionUser(t)
 
 	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
@@ -1025,7 +1025,7 @@ func TestConsoleSessionSchemaInUseNeedsProjectRead(t *testing.T) {
 
 	t.Run("a grant scoped to one team", func(t *testing.T) {
 		t.Parallel()
-		_, operatorID, cookie := ownSessionUser(t)
+		operatorID, cookie := platformSessionUser(t)
 		asgn := &domain.AuthzAssignment{
 			ProjectID:     customer.ID,
 			CatalogID:     domain.SystemCatalogID,
@@ -1061,7 +1061,7 @@ func TestConsoleSessionSchemaInUseNeedsProjectRead(t *testing.T) {
 func TestConsoleSessionByIDTeamFilterNeedsProjectRead(t *testing.T) {
 	t.Parallel()
 
-	_, operatorID, cookie := ownSessionUser(t)
+	operatorID, cookie := platformSessionUser(t)
 	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
 	memberID, teamID := harness.CreateUserOwnedByTeam(t, customer.ID)
@@ -1107,7 +1107,7 @@ func TestConsoleSessionByIDTeamFilterNeedsProjectRead(t *testing.T) {
 func TestConsoleSessionProjectViewerReadsMemberships(t *testing.T) {
 	t.Parallel()
 
-	_, operatorID, cookie := ownSessionUser(t)
+	operatorID, cookie := platformSessionUser(t)
 	customer, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
 	memberID, teamID := harness.CreateUserOwnedByTeam(t, customer.ID)
@@ -1238,7 +1238,9 @@ func TestConsoleSessionRevokedStopsAuthorizing(t *testing.T) {
 // deactivating a user leaves their sessions alive (#553) and their direct
 // grants in place, so only the resolver's read of the user's status in their
 // home project stops the next request. A deactivated user then gets what an
-// unknown project gets.
+// unknown project gets; a user of the project is refused on any other
+// project's path before anything is read (ADR 102 §5), so theirs is the
+// project's own not-found.
 func TestConsoleSessionDeactivatedUserStopsAuthorizing(t *testing.T) {
 	t.Parallel()
 	stmts := harness.EnsureServiceDB(t).Statements()
@@ -1268,6 +1270,10 @@ func TestConsoleSessionDeactivatedUserStopsAuthorizing(t *testing.T) {
 
 			status, body = consoleCall(t, tc.cookie, http.MethodGet, "/projects/"+tc.projectID, "")
 			assert.Equal(t, http.StatusNotFound, status, body)
+			if tc.homeID == tc.projectID {
+				assert.Equal(t, "proj.not_found", errorCode([]byte(body)), body)
+				return
+			}
 			unknownStatus, unknownBody := consoleCall(t, tc.cookie, http.MethodGet, "/projects/"+unknownLike(tc.projectID), "")
 			assert.Equal(t, unknownStatus, status, "same status as an unknown project")
 			assert.Equal(t, unknownBody, body, "same body as an unknown project")
@@ -1291,7 +1297,7 @@ func requireUsersNotFound(t *testing.T, resp api.QueryUsersRes) {
 func TestConsoleSessionReadsUserTeams(t *testing.T) {
 	t.Parallel()
 
-	_, operatorID, cookie := ownSessionUser(t)
+	operatorID, cookie := platformSessionUser(t)
 	session, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	session.SetSessionToken(cookie.Value)

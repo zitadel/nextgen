@@ -53,6 +53,13 @@ of trying every configured key. Two consequences that matter operationally:
 - **A master key may only be removed from config once no project KEK references it.** See
   [Rotation](#rotating-the-master-key).
 
+What a project's own keys seal (the purpose keys its KEK wraps, and the tokens, cookies and secrets those seal) also
+names the project in the protected header, as `zitadel_project` (`domain.JWEHeaderProject`). A server sorts a token by
+it before decrypting anything, and refuses a token without it
+([ADR 102 §5](../adrs/102-cells-ask-the-platform-who-is-calling.md#5-how-a-cell-sorts-a-credential)). The content
+encryption authenticates the protected header, so changing the field makes the value fail to decrypt. Values sealed
+before the field existed still decrypt; only tokens are held to it.
+
 The algorithms follow the key (`internal/domain/encryption_key.go`): an AES-256 master key wraps with `A256KW`, a
 legacy RSA master key with `RSA-OAEP-256`, and both seal with `A256GCM`. EC/Ed25519 keys, and AES keys other than 256
 bits, are rejected at startup.
