@@ -33,8 +33,8 @@ const USER_STORES = new InjectionToken<(session: ZitadelSessionStore) => Zitadel
 /**
  * The user store that the Angular SDK reads: the user view of {@link ZITADEL_SESSION_STORE} as the
  * calling injection context resolves it, so `injectUser()` and `injectSession()` read the same store
- * wherever the token is provided. The views belong to the application, so two applications on one
- * page, or two server requests, share none.
+ * wherever the token is provided. The page's session store has the page's user store; the view of
+ * a provided store belongs to the application that provided it.
  *
  * @returns The user store of the injected session store.
  */
