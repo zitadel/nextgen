@@ -3,6 +3,7 @@ import "@zitadel/components";
 import { configureZitadel, ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
+import { delay, http } from "msw";
 import { describe, expect } from "vitest";
 
 import { signOut } from "../session.js";
@@ -48,6 +49,17 @@ function messagesUntilEnd(channel: BroadcastChannel): Promise<unknown[]> {
 }
 
 describe("signOut() on a page with the components", () => {
+  signedIn(
+    "gives up on a request that never answers, and signs out on the next call",
+    { timeout: 30_000 },
+    async ({ worker }) => {
+      worker.use(http.get("*/sessions/me/csrf", () => delay("infinite"), { once: true }));
+
+      await expect(signOut()).rejects.toMatchObject({ code: "E_ZITADEL_SIGN_OUT_FAILED" });
+      await expect(signOut()).resolves.toBeUndefined();
+    },
+  );
+
   signedIn("tells the other tabs once, and not this page", async () => {
     const here: unknown[] = [];
     const listener = (event: Event): void => {

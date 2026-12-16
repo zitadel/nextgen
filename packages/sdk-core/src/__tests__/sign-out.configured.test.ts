@@ -258,21 +258,43 @@ describe("signOut()", () => {
     expect(fired).toBe(1);
   });
 
-  signedIn("fires once for two calls made at the same time", async () => {
-    let fired = 0;
-    const listener = (): void => {
-      fired += 1;
+  signedIn("revokes once for two calls made at the same time", async () => {
+    const heard: string[] = [];
+    const listener = (event: Event): void => {
+      heard.push(event.type);
     };
     page.addEventListener("zitadel-signout", listener);
+    page.addEventListener("zitadel-session-stale", listener);
 
     try {
       await Promise.all([signOut(), signOut()]);
     } finally {
       page.removeEventListener("zitadel-signout", listener);
+      page.removeEventListener("zitadel-session-stale", listener);
     }
 
-    expect(fired).toBe(1);
+    expect(heard).toEqual(["zitadel-signout"]);
   });
+
+  signedIn(
+    "runs listener work that awaits its own signOut() before it navigates",
+    async ({ location }) => {
+      const seen: string[] = [];
+      const listener = (event: Event): void => {
+        (event as CustomEvent<{ waitUntil: (work: Promise<void>) => void }>).detail.waitUntil(
+          (async () => {
+            await signOut();
+            seen.push(location.href);
+          })(),
+        );
+      };
+      page.addEventListener("zitadel-signout", listener, { once: true });
+
+      await signOut({ redirectTo: "/bye" });
+
+      expect(seen).toEqual([PAGE]);
+    },
+  );
 
   signedIn(
     "does not navigate a second call before the first one's listener work ends",

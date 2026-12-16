@@ -43,10 +43,13 @@ function isHttpUrl(target: string, base: string): boolean {
 
 /**
  * Revokes the session. Resolves `false` when there was none of this project's to revoke.
+ *
+ * Both requests share a ten-second limit. Later calls join a revoke that is running, so one that
+ * never answered would otherwise block every sign-out on the page.
  */
 async function revokeSession(project: ZitadelProject): Promise<boolean> {
   const client = getClient(project);
-  const init: RequestInit = { credentials: "include" };
+  const init: RequestInit = { credentials: "include", signal: AbortSignal.timeout(10_000) };
   try {
     const { csrf_token } = await getMySessionCsrfToken(client, project.projectId, init);
     await revokeMySession(client, project.projectId, {
@@ -123,13 +126,21 @@ function tellOtherTabs(): void {
 }
 
 /**
- * Ends the session, and tells the page and the other tabs.
+ * The work that listeners of the last `zitadel-signout` passed to `detail.waitUntil()`, bounded by
+ * the two-second limit. A call that navigates waits for it, whichever call fired the event.
+ */
+let listenerWork = Promise.resolve();
+
+/**
+ * Ends the session, and tells the page and the other tabs. Resolves `true` when it ended one, once
+ * the event has been dispatched and before its listeners' work is done: a listener may await a
+ * `signOut()` of its own inside that work.
  *
  * `zitadel-signout` fires only for a session that this call ended. A listener for it can therefore
  * call `signOut()`: that call finds no session and fires nothing. Without a session to end, the
  * hooks and the widgets may still show a user, so they get an event of their own to read again on.
  */
-async function endSession(project: ZitadelProject): Promise<void> {
+async function endSession(project: ZitadelProject): Promise<boolean> {
   let revoked: boolean;
   try {
     revoked = await revokeSession(project);
@@ -142,17 +153,18 @@ async function endSession(project: ZitadelProject): Promise<void> {
   }
   if (!revoked) {
     document.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
-    return;
+    return false;
   }
   tellOtherTabs();
-  await fireSignout();
+  listenerWork = fireSignout();
+  return true;
 }
 
 /**
- * The sign-out that is running. A call made before it ends joins it, so one sign-out sends one
- * revoke and fires one event, and no call navigates before the listeners' work is done.
+ * The revoke that is running. A call made before it ends joins it, so calls that overlap send one
+ * revoke and fire one event.
  */
-let running: Promise<void> | undefined;
+let running: Promise<boolean> | undefined;
 
 /**
  * Signs the user out of the project of `configureZitadel()`, and then navigates to `redirectTo` when
@@ -210,10 +222,14 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
     );
   }
 
+  const joined = running !== undefined;
   running ??= endSession(project).finally(() => {
     running = undefined;
   });
-  await running;
+  const ended = await running;
+  if ((ended && !joined) || redirectTo) {
+    await listenerWork;
+  }
 
   if (redirectTo) {
     window.location.href = redirectTo;
