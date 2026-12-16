@@ -650,9 +650,10 @@ export const ZitadelSession = component$<ZitadelSessionProps>((props) => {
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
  *
- * The content is always rendered, inside a `<span>` that is `hidden` while it must not show, so it
- * is in the page source. Qwik does not reliably remove a `<Slot />` again on a server-rendered
- * page, so the component hides it instead.
+ * The content is always rendered, inside a `<span>` that is `hidden` while it must not show,
+ * because Qwik does not reliably remove a `<Slot />` again on a server-rendered page. So the content
+ * is in the page source and it runs while hidden. Do not put `ZitadelLogin` or anything else that
+ * does work inside; render that with `useSession` and a conditional.
  *
  * @example
  * ```tsx
@@ -685,9 +686,10 @@ export const ZitadelSignedIn = component$(() => {
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
  *
- * The content is always rendered, inside a `<span>` that is `hidden` while it must not show, so it
- * is in the page source. Qwik does not reliably remove a `<Slot />` again on a server-rendered
- * page, so the component hides it instead.
+ * The content is always rendered, inside a `<span>` that is `hidden` while it must not show,
+ * because Qwik does not reliably remove a `<Slot />` again on a server-rendered page. So the content
+ * is in the page source and it runs while hidden. Do not put `ZitadelLogin` or anything else that
+ * does work inside; render that with `useSession` and a conditional.
  *
  * @example
  * ```tsx

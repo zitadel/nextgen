@@ -142,7 +142,7 @@ They read the same session as `useSession()`. Neither shows anything on the serv
 
 They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
 
-In Qwik, the content is always rendered, inside a `<span>` that is `hidden` while it must not show, so it is in the page source.
+In Qwik, the content is always rendered, inside a `<span>` that is `hidden` while it must not show, so it is in the page source and it runs while hidden. Do not put `ZitadelLogin` or anything else that does work inside; render that with `useSession` and a conditional.
 
 ## Reading the signed-in user
 
