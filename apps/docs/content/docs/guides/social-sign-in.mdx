@@ -276,8 +276,9 @@ showing the choice. `idp_hint` may also name any connection by its slug.
 - The page follows the hint once for each authorization request. A person who
   comes back from the provider, after cancelling or a failure, sees the usual
   choice.
-- The hint only picks the button. The provider's own approval and your consent
-  step still run, as Anthropic and OpenAI require.
+- The hint only picks the button. The provider's own sign-in still runs, and
+  so does your consent step whenever the client needs it, which for Claude or
+  ChatGPT is always on first use, as Anthropic and OpenAI require.
 - Anthropic turns the Continue with Claude dialog on for your listing after you
   test it. OpenAI's needs its partnership team.
 

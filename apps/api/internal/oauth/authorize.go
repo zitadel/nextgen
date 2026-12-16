@@ -417,11 +417,8 @@ var idpHintPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 // only suggests, so a value that cannot name a connection is ignored rather
 // than refused, and the login offers its usual choice.
 func idpHint(form url.Values) string {
-	if hint := form.Get("idp_hint"); hint != "" {
-		if idpHintPattern.MatchString(hint) {
-			return hint
-		}
-		return ""
+	if hint := form.Get("idp_hint"); idpHintPattern.MatchString(hint) {
+		return hint
 	}
 	if form.Get("target_flow") == chatGPTTargetFlow {
 		return "chatgpt"

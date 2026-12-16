@@ -7,6 +7,13 @@ import {
 } from "./provider.js";
 import type { ConnectionSlug, DisplayName, Issuer, Scopes } from "./types.js";
 
+/** The `oidc` settings a template may set beyond the engine's defaults. */
+export interface OidcSettings {
+  readonly id_token_mapping?: boolean;
+  readonly token_endpoint_auth_method?: "client_secret_basic" | "client_secret_post";
+  readonly pkce_enabled?: boolean;
+}
+
 /**
  * The parts of a connection document every OIDC provider composes the same way.
  *
@@ -55,7 +62,7 @@ export abstract class OidcProvider implements IdpProvider {
    * engine's defaults, such as `id_token_mapping` for a provider with no
    * userinfo endpoint, or the token endpoint's client authentication.
    */
-  protected readonly oidcSettings: Readonly<Record<string, string | boolean>> = {};
+  protected readonly oidcSettings: Readonly<OidcSettings> = {};
 
   claimMapping(schemaProperties: Iterable<string>): Record<string, string> {
     const defined = new Set(schemaProperties);

@@ -203,8 +203,11 @@ properties:
       Continue with ChatGPT), and the step offers a provider whose `id` is
       that value, or one provider whose `template` is. Present only on the
       response that starts the flow, so a page that returns to the flow
-      offers the usual choice. The hint proves nothing about the person:
-      the provider's sign-in and the consent step still run.
+      offers the usual choice. The server repeats it on every `createFlow`
+      for the same authorization request, so a custom page follows it once
+      itself. The hint proves nothing about the person: the provider's
+      sign-in still runs, and the consent step runs whenever the client
+      needs it (always on first use for a client such as Claude or ChatGPT).
     example: claude
   challenge:
     type: object

@@ -1,4 +1,4 @@
-import { OidcProvider } from "./oidc-provider.js";
+import { type OidcSettings, OidcProvider } from "./oidc-provider.js";
 import type { CallbackGuidance } from "./provider.js";
 import type { ConnectionSlug, DisplayName, Issuer, Scopes } from "./types.js";
 
@@ -31,7 +31,7 @@ export class ClaudeProvider extends OidcProvider {
     email: "email",
   };
 
-  protected readonly scopes: Scopes = ["openid", "email", "profile"];
+  protected readonly scopes: Scopes = ["openid", "email"];
 
   /** `sub` is pairwise: stable for this app, and different in every other. */
   protected override readonly subjectClaim = "sub";
@@ -44,7 +44,7 @@ export class ClaudeProvider extends OidcProvider {
    * token. Its token endpoint reads the secret from the body only: it does
    * not read an HTTP Basic header.
    */
-  protected override readonly oidcSettings = {
+  protected override readonly oidcSettings: OidcSettings = {
     id_token_mapping: true,
     token_endpoint_auth_method: "client_secret_post",
   };

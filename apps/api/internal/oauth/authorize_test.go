@@ -626,6 +626,7 @@ func TestAuthorizeStoresWhatTheRequestAsksOfTheSignIn(t *testing.T) {
 		},
 		{name: "an_unknown_target_flow_is_ignored", set: map[string]string{"target_flow": "something_else"}},
 		{name: "idp_hint_wins_over_target_flow", set: map[string]string{"idp_hint": "openai", "target_flow": "chatgpt_siwc"}, wantIDPHint: "openai"},
+		{name: "an_invalid_idp_hint_leaves_target_flow", set: map[string]string{"idp_hint": "Claude Code", "target_flow": "chatgpt_siwc"}, wantIDPHint: "chatgpt"},
 		// The project's own client is asked no consent unless the request
 		// says so, which the flow reads from the stored prompt.
 		{

@@ -31,7 +31,7 @@ describe("the Claude connection", () => {
       issuer: "https://identity.anthropic.com/users",
       id_token_mapping: true,
       token_endpoint_auth_method: "client_secret_post",
-      scopes: ["openid", "email", "profile"],
+      scopes: ["openid", "email"],
       client_id: "${{ CLAUDE_CLIENT_ID }}",
       client_secret: "${{ CLAUDE_CLIENT_SECRET }}",
     });
