@@ -1,6 +1,6 @@
 import { isPlatformBrowser } from "@angular/common";
 import {
-  afterNextRender,
+  ApplicationInitStatus,
   computed,
   DestroyRef,
   inject,
@@ -78,15 +78,28 @@ export class SharedResources {
   private readonly bound = new Map<Injector, Map<object, unknown>>();
   private readonly injector = inject(Injector);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly rendered = signal(false);
+  private readonly initialized = signal(false);
 
   /**
-   * Waits for the first render, which comes after the application's initializers. It asks Angular
-   * for nothing that depends on them, so an initializer can inject the services that bind here.
+   * Waits for the application's initializers to finish, whether they succeed or not.
+   *
+   * `ApplicationInitStatus` is asked for in a microtask: it creates the `APP_INITIALIZER` factories
+   * while it is constructed, and one of them can be what is injecting this service. A render is no
+   * substitute, because a zoneless application runs render hooks while its initializers still wait.
    */
   constructor() {
-    afterNextRender(() => {
-      this.rendered.set(true);
+    const lifetime = { destroyed: false };
+    inject(DestroyRef).onDestroy(() => {
+      lifetime.destroyed = true;
+    });
+    queueMicrotask(() => {
+      if (lifetime.destroyed) {
+        return;
+      }
+      const finished = (): void => {
+        this.initialized.set(true);
+      };
+      void this.injector.get(ApplicationInitStatus).donePromise.then(finished, finished);
     });
   }
 
@@ -99,7 +112,7 @@ export class SharedResources {
    * server never connects.
    *
    * A binding can be made before an app initializer has called `configureZitadel()`, and the store
-   * then answers `session.no_project`. Until the first render that answer shows as `loading`; the
+   * then answers `session.no_project`. Until the initializers have finished, that answer shows as `loading`; the
    * store reads again by itself once the project is configured.
    *
    * @param store - The store to bind, such as `sessionStore()`.
@@ -135,7 +148,7 @@ export class SharedResources {
     }
     const shown = computed(() => {
       const snapshot = state();
-      return !this.rendered() && awaitsProject(snapshot) ? binding.initial : snapshot;
+      return !this.initialized() && awaitsProject(snapshot) ? binding.initial : snapshot;
     });
     const result = boundResource(shown, binding.fields, binding.refresh);
     bindings.set(store, result);
