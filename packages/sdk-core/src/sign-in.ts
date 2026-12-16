@@ -35,7 +35,8 @@ export interface ZitadelSignInOptions {
    * The page of the app that renders `<zitadel-login>`.
    *
    * Set it to the same value as the `loginPath` of the server middleware, if the app has one. A
-   * query string of its own is kept.
+   * query string of its own is kept. It must be on the app's own origin. It is used as written, so
+   * an app served under a base path includes it, as in `"/app/login"`.
    *
    * @defaultValue "/login"
    */
@@ -54,7 +55,7 @@ export interface ZitadelSignInOptions {
  *
  * @param options - Where the login page is, and where to return to afterwards.
  * @throws `ZitadelRuntimeError` with the code `E_ZITADEL_NO_BROWSER` when called on a server, or
- * `E_ZITADEL_NAVIGATION_REFUSED` when `loginPath` is not an http(s) URL or `redirectTo` is not a
+ * `E_ZITADEL_NAVIGATION_REFUSED` when `loginPath` is not an http(s) URL on this origin or `redirectTo` is not a
  * path on this origin. Nothing is navigated then.
  *
  * @example
@@ -74,10 +75,13 @@ export function signIn(options: ZitadelSignInOptions = {}): void {
   }
 
   const { loginPath = DEFAULT_LOGIN_PATH, redirectTo } = options;
-  if (!isHttpUrl(loginPath, document.baseURI)) {
+  if (
+    !isHttpUrl(loginPath, document.baseURI) ||
+    new URL(loginPath, document.baseURI).origin !== new URL(window.location.href).origin
+  ) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_NAVIGATION_REFUSED",
-      "signIn() refused to navigate: loginPath must use http or https.",
+      "signIn() refused to navigate: loginPath must be an http or https URL on this origin.",
     );
   }
 

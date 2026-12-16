@@ -85,15 +85,18 @@ describe("signIn()", () => {
     expect(location.href).toBe(PAGE);
   });
 
-  onPage.for(["javascript:alert(1)", "data:text/html,hello", "http://["])(
-    "refuses loginPath %j and stays on the page",
-    (loginPath, { location }) => {
-      expect(() => {
-        signIn({ loginPath });
-      }).toThrow(expect.objectContaining({ code: "E_ZITADEL_NAVIGATION_REFUSED" }));
-      expect(location.href).toBe(PAGE);
-    },
-  );
+  onPage.for([
+    "javascript:alert(1)",
+    "data:text/html,hello",
+    "http://[",
+    "//evil.example/login",
+    "https://evil.example/login",
+  ])("refuses loginPath %j and stays on the page", (loginPath, { location }) => {
+    expect(() => {
+      signIn({ loginPath });
+    }).toThrow(expect.objectContaining({ code: "E_ZITADEL_NAVIGATION_REFUSED" }));
+    expect(location.href).toBe(PAGE);
+  });
 
   it("throws without a browser", () => {
     expect(() => {
