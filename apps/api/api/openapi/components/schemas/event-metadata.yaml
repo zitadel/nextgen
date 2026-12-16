@@ -7,11 +7,15 @@ description: |
   not a live risk-evaluator input.
 additionalProperties: true
 properties:
-  # The authorization path is defined in ADR 053 §8; platform admins in ADR 075 and ADR 099.
+  # The authorization path is defined in ADR 053 §8; platform admins in ADR 075 and ADR 099;
+  # the paths of a platform person's roles on a project in ADR 103 §3.
   authorization:
     description: |
-      What authorized the request, when it was not a role on the event's
-      project. Every event of such a request carries it.
+      How a person of the platform was authorized for the request: through
+      a role on the event's project, which way they hold it, or through a
+      platform role. Every event of such a request carries it; it is absent
+      when a secret, or a role the project grants one of its own users,
+      authorized the request.
     type: object
     additionalProperties: false
     required:
@@ -20,14 +24,26 @@ properties:
       path:
         type: string
         description: |
-          `platform_admin`: the caller's platform admin role,
-          which administers every project.
+          `direct`: a role on the project granted to the caller.
+
+          `team`: a role on the project granted to a team the caller is a
+          member of.
+
+          `owning_team`: the caller's role on the team that holds the
+          project.
+
+          `platform_admin`: the caller's platform role, which reaches every
+          project. A role on the project wins over it, and of those the
+          first listed here.
 
           `owning_team_recovery`: only on events recorded before teams had
           roles of their own, when an admin of the platform project added a
           member to a team that owned a project and had no active member.
           No request is authorized this way any more.
         enum:
+          - direct
+          - team
+          - owning_team
           - platform_admin
           - owning_team_recovery
       actor_home_project_id:

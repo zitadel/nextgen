@@ -21,7 +21,7 @@ import (
 // status itself, on Check, on the materialized list and on the EXISTS list
 // predicate alike.
 func TestAuthzResolver_UserStatus(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		customer, customerSchema := ensureUserTestProject(t, d.stmts)
 		platform, platformSchema := ensureUserTestProject(t, d.stmts)
 		catalogID, err := d.stmts.ActiveSystemCatalogID(t.Context())

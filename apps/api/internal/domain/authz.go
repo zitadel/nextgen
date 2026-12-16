@@ -654,6 +654,11 @@ type AuthzCheckParams struct {
 	// it adds the platform admin path to lists for a user homed there;
 	// CheckAuthz ignores it, the resolver asks CheckPlatformAdmin instead.
 	PlatformProjectID string
+	// Grants, for a platform principal, is what it holds on ProjectID, as the
+	// platform answered (ADR 103 §3). A check of ProjectID then reads only
+	// the grants and the project's own rows, never the platform's
+	// ([AuthzCheckParams.GrantSet]); nil reads the platform's rows.
+	Grants *AuthzGrantSet
 }
 
 // PlatformAdminEligible reports whether the platform admin path

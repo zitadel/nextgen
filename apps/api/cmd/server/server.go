@@ -719,6 +719,10 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// The same platform project the handler resolves: sessions homed there
 	// can reach the platform admin path (ADR 075).
 	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
+	// This server holds the platform's rows, so it answers ADR 103 §3's
+	// question about every platform credential itself: the person, and what
+	// they hold on the path's project, which the resolver's checks read.
+	securityHandler.WithLocalPlatformAuthority(serviceDBPool)
 	// Personal access tokens belong to the people of the reserved platform
 	// project, and live there (ADR 095 §1). A deployment without it serves
 	// none, as it signs no access token for a person either, and neither

@@ -2,6 +2,7 @@ package authz
 
 import (
 	"slices"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -94,7 +95,14 @@ func WriteHasAuthzProjectFoothold(w ArgWriter, env Env, projectID, homeProjectID
 // _check is MATERIALIZED: the outer SELECT reads allowed twice, and an inlined
 // CTE (Postgres 12+ inlines one referenced once) would copy the grant probes
 // into both places and may run them twice.
+//
+// A check that carries a grant set for its project (AuthzCheckParams.GrantSet)
+// answers from the grants instead (writeCheckAuthzFromGrants).
 func WriteCheckAuthz(w ArgWriter, env Env, params domain.AuthzCheckParams) {
+	if set := params.GrantSet(); set != nil {
+		writeCheckAuthzFromGrants(w, env, params, set.Live(time.Now()))
+		return
+	}
 	if params.PlatformAdminEligible() {
 		w.WriteString("WITH _check AS MATERIALIZED (SELECT (")
 		writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
@@ -190,6 +198,10 @@ func writeCheckAllowed(w ArgWriter, env Env, params domain.AuthzCheckParams) {
 }
 
 // WriteListAuthzObjectIDs emits SELECT resource_id … ORDER BY resource_id.
+//
+// With a grant set for the project (AuthzCheckParams.GrantSet) a row is
+// listed when a grant closes to the relation: one on the whole project, on
+// the row's team or on the row itself.
 func WriteListAuthzObjectIDs(w ArgWriter, env Env, params domain.AuthzListObjectsParams) {
 	w.WriteString(`
 SELECT r.resource_id
@@ -197,6 +209,18 @@ FROM `)
 	writeTable(w, env, "resource_scope_index")
 	w.WriteString(` r
 WHERE `)
+	if set := params.GrantSet(); set != nil {
+		writeListAuthzRSIBase(w, env, params, "", func() {
+			grants := set.Live(time.Now())
+			writeGrantClosureExists(w, env, params.AuthzCheckParams, domain.GrantsScoped(grants, domain.AuthzScopeKindProject))
+			w.WriteString(`
+    OR `)
+			writeCorrelatedGrantArms(w, env, params.AuthzCheckParams, grants)
+		})
+		w.WriteString(`
+ORDER BY r.resource_id`)
+		return
+	}
 	writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 	writeListAuthzRSIBase(w, env, params, "", func() {
 		writeConstantVisibilityArms(w, env, params.AuthzCheckParams)
@@ -222,7 +246,26 @@ ORDER BY r.resource_id`)
 //
 // The principal's status test (writePrincipalActiveAnd) is constant too, so it
 // leads the whole predicate rather than repeating inside either half.
+//
+// With a grant set for the project (AuthzCheckParams.GrantSet) the
+// project-wide grants are the constant half and the narrower ones the
+// correlated half.
 func WriteListAuthzExistsPredicate(w ArgWriter, env Env, outerResourceIDExpr string, params domain.AuthzListObjectsParams) {
+	if set := params.GrantSet(); set != nil {
+		grants := set.Live(time.Now())
+		w.WriteString(`((`)
+		writeGrantClosureExists(w, env, params.AuthzCheckParams, domain.GrantsScoped(grants, domain.AuthzScopeKindProject))
+		w.WriteString(`)
+  AND `)
+		writeListAuthzRSIExists(w, env, params, outerResourceIDExpr, nil)
+		w.WriteString(`
+  OR `)
+		writeListAuthzRSIExists(w, env, params, outerResourceIDExpr, func() {
+			writeCorrelatedGrantArms(w, env, params.AuthzCheckParams, grants)
+		})
+		w.WriteString(`)`)
+		return
+	}
 	w.WriteString(`(`)
 	writePrincipalActiveAnd(w, env, params.HomeProjectID(), params.PrincipalType, params.PrincipalID)
 	w.WriteString(`((`)
