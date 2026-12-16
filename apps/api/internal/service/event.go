@@ -127,7 +127,7 @@ func (s *EventService) List(ctx context.Context, req ListEventsRequest) (_ *List
 		result, err = events.ScanEach(ctx, stmts.ScanEvents, s.fetchEvents(req.ProjectID), opts,
 			read.each, read.values, database.And(read.match...), s.scanBudget)
 	case len(read.values) > 0:
-		result, err = events.ListEach(ctx, stmts.ListEvents, opts, read.each, read.values)
+		result, err = stmts.ListEventsByValues(ctx, opts, read.each, read.values)
 	default:
 		result, err = stmts.ListEvents(ctx, opts)
 	}
