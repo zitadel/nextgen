@@ -25,5 +25,6 @@ export class JsonShapeError extends ZitadelLibError {
   constructor(path: string) {
     super(`${path} must contain a JSON object`);
     this.path = path;
+    this.state({ path });
   }
 }

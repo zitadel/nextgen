@@ -15,7 +15,6 @@ import type { QuestionReason } from "./ui/errors";
 import type { UpgradeReason } from "./upgrade/errors";
 import type { VariableViewReason } from "./variable/errors";
 import type { ConfigReason } from "./zitadel/errors";
-import { snake } from "./names";
 
 export type { ZitadelErrorCode };
 
@@ -44,20 +43,6 @@ export type LibReason =
   | UpgradeReason
   | VariableViewReason
   | "wizard-definition-invalid";
-
-/**
- * The fields every error carries that are not facts about what failed: the
- * report states them in its own fields, or not at all.
- */
-const UNSPOKEN: ReadonlySet<string> = new Set([
-  "name",
-  "stack",
-  "cause",
-  "code",
-  "message",
-  "reason",
-  "raised",
-]);
 
 /**
  * What only the run that hit a failure can know, by the name a row's
@@ -180,25 +165,12 @@ export abstract class ZitadelLibError extends Error {
 
   /**
    * The facts a report shows of the failure: those a subclass stated with
-   * {@link state}, else each field the error has a value for, keyed in
-   * snake_case, apart from those every error carries.
+   * {@link state}, and nothing else, so a new field never reaches a report by
+   * itself.
    *
-   * @returns The facts, by name.
+   * @returns The facts, by name; none when the failure stated none.
    */
   get details(): Readonly<Record<string, unknown>> {
-    const facts = stated.get(this);
-    if (facts !== undefined) {
-      return facts;
-    }
-
-    return Object.fromEntries(
-      Object.entries(this)
-        .filter(([key, value]) => {
-          return !UNSPOKEN.has(key) && value !== undefined;
-        })
-        .map(([key, value]) => {
-          return [snake(key), value];
-        }),
-    );
+    return stated.get(this) ?? {};
   }
 }

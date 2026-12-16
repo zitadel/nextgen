@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/lib-error";
 
-class Reflected extends ZitadelLibError {
+class Unstated extends ZitadelLibError {
   override readonly code: ZitadelErrorCode = "E_VALIDATION";
   override readonly reason = "json-not-an-object";
   readonly filePath = "a.json";
@@ -20,8 +20,8 @@ class Stated extends ZitadelLibError {
 }
 
 describe("ZitadelLibError", () => {
-  it("reports its fields when it states nothing", () => {
-    expect(new Reflected("failed").details).toEqual({ file_path: "a.json" });
+  it("reports none of its fields when it states nothing", () => {
+    expect(new Unstated("failed").details).toEqual({});
   });
 
   it("reports only what it stated, not its fields", () => {
@@ -33,14 +33,14 @@ describe("ZitadelLibError", () => {
   });
 
   it("keeps what the run gave out of the report", () => {
-    const error = new Reflected("failed").given({ retry: "zitadel start" });
+    const error = new Unstated("failed").given({ retry: "zitadel start" });
 
     expect(error.runFacts).toEqual({ retry: "zitadel start" });
-    expect(error.details).toEqual({ file_path: "a.json" });
+    expect(error.details).toEqual({});
   });
 
   it("returns itself from given, to throw again", () => {
-    const error = new Reflected("failed");
+    const error = new Unstated("failed");
 
     expect(error.given({})).toBe(error);
   });

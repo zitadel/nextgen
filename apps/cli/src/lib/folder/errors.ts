@@ -33,5 +33,6 @@ export class FolderError extends ZitadelLibError {
     super(message);
     this.reason = reason;
     this.path = path;
+    this.state({ path });
   }
 }
