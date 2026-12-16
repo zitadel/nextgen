@@ -2,6 +2,7 @@ import type {
   CreateProject201,
   CreateProjectBody,
   GetProject200,
+  ListResidencies200ResidenciesItem,
 } from "@zitadel/api/generated/model";
 
 import { ApiService } from "@/lib/backend/api-service";
@@ -16,7 +17,14 @@ export type ProjectInput = Readonly<CreateProjectBody>;
 export type CreatedProject = CreateProject201;
 
 /**
- * The projects of a server: reading one and creating one.
+ * A cell a project can be created in (ADR 102 §11): its id, the residency a
+ * create names, and where it keeps its projects' data.
+ */
+export type Residency = Readonly<ListResidencies200ResidenciesItem>;
+
+/**
+ * The projects of a server: reading one, creating one, and the cells one can
+ * be created in.
  *
  * @remarks
  * A Service Layer (Fowler, PoEAA) over the generated API client, which plays
@@ -39,9 +47,23 @@ export class ProjectService extends ApiService {
    * Create a project.
    *
    * @param input - The name, the origins it admits and whether to seed defaults.
+   * @param residency - The cell to create it in, which only a person who is
+   *   signed in names; left out, the server decides.
    * @returns The project with its id and the secrets, which are never shown again.
    */
-  async create(input: ProjectInput): Promise<CreatedProject> {
-    return this.client.createProject(input);
+  async create(input: ProjectInput, residency?: string): Promise<CreatedProject> {
+    return residency === undefined
+      ? this.client.createProject(input)
+      : this.client.createProject(input, { residency });
+  }
+
+  /**
+   * The cells a project can be created in, which anyone may read. A server
+   * without cells (`all`) lists none.
+   *
+   * @returns The cells, by id.
+   */
+  async residencies(): Promise<readonly Residency[]> {
+    return (await this.client.listResidencies()).residencies;
   }
 }

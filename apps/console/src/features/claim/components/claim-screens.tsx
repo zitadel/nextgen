@@ -8,6 +8,8 @@ import { useConsoleProject } from "@/features/sign-in/use-console-project";
 import { withBasePath } from "@/lib/base-path";
 import { type ClaimOutcome, type ClaimWindow, spendClaim } from "@/features/claim/api";
 import { clearSessionCaches } from "@/lib/session-cache";
+import { formatDateTime } from "@/lib/date";
+import { hasCells, projectRegion, type Residency } from "@/features/residencies/model";
 import { useTheme } from "@/theme";
 
 /** The login screen's centred column, reused for every state. */
@@ -57,6 +59,44 @@ function daysUntil(at: Date): number {
 }
 
 /**
+ * What a deployment with cells says about the project being claimed (root
+ * ADR 102 §11, ADR 046's 2026-12-16 amendment): its region, the cell its id
+ * names, and that the cell deletes it once the claim window closes. Without
+ * cells (`features/residencies/model.ts`) nothing is deleted and every
+ * project is where the server runs, so it says nothing. The deletion goes
+ * once the project is claimed (`settled`), or when the window is unknown or
+ * already closed.
+ */
+function ClaimFacts({
+  projectId,
+  residencies,
+  window,
+  settled = false,
+}: {
+  projectId: string;
+  residencies: readonly Residency[];
+  window?: ClaimWindow;
+  settled?: boolean;
+}) {
+  if (!hasCells(residencies)) return null;
+  const region = projectRegion(projectId, residencies);
+  const deletes = window && !window.expired && !settled;
+  if (!region && !deletes) return null;
+  return (
+    <p className={STANDALONE_BODY}>
+      {region && <>Its data is kept in {region}.</>}
+      {region && deletes && " "}
+      {deletes && (
+        <>
+          Unless it is claimed, the project and its data are deleted on{" "}
+          {formatDateTime(window.expiresAt.toISOString())}.
+        </>
+      )}
+    </p>
+  );
+}
+
+/**
  * The sign-in/registration leg: the embedded widget against the platform
  * project, exactly as `login.tsx` builds it (per-element project handle —
  * see that file for why attributes would lose to the app-wide
@@ -76,10 +116,13 @@ export function ClaimLogin({
   challengeId,
   projectId,
   window,
+  residencies,
 }: {
   challengeId: string;
   projectId: string;
   window?: ClaimWindow;
+  /** The deployment's cells, none without (`ClaimFacts`). */
+  residencies: readonly Residency[];
 }) {
   const { resolved: theme } = useTheme();
   const params = new URLSearchParams({ challenge_id: challengeId, project_id: projectId });
@@ -98,6 +141,7 @@ export function ClaimLogin({
   return (
     <div className="flex flex-col items-center gap-4">
       <p className={STANDALONE_BODY}>Create an account or sign in to claim your project.</p>
+      <ClaimFacts projectId={projectId} residencies={residencies} window={window} />
       <ZitadelLogin
         project={project}
         purpose="register"
@@ -129,10 +173,13 @@ export function CompleteClaim({
   projectId,
   challengeId,
   window,
+  residencies,
 }: {
   projectId: string;
   challengeId: string;
   window?: ClaimWindow;
+  /** The deployment's cells, none without (`ClaimFacts`). */
+  residencies: readonly Residency[];
 }) {
   const [outcome, setOutcome] = useState<ClaimOutcome | null>(null);
   const startedRef = useRef(false);
@@ -175,6 +222,12 @@ export function CompleteClaim({
   return (
     <>
       <ClaimOutcomeCard outcome={outcome} retry={retry} />
+      <ClaimFacts
+        projectId={projectId}
+        residencies={residencies}
+        window={window}
+        settled={settled}
+      />
       {window && !settled && <ClaimWindowBadge window={window} />}
     </>
   );

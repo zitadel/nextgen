@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { fetchSession } from "@/auth/session";
 import { STANDALONE_BODY, StandaloneMessage } from "@/components/standalone-screen";
 import { fetchClaimWindow } from "@/features/claim/api";
+import { fetchResidencies } from "@/features/residencies/api";
 import { stringParam } from "@/lib/search-params";
 import { ClaimLogin, ClaimShell, CompleteClaim } from "@/features/claim/components/claim-screens";
 
@@ -35,16 +36,19 @@ export const Route = createFileRoute("/claim/")({
   // Reads, not the completion: the mutation lives in the component so loader
   // re-runs (preloads, invalidations) can never spend the single-use
   // challenge. `fetchClaimWindow` is idempotent and resolves to `undefined`
-  // on any failure, so the two run together and neither can fail the route.
+  // on any failure, and `fetchResidencies` (the region, and whether an
+  // unclaimed project is deleted) to none, so they run together and none can
+  // fail the route.
   loader: async ({ location }) => {
     const search = location.search as ClaimSearch;
-    const [session, window] = await Promise.all([
+    const [session, window, residencies] = await Promise.all([
       fetchSession(),
       search.challenge_id && search.project_id
         ? fetchClaimWindow(search.project_id, search.challenge_id)
         : undefined,
+      fetchResidencies(),
     ]);
-    return { session, window };
+    return { session, window, residencies };
   },
   // Loaded once per document, never on a navigation the router sees while the
   // page is up. The sign-in widget moves the history stack for its back
@@ -66,7 +70,7 @@ export interface ClaimSearch {
 
 function ClaimScreen() {
   const { challenge_id, project_id } = Route.useSearch();
-  const { session, window } = Route.useLoaderData();
+  const { session, window, residencies } = Route.useLoaderData();
 
   if (!challenge_id || !project_id) {
     return (
@@ -86,7 +90,12 @@ function ClaimScreen() {
     // rides into it through the widget's `attribution-trailing` slot.
     return (
       <ClaimShell>
-        <ClaimLogin challengeId={challenge_id} projectId={project_id} window={window} />
+        <ClaimLogin
+          challengeId={challenge_id}
+          projectId={project_id}
+          window={window}
+          residencies={residencies}
+        />
       </ClaimShell>
     );
   }
@@ -109,6 +118,7 @@ function ClaimScreen() {
         projectId={project_id}
         challengeId={challenge_id}
         window={window}
+        residencies={residencies}
       />
     </ClaimShell>
   );

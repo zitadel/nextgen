@@ -538,3 +538,73 @@ describe("claim window countdown", () => {
     }
   });
 });
+
+describe("claim on a deployment with cells", () => {
+  const CELL_PROJECT_ID = "proj_us1_01JZCELLPROJECT0000000000";
+  const CELL_CLAIM_PATH = `/claim?challenge_id=${CHALLENGE_ID}&project_id=${CELL_PROJECT_ID}`;
+
+  /** Lists `residencies` as the deployment's cells, and a window open for `days`. */
+  function withCells(days: number, residencies = CELLS) {
+    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    server.use(
+      http.get("*/api/v1/platform/residencies", () => HttpResponse.json({ residencies })),
+      http.get(`*/api/v1/projects/${CELL_PROJECT_ID}/claim/window`, () =>
+        HttpResponse.json({ expires_at: expiresAt.toISOString(), expired: false }),
+      ),
+    );
+  }
+
+  const CELLS = [
+    { id: "eu1", jurisdiction: "eu", default: true },
+    { id: "us1", jurisdiction: "us", default: false },
+  ];
+
+  it("names the region the project's data is kept in", async () => {
+    fetchSession.mockResolvedValue(null);
+    withCells(9);
+
+    await renderAt(CELL_CLAIM_PATH);
+
+    expect(await screen.findByText(/Its data is kept in us1 \(US\)\./)).toBeInTheDocument();
+  });
+
+  it("says the project is deleted at the deadline unless it is claimed", async () => {
+    fetchSession.mockResolvedValue(null);
+    withCells(9);
+
+    await renderAt(CELL_CLAIM_PATH);
+
+    expect(
+      await screen.findByText(/Unless it is claimed, the project and its data are deleted on/),
+    ).toBeInTheDocument();
+  });
+
+  it("drops the deletion once the project is claimed", async () => {
+    fetchSession.mockResolvedValue(makeTestSession());
+    withCells(9);
+    server.use(
+      http.post(`*/api/v1/projects/${CELL_PROJECT_ID}/claim/complete`, () =>
+        HttpResponse.json({
+          project_id: CELL_PROJECT_ID,
+          team_id: "team_1",
+          claimed_at: "2026-08-24T10:00:00Z",
+        }),
+      ),
+    );
+
+    await renderAt(CELL_CLAIM_PATH);
+
+    expect(await screen.findByText("Project claimed")).toBeInTheDocument();
+    expect(screen.queryByText(/deleted/)).not.toBeInTheDocument();
+  });
+
+  it("says nothing of a region or a deletion without cells", async () => {
+    fetchSession.mockResolvedValue(null);
+    withCells(9, []);
+
+    await renderAt(CELL_CLAIM_PATH);
+
+    expect(await screen.findByText("Expires in 9 days")).toBeInTheDocument();
+    expect(screen.queryByText(/kept in|deleted/)).not.toBeInTheDocument();
+  });
+});

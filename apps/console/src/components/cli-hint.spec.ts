@@ -15,4 +15,10 @@ describe("cliProjectCreate", () => {
       "npx @zitadel/cli@latest project create --origin http://localhost:3000 --server http://localhost:8080",
     );
   });
+
+  it("names the residency last, when one is chosen", () => {
+    expect(cliProjectCreate(DEFAULT_SERVER, "us1")).toBe(
+      "npx @zitadel/cli@latest project create --origin http://localhost:3000 --residency us1",
+    );
+  });
 });
