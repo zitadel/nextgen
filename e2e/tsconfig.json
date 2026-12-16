@@ -14,6 +14,10 @@
   },
   "include": [
     "playwright.shared.ts",
+    "cells/playwright*.config.mts",
+    "cells/global-setup.ts",
+    "cells/src/**/*.ts",
+    "cells/support/**/*.ts",
     "cli/playwright*.config.mts",
     "cli/global-setup.ts",
     "cli/src-deployment/**/*.ts",
