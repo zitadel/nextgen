@@ -665,6 +665,8 @@ webhooks:
     $ref: endpoints/events/webhooks/project-created.yaml
   project.deleted:
     $ref: endpoints/events/webhooks/project-deleted.yaml
+  project.expired:
+    $ref: endpoints/events/webhooks/project-expired.yaml
   project.updated:
     $ref: endpoints/events/webhooks/project-updated.yaml
   release.created:

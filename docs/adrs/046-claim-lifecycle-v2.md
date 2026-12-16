@@ -45,6 +45,33 @@
 > sweeper. The 14-day claim *window* stays a read of `projects.created_at` at
 > claim time. Do not implement a deleter from this ADR alone.
 >
+> **Amendment (2026-12-16): the cell that holds an unclaimed project deletes
+> it.** This lifts the "Automated deletion of unclaimed projects" non-goal
+> for deployments with cells ([ADR 102 §11](102-cells-ask-the-platform-who-is-calling.md#11-amendment-2026-12-16-what-the-prototype-builds)),
+> on the [ADR 065](065-background-jobs.md) runtime:
+>
+> - Every cell runs a periodic job, `cell.unclaimed_deletion`. The platform's
+>   built-in cell runs it too. It deletes the cell's projects that no team
+>   holds once `cell.unclaimed_deletion.window` has passed since their
+>   creation: 14 days by default, and never less than the claim window.
+>   This covers a signed-in create whose claim on the platform did not go
+>   through. A server of role `all` runs no such job, because a self-hosted
+>   server has nothing to claim on (§Context).
+> - Each project is deleted in a transaction of its own. That transaction
+>   checks again that no team holds the project, then deletes the project
+>   and its registry entry. It records `project.expired` with the system as
+>   actor and the `claim_deadline` as payload. It also queues the deletion
+>   in the cell's outbox, so the platform drops what it keeps of the
+>   project: the registry entry, the grants and a placeholder row. One
+>   replica runs the job at a time (the schedule's lease). A project that
+>   is already gone is skipped, so a run that is repeated deletes nothing
+>   twice.
+> - `cell.unclaimed_deletion.dry_run` logs every project that would be
+>   deleted, with its deadline, and deletes none.
+> - `POST /projects` answers `claim_deadline` (`created_at` plus 14 days)
+>   whenever it answers `claimed: false`. `GET /claim/window` reports the
+>   same instant as `expires_at`.
+>
 > **Context:** The server-side contract for **claim**: the operation that turns
 > an unclaimed project into one owned by an accountable team. Supersedes the
 > Withdrawn [ADR 003](003-create-first-claim-later.md), which removed the

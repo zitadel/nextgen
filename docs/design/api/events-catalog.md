@@ -226,6 +226,7 @@ tracked below.
 | `CreateProject` | `project.created` | `entity` | `project` | `name`, `origins[]` |
 | `UpdateProject` | `project.updated` | `entity` | `project` | delta: `name` (when renamed), `password_hash_algorithm` (when the hashing method changed; empty when handed back to the deployment default) |
 | `DeleteProjectByID` (when a row was deleted) | `project.deleted` | `entity` | `project` | _(empty)_ |
+| cell.unclaimed_deletion job (`UnclaimedDeletion.Perform`) deleted a project of its cell that no team held once its window had passed (ADR 046, amendment of 2026-12-16); its deletion goes to the platform through the outbox in the same transaction | `project.expired` | `entity` | `project` | `claim_deadline`; actor type system |
 | `AddOrigin` | `origin.added` | `entity` | `origin` | `pattern`, `kind` |
 | `RemoveOrigin` | `origin.removed` | `entity` | `origin` | `pattern`, `kind` |
 | `RemovePreview` (when a row was deleted) | `preview.removed` | `entity` | `preview` | _(empty)_ |

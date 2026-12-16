@@ -33,6 +33,17 @@ SET name = $2, origins = $3, origin_kinds = $4, updated_at = $5 WHERE project_id
 SET holding_team_id = $2, claimed_at = $3 WHERE project_id = $1`
 
 	deleteProjectRegistryEntryStmt = `DELETE FROM zitadel_nextgen.project_registry WHERE project_id = $1`
+
+	// listUnclaimedProjectsStmt pages a cell's projects that this database
+	// holds and no team holds, oldest first, after a (created_at, project_id)
+	// cursor. The join leaves out the entries of projects held elsewhere.
+	listUnclaimedProjectsStmt = `SELECT r.project_id, r.created_at
+FROM zitadel_nextgen.project_registry r
+JOIN zitadel_nextgen.projects p ON p.id = r.project_id
+WHERE r.cell_id = $1 AND r.holding_team_id IS NULL AND r.created_at < $2
+	AND (r.created_at, r.project_id) > ($3, $4)
+ORDER BY r.created_at, r.project_id
+LIMIT $5`
 )
 
 type projectRegistryStatements struct{ statement }
@@ -167,6 +178,23 @@ func (s projectRegistryStatements) DeleteProjectRegistryEntry(ctx context.Contex
 		return false, wrapError(err)
 	}
 	return tag.RowsAffected() > 0, nil
+}
+
+// ListUnclaimedProjects implements [service.ProjectRegistryStatements].
+func (s projectRegistryStatements) ListUnclaimedProjects(ctx context.Context, cellID string, createdBefore time.Time, after domain.UnclaimedProject, limit int) ([]domain.UnclaimedProject, error) {
+	rows, err := s.client.Query(ctx, listUnclaimedProjectsStmt, cellID, createdBefore, after.CreatedAt, after.ProjectID, limit)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	projects, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.UnclaimedProject, error) {
+		var project domain.UnclaimedProject
+		err := row.Scan(&project.ProjectID, &project.CreatedAt)
+		return project, err
+	})
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return projects, nil
 }
 
 // registryOrigins is a list as the NOT NULL array columns take it: never nil.

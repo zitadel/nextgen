@@ -30,6 +30,10 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | `cell.jurisdiction` | `NEXTGEN_CELL_JURISDICTION` | `eu` | `platform` only: the jurisdiction the platform records its built-in cell under when it enrolls it at its first start, 2 to 8 lowercase letters. |
 | `cell.platform_url` | `NEXTGEN_CELL_PLATFORM_URL` | — (none) | `cell` only, and required there: where the cell reaches the platform, scheme and host, such as `https://platform.internal`. |
 | `cell.join_token` | `NEXTGEN_CELL_JOIN_TOKEN` | — (none) | `cell` only: the one-time token a platform admin got from `POST /api/v1/platform/cells`. The cell joins with it at its first start and keeps its signing key, encrypted with the master key, in its database, so later starts need none. A cell that has not joined and has no token does not start. |
+| `cell.unclaimed_deletion.window` | `NEXTGEN_CELL_UNCLAIMED_DELETION_WINDOW` | `336h` (14 days) | `cell` and `platform` (its built-in cell): how long after its creation a project nobody claimed is deleted by the periodic `cell.unclaimed_deletion` job ([ADR 046](../adrs/046-claim-lifecycle-v2.md), amendment of 2026-12-16). Never shorter than the 14-day claim window, so no project is deleted before its `claim_deadline`. Each deletion records `project.expired` and tells the platform. An `all` server deletes nothing. |
+| `cell.unclaimed_deletion.period` | `NEXTGEN_CELL_UNCLAIMED_DELETION_PERIOD` | `1h` | How often the job runs. One replica runs it at a time. |
+| `cell.unclaimed_deletion.batch_size` | `NEXTGEN_CELL_UNCLAIMED_DELETION_BATCH_SIZE` | `100` | How many projects one read of the job lists; a run reads until a short batch. |
+| `cell.unclaimed_deletion.dry_run` | `NEXTGEN_CELL_UNCLAIMED_DELETION_DRY_RUN` | `false` | Log the projects the job would delete, with their `claim_deadline`, and delete none. |
 
 ## Console
 

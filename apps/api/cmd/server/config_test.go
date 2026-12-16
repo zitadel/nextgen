@@ -325,7 +325,21 @@ func TestLoadConfigRole(t *testing.T) {
 	t.Setenv("NEXTGEN_CELL_JOIN_TOKEN", "zcjt_secret")
 	cfg, err = readConfig(configPath)
 	require.NoError(t, err)
-	assert.Equal(t, CellConfig{ID: "us1", PlatformURL: "https://platform.internal", JoinToken: "zcjt_secret"}, cfg.Cell)
+	assert.Equal(t, CellConfig{
+		ID: "us1", PlatformURL: "https://platform.internal", JoinToken: "zcjt_secret",
+		UnclaimedDeletion: service.DefaultUnclaimedDeletionConfig(),
+	}, cfg.Cell)
+	t.Setenv("NEXTGEN_CELL_UNCLAIMED_DELETION_WINDOW", "720h")
+	t.Setenv("NEXTGEN_CELL_UNCLAIMED_DELETION_DRY_RUN", "true")
+	cfg, err = readConfig(configPath)
+	require.NoError(t, err)
+	assert.Equal(t, 720*time.Hour, cfg.Cell.UnclaimedDeletion.Window)
+	assert.True(t, cfg.Cell.UnclaimedDeletion.DryRun)
+	t.Setenv("NEXTGEN_CELL_UNCLAIMED_DELETION_WINDOW", "24h")
+	_, err = readConfig(configPath)
+	require.ErrorContains(t, err, "NEXTGEN_CELL_UNCLAIMED_DELETION_WINDOW", "never shorter than the claim window")
+	t.Setenv("NEXTGEN_CELL_UNCLAIMED_DELETION_WINDOW", "")
+	t.Setenv("NEXTGEN_CELL_UNCLAIMED_DELETION_DRY_RUN", "")
 	t.Setenv("NEXTGEN_CELL_PLATFORM_URL", "platform.internal/x")
 	_, err = readConfig(configPath)
 	require.ErrorContains(t, err, "NEXTGEN_CELL_PLATFORM_URL")

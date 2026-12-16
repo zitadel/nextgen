@@ -64,6 +64,14 @@ type ProjectUpdatedPayload = ProjectPayload
 
 type ProjectDeletedPayload struct{}
 
+// ProjectExpiredPayload is the body of project.expired: the claim window of
+// an unclaimed project closed and the cell holding it deleted it (ADR 046,
+// amendment of 2026-12-16).
+type ProjectExpiredPayload struct {
+	// ClaimDeadline is when the project's claim window closed.
+	ClaimDeadline time.Time `json:"claim_deadline"`
+}
+
 // UserCreatedPayload omits user_id (envelope entity_id). Attribute values
 // appear only for schema fields marked x-audit.
 type UserCreatedPayload struct {

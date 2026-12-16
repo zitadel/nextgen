@@ -17,11 +17,25 @@ const (
 const ClaimChallengeTTL = 10 * time.Minute
 
 // ClaimWindow is how long after creation an unclaimed project can still be
-// claimed (the epic's 14-day lifetime, enforced at claim time; ADR 046
-// §Non-goals records that nothing deletes the project when it closes).
+// claimed (the epic's 14-day lifetime, enforced at claim time). On a cell the
+// cell.unclaimed_deletion job deletes the project once it has closed (ADR 046,
+// amendment of 2026-12-16); an `all` server keeps it.
 // The CLI prints the deadline this constant enforces; keep its copy in
 // apps/cli/src/lib/claim/claim.ts (`Claim.WINDOW_DAYS`) in sync.
 const ClaimWindow = 14 * 24 * time.Hour
+
+// ClaimDeadline is when the claim window of a project created at createdAt
+// closes: the project's claim_deadline.
+func ClaimDeadline(createdAt time.Time) time.Time {
+	return createdAt.Add(ClaimWindow).UTC()
+}
+
+// UnclaimedProject is a project no team holds, as the cell.unclaimed_deletion
+// job reads it: its id and when it was created. It is also the job's cursor.
+type UnclaimedProject struct {
+	ProjectID string
+	CreatedAt time.Time
+}
 
 // NewClaimChallengeToken mints the plaintext challenge token and the stored
 // challenge id (handoff-token pattern, ADR 046 §3): 128 bits of crypto/rand,
