@@ -71,6 +71,11 @@ func buildURLMap(data []byte, backends map[string]string) (*URLMap, error) {
 	if err := json.Unmarshal(data, &c); err != nil {
 		return nil, fmt.Errorf("vercel.json: %w", err)
 	}
+	if len(c.DropRequestHeaders) > 0 {
+		// A URL map removes named headers only: dropping by prefix would
+		// silently let the rest through.
+		return nil, errors.New("dropRequestHeaders is not supported for a deployed service")
+	}
 	m := &URLMap{}
 	for _, h := range c.Headers {
 		// Load balancer headers apply to every response of a path matcher,
@@ -95,18 +100,19 @@ func buildURLMap(data []byte, backends map[string]string) (*URLMap, error) {
 		m.Routes = append(m.Routes, URLMapRoute{Source: d.Source, Matches: matches, Redirect: target})
 	}
 	for _, w := range c.Rewrites {
-		var dest struct {
-			Service string `json:"service"`
+		dest, err := parseDestination(w.Source, w.Destination)
+		if err != nil {
+			return nil, err
 		}
-		if err := json.Unmarshal(w.Destination, &dest); err != nil || dest.Service == "" {
-			return nil, fmt.Errorf("rewrite %s: only service destinations are supported", w.Source)
+		if dest.Status != 0 {
+			return nil, fmt.Errorf("rewrite %s: a status destination is not supported for a deployed service", w.Source)
 		}
 		backend, ok := backends[dest.Service]
 		if !ok {
 			continue
 		}
-		if len(w.Has) > 0 {
-			return nil, fmt.Errorf("rewrite %s: host conditions are not supported for a deployed service", w.Source)
+		if len(w.Has) > 0 || len(w.Methods) > 0 {
+			return nil, fmt.Errorf("rewrite %s: has conditions and methods are not supported for a deployed service", w.Source)
 		}
 		if w.Source == "/(.*)" {
 			// Everything left: the URL map's default service. Rules after
