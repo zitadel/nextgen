@@ -8,6 +8,9 @@ export const SIGNED_IN_CONTENT = "signed-in content";
 /** The text every SDK's glue puts inside `ZitadelSignedOut`. */
 export const SIGNED_OUT_CONTENT = "signed-out content";
 
+/** The text every SDK's glue puts inside a session component nested in the opposite one. It never shows. */
+export const NESTED_CONTENT = "nested content";
+
 /** The part of the `@zitadel/api-mock` per-test mock the cases drive. */
 interface SessionReadMock {
   refuseNextSessionRead(status: number, body: unknown): void;
@@ -31,8 +34,12 @@ export interface SessionComponentsGlue<Fixtures extends { mock: SessionReadMock 
   /** The store the SDK's session hook reads. */
   store(): ZitadelSessionStore;
   /**
-   * Mounts `ZitadelSignedIn` around {@link SIGNED_IN_CONTENT} and `ZitadelSignedOut` around
-   * {@link SIGNED_OUT_CONTENT}, side by side in one `ul`, each content in an `li` of its own.
+   * Mounts `ZitadelSignedIn` and `ZitadelSignedOut` side by side in one `tbody`, each around a table
+   * row. A row holds a component of the app's own that renders {@link SIGNED_IN_CONTENT} or
+   * {@link SIGNED_OUT_CONTENT}, then the opposite session component around {@link NESTED_CONTENT}.
+   *
+   * The row, the app's component and the nesting are each something a framework can get wrong
+   * while plain text still works.
    */
   mount(): Promise<MountedSessionComponents>;
 }
@@ -115,7 +122,7 @@ export function describeSessionComponents<Fixtures extends { mock: SessionReadMo
 
       await vi.waitFor(() => {
         page.text();
-        const items = Array.from(page.root.querySelectorAll("ul > li"), (item) => {
+        const items = Array.from(page.root.querySelectorAll("tbody > tr"), (item) => {
           return item.textContent;
         });
         expect(items).toEqual([content]);

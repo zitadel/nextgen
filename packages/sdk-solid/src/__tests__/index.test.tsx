@@ -1,4 +1,5 @@
 import {
+  NESTED_CONTENT,
   describeSessionComponents,
   SIGNED_IN_CONTENT,
   SIGNED_OUT_CONTENT,
@@ -82,6 +83,14 @@ function titleOf(root: ParentNode): string {
   );
 }
 
+const SignedInText = () => {
+  return <>{SIGNED_IN_CONTENT}</>;
+};
+
+const SignedOutText = () => {
+  return <>{SIGNED_OUT_CONTENT}</>;
+};
+
 describeSessionComponents({
   it,
   applySession,
@@ -89,14 +98,26 @@ describeSessionComponents({
   mount: async () => {
     configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
     const { container, unmount } = render(() => (
-      <ul>
-        <ZitadelSignedIn>
-          <li>{SIGNED_IN_CONTENT}</li>
-        </ZitadelSignedIn>
-        <ZitadelSignedOut>
-          <li>{SIGNED_OUT_CONTENT}</li>
-        </ZitadelSignedOut>
-      </ul>
+      <table>
+        <tbody>
+          <ZitadelSignedIn>
+            <tr>
+              <td>
+                <SignedInText />
+                <ZitadelSignedOut>{NESTED_CONTENT}</ZitadelSignedOut>
+              </td>
+            </tr>
+          </ZitadelSignedIn>
+          <ZitadelSignedOut>
+            <tr>
+              <td>
+                <SignedOutText />
+                <ZitadelSignedIn>{NESTED_CONTENT}</ZitadelSignedIn>
+              </td>
+            </tr>
+          </ZitadelSignedOut>
+        </tbody>
+      </table>
     ));
     return {
       root: container,

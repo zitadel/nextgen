@@ -164,8 +164,8 @@ shared cases once" above).
 
 - **Render `ZitadelSignedIn`/`ZitadelSignedOut` children bare,** with no wrapper element and no
   CSS hiding: a wrapper breaks tables and lists, and hidden widgets still run.
-- **Pass Qwik's session-component children as a prop, never a `<Slot />`:** on a server-rendered
-  page a Slot leaks table rows or stays after sign-out. Keep its documented Slot and style limits.
+- **Keep Qwik's session components plain functions that return their children:** a `component$`
+  serializes them as a prop (breaks on an icon component) or hides them in a Slot (leaks rows).
 
 ### Naming hooks and reads
 

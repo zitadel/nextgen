@@ -1,4 +1,5 @@
 import {
+  NESTED_CONTENT,
   describeSessionComponents,
   SIGNED_IN_CONTENT,
   SIGNED_OUT_CONTENT,
@@ -99,15 +100,43 @@ function titleOf(root: ParentNode): string {
   );
 }
 
+const SignedInText = () => {
+  return SIGNED_IN_CONTENT;
+};
+
+const SignedOutText = () => {
+  return SIGNED_OUT_CONTENT;
+};
+
 /**
  * Both session components side by side, each around the content the shared cases look for.
  */
 const SessionComponents = defineComponent({
   setup() {
     return () => {
-      return h("ul", [
-        h(ZitadelSignedIn, null, { default: () => h("li", SIGNED_IN_CONTENT) }),
-        h(ZitadelSignedOut, null, { default: () => h("li", SIGNED_OUT_CONTENT) }),
+      return h("table", [
+        h("tbody", [
+          h(ZitadelSignedIn, null, {
+            default: () => {
+              return h("tr", [
+                h("td", [
+                  h(SignedInText),
+                  h(ZitadelSignedOut, null, { default: () => NESTED_CONTENT }),
+                ]),
+              ]);
+            },
+          }),
+          h(ZitadelSignedOut, null, {
+            default: () => {
+              return h("tr", [
+                h("td", [
+                  h(SignedOutText),
+                  h(ZitadelSignedIn, null, { default: () => NESTED_CONTENT }),
+                ]),
+              ]);
+            },
+          }),
+        ]),
       ]);
     };
   },

@@ -2,6 +2,7 @@ import {
   describeSessionComponentsServerRender,
   RENDERED_CONTENT,
 } from "@zitadel/client-sdk-contract/session-components-server-render";
+import { SessionChildrenHarness } from "./session-children-harness";
 import { SessionComponentsHarness } from "./session-components-harness";
 import { $ } from "@qwik.dev/core";
 import { renderToString } from "@qwik.dev/core/server";
@@ -54,6 +55,19 @@ describeSessionComponentsServerRender(async () => {
     script.remove();
   }
   return document.body.innerHTML;
+});
+
+describe("a server render of the session components with an app's children", () => {
+  it.each(["Profile", "Admin", "inner", "painted", "Sign in"])(
+    "completes, and leaves %s out of the HTML",
+    async (content) => {
+      const { html } = await renderToString(<SessionChildrenHarness />, {
+        containerTagName: "div",
+      });
+
+      expect(html).not.toContain(content);
+    },
+  );
 });
 
 describeServerRenderCases(SDK, renderAttributes);

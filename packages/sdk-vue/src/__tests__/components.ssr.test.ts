@@ -3,6 +3,7 @@ import {
   RENDERED_CONTENT,
 } from "@zitadel/client-sdk-contract/session-components-server-render";
 import {
+  NESTED_CONTENT,
   SIGNED_IN_CONTENT,
   SIGNED_OUT_CONTENT,
 } from "@zitadel/client-sdk-contract/session-components";
@@ -87,14 +88,36 @@ async function renderAttributes(
   );
 }
 
+const SignedInText = () => {
+  return SIGNED_IN_CONTENT;
+};
+
+const SignedOutText = () => {
+  return SIGNED_OUT_CONTENT;
+};
+
 describeSessionComponentsServerRender(async () => {
   return renderToString(
     createSSRApp({
       render: () => {
         return [
           RENDERED_CONTENT,
-          h(ZitadelSignedIn, null, { default: () => SIGNED_IN_CONTENT }),
-          h(ZitadelSignedOut, null, { default: () => SIGNED_OUT_CONTENT }),
+          h(ZitadelSignedIn, null, {
+            default: () => {
+              return [
+                h(SignedInText),
+                h(ZitadelSignedOut, null, { default: () => NESTED_CONTENT }),
+              ];
+            },
+          }),
+          h(ZitadelSignedOut, null, {
+            default: () => {
+              return [
+                h(SignedOutText),
+                h(ZitadelSignedIn, null, { default: () => NESTED_CONTENT }),
+              ];
+            },
+          }),
         ];
       },
     }),

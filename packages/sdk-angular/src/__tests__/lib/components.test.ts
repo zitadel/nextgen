@@ -1,5 +1,6 @@
 import { TestBed } from "@angular/core/testing";
 import {
+  NESTED_CONTENT,
   describeSessionComponents,
   SIGNED_IN_CONTENT,
   SIGNED_OUT_CONTENT,
@@ -18,7 +19,7 @@ import type {
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
 
-import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { Input, ChangeDetectionStrategy, Component } from "@angular/core";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
 import { render, waitFor } from "@testing-library/angular";
 import { applyTerminalResume } from "@zitadel/api-mock";
@@ -54,16 +55,28 @@ import {
 const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
 
 /**
+ * A component of the app's own, for inside the session directives.
+ */
+@Component({
+  selector: "test-session-text",
+  template: `{{ text }}`,
+})
+class SessionText {
+  @Input() text = "";
+}
+
+/**
  * Both session directives side by side, each around the content the shared cases look for.
  */
 @Component({
   selector: "test-session-components",
-  imports: [ZitadelSignedIn, ZitadelSignedOut],
-  template: `<ul><li *zitadelSignedIn>{{ signedIn }}</li><li *zitadelSignedOut>{{ signedOut }}</li></ul>`,
+  imports: [SessionText, ZitadelSignedIn, ZitadelSignedOut],
+  template: `<table><tbody><tr *zitadelSignedIn><td><test-session-text [text]="signedIn" /><span *zitadelSignedOut>{{ nested }}</span></td></tr><tr *zitadelSignedOut><td><test-session-text [text]="signedOut" /><span *zitadelSignedIn>{{ nested }}</span></td></tr></tbody></table>`,
 })
 class SessionComponents {
   protected readonly signedIn = SIGNED_IN_CONTENT;
   protected readonly signedOut = SIGNED_OUT_CONTENT;
+  protected readonly nested = NESTED_CONTENT;
 }
 
 describeSessionComponents({
@@ -121,7 +134,7 @@ it("fills the bindings of its content in an OnPush host", async () => {
 
 describeSessionComponentsServerRender(async () => {
   return commands.renderServer(
-    `${RENDERED_CONTENT}<span *zitadelSignedIn>${SIGNED_IN_CONTENT}</span><span *zitadelSignedOut>${SIGNED_OUT_CONTENT}</span>`,
+    `${RENDERED_CONTENT}<span *zitadelSignedIn>${SIGNED_IN_CONTENT}<span *zitadelSignedOut>${NESTED_CONTENT}</span></span><span *zitadelSignedOut>${SIGNED_OUT_CONTENT}<span *zitadelSignedIn>${NESTED_CONTENT}</span></span>`,
   );
 });
 
