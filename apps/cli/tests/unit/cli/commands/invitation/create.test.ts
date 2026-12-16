@@ -97,6 +97,14 @@ describe("invitation create", () => {
 /** The server the command is pointed at, which the test's msw server answers. */
 const SERVER = "https://api.zitadel.example";
 
+/**
+ * The confirm prompt for a project-member create naming John Doe as editor.
+ * Matched rather than compared byte-for-byte: a Ctrl-U the keyboard helper
+ * sends to clear a text field can linger in the drawn frame.
+ */
+const CREATE_CONFIRM_FOR_JOHN_AS_EDITOR =
+  /Create an invitation for .*John Doe as editor\?$/;
+
 /** An invitation as the API answers a read of one, in the status a test needs. */
 function stored(
   status: "pending" | "accepted",
@@ -203,10 +211,7 @@ describe("invitation create, run by a person", () => {
     expect(talk.asked()).toHaveLength(3);
     expect(talk.asked()[0]).toBe("Who is this invitation for?");
     expect(talk.asked()[1]).toBe("Which role should whoever accepts receive on the project?");
-    // The confirm names the typed invitee and chosen role. A Ctrl-U the
-    // keyboard helper sends to clear a text field can linger in the drawn
-    // frame, so match the confirm rather than requiring a byte-identical string.
-    expect(talk.asked()[2]).toMatch(/Create an invitation for .*John Doe as editor\?$/);
+    expect(talk.asked()[2]).toMatch(CREATE_CONFIRM_FOR_JOHN_AS_EDITOR);
   });
 
   it("creates nothing when the person says no", async ({ server }) => {
