@@ -92,14 +92,14 @@ export class UserService extends ApiService {
       }
       if (error instanceof ForbiddenError) {
         throw new InvalidError(`You may not look up "${reference}" by identifier`, {
-          hint: "Name the user by their id instead, which a team admin can act on without reading other users.",
+          refused: "backend-user-lookup-forbidden",
           details: { reference },
           cause: error,
         });
       }
       if (error instanceof NotFoundError) {
         throw new NotFoundError(`No user named "${reference}" that you may read`, {
-          hint: "Name the user by their id instead: a team admin acts on an id without reading other users. Run `user list` to see the users you may read.",
+          refused: "backend-user-unreadable",
           status: error.status,
           details: { reference },
           cause: error,
@@ -150,7 +150,7 @@ export class UserService extends ApiService {
     const folded = reference.toLowerCase().toUpperCase().toLowerCase();
     if (Array.from(folded).length >= SEARCHED_RUNES) {
       throw new InvalidError(`"${reference}" is too long to find a user by`, {
-        hint: "Name the user by their id instead. Run `user list` to find it.",
+        refused: "backend-user-too-long",
         details: {
           reference,
         },
@@ -171,7 +171,7 @@ export class UserService extends ApiService {
     });
     if (current !== undefined && other !== undefined) {
       throw new ConflictError(`More than one user is named "${reference}"`, {
-        hint: "Name the user by their id instead. Run `user list` to find it.",
+        refused: "backend-user-ambiguous",
         details: {
           reference,
           users: [current.id, other.id],
@@ -180,7 +180,7 @@ export class UserService extends ApiService {
     }
     if (current === undefined) {
       throw new NotFoundError(`No user named "${reference}"`, {
-        hint: "Run `user list` to see the users this project has.",
+        refused: "backend-user-unnamed",
       });
     }
     return current;

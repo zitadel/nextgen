@@ -7530,6 +7530,45 @@ func (c *MockAllStatementsListEventsAfterCursorCall) DoAndReturn(f func(context.
 	return c
 }
 
+// ListEventsByValues mocks base method.
+func (m *MockAllStatements) ListEventsByValues(ctx context.Context, opts *database.ListOptions[domain.EventField], field domain.EventField, values []string) (*database.ListResult[*domain.Event], error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventsByValues", ctx, opts, field, values)
+	ret0, _ := ret[0].(*database.ListResult[*domain.Event])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventsByValues indicates an expected call of ListEventsByValues.
+func (mr *MockAllStatementsMockRecorder) ListEventsByValues(ctx, opts, field, values any) *MockAllStatementsListEventsByValuesCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventsByValues", reflect.TypeOf((*MockAllStatements)(nil).ListEventsByValues), ctx, opts, field, values)
+	return &MockAllStatementsListEventsByValuesCall{Call: call}
+}
+
+// MockAllStatementsListEventsByValuesCall wrap *gomock.Call
+type MockAllStatementsListEventsByValuesCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListEventsByValuesCall) Return(arg0 *database.ListResult[*domain.Event], arg1 error) *MockAllStatementsListEventsByValuesCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListEventsByValuesCall) Do(f func(context.Context, *database.ListOptions[domain.EventField], domain.EventField, []string) (*database.ListResult[*domain.Event], error)) *MockAllStatementsListEventsByValuesCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListEventsByValuesCall) DoAndReturn(f func(context.Context, *database.ListOptions[domain.EventField], domain.EventField, []string) (*database.ListResult[*domain.Event], error)) *MockAllStatementsListEventsByValuesCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListFlowDefinitions mocks base method.
 func (m *MockAllStatements) ListFlowDefinitions(ctx context.Context, filter *database.ListOptions[domain.FlowDefinitionField], opts service.FlowDefinitionQueryOptions) (*database.ListResult[*domain.FlowDefinition], error) {
 	m.ctrl.T.Helper()
@@ -19533,6 +19572,45 @@ func (c *MockEventStatementsListEventsAfterCursorCall) Do(f func(context.Context
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockEventStatementsListEventsAfterCursorCall) DoAndReturn(f func(context.Context, string, time.Time, string, uint32) ([]*domain.Event, error)) *MockEventStatementsListEventsAfterCursorCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListEventsByValues mocks base method.
+func (m *MockEventStatements) ListEventsByValues(ctx context.Context, opts *database.ListOptions[domain.EventField], field domain.EventField, values []string) (*database.ListResult[*domain.Event], error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListEventsByValues", ctx, opts, field, values)
+	ret0, _ := ret[0].(*database.ListResult[*domain.Event])
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListEventsByValues indicates an expected call of ListEventsByValues.
+func (mr *MockEventStatementsMockRecorder) ListEventsByValues(ctx, opts, field, values any) *MockEventStatementsListEventsByValuesCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListEventsByValues", reflect.TypeOf((*MockEventStatements)(nil).ListEventsByValues), ctx, opts, field, values)
+	return &MockEventStatementsListEventsByValuesCall{Call: call}
+}
+
+// MockEventStatementsListEventsByValuesCall wrap *gomock.Call
+type MockEventStatementsListEventsByValuesCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockEventStatementsListEventsByValuesCall) Return(arg0 *database.ListResult[*domain.Event], arg1 error) *MockEventStatementsListEventsByValuesCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockEventStatementsListEventsByValuesCall) Do(f func(context.Context, *database.ListOptions[domain.EventField], domain.EventField, []string) (*database.ListResult[*domain.Event], error)) *MockEventStatementsListEventsByValuesCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockEventStatementsListEventsByValuesCall) DoAndReturn(f func(context.Context, *database.ListOptions[domain.EventField], domain.EventField, []string) (*database.ListResult[*domain.Event], error)) *MockEventStatementsListEventsByValuesCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

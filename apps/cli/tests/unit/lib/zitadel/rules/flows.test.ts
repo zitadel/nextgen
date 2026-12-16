@@ -223,7 +223,7 @@ describe("assertFlowsIntact", () => {
     expect(error).toBeInstanceOf(BrokenFlowsError);
     expect(error).toMatchObject({
       message: expect.stringContaining("A login flow would stop validating after this change:"),
-      hint: "Fix the steps named above, then run the command again.",
+      reason: "flows-broken",
     });
   });
 
@@ -318,7 +318,7 @@ describe("assertFlowsIntact", () => {
       message: expect.stringContaining(
         "A login flow has errors, so it cannot be checked against the changed schema:",
       ),
-      hint: expect.stringContaining("zitadel deploy --dry-run"),
+      reason: "flows-unchecked",
     });
   });
 
@@ -400,11 +400,7 @@ describe("assertMethodUnused", () => {
       });
     });
 
-    it.each([
-      "point the purposes key it is the entry step of at another step",
-      "one marked via purposes.<key> follows that key instead",
-      "remove its passkey actions and their transitions",
-    ])("says %s in its hint", (advice) => {
+    it("is refused as passkey-in-use", () => {
       const config = aConfig({
         schemas: { [SCHEMA_FILE]: BOTH_METHODS },
         flows: { [FLOW_FILE]: PASSKEY_FIRST_FLOW },
@@ -416,15 +412,12 @@ describe("assertMethodUnused", () => {
       });
 
       expect(error).toBeInstanceOf(BrokenFlowsError);
-      expect(error).toMatchObject({ hint: expect.stringContaining(advice) });
+      expect(error).toMatchObject({ reason: "passkey-in-use" });
     });
   });
 
   describe("when steps still collect the password being turned off", () => {
-    it.each([
-      "remove its x-auth-methods#password field",
-      "Delete a step left with no field or sign-in method: retarget the transitions listed for it.",
-    ])("says %s in its hint", (advice) => {
+    it("is refused as password-in-use", () => {
       const config = aConfig({
         schemas: { [SCHEMA_FILE]: BOTH_METHODS },
         flows: { [FLOW_FILE]: PASSKEY_FIRST_FLOW },
@@ -436,10 +429,10 @@ describe("assertMethodUnused", () => {
       });
 
       expect(error).toBeInstanceOf(BrokenFlowsError);
-      expect(error).toMatchObject({ hint: expect.stringContaining(advice) });
+      expect(error).toMatchObject({ reason: "password-in-use" });
     });
 
-    it("does not ask to delete a step that keeps something", () => {
+    it("lists a step that keeps a field as still having it", () => {
       const config = aConfig({
         schemas: { [SCHEMA_FILE]: BOTH_METHODS },
         flows: { [FLOW_FILE]: PASSWORD_BESIDE_EMAIL_FLOW },
@@ -451,7 +444,9 @@ describe("assertMethodUnused", () => {
       });
 
       expect(error).toBeInstanceOf(BrokenFlowsError);
-      expect(error).toMatchObject({ hint: expect.not.stringContaining("Delete a step") });
+      expect(error).toMatchObject({
+        details: { steps: [{ step: "password", keeps: ['field "email"'] }] },
+      });
     });
   });
 
@@ -547,7 +542,7 @@ describe("assertMethodUnused", () => {
   });
 
   describe("when the only step left with nothing is an entry nothing leads to", () => {
-    it("asks to repoint its purpose and not to retarget anything", () => {
+    it("names the purpose the empty entry step is for", () => {
       const config = aConfig({
         schemas: { [SCHEMA_FILE]: PASSWORD_ONLY },
         flows: { [FLOW_FILE]: CHAINED_PASSWORD_FLOW },
@@ -560,11 +555,9 @@ describe("assertMethodUnused", () => {
 
       expect(error).toBeInstanceOf(BrokenFlowsError);
       expect(error).toMatchObject({
-        hint: expect.stringContaining(
-          "Delete a step left with no field or sign-in method: point the purposes key it is the entry step of at another step.",
-        ),
+        message: expect.stringContaining("Entry step of purposes.login."),
+        reason: "password-in-use",
       });
-      expect(error).toMatchObject({ hint: expect.not.stringContaining("retarget") });
     });
   });
 

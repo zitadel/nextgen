@@ -180,7 +180,7 @@ describe("VariableService.get", () => {
     expect(error).toMatchObject({
       name: "NotFoundError",
       message: "Variable CLIENT_ID has no preview value.",
-      hint: "A name has a preview value only once one is set with `--preview`.",
+      refused: "backend-preview-unset",
     });
   });
 });

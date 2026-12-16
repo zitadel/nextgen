@@ -687,7 +687,12 @@ async function nearestExistingDirectory(path: string): Promise<string> {
       continue;
     }
     if (!info.isDirectory) {
-      throw new Error(`${current} exists but is not a directory`);
+      throw new LocalServerError(
+        "not-a-directory",
+        "E_VALIDATION",
+        `${current} exists but is not a directory`,
+        { path: current },
+      );
     }
     return current;
   }
