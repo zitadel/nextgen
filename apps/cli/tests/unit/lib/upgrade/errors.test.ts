@@ -12,7 +12,7 @@ describe("ReleaseLookupError", () => {
 
     expect([error.name, error.message]).toEqual([
       "ReleaseLookupError",
-      "Could not look up the latest release",
+      "Could not look up the latest Zitadel release",
     ]);
   });
 });

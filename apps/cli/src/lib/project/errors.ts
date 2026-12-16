@@ -9,6 +9,7 @@ export type ProjectReason =
   | "project-config-missing"
   | "project-env-line-break"
   | "project-env-unquotable"
+  | "project-secret-invalid"
   | "project-secret-missing"
   | "project-server-mismatch";
 
@@ -56,11 +57,6 @@ export class ProjectError extends ZitadelLibError {
   override readonly reason: ProjectReason;
 
   /**
-   * Structured facts about the failure, for the CLI's wording and a `--json` reader.
-   */
-  private readonly facts: Record<string, unknown> | undefined;
-
-  /**
    * Make a project failure.
    *
    * @param message - What went wrong.
@@ -70,15 +66,6 @@ export class ProjectError extends ZitadelLibError {
     super(message);
     this.code = options.code;
     this.reason = options.reason;
-    this.facts = options.details;
-  }
-
-  /**
-   * The facts a `--json` reader gets, as the failure was made with them.
-   *
-   * @returns The facts, none when it was made with none.
-   */
-  override get details(): Readonly<Record<string, unknown>> {
-    return this.facts ?? {};
+    this.state(options.details);
   }
 }

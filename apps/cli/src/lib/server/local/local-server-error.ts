@@ -16,6 +16,7 @@ export type LocalServerErrorKind =
   | "admin-not-found"
   | "env-unreadable"
   | "package-missing"
+  | "not-a-directory"
   | "cannot-launch"
   | "docker-failed"
   | "start-in-progress"
@@ -28,7 +29,10 @@ export type LocalServerErrorKind =
   | "docker-unavailable"
   | "no-free-port"
   | "port-in-use"
-  | "server-did-not-start";
+  | "server-exited"
+  | "server-unready"
+  | "server-start-left-running"
+  | "existing-server-did-not-stop";
 
 /**
  * A failure of the local server's own files, processes or sign-in.
@@ -43,8 +47,6 @@ export class LocalServerError extends ZitadelLibError {
 
   /** Which failure this is. */
   readonly kind: LocalServerErrorKind;
-
-  private readonly facts: unknown;
 
   /**
    * @param kind - Which failure this is.
@@ -61,7 +63,11 @@ export class LocalServerError extends ZitadelLibError {
     super(message);
     this.code = code;
     this.kind = kind;
-    this.facts = details;
+    this.state(
+      typeof details === "object" && details !== null && !Array.isArray(details)
+        ? Object.fromEntries(Object.entries(details))
+        : {},
+    );
   }
 
   /**
@@ -71,16 +77,5 @@ export class LocalServerError extends ZitadelLibError {
    */
   override get reason(): LocalServerErrorKind {
     return this.kind;
-  }
-
-  /**
-   * The facts behind the failure.
-   *
-   * @returns The facts, none when it was made with none or with something that is not a record.
-   */
-  override get details(): Readonly<Record<string, unknown>> {
-    return typeof this.facts === "object" && this.facts !== null && !Array.isArray(this.facts)
-      ? Object.fromEntries(Object.entries(this.facts))
-      : {};
   }
 }

@@ -198,7 +198,7 @@ export class DockerUnavailableError extends LocalServerError {
    */
   constructor(reason: unknown) {
     const detail = errorMessage(reason).trim() || "no reason given";
-    super("docker-unavailable", "E_NETWORK", "Docker is not reachable", { detail });
+    super("docker-unavailable", "E_VALIDATION", "Docker is not reachable", { detail });
     this.name = "DockerUnavailableError";
     this.detail = detail;
   }
@@ -227,7 +227,7 @@ export class PortInUseError extends LocalServerError {
   constructor(port: number) {
     super("port-in-use", "E_PORT_IN_USE", `Port ${String(port)} is already in use`, {
       port,
-      url: serverUrlFor(port),
+      server_url: serverUrlFor(port),
     });
     this.name = "PortInUseError";
     this.port = port;
@@ -236,8 +236,14 @@ export class PortInUseError extends LocalServerError {
 
 /** What a start says when its server did not become ready, by why. */
 const START_FAILURES = {
-  exited: "The server exited before it became healthy",
-  timeout: "The server did not become healthy in time",
+  exited: {
+    kind: "server-exited",
+    message: "Local Zitadel server process exited before becoming healthy",
+  },
+  timeout: {
+    kind: "server-unready",
+    message: "Local Zitadel server did not become healthy",
+  },
 } as const;
 
 /**
@@ -259,7 +265,25 @@ export class ServerStartError<R extends ServerRecord> extends LocalServerError {
     details: Readonly<Record<string, unknown>>,
     logTail?: string,
   ) {
-    super("server-did-not-start", "E_NETWORK", START_FAILURES[reason], details);
+    const { kind, message } = START_FAILURES[reason];
+    const facts = {
+      ...details,
+      server_url: record.server_url,
+      ...(logTail === undefined || logTail === "" ? {} : { log_tail: logTail }),
+    };
+    if (cleanup.status === "failed") {
+      super(
+        "server-start-left-running",
+        "E_NETWORK",
+        `${message}; cleanup did not stop the spawned local runtime`,
+        {
+          startup_error: { code: "E_NETWORK", message, details: facts },
+          stop_result: cleanup,
+        },
+      );
+    } else {
+      super(kind, "E_NETWORK", message, facts);
+    }
     this.name = "ServerStartError";
     this.why = reason;
     this.record = record;
@@ -274,10 +298,15 @@ export class ServerStopError<R extends ServerRecord> extends LocalServerError {
   readonly outcome: StopOutcome;
 
   constructor(record: R, outcome: StopOutcome) {
-    super("server-did-not-stop", "E_VALIDATION", "The server did not stop", {
-      runtime: record,
-      stop_result: outcome,
-    });
+    super(
+      "existing-server-did-not-stop",
+      "E_VALIDATION",
+      "Existing local Zitadel server did not stop",
+      {
+        runtime: record,
+        stop_result: outcome,
+      },
+    );
     this.name = "ServerStopError";
     this.record = record;
     this.outcome = outcome;

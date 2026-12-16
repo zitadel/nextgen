@@ -98,16 +98,6 @@ export class ConfigError extends ZitadelLibError {
   override readonly reason: ConfigReason;
 
   /**
-   * Structured facts about the failure, for a `--json` reader.
-   */
-  private readonly facts: JsonObject | undefined;
-
-  /**
-   * Facts only the CLI's wording reads.
-   */
-  private readonly forAdvice: Record<string, unknown> | undefined;
-
-  /**
    * Make a configuration failure.
    *
    * @param message - What went wrong.
@@ -116,8 +106,7 @@ export class ConfigError extends ZitadelLibError {
   constructor(message: string, options: ConfigErrorOptions) {
     super(message);
     this.reason = options.reason;
-    this.facts = options.details;
-    this.forAdvice = options.advice;
+    this.state(options.details, options.advice);
   }
 
   /**
@@ -131,7 +120,7 @@ export class ConfigError extends ZitadelLibError {
    * @returns The code.
    */
   override get code(): ZitadelErrorCode {
-    const errno = this.facts?.code;
+    const errno = this.details.code;
     if (errno === "EACCES" || errno === "EPERM") {
       return "E_AUTH";
     }
@@ -143,24 +132,6 @@ export class ConfigError extends ZitadelLibError {
     }
 
     return "E_VALIDATION";
-  }
-
-  /**
-   * The facts a `--json` reader gets, as the failure was made with them.
-   *
-   * @returns The facts, none when it was made with none.
-   */
-  override get details(): Readonly<Record<string, unknown>> {
-    return this.facts ?? {};
-  }
-
-  /**
-   * The facts the CLI's wording reads and a report does not show.
-   *
-   * @returns The facts, none when it was made with none.
-   */
-  override get adviceFacts(): Readonly<Record<string, unknown>> {
-    return this.forAdvice ?? {};
   }
 }
 

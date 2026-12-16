@@ -35,7 +35,7 @@ export type Advice = Readonly<{
   /** The hint. One that fills to nothing is left out. */
   hint?: string;
   /** What to run next. */
-  next?: readonly Templated<Suggested>[];
+  next?: readonly (Templated<Suggested> | `{${string}}`)[];
   /** Facts added to the report's details. */
   details?: Readonly<Record<string, unknown>>;
   /** What replaces the above when the failing record sits in another folder than the run's. */
@@ -49,23 +49,6 @@ type Wordings<Reason extends string> = Readonly<Record<Reason, Advice>>;
 
 /** The check a developer runs to see every error a flow has. */
 const DRY_RUN = [{ id: "deploy", flags: { dryRun: true } }] as const;
-
-/**
- * What `zitadel start` says of each way a start can fail. The command adds the
- * commands to run next, which repeat the flags of the run.
- */
-export const START_HINTS = {
-  dockerUnavailable:
-    "Docker is required only for the managed local runtime (`zitadel start` and `--server local`). Start Docker, then retry; or target a remote server with `--server <url>`.",
-  portInUse:
-    "Stop the process using {url}, run `zitadel stop --all` for managed local runtimes, or choose another port.",
-  noFreePort: "Free a port, or choose one with --port.",
-  exited: "Inspect the local runtime logs, then retry after fixing the startup error.",
-  timeout: "Inspect the local runtime logs, then reset the local runtime if needed.",
-  stillRunning:
-    "Inspect the local runtime process and stop it manually, then rerun `zitadel start`.",
-  wouldNotStop: "Stop the existing local runtime manually, then rerun start.",
-} as const;
 
 /**
  * What the CLI says of every reason a lib error states, one row each. A reason
@@ -105,15 +88,19 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
   },
   "backend-method-not-offered": {
     hint: "Pass -X with one of {offered}.",
+    next: [{ id: "api:ls", flags: { json: true } }],
   },
   "backend-operation-method": {
     hint: "Leave out -X, or pass -X {method}.",
+    next: [{ id: "api:ls", flags: { json: true } }],
   },
   "backend-operation-similar": {
     hint: "Did you mean {near}? List them all with `zitadel api ls`.",
+    next: [{ id: "api:ls", flags: { json: true } }],
   },
   "backend-operation-unknown": {
     hint: "List them with `zitadel api ls`, or give a path such as /users/query.",
+    next: [{ id: "api:ls", flags: { json: true } }],
   },
   "backend-user-lookup-forbidden": {
     hint: "Name the user by their id instead, which a team admin can act on without reading other users.",
@@ -123,6 +110,7 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
   },
   "backend-path-unknown": {
     hint: "List the paths with `zitadel api ls`.",
+    next: [{ id: "api:ls", flags: { json: true } }],
   },
   "backend-preview-unset": {
     hint: "A name has a preview value only once one is set with `--preview`.",
@@ -182,8 +170,12 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     next: [{ id: "doctor" }],
   },
   "docker-unavailable": {
-    hint: START_HINTS.dockerUnavailable,
-    next: [{ id: "doctor" }],
+    hint: "Docker is required only for the managed local runtime (`zitadel start` and `--server local`). Start Docker, then retry; or target a remote server with `--server <url>`.",
+    next: [shellCommand("docker", "version"), "{retry}"],
+    details: {
+      message:
+        "Docker is not reachable ({detail}); managed local runtime commands need Docker, but remote or cloud setup can continue with --server <url>.",
+    },
   },
   "duplicate-connection-file": {
     hint: "Keep the one this project should use and remove the others, then run the command again.",
@@ -292,7 +284,8 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "The provider is offered by a flow, and none of the files under .zitadel/flows/ names this schema. Check that the flow's user_schema names the schema's objectType.",
   },
   "no-free-port": {
-    hint: START_HINTS.noFreePort,
+    hint: "Free a port, or choose one with --port.",
+    next: [{ id: "start", flags: { port: 9080 } }],
   },
   "no-provider": {
     hint: `{schema} offers: {offered}. Connections under ${CONFIG_DIRECTORIES.connections}/: {connections}.`,
@@ -347,7 +340,9 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     next: [{ id: "stop" }, { id: "start" }],
   },
   "port-in-use": {
-    hint: START_HINTS.portInUse,
+    hint: "Stop the process using {server_url}, run `zitadel stop --all` for managed local runtimes, or choose another port.",
+    next: [{ id: "stop", flags: { all: true } }, "{alternate}"],
+    details: { listeners: "{listeners}" },
   },
   "processes-did-not-stop": {
     hint: "Inspect the failed process IDs and stop them manually, then rerun `zitadel stop --all`.",
@@ -487,9 +482,24 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
   "second-descriptor": {
     hint: "A project has a single {what}; keep one descriptor under {directory}/.",
   },
-  "server-did-not-start": {
-    hint: "Read `zitadel logs` for why the server did not become healthy, then run `zitadel start` again.",
-    next: [{ id: "logs" }, { id: "start" }],
+  "server-exited": {
+    hint: "Inspect the local runtime logs, then retry after fixing the startup error.",
+    next: [{ id: "logs" }, { id: "reset", flags: { force: true } }],
+  },
+  "server-unready": {
+    hint: "Inspect the local runtime logs, then reset the local runtime if needed.",
+    next: [{ id: "logs" }, { id: "reset", flags: { force: true } }],
+  },
+  "server-start-left-running": {
+    hint: "Inspect the local runtime process and stop it manually, then rerun `zitadel start`.",
+    next: [
+      { id: "logs" },
+      { id: "reset", flags: { force: true } },
+      { id: "stop", flags: { all: true } },
+    ],
+  },
+  "existing-server-did-not-stop": {
+    hint: "Stop the existing local runtime manually, then rerun start.",
   },
   "server-did-not-stop": {
     hint: "Inspect the local runtime process and stop it manually, then rerun the command.",
@@ -575,8 +585,83 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
   "unusable-setting": {
     hint: "Fix it in that file, or choose another slug.",
   },
-  "upgrade-install-failed": {},
-  "upgrade-release-lookup-failed": {},
+  "question-unconfirmed": {
+    hint: "Ask a person first: {question} Pass --force only once they agree.",
+    next: ["{retry}"],
+  },
+  "question-invalid": {
+    next: ["{retry}"],
+  },
+  "question-unanswered": {
+    next: ["{retry}"],
+  },
+  "question-unanswered-example": {
+    hint: "For example: {retry}",
+    next: ["{retry}"],
+  },
+  "question-unanswered-flag": {
+    hint: "Pass {flag}.",
+    next: ["{retry}"],
+  },
+  "question-unanswered-flag-example": {
+    hint: "Pass {flag}. For example: {retry}",
+    next: ["{retry}"],
+  },
+  "question-unanswered-stdin": {
+    hint: "Pipe it in on stdin.",
+    next: ["{retry}"],
+  },
+  "question-unanswered-stdin-example": {
+    hint: "Pipe it in on stdin. For example: {retry}",
+    next: ["{retry}"],
+  },
+  "question-unanswered-flag-or-stdin": {
+    hint: "Pass {flag}, or pipe it in on stdin.",
+    next: ["{retry}"],
+  },
+  "question-unanswered-flag-or-stdin-example": {
+    hint: "Pass {flag}, or pipe it in on stdin. For example: {retry}",
+    next: ["{retry}"],
+  },
+  "secret-unanswered": {
+    hint: "It is never a flag: that would put it in shell history, a process listing and CI logs.",
+    next: ["{retry}"],
+  },
+  "secret-unanswered-example": {
+    hint: "It is never a flag: that would put it in shell history, a process listing and CI logs. For example: {retry}",
+    next: ["{retry}"],
+  },
+  "secret-unanswered-stdin": {
+    hint: "Pipe it in on stdin. It is never a flag: that would put it in shell history, a process listing and CI logs.",
+    next: ["{retry}"],
+  },
+  "secret-unanswered-stdin-example": {
+    hint: "Pipe it in on stdin. It is never a flag: that would put it in shell history, a process listing and CI logs. For example: {retry}",
+    next: ["{retry}"],
+  },
+  "project-secret-invalid": {
+    hint: "Restore .zitadel/secret from a copy, or remove it and run `zitadel doctor --fix`.",
+  },
+  "json-not-an-object": {
+    hint: "Make the root of {path} a JSON object, then run the command again.",
+  },
+  "folder-not-a-folder": {
+    hint: "Remove or rename {path}, which is a file where a folder is needed, then run the command again.",
+  },
+  "folder-entry-unsupported": {
+    hint: "Remove {path} or replace it with a regular file or folder, then run the command again.",
+  },
+  "not-a-directory": {
+    hint: "Remove or rename {path}, which is a file where a directory is needed, then run the command again.",
+  },
+  "upgrade-install-failed": {
+    hint: "{problem}. Nothing else changed; fix that and rerun.",
+    next: ["{install}", "{retry}"],
+  },
+  "upgrade-release-lookup-failed": {
+    hint: "Check the connection to the npm registry, and that it serves this release's dist-tag, then rerun.",
+    next: ["{retry}"],
+  },
   "variable-not-boolean": {
     hint: "A boolean variable is exactly true or false.",
   },
@@ -660,19 +745,21 @@ function advised(
     ),
   };
   const hint = advice.hint === undefined ? "" : interpolate(advice.hint, text);
-  const next = advice.next?.map((step) => {
-    return filled(step, typeof step === "string" ? text : facts) as Suggested;
+  const steps = advice.next?.flatMap((step) => {
+    const value = filled(step, typeof step === "string" ? text : facts);
+
+    return value === undefined ? [] : [value as Suggested];
   });
+  const next = steps?.length === 0 ? undefined : steps;
   const added = filled(advice.details, facts);
+  const shown = isObject(details) ? { ...details, ...(isObject(added) ? added : {}) } : details;
 
   return new ZitadelError(failure.code, failure.message, {
     ...(hint === "" ? {} : { hint }),
     ...(next === undefined ? {} : { nextCommands: next }),
-    ...(details === undefined
+    ...(shown === undefined || (isObject(shown) && Object.keys(shown).length === 0)
       ? {}
-      : {
-          details: isObject(details) ? { ...details, ...(isObject(added) ? added : {}) } : details,
-        }),
+      : { details: shown }),
   });
 }
 
@@ -709,7 +796,7 @@ export function wordedError(error: unknown, cwd?: string): unknown {
     return advised(
       failure,
       advice,
-      { ...error.details, ...error.adviceFacts, message: error.message },
+      { ...error.details, ...error.adviceFacts, ...error.runFacts, message: error.message },
       local ? withoutFolder : failure.details,
       local ? ["directory", "path", "running_directory"] : [],
     );

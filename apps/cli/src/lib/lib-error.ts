@@ -1,6 +1,7 @@
 import type { BackendKind, BackendReason } from "./backend/errors";
 import type { EnvironmentReason } from "./environment/errors";
 import type { ZitadelErrorCode } from "./errors";
+import type { FolderReason } from "./folder/errors";
 import type { GitReason } from "./git/errors";
 import type { IdpReason } from "./idp/errors";
 import type { ProjectReason } from "./project/errors";
@@ -10,6 +11,7 @@ import type { ServerUrlReason } from "./server/url-error";
 import type { SignInReason } from "./sign-in/errors";
 import type { SyncStateReason } from "./sync/errors";
 import type { TtlReason } from "./ttl";
+import type { QuestionReason } from "./ui/errors";
 import type { UpgradeReason } from "./upgrade/errors";
 import type { VariableViewReason } from "./variable/errors";
 import type { ConfigReason } from "./zitadel/errors";
@@ -27,11 +29,14 @@ export type LibReason =
   | BackendReason
   | ConfigReason
   | EnvironmentReason
+  | FolderReason
+  | "json-not-an-object"
   | GitReason
   | IdpReason
   | LocalServerErrorKind
   | ProjectReason
   | PublishReason
+  | QuestionReason
   | ServerUrlReason
   | SignInReason
   | SyncStateReason
@@ -81,6 +86,21 @@ export abstract class ZitadelLibError extends Error {
   readonly raised: string;
 
   /**
+   * What the run that hit the failure knows about it, for the CLI's wording.
+   */
+  #runFacts: Readonly<Record<string, unknown>> = {};
+
+  /**
+   * The facts a subclass stated for the report; unset while it states none.
+   */
+  #stated: Readonly<Record<string, unknown>> | undefined;
+
+  /**
+   * The facts a subclass stated for the CLI's wording alone.
+   */
+  #statedForAdvice: Readonly<Record<string, unknown>> = {};
+
+  /**
    * Make a package failure.
    *
    * @param message - What went wrong, with the facts it is about.
@@ -100,6 +120,43 @@ export abstract class ZitadelLibError extends Error {
   }
 
   /**
+   * States the facts of a failure that is made with them, in place of its
+   * fields.
+   *
+   * @param details - The facts a report shows.
+   * @param advice - The facts only the CLI's wording reads.
+   */
+  protected state(
+    details: Readonly<Record<string, unknown>> | undefined,
+    advice?: Readonly<Record<string, unknown>>,
+  ): void {
+    this.#stated = details ?? {};
+    this.#statedForAdvice = advice ?? {};
+  }
+
+  /**
+   * Adds what only the run that hit this failure knows, such as the command
+   * that retries it, so the CLI's wording can name it.
+   *
+   * @param facts - The facts, by the name a row's placeholder uses.
+   * @returns This error, to throw again.
+   */
+  given(facts: Readonly<Record<string, unknown>>): this {
+    this.#runFacts = facts;
+
+    return this;
+  }
+
+  /**
+   * What {@link given} added.
+   *
+   * @returns The facts, by name; none when nothing was added.
+   */
+  get runFacts(): Readonly<Record<string, unknown>> {
+    return this.#runFacts;
+  }
+
+  /**
    * Facts only the CLI's wording reads, never shown in a report: what a hint
    * needs and a `--json` reader has no use for. A subclass that has such
    * facts states them.
@@ -107,17 +164,21 @@ export abstract class ZitadelLibError extends Error {
    * @returns The facts, by name.
    */
   get adviceFacts(): Readonly<Record<string, unknown>> {
-    return {};
+    return this.#statedForAdvice;
   }
 
   /**
-   * The facts a report shows of the failure: each field the error has a value
-   * for, keyed in snake_case, apart from those every error carries. A subclass
-   * whose report shows other facts states its own.
+   * The facts a report shows of the failure: those a subclass stated with
+   * {@link state}, else each field the error has a value for, keyed in
+   * snake_case, apart from those every error carries.
    *
    * @returns The facts, by name.
    */
   get details(): Readonly<Record<string, unknown>> {
+    if (this.#stated !== undefined) {
+      return this.#stated;
+    }
+
     return Object.fromEntries(
       Object.entries(this)
         .filter(([key, value]) => {

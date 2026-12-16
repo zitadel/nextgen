@@ -51,11 +51,6 @@ export class ServerUrlError extends ZitadelLibError {
   override readonly reason: ServerUrlReason;
 
   /**
-   * Structured facts about the refusal, for a `--json` reader.
-   */
-  private readonly facts: Readonly<Record<string, unknown>> | undefined;
-
-  /**
    * Make a refused server address.
    *
    * @param message - What went wrong, with the address it is about.
@@ -65,15 +60,6 @@ export class ServerUrlError extends ZitadelLibError {
     super(message);
     this.code = options.code;
     this.reason = options.reason;
-    this.facts = options.details;
-  }
-
-  /**
-   * The facts a `--json` reader gets, as the refusal was made with them.
-   *
-   * @returns The facts, none when it was made with none.
-   */
-  override get details(): Readonly<Record<string, unknown>> {
-    return this.facts ?? {};
+    this.state(options.details);
   }
 }

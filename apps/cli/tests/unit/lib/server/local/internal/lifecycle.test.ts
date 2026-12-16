@@ -778,3 +778,32 @@ describe("claimFreePort", () => {
     expect(Math.max(...tried)).toBe(65_535);
   });
 });
+
+describe("ServerStartError", () => {
+  const record = { pid: 7, port: 8080, server_url: "http://localhost:8080" };
+
+  it.each([
+    ["exited", "server-exited", "Local Zitadel server process exited before becoming healthy"],
+    ["timeout", "server-unready", "Local Zitadel server did not become healthy"],
+  ] as const)("states %s as %s", (why, kind, message) => {
+    const error = new ServerStartError(why, record, { status: "stopped" } as never, {}, "boom");
+
+    expect(error).toMatchObject({ kind, message });
+    expect(error.details).toEqual({ server_url: record.server_url, log_tail: "boom" });
+  });
+
+  it("states a server that could not be stopped as left running", () => {
+    const cleanup = { status: "failed" } as never;
+    const error = new ServerStartError("exited", record, cleanup, {});
+
+    expect(error.kind).toBe("server-start-left-running");
+    expect(error.details).toEqual({
+      startup_error: {
+        code: "E_NETWORK",
+        message: "Local Zitadel server process exited before becoming healthy",
+        details: { server_url: record.server_url },
+      },
+      stop_result: cleanup,
+    });
+  });
+});

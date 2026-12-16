@@ -64,11 +64,6 @@ export class SignInError extends ZitadelLibError {
   override readonly reason: SignInReason;
 
   /**
-   * Structured facts about the failure, for a `--json` reader.
-   */
-  private readonly facts: Readonly<Record<string, unknown>> | undefined;
-
-  /**
    * Make a sign-in failure.
    *
    * @param message - What went wrong, with the facts it is about.
@@ -78,15 +73,6 @@ export class SignInError extends ZitadelLibError {
     super(message);
     this.code = options.code;
     this.reason = options.reason;
-    this.facts = options.details;
-  }
-
-  /**
-   * The facts a `--json` reader gets, as the failure was made with them.
-   *
-   * @returns The facts, none when it was made with none.
-   */
-  override get details(): Readonly<Record<string, unknown>> {
-    return this.facts ?? {};
+    this.state(options.details);
   }
 }

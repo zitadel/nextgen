@@ -1,3 +1,4 @@
+import { wordedError } from "@/cli/core/advice";
 import { dirname, join } from "node:path";
 import { Flags } from "@oclif/core";
 import { z } from "zod";
@@ -9,7 +10,7 @@ import { Cmd } from "@/lib/cmd";
 import { Consent } from "@/lib/consent";
 import { Environment } from "@/lib/environment";
 import { Folder } from "@/lib/folder";
-import { errorMessage, ZitadelError } from "@/lib/errors";
+import { errorMessage, ZitadelError, toZitadelError } from "@/lib/errors";
 import { Output, warnings as invocationWarnings } from "@/lib/ui";
 import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankString } from "@/cli/core";
@@ -791,8 +792,9 @@ export default class Doctor extends Telemetered(
           if (error instanceof ZitadelError && error.code === "E_CANCELLED") {
             throw error;
           }
-          if (Consent.isRefusal(error) && error instanceof ZitadelError) {
-            invocationWarnings.report(`${error.message}. ${error.hint ?? ""}`.trim());
+          if (Consent.isRefusal(error)) {
+            const refusal = toZitadelError(wordedError(error, ctx.folder.rootDir));
+            invocationWarnings.report(`${refusal.message}. ${refusal.hint ?? ""}`.trim());
             continue;
           }
           this.debug(`doctor --fix: ${check.name} repair failed`, error);

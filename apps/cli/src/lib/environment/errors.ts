@@ -64,16 +64,6 @@ export class EnvironmentError extends ZitadelLibError {
   override readonly reason: EnvironmentReason;
 
   /**
-   * Structured facts about the failure, for the CLI's wording and a `--json` reader.
-   */
-  private readonly facts: Record<string, unknown> | undefined;
-
-  /**
-   * Facts only the CLI's wording reads.
-   */
-  private readonly forAdvice: Record<string, unknown> | undefined;
-
-  /**
    * Make an environment failure.
    *
    * @param message - What went wrong.
@@ -83,25 +73,6 @@ export class EnvironmentError extends ZitadelLibError {
     super(message);
     this.code = options.code;
     this.reason = options.reason;
-    this.facts = options.details;
-    this.forAdvice = options.advice;
-  }
-
-  /**
-   * The facts a `--json` reader gets, as the failure was made with them.
-   *
-   * @returns The facts, none when it was made with none.
-   */
-  override get details(): Readonly<Record<string, unknown>> {
-    return this.facts ?? {};
-  }
-
-  /**
-   * The facts the CLI's wording reads and a report does not show.
-   *
-   * @returns The facts, none when it was made with none.
-   */
-  override get adviceFacts(): Readonly<Record<string, unknown>> {
-    return this.forAdvice ?? {};
+    this.state(options.details, options.advice);
   }
 }

@@ -10,12 +10,13 @@ import { EnvironmentError, type EnvironmentReason } from "@/lib/environment";
 import { ZitadelError, type ZitadelLibError } from "@/lib/errors";
 import { GitDidNotStartError, RepositoryError } from "@/lib/git/errors";
 import { IdpError } from "@/lib/idp";
-import { PM } from "@/lib/pm";
 import { ProjectError, type ProjectReason } from "@/lib/project";
 import { PublishError, type PublishReason } from "@/lib/publish/errors";
 import { ServerUrlError } from "@/lib/server";
 import { SignInError } from "@/lib/sign-in";
 import { InstallError, ReleaseLookupError } from "@/lib/upgrade/errors";
+import type { SuggestedCommand } from "@/lib/suggestion";
+import { QuestionError, type QuestionReason } from "@/lib/ui/errors";
 import { WizardDefinitionError } from "@/lib/wizard";
 import {
   BrokenFilesError,
@@ -555,12 +556,6 @@ describe("index", () => {
     it.each([
       ["a git failure", new RepositoryError("why").reason],
       ["a git that did not start", new GitDidNotStartError("why").reason],
-      ["a release lookup", new ReleaseLookupError().reason],
-      [
-        "an install",
-        new InstallError(PM.named("npm").addExact(["@zitadel/api@2.0.0"]), new Error("exit 1"))
-          .reason,
-      ],
       ["a wizard definition", new WizardDefinitionError("why").reason],
     ] as const)("words the reason of %s", (_label, reason) => {
       expect(WORDINGS[reason]).toEqual({});
@@ -604,6 +599,12 @@ describe("project", () => {
       error: failure("project-secret-missing"),
       hint: "Run `zitadel doctor --fix` to restore the project secret from .env.development.local.",
       next: [{ id: "doctor", flags: { fix: true } }],
+    },
+    {
+      reason: "project-secret-invalid",
+      error: failure("project-secret-invalid"),
+      hint: "Restore .zitadel/secret from a copy, or remove it and run `zitadel doctor --fix`.",
+      next: undefined,
     },
     {
       reason: "project-server-mismatch",
@@ -1308,4 +1309,107 @@ describe("zitadel", () => {
       expect(wordedError(error, "/work")).toMatchObject({ hint: undefined });
     });
   });
+});
+
+describe("wordedError for a question nobody answered", () => {
+  const retry = "zitadel variable set FOO" as SuggestedCommand;
+  const secret =
+    "It is never a flag: that would put it in shell history, a process listing and CI logs.";
+
+  it.each<readonly [QuestionReason, string | undefined]>([
+    ["question-invalid", undefined],
+    ["question-unanswered", undefined],
+    ["question-unanswered-example", `For example: ${retry}`],
+    ["question-unanswered-flag", "Pass --name."],
+    ["question-unanswered-flag-example", `Pass --name. For example: ${retry}`],
+    ["question-unanswered-stdin", "Pipe it in on stdin."],
+    ["question-unanswered-stdin-example", `Pipe it in on stdin. For example: ${retry}`],
+    ["question-unanswered-flag-or-stdin", "Pass --name, or pipe it in on stdin."],
+    [
+      "question-unanswered-flag-or-stdin-example",
+      `Pass --name, or pipe it in on stdin. For example: ${retry}`,
+    ],
+    ["secret-unanswered", secret],
+    ["secret-unanswered-example", `${secret} For example: ${retry}`],
+    ["secret-unanswered-stdin", `Pipe it in on stdin. ${secret}`],
+    ["secret-unanswered-stdin-example", `Pipe it in on stdin. ${secret} For example: ${retry}`],
+  ])("words %s", (reason, hint) => {
+    const worded = wordedError(
+      new QuestionError("No name supplied", { reason, advice: { flag: "--name", retry } }),
+    );
+
+    expect(worded).toBeInstanceOf(ZitadelError);
+    expect((worded as ZitadelError).hint).toBe(hint);
+    expect((worded as ZitadelError).nextCommands).toEqual([retry]);
+  });
+
+  it("tells a script to ask a person before passing --force", () => {
+    const worded = wordedError(
+      new QuestionError("Cannot reset without --force", {
+        reason: "question-unconfirmed",
+        details: { question: "Delete?" },
+      }),
+    );
+
+    expect(worded).toMatchObject({
+      code: "E_CONFIRMATION_REQUIRED",
+      hint: "Ask a person first: Delete? Pass --force only once they agree.",
+      details: { question: "Delete?" },
+    });
+    expect((worded as ZitadelError).nextCommands).toBeUndefined();
+  });
+});
+
+describe("wordedError with what the run knows", () => {
+  const retry = "zitadel upgrade" as SuggestedCommand;
+
+  it("names the command that retries a release lookup", () => {
+    expect(wordedError(new ReleaseLookupError().given({ retry }))).toMatchObject({
+      code: "E_NETWORK",
+      nextCommands: [retry],
+    });
+  });
+
+  it("names what a failed install said and how to run it again", () => {
+    const failure = new InstallError("npm install" as never, new Error("disk full")).given({
+      problem: "disk full",
+      install: "npm install",
+      retry,
+    });
+
+    const worded = wordedError(failure) as ZitadelError;
+
+    expect(worded.hint).toBe("disk full. Nothing else changed; fix that and rerun.");
+    expect(worded.nextCommands).toEqual(["npm install", retry]);
+    expect(worded.details).toBeUndefined();
+  });
+
+  it("leaves out a next command the run did not give", () => {
+    expect((wordedError(new ReleaseLookupError()) as ZitadelError).nextCommands).toBeUndefined();
+  });
+});
+
+describe("the layering of hints", () => {
+  const source = join(import.meta.dirname, "../../../../src");
+  const files = readdirSync(join(source, "lib"), { recursive: true, encoding: "utf8" }).filter(
+    (file) => {
+      return (
+        file.endsWith(".ts") &&
+        !["errors.ts", "suggestion/run.ts", "zitadel/resources/branding/types.ts"].includes(file)
+      );
+    },
+  );
+
+  it.each(files)("lib/%s writes no hint", (file) => {
+    expect(readFileSync(join(source, "lib", file), "utf8")).not.toMatch(/^\s+hint[:,]/m);
+  });
+
+  it.each(["cli/commands/server/start.ts", "cli/commands/upgrade.ts"])(
+    "%s leaves the wording of lib failures to the table",
+    (file) => {
+      expect(readFileSync(join(source, file), "utf8")).not.toMatch(
+        /new ZitadelError\(|START_HINTS/,
+      );
+    },
+  );
 });

@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { Origins } from "@/lib/backend";
 import { Cmd } from "@/lib/cmd";
-import { confirmationHint, ZitadelError } from "@/lib/errors";
+import { ZitadelError } from "@/lib/errors";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, Connection, CommandResult } from "@/cli/core";
 import { reads, type Refused } from "@/cli/core/flags";
@@ -235,7 +235,7 @@ export default class Deploy extends Telemetered(
         "E_CONFIRMATION_REQUIRED",
         `Cannot ${LOCKOUT_ACTION} without --force in non-interactive mode`,
         {
-          hint: confirmationHint(question),
+          hint: `Ask a person first: ${question} Pass --force only once they agree.`,
           details: { question },
           nextCommands: [await this.again("deploy", { with: { dryRun: true, force: true } })],
         },

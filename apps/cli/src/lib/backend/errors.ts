@@ -74,8 +74,6 @@ export class BackendError extends ZitadelLibError {
   readonly body: unknown;
   readonly requestId: string | undefined;
   readonly refused: BackendReason | undefined;
-  private readonly facts: unknown;
-
   constructor(message: string, options: BackendErrorOptions = {}) {
     super(message, options.cause);
     this.status = options.status;
@@ -83,7 +81,13 @@ export class BackendError extends ZitadelLibError {
     this.body = options.body;
     this.requestId = options.requestId;
     this.refused = options.refused;
-    this.facts = options.details;
+    this.state(
+      typeof options.details === "object" &&
+        options.details !== null &&
+        !Array.isArray(options.details)
+        ? Object.fromEntries(Object.entries(options.details))
+        : {},
+    );
   }
 
   /**
@@ -152,17 +156,6 @@ export class BackendError extends ZitadelLibError {
     }
 
     return "backend-failed";
-  }
-
-  /**
-   * The facts the failure was made with, as a report shows them.
-   *
-   * @returns The facts, none when it was made with none or with something that is not a record.
-   */
-  override get details(): Readonly<Record<string, unknown>> {
-    return typeof this.facts === "object" && this.facts !== null && !Array.isArray(this.facts)
-      ? Object.fromEntries(Object.entries(this.facts))
-      : {};
   }
 
   /**

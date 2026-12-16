@@ -23,7 +23,7 @@ export class ReleaseLookupError extends ZitadelLibError {
    * found no release.
    */
   constructor() {
-    super("Could not look up the latest release");
+    super("Could not look up the latest Zitadel release");
   }
 }
 
@@ -54,5 +54,15 @@ export class InstallError extends ZitadelLibError {
   constructor(command: PackageCommand, cause: unknown) {
     super("Could not install the new packages", cause);
     this.command = command;
+  }
+
+  /**
+   * Nothing: the install and what it failed with are the hint's and the next
+   * commands' to show.
+   *
+   * @returns No facts.
+   */
+  override get details(): Readonly<Record<string, unknown>> {
+    return {};
   }
 }
