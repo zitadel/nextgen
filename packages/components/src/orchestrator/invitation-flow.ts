@@ -65,6 +65,12 @@ export type InvitationRedeemHost = {
   purpose: string;
   findPrimaryAction: () => string | null;
   applyInvitationField: (token: string) => void;
+  /**
+   * Marks the one-shot redeem as claimed before `submit` is awaited, so a
+   * re-entrant hydrate cannot start a second redeem while the first is in
+   * flight.
+   */
+  claimSubmission: () => void;
   submit: (action: string) => Promise<void>;
 };
 
@@ -74,9 +80,9 @@ export type InvitationRedeemHost = {
  * action once so the visitor lands on the password (or passkey) step without
  * pasting the token.
  *
- * Returns whether a redeem was started. Callers set their one-shot flag from
- * that result (or pass `alreadySubmitted`). Sync must have run first; this
- * function re-reads storage and does not double-seed via sync.
+ * Returns whether a redeem was started. Callers pass `alreadySubmitted` and
+ * implement `claimSubmission` for the one-shot flag. Sync must have run first;
+ * this function re-reads storage and does not double-seed via sync.
  */
 export async function maybeAutoRedeemInvitation(host: InvitationRedeemHost): Promise<boolean> {
   if (host.preview || host.loading || host.alreadySubmitted || !host.response) {
@@ -91,6 +97,7 @@ export async function maybeAutoRedeemInvitation(host: InvitationRedeemHost): Pro
   host.applyInvitationField(token);
   const primary =
     step.actions?.find((action) => action.primary)?.name ?? host.findPrimaryAction() ?? "submit";
+  host.claimSubmission();
   await host.submit(primary);
   return true;
 }

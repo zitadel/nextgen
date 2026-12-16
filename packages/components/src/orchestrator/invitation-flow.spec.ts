@@ -73,6 +73,7 @@ describe("maybeAutoRedeemInvitation", () => {
     const applyInvitationField = vi.fn();
     const submit = vi.fn(async () => undefined);
 
+    const claimSubmission = vi.fn();
     const started = await maybeAutoRedeemInvitation({
       preview: "",
       loading: false,
@@ -81,17 +82,23 @@ describe("maybeAutoRedeemInvitation", () => {
       purpose: "invite",
       findPrimaryAction: () => "submit",
       applyInvitationField,
+      claimSubmission,
       submit,
     });
 
     expect(started).toBe(true);
     expect(applyInvitationField).toHaveBeenCalledWith("tok_good");
+    expect(claimSubmission).toHaveBeenCalledOnce();
+    expect(claimSubmission.mock.invocationCallOrder[0]).toBeLessThan(
+      submit.mock.invocationCallOrder[0]!,
+    );
     expect(submit).toHaveBeenCalledWith("submit");
   });
 
   it("does not redeem twice when alreadySubmitted", async () => {
     window.sessionStorage.setItem("zitadel.login.invitation_token", "tok_good");
     const submit = vi.fn(async () => undefined);
+    const claimSubmission = vi.fn();
 
     const started = await maybeAutoRedeemInvitation({
       preview: "",
@@ -101,10 +108,12 @@ describe("maybeAutoRedeemInvitation", () => {
       purpose: "invite",
       findPrimaryAction: () => "submit",
       applyInvitationField: vi.fn(),
+      claimSubmission,
       submit,
     });
 
     expect(started).toBe(false);
+    expect(claimSubmission).not.toHaveBeenCalled();
     expect(submit).not.toHaveBeenCalled();
   });
 });

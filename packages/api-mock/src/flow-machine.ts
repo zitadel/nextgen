@@ -26,6 +26,7 @@
  *                                       --SUBMIT(back)----> the step that handed off to it
  *                                       --SUBMIT(passkey)--> passkey-login
  *                                       --SUBMIT(sso)-----> sso-redirect
+ *      \--START(invite)---> invite --SUBMIT--> invite-password --SUBMIT--> done
  *      \--START(register)--> register --SUBMIT--> register-password --SUBMIT--> done
  *                                     --SUBMIT(submit | passkey_register, user_already_exists)--> password
  *                                     --SUBMIT(sign_in)--> identifier
@@ -63,6 +64,8 @@ export type FlowStepName =
   | "register-password"
   | "password"
   | "recover"
+  | "invite"
+  | "invite-password"
   | "passkey-upsell"
   | "passkey-setup"
   | "passkey-login"
@@ -277,10 +280,25 @@ export const flowMachine = createMachine({
             actions: [setPurpose, rotateToken],
           },
           {
+            guard: ({ event }) => event.purpose === "invite",
+            target: "invite",
+            actions: [setPurpose, rotateToken],
+          },
+          {
             target: "identifier",
             actions: [setPurpose, rotateToken],
           },
         ],
+      },
+    },
+    invite: {
+      on: {
+        SUBMIT: [{ target: "invite-password", actions: [captureFields, rotateToken] }],
+      },
+    },
+    "invite-password": {
+      on: {
+        SUBMIT: [{ target: "done", actions: [captureFields, rotateToken] }],
       },
     },
     identifier: {

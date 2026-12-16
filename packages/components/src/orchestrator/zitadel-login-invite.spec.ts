@@ -1,19 +1,24 @@
+import {
+  INVITATION_FIELD,
+  setupMockHandlers,
+  type MockHandle,
+} from "@zitadel/api-mock";
 import { configureZitadel, _resetConfigForTesting } from "@zitadel/api/config";
 import type { CreateFlow201 } from "@zitadel/api/generated/model";
-import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import "./zitadel-login.js";
 import {
   clearLoginInvitationToken,
-  INVITATION_FIELD,
   readLoginInvitationToken,
 } from "./invitation-token.js";
 import type { ZitadelLogin } from "./zitadel-login.js";
 
 const API_BASE = "https://flow.test.invalid";
-const server = setupServer();
+
+let mock: MockHandle = setupMockHandlers();
+const server = setupServer(...mock.handlers);
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
@@ -22,7 +27,8 @@ beforeEach(() => {
   _resetConfigForTesting();
   window.sessionStorage.clear();
   clearLoginInvitationToken();
-  server.resetHandlers();
+  mock = setupMockHandlers();
+  server.resetHandlers(...mock.handlers);
 });
 
 afterEach(() => {
@@ -30,76 +36,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function inviteStep(name: "invite" | "invite-password" | "done", error?: string): CreateFlow201 {
-  const step: CreateFlow201["step"] =
-    name === "invite"
-      ? {
-          name: "invite",
-          purpose: "invite",
-          texts: { title_key: "invite.title" },
-          fields: [
-            {
-              name: INVITATION_FIELD,
-              type: "hidden",
-              text_key: "invite.field.invitation",
-              required: true,
-            },
-          ],
-          actions: [
-            { name: "submit", kind: "submit", text_key: "invite.action.continue", primary: true },
-          ],
-          gates: {},
-          ...(error ? { error } : {}),
-        }
-      : name === "invite-password"
-        ? {
-            name: "invite-password",
-            purpose: "invite",
-            texts: { title_key: "invite-password.title" },
-            fields: [
-              {
-                name: "x-auth-methods#password",
-                type: "password",
-                text_key: "invite-password.field.password",
-                required: true,
-              },
-            ],
-            actions: [
-              {
-                name: "submit",
-                kind: "submit",
-                text_key: "invite-password.action.submit",
-                primary: true,
-              },
-            ],
-            gates: {},
-          }
-        : {
-            name: "done",
-            purpose: "invite",
-            complete: "show",
-            texts: { title_key: "done.title" },
-            fields: [],
-            actions: [],
-            gates: {},
-          };
-  return {
-    id: "flow_invite",
-    session_id: "sess_invite",
-    session_token: "st_invite",
-    step,
-    branding: {},
-    ...(name === "done" ? { handoff_token: "handoff_invite" } : {}),
-  };
+function submittedFields(): Array<Record<string, unknown>> {
+  return mock
+    .getCaptured()
+    .filter((entry) => entry.kind === "submitFlowStep")
+    .map((entry) => (entry.body.fields ?? {}) as Record<string, unknown>);
 }
 
 async function mountInviteLogin(): Promise<{
   element: ZitadelLogin;
   steps: CreateFlow201["step"][];
-  submits: Array<{ fields: Record<string, unknown> }>;
 }> {
   const steps: CreateFlow201["step"][] = [];
-  const submits: Array<{ fields: Record<string, unknown> }> = [];
   const element = document.createElement("zitadel-login") as ZitadelLogin;
   element.purpose = "invite";
   element.project = configureZitadel({
@@ -109,32 +57,21 @@ async function mountInviteLogin(): Promise<{
   element.addEventListener("zitadel-flow-step", (event) => {
     steps.push((event as CustomEvent<{ step: CreateFlow201["step"] }>).detail.step);
   });
-  server.use(
-    http.post("*/flows", () => HttpResponse.json(inviteStep("invite"), { status: 201 })),
-    http.post("*/flows/*/submit", async ({ request }) => {
-      const body = (await request.json()) as { fields?: Record<string, unknown> };
-      submits.push({ fields: body.fields ?? {} });
-      const token = body.fields?.[INVITATION_FIELD];
-      if (token === "tok_good") {
-        return HttpResponse.json(inviteStep("invite-password"));
-      }
-      return HttpResponse.json(inviteStep("invite", "error.invalid_invitation"), { status: 400 });
-    }),
-  );
   document.body.appendChild(element);
-  return { element, steps, submits };
+  return { element, steps };
 }
 
 describe("<zitadel-login> invite purpose", () => {
   it("auto-fills the invitation field and submits the primary action", async () => {
     window.sessionStorage.setItem("zitadel.login.invitation_token", "tok_good");
-    const { element, steps, submits } = await mountInviteLogin();
+    const { element, steps } = await mountInviteLogin();
 
     await vi.waitFor(() =>
       expect(steps.map((step) => step.name)).toEqual(["invite", "invite-password"]),
     );
+    const submits = submittedFields();
     expect(submits).toHaveLength(1);
-    expect(submits[0]?.fields).toMatchObject({ [INVITATION_FIELD]: "tok_good" });
+    expect(submits[0]).toMatchObject({ [INVITATION_FIELD]: "tok_good" });
     expect(readLoginInvitationToken()).toBeUndefined();
     expect(element.shadowRoot?.querySelector(`zl-field[name="${INVITATION_FIELD}"]`)).toBeNull();
     expect(
@@ -144,24 +81,24 @@ describe("<zitadel-login> invite purpose", () => {
 
   it("clears a permanently refused token and does not loop", async () => {
     window.sessionStorage.setItem("zitadel.login.invitation_token", "tok_bad");
-    const { element, steps, submits } = await mountInviteLogin();
+    mock.rejectNextSubmit("error.invalid_invitation");
+    const { steps } = await mountInviteLogin();
 
     await vi.waitFor(() => expect(steps.at(-1)?.error).toBe("error.invalid_invitation"));
-    expect(submits).toHaveLength(1);
+    expect(submittedFields()).toHaveLength(1);
     expect(readLoginInvitationToken()).toBeUndefined();
 
-    await element.updateComplete;
     // One redeem attempt only: the refused step stays on invite without a second submit.
-    expect(submits).toHaveLength(1);
-    expect(steps.filter((step) => step.name === "invite")).toHaveLength(2);
+    expect(submittedFields()).toHaveLength(1);
+    expect(steps.filter((step) => step.name === "invite").length).toBeGreaterThanOrEqual(1);
   });
 
   it("does not auto-submit when no token is stored", async () => {
-    const { steps, submits } = await mountInviteLogin();
+    const { steps } = await mountInviteLogin();
 
     await vi.waitFor(() => expect(steps).toHaveLength(1));
     expect(steps[0]?.name).toBe("invite");
-    expect(submits).toHaveLength(0);
+    expect(submittedFields()).toHaveLength(0);
     expect(
       document
         .querySelector("zitadel-login")

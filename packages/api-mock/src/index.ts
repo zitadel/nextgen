@@ -89,7 +89,7 @@ export { serverCanonicalFlow } from "./server-canonical-flow.js";
  * Exported so consumers submit the same key the backend accepts instead of
  * hard-coding a short `password` the server would reject.
  */
-export { PASSWORD_FIELD } from "./fixtures/login.js";
+export { PASSWORD_FIELD, INVITATION_FIELD } from "./fixtures/login.js";
 export { MOCK_AUTHORIZATION_CODE } from "./fixtures/login.js";
 export type { MockAuthRequest } from "./fixtures/login.js";
 

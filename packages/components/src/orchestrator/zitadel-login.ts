@@ -1304,7 +1304,10 @@ export class ZitadelLogin extends ZitadelSurface {
     if (this.preview || this.loading || !this.response) return;
     const step = this.response.step;
     const action = step.auto_action;
-    if (!action || step.complete || step.redirect_url) return;
+    // A failed step (SSO cancel, bad credential, …) must not auto-start again:
+    // the visitor needs Back / another method. The engine also omits
+    // `auto_action` on failures; this guards older responses and racey resumes.
+    if (!action || step.complete || step.redirect_url || step.error) return;
     const fingerprint = `${this.response.id}:${step.name}:${action.kind}:${action.provider_id ?? ""}`;
     if (fingerprint === this.autoActionFingerprint) return;
     this.autoActionFingerprint = fingerprint;
@@ -1341,7 +1344,7 @@ export class ZitadelLogin extends ZitadelSurface {
    * token in {@link syncInvitationToken}.
    */
   private async maybeAutoRedeemInvitation(): Promise<void> {
-    const started = await maybeAutoRedeemInvitation({
+    await maybeAutoRedeemInvitation({
       preview: this.preview,
       loading: this.loading,
       alreadySubmitted: this.invitationAutoSubmitted,
@@ -1352,9 +1355,14 @@ export class ZitadelLogin extends ZitadelSurface {
         this.formValues = { ...this.formValues, [INVITATION_FIELD]: token };
         this.applyValuesToFields();
       },
+      // Claim before awaiting submit so a re-entrant hydrate cannot start a
+      // second redeem while the first is in flight (same pattern as the
+      // auto_action fingerprint).
+      claimSubmission: () => {
+        this.invitationAutoSubmitted = true;
+      },
       submit: (action) => this.submit(action),
     });
-    if (started) this.invitationAutoSubmitted = true;
   }
 
   /**
@@ -1570,8 +1578,11 @@ export class ZitadelLogin extends ZitadelSurface {
           stepName: step.name ?? "",
           // Inline-routed keys downgrade to a banner message when the
           // step doesn't render their field — the inline outlet is the
-          // only place the template shows them.
-          fields: (step.fields ?? []).map((field) => field.name),
+          // only place the template shows them. Hidden fields have no
+          // outlet (invite redeem), so their errors stay form-level.
+          fields: (step.fields ?? [])
+            .filter((field) => field.type !== "hidden")
+            .map((field) => field.name),
           // A length error names the bound the field carries, e.g. the
           // password policy's minimum.
           validations: Object.fromEntries(

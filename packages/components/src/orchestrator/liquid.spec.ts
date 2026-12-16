@@ -283,6 +283,16 @@ describe("LiquidJS engine", () => {
     expect(result).toBe("Email");
   });
 
+  it("the | t filter falls back from a step's passkey description to its plain one", async () => {
+    const engine = await createLiquidEngine({
+      locale: { ...locale, "signin.description": "Sign in" },
+    });
+    const result = engine.parseAndRenderSync("{{ key | t }}", {
+      key: "signin.description.passkey",
+    });
+    expect(result).toBe("Sign in");
+  });
+
   it("a step's own SSO description wins over its plain one", async () => {
     const engine = await createLiquidEngine({
       locale: {
@@ -1356,6 +1366,14 @@ describe("localiseFlowErrorKeys", () => {
     expect(localiseFlowErrorKeys("error.email_exists", { ...ctx, fields: ["password"] })).toEqual([
       { message: "An account with this email already exists." },
     ]);
+    // Hidden invite fields have no inline outlet; the orchestrator omits them
+    // from `fields` so a missing token surfaces as a form-level alert.
+    expect(
+      localiseFlowErrorKeys("error.x-auth-methods#invitation_required", {
+        ...ctx,
+        fields: [],
+      }),
+    ).toEqual([{ message: "Invitation is required." }]);
   });
 
   it("keeps inline routing when the step carries the field", () => {
