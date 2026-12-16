@@ -187,81 +187,88 @@ func TestPlatformAuthorityContract(t *testing.T) {
 	authorityServer := httptest.NewServer(cphttp.Handler(internalapi.NewLocalPlatformAuthority(
 		harness.NewSecurityHandler(t, helpers.PlatformAuthorityLegacy), harness.EnsureServiceDB(t))))
 	t.Cleanup(authorityServer.Close)
-	authority := cphttp.NewClient(authorityServer.URL, authorityServer.Client())
+	// And as a cell asks it: signed, through Verified, as a joined cell,
+	// with the cell's cache.
+	authorities := map[string]cell.PlatformAuthority{
+		helpers.PlatformAuthorityHTTP:   cphttp.NewClient(authorityServer.URL, authorityServer.Client()),
+		helpers.PlatformAuthoritySigned: harness.NewSignedPlatform(t).Client(cphttp.WithCache()),
+	}
 
 	t.Run("the resolver answers the same from the grant set", func(t *testing.T) {
 		for _, p := range people {
-			t.Run(p.name, func(t *testing.T) {
-				answer, err := authority.Authorize(t.Context(), cell.AuthorizeRequest{
-					Credential: p.cookie.Value, ProjectID: customer.ID, Endpoint: cell.EndpointAPI,
-				})
-				require.NoError(t, err)
-				assert.Equal(t, p.userID, answer.Principal.UserID)
-				assert.Equal(t, platform.ID, answer.Principal.HomeProjectID)
-				// The platform still knows who a deactivated person is: it
-				// answers that they hold nothing.
-				assert.Equal(t, p != inactive, answer.Principal.Active)
-				grants := internalapi.GrantSetOf(customer.ID, answer)
+			for mode, authority := range authorities {
+				t.Run(p.name+" "+mode, func(t *testing.T) {
+					answer, err := authority.Authorize(t.Context(), cell.AuthorizeRequest{
+						Credential: p.cookie.Value, ProjectID: customer.ID, Endpoint: cell.EndpointAPI,
+					})
+					require.NoError(t, err)
+					assert.Equal(t, p.userID, answer.Principal.UserID)
+					assert.Equal(t, platform.ID, answer.Principal.HomeProjectID)
+					// The platform still knows who a deactivated person is: it
+					// answers that they hold nothing.
+					assert.Equal(t, p != inactive, answer.Principal.Active)
+					grants := internalapi.GrantSetOf(customer.ID, answer)
 
-				rows := resolver.Request{
-					PrincipalType:     domain.AuthzPrincipalTypeUser,
-					PrincipalID:       p.userID,
-					ProjectID:         customer.ID,
-					ObjectType:        "project",
-					HomeProjectID:     platform.ID,
-					PlatformProjectID: platform.ID,
-				}
-				withGrants := rows
-				withGrants.Grants = grants
+					rows := resolver.Request{
+						PrincipalType:     domain.AuthzPrincipalTypeUser,
+						PrincipalID:       p.userID,
+						ProjectID:         customer.ID,
+						ObjectType:        "project",
+						HomeProjectID:     platform.ID,
+						PlatformProjectID: platform.ID,
+					}
+					withGrants := rows
+					withGrants.Grants = grants
 
-				type target struct {
-					name                   string
-					resourceID, resourceTo string
-				}
-				for _, tg := range []target{
-					{name: "the project"},
-					{name: "a user of the team", resourceID: customerUser, resourceTo: customerTeam},
-					{name: "the team", resourceID: customerTeam, resourceTo: customerTeam},
-					{name: "an unknown user", resourceID: unknownLike(customerUser)},
-				} {
-					for _, relation := range []string{"admin", "editor", "viewer"} {
-						a, b := rows, withGrants
-						a.Relation, b.Relation = relation, relation
-						a.ResourceID, b.ResourceID = tg.resourceID, tg.resourceID
-						a.ResourceTeamID, b.ResourceTeamID = tg.resourceTo, tg.resourceTo
-						wantDecision, wantPath, err := resolver.New().CheckPath(t.Context(), stmts, a)
-						require.NoError(t, err)
-						gotDecision, gotPath, err := resolver.New().CheckPath(t.Context(), stmts, b)
-						require.NoError(t, err)
-						assert.Equal(t, wantDecision, gotDecision, "%s on %s", relation, tg.name)
-						assert.Equal(t, wantPath == resolver.PathPlatformAdmin, gotPath == resolver.PathPlatformAdmin, "%s on %s: rows %s, grant set %s", relation, tg.name, wantPath, gotPath)
-						if tg.resourceID == "" {
-							assert.Equal(t, p.want[relation], contractWant{gotDecision, gotPath}, "%s: %s, %s", relation, gotDecision, gotPath)
+					type target struct {
+						name                   string
+						resourceID, resourceTo string
+					}
+					for _, tg := range []target{
+						{name: "the project"},
+						{name: "a user of the team", resourceID: customerUser, resourceTo: customerTeam},
+						{name: "the team", resourceID: customerTeam, resourceTo: customerTeam},
+						{name: "an unknown user", resourceID: unknownLike(customerUser)},
+					} {
+						for _, relation := range []string{"admin", "editor", "viewer"} {
+							a, b := rows, withGrants
+							a.Relation, b.Relation = relation, relation
+							a.ResourceID, b.ResourceID = tg.resourceID, tg.resourceID
+							a.ResourceTeamID, b.ResourceTeamID = tg.resourceTo, tg.resourceTo
+							wantDecision, wantPath, err := resolver.New().CheckPath(t.Context(), stmts, a)
+							require.NoError(t, err)
+							gotDecision, gotPath, err := resolver.New().CheckPath(t.Context(), stmts, b)
+							require.NoError(t, err)
+							assert.Equal(t, wantDecision, gotDecision, "%s on %s", relation, tg.name)
+							assert.Equal(t, wantPath == resolver.PathPlatformAdmin, gotPath == resolver.PathPlatformAdmin, "%s on %s: rows %s, grant set %s", relation, tg.name, wantPath, gotPath)
+							if tg.resourceID == "" {
+								assert.Equal(t, p.want[relation], contractWant{gotDecision, gotPath}, "%s: %s, %s", relation, gotDecision, gotPath)
+							}
 						}
 					}
-				}
 
-				for _, kind := range []domain.ResourceKind{domain.ResourceKindUser, domain.ResourceKindTeam} {
-					a, b := resolver.ListRequest{Request: rows, ResourceKind: kind}, resolver.ListRequest{Request: withGrants, ResourceKind: kind}
+					for _, kind := range []domain.ResourceKind{domain.ResourceKindUser, domain.ResourceKindTeam} {
+						a, b := resolver.ListRequest{Request: rows, ResourceKind: kind}, resolver.ListRequest{Request: withGrants, ResourceKind: kind}
+						a.Relation, b.Relation = "viewer", "viewer"
+						want, err := resolver.New().ListObjects(t.Context(), stmts, a)
+						require.NoError(t, err)
+						got, err := resolver.New().ListObjects(t.Context(), stmts, b)
+						require.NoError(t, err)
+						assert.ElementsMatch(t, want, got, "list of %s", kind)
+					}
+
+					a, b := rows, withGrants
 					a.Relation, b.Relation = "viewer", "viewer"
-					want, err := resolver.New().ListObjects(t.Context(), stmts, a)
+					wantDecisions, wantPaths, err := resolver.New().CheckProjects(t.Context(), stmts, a, []string{other.ID, customer.ID})
 					require.NoError(t, err)
-					got, err := resolver.New().ListObjects(t.Context(), stmts, b)
+					gotDecisions, gotPaths, err := resolver.New().CheckProjects(t.Context(), stmts, b, []string{other.ID, customer.ID})
 					require.NoError(t, err)
-					assert.ElementsMatch(t, want, got, "list of %s", kind)
-				}
-
-				a, b := rows, withGrants
-				a.Relation, b.Relation = "viewer", "viewer"
-				wantDecisions, wantPaths, err := resolver.New().CheckProjects(t.Context(), stmts, a, []string{other.ID, customer.ID})
-				require.NoError(t, err)
-				gotDecisions, gotPaths, err := resolver.New().CheckProjects(t.Context(), stmts, b, []string{other.ID, customer.ID})
-				require.NoError(t, err)
-				assert.Equal(t, wantDecisions, gotDecisions)
-				for i := range wantPaths {
-					assert.Equal(t, wantPaths[i] == resolver.PathPlatformAdmin, gotPaths[i] == resolver.PathPlatformAdmin)
-				}
-			})
+					assert.Equal(t, wantDecisions, gotDecisions)
+					for i := range wantPaths {
+						assert.Equal(t, wantPaths[i] == resolver.PathPlatformAdmin, gotPaths[i] == resolver.PathPlatformAdmin)
+					}
+				})
+			}
 		}
 	})
 
@@ -269,8 +276,9 @@ func TestPlatformAuthorityContract(t *testing.T) {
 		helpers.PlatformAuthorityLegacy: harness.NewTestServerWith(t, harness.NewSecurityHandler(t, helpers.PlatformAuthorityLegacy)),
 		helpers.PlatformAuthorityLocal:  harness.NewTestServerWith(t, harness.NewSecurityHandler(t, helpers.PlatformAuthorityLocal)),
 		helpers.PlatformAuthorityHTTP:   harness.NewTestServerWith(t, harness.NewSecurityHandler(t, helpers.PlatformAuthorityHTTP)),
+		helpers.PlatformAuthoritySigned: harness.NewTestServerWith(t, harness.NewSecurityHandler(t, helpers.PlatformAuthoritySigned)),
 	}
-	modes := []string{helpers.PlatformAuthorityLegacy, helpers.PlatformAuthorityLocal, helpers.PlatformAuthorityHTTP}
+	modes := []string{helpers.PlatformAuthorityLegacy, helpers.PlatformAuthorityLocal, helpers.PlatformAuthorityHTTP, helpers.PlatformAuthoritySigned}
 
 	t.Run("the API answers the same", func(t *testing.T) {
 		project := "/projects/" + customer.ID
@@ -292,7 +300,7 @@ func TestPlatformAuthorityContract(t *testing.T) {
 			t.Run(p.name, func(t *testing.T) {
 				for _, credential := range []string{"session", "pat"} {
 					for _, r := range requests {
-						var answers [3]contractAnswer
+						var answers [4]contractAnswer
 						for i, mode := range modes {
 							answers[i] = contractCall(t, servers[mode], p, credential, r.method, r.path, r.body)
 						}

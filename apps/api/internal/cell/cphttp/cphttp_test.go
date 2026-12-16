@@ -74,7 +74,7 @@ func TestOnlyTheRefusalIsARefusal(t *testing.T) {
 			}))
 			require.Error(t, err)
 			assert.NotErrorIs(t, err, cell.ErrRefused)
-			assert.ErrorIs(t, err, domain.ErrUnavailable())
+			assert.ErrorIs(t, err, domain.ErrPlatformUnavailable())
 			assert.True(t, domain.IsServerFault(err))
 		})
 	}

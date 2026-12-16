@@ -158,5 +158,5 @@ func (s *projectService) updateRegisteredOrigins(ctx context.Context, stmts AllS
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to read the project for the registry of projects")
 	}
-	return updateRegisteredProject(ctx, stmts, project)
+	return s.projectChanged(ctx, stmts, project)
 }

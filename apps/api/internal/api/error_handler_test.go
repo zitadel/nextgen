@@ -604,8 +604,9 @@ var unmappedClientCodes = map[string]bool{
 // serverFaultStatus is the status each server-fault code is answered with.
 // A code missing here is answered with a 500.
 var serverFaultStatus = map[string]int{
-	domain.ErrNotImplemented().Code: http.StatusNotImplemented,
-	domain.ErrUnavailable().Code:    http.StatusServiceUnavailable,
+	domain.ErrNotImplemented().Code:      http.StatusNotImplemented,
+	domain.ErrUnavailable().Code:         http.StatusServiceUnavailable,
+	domain.ErrPlatformUnavailable().Code: http.StatusServiceUnavailable,
 }
 
 // TestErrorResponse_serverFaultsAre5xx keeps the HTTP status and

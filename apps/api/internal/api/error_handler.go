@@ -205,6 +205,10 @@ func serverFaultResponse(err error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusNotImplemented, err)
 	case domain.ErrUnavailable().Code:
 		return errorResponseWithStatusCode(http.StatusServiceUnavailable, err)
+	case domain.ErrPlatformUnavailable().Code:
+		// A cell could not ask the platform about the credential (ADR 103
+		// §6): a 503 with Retry-After, never a refusal.
+		return errorResponseWithStatusCode(http.StatusServiceUnavailable, err)
 	default:
 		return internalErrorResponse(err)
 	}
@@ -219,6 +223,8 @@ func genericServerFault(fault domain.Error) domain.Error {
 		return domain.ErrNotImplemented()
 	case domain.ErrUnavailable().Code:
 		return domain.ErrUnavailable()
+	case domain.ErrPlatformUnavailable().Code:
+		return domain.ErrPlatformUnavailable()
 	default:
 		return domain.ErrInternal(nil)
 	}
