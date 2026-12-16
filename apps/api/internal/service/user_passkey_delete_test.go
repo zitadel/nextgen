@@ -113,7 +113,7 @@ func TestDeletePasskeyUserAction(t *testing.T) {
 		t.Parallel()
 		stmts := found(t, passkey, "upk_2")
 		signedIn(stmts, time.Minute)
-		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), project, attempt).Return(nil, noRow)
+		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), project, attempt).Return(nil, domain.ErrAuthAttemptNotFound())
 
 		assert.ErrorIs(t, self(attempt).Apply(t.Context(), stmts), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 	})

@@ -926,9 +926,18 @@ func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attemp
 	}
 	var document *jsonschema.Schema
 	if schemaURL != "" {
-		document, err = pinnedUserSchemaDocument(ctx, stmts, attempt.ProjectID, schemaURL, release.Pins(domain.ReleasePointerKindSchema))
+		objectType, err := userSchemaObjectType(ctx, stmts, attempt.ProjectID, schemaURL)
 		if err != nil {
-			return "", err
+			return "", domain.ErrInternal(err).WithMessage("failed to get the user schema")
+		}
+		if pin, ok := release.Pins(domain.ReleasePointerKindSchema)[objectType]; ok {
+			schema, err := stmts.GetJSONSchemaByID(ctx, attempt.ProjectID, pin.RevisionID)
+			if err != nil {
+				return "", domain.ErrInternal(err).WithMessage("failed to get the user schema the release pins")
+			}
+			if document, err = schema.Document(); err != nil {
+				return "", domain.ErrInternal(err).WithMessage("failed to parse the user schema the release pins")
+			}
 		}
 	}
 	return domain.PasskeyUserVerificationUnderMFA(challenge.UserVerification, document)

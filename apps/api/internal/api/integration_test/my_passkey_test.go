@@ -266,6 +266,65 @@ func TestMyPasskeys(t *testing.T) {
 		assert.Equal(t, []string{only}, remaining(t, client))
 	})
 
+	t.Run("mfa_enabled changes nothing", func(t *testing.T) {
+		t.Parallel()
+		enforced, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		enforcedSchema := harness.CreateUserSchema(t, enforced, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
+		userID := "user_mfapk" + helpers.RandString(10)
+		email, err := domain.NewCreateAttribute("email", userID+"@example.com", domain.AttributeUniquenessUnspecified)
+		require.NoError(t, err)
+		require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+			ProjectID:  enforced.ID,
+			SchemaURL:  enforcedSchema,
+			ID:         userID,
+			Attributes: domain.CreateAttributes{*email},
+		}))
+		publishMFAEnabled(t, enforced)
+		deployPrimary(t, enforced.ID)
+		var ids []string
+		var credentials [][]byte
+		for range 2 {
+			id := "upk_" + helpers.RandString(10)
+			credential := []byte(helpers.RandString(24))
+			require.NoError(t, harness.EnsureUserPasskeyFixture(t).Create(t.Context(), &domain.CreateUserPasskey{
+				ID:           id,
+				ProjectID:    enforced.ID,
+				UserID:       userID,
+				CredentialID: domain.EncodePasskeyCredentialID(credential),
+				PublicKey:    []byte("key"),
+				Transports:   []string{},
+			}))
+			ids = append(ids, id)
+			credentials = append(credentials, credential)
+		}
+		session := harness.CreateActiveSession(t, enforced.ID, userID)
+		client := clientOf(t, session)
+		prove := func(credential []byte) string {
+			attempt := &domain.AuthAttempt{
+				ProjectID:  enforced.ID,
+				SessionID:  &session.ID,
+				TimeToLive: new(domain.AuthAttemptTTL),
+				Checks:     []domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}, checked(credential, true).(domain.AuthCheck)},
+			}
+			require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateAuthAttempt(t.Context(), attempt))
+			return attempt.ID
+		}
+		removeWith := func(id, attemptID string) api.DeleteMyPasskeyRes {
+			resp, err := client.DeleteMyPasskey(t.Context(), api.DeleteMyPasskeyParams{
+				ProjectID:     api.ProjectID(enforced.ID),
+				PasskeyID:     api.PasskeyID(id),
+				AuthAttemptID: api.NewOptAttemptID(api.AttemptID(attemptID)),
+			})
+			require.NoError(t, err)
+			return resp
+		}
+
+		resp := removeWith(ids[0], prove(credentials[1]))
+		require.IsType(t, &api.DeleteMyPasskeyNoContent{}, resp, helpers.MustMarshal(t, resp))
+		requireUnmet(t, removeWith(ids[1], prove(credentials[1])))
+	})
+
 	t.Run("a removal ends the user's other sessions and keeps its own", func(t *testing.T) {
 		t.Parallel()
 		userID := newUser(t)
@@ -294,6 +353,10 @@ func TestMyPasskeys(t *testing.T) {
 		var types []string
 		for _, event := range events.Events {
 			types = append(types, string(event.EventType))
+			if event.EventType == domain.EventTypeAuthFactorPasskeyRemoved {
+				require.NotNil(t, event.ActorID)
+				assert.Equal(t, userID, *event.ActorID)
+			}
 		}
 		assert.ElementsMatch(t, []string{string(domain.EventTypeSessionDeleted), string(domain.EventTypeAuthFactorPasskeyRemoved)}, types)
 	})
@@ -528,6 +591,9 @@ func TestDeleteUserPasskey(t *testing.T) {
 		counts := map[domain.EventType]int{}
 		for _, event := range events.Events {
 			counts[event.EventType]++
+			if event.EventType == domain.EventTypeAuthFactorPasskeyRemoved {
+				assert.NotNil(t, event.ActorType)
+			}
 		}
 		assert.Equal(t, 2, counts[domain.EventTypeSessionDeleted])
 		assert.Equal(t, 1, counts[domain.EventTypeAuthFactorPasskeyRemoved])
