@@ -118,6 +118,35 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 
 Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with a server-side read instead.
 
+## Showing content by session
+
+`ZitadelSignedIn` shows its content only while a user is signed in, and `ZitadelSignedOut` only while no user is signed in. They take no props.
+
+```tsx
+import { ZitadelSignedIn, ZitadelSignedOut } from '@zitadel/sdk-solid';
+
+export function Header() {
+  return (
+    <>
+      <ZitadelSignedIn>
+        <a href="/profile">Profile</a>
+      </ZitadelSignedIn>
+      <ZitadelSignedOut>
+        <a href="/login">Sign in</a>
+      </ZitadelSignedOut>
+    </>
+  );
+}
+```
+
+They read the same session as `useSession()`. Neither shows anything on the server, while the session is loading or when the first read failed. To render those states, use `useSession()`. A session that is revoked elsewhere shows after `refresh()` or a reload.
+
+They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
+
+Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page.
+
+Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+
 ## Reading the signed-in user
 
 `useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()`, so a page that uses both causes one request, and it never carries a token. It takes no options and reads the project that `configureZitadel()` set up in this browser page. It keeps its answer for the rest of the page's life, as the session hook does, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the user. Read the result by property access, as in `user.status`, so it stays reactive in JSX; do not destructure it. `loading` means unknown and `error` means no answer yet, and neither means signed out.

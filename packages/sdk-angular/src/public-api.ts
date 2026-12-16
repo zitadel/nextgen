@@ -7,6 +7,8 @@ import "@zitadel/components";
 export { ZitadelLogin } from "./lib/zitadel-login.component.js";
 export { ZitadelLogout } from "./lib/zitadel-logout.component.js";
 export { ZitadelSession } from "./lib/zitadel-session.component.js";
+export { ZitadelSignedIn } from "./lib/zitadel-signed-in.directive.js";
+export { ZitadelSignedOut } from "./lib/zitadel-signed-out.directive.js";
 export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelClientSession,

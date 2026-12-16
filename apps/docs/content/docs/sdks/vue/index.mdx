@@ -8,7 +8,7 @@ import { File, Files } from "fumadocs-ui/components/files";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-The Vue SDK (`@zitadel/sdk-vue`) is the single-page-app wrapper for the shared Zitadel login and logout components, built for Vue 3. It exports `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` as Vue components, and `zitadel()`, the app plugin that sets up the project.
+The Vue SDK (`@zitadel/sdk-vue`) is the single-page-app wrapper for the shared Zitadel login and logout components, built for Vue 3. It exports `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn` and `ZitadelSignedOut` as Vue components, and `zitadel()`, the app plugin that sets up the project.
 
 <Callout title="SPA proxy requirement" type="warn">
   A Vue single-page app has no server of its own. In development, the Vite dev server forwards `/__nextgen/*` ([Local development](#local-development)). Production needs a same-origin proxy for `/__nextgen/*` that forwards the request and adds no credential, as the dev proxy does. The browser sends the publishable key itself. See [SPAs in production](/docs/sdks/proxy#spas-in-production).

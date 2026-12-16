@@ -97,6 +97,7 @@ Logout and the signed-in session card need no project prop either:
   that `configureZitadel()` set up in this browser page. A mounted hook also
   reads again when `configureZitadel()` stores a configuration for the first
   time. The README has the result fields and the statuses.
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-vue`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 - For an app's own UI that needs only who is signed in, read the user with the
   `useUser()` composable (it takes no arguments). It is the user view of the
   session: it shares the read of `useSession`, loads the same way and never
