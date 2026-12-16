@@ -807,3 +807,17 @@ describe("ServerStartError", () => {
     });
   });
 });
+
+describe("ServerStopError", () => {
+  const record = { pid: 7, port: 8080, server_url: "http://localhost:8080" };
+
+  it.each([
+    ["start", "existing-server-did-not-stop", "Existing local Zitadel server did not stop"],
+    ["stop", "server-did-not-stop", "The server did not stop"],
+  ] as const)("states a failure during %s as %s", (during, kind, message) => {
+    expect(new ServerStopError(record, { status: "failed" } as never, during)).toMatchObject({
+      kind,
+      message,
+    });
+  });
+});

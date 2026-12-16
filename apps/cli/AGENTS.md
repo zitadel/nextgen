@@ -328,8 +328,8 @@
   with a `reason` of its package's closed set, the values it is about in `details`, and any fact only
   a hint needs in `adviceFacts`, which stays out of `--json`. It never
   builds a `ZitadelError`, and never sets a `hint` or `nextCommands`.
-- Word a lib failure only in `advice.ts`. A command that knows more (a retry, a port) adds it with
-  `error.given({...})` and rethrows; a command writes its own hint only for its own refusal.
+- Word a lib failure in `advice.ts`. A command that knows more (a retry, a port) adds it with
+  `error.given({...})` and rethrows, or throws its own refusal; `advice.test.ts` lists who may call `wordedError`.
 - A row in `WORDINGS` is data with `{name}` placeholders, never a function: a message that
   needs a condition is two reasons, chosen where the error is thrown.
 - What to do about a failure is written once, in the `WORDINGS` table of

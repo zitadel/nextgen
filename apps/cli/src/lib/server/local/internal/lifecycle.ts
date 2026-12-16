@@ -292,21 +292,28 @@ export class ServerStartError<R extends ServerRecord> extends LocalServerError {
   }
 }
 
+/** What a server that would not stop is reported as, by what the run was doing. */
+const STOP_FAILURES = {
+  start: {
+    kind: "existing-server-did-not-stop",
+    message: "Existing local Zitadel server did not stop",
+  },
+  stop: {
+    kind: "server-did-not-stop",
+    message: "The server did not stop",
+  },
+} as const;
+
 /** A server that had to be stopped (to restart or move it) was still running afterwards. */
 export class ServerStopError<R extends ServerRecord> extends LocalServerError {
   readonly record: R;
   readonly outcome: StopOutcome;
 
-  constructor(record: R, outcome: StopOutcome) {
-    super(
-      "existing-server-did-not-stop",
-      "E_VALIDATION",
-      "Existing local Zitadel server did not stop",
-      {
-        runtime: record,
-        stop_result: outcome,
-      },
-    );
+  constructor(record: R, outcome: StopOutcome, during: "start" | "stop") {
+    super(STOP_FAILURES[during].kind, "E_VALIDATION", STOP_FAILURES[during].message, {
+      runtime: record,
+      stop_result: outcome,
+    });
     this.name = "ServerStopError";
     this.record = record;
     this.outcome = outcome;
@@ -395,7 +402,7 @@ export class Lifecycle<R extends ServerRecord> {
       await this.assertFree(requested);
     }
     if (previous) {
-      await this.terminate(previous);
+      await this.terminate(previous, "start");
     }
     const record = await this.launchOnFreePort(
       requested,
@@ -474,7 +481,7 @@ export class Lifecycle<R extends ServerRecord> {
     } catch (error) {
       const outcome = await this.terminateQuietly(record);
       if (outcome.status === "failed") {
-        throw new ServerStopError(record, outcome);
+        throw new ServerStopError(record, outcome, "start");
       }
       throw error;
     }
@@ -522,7 +529,7 @@ export class Lifecycle<R extends ServerRecord> {
     if (!record) {
       return { result: "not-running" };
     }
-    const outcome = await this.terminate(record);
+    const outcome = await this.terminate(record, "stop");
     if (outcome.status === "stopped") {
       return { result: "stopped", record };
     } else {
@@ -538,10 +545,10 @@ export class Lifecycle<R extends ServerRecord> {
   }
 
   /** Stops a server, and treats one that will not stop as an error, because starting over it would fight it for its port and data. */
-  private async terminate(record: R): Promise<StopOutcome> {
+  private async terminate(record: R, during: "start" | "stop"): Promise<StopOutcome> {
     const outcome = await this.deps.launcher.terminate(record);
     if (outcome.status === "failed") {
-      throw new ServerStopError(record, outcome);
+      throw new ServerStopError(record, outcome, during);
     }
     return outcome;
   }

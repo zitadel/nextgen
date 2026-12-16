@@ -1,3 +1,4 @@
+import { QuestionError } from "@/lib/ui/errors";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { resolve } from "node:path";
 import { Flags } from "@oclif/core";
@@ -231,15 +232,13 @@ export default class Deploy extends Telemetered(
     const diff = this.said(prepared);
     const question = await this.lockoutQuestion(prepared.lockouts);
     if (question !== undefined && this.nonInteractive && !this.force) {
-      throw new ZitadelError(
-        "E_CONFIRMATION_REQUIRED",
-        `Cannot ${LOCKOUT_ACTION} without --force in non-interactive mode`,
-        {
-          hint: `Ask a person first: ${question} Pass --force only once they agree.`,
-          details: { question },
-          nextCommands: [await this.again("deploy", { with: { dryRun: true, force: true } })],
+      throw new QuestionError(`Cannot ${LOCKOUT_ACTION} without --force in non-interactive mode`, {
+        reason: "question-unconfirmed",
+        details: { question },
+        advice: {
+          retry: await this.again("deploy", { with: { dryRun: true, force: true } }),
         },
-      );
+      });
     }
     const { resourceCount } = prepared;
     this.annotate({ resources: resourceCount });

@@ -44,9 +44,6 @@ export class QuestionError extends ZitadelLibError {
    */
   override readonly reason: QuestionReason;
 
-  readonly #facts: Readonly<Record<string, unknown>>;
-  readonly #advice: Readonly<Record<string, unknown>>;
-
   /**
    * Make the failure of one question.
    *
@@ -65,25 +62,6 @@ export class QuestionError extends ZitadelLibError {
     this.code =
       options.reason === "question-unconfirmed" ? "E_CONFIRMATION_REQUIRED" : "E_VALIDATION";
     this.reason = options.reason;
-    this.#facts = options.details ?? {};
-    this.#advice = options.advice ?? {};
-  }
-
-  /**
-   * The facts a `--json` reader gets.
-   *
-   * @returns The facts, none when it was made with none.
-   */
-  override get details(): Readonly<Record<string, unknown>> {
-    return this.#facts;
-  }
-
-  /**
-   * The facts only the CLI's wording reads.
-   *
-   * @returns The facts, none when it was made with none.
-   */
-  override get adviceFacts(): Readonly<Record<string, unknown>> {
-    return this.#advice;
+    this.state(options.details, options.advice);
   }
 }

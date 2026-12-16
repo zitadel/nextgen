@@ -1404,6 +1404,37 @@ describe("the layering of hints", () => {
     expect(readFileSync(join(source, "lib", file), "utf8")).not.toMatch(/^\s+hint[:,]/m);
   });
 
+  it("words a failure only in the base command, doctor and the named exceptions", () => {
+    const callers = readdirSync(join(source, "cli"), { recursive: true, encoding: "utf8" })
+      .filter((file) => {
+        return file.endsWith(".ts") && file !== "core/advice.ts";
+      })
+      .filter((file) => {
+        return readFileSync(join(source, "cli", file), "utf8").includes("wordedError(");
+      })
+      .sort();
+
+    expect(callers).toEqual([
+      "commands/doctor/checks/types.ts",
+      "commands/doctor/index.ts",
+      "commands/project/create.ts",
+      "commands/variable/set.ts",
+      "core/base.ts",
+    ]);
+  });
+
+  it("exports no hint text from the table's file but the table", () => {
+    const exported = [
+      ...readFileSync(join(source, "cli/core/advice.ts"), "utf8").matchAll(
+        /^export (?:type|const|function) (\w+)/gm,
+      ),
+    ].map((match) => {
+      return match[1];
+    });
+
+    expect(exported).toEqual(["Advice", "WORDINGS", "wordedError"]);
+  });
+
   it.each(["cli/commands/server/start.ts", "cli/commands/upgrade.ts"])(
     "%s leaves the wording of lib failures to the table",
     (file) => {
