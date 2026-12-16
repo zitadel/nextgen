@@ -13,9 +13,9 @@ func (h *Handler) ListProjectMembers(ctx context.Context, params api.ListProject
 	if err := h.requireProjectAccess(ctx, projectID, projectAccess, opRead); err != nil {
 		return nil, err
 	}
-	listed, err := h.grantService.ListProjectMembers(ctx, service.ListProjectMembersInput{
+	listed, err := h.roleAssignmentService.ListProjectMembers(ctx, service.ListProjectMembersInput{
 		ProjectID:   projectID,
-		MinRelation: string(params.Relation.Value),
+		MinRelation: string(params.Role.Value),
 		PageToken:   string(params.PageToken.Value),
 		Limit:       int(params.Limit.Value),
 	})
@@ -34,14 +34,14 @@ func (h *Handler) ListProjectMembers(ctx context.Context, params api.ListProject
 
 func projectMemberResponse(member *service.ProjectMember) api.ProjectMember {
 	return api.ProjectMember{
-		User:     userRefToAPI(member.User),
-		Relation: api.ProjectMemberRelation(member.Relation),
-		Sources:  projectMemberSources(member.Sources),
+		User:    userRefToAPI(member.User),
+		Role:    api.ProjectMemberRole(member.Relation),
+		Sources: projectMemberSources(member.Sources),
 	}
 }
 
 // projectMemberSources maps domain sources in order: owning_team first, then
-// grants, with an optional team on a grant.
+// role assignments, with an optional team on a role assignment.
 func projectMemberSources(sources []domain.ProjectMemberSourceRecord) []api.ProjectMemberSource {
 	out := make([]api.ProjectMemberSource, 0, len(sources))
 	for _, source := range sources {
@@ -56,10 +56,10 @@ func projectMemberSources(sources []domain.ProjectMemberSourceRecord) []api.Proj
 		if source.TeamID != "" {
 			team = api.NewOptTeamRef(projectMemberTeamRef(source.TeamID, source.TeamName))
 		}
-		out = append(out, api.NewProjectMemberGrantSourceProjectMemberSource(api.ProjectMemberGrantSource{
-			Type:    api.ProjectMemberGrantSourceTypeGrant,
-			GrantID: source.GrantID,
-			Team:    team,
+		out = append(out, api.NewProjectMemberRoleAssignmentSourceProjectMemberSource(api.ProjectMemberRoleAssignmentSource{
+			Type:             api.ProjectMemberRoleAssignmentSourceTypeRoleAssignment,
+			RoleAssignmentID: source.RoleAssignmentID,
+			Team:             team,
 		}))
 	}
 	return out

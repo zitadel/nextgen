@@ -65,11 +65,11 @@ func TestRequireExpandCeiling(t *testing.T) {
 		value   string
 		refused bool
 	}{
-		{name: "a token without the scope", caller: token("grant.read"), schema: "grant-expand", value: "principal", refused: true},
-		{name: "a token with the scope", caller: token("grant.read", "user.read"), schema: "grant-expand", value: "principal"},
-		{name: "a token on an expand nothing names", caller: token("grant.read", "user.read"), schema: "grant-expand", value: "new", refused: true},
-		{name: "a credential without a ceiling", caller: ScopeContext{Scope: []string{"project.write"}}, schema: "grant-expand", value: "principal"},
-		{name: "a credential without a ceiling on an expand nothing names", caller: ScopeContext{}, schema: "grant-expand", value: "new"},
+		{name: "a token without the scope", caller: token("role_assignment.read"), schema: "role-assignment-expand", value: "principal", refused: true},
+		{name: "a token with the scope", caller: token("role_assignment.read", "user.read"), schema: "role-assignment-expand", value: "principal"},
+		{name: "a token on an expand nothing names", caller: token("role_assignment.read", "user.read"), schema: "role-assignment-expand", value: "new", refused: true},
+		{name: "a credential without a ceiling", caller: ScopeContext{Scope: []string{"project.write"}}, schema: "role-assignment-expand", value: "principal"},
+		{name: "a credential without a ceiling on an expand nothing names", caller: ScopeContext{}, schema: "role-assignment-expand", value: "new"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

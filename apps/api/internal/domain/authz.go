@@ -14,12 +14,14 @@ const (
 // PrefixAuthzAssignment is the dialect-minted ID prefix for authz_assignments (asgn_<opaque>).
 const PrefixAuthzAssignment ResourcePrefix = "asgn"
 
-// The platform object (ADR 075): one per deployment, above every project.
-// Its only relation, operator, closes to project.admin on every project
-// through the implied project.platform tupleset, which holds no rows.
+// The platform object (ADR 075): one per deployment, above every team and
+// project. Its roles (ADR 099 §1) close to the same role on every team and
+// project through the implied team.platform and project.platform tuplesets,
+// which hold no rows. AuthzRelationPlatformAdmin is its admin role,
+// the platform admin (ADR 099 §4).
 const (
-	AuthzObjectTypePlatform = "platform"
-	AuthzRelationOperator   = "operator"
+	AuthzObjectTypePlatform    = "platform"
+	AuthzRelationPlatformAdmin = "admin"
 	// AuthzTuplesetPlatform names the relation that hangs an object off the
 	// deployment's platform object. The resolver reads it as implied.
 	AuthzTuplesetPlatform = "platform"
@@ -40,6 +42,16 @@ const (
 	AuthzRelationSessionRevoker = "revoker"
 )
 
+// The team object (ADR 099 §1). Its roles are held by users, scoped to the
+// team in the team's own project, and close to the same role on every project
+// the team holds (project.team). Membership (team.member) gives nothing by
+// itself (ADR 099 §2).
+const (
+	AuthzObjectTypeTeam = "team"
+	// AuthzTuplesetTeam hangs a project off the team it belongs to.
+	AuthzTuplesetTeam = "team"
+)
+
 // AuthzTypedRelation names one relation of one object type.
 type AuthzTypedRelation struct {
 	ObjectType string
@@ -54,6 +66,7 @@ type AuthzTypedRelation struct {
 // ValidateAssignment refuses an assignment that would name one.
 var AuthzImpliedTuplesets = []AuthzTypedRelation{
 	{ObjectType: "project", Relation: AuthzTuplesetPlatform},
+	{ObjectType: AuthzObjectTypeTeam, Relation: AuthzTuplesetPlatform},
 	{ObjectType: AuthzObjectTypeSession, Relation: AuthzTuplesetProject},
 	{ObjectType: AuthzObjectTypeSession, Relation: AuthzRelationSessionUser},
 }
@@ -75,16 +88,34 @@ type AuthzRefusalDetails struct {
 // The reasons of [AuthzRefusalDetails].
 const (
 	// AuthzRefusalTargetHoldsMore: the target holds a role, or
-	// platform#operator, the caller does not.
+	// platform#admin (a platform admin), the caller does not.
 	AuthzRefusalTargetHoldsMore = "target_holds_more"
-	// AuthzRefusalOperatorsOnly: another user of the platform project is a
+	// AuthzRefusalPlatformAdminsOnly: another user of the platform project is a
 	// customer account, whose credentials, identifiers and deletion are
-	// operators' only.
-	AuthzRefusalOperatorsOnly = "operators_only"
-	// AuthzRefusalOwningTeamMembersOnly: the team owns a project, so only its
-	// active members and operators add a member to it or deactivate it.
-	AuthzRefusalOwningTeamMembersOnly = "owning_team_members_only"
+	// platform admins' only.
+	AuthzRefusalPlatformAdminsOnly = "platform_admins_only"
+	// AuthzRefusalTeamAdminsOnly: the team of the platform project holds a
+	// project, so only its admins or a platform admin change its members
+	// (ADR 099 §2).
+	AuthzRefusalTeamAdminsOnly = "team_admins_only"
+	// AuthzRefusalPersonalTeam: on the platform project nobody but a
+	// platform admin takes a user out of the personal team sign-in made for
+	// them, takes admin from them on it, adds anyone else to it or
+	// deactivates it.
+	AuthzRefusalPersonalTeam = "personal_team"
+	// AuthzRefusalTeamLimit: a person who holds no role in the platform
+	// project creates no team there once they are a member of
+	// PlatformTeamsPerPerson teams.
+	AuthzRefusalTeamLimit = "team_limit"
 )
+
+// PlatformTeamsPerPerson is how many active team memberships of the platform
+// project a person may hold and still create a team there without a role.
+const PlatformTeamsPerPerson = 50
+
+// PersonalTeamNamePrefix starts the name the server gives a personal team;
+// a person creating or renaming a team without a role does not choose it.
+const PersonalTeamNamePrefix = "Personal "
 
 // AuthzGrantorTypeConfig marks an assignment the server's configuration
 // grants and revokes (platform.operators, ADR 075 §4).
@@ -406,7 +437,7 @@ func NewSKProjProjectSetupAssignment(projectID string) *AuthzAssignment {
 // team principal on the seeded project.team relation at project scope, making
 // the project owned by the claiming user's personal team. Grantor columns stay
 // unset — the schema CHECK ties grantor_id to delegation_id, so claimed-by
-// provenance is carried by the authz.granted audit event's actor instead.
+// provenance is carried by the role_assignment.created audit event's actor instead.
 func NewClaimTeamAssignment(projectID, teamID string) *AuthzAssignment {
 	a := &AuthzAssignment{
 		ProjectID:     projectID,
@@ -420,28 +451,49 @@ func NewClaimTeamAssignment(projectID, teamID string) *AuthzAssignment {
 	return a
 }
 
-// NewPersonalTeamOwnerAssignment lets the user a personal team was created for
-// read and rename it: editor scoped to that one team, so it reaches no other
-// resource in the project and cannot delete the team. It stands in for ADR 054
-// §2's team.owner relation, which is not seeded yet.
-func NewPersonalTeamOwnerAssignment(projectID, teamID, userID string) *AuthzAssignment {
+// HoldsTeamRole reports whether a is an unrevoked, unexpired system-catalog
+// role on the team teamID (ADR 099 §1), at now.
+func (a *AuthzAssignment) HoldsTeamRole(teamID, role string, now time.Time) bool {
+	return a.CatalogID == SystemCatalogID && a.ObjectType == AuthzObjectTypeTeam && a.Relation == role &&
+		a.ScopeKind == AuthzScopeKindTeam && a.ScopeTeamID != nil && *a.ScopeTeamID == teamID &&
+		a.RevokedAt == nil && (a.ExpiresAt == nil || a.ExpiresAt.After(now))
+}
+
+// NewTeamRoleAssignment gives userID role (one of ProjectRoles) on the team
+// teamID of projectID (ADR 099 §1): admin manages the team and holds admin on
+// every project the team holds, editor and viewer the same one step down.
+func NewTeamRoleAssignment(projectID, teamID, userID, role string) *AuthzAssignment {
 	a := &AuthzAssignment{
 		ProjectID:     projectID,
 		CatalogID:     SystemCatalogID,
 		PrincipalType: AuthzPrincipalTypeUser,
 		PrincipalID:   userID,
-		ObjectType:    "project",
-		Relation:      ProjectRoleEditor,
+		ObjectType:    AuthzObjectTypeTeam,
+		Relation:      role,
 	}
 	a.ApplyScope(NewTeamAssignmentScope(teamID))
 	return a
 }
 
-// NewPlatformOperatorAssignment is the row the platform.operators configuration
+// NewPersonalTeamOwnerAssignment makes the user a personal team was created
+// for its admin (ADR 099 §2, sign-up), so a solo developer keeps admin on
+// every project the team holds.
+func NewPersonalTeamOwnerAssignment(projectID, teamID, userID string) *AuthzAssignment {
+	return NewTeamRoleAssignment(projectID, teamID, userID, ProjectRoleAdmin)
+}
+
+// NewTeamAdminAssignment makes userID the admin of the team teamID of
+// projectID. A person who creates a team of the platform project gets it
+// (ADR 101).
+func NewTeamAdminAssignment(projectID, teamID, userID string) *AuthzAssignment {
+	return NewTeamRoleAssignment(projectID, teamID, userID, ProjectRoleAdmin)
+}
+
+// NewPlatformAdminAssignment is the row the platform.operators configuration
 // reconciles (ADR 075 §4): the user on platform.operator in the deployment's
 // platform project. GrantorType config marks it as configuration's to revoke;
 // grantor_id stays unset, as the schema CHECK ties it to delegation_id.
-func NewPlatformOperatorAssignment(platformProjectID, userID string) *AuthzAssignment {
+func NewPlatformAdminAssignment(platformProjectID, userID string) *AuthzAssignment {
 	grantor := AuthzGrantorTypeConfig
 	a := &AuthzAssignment{
 		ProjectID:     platformProjectID,
@@ -449,7 +501,7 @@ func NewPlatformOperatorAssignment(platformProjectID, userID string) *AuthzAssig
 		PrincipalType: AuthzPrincipalTypeUser,
 		PrincipalID:   userID,
 		ObjectType:    AuthzObjectTypePlatform,
-		Relation:      AuthzRelationOperator,
+		Relation:      AuthzRelationPlatformAdmin,
 		GrantorType:   &grantor,
 	}
 	a.ApplyScope(NewProjectAssignmentScope())
@@ -519,8 +571,9 @@ const (
 // active member of, or a grant to them.
 type ProjectMemberSourceRecord struct {
 	OwningTeam bool
-	// GrantID is the grant, empty for the owning team.
-	GrantID string
+	// RoleAssignmentID is the role assignment; for the owning team, the role
+	// held on that team (ADR 099 §1).
+	RoleAssignmentID string
 	// TeamID names the team, empty for a grant to the user.
 	TeamID string
 	// TeamName is the team's name, empty for a grant to the user.
@@ -598,22 +651,22 @@ type AuthzCheckParams struct {
 	// ResourceTeamID is RSI.team_id for by-id Check (team-scoped grant arm).
 	ResourceTeamID string
 	// PlatformProjectID is the deployment's platform project (ADR 075). Set,
-	// it adds the platform operator path to lists for a user homed there;
-	// CheckAuthz ignores it, the resolver asks CheckPlatformOperator instead.
+	// it adds the platform admin path to lists for a user homed there;
+	// CheckAuthz ignores it, the resolver asks CheckPlatformAdmin instead.
 	PlatformProjectID string
 }
 
-// PlatformOperatorEligible reports whether the platform operator path
+// PlatformAdminEligible reports whether the platform admin path
 // (ADR 075 §3) applies at all: a platform project is configured and the
 // principal is a user homed in it. Project secrets, teams and users of any
 // other project never reach it.
-func (p AuthzCheckParams) PlatformOperatorEligible() bool {
+func (p AuthzCheckParams) PlatformAdminEligible() bool {
 	return p.PlatformProjectID != "" &&
 		p.PrincipalType == AuthzPrincipalTypeUser &&
 		p.PrincipalHomeProjectID == p.PlatformProjectID
 }
 
-// PlatformCheckParams is the platform operator question p asks.
+// PlatformCheckParams is the platform admin question p asks.
 func (p AuthzCheckParams) PlatformCheckParams() AuthzPlatformCheckParams {
 	return AuthzPlatformCheckParams{
 		CatalogID:         p.CatalogID,
@@ -624,7 +677,7 @@ func (p AuthzCheckParams) PlatformCheckParams() AuthzPlatformCheckParams {
 	}
 }
 
-// AuthzPlatformCheckParams is the storage input for the platform operator path
+// AuthzPlatformCheckParams is the storage input for the platform admin path
 // (ADR 075 §3): does UserID, homed and active in PlatformProjectID, hold a
 // platform relation the catalog maps onto ObjectType.Relation of every object?
 type AuthzPlatformCheckParams struct {

@@ -59,7 +59,7 @@ func TestSessionCSRF(t *testing.T) {
 	createTeam := func() string {
 		return `{"name":"` + helpers.TeamName() + `"}`
 	}
-	teamsPath := "/teams?project_id=" + home.ID
+	teamsPath := "/projects/" + home.ID + "/teams"
 	// requireCSRFRefused pins the refusal to the CSRF check itself: a 403 alone
 	// would also pass for an authorization denial.
 	requireCSRFRefused := func(t *testing.T, status int, body string) {
@@ -70,7 +70,7 @@ func TestSessionCSRF(t *testing.T) {
 
 	t.Run("sessions/me/csrf hands out the session's token", func(t *testing.T) {
 		t.Parallel()
-		status, body := raw(t, http.MethodGet, "/sessions/me/csrf", "", nil)
+		status, body := raw(t, http.MethodGet, "/projects/"+home.ID+"/sessions/me/csrf", "", nil)
 		require.Equal(t, http.StatusOK, status, body)
 		var token struct {
 			CSRFToken string `json:"csrf_token"`
@@ -80,14 +80,14 @@ func TestSessionCSRF(t *testing.T) {
 
 		// The session representation itself is unchanged: the token has its
 		// own resource.
-		status, body = raw(t, http.MethodGet, "/sessions/me", "", nil)
+		status, body = raw(t, http.MethodGet, "/projects/"+home.ID+"/sessions/me", "", nil)
 		require.Equal(t, http.StatusOK, status, body)
 		assert.NotContains(t, body, "csrf_token")
 	})
 
 	t.Run("sessions/me/csrf needs the session cookie", func(t *testing.T) {
 		t.Parallel()
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+"/sessions/me/csrf", nil)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, base+"/projects/"+home.ID+"/sessions/me/csrf", nil)
 		require.NoError(t, err)
 		resp, err := harness.EnsureHttpClient(t).Do(req)
 		require.NoError(t, err)
@@ -130,13 +130,14 @@ func TestSessionCSRF(t *testing.T) {
 
 	// Reads may omit the token (ADR 053 §5), but a POST query is still an
 	// unsafe method, so the origin check applies to it.
-	for _, path := range []string{"/teams/query", "/idps/query"} {
+	for _, query := range []string{"/teams/query", "/idps/query"} {
+		path := "/projects/" + home.ID + query
 		t.Run("a query POST needs no token but must be same-origin: "+path, func(t *testing.T) {
 			t.Parallel()
-			status, body := raw(t, http.MethodPost, path+"?project_id="+home.ID, `{}`, nil)
+			status, body := raw(t, http.MethodPost, path, `{}`, nil)
 			assert.Equal(t, http.StatusOK, status, body)
 
-			status, body = raw(t, http.MethodPost, path+"?project_id="+home.ID, `{}`, map[string]string{
+			status, body = raw(t, http.MethodPost, path, `{}`, map[string]string{
 				"Sec-Fetch-Site": "cross-site",
 				"Origin":         "https://evil.example",
 			})
@@ -152,12 +153,12 @@ func TestSessionCSRF(t *testing.T) {
 		userID, _ := harness.CreateUserOwnedByTeam(t, harness.EnsurePlatformProject(t).ID)
 		cleanupPlatformUserAndTeam(t, userID)
 		platformCookie := platformSessionCookie(t, userID)
-		status, body := cookieRequest(t, platformCookie, http.MethodPost, "/invitations/lookup", `{"token":"t"}`, map[string]string{
+		status, body := cookieRequest(t, platformCookie, http.MethodPost, "/platform/invitations/lookup", `{"token":"t"}`, map[string]string{
 			"Sec-Fetch-Site": "same-origin",
 		})
 		assert.Equal(t, http.StatusNotFound, status, body)
 
-		status, body = cookieRequest(t, platformCookie, http.MethodPost, "/invitations/lookup", `{"token":"t"}`, map[string]string{
+		status, body = cookieRequest(t, platformCookie, http.MethodPost, "/platform/invitations/lookup", `{"token":"t"}`, map[string]string{
 			"Sec-Fetch-Site": "cross-site",
 			"Origin":         "https://evil.example",
 		})
@@ -171,15 +172,15 @@ func TestSessionCSRF(t *testing.T) {
 		t.Parallel()
 		own := sessionCookieIn(t, home, operatorID)
 		token := internalapi.CSRFToken(own.Value)
-		status, body := cookieRequest(t, own, http.MethodDelete, "/sessions/me", "",
+		status, body := cookieRequest(t, own, http.MethodDelete, "/projects/"+home.ID+"/sessions/me", "",
 			map[string]string{internalapi.CSRFHeader: token, "Sec-Fetch-Site": "cross-site", "Origin": "https://evil.example"})
 		requireCSRFRefused(t, status, body)
 
-		status, body = cookieRequest(t, own, http.MethodDelete, "/sessions/me", "",
+		status, body = cookieRequest(t, own, http.MethodDelete, "/projects/"+home.ID+"/sessions/me", "",
 			map[string]string{"Sec-Fetch-Site": "same-origin"})
 		requireCSRFRefused(t, status, body)
 
-		status, body = cookieRequest(t, own, http.MethodDelete, "/sessions/me", "",
+		status, body = cookieRequest(t, own, http.MethodDelete, "/projects/"+home.ID+"/sessions/me", "",
 			map[string]string{internalapi.CSRFHeader: token, "Sec-Fetch-Site": "same-origin"})
 		assert.Equal(t, http.StatusNoContent, status, body)
 	})
@@ -202,7 +203,7 @@ func TestSessionCSRF(t *testing.T) {
 
 		patch := &api.PatchMyUserRequest{}
 		require.NoError(t, patch.UnmarshalJSON([]byte(`{"attributes":{"nickname":"Myself"}}`)))
-		me, err := session.UpdateMyUser(t.Context(), patch, api.UpdateMyUserParams{})
+		me, err := session.UpdateMyUser(t.Context(), patch, api.UpdateMyUserParams{ProjectID: api.ProjectID(home.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.UpdateMyUserForbidden{}, me, helpers.MustMarshal(t, me))
 		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(me.(*api.UpdateMyUserForbidden).Type))

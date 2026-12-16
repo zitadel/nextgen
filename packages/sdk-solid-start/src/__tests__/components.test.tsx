@@ -42,7 +42,6 @@ describe("@zitadel/sdk-solid-start/components", () => {
       "useMyPasskeys",
       "useMyPasswordState",
       "useMyProfile",
-      "useMyProjects",
       "useMySessionDetails",
       "useMySessions",
       "useMyTeams",
@@ -92,6 +91,5 @@ describe("the widgets @zitadel/sdk-solid-start/components re-exports", () => {
     expect(entry.useMyPasswordState).toBe(ui.useMyPasswordState);
     expect(entry.useMyAccessTokens).toBe(ui.useMyAccessTokens);
     expect(entry.useMyTeams).toBe(ui.useMyTeams);
-    expect(entry.useMyProjects).toBe(ui.useMyProjects);
   });
 });

@@ -36,7 +36,7 @@ type EmitSpec struct {
 }
 
 // EmitSystem is [Emit] with the system as actor: configuration, not a
-// request, made the change (bootstrap, platform-operator reconcile).
+// request, made the change (bootstrap, platform admin reconcile).
 func EmitSystem(ctx context.Context, stmts EventInserter, spec EmitSpec) error {
 	system := domain.EventActorTypeSystem
 	spec.ActorType = &system

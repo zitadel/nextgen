@@ -37,12 +37,9 @@ type stubAuthzStmts struct {
 	kinds map[string]domain.ResourceKind
 	// elsewhere forces ExistsResourceScopeElsewhere for a resource_id (shared URL across foreign projects).
 	elsewhere map[string]bool
-	// operator answers CheckPlatformOperator (ADR 075); false by default.
+	// operator answers CheckPlatformAdmin (ADR 075); false by default.
 	operator bool
-	// operatorRelations, when set, narrows operator to the relations listed:
-	// the operator path answers for the relation asked.
-	operatorRelations []string
-	// operatorAsked, when set, records each CheckPlatformOperator question.
+	// operatorAsked, when set, records each CheckPlatformAdmin question.
 	operatorAsked *[]domain.AuthzPlatformCheckParams
 	// sessionUsers maps session_id → its user, for CheckSessionUser.
 	sessionUsers map[string]string
@@ -86,27 +83,20 @@ func (s stubAuthzStmts) CheckAuthz(ctx context.Context, params domain.AuthzCheck
 		allowed = *s.allowCheck
 	}
 	platformOp := false
-	if !allowed && params.PlatformOperatorEligible() {
+	if !allowed && params.PlatformAdminEligible() {
 		if s.operatorAsked != nil {
 			*s.operatorAsked = append(*s.operatorAsked, params.PlatformCheckParams())
 		}
-		platformOp = s.operatorFor(params.PlatformCheckParams().Relation)
+		platformOp = s.operator
 	}
 	return allowed, foothold, platformOp, nil
 }
 
-func (s stubAuthzStmts) CheckPlatformOperator(_ context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
+func (s stubAuthzStmts) CheckPlatformAdmin(_ context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
 	if s.operatorAsked != nil {
 		*s.operatorAsked = append(*s.operatorAsked, params)
 	}
-	return s.operatorFor(params.Relation), nil
-}
-
-func (s stubAuthzStmts) operatorFor(relation string) bool {
-	if s.operatorRelations != nil {
-		return s.operator && slices.Contains(s.operatorRelations, relation)
-	}
-	return s.operator
+	return s.operator, nil
 }
 
 func (s stubAuthzStmts) CheckSessionUser(_ context.Context, params domain.AuthzSessionUserParams) (bool, error) {
@@ -404,9 +394,9 @@ func TestRequireProjectAccess(t *testing.T) {
 			denied: domain.ErrEventPermissionDenied().Code,
 		},
 		{
-			name: "grants", res: grantAccess,
-			readMiss: domain.ErrGrantNotFound().Code, writeMiss: domain.ErrGrantNotFound().Code,
-			denied: domain.ErrGrantPermissionDenied().Code,
+			name: "role assignments", res: roleAssignmentAccess,
+			readMiss: domain.ErrRoleAssignmentNotFound().Code, writeMiss: domain.ErrRoleAssignmentNotFound().Code,
+			denied: domain.ErrRoleAssignmentPermissionDenied().Code,
 		},
 		{
 			name: "invitations", res: invitationAccess,
@@ -481,7 +471,7 @@ func TestRequireProjectAccess_UserPrincipalCrossProject(t *testing.T) {
 		allow := true
 		foothold := true
 		stmts := stubAuthzStmts{allowCheck: &allow, foothold: &foothold}
-		if err := requireProjectAccess(human, stmts, "proj_customer", grantAccess, opWrite); err != nil {
+		if err := requireProjectAccess(human, stmts, "proj_customer", roleAssignmentAccess, opWrite); err != nil {
 			t.Fatalf("user with foothold should pass without project.write: %v", err)
 		}
 	})
@@ -490,22 +480,22 @@ func TestRequireProjectAccess_UserPrincipalCrossProject(t *testing.T) {
 		deny := false
 		foothold := false
 		stmts := stubAuthzStmts{allowCheck: &deny, foothold: &foothold}
-		err := requireProjectAccess(human, stmts, "proj_customer", grantAccess, opWrite)
-		assertDomainCode(t, err, domain.ErrGrantNotFound().Code)
+		err := requireProjectAccess(human, stmts, "proj_customer", roleAssignmentAccess, opWrite)
+		assertDomainCode(t, err, domain.ErrRoleAssignmentNotFound().Code)
 	})
 
 	t.Run("foothold without permission is forbidden", func(t *testing.T) {
 		deny := false
 		foothold := true
 		stmts := stubAuthzStmts{allowCheck: &deny, foothold: &foothold}
-		err := requireProjectAccess(human, stmts, "proj_customer", grantAccess, opDelete)
-		assertDomainCode(t, err, domain.ErrGrantPermissionDenied().Code)
+		err := requireProjectAccess(human, stmts, "proj_customer", roleAssignmentAccess, opDelete)
+		assertDomainCode(t, err, domain.ErrRoleAssignmentPermissionDenied().Code)
 		var de domain.Error
 		if !errors.As(err, &de) {
 			t.Fatalf("error is not a domain.Error: %v", err)
 		}
-		if de.Message != "insufficient permissions to manage grants" {
-			t.Fatalf("grant denial copy = %q, want credential-neutral message", de.Message)
+		if de.Message != "insufficient permissions to manage role assignments" {
+			t.Fatalf("role assignment denial copy = %q, want credential-neutral message", de.Message)
 		}
 	})
 
@@ -514,8 +504,8 @@ func TestRequireProjectAccess_UserPrincipalCrossProject(t *testing.T) {
 			PrincipalType: domain.AuthzPrincipalTypeUser,
 			PrincipalID:   "user_alice",
 		})
-		err := requireProjectAccess(orphan, stubAuthzStmts{}, "proj_customer", grantAccess, opWrite)
-		assertDomainCode(t, err, domain.ErrGrantNotFound().Code)
+		err := requireProjectAccess(orphan, stubAuthzStmts{}, "proj_customer", roleAssignmentAccess, opWrite)
+		assertDomainCode(t, err, domain.ErrRoleAssignmentNotFound().Code)
 	})
 }
 

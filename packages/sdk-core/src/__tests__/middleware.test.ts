@@ -285,7 +285,7 @@ describe("a compressed upstream answer", () => {
     // A successful handoff exchange behind a compressing edge: fetch decodes
     // the body but keeps the header, so a forwarded `content-encoding: gzip`
     // made the browser fail to decode a 200 (#2466).
-    const upstream = await fetch(`${base}/sessions/exchange`, { method: "POST" });
+    const upstream = await fetch(`${base}/projects/proj_app/sessions/exchange`, { method: "POST" });
     const proxied = new Response(upstream.body, {
       status: upstream.status,
       headers: filterResponseHeaders(upstream.headers, CALLBACK),
@@ -468,21 +468,29 @@ describe("refusedProxyResponse", () => {
 
 describe("requiresProjectSecret", () => {
   it("allows the secret on the handoff exchange", () => {
-    expect(requiresProjectSecret("POST", "/sessions/exchange", new Headers())).toBe(true);
+    expect(
+      requiresProjectSecret("POST", "/projects/proj_app/sessions/exchange", new Headers()),
+    ).toBe(true);
   });
 
   it("allows the secret on the handoff exchange under the API prefix", () => {
-    expect(requiresProjectSecret("POST", "/api/v1/sessions/exchange", new Headers())).toBe(true);
+    expect(
+      requiresProjectSecret("POST", "/api/v1/projects/proj_app/sessions/exchange", new Headers()),
+    ).toBe(true);
   });
 
   it("matches the method case-insensitively", () => {
-    expect(requiresProjectSecret("post", "/sessions/exchange", new Headers())).toBe(true);
+    expect(
+      requiresProjectSecret("post", "/projects/proj_app/sessions/exchange", new Headers()),
+    ).toBe(true);
   });
 
   it("allows the secret on a handoff exchange that the app makes itself", () => {
     const headers = new Headers({ "sec-fetch-site": "same-origin" });
 
-    expect(requiresProjectSecret("POST", "/sessions/exchange", headers)).toBe(true);
+    expect(requiresProjectSecret("POST", "/projects/proj_app/sessions/exchange", headers)).toBe(
+      true,
+    );
   });
 
   it("allows the secret when an older browser sends the origin of the app", () => {
@@ -491,7 +499,9 @@ describe("requiresProjectSecret", () => {
       "x-forwarded-host": "app.example",
     });
 
-    expect(requiresProjectSecret("POST", "/sessions/exchange", headers)).toBe(true);
+    expect(requiresProjectSecret("POST", "/projects/proj_app/sessions/exchange", headers)).toBe(
+      true,
+    );
   });
 
   it.each([
@@ -504,7 +514,9 @@ describe("requiresProjectSecret", () => {
       headers.set("x-forwarded-host", host);
     }
 
-    expect(requiresProjectSecret("POST", "/sessions/exchange", headers)).toBe(false);
+    expect(requiresProjectSecret("POST", "/projects/proj_app/sessions/exchange", headers)).toBe(
+      false,
+    );
   });
 
   it.each(["cross-site", "same-site", "none"])(
@@ -512,25 +524,27 @@ describe("requiresProjectSecret", () => {
     (site) => {
       const headers = new Headers({ "sec-fetch-site": site });
 
-      expect(requiresProjectSecret("POST", "/sessions/exchange", headers)).toBe(false);
+      expect(requiresProjectSecret("POST", "/projects/proj_app/sessions/exchange", headers)).toBe(
+        false,
+      );
     },
   );
 
   it.each([
-    ["GET", "/sessions/exchange"],
-    ["PUT", "/sessions/exchange"],
+    ["GET", "/projects/proj_app/sessions/exchange"],
+    ["PUT", "/projects/proj_app/sessions/exchange"],
     ["POST", "/v1/flows"],
     ["GET", "/v1/flows"],
-    ["POST", "/sessions/exchange/"],
-    ["POST", "/sessions/exchangex"],
+    ["POST", "/projects/proj_app/sessions/exchange/"],
+    ["POST", "/projects/proj_app/sessions/exchangex"],
     ["POST", "/sessions"],
-    ["GET", "/api/v1/sessions/exchange"],
+    ["GET", "/api/v1/projects/proj_app/sessions/exchange"],
     ["POST", "/api/v1"],
     ["POST", "/api/v1/"],
-    ["POST", "/api/v1x/sessions/exchange"],
-    ["POST", "/api/sessions/exchange"],
-    ["POST", "/api/v1/api/v1/sessions/exchange"],
-    ["POST", "/v1/sessions/exchange"],
+    ["POST", "/api/v1x/projects/proj_app/sessions/exchange"],
+    ["POST", "/api/projects/proj_app/sessions/exchange"],
+    ["POST", "/api/v1/api/v1/projects/proj_app/sessions/exchange"],
+    ["POST", "/v1/projects/proj_app/sessions/exchange"],
   ])("withholds the secret from %s %s", (method, pathname) => {
     expect(requiresProjectSecret(method, pathname, new Headers())).toBe(false);
   });
@@ -620,7 +634,7 @@ describe("opaque session tokens", () => {
       });
 
       expect(fetchMock).toHaveBeenCalledWith(
-        "http://auth.test/api/v1/sessions/me?project_id=proj_app",
+        "http://auth.test/api/v1/projects/proj_app/sessions/me",
         expect.objectContaining({ headers: { cookie: "__Host-zitadel_session=tok" } }),
       );
     });
@@ -636,7 +650,7 @@ describe("opaque session tokens", () => {
       });
 
       expect(fetchMock).toHaveBeenCalledWith(
-        "http://auth.test/api/v1/sessions/me?project_id=proj_app",
+        "http://auth.test/api/v1/projects/proj_app/sessions/me",
         expect.anything(),
       );
     });
@@ -791,7 +805,7 @@ describe("opaque session tokens", () => {
 
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining(
-          "http://auth.test/api/v1/sessions/me (TypeError: fetch failed: connect ECONNREFUSED 127.0.0.1:4000)",
+          "http://auth.test/api/v1/projects/proj_app/sessions/me (TypeError: fetch failed: connect ECONNREFUSED 127.0.0.1:4000)",
         ),
       );
     });
@@ -826,7 +840,7 @@ describe("opaque session tokens", () => {
       });
 
       expect(fetchMock).toHaveBeenCalledWith(
-        `http://auth.test/api/v1/sessions/me?project_id=${PROJECT}`,
+        `http://auth.test/api/v1/projects/${PROJECT}/sessions/me`,
         expect.anything(),
       );
     });
@@ -1040,8 +1054,8 @@ describe("proxySessionCookies", () => {
     const cookies = proxySessionCookies(
       proxied({
         method: "GET",
-        path: "/sessions/me",
-        search: `?project_id=${PROJECT}`,
+        path: "/projects/proj_app/sessions/me",
+        search: "",
         cookie: `${OWN}=planted; ${SHARED}=planted`,
         requestUrl: HTTPS_APP,
       }),
@@ -1155,11 +1169,11 @@ describe("proxySessionCookies", () => {
   describe("a session kept under the server's name", () => {
     const PROBE = {
       method: "GET",
-      path: "/sessions/me",
-      search: `?project_id=${PROJECT}`,
+      path: "/projects/proj_app/sessions/me",
+      search: "",
     };
 
-    it.each(["/sessions/me", "/api/v1/sessions/me"])(
+    it.each(["/projects/proj_app/sessions/me", "/api/v1/projects/proj_app/sessions/me"])(
       "goes up to the session probe of this project at %s",
       (path) => {
         const cookies = proxySessionCookies(
@@ -1181,7 +1195,7 @@ describe("proxySessionCookies", () => {
       const cookies = proxySessionCookies(
         proxied({
           ...PROBE,
-          path: "/api/v1/sessions/me",
+          path: "/api/v1/projects/proj_app/sessions/me",
           cookie: `${SHARED}=old`,
         }),
         PROJECT,
@@ -1204,18 +1218,18 @@ describe("proxySessionCookies", () => {
 
     it.each([
       [
-        "DELETE /sessions/me",
+        "DELETE /projects/proj_app/sessions/me",
         {
           method: "DELETE",
-          path: "/sessions/me",
+          path: "/projects/proj_app/sessions/me",
           search: PROBE.search,
         },
       ],
       [
-        "DELETE /api/v1/sessions/me",
+        "DELETE /api/v1/projects/proj_app/sessions/me",
         {
           method: "DELETE",
-          path: "/api/v1/sessions/me",
+          path: "/api/v1/projects/proj_app/sessions/me",
           search: PROBE.search,
         },
       ],
@@ -1231,15 +1245,15 @@ describe("proxySessionCookies", () => {
         "the probe of another project",
         {
           method: "GET",
-          path: "/sessions/me",
-          search: "?project_id=proj_other",
+          path: "/projects/proj_other/sessions/me",
+          search: "",
         },
       ],
       [
-        "GET /sessions/me/csrf",
+        "GET /projects/proj_app/sessions/me/csrf",
         {
           method: "GET",
-          path: "/sessions/me/csrf",
+          path: "/projects/proj_app/sessions/me/csrf",
           search: "",
         },
       ],
@@ -1255,7 +1269,7 @@ describe("proxySessionCookies", () => {
         "the probe under a doubled prefix",
         {
           method: "GET",
-          path: "/api/v1/api/v1/sessions/me",
+          path: "/api/v1/api/v1/projects/proj_app/sessions/me",
           search: PROBE.search,
         },
       ],
@@ -1263,7 +1277,7 @@ describe("proxySessionCookies", () => {
         "the probe under another prefix",
         {
           method: "GET",
-          path: "/api/v2/sessions/me",
+          path: "/api/v2/projects/proj_app/sessions/me",
           search: PROBE.search,
         },
       ],
@@ -1332,7 +1346,7 @@ describe("proxySessionCookies", () => {
         proxied({
           ...PROBE,
           cookie: "__Host-zitadel_session=old",
-          requestUrl: "https://app.example.com/__nextgen/sessions/me",
+          requestUrl: "https://app.example.com/__nextgen/projects/proj_app/sessions/me",
         }),
         PROJECT,
         UPSTREAM,
@@ -1351,7 +1365,7 @@ describe("proxySessionCookies", () => {
         proxied({
           ...PROBE,
           cookie: "__Host-zitadel_session=old",
-          requestUrl: "http://127.0.0.1:3000/__nextgen/sessions/me",
+          requestUrl: "http://127.0.0.1:3000/__nextgen/projects/proj_app/sessions/me",
           forwardedProto: "https",
           forwardedHost: "app.example.com",
         }),
@@ -1373,12 +1387,12 @@ describe("proxySessionCookies", () => {
   describe("a session kept under the server's name, when the app signs a user in or out", () => {
     const SIGN_OUT = {
       method: "DELETE",
-      path: "/sessions/me",
+      path: "/projects/proj_app/sessions/me",
       search: "",
     };
     const SIGN_IN = {
       method: "POST",
-      path: "/sessions/exchange",
+      path: "/projects/proj_app/sessions/exchange",
       search: "",
     };
     /** The server's answer to a sign-out, which clears its cookie. */
@@ -1403,7 +1417,9 @@ describe("proxySessionCookies", () => {
         if (init?.method === "DELETE") {
           return revoke();
         }
-        return new URL(url).pathname === "/api/v1/sessions/me/csrf" ? csrf() : check();
+        return new URL(url).pathname === "/api/v1/projects/proj_app/sessions/me/csrf"
+          ? csrf()
+          : check();
       });
       vi.stubGlobal("fetch", fetchMock);
       return fetchMock;
@@ -1426,14 +1442,14 @@ describe("proxySessionCookies", () => {
       expect(cookies.upstreamCookie).toBe("__Host-zitadel_session=current");
       expect(setCookies).toEqual([CLEARED_OWN, CLEARED_SHARED]);
       expect(fetchMock).toHaveBeenCalledWith(
-        `http://auth.test/api/v1/sessions/me?project_id=${PROJECT}`,
+        `http://auth.test/api/v1/projects/${PROJECT}/sessions/me`,
         expect.objectContaining({
           method: "GET",
           headers: { cookie: "__Host-zitadel_session=earlier" },
         }),
       );
       expect(fetchMock).toHaveBeenCalledWith(
-        "http://auth.test/api/v1/sessions/me",
+        "http://auth.test/api/v1/projects/proj_app/sessions/me",
         expect.objectContaining({
           method: "DELETE",
           headers: expect.objectContaining({ cookie: "__Host-zitadel_session=earlier" }),
@@ -1447,7 +1463,7 @@ describe("proxySessionCookies", () => {
         proxied({
           ...SIGN_OUT,
           cookie: `${OWN_HTTPS}=current; __Host-zitadel_session=earlier`,
-          requestUrl: "https://app.example.com/__nextgen/sessions/me",
+          requestUrl: "https://app.example.com/__nextgen/projects/proj_app/sessions/me",
         }),
         PROJECT,
         UPSTREAM,
@@ -1475,7 +1491,7 @@ describe("proxySessionCookies", () => {
 
       expect(fetchMock).toHaveBeenNthCalledWith(
         2,
-        `http://auth.test/api/v1/sessions/me/csrf?project_id=${PROJECT}`,
+        `http://auth.test/api/v1/projects/${PROJECT}/sessions/me/csrf`,
         expect.objectContaining({
           method: "GET",
           headers: { cookie: "__Host-zitadel_session=earlier" },
@@ -1483,7 +1499,7 @@ describe("proxySessionCookies", () => {
       );
       expect(fetchMock).toHaveBeenNthCalledWith(
         3,
-        "http://auth.test/api/v1/sessions/me",
+        "http://auth.test/api/v1/projects/proj_app/sessions/me",
         expect.objectContaining({
           method: "DELETE",
           headers: { cookie: "__Host-zitadel_session=earlier", "X-Zitadel-CSRF": CSRF_TOKEN },
@@ -1529,21 +1545,21 @@ describe("proxySessionCookies", () => {
       await cookies.toBrowser(answer(204, null, [SERVER_CLEARED]));
 
       expect(fetchMock.mock.calls.map(([url, init]) => [String(url), init?.method])).toEqual([
-        [`http://auth.test/api/v1/sessions/me?project_id=${PROJECT}`, "GET"],
-        [`http://auth.test/api/v1/sessions/me/csrf?project_id=${PROJECT}`, "GET"],
-        ["http://auth.test/api/v1/sessions/me", "DELETE"],
+        [`http://auth.test/api/v1/projects/${PROJECT}/sessions/me`, "GET"],
+        [`http://auth.test/api/v1/projects/${PROJECT}/sessions/me/csrf`, "GET"],
+        ["http://auth.test/api/v1/projects/proj_app/sessions/me", "DELETE"],
       ]);
     });
 
     it.each([
       [
         "sign-out",
-        { ...SIGN_OUT, path: "/api/v1/sessions/me" },
+        { ...SIGN_OUT, path: "/api/v1/projects/proj_app/sessions/me" },
         answer(204, null, [SERVER_CLEARED]),
       ],
       [
         "sign-in",
-        { ...SIGN_IN, path: "/api/v1/sessions/exchange" },
+        { ...SIGN_IN, path: "/api/v1/projects/proj_app/sessions/exchange" },
         answer(200, {}, [
           "__Host-zitadel_session=new; Path=/; Max-Age=3600; HttpOnly; Secure; SameSite=Lax",
         ]),
@@ -1648,7 +1664,7 @@ describe("proxySessionCookies", () => {
       expect(cookies.upstreamCookie).toBeNull();
       expect(setCookies).toEqual([CLEARED_SHARED]);
       expect(fetchMock).toHaveBeenCalledWith(
-        "http://auth.test/api/v1/sessions/me",
+        "http://auth.test/api/v1/projects/proj_app/sessions/me",
         expect.objectContaining({ method: "DELETE" }),
       );
     });
@@ -2070,7 +2086,7 @@ describe("resolveSession", () => {
       return `${signing}.${createSign("SHA256").update(signing).sign(privateKey).toString("base64url")}`;
     }
 
-    /** Serves the JWKS, and answers `GET /sessions/me` with `sessionsMe`. */
+    /** Serves the JWKS, and answers `GET /projects/proj_app/sessions/me` with `sessionsMe`. */
     function keysAnd(sessionsMe: () => Response = () => new Response(null, { status: 500 })) {
       const fetchMock = vi.fn(async (url: string | URL) =>
         String(url).endsWith("/auth/keys") ? Response.json({ keys: [jwk] }) : sessionsMe(),
@@ -2163,7 +2179,7 @@ describe("resolveSession", () => {
         cookies: [],
       });
       expect(fetchMock).toHaveBeenCalledWith(
-        `${OPTIONS.url}/api/v1/sessions/me?project_id=${PROJECT}`,
+        `${OPTIONS.url}/api/v1/projects/${PROJECT}/sessions/me`,
         expect.anything(),
       );
     });
@@ -2196,7 +2212,7 @@ describe("resolveSession", () => {
         cookies: [],
       });
       expect(fetchMock).not.toHaveBeenCalledWith(
-        expect.stringContaining("/sessions/me"),
+        expect.stringContaining("/projects/proj_app/sessions/me"),
         expect.anything(),
       );
     });

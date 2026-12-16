@@ -66,6 +66,13 @@ func (p *Pool) Migrate(ctx context.Context) error {
 	return wrapError(err)
 }
 
+// CheckSchema implements [database.Pool].
+func (p *Pool) CheckSchema(ctx context.Context) error {
+	db := stdlib.OpenDBFromPool(p.pool)
+	defer db.Close()
+	return wrapError(migration.CheckCurrent(ctx, db))
+}
+
 func (p *Pool) Statements() service.AllStatements {
 	return newStatements(p.pool)
 }

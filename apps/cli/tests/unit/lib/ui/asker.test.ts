@@ -18,7 +18,7 @@ vi.mock("@clack/prompts", () => ({
 import { cancel, confirm, isCancel, multiselect, password, select, text } from "@clack/prompts";
 import { type Parsed, parseClientId } from "@zitadel/config/idp";
 
-import type { ZitadelError } from "@/lib/errors";
+import type { QuestionError } from "@/lib/ui/errors";
 
 import { clackInputImports } from "@tests/helpers/clack-imports";
 import { sourceFiles } from "@tests/helpers/source-files";
@@ -232,45 +232,45 @@ describe("Asker", () => {
           retry: suggest({ id: "start" }),
           parse: (): Parsed<string> => ({ ok: false, problem: "Too short." }),
         })
-        .catch((caught: ZitadelError) => caught);
+        .catch((caught: QuestionError) => caught);
 
-      const { message, hint, details, nextCommands } = error as ZitadelError;
-      expect(JSON.stringify({ message, hint, details, nextCommands })).not.toContain("hunter2");
+      const { message, details, adviceFacts } = error as QuestionError;
+      expect(JSON.stringify({ message, details, adviceFacts })).not.toContain("hunter2");
     });
 
     it("is refused with a reminder that it is never a flag", async () => {
       const error = await Asker.for({ ...scripted, stdin: keyboard() })
         .secret({ ...typed("client secret"), stdin: true })
-        .catch((caught: ZitadelError) => caught);
+        .catch((caught: QuestionError) => caught);
 
-      expect((error as ZitadelError).hint).toContain("It is never a flag");
+      expect((error as QuestionError).reason).toBe("secret-unanswered-stdin");
     });
   });
 
   describe("with nothing supplied and nobody to ask", () => {
     it.each([
-      ["no flag and no stdin", {}, "No client id supplied", undefined],
-      ["a flag", { flag: "--client-id" }, "No client id supplied", "Pass --client-id."],
-      ["stdin", { stdin: true }, "No client id supplied", "Pipe it in on stdin."],
+      ["no flag and no stdin", {}, "No client id supplied", "question-unanswered"],
+      ["a flag", { flag: "--client-id" }, "No client id supplied", "question-unanswered-flag"],
+      ["stdin", { stdin: true }, "No client id supplied", "question-unanswered-stdin"],
       [
         "a flag and stdin",
         { flag: "--client-id", stdin: true },
         "No client id supplied",
-        "Pass --client-id, or pipe it in on stdin.",
+        "question-unanswered-flag-or-stdin",
       ],
-    ])("says what to do given %s", async (_case, extra, message, hint) => {
+    ])("states how it could have been answered given %s", async (_case, extra, message, reason) => {
       await expect(
         Asker.for({ ...scripted, stdin: keyboard() }).text({ ...typed(), ...extra }),
-      ).rejects.toMatchObject({ code: "E_VALIDATION", message, hint });
+      ).rejects.toMatchObject({ code: "E_VALIDATION", message, reason });
     });
 
-    it("says a secret is never a flag", async () => {
+    it("states that the question was a secret's", async () => {
       await expect(
         Asker.for({ ...scripted, stdin: keyboard() }).secret({
           ...typed("client secret"),
           stdin: true,
         }),
-      ).rejects.toMatchObject({ hint: expect.stringContaining("It is never a flag") });
+      ).rejects.toMatchObject({ reason: "secret-unanswered-stdin" });
     });
 
     it("offers the command to run again as the next command", async () => {
@@ -280,18 +280,18 @@ describe("Asker", () => {
           retry: suggest({ id: "auth-method:sso:enable", flags: { clientId: "<id>" as ClientId } }),
         }),
       ).rejects.toMatchObject({
-        nextCommands: ["npx @zitadel/cli@0.1.0 auth-method sso enable --client-id '<id>'"],
+        adviceFacts: { retry: "npx @zitadel/cli@0.1.0 auth-method sso enable --client-id '<id>'" },
       });
     });
 
-    it("quotes the command to run again in the hint as an example", async () => {
+    it("states that the question carries an example", async () => {
       await expect(
         Asker.for(scripted).text({
           ...typed(),
           retry: suggest({ id: "auth-method:sso:enable", flags: { clientId: "<id>" as ClientId } }),
         }),
       ).rejects.toMatchObject({
-        hint: "For example: npx @zitadel/cli@0.1.0 auth-method sso enable --client-id '<id>'",
+        reason: "question-unanswered-example",
       });
     });
 
@@ -306,7 +306,9 @@ describe("Asker", () => {
           retry: suggest({ id: "start", flags: { port: 9081 } }),
           options,
         }),
-      ).rejects.toMatchObject({ nextCommands: ["npx @zitadel/cli@0.1.0 start --port 9081"] });
+      ).rejects.toMatchObject({
+        adviceFacts: { retry: "npx @zitadel/cli@0.1.0 start --port 9081" },
+      });
     });
 
     it.each([
@@ -323,7 +325,8 @@ describe("Asker", () => {
       ).rejects.toMatchObject({
         code: "E_VALIDATION",
         message: "No framework supplied",
-        hint: "Pass --framework.",
+        reason: "question-unanswered-flag",
+        adviceFacts: { flag: "--framework" },
       });
     });
   });
@@ -448,8 +451,8 @@ describe("Asker", () => {
       ).rejects.toMatchObject({
         code: "E_CONFIRMATION_REQUIRED",
         message: "Cannot delete the thing without --force in non-interactive mode",
-        hint: "Ask a person first: Delete? Pass --force only once they agree.",
-        nextCommands: ["npx @zitadel/cli@0.1.0 reset --force"],
+        reason: "question-unconfirmed",
+        adviceFacts: { retry: "npx @zitadel/cli@0.1.0 reset --force" },
         details: { question: "Delete?" },
       });
     });
@@ -463,7 +466,7 @@ describe("Asker", () => {
       await expect(
         Asker.for(scripted).confirm({ name: "remove a", message: raw }),
       ).rejects.toMatchObject({
-        hint: `Ask a person first: ${raw} Pass --force only once they agree.`,
+        reason: "question-unconfirmed",
         details: { question: raw },
       });
     });

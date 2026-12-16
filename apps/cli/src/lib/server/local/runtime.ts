@@ -28,9 +28,12 @@ export const CONTAINER_DATA_DIR = "/var/lib/zitadel/nextgen-data";
 export const CONTAINER_HTTP_PORT = 8080;
 
 /**
- * The well-known id of a deployment's platform project (`domain.PlatformProjectID`,
- * `internal/domain/project.go`). A CLI-managed local server bootstraps it, which
- * is what gives the developer a team to own their projects with.
+ * The well-known id of a deployment's platform project inside the server
+ * (`domain.PlatformProjectID`, `internal/domain/project.go`), as the server's
+ * own files name it: its bootstrap user document, its console runtime
+ * document and `NEXTGEN_PLATFORM_PROJECT_ID`. A CLI-managed local server
+ * bootstraps it, which is what gives the developer a team to own their
+ * projects with. The API never takes it: the platform is `/platform`.
  */
 export const PLATFORM_PROJECT_ID = "proj_platform";
 
@@ -684,7 +687,12 @@ async function nearestExistingDirectory(path: string): Promise<string> {
       continue;
     }
     if (!info.isDirectory) {
-      throw new Error(`${current} exists but is not a directory`);
+      throw new LocalServerError(
+        "not-a-directory",
+        "E_VALIDATION",
+        `${current} exists but is not a directory`,
+        { path: current },
+      );
     }
     return current;
   }

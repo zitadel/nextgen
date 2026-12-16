@@ -1,7 +1,7 @@
 /**
  * The browser's view of the current session.
  *
- * It holds {@link getSession}, one read of `GET /sessions/me`, {@link sessionStore}, the shared
+ * It holds {@link getSession}, one read of `GET /projects/{project_id}/sessions/me`, {@link sessionStore}, the shared
  * and subscribable read that the single-page-application SDKs bind their hooks and composables to,
  * and {@link userStore}, the same read viewed as the signed-in user.
  *

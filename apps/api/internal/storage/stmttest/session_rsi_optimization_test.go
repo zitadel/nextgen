@@ -28,40 +28,10 @@ func TestTokenStatements_GetTokenWithSession(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, exchanged.TokenID, tok.TokenID)
 		assert.True(t, status.Exists)
-		assert.True(t, status.UserActive)
 		assert.Equal(t, exchanged.TokenID, status.CurrentTokenID)
 		assert.WithinDuration(t, exchanged.ExpiresAt, status.ExpiresAt, time.Second)
 
-		// Deactivating the user flips UserActive to false on the same session token.
-		require.NoError(t, d.stmts.DeactivateUser(ctx, projectID, user.ID))
-		_, inactiveStatus, err := d.stmts.GetTokenWithSession(ctx, projectID, exchanged.TokenID)
-		require.NoError(t, err)
-		assert.True(t, inactiveStatus.Exists)
-		assert.False(t, inactiveStatus.UserActive)
-
-		// UserActive is the token's user, not the session's: a token naming
-		// another, active user reads active although the session's user (now
-		// deactivated) is not, and inactive once that user is deactivated.
-		other := newTestUser(t, projectID, schemaURL, "user-tok-other-"+uniqueSuffix(t), "tokother@example.com", "Tok Other")
-		require.NoError(t, d.stmts.CreateUser(ctx, other))
-		sessionID := exchanged.ID
-		otherTok := &domain.Token{
-			ProjectID: projectID,
-			UserID:    other.ID,
-			SessionID: &sessionID,
-			Type:      domain.TokenTypeSessionToken,
-		}
-		require.NoError(t, d.stmts.CreateToken(ctx, otherTok))
-		_, otherStatus, err := d.stmts.GetTokenWithSession(ctx, projectID, otherTok.TokenID)
-		require.NoError(t, err)
-		assert.True(t, otherStatus.Exists)
-		assert.True(t, otherStatus.UserActive)
-		require.NoError(t, d.stmts.DeactivateUser(ctx, projectID, other.ID))
-		_, otherStatus, err = d.stmts.GetTokenWithSession(ctx, projectID, otherTok.TokenID)
-		require.NoError(t, err)
-		assert.False(t, otherStatus.UserActive)
-
-		// A project token has no linked session -> Exists and UserActive are false.
+		// A project token has no linked session -> Exists is false.
 		projectTok := &domain.Token{
 			ProjectID: projectID,
 			Type:      domain.TokenTypeProjectToken,
@@ -72,7 +42,6 @@ func TestTokenStatements_GetTokenWithSession(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, projectTok.TokenID, gotProjTok.TokenID)
 		assert.False(t, projStatus.Exists)
-		assert.False(t, projStatus.UserActive)
 
 		// Missing token returns NoRowFoundError.
 		_, _, err = d.stmts.GetTokenWithSession(ctx, projectID, "tkn_missing")

@@ -36,7 +36,14 @@ import PatCreate from "./cli/commands/personal-access-token/create";
 import PatList from "./cli/commands/personal-access-token/list";
 import PatRevoke from "./cli/commands/personal-access-token/revoke";
 import Preview from "./cli/commands/preview/index";
+import PlatformAdminList from "./cli/commands/platform/admin/list";
+import PlatformTeamMemberAdd from "./cli/commands/platform/team/member/add";
+import PlatformTeamMemberRm from "./cli/commands/platform/team/member/rm";
+import PlatformTeamRoleGet from "./cli/commands/platform/team/role/get";
+import PlatformTeamRoleRm from "./cli/commands/platform/team/role/rm";
+import PlatformTeamRoleSet from "./cli/commands/platform/team/role/set";
 import ProjectCreate from "./cli/commands/project/create";
+import ProjectUse from "./cli/commands/project/use";
 import PreviewList from "./cli/commands/preview/list";
 import PreviewRm from "./cli/commands/preview/rm";
 import Pull from "./cli/commands/pull";
@@ -117,7 +124,14 @@ export const WORKFLOW_COMMANDS = {
   "policy:test": PolicyTest,
   "preview:list": PreviewList,
   "preview:rm": PreviewRm,
+  "platform:admin:list": PlatformAdminList,
+  "platform:team:member:add": PlatformTeamMemberAdd,
+  "platform:team:member:rm": PlatformTeamMemberRm,
+  "platform:team:role:get": PlatformTeamRoleGet,
+  "platform:team:role:rm": PlatformTeamRoleRm,
+  "platform:team:role:set": PlatformTeamRoleSet,
   "project:create": ProjectCreate,
+  "project:use": ProjectUse,
   "release:create": ReleaseCreate,
   "release:revoke": ReleaseRevoke,
   "settings:oauth:enable": SettingsOauthEnable,

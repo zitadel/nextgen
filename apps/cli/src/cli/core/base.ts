@@ -9,12 +9,14 @@ import { byName, type ByName } from "@/lib/names";
 import { nonBlankString } from "./flags";
 import { inputFlag } from "./input";
 import { Documented } from "./documented";
+import { wordedError } from "./advice";
 import { Failure } from "./failure";
 import { Interruptible } from "./interruptible";
 import { Loggable } from "./loggable";
 import { Output, warnings } from "@/lib/ui";
 
 import { toZitadelError, ZitadelError } from "@/lib/errors";
+import { ZitadelLibError } from "@/lib/lib-error";
 import { resolveCwd } from "@/lib/paths";
 import {
   commandOf,
@@ -183,6 +185,16 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
   private projectFolder: Folder | undefined;
 
   /**
+   * A failure as this run reports it, for a command that says more around it.
+   *
+   * @param error - What was thrown.
+   * @returns The failure, with the hint and next commands of its reason.
+   */
+  protected worded(error: unknown): ZitadelError {
+    return toZitadelError(wordedError(error, this.folder.rootDir));
+  }
+
+  /**
    * The project folder this run is about, as a {@link Folder} every file access is confined to.
    * It is built once per run from {@link cwd}.
    *
@@ -321,7 +333,19 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
    * its own command declared, which is why {@link admit} asserts them.
    */
   protected parseOnce(): ReturnType<BaseCommand["parse"]> {
-    this.reading ??= this.parse(this.command).catch((error: unknown) => {
+    // oclif spreads the class it is handed, which copies only its own statics:
+    // a command that inherits its arguments, as `platform team …` does from
+    // `team …`, would be parsed as taking none while its help lists them.
+    const command = this.command;
+    const options = {
+      ...command,
+      args: command.args,
+      baseFlags: command.baseFlags,
+      enableJsonFlag: command.enableJsonFlag,
+      flags: command.flags,
+      strict: command.strict,
+    };
+    this.reading ??= this.parse(options).catch((error: unknown) => {
       throw asRaised(error);
     });
 
@@ -711,7 +735,7 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
         : this.suggest(helpOf(meta.command));
     const failure = new Failure(
       this.suggestions.renderedFailure(
-        cancelled ? reason : toZitadelError(Failure.advised(error, meta.cwd)),
+        cancelled ? reason : toZitadelError(wordedError(error, meta.cwd)),
       ),
       meta,
       help,
@@ -754,6 +778,11 @@ export abstract class BaseCommand extends Loggable(Documented(Interruptible(Comm
  * itself rather than matched out of oclif's wording, which is not ours.
  */
 function asRaised(error: unknown): unknown {
+  if (error instanceof ZitadelLibError) {
+    error.message = error.raised;
+
+    return error;
+  }
   if (!(error instanceof ZitadelError) || error.message === error.raised) {
     return error;
   }

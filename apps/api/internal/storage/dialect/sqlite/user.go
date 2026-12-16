@@ -72,7 +72,8 @@ AND key IN (SELECT value FROM json_each(?))`
 	// (ADR 059), ordered so each user's rows arrive together and by team name.
 	// The cap is applied in Go — see the note on the postgres query for why a
 	// per-user window function is not used.
-	userTeamsByIDsQuery = `SELECT m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at
+	userTeamsByIDsQuery = `SELECT m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at,
+  COALESCE(t.personal_owner_user_id = m.user_id, 0)
 FROM team_memberships m
 JOIN teams t ON t.project_id = m.project_id AND t.id = m.team_id
 WHERE m.project_id = ?
@@ -112,7 +113,7 @@ WHERE project_id = ? AND user_id = ? AND status <> ?`
 
 	// No FOR SHARE or FOR UPDATE: the write lock is held from BEGIN IMMEDIATE
 	// (see lockProjectStmt). The select only reports an unknown user, for
-	// LockUser and LockUserForDelete alike.
+	// LockUser, LockUserForDelete and LockUserForTeamCreate alike.
 	lockUserStmt = `SELECT id FROM users WHERE project_id = ? AND id = ?`
 
 	// SQLite runs one writer at a time, so reading in the delete's
@@ -528,6 +529,11 @@ func (us userStatements) LockUserForDelete(ctx context.Context, projectID, userI
 	return us.LockUser(ctx, projectID, userID)
 }
 
+// LockUserForTeamCreate implements [service.UserStatements].
+func (us userStatements) LockUserForTeamCreate(ctx context.Context, projectID, userID string) error {
+	return us.LockUser(ctx, projectID, userID)
+}
+
 // LockUserAccess implements [service.UserStatements]. The caller holds the
 // user row through LockUserForDelete.
 func (us userStatements) LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error) {
@@ -652,7 +658,7 @@ func (us userStatements) hydrateUserGroupTeams(ctx context.Context, group v2user
 		)
 		// Timestamps come back as unix nanos here, the same way scanUserTeam
 		// reads them for the paginated membership list.
-		if err := rows.Scan(&userID, &team.TeamID, &team.TeamName, &status, &createdNano, &updNano); err != nil {
+		if err := rows.Scan(&userID, &team.TeamID, &team.TeamName, &status, &createdNano, &updNano, &team.Personal); err != nil {
 			return err
 		}
 		team.ProjectID = group.ProjectID

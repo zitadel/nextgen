@@ -195,7 +195,7 @@ func (r *userResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 
-	user, err := successResponse[*api.User](r.data.client.GetUser(ctx, api.GetUserParams{UserID: api.UserID(state.ID.ValueString())}))
+	user, err := successResponse[*api.User](r.data.client.GetUser(ctx, api.GetUserParams{ProjectID: api.ProjectID(state.ProjectID.ValueString()), UserID: api.UserID(state.ID.ValueString())}))
 	if err == nil && user.Metadata.Status == api.UserMetadataStatusPendingPurge {
 		resp.State.RemoveResource(ctx)
 		return
@@ -257,7 +257,7 @@ func (r *userResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	}
 
 	user, err := successResponse[*api.User](r.data.client.UpdateUser(ctx, request,
-		api.UpdateUserParams{UserID: api.UserID(state.ID.ValueString())}))
+		api.UpdateUserParams{ProjectID: api.ProjectID(state.ProjectID.ValueString()), UserID: api.UserID(state.ID.ValueString())}))
 	if err != nil {
 		resp.Diagnostics.AddError("Cannot update the user", err.Error())
 		return
@@ -274,7 +274,7 @@ func (r *userResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 	}
 
 	_, err := successResponse[*api.DeleteUserNoContent](r.data.client.DeleteUser(ctx,
-		api.DeleteUserParams{UserID: api.UserID(state.ID.ValueString())}))
+		api.DeleteUserParams{ProjectID: api.ProjectID(state.ProjectID.ValueString()), UserID: api.UserID(state.ID.ValueString())}))
 	if gone, err := r.data.objectGone(ctx, state.ProjectID.ValueString(), err); !gone && err != nil {
 		resp.Diagnostics.AddError("Cannot delete the user", err.Error())
 	}

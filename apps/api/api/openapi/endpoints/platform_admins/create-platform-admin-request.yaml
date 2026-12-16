@@ -1,0 +1,10 @@
+type: object
+title: CreatePlatformAdminRequest
+additionalProperties: false
+required:
+  - user_id
+properties:
+  user_id:
+    type: string
+    description: An active user of the platform project.
+    example: user_01JQ8B4M6V5H2T9X0K3N7R1C4D

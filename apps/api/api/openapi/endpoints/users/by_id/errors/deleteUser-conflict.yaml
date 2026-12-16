@@ -5,10 +5,14 @@ content:
     schema:
       oneOf:
         - $ref: '../../../../components/schemas/errors/proj-last_owner.yaml'
+        - $ref: '../../../../components/schemas/errors/team-last_admin.yaml'
       discriminator:
         propertyName: code
         mapping:
           proj.last_owner: '../../../../components/schemas/errors/proj-last_owner.yaml'
+          team.last_admin: '../../../../components/schemas/errors/team-last_admin.yaml'
     examples:
       proj.last_owner:
         $ref: '../../../../components/examples/errors/proj-last_owner.yaml'
+      team.last_admin:
+        $ref: '../../../../components/examples/errors/team-last_admin.yaml'

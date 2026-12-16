@@ -56,12 +56,12 @@ func (s authzResolverStatements) HasAuthzProjectFoothold(ctx context.Context, pr
 func (s authzResolverStatements) CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (bool, bool, bool, error) {
 	var c statementCompiler
 	authz.WriteCheckAuthz(&c, postgresAuthzEnv(), params)
-	var allowed, foothold, platformOperator bool
-	err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&allowed, &foothold, &platformOperator)
+	var allowed, foothold, platformAdmin bool
+	err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&allowed, &foothold, &platformAdmin)
 	if err != nil {
 		return false, false, false, wrapError(err)
 	}
-	return allowed, foothold, platformOperator, nil
+	return allowed, foothold, platformAdmin, nil
 }
 
 // CheckAuthzProjects implements [service.AuthzResolverStatements].
@@ -88,10 +88,10 @@ func (s authzResolverStatements) CheckAuthzProjects(ctx context.Context, params 
 	return results, wrapError(rows.Err())
 }
 
-// CheckPlatformOperator implements [service.AuthzResolverStatements].
-func (s authzResolverStatements) CheckPlatformOperator(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
+// CheckPlatformAdmin implements [service.AuthzResolverStatements].
+func (s authzResolverStatements) CheckPlatformAdmin(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error) {
 	var c statementCompiler
-	authz.WriteCheckPlatformOperator(&c, postgresAuthzEnv(), params)
+	authz.WriteCheckPlatformAdmin(&c, postgresAuthzEnv(), params)
 	var ok bool
 	err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&ok)
 	if err != nil {

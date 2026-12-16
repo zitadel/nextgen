@@ -125,7 +125,7 @@ FROM unnest(
 	// userPageTeamsOpen renders each membership's timestamps as RFC 3339 in UTC:
 	// json_build_object would write a timestamptz in the session's TimeZone, and
 	// decoding the JSON bypasses the pool's UTC scan location.
-	userPageTeamsOpen = `, COALESCE((SELECT json_agg(json_build_object('team_id', sub.team_id, 'team_name', sub.name, 'status', sub.status, 'created_at', to_char(sub.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'updated_at', to_char(sub.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) ORDER BY sub.name, sub.team_id) FROM (SELECT m.team_id, t.name, m.status, m.created_at, m.updated_at FROM zitadel_nextgen.team_memberships m JOIN zitadel_nextgen.teams t ON t.project_id = m.project_id AND t.id = m.team_id WHERE m.project_id = p.project_id AND m.user_id = p.id AND m.status = ANY(`
+	userPageTeamsOpen = `, COALESCE((SELECT json_agg(json_build_object('team_id', sub.team_id, 'team_name', sub.name, 'status', sub.status, 'created_at', to_char(sub.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'updated_at', to_char(sub.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), 'personal', sub.personal) ORDER BY sub.name, sub.team_id) FROM (SELECT m.team_id, t.name, m.status, m.created_at, m.updated_at, COALESCE(t.personal_owner_user_id = m.user_id, false) AS personal FROM zitadel_nextgen.team_memberships m JOIN zitadel_nextgen.teams t ON t.project_id = m.project_id AND t.id = m.team_id WHERE m.project_id = p.project_id AND m.user_id = p.id AND m.status = ANY(`
 	userPageTeamsMid  = `::text[]) ORDER BY t.name, m.team_id LIMIT `
 	userPageTeamsEnd  = `) sub), '[]'::json)`
 
@@ -162,7 +162,8 @@ JOIN (SELECT project_id AS ` + v2user.SearchProjectIDColumn + `, user_id AS ` + 
 	// rejects analytic functions, and stmttest asserts all three dialects
 	// behave alike, so the portable shape wins over the tighter one.
 	userTeamsByIDsQuery = `
-SELECT m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at
+SELECT m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at,
+  COALESCE(t.personal_owner_user_id = m.user_id, false)
 FROM zitadel_nextgen.team_memberships m
 JOIN zitadel_nextgen.teams t
   ON t.project_id = m.project_id AND t.id = m.team_id
@@ -216,7 +217,11 @@ WHERE project_id = $1 AND user_id = $2
 	// no session or membership naming the user is written until the delete
 	// commits.
 	lockUserForDeleteStmt = `SELECT id FROM zitadel_nextgen.users WHERE project_id = $1 AND id = $2 FOR UPDATE`
-	lockUserSessionsStmt  = `SELECT id FROM zitadel_nextgen.sessions WHERE project_id = $1 AND user_id = $2 ORDER BY id FOR UPDATE`
+	// FOR NO KEY UPDATE conflicts with itself, so a person's team creates
+	// take turns, and not with the FOR KEY SHARE a foreign key check takes,
+	// so sessions and memberships naming the user are still written.
+	lockUserForTeamCreateStmt = `SELECT id FROM zitadel_nextgen.users WHERE project_id = $1 AND id = $2 FOR NO KEY UPDATE`
+	lockUserSessionsStmt      = `SELECT id FROM zitadel_nextgen.sessions WHERE project_id = $1 AND user_id = $2 ORDER BY id FOR UPDATE`
 	// Lock every membership row, including already-removed ones: a concurrent
 	// AddMember can reactivate a removed membership, and that status-only
 	// update must wait for this lock so DeleteUserByID either records the
@@ -761,6 +766,12 @@ func (us userStatements) LockUserForDelete(ctx context.Context, projectID, userI
 	return wrapError(us.client.QueryRow(ctx, lockUserForDeleteStmt, projectID, userID).Scan(&locked))
 }
 
+// LockUserForTeamCreate implements [service.UserStatements].
+func (us userStatements) LockUserForTeamCreate(ctx context.Context, projectID, userID string) error {
+	var locked string
+	return wrapError(us.client.QueryRow(ctx, lockUserForTeamCreateStmt, projectID, userID).Scan(&locked))
+}
+
 // LockUserAccess implements [service.UserStatements]. The caller holds the
 // user row through LockUserForDelete.
 func (us userStatements) LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error) {
@@ -896,7 +907,7 @@ func (us userStatements) hydrateUserTeams(ctx context.Context, groups []v2user.P
 				team   domain.UserTeam
 				status string
 			)
-			if err := row.Scan(&userID, &team.TeamID, &team.TeamName, &status, &team.CreatedAt, &team.UpdatedAt); err != nil {
+			if err := row.Scan(&userID, &team.TeamID, &team.TeamName, &status, &team.CreatedAt, &team.UpdatedAt, &team.Personal); err != nil {
 				return struct{}{}, err
 			}
 			team.ProjectID = group.ProjectID
@@ -1008,6 +1019,7 @@ type embeddedUserTeam struct {
 	Status    string    `json:"status"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+	Personal  bool      `json:"personal"`
 }
 
 func makeHydratedUserScanner(opts service.UserQueryOptions) func(pgx.CollectableRow) (*domain.User, error) {
@@ -1062,6 +1074,7 @@ func makeHydratedUserScanner(opts service.UserQueryOptions) func(pgx.Collectable
 					Status:    domain.MembershipStatus(t.Status),
 					CreatedAt: t.CreatedAt,
 					UpdatedAt: t.UpdatedAt,
+					Personal:  t.Personal,
 				}
 			}
 		}
