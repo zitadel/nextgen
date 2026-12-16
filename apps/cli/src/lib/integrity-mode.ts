@@ -8,10 +8,10 @@ type IntegrityMode = "off" | "validate_on_save" | "pinned_logins";
 /** The command ids a mode other than `off` replaces, plural aliases included. */
 const REPLACED = /^(deploy|releases?|deployments?)(:|$)/;
 
-/** What to run in each mode instead of a replaced command. */
+/** The command each mode runs instead of a replaced one, as the words after the program's name. */
 const INSTEAD: Readonly<Record<Exclude<IntegrityMode, "off">, string>> = {
-  validate_on_save: "zitadel apply",
-  pinned_logins: "zitadel logins update",
+  validate_on_save: "apply",
+  pinned_logins: "logins update",
 };
 
 /**
@@ -29,7 +29,7 @@ export function replacedIn(mode: string | undefined, id: string): mode is keyof 
  * The command a project in `mode` runs instead of a replaced one.
  *
  * @param mode - The project's mode.
- * @returns The command line.
+ * @returns The command's words, without the program's name.
  */
 export function insteadIn(mode: keyof typeof INSTEAD): string {
   return INSTEAD[mode];

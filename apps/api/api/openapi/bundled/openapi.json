@@ -4106,7 +4106,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/getProject-bad-request"
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response",
@@ -17227,7 +17227,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/getProject-bad-request"
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response",
@@ -33219,13 +33219,12 @@
       },
       "integrity-mode": {
         "type": "string",
-        "description": "How the project keeps its sign-in configuration consistent.\n\n- `off`: a save writes a revision, and nothing is served until it is released\n  and deployed.\n- `validate_on_save`: a save is checked against everything else that is\n  live. An accepted save is live at once, and a refused one writes nothing.\n- `pinned_logins`: a save never changes what a Login serves. A Login moves\n  to newer revisions only when it is updated.\n",
+        "description": "How the project keeps its sign-in configuration consistent. `off` unless set.\n\n- `off`: a save writes a revision, and nothing is served until it is released\n  and deployed.\n- `validate_on_save`: a save is checked against everything else that is\n  live. An accepted save is live at once, and a refused one writes nothing.\n- `pinned_logins`: a save never changes what a Login serves. A Login moves\n  to newer revisions only when it is updated.\n",
         "enum": [
           "off",
           "validate_on_save",
           "pinned_logins"
         ],
-        "default": "off",
         "example": "validate_on_save"
       },
       "project-detail-response": {
@@ -33255,6 +33254,26 @@
                 "$ref": "#/components/schemas/integrity-mode"
               }
             }
+          }
+        ]
+      },
+      "integrity-mode_invalid": {
+        "description": "Integrity_mode is one of off, validate_on_save, pinned_logins\n\nError code: integrity.mode_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "integrity.mode_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
           }
         ]
       },
@@ -45062,6 +45081,13 @@
           "message": "the project management API requires the project secret"
         }
       },
+      "integrity-mode_invalid": {
+        "summary": "integrity.mode_invalid",
+        "value": {
+          "code": "integrity.mode_invalid",
+          "message": "integrity_mode is one of off, validate_on_save, pinned_logins"
+        }
+      },
       "proj-password_hash_invalid": {
         "summary": "proj.password_hash_invalid",
         "value": {
@@ -50796,6 +50822,38 @@
           }
         }
       },
+      "getProject-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
       "getProject-forbidden": {
         "description": "Forbidden",
         "content": {
@@ -50870,6 +50928,9 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/proj-missing_id"
                 },
                 {
@@ -50886,6 +50947,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "proj.missing_id": "#/components/schemas/proj-missing_id",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
                   "proj.password_hash_invalid": "#/components/schemas/proj-password_hash_invalid",
@@ -50896,6 +50958,9 @@
             "examples": {
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
               },
               "proj.missing_id": {
                 "$ref": "#/components/examples/proj-missing_id"

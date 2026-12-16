@@ -14063,7 +14063,6 @@ func (*BadRequestResponse) getPlatformOAuthSettingsRes()        {}
 func (*BadRequestResponse) getPlatformPolicyRes()               {}
 func (*BadRequestResponse) getPlatformPolicyRevisionRes()       {}
 func (*BadRequestResponse) getPlatformReleaseRes()              {}
-func (*BadRequestResponse) getPlatformRes()                     {}
 func (*BadRequestResponse) getPlatformSchemaRes()               {}
 func (*BadRequestResponse) getPlatformSessionRes()              {}
 func (*BadRequestResponse) getPlatformTeamRes()                 {}
@@ -14075,7 +14074,6 @@ func (*BadRequestResponse) getPolicyRes()                       {}
 func (*BadRequestResponse) getPolicyRevisionRes()               {}
 func (*BadRequestResponse) getProjectClaimStatusRes()           {}
 func (*BadRequestResponse) getProjectClaimWindowRes()           {}
-func (*BadRequestResponse) getProjectRes()                      {}
 func (*BadRequestResponse) getReadyRes()                        {}
 func (*BadRequestResponse) getReleaseRes()                      {}
 func (*BadRequestResponse) getRoleAssignmentRes()               {}
@@ -47377,6 +47375,76 @@ func NewPolNotFoundGetPolicyRevisionNotFound(v PolNotFound) GetPolicyRevisionNot
 func (*GetPolicyRevisionNotFound) getPlatformPolicyRevisionRes() {}
 func (*GetPolicyRevisionNotFound) getPolicyRevisionRes()         {}
 
+// GetProjectBadRequest represents sum type.
+type GetProjectBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 GetProjectBadRequestType
+	IntegrityModeInvalid IntegrityModeInvalid
+	ReqInvalid           ReqInvalid
+}
+
+// GetProjectBadRequestType is oneOf type of GetProjectBadRequest.
+type GetProjectBadRequestType string
+
+// Possible values for GetProjectBadRequestType.
+const (
+	IntegrityModeInvalidGetProjectBadRequest GetProjectBadRequestType = "integrity.mode_invalid"
+	ReqInvalidGetProjectBadRequest           GetProjectBadRequestType = "req.invalid"
+)
+
+// IsIntegrityModeInvalid reports whether GetProjectBadRequest is IntegrityModeInvalid.
+func (s GetProjectBadRequest) IsIntegrityModeInvalid() bool {
+	return s.Type == IntegrityModeInvalidGetProjectBadRequest
+}
+
+// IsReqInvalid reports whether GetProjectBadRequest is ReqInvalid.
+func (s GetProjectBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetProjectBadRequest }
+
+// SetIntegrityModeInvalid sets GetProjectBadRequest to IntegrityModeInvalid.
+func (s *GetProjectBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
+	s.Type = IntegrityModeInvalidGetProjectBadRequest
+	s.IntegrityModeInvalid = v
+}
+
+// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if GetProjectBadRequest is IntegrityModeInvalid.
+func (s GetProjectBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
+	if !s.IsIntegrityModeInvalid() {
+		return v, false
+	}
+	return s.IntegrityModeInvalid, true
+}
+
+// NewIntegrityModeInvalidGetProjectBadRequest returns new GetProjectBadRequest from IntegrityModeInvalid.
+func NewIntegrityModeInvalidGetProjectBadRequest(v IntegrityModeInvalid) GetProjectBadRequest {
+	var s GetProjectBadRequest
+	s.SetIntegrityModeInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets GetProjectBadRequest to ReqInvalid.
+func (s *GetProjectBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidGetProjectBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if GetProjectBadRequest is ReqInvalid.
+func (s GetProjectBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidGetProjectBadRequest returns new GetProjectBadRequest from ReqInvalid.
+func NewReqInvalidGetProjectBadRequest(v ReqInvalid) GetProjectBadRequest {
+	var s GetProjectBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*GetProjectBadRequest) getPlatformRes() {}
+func (*GetProjectBadRequest) getProjectRes()  {}
+
 // GetProjectClaimStatusForbidden represents sum type.
 type GetProjectClaimStatusForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -51923,7 +51991,7 @@ func (s *InitClaimResponse) SetExpiresAt(val time.Time) {
 
 func (*InitClaimResponse) createProjectClaimRes() {}
 
-// How the project keeps its sign-in configuration consistent.
+// How the project keeps its sign-in configuration consistent. `off` unless set.
 //
 //   - `off`: a save writes a revision, and nothing is served until it is released and deployed.
 //   - `validate_on_save`: a save is checked against everything else that is live. An accepted save is
@@ -51978,6 +52046,59 @@ func (s *IntegrityMode) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Merged schema.
+// Ref: #
+type IntegrityModeInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIntegrityModeInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IntegrityModeInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IntegrityModeInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IntegrityModeInvalid) GetDetails() OptIntegrityModeInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IntegrityModeInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IntegrityModeInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IntegrityModeInvalid) SetDetails(val OptIntegrityModeInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IntegrityModeInvalidDetails map[string]jx.Raw
+
+func (s *IntegrityModeInvalidDetails) init() IntegrityModeInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // Merged schema.
@@ -72008,6 +72129,52 @@ func (o OptIntegrityMode) Get() (v IntegrityMode, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptIntegrityMode) Or(d IntegrityMode) IntegrityMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptIntegrityModeInvalidDetails returns new OptIntegrityModeInvalidDetails with value set to v.
+func NewOptIntegrityModeInvalidDetails(v IntegrityModeInvalidDetails) OptIntegrityModeInvalidDetails {
+	return OptIntegrityModeInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIntegrityModeInvalidDetails is optional IntegrityModeInvalidDetails.
+type OptIntegrityModeInvalidDetails struct {
+	Value IntegrityModeInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIntegrityModeInvalidDetails was set.
+func (o OptIntegrityModeInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIntegrityModeInvalidDetails) Reset() {
+	var v IntegrityModeInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIntegrityModeInvalidDetails) SetTo(v IntegrityModeInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIntegrityModeInvalidDetails) Get() (v IntegrityModeInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIntegrityModeInvalidDetails) Or(d IntegrityModeInvalidDetails) IntegrityModeInvalidDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -122871,6 +123038,7 @@ type UpdateProjectBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    UpdateProjectBadRequestType
 	EvtInvalid              EvtInvalid
+	IntegrityModeInvalid    IntegrityModeInvalid
 	ProjMissingID           ProjMissingID
 	ProjNameInvalid         ProjNameInvalid
 	ProjPasswordHashInvalid ProjPasswordHashInvalid
@@ -122883,6 +123051,7 @@ type UpdateProjectBadRequestType string
 // Possible values for UpdateProjectBadRequestType.
 const (
 	EvtInvalidUpdateProjectBadRequest              UpdateProjectBadRequestType = "evt.invalid"
+	IntegrityModeInvalidUpdateProjectBadRequest    UpdateProjectBadRequestType = "integrity.mode_invalid"
 	ProjMissingIDUpdateProjectBadRequest           UpdateProjectBadRequestType = "proj.missing_id"
 	ProjNameInvalidUpdateProjectBadRequest         UpdateProjectBadRequestType = "proj.name_invalid"
 	ProjPasswordHashInvalidUpdateProjectBadRequest UpdateProjectBadRequestType = "proj.password_hash_invalid"
@@ -122892,6 +123061,11 @@ const (
 // IsEvtInvalid reports whether UpdateProjectBadRequest is EvtInvalid.
 func (s UpdateProjectBadRequest) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidUpdateProjectBadRequest
+}
+
+// IsIntegrityModeInvalid reports whether UpdateProjectBadRequest is IntegrityModeInvalid.
+func (s UpdateProjectBadRequest) IsIntegrityModeInvalid() bool {
+	return s.Type == IntegrityModeInvalidUpdateProjectBadRequest
 }
 
 // IsProjMissingID reports whether UpdateProjectBadRequest is ProjMissingID.
@@ -122932,6 +123106,27 @@ func (s UpdateProjectBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidUpdateProjectBadRequest(v EvtInvalid) UpdateProjectBadRequest {
 	var s UpdateProjectBadRequest
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetIntegrityModeInvalid sets UpdateProjectBadRequest to IntegrityModeInvalid.
+func (s *UpdateProjectBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
+	s.Type = IntegrityModeInvalidUpdateProjectBadRequest
+	s.IntegrityModeInvalid = v
+}
+
+// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if UpdateProjectBadRequest is IntegrityModeInvalid.
+func (s UpdateProjectBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
+	if !s.IsIntegrityModeInvalid() {
+		return v, false
+	}
+	return s.IntegrityModeInvalid, true
+}
+
+// NewIntegrityModeInvalidUpdateProjectBadRequest returns new UpdateProjectBadRequest from IntegrityModeInvalid.
+func NewIntegrityModeInvalidUpdateProjectBadRequest(v IntegrityModeInvalid) UpdateProjectBadRequest {
+	var s UpdateProjectBadRequest
+	s.SetIntegrityModeInvalid(v)
 	return s
 }
 

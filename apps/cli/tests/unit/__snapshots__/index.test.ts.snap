@@ -1178,6 +1178,7 @@ exports[`the flags each command takes > are pinned for every command 1`] = `
     "file",
     "force",
     "input",
+    "integrity-mode",
     "name",
     "non-interactive",
     "password-hash-algorithm",

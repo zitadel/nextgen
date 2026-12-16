@@ -1,6 +1,6 @@
 type: string
 description: |
-  How the project keeps its sign-in configuration consistent.
+  How the project keeps its sign-in configuration consistent. `off` unless set.
 
   - `off`: a save writes a revision, and nothing is served until it is released
     and deployed.
@@ -12,5 +12,4 @@ enum:
   - 'off'
   - validate_on_save
   - pinned_logins
-default: 'off'
 example: validate_on_save
