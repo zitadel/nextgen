@@ -391,6 +391,12 @@ flowchart LR
     class ar,entry,done step
 ```
 
+The diagram shows a request that may display a page. An authorization request
+with `prompt=none` never starts on a step: where the diagram ends on the entry
+step or on the `authentication_requirements` step, the server redirects back
+to the client with `login_required`, or with `consent_required` when only the
+consent is missing (items 4 and 5).
+
 1. **Passkey enrollment link.** A flow that is authorized by a passkey
    enrollment link is bound to the user for whom the administrator generated
    the link ([#3511](https://github.com/zitadel/nextgen/issues/3511)), so it
@@ -447,6 +453,9 @@ flowchart LR
    ([ADR 097 A.2](097-authentication-requirements.md#a2-session-reuse),
    case 1), unless the client still needs consent, in which case the flow
    starts at the entry step as it does today ([§6](#6-consent-and-events)).
+   The exception is again an authorization request with `prompt=none`, which
+   the server redirects back to the client with `consent_required`
+   ([ADR 081, Amendment (2026-12-02)](081-customer-hosted-login-and-oidc-provider.md#amendment-2026-12-02-85-what-a-request-asks-of-the-sign-in)).
 
 **Initial flow state.** Upon flow creation, the server records the user of the
 session or the link in the flow state, and the underlying attempt inherits any
@@ -459,27 +468,26 @@ session token already proves the user's identity, or an administrator
 explicitly issued and delivered the enrollment link to that specific user.
 
 **Required checks in a passkey enrollment link flow.** The link substitutes
-only for the checks the user cannot perform on their own, so `required_factors`
-still enforces any remaining checks
+only for the checks the user cannot perform on their own
 ([ADR 097 §4.3](097-authentication-requirements.md#43-first-enrollment),
-rules 1 and 4):
+rules 1 and 4). The server cannot tell a lost passkey from a passkey the
+link's user still holds, so in a passkey enrollment link flow
+`required_factors` leaves out the passkey check whenever the link's user has
+a passkey, and lists only the other enrolled methods of the link's user:
 
 | Enrolled methods of the link's user | Displayed on step prior to enrollment |
 | --- | --- |
 | Password only | Password prompt |
-| A passkey only | Passkey check |
-| A passkey and a password | Passkey check, and the password prompt unless the passkey check has user verification |
+| A passkey only | Nothing (proceeds directly to enrollment) |
+| A passkey and a password | Password prompt |
 | External sign-in only | Identity provider sign-in |
 | No enrolled methods | Nothing (proceeds directly to enrollment) |
 
 A passkey enrollment link flow completes only after the enrollment, so on a
 release without `mfa_enabled`, where the password alone completes the attempt,
-the step still displays `passkey_register` afterwards. A passkey that the user
-has lost is still enrolled, so it stays in `required_factors` and the step asks for it,
-which is why the administrator removes the lost passkey before issuing the
-link ([#3484](https://github.com/zitadel/nextgen/issues/3484)). Because the
-link is issued for one specific user, any external sign-in that returns a
-different user than the link's target user is rejected
+the step still displays `passkey_register` afterwards. Because the link is
+issued for one specific user, any external sign-in that returns a different
+user than the link's target user is rejected
 ([#3511](https://github.com/zitadel/nextgen/issues/3511)).
 
 **Flow completion.** Once the attempt satisfies all requirements, the flow
@@ -570,8 +578,23 @@ today
 evaluations the server already performs for the attempt, which are recorded as
 policy decision events
 ([ADR 097 §1](097-authentication-requirements.md#evaluation-triggers-and-timing),
-[ADR 093](093-policy-decision-events.md)). Likewise, any flow terminating in a
-redirect with `unmet_authentication_requirements`
+[ADR 093](093-policy-decision-events.md)).
+
+One evaluation requires a dedicated rule. Before rendering the step, the
+engine evaluates `auth.factor.enroll` to decide whether to include the
+`passkey_register` action ([§2](#2-what-the-step-displays)). Under ADR 093
+([§5](093-policy-decision-events.md#5-what-an-operation-does)),
+pre-operation evaluations are normally not logged because the operation
+re-evaluates upon execution and records that decision instead. However, when
+this pre-step evaluation returns `deny`, `passkey_register` is omitted from
+the step, which prevents the user from initiating enrollment and ensures no
+second evaluation ever occurs. Consequently, the server must record this
+denial directly; without that event, administrators would have no visibility
+into why the user had no available authentication methods
+([§5](#5-a-user-who-can-complete-no-method)).
+
+Likewise, any flow terminating in a redirect with
+`unmet_authentication_requirements`
 ([§5](#5-a-user-who-can-complete-no-method)) is emitted as
 `auth.request.refused`, matching all other refused authorization requests
 (`Refuse` in
