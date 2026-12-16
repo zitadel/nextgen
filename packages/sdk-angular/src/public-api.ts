@@ -42,6 +42,7 @@ export type {
   ZitadelLogoutProps,
   ZitadelSessionProps,
 } from "./lib/types.js";
+export { provideZitadel } from "./lib/provide-zitadel.js";
 export { configureZitadel, getApi, getZitadelConfig } from "@zitadel/sdk-core/config";
 export type { ZitadelConfig, ZitadelProject } from "@zitadel/sdk-core/config";
 // The shared SPA widget types, named one by one so the public surface is a

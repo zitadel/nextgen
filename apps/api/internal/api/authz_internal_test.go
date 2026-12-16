@@ -39,6 +39,9 @@ type stubAuthzStmts struct {
 	elsewhere map[string]bool
 	// operator answers CheckPlatformAdmin (ADR 075); false by default.
 	operator bool
+	// operatorRelations, when set, narrows operator to the relations listed:
+	// the operator path answers for the relation asked.
+	operatorRelations []string
 	// operatorAsked, when set, records each CheckPlatformAdmin question.
 	operatorAsked *[]domain.AuthzPlatformCheckParams
 	// sessionUsers maps session_id → its user, for CheckSessionUser.
@@ -87,7 +90,7 @@ func (s stubAuthzStmts) CheckAuthz(ctx context.Context, params domain.AuthzCheck
 		if s.operatorAsked != nil {
 			*s.operatorAsked = append(*s.operatorAsked, params.PlatformCheckParams())
 		}
-		platformOp = s.operator
+		platformOp = s.operatorFor(params.PlatformCheckParams().Relation)
 	}
 	return allowed, foothold, platformOp, nil
 }
@@ -96,7 +99,14 @@ func (s stubAuthzStmts) CheckPlatformAdmin(_ context.Context, params domain.Auth
 	if s.operatorAsked != nil {
 		*s.operatorAsked = append(*s.operatorAsked, params)
 	}
-	return s.operator, nil
+	return s.operatorFor(params.Relation), nil
+}
+
+func (s stubAuthzStmts) operatorFor(relation string) bool {
+	if s.operatorRelations != nil {
+		return s.operator && slices.Contains(s.operatorRelations, relation)
+	}
+	return s.operator
 }
 
 func (s stubAuthzStmts) CheckSessionUser(_ context.Context, params domain.AuthzSessionUserParams) (bool, error) {

@@ -4,7 +4,7 @@ import { join, relative, resolve } from "node:path";
 import { SERVER } from "@/constants";
 import type { Parsed } from "@zitadel/config/idp";
 
-import { ZitadelError, errorMessage } from "@/lib/errors";
+import { errorMessage } from "@/lib/errors";
 import { Folder } from "@/lib/folder";
 import { currentUser } from "@/lib/uidgid";
 
@@ -72,6 +72,7 @@ import {
   writeRuntimeMetadata,
 } from "./local";
 import { PsLocalServers } from "./local/processes";
+import { ServerUrlError } from "./url-error";
 import { homedir } from "node:os";
 import { ancestors } from "@/lib/paths";
 import { isLoopbackHost, sameLocalServer } from "@/lib/host";
@@ -145,11 +146,11 @@ export abstract class ZitadelRuntime {
    * from `ZITADEL_URL` (see `Environment.resolve`), because a project belongs
    * to the server that created it and the default says nothing about that. A
    * flag value is validated to a normalised origin; an invalid URL throws a
-   * `ZitadelError` rather than silently falling through.
+   * `ServerUrlError` rather than silently falling through.
    *
    * @param input - The project directory and the `--server` flag, when given.
    * @returns The server and where it came from.
-   * @throws {ZitadelError} `E_VALIDATION` when the flag is not an http(s) URL,
+   * @throws {ServerUrlError} `E_VALIDATION` when the flag is not an http(s) URL,
    *   or the local server's own error when `local` is not running.
    */
   static async resolve(input: ResolveServerInput): Promise<ResolvedServer> {
@@ -202,18 +203,22 @@ export abstract class ZitadelRuntime {
    *
    * @param value - The server's address.
    * @returns The origin.
-   * @throws {ZitadelError} `E_VALIDATION` when it is not an http(s) URL.
+   * @throws {ServerUrlError} `E_VALIDATION` when it is not an http(s) URL.
    */
   static origin(value: string): string {
     if (!URL.canParse(value)) {
-      throw new ZitadelError("E_VALIDATION", `Invalid server "${value}"`, {
-        hint: `Use a URL like ${ZitadelRuntime.DEFAULT}.`,
+      throw new ServerUrlError(`Invalid server "${value}"`, {
+        code: "E_VALIDATION",
+        reason: "server-url-invalid",
+        details: { example: ZitadelRuntime.DEFAULT },
       });
     }
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") {
-      throw new ZitadelError("E_VALIDATION", `Server URL must use http(s): ${value}`, {
-        hint: `Use a URL like ${ZitadelRuntime.DEFAULT}.`,
+      throw new ServerUrlError(`Server URL must use http(s): ${value}`, {
+        code: "E_VALIDATION",
+        reason: "server-url-not-http",
+        details: { example: ZitadelRuntime.DEFAULT },
       });
     }
     return url.origin;
@@ -254,7 +259,7 @@ export abstract class ZitadelRuntime {
    * serves it apart from the API, and `/ui/console/` on any other server.
    *
    * @returns The console's address, with its trailing slash.
-   * @throws {ZitadelError} `E_VALIDATION` when the address is not an http(s) URL.
+   * @throws {ServerUrlError} `E_VALIDATION` when the address is not an http(s) URL.
    */
   consoleUrl(): string {
     if (this.isCloud()) {

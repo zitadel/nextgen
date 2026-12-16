@@ -147,6 +147,8 @@ jobs:
           # (apps/*/instrumentation.ts, the router's setupTelemetry); the
           # server is told to use its Google exporters, as on staging.
           # cloud.region: Google refuses metrics that name no location.
+          # Cloud Run appends the caller's address to X-Forwarded-For and the
+          # router appends its peer's, so the server trusts the last two.
           attrs="cloud.region=${REGION},vcs.change.id=${PR},vcs.ref.head.name=${BRANCH},vcs.ref.head.revision=${COMMIT},vcs.repository.url.full=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
           telemetry="GOOGLE_CLOUD_PROJECT=${PROJECT}~OTEL_RESOURCE_ATTRIBUTES=${attrs}"
           google="NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE=google~NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_GOOGLE_PROJECT_ID=${PROJECT}~NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE=google~NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_GOOGLE_PROJECT_ID=${PROJECT}"
@@ -167,7 +169,7 @@ jobs:
               --set-env-vars="^~^${telemetry}~ROUTER_SERVICES=server=http://127.0.0.1:8081,console=http://127.0.0.1:8081,cloud-functions=http://127.0.0.1:5180,docs=http://127.0.0.1:3003,website=http://127.0.0.1:3004" \
             --container=server --image="$SERVER_IMAGE" --cpu=1 --memory=1Gi \
               --startup-probe="httpGet.path=/readyz,httpGet.port=8081,${probe}" \
-              --set-env-vars="^~^PORT=8081~${telemetry}~${google}~NEXTGEN_ENV=preview~CLOUD_MIGRATE_ON_START=1~NEXTGEN_SERVER_PUBLIC_BASE=${url}~NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
+              --set-env-vars="^~^PORT=8081~${telemetry}~${google}~NEXTGEN_ENV=preview~CLOUD_MIGRATE_ON_START=1~NEXTGEN_SERVER_TRUSTED_PROXY_HOPS=2~NEXTGEN_SERVER_PUBLIC_BASE=${url}~NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
               --set-secrets="CLOUD_DATABASE_URL=preview-db-migrator-url:latest,CLOUD_MIGRATOR_DATABASE_URL=preview-db-migrator-url:latest,MASTER_KEY_PEM_B64=preview-master-key:latest,MASTER_KEY_ID=preview-master-key-id:latest,BOOTSTRAP_ADMIN_USER_JSON_B64=preview-admin-user:latest" \
             --container=cloud-functions --image="$FUNCTIONS_IMAGE" --cpu=0.5 --memory=512Mi \
               --startup-probe="tcpSocket.port=5180,${probe}" \

@@ -41,6 +41,16 @@ if [ "$(jq -r .path <<<"$info")" != ".github/workflows/${workflow}" ] ||
   echo "run ${run} is not a green ${workflow} run on main" >&2
   exit 65
 fi
+# A tag named main reports head_branch main as well: the run's commit has to
+# be on the branch.
+sha="$(jq -r .head_sha <<<"$info")"
+case "$(gh api "repos/${repo}/compare/${sha}...refs/heads/main" --jq .status)" in
+  ahead | identical) ;;
+  *)
+    echo "run ${run}'s commit ${sha} is not on main" >&2
+    exit 65
+    ;;
+esac
 [ "$(kept "$run")" != 0 ] || {
   echo "run ${run} kept no record: it deployed nothing (a newer push superseded it), or the record expired" >&2
   exit 65

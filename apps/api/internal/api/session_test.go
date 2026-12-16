@@ -10,8 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	api "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
@@ -639,5 +641,123 @@ func TestMySessionEndpointsUseJoinedSessionTokenStatus(t *testing.T) {
 		require.NoError(t, err)
 		_, ok := res.(*api.RevokeMySessionNoContent)
 		require.True(t, ok)
+	})
+
+	t.Run("GetMySession fast-fails superseded token without calling sessionService.Get", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		sessions := servicemocks.NewMockSessionService(ctrl) // no Get expected!
+		h := Handler{sessionService: sessions}
+
+		ctx := baseCtx(service.SessionTokenStatus{
+			Exists:         true,
+			CurrentTokenID: "tkn_newer",
+			ExpiresAt:      time.Now().Add(time.Hour),
+		})
+		_, err := h.GetMySession(ctx, api.GetMySessionParams{})
+		require.Error(t, err)
+		require.True(t, errors.Is(err, domain.ErrAuthUnauthorized(nil)))
+	})
+
+	t.Run("GetMySession fast-fails expired session without calling sessionService.Get", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		sessions := servicemocks.NewMockSessionService(ctrl) // no Get expected!
+		h := Handler{sessionService: sessions}
+
+		ctx := baseCtx(service.SessionTokenStatus{
+			Exists:         true,
+			CurrentTokenID: "tkn_current",
+			ExpiresAt:      time.Now().Add(-time.Minute),
+		})
+		_, err := h.GetMySession(ctx, api.GetMySessionParams{})
+		require.Error(t, err)
+		require.True(t, errors.Is(err, domain.ErrAuthUnauthorized(nil)))
+	})
+
+	t.Run("GetMySession fast-fails missing session as sess.not_found without calling sessionService.Get", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		sessions := servicemocks.NewMockSessionService(ctrl) // no Get expected!
+		h := Handler{sessionService: sessions}
+
+		ctx := baseCtx(service.SessionTokenStatus{Exists: false})
+		_, err := h.GetMySession(ctx, api.GetMySessionParams{})
+		require.ErrorIs(t, err, domain.ErrSessionNotFound())
+	})
+}
+
+// ListMyProjects trusts the joined user status only for a live session whose
+// current token is the cookie: a superseded token is refused before any
+// project is listed, even when its user reads active.
+func TestListMyProjectsUsesJoinedStatusOnlyForTheCurrentToken(t *testing.T) {
+	t.Parallel()
+
+	sessID := "sess_joined"
+	scope := ScopeContext{ProjectID: "proj_1", PrincipalType: "user", PrincipalID: "user_1"}
+	ctxWith := func(t *testing.T, status service.SessionTokenStatus) context.Context {
+		ctx := context.WithValue(audit.WithActorSlot(t.Context()), sessionTokenKey{}, &domain.Token{
+			ProjectID: "proj_1",
+			TokenID:   "tkn_current",
+			UserID:    "user_1",
+			SessionID: &sessID,
+			Type:      domain.TokenTypeSessionToken,
+		})
+		ctx = context.WithValue(ctx, sessionTokenStatusKey{}, status)
+		return WithScopeContext(ctx, scope)
+	}
+	live := func(active bool) service.SessionTokenStatus {
+		return service.SessionTokenStatus{
+			Exists:         true,
+			CurrentTokenID: "tkn_current",
+			ExpiresAt:      time.Now().Add(time.Hour),
+			UserActive:     active,
+		}
+	}
+
+	refused := []struct {
+		name   string
+		status service.SessionTokenStatus
+	}{
+		{"a superseded token of an active user", service.SessionTokenStatus{
+			Exists:         true,
+			CurrentTokenID: "tkn_newer",
+			ExpiresAt:      time.Now().Add(time.Hour),
+			UserActive:     true,
+		}},
+		{"an expired session of an active user", service.SessionTokenStatus{
+			Exists:         true,
+			CurrentTokenID: "tkn_current",
+			ExpiresAt:      time.Now().Add(-time.Minute),
+			UserActive:     true,
+		}},
+		{"a session that is gone", service.SessionTokenStatus{}},
+		{"a live session of an inactive user", live(false)},
+	}
+	for _, tc := range refused {
+		t.Run(tc.name+" is refused before listing", func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+			projects := servicemocks.NewMockProjectService(ctrl) // no listing expected
+			h := &Handler{projectService: projects}
+
+			_, err := h.ListMyProjects(ctxWith(t, tc.status), api.ListMyProjectsParams{})
+			require.ErrorIs(t, err, domain.ErrAuthUnauthorized(nil))
+		})
+	}
+
+	t.Run("a live current token of an active user skips the service's user check", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		projects := servicemocks.NewMockProjectService(ctrl)
+		projects.EXPECT().ListAuthorized(gomock.Any(), gomock.Any()).
+			DoAndReturn(func(_ context.Context, req service.ListAuthorizedProjectsRequest) (*service.ListProjectsResponse, error) {
+				assert.True(t, req.UserActiveVerified)
+				return &service.ListProjectsResponse{}, nil
+			})
+		h := &Handler{projectService: projects}
+
+		_, err := h.ListMyProjects(ctxWith(t, live(true)), api.ListMyProjectsParams{})
+		require.NoError(t, err)
 	})
 }

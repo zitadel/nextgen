@@ -51,7 +51,11 @@ did not say what the latest release is. `doctor` warns (`cli-version`) when a
 newer CLI exists, asking the npm registry at most once a day (once an hour after a lookup that failed) and never on CI;
 `ZITADEL_UPDATE_CHECK=0` turns that off, and a registry that does not answer
 passes. Each of `doctor`'s `data.checks` has a `category`: `versions`,
-`local_server`, `project`, `credentials` or `environment`.
+`local_server`, `project`, `credentials` or `environment`. A failing check
+may also carry an error `code` and a `hint`; a check without them failed all the
+same. When the failure's `hint` is one check's and another project check failed
+without one, `next_commands` lists `doctor --fix` first, then the plain rerun.
+An error's `details` may gain keys, so read the ones you need and ignore the rest.
 The CLI requires Node.js 24+.
 
 The app's framework must be at or above a minimum version: Next.js 15.2.3,
@@ -242,7 +246,7 @@ connected to it always reads the ones that match the server.
   otherwise `warnings` says to `deploy`.
 - **Applications.** `zitadel application create` declares a confidential **web**
   Application under `.zitadel/applications/<slug>.json` (local project config;
-  not `POST /applications`). It takes `--env` / `--env-file` for
+  not `POST /projects/{project_id}/applications`). It takes `--env` / `--env-file` for
   `ZITADEL_ISSUER` and `ZITADEL_PROJECT_ID`, not `--server`. Needs `--name`,
   `--preset web`, and at least one `--redirect-uri` (repeat for more).
   `--origin` is refused until `--preset spa` unlocks. `--preset spa` and
@@ -383,10 +387,13 @@ connected to it always reads the ones that match the server.
   non-interactive, as the command that covers it does. An update called
   through it is not asked about, even one whose `null` removes what it names.
   Name it by its `operationId` (`queryUsers`, as the API reference and
-  `@zitadel/api` spell it) or by its path as the spec has it (`/users/query`,
-  which the server serves at `/api/v1/users/query`; a path copied with the
-  prefix works too, and `-X` picks the method where a path has several). Path parameters follow as arguments, in
-  path order; a `project_id` left out is the project's own. `-F name=value`
+  `@zitadel/api` spell it) or by its path with every value filled in
+  (`/projects/proj_…/users/query`, which the server serves at
+  `/api/v1/projects/proj_…/users/query`; a path copied with the prefix works
+  too; write the id itself, not `{project_id}`, and `-X` picks
+  the method where a path has several). After an `operationId`, path
+  parameters follow as arguments, in path order; a `project_id` left out is the
+  project's own. `-F name=value`
   (or `name:=json`) sets a query parameter when the operation declares one by
   that name, else a dot path into the body, typed by the operation's schema;
   a list parameter takes one `-F` per value. `--file <path>` or `--file -`
@@ -752,7 +759,7 @@ Each invocation prints one JSON object:
   the deployment went through (`deployment list --live`). Never treat `ok` as
   proof that the change is what you meant to publish.
 - `deploy --dry-run` and `deployment create --dry-run` emit `data.targets` as
-  `POST /deployments` takes it: the string `"primary"`, never a list.
+  `POST /projects/{project_id}/deployments` takes it: the string `"primary"`, never a list.
 - `deploy --dry-run` and `deploy` check every flow definition with the rules
   the server enforces: an error stops the deploy with `E_VALIDATION`, and a
   warning goes to `warnings` and does not. A flow warns, for example, when it
@@ -770,7 +777,7 @@ Each invocation prints one JSON object:
 - A write verb's `--dry-run` reports what it would send without calling the
   platform, so you can preview a mutation before making it.
 - `user update --dry-run` is the exception: it also asks the server (the
-  `dry_run` body field of `PATCH /users/{user_id}`), so it needs the credential
+  `dry_run` body field of `PATCH /projects/{project_id}/users/{user_id}`), so it needs the credential
   the real update needs, and changes nothing. `data.result` is the user as the
   update would leave them. A refusal is the real update's error envelope: a
   failing attribute is in `details`, an array item by its index
@@ -1265,7 +1272,7 @@ release rules when the build is submitted, such as handles being unique, so a
 passing dry run does not promise the release is accepted.
 
 `deploy` sends every `.zitadel/applications/<slug>.json` with the release; a
-release declares those applications, and `POST /applications` may not write
+release declares those applications, and `POST /projects/{project_id}/applications` may not write
 one (`app.declared`). `.zitadel/meta/application.json` is the file's schema;
 it checks the shape only, not the two rules that follow. Each client sets its
 `client_id`, and each confidential client names its secret as
@@ -1282,7 +1289,7 @@ name the file and client, with `variable set NAME --secret` in
 Only the server, once the build is submitted, refuses these, as
 `application <slug>: …` lines in the `E_VALIDATION` hint:
 
-- a slug an application registered through `POST /applications` holds
+- a slug an application registered through `POST /projects/{project_id}/applications` holds
   (`app.registered`): pick another slug;
 - a changed `client_id` on a client a release deployed
   (`app.field_immutable`): a client keeps its `client_id`;

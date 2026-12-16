@@ -1,0 +1,12 @@
+language js
+
+// Every error a library raises on purpose extends ZitadelLibError
+// (apps/cli/src/lib/lib-error.ts), so it states a `reason` and a `code` and the
+// CLI words it in one place (apps/cli/AGENTS.md, Errors). A class that extends
+// `Error` directly is outside that, and nothing would word it. The base itself
+// and the CLI's own error in lib/errors.ts are the exceptions.
+`class $name extends Error { $body }` as $class where {
+  $filename <: r".*/apps/cli/src/lib/.*",
+  not $filename <: r".*/apps/cli/src/lib/(?:errors|lib-error)\.ts$",
+  register_diagnostic(span=$class, message="Extend ZitadelLibError, not Error: state a `reason` and a `code`, and word the reason in src/cli/core/advice.ts.", severity="error")
+}

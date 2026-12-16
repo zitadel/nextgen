@@ -169,10 +169,15 @@ describe("middlewareOptions", () => {
   it.each([
     ["the stored project", { projectId: "proj_server" }, "proj_server"],
     ["the public project id", { projectId: "" }, "proj_public"],
+    ["a stored project that Nuxt parsed to a number", { projectId: 123456 }, "123456"],
   ])("holds sessions to %s", (_label, zitadel, expected) => {
     expect(middlewareOptions(zitadel, { zitadelProjectId: "proj_public" }).projectId).toBe(
       expected,
     );
+  });
+
+  it("holds sessions to a public project id that Nuxt parsed to a number", () => {
+    expect(middlewareOptions({}, { zitadelProjectId: 123456 }).projectId).toBe("123456");
   });
 
   it("leaves the options Nitro stored as empty strings to the middleware's defaults", () => {

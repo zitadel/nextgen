@@ -88,7 +88,7 @@ export function translateFailure(error: unknown): unknown {
   if (error instanceof NetworkError) {
     return new UnavailableError(error.message, {
       url: error.url,
-      reason: error.reason,
+      why: error.reason,
       cause: error,
     });
   }

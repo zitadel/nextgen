@@ -253,7 +253,7 @@ USAGE
     GET|POST|PUT|PATCH|DELETE] [-F <value>...] [--file <value>] [--paginate]
 
 ARGUMENTS
-  [OPERATION...]  An operationId (queryUsers) or a path (/users/query), then the path parameters. Omit it to choose one.
+  [OPERATION...]  An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit it to choose one.
 
 FLAGS
   -F, --field=<value>...                  A field: name=value, or name:=json for JSON, typed by the operation's schema.
@@ -299,7 +299,7 @@ EXAMPLES
 
   $ zitadel api updateUser user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W -F attributes.age=1
 
-  $ zitadel api /users/user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W/passkeys --json
+  $ zitadel api /projects/proj_01JZ8Y3V4Q0K7N2M5P6R8S9T0X/users/user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W/teams --json
 
   $ zitadel api listEvents -F category=auth --paginate --json
 

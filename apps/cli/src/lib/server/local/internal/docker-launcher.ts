@@ -444,11 +444,14 @@ async function streamDocker(
   );
   const result = await subprocess;
   if (result.failed && !result.isCanceled) {
-    if (result.exitCode === undefined) {
-      throw result;
-    } else {
-      throw new Error(`docker ${args.join(" ")} exited with status ${result.exitCode}`);
-    }
+    throw new LocalServerError(
+      "docker-failed",
+      "E_VALIDATION",
+      result.exitCode === undefined
+        ? `docker ${args.join(" ")} could not be run`
+        : `docker ${args.join(" ")} exited with status ${result.exitCode}`,
+      { args, message: result.shortMessage },
+    );
   }
 }
 

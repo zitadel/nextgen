@@ -16,11 +16,39 @@ Edge support follows Angular's own: its server rendering targets Node, and the a
 
 TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes](https://github.com/zitadel/nextgen/blob/main/packages/AGENTS.md).
 
-## Reading the configuration and the API client
+## Setup
 
-`configureZitadel`, `getApi` and `getZitadelConfig` are the same functions the other SDKs export: `configureZitadel` registers the project handle, `getZitadelConfig` reads it back, and `getApi(project)` returns a typed API client for it.
+Register the project once, in the application's providers. Every widget and hook then reads it without a `project` input or any option:
 
-## Usage
+```ts
+// app.config.ts
+import type { ApplicationConfig } from '@angular/core';
+import { provideZitadel } from '@zitadel/sdk-angular';
+
+export const appConfig: ApplicationConfig = {
+  providers: [provideZitadel({ projectId: '…', proxyPath: '/__nextgen' })],
+};
+```
+
+`provideZitadel()` registers the project when the application injector is created, before the first component renders, so `injectSession()`, `injectUser()` and the widgets all see it from the first render, including in lazy-loaded routes. It takes the same options as `configureZitadel()` with the same defaults. The `proxyPath` defaults to `/__nextgen`.
+
+```ts
+import { Component } from '@angular/core';
+import { ZitadelLogin } from '@zitadel/sdk-angular';
+
+@Component({
+  standalone: true,
+  imports: [ZitadelLogin],
+  template: `<zitadel-auth-login purpose="login" postSignInUrl="/" />`,
+})
+export class LoginPage {}
+```
+
+`<zitadel-auth-logout postSignOutUrl="/login" />` needs no project input either.
+
+## Passing the project explicitly
+
+`configureZitadel`, `getApi` and `getZitadelConfig` are the same functions the other SDKs export. `configureZitadel({ ... })` returns the frozen project handle, and a second call with another project does not switch the page: `configureZitadel` is write-once, so it logs a warning and returns the first handle.
 
 ```ts
 import { Component } from '@angular/core';
@@ -31,13 +59,9 @@ const project = configureZitadel({ projectId: '…', proxyPath: '/__nextgen' });
 @Component({
   standalone: true,
   imports: [ZitadelLogin],
-  template: `<zitadel-auth-login
-    [project]="project"
-    purpose="login"
-    postSignInUrl="/"
-  />`,
+  template: `<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/" />`,
 })
-export class LoginPage {
+export class OtherLoginPage {
   project = project;
 }
 ```
@@ -58,7 +82,7 @@ The signed-in session card is `<zitadel-auth-session>` (exported as `ZitadelSess
 | Prop | Type | Default | Widgets | Description |
 | --- | --- | --- | --- | --- |
 | `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle from `configureZitadel(...)`. Wins over `projectId` and `proxyPath`. |
-| `projectId` | `string` | unset | Login, Logout, Session | Project id, read when no `project` handle is passed. |
+| `projectId` | `string` | unset | Login, Logout, Session | Project id, read only when neither a `project` handle nor a registered project is set. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Flow purpose. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
@@ -87,7 +111,7 @@ Each widget event reaches your code through the callback input named in the last
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
 
 ```html
-<zitadel-auth-login [project]="project" theme="light" [onFlowComplete]="track" />
+<zitadel-auth-login theme="light" [onFlowComplete]="track" />
 ```
 
 The `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details carry a `waitUntil(promise)`, and the component already registers whatever your callback returns on it: an `async` callback finishes before the widget navigates, for at most two seconds, exactly as in the React, Solid, Svelte, Vue and Qwik SDKs. Call `waitUntil` by hand only for work your callback starts after it returns.
@@ -122,7 +146,7 @@ export class AccountMenu {
 
 Call it in an injection context, such as a field initializer or the constructor of a component or service. The subscription ends when the owner is destroyed, through `DestroyRef`. `status`, `session`, `error` and `isRefreshing` are read-only signals.
 
-The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from `provideZitadel()` or `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -164,7 +188,7 @@ export class Greeting {
 The Angular components are tags (`zitadel-auth-login`, `zitadel-auth-logout` and `zitadel-auth-session`), and a tag already carries the standard HTML attributes: put `class`, `style`, `id`, `data-*` or `aria-*` on it and Angular applies them to the tag, the host element, not to the widget inside it. A host `id` or `class` therefore never reaches the `<zitadel-login>`, `<zitadel-logout>` or `<zitadel-session>` element.
 
 ```html
-<zitadel-auth-login [project]="project" class="login" data-testid="login" aria-label="Sign in" />
+<zitadel-auth-login class="login" data-testid="login" aria-label="Sign in" />
 ```
 
 ## Server rendering
@@ -178,13 +202,13 @@ If the app is served under a base path such as `/base`, put the base in front of
 Without a base path:
 
 ```html
-<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/" />
+<zitadel-auth-login purpose="login" postSignInUrl="/" />
 ```
 
 Under `/base`:
 
 ```html
-<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/base/" />
+<zitadel-auth-login purpose="login" postSignInUrl="/base/" />
 ```
 
 ## Proxying to the backend (deployment)

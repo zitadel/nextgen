@@ -24,6 +24,9 @@ locals {
   ])
 
   staging_services = toset(["server", "cloud-functions", "docs", "website"])
+
+  # Browsers keep to HTTPS for two years, as Vercel tells them.
+  staging_hsts = "Strict-Transport-Security: max-age=63072000"
 }
 
 resource "google_compute_global_address" "staging" {
@@ -81,6 +84,7 @@ resource "google_compute_backend_service" "staging" {
   custom_response_headers = [
     "X-Cache-Status: {cdn_cache_status}",
     "X-Cache-Id: {cdn_cache_id}",
+    local.staging_hsts,
   ]
 
   log_config {
@@ -167,11 +171,23 @@ resource "google_compute_managed_ssl_certificate" "staging" {
   depends_on = [google_project_service.staging]
 }
 
+# TLS 1.2 and up with forward-secret ciphers only; Google's default policy
+# still accepts TLS 1.0.
+resource "google_compute_ssl_policy" "staging" {
+  project         = local.staging.id
+  name            = "staging"
+  profile         = "MODERN"
+  min_tls_version = "TLS_1_2"
+
+  depends_on = [google_project_service.staging]
+}
+
 resource "google_compute_target_https_proxy" "staging" {
   project          = local.staging.id
   name             = "staging"
   url_map          = google_compute_url_map.staging.id
   ssl_certificates = [google_compute_managed_ssl_certificate.staging.id]
+  ssl_policy       = google_compute_ssl_policy.staging.id
 }
 
 resource "google_compute_global_forwarding_rule" "staging_https" {

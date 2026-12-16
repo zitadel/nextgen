@@ -340,7 +340,7 @@ describe("Lifecycle", () => {
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(ServerStartError);
-      expect(error).toMatchObject({ reason: "exited" });
+      expect(error).toMatchObject({ why: "exited" });
       await expect(world.server().state()).resolves.toMatchObject({ kind: "dead" });
     });
 
@@ -365,7 +365,7 @@ describe("Lifecycle", () => {
       const world = new World();
       world.onLaunch = () => undefined;
 
-      await expect(world.server().start()).rejects.toMatchObject({ reason: "exited" });
+      await expect(world.server().start()).rejects.toMatchObject({ why: "exited" });
 
       expect(world.launched).toEqual([8080]);
     });
@@ -377,7 +377,7 @@ describe("Lifecycle", () => {
       };
 
       await expect(world.server({ port: 9000 }).start()).rejects.toMatchObject({
-        reason: "exited",
+        why: "exited",
       });
 
       expect(world.launched).toEqual([9000]);
@@ -389,7 +389,7 @@ describe("Lifecycle", () => {
       world.onLaunch = () => undefined;
 
       await expect(world.server().start()).rejects.toMatchObject({
-        reason: "exited",
+        why: "exited",
         logTail: "listen tcp :8080: bind: address already in use",
       });
     });
@@ -400,7 +400,7 @@ describe("Lifecycle", () => {
       world.onLaunch = () => undefined;
 
       await expect(world.server().start()).rejects.toMatchObject({
-        reason: "exited",
+        why: "exited",
         logTail: undefined,
       });
     });
@@ -530,7 +530,7 @@ describe("Lifecycle", () => {
         .start()
         .catch((e: unknown) => e);
 
-      expect(error).toMatchObject({ reason: "timeout" });
+      expect(error).toMatchObject({ why: "timeout" });
       await expect(world.server().state()).resolves.toMatchObject({ kind: "dead" });
     });
 
@@ -572,7 +572,7 @@ describe("Lifecycle", () => {
       };
 
       await expect(world.server().start()).rejects.toMatchObject({
-        reason: "timeout",
+        why: "timeout",
         cleanup: { status: "failed" },
       });
     });
@@ -618,7 +618,7 @@ describe("Lifecycle", () => {
       });
 
       expect(error).toBeInstanceOf(ServerStartError);
-      expect(error).toMatchObject({ reason: "timeout", cleanup: { status: "stopped" } });
+      expect(error).toMatchObject({ why: "timeout", cleanup: { status: "stopped" } });
     });
 
     it("reports what the cleanup of a failed start did", async () => {
@@ -833,5 +833,48 @@ describe("claimFreePort", () => {
 
     await expect(claimFreePort(ports, undefined, 65_530)).rejects.toBeInstanceOf(NoFreePortError);
     expect(Math.max(...tried)).toBe(65_535);
+  });
+});
+
+describe("ServerStartError", () => {
+  const record = { pid: 7, port: 8080, server_url: "http://localhost:8080" };
+
+  it.each([
+    ["exited", "server-exited", "Local Zitadel server process exited before becoming healthy"],
+    ["timeout", "server-unready", "Local Zitadel server did not become healthy"],
+  ] as const)("states %s as %s", (why, kind, message) => {
+    const error = new ServerStartError(why, record, { status: "stopped" } as never, {}, "boom");
+
+    expect(error).toMatchObject({ kind, message });
+    expect(error.details).toEqual({ server_url: record.server_url, log_tail: "boom" });
+  });
+
+  it("states a server that could not be stopped as left running", () => {
+    const cleanup = { status: "failed" } as never;
+    const error = new ServerStartError("exited", record, cleanup, {});
+
+    expect(error.kind).toBe("server-start-left-running");
+    expect(error.details).toEqual({
+      startup_error: {
+        code: "E_NETWORK",
+        message: "Local Zitadel server process exited before becoming healthy",
+        details: { server_url: record.server_url },
+      },
+      stop_result: cleanup,
+    });
+  });
+});
+
+describe("ServerStopError", () => {
+  const record = { pid: 7, port: 8080, server_url: "http://localhost:8080" };
+
+  it.each([
+    ["start", "existing-server-did-not-stop", "Existing local Zitadel server did not stop"],
+    ["stop", "server-did-not-stop", "The server did not stop"],
+  ] as const)("states a failure during %s as %s", (during, kind, message) => {
+    expect(new ServerStopError(record, { status: "failed" } as never, during)).toMatchObject({
+      kind,
+      message,
+    });
   });
 });

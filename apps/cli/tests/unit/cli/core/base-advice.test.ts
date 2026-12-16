@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { LocalServerCommand } from "@/cli/commands/server-command";
 import { BaseCommand } from "@/cli/core";
-import { LOCAL_SERVER_ADVICE } from "@/lib/suggestion/local-server-advice";
+import { WORDINGS, wordedError } from "@/cli/core/advice";
+import { ZitadelError } from "@/lib/errors";
 import { Spelling } from "@/lib/suggestion";
 import { LocalServerError, type LocalServerErrorKind } from "@/lib/server";
 import { aConfigAt } from "@tests/helpers/suggestions";
@@ -45,20 +46,55 @@ function publicHint(hint: string): string {
     .replaceAll("`", "");
 }
 
-const KINDS = Object.keys(LOCAL_SERVER_ADVICE) as LocalServerErrorKind[];
+const KINDS: readonly LocalServerErrorKind[] = [
+  "not-running",
+  "not-responding",
+  "not-started",
+  "record-unreadable",
+  "record-malformed",
+  "admin-unreadable",
+  "admin-malformed",
+  "admin-not-found",
+  "env-unreadable",
+  "package-missing",
+  "cannot-launch",
+  "docker-failed",
+  "start-in-progress",
+  "session-exchange-failed",
+  "platform-missing",
+  "processes-did-not-stop",
+  "docker-unavailable",
+  "no-free-port",
+  "port-in-use",
+  "server-exited",
+  "server-unready",
+  "server-start-left-running",
+  "existing-server-did-not-stop",
+  "not-a-directory",
+  "processes-unlistable",
+  "permit-mismatch",
+  "server-did-not-stop",
+];
+
+/** The hint the table words a local-server failure with, before it is spelled out. */
+function wordedHint(error: LocalServerError): string | undefined {
+  return WORDINGS[error.kind]?.hint;
+}
 
 describe("BaseCommand advice for failures of the local server", () => {
   it.each(KINDS)("adds the advice for a %s failure of the local server", async (kind) => {
     const command = new Failing([], aConfigAt(VERSION));
 
-    await command.failWith(new LocalServerError(kind, "E_VALIDATION", "It failed", { fact: 1 }));
+    const error = new LocalServerError(kind, "E_VALIDATION", "It failed", { fact: 1 });
+
+    await command.failWith(error);
 
     expect(command.json).toEqual([
       expect.objectContaining({
         status: "error",
         message: "It failed",
-        hint: publicHint(LOCAL_SERVER_ADVICE[kind].hint),
-        details: { fact: 1 },
+        hint: publicHint(wordedHint(error) ?? ""),
+        details: expect.objectContaining({ fact: 1 }),
       }),
     ]);
   });
@@ -160,11 +196,15 @@ describe("BaseCommand advice for failures of the local server", () => {
   it.each(["admin-not-found", "session-exchange-failed"] as const)(
     "never has an agent run a reset for a %s failure",
     (kind) => {
-      const advice: { next?: readonly unknown[] } = LOCAL_SERVER_ADVICE[kind];
+      const worded = wordedError(
+        new LocalServerError(kind, "E_VALIDATION", "It failed", { fact: 1 }),
+        "",
+      );
 
+      expect(worded).toBeInstanceOf(ZitadelError);
       expect(
-        (advice.next ?? []).filter((step) => {
-          return typeof step === "object" && (step as { id?: string }).id === "reset";
+        (worded instanceof ZitadelError ? (worded.nextCommands ?? []) : []).filter((step) => {
+          return typeof step === "object" && step.id === "reset";
         }),
       ).toEqual([]);
     },

@@ -3,7 +3,7 @@ title: useMyTeams
 description: Read the teams the signed-in user belongs to from Svelte components.
 ---
 
-`useMyTeams()` reads the teams the signed-in user belongs to, for your own account UI. It calls `GET /users/me/teams`. Components that call it with the same options share one read.
+`useMyTeams()` reads the teams the signed-in user belongs to, for your own account UI. It calls `GET /projects/{project_id}/users/me/teams`. Components that call it with the same options share one read.
 
 ## Usage
 

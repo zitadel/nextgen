@@ -3,7 +3,7 @@ import type { ZitadelSessionResult } from "./types.js";
 
 /**
  * Reads whether a user is signed in, and who, for an app's own UI. The store reads the project that
- * `configureZitadel()` set up, so the hook takes no options.
+ * the plugin or `configureZitadel()` set up, so the hook takes no options.
  *
  * @example
  * ```html

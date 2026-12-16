@@ -10,7 +10,7 @@ the event the request carries.
 ## Delivery
 
 - One `POST` per event, with `Content-Type: application/json`. The body is the
-  event as `GET /events` returns it; its `event_type` names the page that
+  event as `GET /projects/{project_id}/events` returns it; its `event_type` names the page that
   describes it.
 - Any 2xx status acknowledges the event. Any other status, a failed connection,
   or no response within 10 seconds leaves it undelivered: the server sends it
