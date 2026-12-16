@@ -1,0 +1,10 @@
+title: ProjectExpiredPayload
+type: object
+description: Payload for `project.expired` events.
+required:
+  - claim_deadline
+properties:
+  claim_deadline:
+    type: string
+    format: date-time
+    description: When the project's claim window closed, 14 days after it was created.

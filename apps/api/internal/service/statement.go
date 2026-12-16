@@ -257,6 +257,12 @@ type ProjectRegistryStatements interface {
 	// ListProjectRegistry pages every entry, ordered and filtered as opts
 	// says: the projects a platform admin can act on (ADR 075 §6).
 	ListProjectRegistry(ctx context.Context, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error)
+	// ListUnclaimedProjects lists up to limit projects of cellID that this
+	// database holds and no team holds, created before createdBefore, oldest
+	// first and after the cursor after (zero: from the start), ordered by
+	// creation and id: what the cell.unclaimed_deletion job deletes (ADR 046,
+	// amendment of 2026-12-16).
+	ListUnclaimedProjects(ctx context.Context, cellID string, createdBefore time.Time, after domain.UnclaimedProject, limit int) ([]domain.UnclaimedProject, error)
 }
 
 // OriginStatements persists project origin patterns under the natural key

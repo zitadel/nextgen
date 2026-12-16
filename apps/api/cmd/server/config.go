@@ -105,6 +105,12 @@ type CellConfig struct {
 	// cell (POST /api/v1/platform/cells). A cell joins with it at its first
 	// start and keeps its key in its database, so a later start needs none.
 	JoinToken string `mapstructure:"join_token"`
+	// UnclaimedDeletion configures the cell.unclaimed_deletion job, which a
+	// cell, the platform's built-in one included, runs to delete the
+	// projects nobody claimed within the claim window (ADR 046, amendment
+	// of 2026-12-16): NEXTGEN_CELL_UNCLAIMED_DELETION_WINDOW, _PERIOD,
+	// _BATCH_SIZE and _DRY_RUN. An `all` server runs no such job.
+	UnclaimedDeletion service.UnclaimedDeletionConfig `mapstructure:"unclaimed_deletion"`
 }
 
 // Validate refuses an id that is not a cell id: `_` separates the parts of a
@@ -113,7 +119,7 @@ func (c CellConfig) Validate() error {
 	if !domain.ValidCellID(c.ID) {
 		return fmt.Errorf("cell.id (NEXTGEN_CELL_ID) %q is not a cell id: a lowercase letter, then 1 to 15 lowercase letters or digits", c.ID)
 	}
-	return nil
+	return c.UnclaimedDeletion.Validate()
 }
 
 // validateRole holds the configuration to what its role can serve with.
