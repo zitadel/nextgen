@@ -1,10 +1,14 @@
 # Drops data of the Cloud Run previews (cloud-preview.yml), and nothing
 # else does:
 #
-# - "reset", by hand: one pull request's preview, named by its number or
-#   branch, starts over. Its branch's
-#   database is dropped and the service rolls a new revision, which creates,
-#   migrates and seeds a fresh one. Needs write access to run.
+# - "reset": one pull request's preview starts over. Its branch's database
+#   is dropped and the service rolls a new revision, which creates, migrates
+#   and seeds a fresh one. A `/reset-preview` comment on the pull request
+#   starts it, or a run by hand naming its number or branch. Both need write
+#   access to the repository: GitHub asks it of a run by hand, and the job
+#   checks it of the commenter, since anyone may comment on a public
+#   repository. A comment's run is main's workflow on main's checkout, so
+#   nothing of the pull request's code runs with the token.
 # - "sweep", daily or by hand: drops every database of a branch that heads
 #   no open pull request and no deployment stamped for 3 days, and every one
 #   no deployment stamped for 30 days, as preview-cleanup.yml does on
@@ -16,6 +20,8 @@
 name: cloud-preview-maintenance
 
 on:
+  issue_comment:
+    types: [created]
   schedule:
     - cron: "37 4 * * *"
   workflow_dispatch:
@@ -36,10 +42,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: cloud-preview-maintenance-${{ inputs.task == 'reset' && inputs.preview || 'sweep' }}
-  cancel-in-progress: false
-
 env:
   PROJECT: zitadel-cloud-preview
   REGION: europe-west3
@@ -50,17 +52,44 @@ env:
   RUN_SA: preview-run@zitadel-cloud-preview.iam.gserviceaccount.com
 
 jobs:
+  # Every comment in the repository starts this workflow; only a
+  # `/reset-preview` on a pull request runs the job. The concurrency is the
+  # job's, so the skipped runs of other comments never queue behind a reset.
   reset:
-    if: github.event_name == 'workflow_dispatch' && inputs.task == 'reset'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.task == 'reset')
+      || (github.event_name == 'issue_comment'
+        && github.event.issue.pull_request
+        && startsWith(github.event.comment.body, '/reset-preview'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    concurrency:
+      group: cloud-preview-reset-${{ inputs.preview || github.event.issue.number }}
+      cancel-in-progress: false
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
       id-token: write
     env:
-      PREVIEW: ${{ inputs.preview }}
+      PREVIEW: ${{ inputs.preview || github.event.issue.number }}
+      COMMENT_ID: ${{ github.event.comment.id }}
+      GH_TOKEN: ${{ github.token }}
     steps:
+      # read and triage come back as "read", maintain as "write".
+      - name: Check the commenter may reset
+        if: github.event_name == 'issue_comment'
+        env:
+          COMMENTER: ${{ github.event.comment.user.login }}
+        run: |
+          set -euo pipefail
+          permission="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$COMMENTER/permission" --jq .permission)"
+          case "$permission" in
+            admin | write) ;;
+            *) echo "::error::$COMMENTER has $permission access; resetting a preview needs write"; exit 1 ;;
+          esac
+          gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" -f content=eyes >/dev/null
+          echo "ALLOWED=1" >>"$GITHUB_ENV"
+
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -68,8 +97,6 @@ jobs:
       # A number names the pull request; anything else the branch of an
       # open one.
       - name: Find the pull request
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           case "$PREVIEW" in
@@ -99,10 +126,32 @@ jobs:
             --container=server --update-env-vars="PREVIEW_RESET_AT=$(date -u +%Y%m%dT%H%M%SZ)"
           echo "### Preview #$PR reset" >>"$GITHUB_STEP_SUMMARY"
 
+      - name: Answer the comment
+        if: always() && github.event_name == 'issue_comment'
+        env:
+          OUTCOME: ${{ job.status }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          # A refused commenter gets a reaction only, so nobody can make the
+          # bot write comments.
+          reactions="repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions"
+          if [ "$OUTCOME" = success ]; then
+            gh api "$reactions" -f content=rocket >/dev/null
+          elif [ -z "${ALLOWED:-}" ]; then
+            gh api "$reactions" -f content=-1 >/dev/null
+          else
+            run="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" \
+              -f body="The preview was not reset: [the run]($run) says why." >/dev/null
+          fi
+
   sweep:
-    if: github.event_name == 'schedule' || inputs.task == 'sweep'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.task == 'sweep')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    concurrency:
+      group: cloud-preview-sweep
+      cancel-in-progress: false
     permissions:
       contents: read
       pull-requests: read

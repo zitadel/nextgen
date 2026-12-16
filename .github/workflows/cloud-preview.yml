@@ -15,12 +15,17 @@
 #
 # Vercel previews stay the merge gate while this runs beside them.
 #
+# The pull request gets one comment with the preview's addresses, kept up
+# to date by every deploy.
+#
 # Closing the pull request deletes the service and keeps the database, so
 # reopening it brings the data back. Only a deliberate run drops data:
-# cloud-preview-maintenance.yml resets one preview by hand and sweeps the
-# databases of closed pull requests after 3 days.
+# cloud-preview-maintenance.yml resets one preview (a `/reset-preview`
+# comment, or by hand) and sweeps the databases of closed pull requests after
+# 3 days.
 #
-# Fork and Dependabot pull requests get no token, so no preview.
+# Only branches of this repository get a preview, so only people with write
+# access: fork and Dependabot pull requests get no token, so no preview.
 name: cloud-preview
 
 on:
@@ -56,6 +61,8 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
     env:
       BRANCH: ${{ github.head_ref }}
       COMMIT: ${{ github.event.pull_request.head.sha }}
@@ -211,6 +218,45 @@ jobs:
             --project="$PROJECT" --freshness=30m --limit=200 --order=asc \
             --format='value(timestamp,labels.container_name,severity,textPayload,jsonPayload.msg,jsonPayload.message,jsonPayload.error)' || true
 
+  # A job of its own, so the build's steps never hold a token that writes to
+  # the pull request.
+  comment:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Comment the preview's addresses
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ needs.deploy.outputs.url }}
+          PR: ${{ github.event.pull_request.number }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          reset="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/cloud-preview-maintenance.yml"
+          .github/scripts/cloud-preview-comment.sh "$PR" <<EOF
+          ### GCP preview
+
+          | | |
+          | --- | --- |
+          | Console | $URL/console/ |
+          | Website | $URL/ |
+          | Docs | $URL/docs |
+          | Traces | [Cloud Trace](https://console.cloud.google.com/traces/explorer?project=${PROJECT}), filter \`vcs.change.id\` = \`${PR}\` |
+
+          Deployed \`${COMMIT:0:12}\`. Every push deploys again and keeps the data.
+
+          **Start over with fresh data:** comment \`/reset-preview\`. It drops this branch's database, and the preview creates, migrates and seeds a new one within a few minutes. Only people with write access to the repository can reset a preview; [cloud-preview-maintenance]($reset) does the same by hand (task \`reset\`, preview \`${PR}\`).
+
+          Closing the pull request removes the preview and keeps its database for 3 days, so reopening it brings the data back.
+          EOF
+
   remove:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository
@@ -218,8 +264,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
+      contents: read
       id-token: write
+      pull-requests: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ env.WIF_PROVIDER }}
@@ -234,3 +286,14 @@ jobs:
           else
             echo "no service $SERVICE: nothing to delete"
           fi
+
+      - name: Say so in the preview's comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          .github/scripts/cloud-preview-comment.sh "$PR" edit <<EOF
+          ### GCP preview
+
+          Removed with the pull request's close. Its database is kept for 3 days: reopening the pull request brings the preview back with its data.
+          EOF
