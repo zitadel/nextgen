@@ -51,6 +51,40 @@ func TestAuthAttemptStatements_HandoffRefusesSecond(t *testing.T) {
 	})
 }
 
+func TestAuthAttemptStatements_DeleteUserAuthAttempts(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID := ensureProject(t, d.stmts)
+		otherProjectID := ensureProject(t, d.stmts)
+		userID := "user_" + uniqueSuffix(t)
+
+		verified := attemptWithPassword(t, d.stmts, projectID, userID)
+		_, handedOff := handoffCompletedAttempt(t, d.stmts, projectID, func(a *domain.AuthAttempt) {
+			a.RequiredChecks = []domain.AuthCheckType{domain.AuthCheckTypeUser, domain.AuthCheckTypePassword}
+			a.Checks = []domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}, domain.SetAuthFactorPassword(time.Now().UTC())}
+		})
+		someoneElses := attemptWithPassword(t, d.stmts, projectID, userID+"_other")
+		elsewhere := attemptWithPassword(t, d.stmts, otherProjectID, userID)
+		unbound := createBareAttempt(t, d.stmts, projectID)
+
+		require.NoError(t, d.stmts.DeleteUserAuthAttempts(t.Context(), projectID, userID))
+
+		for _, id := range []string{verified.ID, handedOff.ID} {
+			_, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, id)
+			assert.ErrorIs(t, err, domain.ErrAuthAttemptNotFound())
+		}
+		_, err := d.stmts.GetAuthAttemptByHandoffToken(t.Context(), projectID, handedOff.HandoffToken.TokenHash)
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptNotFound())
+		for _, kept := range []*domain.AuthAttempt{someoneElses, unbound} {
+			_, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, kept.ID)
+			assert.NoError(t, err)
+		}
+		_, err = d.stmts.GetAuthAttemptByID(t.Context(), otherProjectID, elsewhere.ID)
+		assert.NoError(t, err)
+
+		require.NoError(t, d.stmts.DeleteUserAuthAttempts(t.Context(), projectID, userID))
+	})
+}
+
 func TestAuthAttemptStatements_Get(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		t.Run("by_id_returns_handed_off_attempt", func(t *testing.T) {

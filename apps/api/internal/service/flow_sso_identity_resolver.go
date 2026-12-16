@@ -33,6 +33,9 @@ var _ flowengine.SSOIdentityService = (*FlowSSOIdentityResolver)(nil)
 func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.SSOLoadInput) (*flowengine.SSOParkedIdentity, error) {
 	stmts := r.db.Statements()
 	attempt, err := stmts.GetAuthAttemptByID(ctx, in.ProjectID, in.AttemptID)
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return nil, domain.ErrFlowRestartRequired()
+	}
 	if err != nil {
 		return nil, fmt.Errorf("load parked sso identity: read attempt: %w", err)
 	}
@@ -137,6 +140,9 @@ func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.
 
 func (r *FlowSSOIdentityResolver) LoadCollected(ctx context.Context, in flowengine.SSOLoadInput) (*flowengine.SSOParkedIdentity, error) {
 	attempt, err := r.db.Statements().GetAuthAttemptByID(ctx, in.ProjectID, in.AttemptID)
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return nil, domain.ErrFlowRestartRequired()
+	}
 	if err != nil {
 		return nil, fmt.Errorf("load collected sso identity: read attempt: %w", err)
 	}
@@ -224,6 +230,9 @@ func (r *FlowSSOIdentityResolver) BindLinked(ctx context.Context, in flowengine.
 // ErrSSOStateInvalid when the row was settled or replaced, before any write.
 func bindSSOIdentity(ctx context.Context, stmts AllStatements, in flowengine.SSOBindInput) error {
 	attempt, err := stmts.GetAuthAttemptByID(ctx, in.ProjectID, in.AttemptID)
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return domain.ErrFlowRestartRequired()
+	}
 	if err != nil {
 		return fmt.Errorf("bind sso identity: read attempt: %w", err)
 	}
