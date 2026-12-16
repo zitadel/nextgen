@@ -126,6 +126,34 @@ func (s authzAssignmentStatements) CreateAuthzAssignment(ctx context.Context, a 
 	if err := authz.ValidateAssignment(a); err != nil {
 		return err
 	}
+	if authz.NeedsPlatformPrincipalCheck(a) {
+		var c statementCompiler
+		authz.WritePlatformPrincipalExists(&c, sqliteAuthzEnv(), a)
+		var platform bool
+		if err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&platform); err != nil {
+			return wrapError(err)
+		}
+		if platform {
+			return authz.ErrPlatformGrantOutsidePlatformAccess
+		}
+	}
+	return s.insertAuthzAssignment(ctx, a)
+}
+
+// CreatePlatformGrant implements [service.PlatformAccessStatements].
+func (s authzAssignmentStatements) CreatePlatformGrant(ctx context.Context, a *domain.AuthzAssignment) error {
+	if err := authz.ValidateAssignment(a); err != nil {
+		return err
+	}
+	return s.insertAuthzAssignment(ctx, a)
+}
+
+// RevokePlatformGrant implements [service.PlatformAccessStatements].
+func (s authzAssignmentStatements) RevokePlatformGrant(ctx context.Context, projectID, id string) error {
+	return s.RevokeAuthzAssignment(ctx, projectID, id)
+}
+
+func (s authzAssignmentStatements) insertAuthzAssignment(ctx context.Context, a *domain.AuthzAssignment) error {
 	if err := ensureManagedID(&a.ID, domain.PrefixAuthzAssignment); err != nil {
 		return err
 	}
@@ -289,37 +317,13 @@ func (s authzAssignmentStatements) HasActiveOwningTeamGrant(ctx context.Context,
 	return owns, nil
 }
 
-// ListAuthorizedProjects implements [service.AuthzAssignmentStatements].
-func (s authzAssignmentStatements) ListAuthorizedProjects(ctx context.Context, homeProjectID, userID string, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error) {
-	projects, nextCursor, err := pagination.Page(opts.Pagination, projectSchema, func(limit uint32) ([]*domain.Project, error) {
-		opts := opts.WithLimit(limit)
-		var compiler statementCompiler
-		compiler.WriteString(projectQuery)
-		compiler.WriteString(" WHERE id IN (")
-		authz.WriteAuthorizedProjectIDs(&compiler, sqliteAuthzEnv(), homeProjectID, userID)
-		compiler.WriteString(")")
-		if err := compileWhereRest(&compiler, opts, projectSchema); err != nil {
-			return nil, err
-		}
-
-		rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)
-		if err != nil {
-			return nil, wrapError(err)
-		}
-		defer rows.Close()
-		projects, err := collectRows(rows, scanProject)
-		if err != nil {
-			return nil, wrapError(err)
-		}
-		return projects, nil
+// ListMyProjects implements [service.PlatformAccessStatements].
+func (s authzAssignmentStatements) ListMyProjects(ctx context.Context, homeProjectID, userID string, opts *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.ProjectRegistryEntry], error) {
+	return listProjectRegistry(ctx, s.client, opts, func(c *statementCompiler) {
+		c.WriteString("project_id IN (")
+		authz.WriteAuthorizedProjectIDs(c, sqliteAuthzEnv(), homeProjectID, userID)
+		c.WriteString(")")
 	})
-	if err != nil {
-		return nil, err
-	}
-	return &database.ListResult[*domain.Project]{
-		Items:      projects,
-		NextCursor: nextCursor,
-	}, nil
 }
 
 func scanAuthzAssignment(rows *sql.Rows) (*domain.AuthzAssignment, error) {
@@ -350,7 +354,10 @@ func scanAuthzAssignment(rows *sql.Rows) (*domain.AuthzAssignment, error) {
 	return a, nil
 }
 
-var _ service.AuthzAssignmentStatements = (*authzAssignmentStatements)(nil)
+var (
+	_ service.AuthzAssignmentStatements = (*authzAssignmentStatements)(nil)
+	_ service.PlatformAccessStatements  = (*authzAssignmentStatements)(nil)
+)
 
 // ListProjectMembers implements [service.AuthzAssignmentStatements].
 func (s authzAssignmentStatements) ListProjectMembers(ctx context.Context, projectID, minRelation string, page database.Page[domain.ProjectMemberField]) (*database.ListResult[*domain.ProjectMemberRecord], error) {

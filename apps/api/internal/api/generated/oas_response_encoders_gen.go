@@ -11483,7 +11483,7 @@ func encodeGetOAuthSettingsResponse(response GetOAuthSettingsRes, w http.Respons
 
 func encodeGetPlatformResponse(response GetPlatformRes, w http.ResponseWriter, span trace.Span) error {
 	switch response := response.(type) {
-	case *ProjectDetailResponse:
+	case *ProjectResponse:
 		if err := func() error {
 			if err := response.Validate(); err != nil {
 				return err
@@ -14988,7 +14988,7 @@ func encodeGetPolicyRevisionResponse(response GetPolicyRevisionRes, w http.Respo
 
 func encodeGetProjectResponse(response GetProjectRes, w http.ResponseWriter, span trace.Span) error {
 	switch response := response.(type) {
-	case *ProjectDetailResponse:
+	case *ProjectResponse:
 		if err := func() error {
 			if err := response.Validate(); err != nil {
 				return err
@@ -31818,7 +31818,7 @@ func encodeUpdateMyUserResponse(response UpdateMyUserRes, w http.ResponseWriter,
 
 func encodeUpdatePlatformResponse(response UpdatePlatformRes, w http.ResponseWriter, span trace.Span) error {
 	switch response := response.(type) {
-	case *ProjectDetailResponse:
+	case *ProjectResponse:
 		if err := func() error {
 			if err := response.Validate(); err != nil {
 				return err
@@ -32253,7 +32253,7 @@ func encodeUpdatePlatformUserResponse(response UpdatePlatformUserRes, w http.Res
 
 func encodeUpdateProjectResponse(response UpdateProjectRes, w http.ResponseWriter, span trace.Span) error {
 	switch response := response.(type) {
-	case *ProjectDetailResponse:
+	case *ProjectResponse:
 		if err := func() error {
 			if err := response.Validate(); err != nil {
 				return err

@@ -4,8 +4,13 @@ get:
   x-zitadel-availability: platform
   summary: Get the platform
   description: |
-    Returns a project's current state: its name, origins, password hashing
-    method and owning team.
+    Returns a project's current state: its name, origins and password
+    hashing method.
+
+    The team that holds the project is not part of it: which people and
+    teams of the platform may act on a project is the platform's, read with
+    `listProjectMembers` (`GET /projects/{project_id}/members`) or
+    `listMyProjects` (`GET /platform/users/me/projects`).
 
     Authenticate with the project secret, or with the session of a signed-in
     person who holds a role on the project.
@@ -31,7 +36,7 @@ get:
       content:
         application/json:
           schema:
-            $ref: ../../../projects/project-detail-response.yaml
+            $ref: ../../../projects/project-response.yaml
     '401':
       $ref: ../../../../components/responses/unauthorized-response.yaml
       description: Missing or invalid credentials.
@@ -93,7 +98,7 @@ patch:
       content:
         application/json:
           schema:
-            $ref: ../../../projects/project-detail-response.yaml
+            $ref: ../../../projects/project-response.yaml
     '400':
       $ref: ../../../projects/by_id/errors/updateProject-bad-request.yaml
       description: Invalid request body.

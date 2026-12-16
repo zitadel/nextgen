@@ -214,8 +214,9 @@ func TestClaimService_InitRecordsTheChallenge(t *testing.T) {
 	assert.JSONEq(t, `{"expires_at":"`+created.ExpiresAt.Format(time.RFC3339Nano)+`"}`, string(event.Payload))
 }
 
-// Complete writes role_assignment.created for the owning-team grant and claim.completed
-// for the challenge, both with the claiming human as actor.
+// Complete writes role_assignment.created for the owning-team grant, on the
+// platform project, and claim.completed for the challenge, on the claimed
+// project, both with the claiming human as actor.
 func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 	t.Parallel()
 	ctrl := gomock.NewController(t)
@@ -235,7 +236,7 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 	stmts.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 		Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, "team_1", "usr_1")}, nil)
 	stmts.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(nil)
-	stmts.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).DoAndReturn(
+	stmts.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).DoAndReturn(
 		func(_ context.Context, a *domain.AuthzAssignment) error {
 			a.ID = "asgn_1"
 			a.CreatedAt = time.Date(2026, 8, 14, 12, 0, 0, 0, time.UTC)
@@ -264,6 +265,12 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 	assert.Equal(t, domain.EventTypeRoleAssignmentCreated, granted.EventType)
 	assert.Equal(t, "authz_assignment", *granted.EntityType)
 	assert.Equal(t, "asgn_1", *granted.EntityID)
+	// The holding team's role is the platform's: its event is on the
+	// platform project's list and names the project it is on (ADR 103 §4).
+	assert.Equal(t, claimPlatformProjID, granted.ProjectID)
+	assert.JSONEq(t, `{"principal_type":"team","principal_id":"team_1","role":"team","resource":"project","project_id":"proj_1"}`, string(granted.Payload))
+	require.NotNil(t, granted.ActorID)
+	assert.Equal(t, "usr_1", *granted.ActorID)
 
 	require.NotNil(t, completed)
 	assert.Equal(t, domain.EventTypeClaimCompleted, completed.EventType)
@@ -475,7 +482,7 @@ func TestClaimService_Complete(t *testing.T) {
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, teamID, "usr_1")}, nil)
 				s.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(nil)
-				s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).DoAndReturn(
+				s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, a *domain.AuthzAssignment) error {
 						assert.Equal(t, "proj_1", a.ProjectID)
 						assert.Equal(t, domain.SystemCatalogID, a.CatalogID)
@@ -642,7 +649,7 @@ func TestClaimService_Complete(t *testing.T) {
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, teamID, "usr_1")}, nil)
 				s.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(nil)
-				s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).
+				s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).
 					Return(database.NewUniqueError("authz_assignments", "authz_assignments_one_owning_team", nil))
 				// The post-transaction re-read sees the winner's grant.
 				s.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(claimableProject(), nil)
@@ -660,7 +667,7 @@ func TestClaimService_Complete(t *testing.T) {
 				s.EXPECT().ListAuthzAssignments(gomock.Any(), claimPlatformProjID, domain.AuthzPrincipalTypeUser, "usr_1", false).
 					Return([]*domain.AuthzAssignment{domain.NewTeamAdminAssignment(claimPlatformProjID, teamID, "usr_1")}, nil)
 				s.EXPECT().MarkChallengeCompleted(gomock.Any(), "proj_1", claimTokenID).Return(nil)
-				s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).Return(errors.New("boom"))
+				s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).Return(errors.New("boom"))
 			},
 			wantErr: domain.ErrInternal(nil),
 		},

@@ -1428,13 +1428,12 @@ project's console, and records the owning team in the project's own
 `.zitadel/secret`; one past its 14 days fails with `E_VALIDATION` and no
 `next_commands`, since a new link cannot reopen it.
 For a project on the hosted cloud, `status` and `doctor` read the owning team
-from `.zitadel/secret` and ask the server when it names none, so a project
-claimed from another machine reads as claimed
-(`data.project.claim.kind: "attached"`) with `recorded: false`. `status` then
-suggests `claim`, and `doctor` warns (`details.recorded: false`) and suggests
-`doctor --fix`; either writes the team into the record. A team learned this way
-has no `claimed_at`. When the server cannot be reached they report the local
-record.
+from `.zitadel/secret` alone and ask the server nothing: the server does not
+name a project's team to its secret. A project claimed from another machine
+reads as detached there (`data.project.claim.kind: "detached"`), and both
+suggest `claim`, which skips with
+`reason: "already-claimed"` and writes the team into the record. A team
+learned this way has no `claimed_at`.
 
 To get a person to the console of a project on a hosted or self-hosted server,
 run `console --no-open --json`: with no local server started in the directory it

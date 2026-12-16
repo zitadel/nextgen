@@ -66,7 +66,7 @@ func TestTeamRole(t *testing.T) {
 		t.Helper()
 		resp, err := member.GetProject(t.Context(), api.GetProjectParams{ProjectID: api.ProjectID(f.customer.ID)})
 		require.NoError(t, err)
-		_, ok := resp.(*api.ProjectDetailResponse)
+		_, ok := resp.(*api.ProjectResponse)
 		return ok
 	}
 

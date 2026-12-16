@@ -257,10 +257,10 @@ func TestInvitationService_Accept(t *testing.T) {
 			expectActiveUserPrincipal(s, accepter)
 			s.EXPECT().ListAuthzAssignments(gomock.Any(), invitationProjectID, domain.AuthzPrincipalTypeUser, accepter, false).Return(tc.held, nil)
 			if tc.revokes != "" {
-				s.EXPECT().RevokeAuthzAssignment(gomock.Any(), invitationProjectID, tc.revokes).Return(tc.revokeErr)
+				s.EXPECT().RevokePlatformGrant(gomock.Any(), invitationProjectID, tc.revokes).Return(tc.revokeErr)
 			}
 			if tc.wantCreate {
-				s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).DoAndReturn(
+				s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).DoAndReturn(
 					func(_ context.Context, asgn *domain.AuthzAssignment) error {
 						assert.Equal(t, accepter, asgn.PrincipalID)
 						assert.Equal(t, domain.AuthzPrincipalTypeUser, asgn.PrincipalType)
@@ -313,7 +313,8 @@ func TestInvitationService_Accept(t *testing.T) {
 			name:      "an unclaimed project",
 			createdBy: new("user_admin"),
 			setup: func(s *servicemocks.MockAllStatements, _ *domain.Invitation) {
-				s.EXPECT().GetProject(gomock.Any(), invitationProjectID, service.ProjectQueryOptions{OwningTeam: true}).Return(&domain.Project{ID: invitationProjectID}, nil)
+				s.EXPECT().GetProjectByID(gomock.Any(), invitationProjectID).Return(&domain.Project{ID: invitationProjectID}, nil)
+				s.EXPECT().GetActiveOwningTeamGrant(gomock.Any(), invitationProjectID).Return(nil, database.NewNoRowFoundError(nil))
 			},
 			wantErr: domain.ErrInvitationProjectUnclaimed(),
 		},
@@ -406,7 +407,7 @@ func TestInvitationService_Accept(t *testing.T) {
 		expectClaimedProject(s, invitationProjectID)
 		expectActiveUserPrincipal(s, accepter)
 		s.EXPECT().ListAuthzAssignments(gomock.Any(), invitationProjectID, domain.AuthzPrincipalTypeUser, accepter, false).Return(nil, nil)
-		s.EXPECT().CreateAuthzAssignment(gomock.Any(), gomock.Any()).Return(nil)
+		s.EXPECT().CreatePlatformGrant(gomock.Any(), gomock.Any()).Return(nil)
 		expectStatusChange(s, entity, domain.InvitationStatusAccepted, accepter)
 
 		_, err := svc.Accept(t.Context(), invitationToken, accepter)

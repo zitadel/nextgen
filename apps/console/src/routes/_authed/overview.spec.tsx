@@ -30,7 +30,6 @@ function serveProject() {
         origins: [{ pattern: "https://app.acme.com", kind: "primary" }],
         created_at: AT,
         updated_at: AT,
-        owning_team_id: "team_1",
       }),
     ),
   );

@@ -216,7 +216,7 @@ func TestListMyProjects(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.Len(t, listed.Projects, 1)
-		assert.Equal(t, kept.ID, listed.Projects[0].ID)
+		assert.Equal(t, kept.ID, listed.Projects[0].ProjectID)
 		assert.Empty(t, listed.NextPageToken)
 	})
 

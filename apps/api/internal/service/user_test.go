@@ -1333,12 +1333,14 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 			{"proj_b", "asgn_b", "viewer"},
 		} {
 			assert.Equal(t, domain.EventTypeRoleAssignmentDeleted, events[i].EventType)
-			assert.Equal(t, want.project, events[i].ProjectID)
+			// A platform user's roles are the platform's: each revoke is on
+			// the platform project's list and names the project.
+			assert.Equal(t, "proj_platform", events[i].ProjectID)
 			require.NotNil(t, events[i].EntityID)
 			assert.Equal(t, want.entity, *events[i].EntityID)
 			var payload domain.RoleAssignmentDeletedPayload
 			require.NoError(t, json.Unmarshal(events[i].Payload, &payload))
-			assert.Equal(t, domain.RoleAssignmentDeletedPayload{PrincipalType: "user", PrincipalID: "user_1", Role: want.relation}, payload)
+			assert.Equal(t, domain.RoleAssignmentDeletedPayload{PrincipalType: "user", PrincipalID: "user_1", Role: want.relation, ProjectID: want.project}, payload)
 		}
 		assert.Equal(t, domain.EventTypeUserDeleted, events[2].EventType)
 	})

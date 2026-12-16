@@ -117,7 +117,7 @@ func TestProjectUpdate_EventPayloadNameDelta(t *testing.T) {
 	)
 	statements.EXPECT().UpdateProject(gomock.Any(), gomock.Any()).Return(nil)
 	statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_1", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-	statements.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).
+	statements.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{}).
 		Return(&domain.Project{ID: "proj_1"}, nil)
 
 	const baseURL = "https://example.com/api/schemas"
@@ -158,7 +158,7 @@ func TestProjectUpdated_PayloadCarriesPasswordHashAlgorithm(t *testing.T) {
 		statementer.EXPECT().Statements().Return(statements).AnyTimes()
 		statements.EXPECT().SetProjectPasswordHashPolicy(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 		statements.EXPECT().UpdateProjectRegistrySummary(gomock.Any(), "proj_1", gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
-		statements.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{OwningTeam: true}).
+		statements.EXPECT().GetProject(gomock.Any(), "proj_1", service.ProjectQueryOptions{}).
 			Return(&domain.Project{ID: "proj_1", Name: "kept"}, nil)
 		statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(
 			func(_ context.Context, ev *domain.Event) error {
