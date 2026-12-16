@@ -1120,7 +1120,10 @@ describe("Folder", () => {
 
       expect(error).toBeInstanceOf(Error);
 
-      expect(error).toMatchObject({ message: "f exists and is not a folder" });
+      expect(error).toMatchObject({
+        message: "f exists and is not a folder",
+        reason: "folder-not-a-folder",
+      });
     });
 
     it.skipIf(process.platform === "win32")(

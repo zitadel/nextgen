@@ -34,7 +34,7 @@ Install both as **dev dependencies**: Qwik bundles `devDependencies` into the
 server build and leaves `dependencies` external, and its optimizer compiles the
 widgets of `@zitadel/sdk-qwik` (which `/components` re-exports) only when the app
 lists the package itself. Peer deps: `@qwik.dev/core` and
-`@qwik.dev/router`, both `^2.0.0-beta.45`. A Qwik 1 app (`@builder.io/qwik-city`)
+`@qwik.dev/router`, both `^2.0.0-rc.6`. A Qwik 1 app (`@builder.io/qwik-city`)
 must migrate to `@qwik.dev/*` first.
 
 The project admits the app by its origin, so run the dev server on that port
@@ -150,6 +150,8 @@ names and defaults against the installed version rather than assuming.
   component that renders the header. A mounted hook reads again when
   `configureZitadel()` stores a configuration for the first time. The README has the result fields
   and the statuses.
+
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-qwik-router/components`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it. Do not put a `<Slot />` inside them: Qwik writes the slotted content into the page source while it is not shown. The component that you write them in must not need a value that exists only on the server, such as one from `useServerData`. Do not pass them to another component in a prop: Qwik cannot serialize them, and the server render fails. A `<Slot />` in that component works. On a server-rendered page, Qwik adds a hidden `<script>` element next to each of them, so sibling styles such as `:first-child`, `:last-child` and `:nth-child` count it.
 
 - Reading only the signed-in user from components: `useUser` from
   `@zitadel/sdk-qwik-router/components` (it takes no arguments). It is the user

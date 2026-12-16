@@ -62,6 +62,16 @@ A route guard or loader is not a component. In the browser, `sessionStore().sett
 
 The server frameworks also have a server helper for checking the session in server code. Each SDK's hook page names it.
 
+## Show content by session
+
+Every SDK exports `ZitadelSignedIn` and `ZitadelSignedOut` for the common case. The first shows its content only while the status is `authenticated`, and the second only while it is `unauthenticated`. In Angular they are the structural directives `*zitadelSignedIn` and `*zitadelSignedOut`. Each SDK's session hook page shows them in its framework.
+
+They show nothing on the server, while the status is `loading` or when it is `error`. To render those states, use the session hook.
+
+They are for display only and are not access control. Content that is not shown can still reach the browser, for example in the page source. Do not put private data inside them, and protect pages and data on the server.
+
+Do not put `ZitadelLogin` inside `ZitadelSignedOut`. A user who is already signed in can still need the login page, for example to finish a sign-in that another app requested.
+
 ## Account hooks
 
 The account hooks read the signed-in user's own data, for an account page or a settings menu. Each hook calls one API operation that reads only the caller's own data. The name starts with `useMy` in every UI SDK except Angular, where it starts with `injectMy`.

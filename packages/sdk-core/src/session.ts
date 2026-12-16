@@ -11,6 +11,7 @@
 export * from "./session-read.js";
 export {
   createSessionStore,
+  sessionGate,
   sessionStore,
   type ZitadelSessionError,
   type ZitadelSessionErrorCode,

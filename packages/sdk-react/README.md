@@ -95,6 +95,35 @@ await signOut({ redirectTo: "/" });
 
 `signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, tells the other tabs of the site as `ZitadelLogout` does, and then navigates to `redirectTo` when you pass one. The session hooks and a mounted `ZitadelSession` or `ZitadelLogout` read the session again. A user who is already signed out counts as success. If the session cannot be revoked, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched.
 
+## Showing content by session
+
+`ZitadelSignedIn` shows its content only while a user is signed in, and `ZitadelSignedOut` only while no user is signed in. They take no props.
+
+```tsx
+import { ZitadelSignedIn, ZitadelSignedOut } from '@zitadel/sdk-react';
+
+export function Header() {
+  return (
+    <>
+      <ZitadelSignedIn>
+        <a href="/profile">Profile</a>
+      </ZitadelSignedIn>
+      <ZitadelSignedOut>
+        <a href="/login">Sign in</a>
+      </ZitadelSignedOut>
+    </>
+  );
+}
+```
+
+They read the same session as `useSession()`. Neither shows anything on the server, while the session is loading or when the first read failed. To render those states, use `useSession()`. A session that is revoked elsewhere shows after `refresh()` or a reload.
+
+They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
+
+Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page.
+
+Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+
 ## Reading the signed-in user
 
 `useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for the rest of the page's life, as the session hook does, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component on the page. Call it in a component and read `status` and `user` from the result. `loading` means unknown and `error` means no answer yet, and neither means signed out.

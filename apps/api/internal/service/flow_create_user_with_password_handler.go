@@ -54,7 +54,7 @@ func (h *FlowCreateUserWithPasswordHandler) Handle(ctx context.Context, in flowe
 	// the proof; SetUserPasswordAction still checks again before hashing.
 	if _, err := h.passwords.CheckPassword(ctx, SetPasswordInput{ProjectID: in.ProjectID, Password: password, EarlyCheck: true}); err != nil {
 		if derr, ok := errors.AsType[domain.Error](err); ok && errors.Is(err, domain.ErrUserPasswordPolicyViolation(nil)) {
-			if details, ok := derr.Details.(domain.PasswordPolicyViolations); ok {
+			if details, ok := derr.Details.(domain.PolicyDenialDetails); ok {
 				return flowengine.OnSuccessResult{StepError: domain.FlowStepFailed(domain.PasswordPolicyStepError(details.Violations), err)}, nil
 			}
 		}
@@ -118,7 +118,7 @@ func (h *FlowCreateUserWithPasswordHandler) Handle(ctx context.Context, in flowe
 		// so the user can pick another one instead of seeing a failed request.
 		if errors.Is(err, domain.ErrUserPasswordPolicyViolation(nil)) {
 			if derr, ok := errors.AsType[domain.Error](err); ok {
-				if details, ok := derr.Details.(domain.PasswordPolicyViolations); ok {
+				if details, ok := derr.Details.(domain.PolicyDenialDetails); ok {
 					return flowengine.OnSuccessResult{StepError: domain.FlowStepFailed(domain.PasswordPolicyStepError(details.Violations), err)}, nil
 				}
 			}

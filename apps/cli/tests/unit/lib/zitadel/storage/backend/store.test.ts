@@ -550,7 +550,7 @@ describe("Store.writeText", () => {
         expect(error).toBeInstanceOf(ConfigError);
         expect(error).toMatchObject({
           message: `${path} cannot be written (ENOTDIR)`,
-          hint: `Remove ${TEMPLATE}, which is a file where a directory is needed, then run the command again.`,
+          reason: "file-blocked",
           details: { file: path, code: "ENOTDIR", blocker: TEMPLATE },
         });
       },

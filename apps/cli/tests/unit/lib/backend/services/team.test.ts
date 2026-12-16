@@ -106,7 +106,7 @@ describe("TeamService.get", () => {
       expect(error).toBeInstanceOf(NotFoundError);
       expect(error).toMatchObject({
         message: `No team named "${testCase.reference}"`,
-        hint: "Run `team list` to see the teams this project has.",
+        refused: "backend-team-unnamed",
       });
     });
   });

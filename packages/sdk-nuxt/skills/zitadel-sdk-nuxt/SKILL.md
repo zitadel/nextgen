@@ -199,6 +199,8 @@ component attributes against the installed version rather than assuming.
   again when `configureZitadel()` stores a configuration for the first time. The
   README has the result fields and the statuses.
 
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-nuxt/components`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+
 - Reading only the signed-in user from components: `useUser` from
   `@zitadel/sdk-nuxt/components` (it takes no arguments). It is the user view of
   the session: it shares the read of `useSession`, loads the same way and never

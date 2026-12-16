@@ -149,6 +149,8 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
       "ZitadelLogin",
       "ZitadelLogout",
       "ZitadelSession",
+      "ZitadelSignedIn",
+      "ZitadelSignedOut",
       "businessLocales",
       "sessionStore",
       "signIn",
@@ -179,6 +181,11 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
   it("re-exports signIn and signOut from the UI SDK, not a copy", () => {
     expect(tanstackReact.signIn).toBe(sdkReact.signIn);
     expect(tanstackReact.signOut).toBe(sdkReact.signOut);
+  });
+
+  it("re-exports the session components @zitadel/sdk-react ships", () => {
+    expect(tanstackReact.ZitadelSignedIn).toBe(sdkReact.ZitadelSignedIn);
+    expect(tanstackReact.ZitadelSignedOut).toBe(sdkReact.ZitadelSignedOut);
   });
 });
 

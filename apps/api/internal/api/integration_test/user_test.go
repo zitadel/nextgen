@@ -666,7 +666,7 @@ func TestSetUserPassword(t *testing.T) {
 			require.IsType(t, &api.SetUserPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
 			body := resp.(*api.SetUserPasswordBadRequest)
 			assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(body.Type))
-			assert.JSONEq(t, `{"violations":{"max_length":64}}`, string(body.UserPasswordPolicyViolation.Details.Value["details"]))
+			assert.JSONEq(t, `{"policy":"password","operation":"auth.factor.password.set","violations":{"max_length":64}}`, string(body.UserPasswordPolicyViolation.Details.Value["details"]))
 		})
 
 		t.Run("empty", func(t *testing.T) {

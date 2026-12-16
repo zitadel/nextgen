@@ -1,6 +1,6 @@
 import { dirname, join } from "node:path";
 
-import { ZitadelError } from "@/lib/errors";
+import { EnvironmentError } from "@/lib/environment/errors";
 import { File, Folder } from "@/lib/folder";
 import { telemetryConfigDir } from "@/lib/telemetry/identity";
 
@@ -49,18 +49,15 @@ export class DefaultProject {
    *
    * @param env - The run's environment, which says where the config directory is.
    * @returns The default project.
-   * @throws {ZitadelError} When the machine has no config directory to keep one in.
+   * @throws {EnvironmentError} When the machine has no config directory to keep one in.
    */
   static required(env: NodeJS.ProcessEnv): DefaultProject {
     const found = DefaultProject.of(env);
     if (found === undefined) {
-      throw new ZitadelError(
-        "E_VALIDATION",
-        "There is no config directory to keep the project in",
-        {
-          hint: "Set XDG_CONFIG_HOME to a directory you own, then choose the project again.",
-        },
-      );
+      throw new EnvironmentError("There is no config directory to keep the project in", {
+        code: "E_VALIDATION",
+        reason: "environment-config-dir-missing",
+      });
     }
     return found;
   }

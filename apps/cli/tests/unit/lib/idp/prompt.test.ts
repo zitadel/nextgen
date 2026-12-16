@@ -7,7 +7,7 @@ import type { Questions } from "@/lib/ui";
 import { CredentialPrompt, type PromptRun } from "@/lib/idp";
 import { pipedFrom } from "@/lib/suggestion";
 import { aSuggest } from "@tests/helpers/suggestions";
-import { ZitadelError } from "@/lib/errors";
+import { QuestionError } from "@/lib/ui/errors";
 import {
   acmeSelection,
   clientId,
@@ -72,7 +72,7 @@ describe("CredentialPrompt.ask for a new connection", () => {
   it("refuses a run with no client id", async () => {
     const asked = promptFor().ask(undefined);
 
-    await expect(asked).rejects.toBeInstanceOf(ZitadelError);
+    await expect(asked).rejects.toBeInstanceOf(QuestionError);
     await expect(asked).rejects.toMatchObject({ message: expect.stringContaining("client id") });
   });
 
@@ -80,7 +80,7 @@ describe("CredentialPrompt.ask for a new connection", () => {
     const asked = promptFor().ask(undefined);
 
     await expect(asked).rejects.toMatchObject({
-      nextCommands: [expect.stringContaining("auth-method sso enable --provider google")],
+      adviceFacts: { retry: expect.stringContaining("auth-method sso enable --provider google") },
     });
   });
 
@@ -100,7 +100,7 @@ describe("CredentialPrompt.ask for a new connection", () => {
       },
     }).ask(undefined);
 
-    await expect(asked).rejects.toMatchObject({ nextCommands: undefined });
+    await expect(asked).rejects.toMatchObject({ adviceFacts: { retry: undefined } });
   });
 
   it("does not ask a custom connection where the provider answers", async () => {

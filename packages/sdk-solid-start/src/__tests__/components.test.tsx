@@ -14,6 +14,8 @@ describe("@zitadel/sdk-solid-start/components", () => {
     expect(entry.ZitadelLogin).toBe(ui.ZitadelLogin);
     expect(entry.ZitadelLogout).toBe(ui.ZitadelLogout);
     expect(entry.ZitadelSession).toBe(ui.ZitadelSession);
+    expect(entry.ZitadelSignedIn).toBe(ui.ZitadelSignedIn);
+    expect(entry.ZitadelSignedOut).toBe(ui.ZitadelSignedOut);
   });
 
   it("re-exports the helpers @zitadel/sdk-solid ships", () => {
@@ -38,6 +40,8 @@ describe("@zitadel/sdk-solid-start/components", () => {
       "ZitadelLogin",
       "ZitadelLogout",
       "ZitadelSession",
+      "ZitadelSignedIn",
+      "ZitadelSignedOut",
       "businessLocales",
       "configureZitadel",
       "sessionStore",

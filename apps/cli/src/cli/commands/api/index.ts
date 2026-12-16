@@ -5,7 +5,6 @@ import { ApiCall, type PathValues } from "@/cli/core/crud/api-call";
 import {
   type ApiRequest,
   createZitadelClient,
-  InvalidError,
   Operation,
   OperationService,
   type Target,
@@ -95,26 +94,10 @@ const FORCE_REQUIRED_REFUSAL = {
 } as const satisfies Refusal;
 
 /**
- * The operation an operation id or a path names, or the refusal that says how to
- * list them.
+ * The operation an operation id or a path names.
  */
 function resolveTarget(ref: string, method?: string): Target {
-  try {
-    return Operation.named(ref, method);
-  } catch (error) {
-    if (error instanceof InvalidError) {
-      throw new ZitadelError("E_VALIDATION", error.message, {
-        hint: error.hint,
-        nextCommands: [
-          {
-            id: "api:ls",
-            flags: { json: true },
-          },
-        ],
-      });
-    }
-    throw error;
-  }
+  return Operation.named(ref, method);
 }
 
 /**
