@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -176,8 +177,8 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 }
 
 // resolveLogin serves an origin of a project in the pinned_logins integrity
-// mode: the newest deployment made to the origins of the Login that lists it.
-// pinned is false for a project in any other mode.
+// mode: the live version of the Login chosen by the application the origin
+// belongs to. pinned is false for a project in any other mode.
 func (r *RuntimeResolver) resolveLogin(ctx context.Context, project *domain.Project, matched *matchedOrigin) (_ *RuntimeResolution, pinned bool, _ error) {
 	stmts := r.v2Pool.Statements()
 	mode, err := projectIntegrityMode(ctx, stmts, project.ID)
@@ -187,15 +188,76 @@ func (r *RuntimeResolver) resolveLogin(ctx context.Context, project *domain.Proj
 	if mode != domain.IntegrityModePinnedLogins {
 		return nil, false, nil
 	}
-	dep, rel, err := stmts.GetLoginDeploymentOfOrigin(ctx, project.ID, matched.origin)
+	application, err := stmts.GetApplicationLoginOfOrigin(ctx, project.ID, matched.origin)
 	if err != nil {
 		if isNoRowFound(err) {
 			return nil, true, domain.ErrLoginOriginNotServed(matched.origin)
 		}
-		return nil, true, domain.ErrInternal(err).WithMessage("failed to read the Login's live version")
+		return nil, true, domain.ErrInternal(err).WithMessage("failed to read the application of the origin")
 	}
-	resolution, err := r.finishWithRelease(project, matched.origin, matched.pattern, "origin", dep, rel)
+	resolution, err := r.liveLoginVersion(ctx, project, application, matched.origin, matched.pattern, "origin")
 	return resolution, true, err
+}
+
+// ResolveClient decides which release serves a request made by an OAuth
+// client of a project in the pinned_logins integrity mode: the live version
+// of the Login its application chose, whichever origin the request arrived
+// at. pinned is false for a project in any other mode, and for a client of no
+// application, which the origin's release serves.
+func (r *RuntimeResolver) ResolveClient(ctx context.Context, projectID, clientID string) (_ *RuntimeResolution, pinned bool, err error) {
+	ctx, end := startSpan(ctx, "RuntimeResolver.ResolveClient")
+	defer end(&err)
+
+	if !r.throughLogins {
+		return nil, false, nil
+	}
+	stmts := r.v2Pool.Statements()
+	mode, err := projectIntegrityMode(ctx, stmts, projectID)
+	if err != nil || mode != domain.IntegrityModePinnedLogins {
+		return nil, false, err
+	}
+	client, err := stmts.GetApplicationClientByClientID(ctx, projectID, clientID)
+	if err != nil {
+		if isNoRowFound(err) {
+			return nil, false, nil
+		}
+		return nil, false, domain.ErrInternal(err).WithMessage("failed to read the client")
+	}
+	project, err := stmts.GetProjectByID(ctx, projectID)
+	if err != nil {
+		return nil, false, domain.ErrInternal(err).WithMessage("failed to read the project")
+	}
+	application, err := stmts.GetApplicationLogin(ctx, projectID, client.ApplicationID)
+	if err != nil {
+		if isNoRowFound(err) {
+			return nil, true, domain.ErrLoginOriginNotServed(clientID)
+		}
+		return nil, true, domain.ErrInternal(err).WithMessage("failed to read the application of the client")
+	}
+	resolution, err := r.liveLoginVersion(ctx, project, application, "", "", "client")
+	return resolution, true, err
+}
+
+// liveLoginVersion is the resolution of the live version of the Login an
+// application chose. An application with no Login is not served.
+func (r *RuntimeResolver) liveLoginVersion(ctx context.Context, project *domain.Project, application *domain.ApplicationLogin, origin, pattern, source string) (*RuntimeResolution, error) {
+	notServed := domain.ErrLoginOriginNotServed(cmp.Or(origin, application.Slug))
+	if application.Login == "" {
+		return nil, notServed
+	}
+	stmts := r.v2Pool.Statements()
+	version, err := stmts.GetLiveLoginVersion(ctx, project.ID, application.Login)
+	if err != nil {
+		if isNoRowFound(err) {
+			return nil, notServed
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the Login's live version")
+	}
+	dep, rel, err := stmts.GetDeploymentWithRelease(ctx, project.ID, version.DeploymentID)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the Login's live version")
+	}
+	return r.finishWithRelease(project, origin, pattern, source, dep, rel)
 }
 
 // resolvePrimary reads the project, its newest primary deployment, and that

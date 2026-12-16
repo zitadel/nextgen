@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
@@ -17,9 +18,35 @@ func (h *Handler) PublishApplication(ctx context.Context, req *api.CreateApplica
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to encode application")
 	}
+	// The Login the application chooses is checked before anything is saved.
+	chosen, chooses := req.Login.Get()
+	if chooses || req.Origins != nil {
+		if h.loginService == nil {
+			return nil, domain.ErrInternal(errors.New("login service not configured"))
+		}
+		parsed, err := domain.ParseApplicationDocument(document)
+		if err != nil {
+			return nil, err
+		}
+		if err := h.loginService.CheckApplicationLogin(ctx, string(params.ProjectID), parsed.Slug, chosen, chooses); err != nil {
+			return nil, err
+		}
+	}
 	result, err := h.applicationService.CreateOrReviseRegistered(ctx, string(params.ProjectID), document, params.IdempotencyKey.Or(""))
 	if err != nil {
 		return nil, err
+	}
+	if chooses || req.Origins != nil {
+		input := service.SetApplicationLoginInput{ProjectID: string(params.ProjectID), ApplicationID: result.Application.ID}
+		if chooses {
+			input.Login = &chosen
+		}
+		if req.Origins != nil {
+			input.Origins = &req.Origins
+		}
+		if _, err := h.loginService.SetApplicationLogin(ctx, input); err != nil {
+			return nil, err
+		}
 	}
 	app, err := toAPIApplicationResponse(result.Application)
 	if err != nil {

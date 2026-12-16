@@ -10,6 +10,7 @@ content:
         - $ref: '../../../../components/schemas/errors/flow-consent_scopes_invalid.yaml'
         - $ref: '../../../../components/schemas/errors/flow-invalid_action.yaml'
         - $ref: '../../../../components/schemas/errors/flow-unsupported.yaml'
+        - $ref: '../../../../components/schemas/errors/integrity-mode_invalid.yaml'
         - $ref: '../../../../components/schemas/errors/req-invalid.yaml'
         - $ref: '../../../../components/schemas/errors/user-invalid.yaml'
         - $ref: '../../../../components/schemas/errors/user-password_empty.yaml'
@@ -24,6 +25,7 @@ content:
           flow.consent_scopes_invalid: '../../../../components/schemas/errors/flow-consent_scopes_invalid.yaml'
           flow.invalid_action: '../../../../components/schemas/errors/flow-invalid_action.yaml'
           flow.unsupported: '../../../../components/schemas/errors/flow-unsupported.yaml'
+          integrity.mode_invalid: '../../../../components/schemas/errors/integrity-mode_invalid.yaml'
           req.invalid: '../../../../components/schemas/errors/req-invalid.yaml'
           user.invalid: '../../../../components/schemas/errors/user-invalid.yaml'
           user.password_empty: '../../../../components/schemas/errors/user-password_empty.yaml'
@@ -42,6 +44,8 @@ content:
         $ref: '../../../../components/examples/errors/flow-invalid_action.yaml'
       flow.unsupported:
         $ref: '../../../../components/examples/errors/flow-unsupported.yaml'
+      integrity.mode_invalid:
+        $ref: '../../../../components/examples/errors/integrity-mode_invalid.yaml'
       req.invalid:
         $ref: '../../../../components/examples/errors/req-invalid.yaml'
       user.invalid:

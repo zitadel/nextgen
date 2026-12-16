@@ -37,6 +37,9 @@ const (
 	IntegrityRuleSecondFactorMissing       = "second_factor_missing"
 	IntegrityRuleUnresolvedReference       = "unresolved_reference"
 	IntegrityRuleInvalid                   = "invalid"
+	// The Login an application names does not exist, or serves nothing yet.
+	IntegrityRuleLoginNotFound = "login_not_found"
+	IntegrityRuleLoginNotLive  = "login_has_no_version"
 )
 
 // IntegrityFailure is one resource a change would break, or one that is

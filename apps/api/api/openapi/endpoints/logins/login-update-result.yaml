@@ -13,7 +13,7 @@ properties:
   version:
     type: string
     description: Names what the Login serves after the call. Empty when it serves nothing yet.
-    example: dep_01KX3RG8A7F0N9WD3P2E4YM5C2
+    example: lver_01KX3RG8A7F0N9WD3P2E4YM5C2
   updated:
     type: boolean
     description: |

@@ -3236,6 +3236,7 @@
               "dep.not_found",
               "flow.not_found",
               "idp.not_found",
+              "proj.not_found",
               "rel.not_found",
               "user.not_found"
             ],
@@ -3402,6 +3403,7 @@
               "flow.consent_scopes_invalid",
               "flow.invalid_action",
               "flow.unsupported",
+              "integrity.mode_invalid",
               "req.invalid",
               "user.invalid",
               "user.password_empty",
@@ -4766,7 +4768,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-secret-only": true,
         "summary": "Create a Login",
-        "description": "Creates a Login: a named set of the project's primary origins and the flow\ndefinitions it serves there. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nEach origin must be a primary origin of the project that no other Login\nlists. The Login serves nothing until `updateLogin`\n(`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it.\n",
+        "description": "Creates a Login: a name and the flow definitions it serves. Only for a\nproject whose `integrity_mode` is `pinned_logins`; any other project\nanswers `409` with `integrity.mode_mismatch`.\n\nThe Login serves nothing until `updateLogin`\n(`POST /projects/{project_id}/logins/{login_slug}/update`) is called for\nit, and no application can choose it before that. An application chooses\nit with `setApplicationLogin`\n(`PUT /projects/{project_id}/applications/{application_id}/settings/login`).\n",
         "tags": [
           "Projects"
         ],
@@ -4790,22 +4792,11 @@
                 "type": "object",
                 "required": [
                   "slug",
-                  "origins",
                   "flows"
                 ],
                 "properties": {
                   "slug": {
                     "$ref": "#/components/schemas/login-slug"
-                  },
-                  "origins": {
-                    "type": "array",
-                    "description": "The primary origins the Login serves.",
-                    "minItems": 1,
-                    "maxItems": 50,
-                    "items": {
-                      "type": "string",
-                      "example": "https://app.example.com"
-                    }
                   },
                   "flows": {
                     "type": "array",
@@ -5119,7 +5110,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-secret-only": true,
         "summary": "Update a Login",
-        "description": "Moves a Login to the newest revisions of what it uses and serves them on its\norigins. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nA Login uses its flows, every schema and identity provider those name, and\nthe project's policies, branding, OAuth settings and applications. Send\n`resources` to move only those and keep the rest as the Login serves it.\n\nAn update that would leave the Login not working answers `422` with\n`integrity.would_break` and changes nothing; `details.details.failures`\nnames the first problem found. A stale `expected_version` answers `409`\nwith `integrity.version_conflict`. `dry_run` checks and changes nothing.\n",
+        "description": "Moves a Login to the newest revisions of what it uses. Every application\nthat chose the Login is served the result at once. Only for a project\nwhose `integrity_mode` is `pinned_logins`; any other project answers `409`\nwith `integrity.mode_mismatch`.\n\nA Login uses its flows, every schema and identity provider those name, and\nthe project's policies, branding and OAuth settings. Send\n`resources` to move only those and keep the rest as the Login serves it.\n\nAn update that would leave the Login not working answers `422` with\n`integrity.would_break` and changes nothing; `details.details.failures`\nnames the first problem found. A stale `expected_version` answers `409`\nwith `integrity.version_conflict`. `dry_run` checks and changes nothing.\n",
         "tags": [
           "Projects"
         ],
@@ -5157,7 +5148,7 @@
                   "expected_version": {
                     "type": "string",
                     "description": "The `version` of the Login the caller last saw.",
-                    "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+                    "example": "lver_01KX3RG8A7F0N9WD3P2E4YM5C2"
                   },
                   "dry_run": {
                     "type": "boolean",
@@ -5227,7 +5218,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-secret-only": true,
         "summary": "Rollback a Login to an earlier version",
-        "description": "Serves an earlier version of a Login on its origins again. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\n`to_version` is a `version` the Login answered before: from `getLogin`\n(`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login\nnever served answers `404` with `logins.version_not_found`.\n",
+        "description": "Makes an earlier version of a Login the one it serves again. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\n`to_version` is a `version` the Login answered before: from `getLogin`\n(`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login\nnever served answers `404` with `logins.version_not_found`.\n",
         "tags": [
           "Projects"
         ],
@@ -5259,12 +5250,12 @@
                   "to_version": {
                     "type": "string",
                     "description": "The earlier version of the Login to serve again.",
-                    "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+                    "example": "lver_01KX3RG8A7F0N9WD3P2E4YM5C2"
                   },
                   "expected_version": {
                     "type": "string",
                     "description": "The `version` of the Login the caller last saw.",
-                    "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+                    "example": "lver_01KX3RG8A7F0N9WD3P2E4YM5C2"
                   }
                 }
               }
@@ -10195,6 +10186,113 @@
           "404": {
             "$ref": "#/components/responses/getApplication-not-found",
             "description": "No application with this ID exists in the given project\n(`app.not_found`).\n"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/applications/{application_id}/settings/login": {
+      "put": {
+        "operationId": "setApplicationLogin",
+        "x-zitadel-cli": "application set-login",
+        "x-zitadel-availability": "both",
+        "x-zitadel-destructive": true,
+        "x-zitadel-secret-only": true,
+        "summary": "Set the Login of an application",
+        "description": "Sets the Login an application chose, the origins that belong to it, or\nboth. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nThe setting is live the moment it is saved: the next request from one of\nthe application's origins, or from one of its OAuth clients, is served by\nwhat the Login serves. No Login is updated. Send `login: null` to remove\nthe application's Login; its origins then answer `409` with\n`logins.origin_not_served`. A field left out keeps its value.\n\nA Login that does not exist, or that was never updated and so serves\nnothing, answers `422` with `integrity.would_break`;\n`details.details.failures` names the rule, `login_not_found` or\n`login_has_no_version`. An origin that is not a primary origin of the\nproject, or that belongs to another application, answers `400` with\n`logins.invalid`.\n",
+        "tags": [
+          "Applications"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/application-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "application.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The slug of the Login to choose, or null to choose none.",
+                    "example": "main"
+                  },
+                  "origins": {
+                    "type": "array",
+                    "description": "The origins that belong to the application, replacing the ones it had.",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "example": "https://app.example.com"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The application's live settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/application-login"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/setApplicationLogin-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/setApplicationLogin-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/setApplicationLogin-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/setApplicationLogin-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/setApplicationLogin-unprocessable-entity"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -17130,6 +17228,7 @@
               "dep.not_found",
               "flow.not_found",
               "idp.not_found",
+              "proj.not_found",
               "rel.not_found",
               "user.not_found"
             ],
@@ -17294,6 +17393,7 @@
               "flow.consent_scopes_invalid",
               "flow.invalid_action",
               "flow.unsupported",
+              "integrity.mode_invalid",
               "req.invalid",
               "user.invalid",
               "user.password_empty",
@@ -17932,7 +18032,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-secret-only": true,
         "summary": "Create a Login on the platform",
-        "description": "Creates a Login: a named set of the project's primary origins and the flow\ndefinitions it serves there. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nEach origin must be a primary origin of the project that no other Login\nlists. The Login serves nothing until `updateLogin`\n(`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it.\n\nThe platform's own `createLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Creates a Login: a name and the flow definitions it serves. Only for a\nproject whose `integrity_mode` is `pinned_logins`; any other project\nanswers `409` with `integrity.mode_mismatch`.\n\nThe Login serves nothing until `updateLogin`\n(`POST /projects/{project_id}/logins/{login_slug}/update`) is called for\nit, and no application can choose it before that. An application chooses\nit with `setApplicationLogin`\n(`PUT /projects/{project_id}/applications/{application_id}/settings/login`).\n\nThe platform's own `createLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -17951,22 +18051,11 @@
                 "type": "object",
                 "required": [
                   "slug",
-                  "origins",
                   "flows"
                 ],
                 "properties": {
                   "slug": {
                     "$ref": "#/components/schemas/login-slug"
-                  },
-                  "origins": {
-                    "type": "array",
-                    "description": "The primary origins the Login serves.",
-                    "minItems": 1,
-                    "maxItems": 50,
-                    "items": {
-                      "type": "string",
-                      "example": "https://app.example.com"
-                    }
                   },
                   "flows": {
                     "type": "array",
@@ -18270,7 +18359,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-secret-only": true,
         "summary": "Update a Login on the platform",
-        "description": "Moves a Login to the newest revisions of what it uses and serves them on its\norigins. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nA Login uses its flows, every schema and identity provider those name, and\nthe project's policies, branding, OAuth settings and applications. Send\n`resources` to move only those and keep the rest as the Login serves it.\n\nAn update that would leave the Login not working answers `422` with\n`integrity.would_break` and changes nothing; `details.details.failures`\nnames the first problem found. A stale `expected_version` answers `409`\nwith `integrity.version_conflict`. `dry_run` checks and changes nothing.\n\nThe platform's own `updateLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Moves a Login to the newest revisions of what it uses. Every application\nthat chose the Login is served the result at once. Only for a project\nwhose `integrity_mode` is `pinned_logins`; any other project answers `409`\nwith `integrity.mode_mismatch`.\n\nA Login uses its flows, every schema and identity provider those name, and\nthe project's policies, branding and OAuth settings. Send\n`resources` to move only those and keep the rest as the Login serves it.\n\nAn update that would leave the Login not working answers `422` with\n`integrity.would_break` and changes nothing; `details.details.failures`\nnames the first problem found. A stale `expected_version` answers `409`\nwith `integrity.version_conflict`. `dry_run` checks and changes nothing.\n\nThe platform's own `updateLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -18305,7 +18394,7 @@
                   "expected_version": {
                     "type": "string",
                     "description": "The `version` of the Login the caller last saw.",
-                    "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+                    "example": "lver_01KX3RG8A7F0N9WD3P2E4YM5C2"
                   },
                   "dry_run": {
                     "type": "boolean",
@@ -18375,7 +18464,7 @@
         "x-zitadel-destructive": true,
         "x-zitadel-secret-only": true,
         "summary": "Rollback a Login to an earlier version on the platform",
-        "description": "Serves an earlier version of a Login on its origins again. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\n`to_version` is a `version` the Login answered before: from `getLogin`\n(`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login\nnever served answers `404` with `logins.version_not_found`.\n\nThe platform's own `rollbackLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Makes an earlier version of a Login the one it serves again. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\n`to_version` is a `version` the Login answered before: from `getLogin`\n(`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login\nnever served answers `404` with `logins.version_not_found`.\n\nThe platform's own `rollbackLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -18404,12 +18493,12 @@
                   "to_version": {
                     "type": "string",
                     "description": "The earlier version of the Login to serve again.",
-                    "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+                    "example": "lver_01KX3RG8A7F0N9WD3P2E4YM5C2"
                   },
                   "expected_version": {
                     "type": "string",
                     "description": "The `version` of the Login the caller last saw.",
-                    "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+                    "example": "lver_01KX3RG8A7F0N9WD3P2E4YM5C2"
                   }
                 }
               }
@@ -23149,6 +23238,110 @@
           }
         },
         "x-zitadel-platform-of": "getApplication"
+      }
+    },
+    "/platform/applications/{application_id}/settings/login": {
+      "put": {
+        "operationId": "setPlatformApplicationLogin",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-destructive": true,
+        "x-zitadel-secret-only": true,
+        "summary": "Set the Login of an application on the platform",
+        "description": "Sets the Login an application chose, the origins that belong to it, or\nboth. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nThe setting is live the moment it is saved: the next request from one of\nthe application's origins, or from one of its OAuth clients, is served by\nwhat the Login serves. No Login is updated. Send `login: null` to remove\nthe application's Login; its origins then answer `409` with\n`logins.origin_not_served`. A field left out keeps its value.\n\nA Login that does not exist, or that was never updated and so serves\nnothing, answers `422` with `integrity.would_break`;\n`details.details.failures` names the rule, `login_not_found` or\n`login_has_no_version`. An origin that is not a primary origin of the\nproject, or that belongs to another application, answers `400` with\n`logins.invalid`.\n\nThe platform's own `setApplicationLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/application-id"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "application.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The slug of the Login to choose, or null to choose none.",
+                    "example": "main"
+                  },
+                  "origins": {
+                    "type": "array",
+                    "description": "The origins that belong to the application, replacing the ones it had.",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "example": "https://app.example.com"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The application's live settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/application-login"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/setApplicationLogin-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/setApplicationLogin-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/setApplicationLogin-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/setApplicationLogin-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/setApplicationLogin-unprocessable-entity"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "setApplicationLogin"
       }
     },
     "/platform/applications/{application_id}/client_secret/rotate": {
@@ -30372,7 +30565,7 @@
         ]
       },
       "logins-origin_not_served": {
-        "description": "No Login serves this origin\n\nError code: logins.origin_not_served\n",
+        "description": "No Login serves this origin or client\n\nError code: logins.origin_not_served\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -34927,6 +35120,45 @@
         "x-zitadel-pattern-message": "must start with a lowercase letter, use only lowercase letters, digits and -, and be at most 63 characters",
         "example": "main"
       },
+      "application-login": {
+        "title": "ApplicationLogin",
+        "type": "object",
+        "description": "The live settings of an application in a project whose `integrity_mode` is\n`pinned_logins`: the Login it chose and the origins that belong to it. They\napply the moment they are saved.\n",
+        "required": [
+          "application_id",
+          "slug",
+          "login",
+          "origins"
+        ],
+        "properties": {
+          "application_id": {
+            "type": "string",
+            "description": "The application ID.",
+            "example": "app_01KWH3B72K7M7F0N9WD3P2E4YM"
+          },
+          "slug": {
+            "type": "string",
+            "description": "The application's slug.",
+            "example": "web"
+          },
+          "login": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The slug of the Login the application chose, null when it chose none. A\nrequest from one of the application's origins, or from one of its OAuth\nclients, is served by what that Login serves.\n",
+            "example": "main"
+          },
+          "origins": {
+            "type": "array",
+            "description": "The primary origins of the project that belong to the application. An origin belongs to at most one application.",
+            "items": {
+              "type": "string",
+              "example": "https://app.example.com"
+            }
+          }
+        }
+      },
       "integrity-failure": {
         "title": "LoginProblem",
         "type": "object",
@@ -34962,11 +35194,11 @@
       "login": {
         "title": "Login",
         "type": "object",
-        "description": "A Login: a named set of the project's primary origins and the flows it\nserves there, with the resources saved since it was last updated.\n",
+        "description": "A Login: the flows it serves, the applications that chose it, and the\nresources saved since it was last updated.\n",
         "required": [
           "slug",
-          "origins",
           "flows",
+          "applications",
           "version",
           "updates",
           "ready",
@@ -34976,14 +35208,6 @@
           "slug": {
             "$ref": "#/components/schemas/login-slug"
           },
-          "origins": {
-            "type": "array",
-            "description": "The primary origins the Login serves. An origin belongs to at most one Login.",
-            "items": {
-              "type": "string",
-              "example": "https://app.example.com"
-            }
-          },
           "flows": {
             "type": "array",
             "description": "The names of the flow definitions the Login serves.",
@@ -34992,10 +35216,17 @@
               "example": "main-login"
             }
           },
+          "applications": {
+            "type": "array",
+            "description": "The applications that chose the Login. Each is served by the Login's\n`version`, on its origins and for its OAuth clients.\n",
+            "items": {
+              "$ref": "#/components/schemas/application-login"
+            }
+          },
           "version": {
             "type": "string",
             "description": "Names what the Login serves now. Opaque. Empty until the Login is\nupdated for the first time, and it serves nothing until then.\n",
-            "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+            "example": "lver_01KX3RG8A7F0N9WD3P2E4YM5C2"
           },
           "updates": {
             "type": "array",
@@ -35208,26 +35439,6 @@
           }
         ]
       },
-      "dep-invalid": {
-        "description": "Deployment: invalid\n\nError code: dep.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "logins-invalid": {
         "description": "The Login cannot be created as sent\n\nError code: logins.invalid\n",
         "allOf": [
@@ -35286,7 +35497,7 @@
           "version": {
             "type": "string",
             "description": "Names what the Login serves after the call. Empty when it serves nothing yet.",
-            "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+            "example": "lver_01KX3RG8A7F0N9WD3P2E4YM5C2"
           },
           "updated": {
             "type": "boolean",
@@ -35308,6 +35519,26 @@
             }
           }
         }
+      },
+      "dep-invalid": {
+        "description": "Deployment: invalid\n\nError code: dep.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "dep-variables_missing": {
         "description": "Deployment: the release references variables its kind has no value for\n\nError code: dep.variables_missing\n",
@@ -38285,6 +38516,20 @@
           "application"
         ],
         "properties": {
+          "login": {
+            "type": "string",
+            "description": "The slug of the Login the application chooses, for a project whose\n`integrity_mode` is `pinned_logins`. Checked as `setApplicationLogin`\n(`PUT /applications/{application_id}/settings/login`) checks it, before anything\nis saved.\n",
+            "example": "main"
+          },
+          "origins": {
+            "type": "array",
+            "description": "The origins that belong to the application, as `setApplicationLogin` takes them.",
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "example": "https://app.example.com"
+            }
+          },
           "application": {
             "$ref": "#/components/schemas/application",
             "description": "The application document. If its slug does not already exist in the\nproject, a new application is created. If one with that\nslug already exists, this becomes a new revision of it. The document is\nvalidated against the `application.json` schema, and returned as the\n`definition` in the response with each client's `client_id` filled in.\n"
@@ -46213,7 +46458,7 @@
         "summary": "logins.origin_not_served",
         "value": {
           "code": "logins.origin_not_served",
-          "message": "no Login serves this origin"
+          "message": "no Login serves this origin or client"
         }
       },
       "rel-no_default": {
@@ -46685,13 +46930,6 @@
           "message": "The change was not saved."
         }
       },
-      "dep-invalid": {
-        "summary": "dep.invalid",
-        "value": {
-          "code": "dep.invalid",
-          "message": "deployment: invalid"
-        }
-      },
       "logins-invalid": {
         "summary": "logins.invalid",
         "value": {
@@ -46704,6 +46942,13 @@
         "value": {
           "code": "logins.already_exists",
           "message": "a Login with this slug already exists"
+        }
+      },
+      "dep-invalid": {
+        "summary": "dep.invalid",
+        "value": {
+          "code": "dep.invalid",
+          "message": "deployment: invalid"
         }
       },
       "dep-variables_missing": {
@@ -50950,6 +51195,9 @@
                   "$ref": "#/components/schemas/flow-unsupported"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
@@ -50974,6 +51222,7 @@
                   "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
                   "flow.invalid_action": "#/components/schemas/flow-invalid_action",
                   "flow.unsupported": "#/components/schemas/flow-unsupported",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "user.invalid": "#/components/schemas/user-invalid",
                   "user.password_empty": "#/components/schemas/user-password_empty",
@@ -51000,6 +51249,9 @@
               },
               "flow.unsupported": {
                 "$ref": "#/components/examples/flow-unsupported"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -51241,6 +51493,9 @@
                   "$ref": "#/components/schemas/flow-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/rel-not_found"
                 },
                 {
@@ -51253,6 +51508,7 @@
                   "att.not_found": "#/components/schemas/att-not_found",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "flow.not_found": "#/components/schemas/flow-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
@@ -51267,6 +51523,9 @@
               },
               "flow.not_found": {
                 "$ref": "#/components/examples/flow-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
               },
               "rel.not_found": {
                 "$ref": "#/components/examples/rel-not_found"
@@ -53129,9 +53388,6 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/dep-invalid"
-                },
-                {
                   "$ref": "#/components/schemas/integrity-mode_invalid"
                 },
                 {
@@ -53156,7 +53412,6 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "dep.invalid": "#/components/schemas/dep-invalid",
                   "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "logins.invalid": "#/components/schemas/logins-invalid",
                   "rel.invalid": "#/components/schemas/rel-invalid",
@@ -53168,9 +53423,6 @@
               }
             },
             "examples": {
-              "dep.invalid": {
-                "$ref": "#/components/examples/dep-invalid"
-              },
               "integrity.mode_invalid": {
                 "$ref": "#/components/examples/integrity-mode_invalid"
               },
@@ -58079,7 +58331,16 @@
                   "$ref": "#/components/schemas/app-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/logins-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
@@ -58090,7 +58351,10 @@
                 "mapping": {
                   "app.field_immutable": "#/components/schemas/app-field_immutable",
                   "app.invalid": "#/components/schemas/app-invalid",
+                  "dep.invalid": "#/components/schemas/dep-invalid",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "logins.invalid": "#/components/schemas/logins-invalid",
                   "req.invalid": "#/components/schemas/req-invalid"
                 }
               }
@@ -58102,8 +58366,17 @@
               "app.invalid": {
                 "$ref": "#/components/examples/app-invalid"
               },
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "logins.invalid": {
+                "$ref": "#/components/examples/logins-invalid"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -58159,18 +58432,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/app-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "app.not_found": "#/components/schemas/app-not_found"
+                  "app.not_found": "#/components/schemas/app-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found"
                 }
               }
             },
             "examples": {
               "app.not_found": {
                 "$ref": "#/components/examples/app-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
               }
             }
           }
@@ -58190,6 +58470,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/app-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_mismatch"
                 }
               ],
               "discriminator": {
@@ -58197,7 +58480,8 @@
                 "mapping": {
                   "app.client_id_taken": "#/components/schemas/app-client_id_taken",
                   "app.declared": "#/components/schemas/app-declared",
-                  "app.revision_conflict": "#/components/schemas/app-revision_conflict"
+                  "app.revision_conflict": "#/components/schemas/app-revision_conflict",
+                  "integrity.mode_mismatch": "#/components/schemas/integrity-mode_mismatch"
                 }
               }
             },
@@ -58210,6 +58494,9 @@
               },
               "app.revision_conflict": {
                 "$ref": "#/components/examples/app-revision_conflict"
+              },
+              "integrity.mode_mismatch": {
+                "$ref": "#/components/examples/integrity-mode_mismatch"
               }
             }
           }
@@ -58223,18 +58510,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/app-idempotency_key_reused"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "app.idempotency_key_reused": "#/components/schemas/app-idempotency_key_reused"
+                  "app.idempotency_key_reused": "#/components/schemas/app-idempotency_key_reused",
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
                 }
               }
             },
             "examples": {
               "app.idempotency_key_reused": {
                 "$ref": "#/components/examples/app-idempotency_key_reused"
+              },
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
               }
             }
           }
@@ -58370,6 +58664,166 @@
             "examples": {
               "app.not_found": {
                 "$ref": "#/components/examples/app-not_found"
+              }
+            }
+          }
+        }
+      },
+      "setApplicationLogin-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/logins-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.invalid": "#/components/schemas/dep-invalid",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "logins.invalid": "#/components/schemas/logins-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "logins.invalid": {
+                "$ref": "#/components/examples/logins-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "setApplicationLogin-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.permission_denied": "#/components/schemas/app-permission_denied",
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch"
+                }
+              }
+            },
+            "examples": {
+              "app.permission_denied": {
+                "$ref": "#/components/examples/app-permission_denied"
+              },
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              }
+            }
+          }
+        }
+      },
+      "setApplicationLogin-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.not_found": "#/components/schemas/app-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found"
+                }
+              }
+            },
+            "examples": {
+              "app.not_found": {
+                "$ref": "#/components/examples/app-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              }
+            }
+          }
+        }
+      },
+      "setApplicationLogin-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-mode_mismatch"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.mode_mismatch": "#/components/schemas/integrity-mode_mismatch"
+                }
+              }
+            },
+            "examples": {
+              "integrity.mode_mismatch": {
+                "$ref": "#/components/examples/integrity-mode_mismatch"
+              }
+            }
+          }
+        }
+      },
+      "setApplicationLogin-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
               }
             }
           }

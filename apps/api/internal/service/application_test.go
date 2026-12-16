@@ -1054,6 +1054,8 @@ func newApplicationFixture(t *testing.T) applicationFixture {
 		},
 	).AnyTimes()
 	statementer.EXPECT().Statements().Return(txStmts).AnyTimes()
+	// A declared client is read from its release unless the project pins Logins.
+	poolStmts.EXPECT().GetProjectIntegrityMode(gomock.Any(), gomock.Any()).Return(domain.IntegrityModeOff, nil).AnyTimes()
 
 	events := new([]*domain.Event)
 	eventErr := new(error)

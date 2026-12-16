@@ -6,12 +6,13 @@ post:
   x-zitadel-secret-only: true
   summary: Update a Login on the platform
   description: |
-    Moves a Login to the newest revisions of what it uses and serves them on its
-    origins. Only for a project whose `integrity_mode` is `pinned_logins`; any
-    other project answers `409` with `integrity.mode_mismatch`.
+    Moves a Login to the newest revisions of what it uses. Every application
+    that chose the Login is served the result at once. Only for a project
+    whose `integrity_mode` is `pinned_logins`; any other project answers `409`
+    with `integrity.mode_mismatch`.
 
     A Login uses its flows, every schema and identity provider those name, and
-    the project's policies, branding, OAuth settings and applications. Send
+    the project's policies, branding and OAuth settings. Send
     `resources` to move only those and keep the rest as the Login serves it.
 
     An update that would leave the Login not working answers `422` with
@@ -45,7 +46,7 @@ post:
             expected_version:
               type: string
               description: The `version` of the Login the caller last saw.
-              example: dep_01KX3RG8A7F0N9WD3P2E4YM5C2
+              example: lver_01KX3RG8A7F0N9WD3P2E4YM5C2
             dry_run:
               type: boolean
               description: Check the update and change nothing.

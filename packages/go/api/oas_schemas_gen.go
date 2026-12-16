@@ -2790,6 +2790,65 @@ func (s *ApplicationFilterField) UnmarshalText(data []byte) error {
 	}
 }
 
+// The live settings of an application in a project whose `integrity_mode` is `pinned_logins`: the
+// Login it chose and the origins that belong to it. They apply the moment they are saved.
+// Ref: #
+type ApplicationLogin struct {
+	// The application ID.
+	ApplicationID string `json:"application_id"`
+	// The application's slug.
+	Slug string `json:"slug"`
+	// The slug of the Login the application chose, null when it chose none. A request from one of the
+	// application's origins, or from one of its OAuth clients, is served by what that Login serves.
+	Login NilString `json:"login"`
+	// The primary origins of the project that belong to the application. An origin belongs to at most one
+	// application.
+	Origins []string `json:"origins"`
+}
+
+// GetApplicationID returns the value of ApplicationID.
+func (s *ApplicationLogin) GetApplicationID() string {
+	return s.ApplicationID
+}
+
+// GetSlug returns the value of Slug.
+func (s *ApplicationLogin) GetSlug() string {
+	return s.Slug
+}
+
+// GetLogin returns the value of Login.
+func (s *ApplicationLogin) GetLogin() NilString {
+	return s.Login
+}
+
+// GetOrigins returns the value of Origins.
+func (s *ApplicationLogin) GetOrigins() []string {
+	return s.Origins
+}
+
+// SetApplicationID sets the value of ApplicationID.
+func (s *ApplicationLogin) SetApplicationID(val string) {
+	s.ApplicationID = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *ApplicationLogin) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetLogin sets the value of Login.
+func (s *ApplicationLogin) SetLogin(val NilString) {
+	s.Login = val
+}
+
+// SetOrigins sets the value of Origins.
+func (s *ApplicationLogin) SetOrigins(val []string) {
+	s.Origins = val
+}
+
+func (*ApplicationLogin) setApplicationLoginRes()         {}
+func (*ApplicationLogin) setPlatformApplicationLoginRes() {}
+
 // Payload for `application.created`, which holds every field, and `application.updated`, which holds
 // the new `revision_id`, `name` when it changed, and `client_ids` when the revision added a client.
 // `application.client_secret.rotated` holds the `client_ids` whose secrets were replaced, the newest
@@ -20202,6 +20261,12 @@ func (s *ConsentNotFoundDetails) init() ConsentNotFoundDetails {
 // The request body for creating or revising a registered application.
 // Ref: #
 type CreateApplicationRequest struct {
+	// The slug of the Login the application chooses, for a project whose `integrity_mode` is
+	// `pinned_logins`. Checked as `setApplicationLogin`
+	// (`PUT /applications/{application_id}/settings/login`) checks it, before anything is saved.
+	Login OptString `json:"login"`
+	// The origins that belong to the application, as `setApplicationLogin` takes them.
+	Origins []string `json:"origins"`
 	// The application document. If its slug does not already exist in the project, a new application is
 	// created. If one with that slug already exists, this becomes a new revision of it. The document is
 	// validated against the `application.json` schema, and returned as the `definition` in the response
@@ -20209,9 +20274,29 @@ type CreateApplicationRequest struct {
 	Application Application `json:"application"`
 }
 
+// GetLogin returns the value of Login.
+func (s *CreateApplicationRequest) GetLogin() OptString {
+	return s.Login
+}
+
+// GetOrigins returns the value of Origins.
+func (s *CreateApplicationRequest) GetOrigins() []string {
+	return s.Origins
+}
+
 // GetApplication returns the value of Application.
 func (s *CreateApplicationRequest) GetApplication() Application {
 	return s.Application
+}
+
+// SetLogin sets the value of Login.
+func (s *CreateApplicationRequest) SetLogin(val OptString) {
+	s.Login = val
+}
+
+// SetOrigins sets the value of Origins.
+func (s *CreateApplicationRequest) SetOrigins(val []string) {
+	s.Origins = val
 }
 
 // SetApplication sets the value of Application.
@@ -24480,7 +24565,6 @@ func (s *CreateInvitationTeamMemberResponseType) UnmarshalText(data []byte) erro
 type CreateLoginBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                   CreateLoginBadRequestType
-	DepInvalid             DepInvalid
 	IntegrityModeInvalid   IntegrityModeInvalid
 	LoginsInvalid          LoginsInvalid
 	RelInvalid             RelInvalid
@@ -24495,7 +24579,6 @@ type CreateLoginBadRequestType string
 
 // Possible values for CreateLoginBadRequestType.
 const (
-	DepInvalidCreateLoginBadRequest             CreateLoginBadRequestType = "dep.invalid"
 	IntegrityModeInvalidCreateLoginBadRequest   CreateLoginBadRequestType = "integrity.mode_invalid"
 	LoginsInvalidCreateLoginBadRequest          CreateLoginBadRequestType = "logins.invalid"
 	RelInvalidCreateLoginBadRequest             CreateLoginBadRequestType = "rel.invalid"
@@ -24504,9 +24587,6 @@ const (
 	RelUnresolvedReferenceCreateLoginBadRequest CreateLoginBadRequestType = "rel.unresolved_reference"
 	ReqInvalidCreateLoginBadRequest             CreateLoginBadRequestType = "req.invalid"
 )
-
-// IsDepInvalid reports whether CreateLoginBadRequest is DepInvalid.
-func (s CreateLoginBadRequest) IsDepInvalid() bool { return s.Type == DepInvalidCreateLoginBadRequest }
 
 // IsIntegrityModeInvalid reports whether CreateLoginBadRequest is IntegrityModeInvalid.
 func (s CreateLoginBadRequest) IsIntegrityModeInvalid() bool {
@@ -24538,27 +24618,6 @@ func (s CreateLoginBadRequest) IsRelUnresolvedReference() bool {
 
 // IsReqInvalid reports whether CreateLoginBadRequest is ReqInvalid.
 func (s CreateLoginBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidCreateLoginBadRequest }
-
-// SetDepInvalid sets CreateLoginBadRequest to DepInvalid.
-func (s *CreateLoginBadRequest) SetDepInvalid(v DepInvalid) {
-	s.Type = DepInvalidCreateLoginBadRequest
-	s.DepInvalid = v
-}
-
-// GetDepInvalid returns DepInvalid and true boolean if CreateLoginBadRequest is DepInvalid.
-func (s CreateLoginBadRequest) GetDepInvalid() (v DepInvalid, ok bool) {
-	if !s.IsDepInvalid() {
-		return v, false
-	}
-	return s.DepInvalid, true
-}
-
-// NewDepInvalidCreateLoginBadRequest returns new CreateLoginBadRequest from DepInvalid.
-func NewDepInvalidCreateLoginBadRequest(v DepInvalid) CreateLoginBadRequest {
-	var s CreateLoginBadRequest
-	s.SetDepInvalid(v)
-	return s
-}
 
 // SetIntegrityModeInvalid sets CreateLoginBadRequest to IntegrityModeInvalid.
 func (s *CreateLoginBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
@@ -24926,8 +24985,6 @@ func (*CreateLoginNotFound) createPlatformLoginRes() {}
 
 type CreateLoginReq struct {
 	Slug LoginSlug `json:"slug"`
-	// The primary origins the Login serves.
-	Origins []string `json:"origins"`
 	// The names of the flow definitions the Login serves.
 	Flows []string `json:"flows"`
 }
@@ -24935,11 +24992,6 @@ type CreateLoginReq struct {
 // GetSlug returns the value of Slug.
 func (s *CreateLoginReq) GetSlug() LoginSlug {
 	return s.Slug
-}
-
-// GetOrigins returns the value of Origins.
-func (s *CreateLoginReq) GetOrigins() []string {
-	return s.Origins
 }
 
 // GetFlows returns the value of Flows.
@@ -24950,11 +25002,6 @@ func (s *CreateLoginReq) GetFlows() []string {
 // SetSlug sets the value of Slug.
 func (s *CreateLoginReq) SetSlug(val LoginSlug) {
 	s.Slug = val
-}
-
-// SetOrigins sets the value of Origins.
-func (s *CreateLoginReq) SetOrigins(val []string) {
-	s.Origins = val
 }
 
 // SetFlows sets the value of Flows.
@@ -25897,8 +25944,6 @@ func (*CreatePlatformDeploymentOK) createPlatformDeploymentRes() {}
 
 type CreatePlatformLoginReq struct {
 	Slug LoginSlug `json:"slug"`
-	// The primary origins the Login serves.
-	Origins []string `json:"origins"`
 	// The names of the flow definitions the Login serves.
 	Flows []string `json:"flows"`
 }
@@ -25906,11 +25951,6 @@ type CreatePlatformLoginReq struct {
 // GetSlug returns the value of Slug.
 func (s *CreatePlatformLoginReq) GetSlug() LoginSlug {
 	return s.Slug
-}
-
-// GetOrigins returns the value of Origins.
-func (s *CreatePlatformLoginReq) GetOrigins() []string {
-	return s.Origins
 }
 
 // GetFlows returns the value of Flows.
@@ -25921,11 +25961,6 @@ func (s *CreatePlatformLoginReq) GetFlows() []string {
 // SetSlug sets the value of Slug.
 func (s *CreatePlatformLoginReq) SetSlug(val LoginSlug) {
 	s.Slug = val
-}
-
-// SetOrigins sets the value of Origins.
-func (s *CreatePlatformLoginReq) SetOrigins(val []string) {
-	s.Origins = val
 }
 
 // SetFlows sets the value of Flows.
@@ -45934,6 +45969,7 @@ type GetFlowStepBadRequest struct {
 	FlowConsentScopesInvalid    FlowConsentScopesInvalid
 	FlowInvalidAction           FlowInvalidAction
 	FlowUnsupported             FlowUnsupported
+	IntegrityModeInvalid        IntegrityModeInvalid
 	ReqInvalid                  ReqInvalid
 	UserInvalid                 UserInvalid
 	UserPasswordEmpty           UserPasswordEmpty
@@ -45952,6 +45988,7 @@ const (
 	FlowConsentScopesInvalidGetFlowStepBadRequest    GetFlowStepBadRequestType = "flow.consent_scopes_invalid"
 	FlowInvalidActionGetFlowStepBadRequest           GetFlowStepBadRequestType = "flow.invalid_action"
 	FlowUnsupportedGetFlowStepBadRequest             GetFlowStepBadRequestType = "flow.unsupported"
+	IntegrityModeInvalidGetFlowStepBadRequest        GetFlowStepBadRequestType = "integrity.mode_invalid"
 	ReqInvalidGetFlowStepBadRequest                  GetFlowStepBadRequestType = "req.invalid"
 	UserInvalidGetFlowStepBadRequest                 GetFlowStepBadRequestType = "user.invalid"
 	UserPasswordEmptyGetFlowStepBadRequest           GetFlowStepBadRequestType = "user.password_empty"
@@ -45985,6 +46022,11 @@ func (s GetFlowStepBadRequest) IsFlowInvalidAction() bool {
 // IsFlowUnsupported reports whether GetFlowStepBadRequest is FlowUnsupported.
 func (s GetFlowStepBadRequest) IsFlowUnsupported() bool {
 	return s.Type == FlowUnsupportedGetFlowStepBadRequest
+}
+
+// IsIntegrityModeInvalid reports whether GetFlowStepBadRequest is IntegrityModeInvalid.
+func (s GetFlowStepBadRequest) IsIntegrityModeInvalid() bool {
+	return s.Type == IntegrityModeInvalidGetFlowStepBadRequest
 }
 
 // IsReqInvalid reports whether GetFlowStepBadRequest is ReqInvalid.
@@ -46133,6 +46175,27 @@ func (s GetFlowStepBadRequest) GetFlowUnsupported() (v FlowUnsupported, ok bool)
 func NewFlowUnsupportedGetFlowStepBadRequest(v FlowUnsupported) GetFlowStepBadRequest {
 	var s GetFlowStepBadRequest
 	s.SetFlowUnsupported(v)
+	return s
+}
+
+// SetIntegrityModeInvalid sets GetFlowStepBadRequest to IntegrityModeInvalid.
+func (s *GetFlowStepBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
+	s.Type = IntegrityModeInvalidGetFlowStepBadRequest
+	s.IntegrityModeInvalid = v
+}
+
+// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if GetFlowStepBadRequest is IntegrityModeInvalid.
+func (s GetFlowStepBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
+	if !s.IsIntegrityModeInvalid() {
+		return v, false
+	}
+	return s.IntegrityModeInvalid, true
+}
+
+// NewIntegrityModeInvalidGetFlowStepBadRequest returns new GetFlowStepBadRequest from IntegrityModeInvalid.
+func NewIntegrityModeInvalidGetFlowStepBadRequest(v IntegrityModeInvalid) GetFlowStepBadRequest {
+	var s GetFlowStepBadRequest
+	s.SetIntegrityModeInvalid(v)
 	return s
 }
 
@@ -53669,6 +53732,8 @@ func (*InternalServerErrorResponse) revokeUserConsentsRes()                     
 func (*InternalServerErrorResponse) rotateApplicationClientSecretRes()           {}
 func (*InternalServerErrorResponse) rotatePlatformApplicationClientSecretRes()   {}
 func (*InternalServerErrorResponse) searchRes()                                  {}
+func (*InternalServerErrorResponse) setApplicationLoginRes()                     {}
+func (*InternalServerErrorResponse) setPlatformApplicationLoginRes()             {}
 func (*InternalServerErrorResponse) setPlatformTeamRoleRes()                     {}
 func (*InternalServerErrorResponse) setPlatformUserPasswordRes()                 {}
 func (*InternalServerErrorResponse) setUserPasswordRes()                         {}
@@ -64289,15 +64354,16 @@ func NewVarNotFoundListVariablesNotFound(v VarNotFound) ListVariablesNotFound {
 func (*ListVariablesNotFound) listPlatformVariablesRes() {}
 func (*ListVariablesNotFound) listVariablesRes()         {}
 
-// A Login: a named set of the project's primary origins and the flows it serves there, with the
-// resources saved since it was last updated.
+// A Login: the flows it serves, the applications that chose it, and the resources saved since it was
+// last updated.
 // Ref: #
 type Login struct {
 	Slug LoginSlug `json:"slug"`
-	// The primary origins the Login serves. An origin belongs to at most one Login.
-	Origins []string `json:"origins"`
 	// The names of the flow definitions the Login serves.
 	Flows []string `json:"flows"`
+	// The applications that chose the Login. Each is served by the Login's `version`, on its origins and
+	// for its OAuth clients.
+	Applications []ApplicationLogin `json:"applications"`
 	// Names what the Login serves now. Opaque. Empty until the Login is updated for the first time, and it
 	// serves nothing until then.
 	Version string `json:"version"`
@@ -64315,14 +64381,14 @@ func (s *Login) GetSlug() LoginSlug {
 	return s.Slug
 }
 
-// GetOrigins returns the value of Origins.
-func (s *Login) GetOrigins() []string {
-	return s.Origins
-}
-
 // GetFlows returns the value of Flows.
 func (s *Login) GetFlows() []string {
 	return s.Flows
+}
+
+// GetApplications returns the value of Applications.
+func (s *Login) GetApplications() []ApplicationLogin {
+	return s.Applications
 }
 
 // GetVersion returns the value of Version.
@@ -64350,14 +64416,14 @@ func (s *Login) SetSlug(val LoginSlug) {
 	s.Slug = val
 }
 
-// SetOrigins sets the value of Origins.
-func (s *Login) SetOrigins(val []string) {
-	s.Origins = val
-}
-
 // SetFlows sets the value of Flows.
 func (s *Login) SetFlows(val []string) {
 	s.Flows = val
+}
+
+// SetApplications sets the value of Applications.
+func (s *Login) SetApplications(val []ApplicationLogin) {
+	s.Applications = val
 }
 
 // SetVersion sets the value of Version.
@@ -64965,6 +65031,51 @@ func (o NilDeployment) Or(d Deployment) Deployment {
 	return d
 }
 
+// NewNilString returns new NilString with value set to v.
+func NewNilString(v string) NilString {
+	return NilString{
+		Value: v,
+	}
+}
+
+// NilString is nullable string.
+type NilString struct {
+	Value string
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilString) SetTo(v string) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilString) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilString) SetToNull() {
+	o.Null = true
+	var v string
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilString) Get() (v string, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilTeamID returns new NilTeamID with value set to v.
 func NewNilTeamID(v TeamID) NilTeamID {
 	return NilTeamID{
@@ -65320,6 +65431,8 @@ func (*NotImplementedResponse) rollbackPlatformLoginRes()                   {}
 func (*NotImplementedResponse) rotateApplicationClientSecretRes()           {}
 func (*NotImplementedResponse) rotatePlatformApplicationClientSecretRes()   {}
 func (*NotImplementedResponse) searchRes()                                  {}
+func (*NotImplementedResponse) setApplicationLoginRes()                     {}
+func (*NotImplementedResponse) setPlatformApplicationLoginRes()             {}
 func (*NotImplementedResponse) setPlatformTeamRoleRes()                     {}
 func (*NotImplementedResponse) setPlatformUserPasswordRes()                 {}
 func (*NotImplementedResponse) setPlatformVariablesRes()                    {}
@@ -100043,11 +100156,14 @@ func (s *ProjectUpdatedEventDelegationType) UnmarshalText(data []byte) error {
 // PublishApplicationBadRequest represents sum type.
 type PublishApplicationBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type              PublishApplicationBadRequestType
-	AppFieldImmutable AppFieldImmutable
-	AppInvalid        AppInvalid
-	EvtInvalid        EvtInvalid
-	ReqInvalid        ReqInvalid
+	Type                 PublishApplicationBadRequestType
+	AppFieldImmutable    AppFieldImmutable
+	AppInvalid           AppInvalid
+	DepInvalid           DepInvalid
+	EvtInvalid           EvtInvalid
+	IntegrityModeInvalid IntegrityModeInvalid
+	LoginsInvalid        LoginsInvalid
+	ReqInvalid           ReqInvalid
 }
 
 // PublishApplicationBadRequestType is oneOf type of PublishApplicationBadRequest.
@@ -100055,10 +100171,13 @@ type PublishApplicationBadRequestType string
 
 // Possible values for PublishApplicationBadRequestType.
 const (
-	AppFieldImmutablePublishApplicationBadRequest PublishApplicationBadRequestType = "app.field_immutable"
-	AppInvalidPublishApplicationBadRequest        PublishApplicationBadRequestType = "app.invalid"
-	EvtInvalidPublishApplicationBadRequest        PublishApplicationBadRequestType = "evt.invalid"
-	ReqInvalidPublishApplicationBadRequest        PublishApplicationBadRequestType = "req.invalid"
+	AppFieldImmutablePublishApplicationBadRequest    PublishApplicationBadRequestType = "app.field_immutable"
+	AppInvalidPublishApplicationBadRequest           PublishApplicationBadRequestType = "app.invalid"
+	DepInvalidPublishApplicationBadRequest           PublishApplicationBadRequestType = "dep.invalid"
+	EvtInvalidPublishApplicationBadRequest           PublishApplicationBadRequestType = "evt.invalid"
+	IntegrityModeInvalidPublishApplicationBadRequest PublishApplicationBadRequestType = "integrity.mode_invalid"
+	LoginsInvalidPublishApplicationBadRequest        PublishApplicationBadRequestType = "logins.invalid"
+	ReqInvalidPublishApplicationBadRequest           PublishApplicationBadRequestType = "req.invalid"
 )
 
 // IsAppFieldImmutable reports whether PublishApplicationBadRequest is AppFieldImmutable.
@@ -100071,9 +100190,24 @@ func (s PublishApplicationBadRequest) IsAppInvalid() bool {
 	return s.Type == AppInvalidPublishApplicationBadRequest
 }
 
+// IsDepInvalid reports whether PublishApplicationBadRequest is DepInvalid.
+func (s PublishApplicationBadRequest) IsDepInvalid() bool {
+	return s.Type == DepInvalidPublishApplicationBadRequest
+}
+
 // IsEvtInvalid reports whether PublishApplicationBadRequest is EvtInvalid.
 func (s PublishApplicationBadRequest) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidPublishApplicationBadRequest
+}
+
+// IsIntegrityModeInvalid reports whether PublishApplicationBadRequest is IntegrityModeInvalid.
+func (s PublishApplicationBadRequest) IsIntegrityModeInvalid() bool {
+	return s.Type == IntegrityModeInvalidPublishApplicationBadRequest
+}
+
+// IsLoginsInvalid reports whether PublishApplicationBadRequest is LoginsInvalid.
+func (s PublishApplicationBadRequest) IsLoginsInvalid() bool {
+	return s.Type == LoginsInvalidPublishApplicationBadRequest
 }
 
 // IsReqInvalid reports whether PublishApplicationBadRequest is ReqInvalid.
@@ -100123,6 +100257,27 @@ func NewAppInvalidPublishApplicationBadRequest(v AppInvalid) PublishApplicationB
 	return s
 }
 
+// SetDepInvalid sets PublishApplicationBadRequest to DepInvalid.
+func (s *PublishApplicationBadRequest) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidPublishApplicationBadRequest
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if PublishApplicationBadRequest is DepInvalid.
+func (s PublishApplicationBadRequest) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidPublishApplicationBadRequest returns new PublishApplicationBadRequest from DepInvalid.
+func NewDepInvalidPublishApplicationBadRequest(v DepInvalid) PublishApplicationBadRequest {
+	var s PublishApplicationBadRequest
+	s.SetDepInvalid(v)
+	return s
+}
+
 // SetEvtInvalid sets PublishApplicationBadRequest to EvtInvalid.
 func (s *PublishApplicationBadRequest) SetEvtInvalid(v EvtInvalid) {
 	s.Type = EvtInvalidPublishApplicationBadRequest
@@ -100141,6 +100296,48 @@ func (s PublishApplicationBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidPublishApplicationBadRequest(v EvtInvalid) PublishApplicationBadRequest {
 	var s PublishApplicationBadRequest
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetIntegrityModeInvalid sets PublishApplicationBadRequest to IntegrityModeInvalid.
+func (s *PublishApplicationBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
+	s.Type = IntegrityModeInvalidPublishApplicationBadRequest
+	s.IntegrityModeInvalid = v
+}
+
+// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if PublishApplicationBadRequest is IntegrityModeInvalid.
+func (s PublishApplicationBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
+	if !s.IsIntegrityModeInvalid() {
+		return v, false
+	}
+	return s.IntegrityModeInvalid, true
+}
+
+// NewIntegrityModeInvalidPublishApplicationBadRequest returns new PublishApplicationBadRequest from IntegrityModeInvalid.
+func NewIntegrityModeInvalidPublishApplicationBadRequest(v IntegrityModeInvalid) PublishApplicationBadRequest {
+	var s PublishApplicationBadRequest
+	s.SetIntegrityModeInvalid(v)
+	return s
+}
+
+// SetLoginsInvalid sets PublishApplicationBadRequest to LoginsInvalid.
+func (s *PublishApplicationBadRequest) SetLoginsInvalid(v LoginsInvalid) {
+	s.Type = LoginsInvalidPublishApplicationBadRequest
+	s.LoginsInvalid = v
+}
+
+// GetLoginsInvalid returns LoginsInvalid and true boolean if PublishApplicationBadRequest is LoginsInvalid.
+func (s PublishApplicationBadRequest) GetLoginsInvalid() (v LoginsInvalid, ok bool) {
+	if !s.IsLoginsInvalid() {
+		return v, false
+	}
+	return s.LoginsInvalid, true
+}
+
+// NewLoginsInvalidPublishApplicationBadRequest returns new PublishApplicationBadRequest from LoginsInvalid.
+func NewLoginsInvalidPublishApplicationBadRequest(v LoginsInvalid) PublishApplicationBadRequest {
+	var s PublishApplicationBadRequest
+	s.SetLoginsInvalid(v)
 	return s
 }
 
@@ -100171,10 +100368,11 @@ func (*PublishApplicationBadRequest) publishPlatformApplicationRes() {}
 // PublishApplicationConflict represents sum type.
 type PublishApplicationConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                PublishApplicationConflictType
-	AppClientIDTaken    AppClientIDTaken
-	AppDeclared         AppDeclared
-	AppRevisionConflict AppRevisionConflict
+	Type                  PublishApplicationConflictType
+	AppClientIDTaken      AppClientIDTaken
+	AppDeclared           AppDeclared
+	AppRevisionConflict   AppRevisionConflict
+	IntegrityModeMismatch IntegrityModeMismatch
 }
 
 // PublishApplicationConflictType is oneOf type of PublishApplicationConflict.
@@ -100182,9 +100380,10 @@ type PublishApplicationConflictType string
 
 // Possible values for PublishApplicationConflictType.
 const (
-	AppClientIDTakenPublishApplicationConflict    PublishApplicationConflictType = "app.client_id_taken"
-	AppDeclaredPublishApplicationConflict         PublishApplicationConflictType = "app.declared"
-	AppRevisionConflictPublishApplicationConflict PublishApplicationConflictType = "app.revision_conflict"
+	AppClientIDTakenPublishApplicationConflict      PublishApplicationConflictType = "app.client_id_taken"
+	AppDeclaredPublishApplicationConflict           PublishApplicationConflictType = "app.declared"
+	AppRevisionConflictPublishApplicationConflict   PublishApplicationConflictType = "app.revision_conflict"
+	IntegrityModeMismatchPublishApplicationConflict PublishApplicationConflictType = "integrity.mode_mismatch"
 )
 
 // IsAppClientIDTaken reports whether PublishApplicationConflict is AppClientIDTaken.
@@ -100200,6 +100399,11 @@ func (s PublishApplicationConflict) IsAppDeclared() bool {
 // IsAppRevisionConflict reports whether PublishApplicationConflict is AppRevisionConflict.
 func (s PublishApplicationConflict) IsAppRevisionConflict() bool {
 	return s.Type == AppRevisionConflictPublishApplicationConflict
+}
+
+// IsIntegrityModeMismatch reports whether PublishApplicationConflict is IntegrityModeMismatch.
+func (s PublishApplicationConflict) IsIntegrityModeMismatch() bool {
+	return s.Type == IntegrityModeMismatchPublishApplicationConflict
 }
 
 // SetAppClientIDTaken sets PublishApplicationConflict to AppClientIDTaken.
@@ -100262,6 +100466,27 @@ func (s PublishApplicationConflict) GetAppRevisionConflict() (v AppRevisionConfl
 func NewAppRevisionConflictPublishApplicationConflict(v AppRevisionConflict) PublishApplicationConflict {
 	var s PublishApplicationConflict
 	s.SetAppRevisionConflict(v)
+	return s
+}
+
+// SetIntegrityModeMismatch sets PublishApplicationConflict to IntegrityModeMismatch.
+func (s *PublishApplicationConflict) SetIntegrityModeMismatch(v IntegrityModeMismatch) {
+	s.Type = IntegrityModeMismatchPublishApplicationConflict
+	s.IntegrityModeMismatch = v
+}
+
+// GetIntegrityModeMismatch returns IntegrityModeMismatch and true boolean if PublishApplicationConflict is IntegrityModeMismatch.
+func (s PublishApplicationConflict) GetIntegrityModeMismatch() (v IntegrityModeMismatch, ok bool) {
+	if !s.IsIntegrityModeMismatch() {
+		return v, false
+	}
+	return s.IntegrityModeMismatch, true
+}
+
+// NewIntegrityModeMismatchPublishApplicationConflict returns new PublishApplicationConflict from IntegrityModeMismatch.
+func NewIntegrityModeMismatchPublishApplicationConflict(v IntegrityModeMismatch) PublishApplicationConflict {
+	var s PublishApplicationConflict
+	s.SetIntegrityModeMismatch(v)
 	return s
 }
 
@@ -100375,8 +100600,9 @@ func (*PublishApplicationForbidden) publishPlatformApplicationRes() {}
 // PublishApplicationNotFound represents sum type.
 type PublishApplicationNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type        PublishApplicationNotFoundType
-	AppNotFound AppNotFound
+	Type         PublishApplicationNotFoundType
+	AppNotFound  AppNotFound
+	ProjNotFound ProjNotFound
 }
 
 // PublishApplicationNotFoundType is oneOf type of PublishApplicationNotFound.
@@ -100384,12 +100610,18 @@ type PublishApplicationNotFoundType string
 
 // Possible values for PublishApplicationNotFoundType.
 const (
-	AppNotFoundPublishApplicationNotFound PublishApplicationNotFoundType = "app.not_found"
+	AppNotFoundPublishApplicationNotFound  PublishApplicationNotFoundType = "app.not_found"
+	ProjNotFoundPublishApplicationNotFound PublishApplicationNotFoundType = "proj.not_found"
 )
 
 // IsAppNotFound reports whether PublishApplicationNotFound is AppNotFound.
 func (s PublishApplicationNotFound) IsAppNotFound() bool {
 	return s.Type == AppNotFoundPublishApplicationNotFound
+}
+
+// IsProjNotFound reports whether PublishApplicationNotFound is ProjNotFound.
+func (s PublishApplicationNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundPublishApplicationNotFound
 }
 
 // SetAppNotFound sets PublishApplicationNotFound to AppNotFound.
@@ -100413,6 +100645,27 @@ func NewAppNotFoundPublishApplicationNotFound(v AppNotFound) PublishApplicationN
 	return s
 }
 
+// SetProjNotFound sets PublishApplicationNotFound to ProjNotFound.
+func (s *PublishApplicationNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundPublishApplicationNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if PublishApplicationNotFound is ProjNotFound.
+func (s PublishApplicationNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundPublishApplicationNotFound returns new PublishApplicationNotFound from ProjNotFound.
+func NewProjNotFoundPublishApplicationNotFound(v ProjNotFound) PublishApplicationNotFound {
+	var s PublishApplicationNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
 func (*PublishApplicationNotFound) publishApplicationRes()         {}
 func (*PublishApplicationNotFound) publishPlatformApplicationRes() {}
 
@@ -100425,6 +100678,7 @@ type PublishApplicationUnprocessableEntity struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    PublishApplicationUnprocessableEntityType
 	AppIdempotencyKeyReused AppIdempotencyKeyReused
+	IntegrityWouldBreak     IntegrityWouldBreak
 }
 
 // PublishApplicationUnprocessableEntityType is oneOf type of PublishApplicationUnprocessableEntity.
@@ -100433,11 +100687,17 @@ type PublishApplicationUnprocessableEntityType string
 // Possible values for PublishApplicationUnprocessableEntityType.
 const (
 	AppIdempotencyKeyReusedPublishApplicationUnprocessableEntity PublishApplicationUnprocessableEntityType = "app.idempotency_key_reused"
+	IntegrityWouldBreakPublishApplicationUnprocessableEntity     PublishApplicationUnprocessableEntityType = "integrity.would_break"
 )
 
 // IsAppIdempotencyKeyReused reports whether PublishApplicationUnprocessableEntity is AppIdempotencyKeyReused.
 func (s PublishApplicationUnprocessableEntity) IsAppIdempotencyKeyReused() bool {
 	return s.Type == AppIdempotencyKeyReusedPublishApplicationUnprocessableEntity
+}
+
+// IsIntegrityWouldBreak reports whether PublishApplicationUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishApplicationUnprocessableEntity) IsIntegrityWouldBreak() bool {
+	return s.Type == IntegrityWouldBreakPublishApplicationUnprocessableEntity
 }
 
 // SetAppIdempotencyKeyReused sets PublishApplicationUnprocessableEntity to AppIdempotencyKeyReused.
@@ -100458,6 +100718,27 @@ func (s PublishApplicationUnprocessableEntity) GetAppIdempotencyKeyReused() (v A
 func NewAppIdempotencyKeyReusedPublishApplicationUnprocessableEntity(v AppIdempotencyKeyReused) PublishApplicationUnprocessableEntity {
 	var s PublishApplicationUnprocessableEntity
 	s.SetAppIdempotencyKeyReused(v)
+	return s
+}
+
+// SetIntegrityWouldBreak sets PublishApplicationUnprocessableEntity to IntegrityWouldBreak.
+func (s *PublishApplicationUnprocessableEntity) SetIntegrityWouldBreak(v IntegrityWouldBreak) {
+	s.Type = IntegrityWouldBreakPublishApplicationUnprocessableEntity
+	s.IntegrityWouldBreak = v
+}
+
+// GetIntegrityWouldBreak returns IntegrityWouldBreak and true boolean if PublishApplicationUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishApplicationUnprocessableEntity) GetIntegrityWouldBreak() (v IntegrityWouldBreak, ok bool) {
+	if !s.IsIntegrityWouldBreak() {
+		return v, false
+	}
+	return s.IntegrityWouldBreak, true
+}
+
+// NewIntegrityWouldBreakPublishApplicationUnprocessableEntity returns new PublishApplicationUnprocessableEntity from IntegrityWouldBreak.
+func NewIntegrityWouldBreakPublishApplicationUnprocessableEntity(v IntegrityWouldBreak) PublishApplicationUnprocessableEntity {
+	var s PublishApplicationUnprocessableEntity
+	s.SetIntegrityWouldBreak(v)
 	return s
 }
 
@@ -117888,6 +118169,8 @@ func (*ServiceUnavailableResponse) rollbackPlatformLoginRes()                   
 func (*ServiceUnavailableResponse) rotateApplicationClientSecretRes()           {}
 func (*ServiceUnavailableResponse) rotatePlatformApplicationClientSecretRes()   {}
 func (*ServiceUnavailableResponse) searchRes()                                  {}
+func (*ServiceUnavailableResponse) setApplicationLoginRes()                     {}
+func (*ServiceUnavailableResponse) setPlatformApplicationLoginRes()             {}
 func (*ServiceUnavailableResponse) setPlatformTeamRoleRes()                     {}
 func (*ServiceUnavailableResponse) setPlatformUserPasswordRes()                 {}
 func (*ServiceUnavailableResponse) setPlatformVariablesRes()                    {}
@@ -120446,6 +120729,420 @@ func (*SessionWithTokenResponseHeaders) createPlatformSessionRes()   {}
 func (*SessionWithTokenResponseHeaders) createSessionRes()           {}
 func (*SessionWithTokenResponseHeaders) exchangeHandoffRes()         {}
 func (*SessionWithTokenResponseHeaders) exchangePlatformHandoffRes() {}
+
+// SetApplicationLoginBadRequest represents sum type.
+type SetApplicationLoginBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 SetApplicationLoginBadRequestType
+	DepInvalid           DepInvalid
+	IntegrityModeInvalid IntegrityModeInvalid
+	LoginsInvalid        LoginsInvalid
+	ReqInvalid           ReqInvalid
+}
+
+// SetApplicationLoginBadRequestType is oneOf type of SetApplicationLoginBadRequest.
+type SetApplicationLoginBadRequestType string
+
+// Possible values for SetApplicationLoginBadRequestType.
+const (
+	DepInvalidSetApplicationLoginBadRequest           SetApplicationLoginBadRequestType = "dep.invalid"
+	IntegrityModeInvalidSetApplicationLoginBadRequest SetApplicationLoginBadRequestType = "integrity.mode_invalid"
+	LoginsInvalidSetApplicationLoginBadRequest        SetApplicationLoginBadRequestType = "logins.invalid"
+	ReqInvalidSetApplicationLoginBadRequest           SetApplicationLoginBadRequestType = "req.invalid"
+)
+
+// IsDepInvalid reports whether SetApplicationLoginBadRequest is DepInvalid.
+func (s SetApplicationLoginBadRequest) IsDepInvalid() bool {
+	return s.Type == DepInvalidSetApplicationLoginBadRequest
+}
+
+// IsIntegrityModeInvalid reports whether SetApplicationLoginBadRequest is IntegrityModeInvalid.
+func (s SetApplicationLoginBadRequest) IsIntegrityModeInvalid() bool {
+	return s.Type == IntegrityModeInvalidSetApplicationLoginBadRequest
+}
+
+// IsLoginsInvalid reports whether SetApplicationLoginBadRequest is LoginsInvalid.
+func (s SetApplicationLoginBadRequest) IsLoginsInvalid() bool {
+	return s.Type == LoginsInvalidSetApplicationLoginBadRequest
+}
+
+// IsReqInvalid reports whether SetApplicationLoginBadRequest is ReqInvalid.
+func (s SetApplicationLoginBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidSetApplicationLoginBadRequest
+}
+
+// SetDepInvalid sets SetApplicationLoginBadRequest to DepInvalid.
+func (s *SetApplicationLoginBadRequest) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidSetApplicationLoginBadRequest
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if SetApplicationLoginBadRequest is DepInvalid.
+func (s SetApplicationLoginBadRequest) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidSetApplicationLoginBadRequest returns new SetApplicationLoginBadRequest from DepInvalid.
+func NewDepInvalidSetApplicationLoginBadRequest(v DepInvalid) SetApplicationLoginBadRequest {
+	var s SetApplicationLoginBadRequest
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetIntegrityModeInvalid sets SetApplicationLoginBadRequest to IntegrityModeInvalid.
+func (s *SetApplicationLoginBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
+	s.Type = IntegrityModeInvalidSetApplicationLoginBadRequest
+	s.IntegrityModeInvalid = v
+}
+
+// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if SetApplicationLoginBadRequest is IntegrityModeInvalid.
+func (s SetApplicationLoginBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
+	if !s.IsIntegrityModeInvalid() {
+		return v, false
+	}
+	return s.IntegrityModeInvalid, true
+}
+
+// NewIntegrityModeInvalidSetApplicationLoginBadRequest returns new SetApplicationLoginBadRequest from IntegrityModeInvalid.
+func NewIntegrityModeInvalidSetApplicationLoginBadRequest(v IntegrityModeInvalid) SetApplicationLoginBadRequest {
+	var s SetApplicationLoginBadRequest
+	s.SetIntegrityModeInvalid(v)
+	return s
+}
+
+// SetLoginsInvalid sets SetApplicationLoginBadRequest to LoginsInvalid.
+func (s *SetApplicationLoginBadRequest) SetLoginsInvalid(v LoginsInvalid) {
+	s.Type = LoginsInvalidSetApplicationLoginBadRequest
+	s.LoginsInvalid = v
+}
+
+// GetLoginsInvalid returns LoginsInvalid and true boolean if SetApplicationLoginBadRequest is LoginsInvalid.
+func (s SetApplicationLoginBadRequest) GetLoginsInvalid() (v LoginsInvalid, ok bool) {
+	if !s.IsLoginsInvalid() {
+		return v, false
+	}
+	return s.LoginsInvalid, true
+}
+
+// NewLoginsInvalidSetApplicationLoginBadRequest returns new SetApplicationLoginBadRequest from LoginsInvalid.
+func NewLoginsInvalidSetApplicationLoginBadRequest(v LoginsInvalid) SetApplicationLoginBadRequest {
+	var s SetApplicationLoginBadRequest
+	s.SetLoginsInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets SetApplicationLoginBadRequest to ReqInvalid.
+func (s *SetApplicationLoginBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidSetApplicationLoginBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if SetApplicationLoginBadRequest is ReqInvalid.
+func (s SetApplicationLoginBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidSetApplicationLoginBadRequest returns new SetApplicationLoginBadRequest from ReqInvalid.
+func NewReqInvalidSetApplicationLoginBadRequest(v ReqInvalid) SetApplicationLoginBadRequest {
+	var s SetApplicationLoginBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*SetApplicationLoginBadRequest) setApplicationLoginRes()         {}
+func (*SetApplicationLoginBadRequest) setPlatformApplicationLoginRes() {}
+
+// SetApplicationLoginConflict represents sum type.
+type SetApplicationLoginConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  SetApplicationLoginConflictType
+	IntegrityModeMismatch IntegrityModeMismatch
+}
+
+// SetApplicationLoginConflictType is oneOf type of SetApplicationLoginConflict.
+type SetApplicationLoginConflictType string
+
+// Possible values for SetApplicationLoginConflictType.
+const (
+	IntegrityModeMismatchSetApplicationLoginConflict SetApplicationLoginConflictType = "integrity.mode_mismatch"
+)
+
+// IsIntegrityModeMismatch reports whether SetApplicationLoginConflict is IntegrityModeMismatch.
+func (s SetApplicationLoginConflict) IsIntegrityModeMismatch() bool {
+	return s.Type == IntegrityModeMismatchSetApplicationLoginConflict
+}
+
+// SetIntegrityModeMismatch sets SetApplicationLoginConflict to IntegrityModeMismatch.
+func (s *SetApplicationLoginConflict) SetIntegrityModeMismatch(v IntegrityModeMismatch) {
+	s.Type = IntegrityModeMismatchSetApplicationLoginConflict
+	s.IntegrityModeMismatch = v
+}
+
+// GetIntegrityModeMismatch returns IntegrityModeMismatch and true boolean if SetApplicationLoginConflict is IntegrityModeMismatch.
+func (s SetApplicationLoginConflict) GetIntegrityModeMismatch() (v IntegrityModeMismatch, ok bool) {
+	if !s.IsIntegrityModeMismatch() {
+		return v, false
+	}
+	return s.IntegrityModeMismatch, true
+}
+
+// NewIntegrityModeMismatchSetApplicationLoginConflict returns new SetApplicationLoginConflict from IntegrityModeMismatch.
+func NewIntegrityModeMismatchSetApplicationLoginConflict(v IntegrityModeMismatch) SetApplicationLoginConflict {
+	var s SetApplicationLoginConflict
+	s.SetIntegrityModeMismatch(v)
+	return s
+}
+
+func (*SetApplicationLoginConflict) setApplicationLoginRes()         {}
+func (*SetApplicationLoginConflict) setPlatformApplicationLoginRes() {}
+
+// SetApplicationLoginForbidden represents sum type.
+type SetApplicationLoginForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                SetApplicationLoginForbiddenType
+	AppPermissionDenied AppPermissionDenied
+	AuthProjectMismatch AuthProjectMismatch
+}
+
+// SetApplicationLoginForbiddenType is oneOf type of SetApplicationLoginForbidden.
+type SetApplicationLoginForbiddenType string
+
+// Possible values for SetApplicationLoginForbiddenType.
+const (
+	AppPermissionDeniedSetApplicationLoginForbidden SetApplicationLoginForbiddenType = "app.permission_denied"
+	AuthProjectMismatchSetApplicationLoginForbidden SetApplicationLoginForbiddenType = "auth.project_mismatch"
+)
+
+// IsAppPermissionDenied reports whether SetApplicationLoginForbidden is AppPermissionDenied.
+func (s SetApplicationLoginForbidden) IsAppPermissionDenied() bool {
+	return s.Type == AppPermissionDeniedSetApplicationLoginForbidden
+}
+
+// IsAuthProjectMismatch reports whether SetApplicationLoginForbidden is AuthProjectMismatch.
+func (s SetApplicationLoginForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchSetApplicationLoginForbidden
+}
+
+// SetAppPermissionDenied sets SetApplicationLoginForbidden to AppPermissionDenied.
+func (s *SetApplicationLoginForbidden) SetAppPermissionDenied(v AppPermissionDenied) {
+	s.Type = AppPermissionDeniedSetApplicationLoginForbidden
+	s.AppPermissionDenied = v
+}
+
+// GetAppPermissionDenied returns AppPermissionDenied and true boolean if SetApplicationLoginForbidden is AppPermissionDenied.
+func (s SetApplicationLoginForbidden) GetAppPermissionDenied() (v AppPermissionDenied, ok bool) {
+	if !s.IsAppPermissionDenied() {
+		return v, false
+	}
+	return s.AppPermissionDenied, true
+}
+
+// NewAppPermissionDeniedSetApplicationLoginForbidden returns new SetApplicationLoginForbidden from AppPermissionDenied.
+func NewAppPermissionDeniedSetApplicationLoginForbidden(v AppPermissionDenied) SetApplicationLoginForbidden {
+	var s SetApplicationLoginForbidden
+	s.SetAppPermissionDenied(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets SetApplicationLoginForbidden to AuthProjectMismatch.
+func (s *SetApplicationLoginForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchSetApplicationLoginForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if SetApplicationLoginForbidden is AuthProjectMismatch.
+func (s SetApplicationLoginForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchSetApplicationLoginForbidden returns new SetApplicationLoginForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchSetApplicationLoginForbidden(v AuthProjectMismatch) SetApplicationLoginForbidden {
+	var s SetApplicationLoginForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+func (*SetApplicationLoginForbidden) setApplicationLoginRes()         {}
+func (*SetApplicationLoginForbidden) setPlatformApplicationLoginRes() {}
+
+// SetApplicationLoginNotFound represents sum type.
+type SetApplicationLoginNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         SetApplicationLoginNotFoundType
+	AppNotFound  AppNotFound
+	ProjNotFound ProjNotFound
+}
+
+// SetApplicationLoginNotFoundType is oneOf type of SetApplicationLoginNotFound.
+type SetApplicationLoginNotFoundType string
+
+// Possible values for SetApplicationLoginNotFoundType.
+const (
+	AppNotFoundSetApplicationLoginNotFound  SetApplicationLoginNotFoundType = "app.not_found"
+	ProjNotFoundSetApplicationLoginNotFound SetApplicationLoginNotFoundType = "proj.not_found"
+)
+
+// IsAppNotFound reports whether SetApplicationLoginNotFound is AppNotFound.
+func (s SetApplicationLoginNotFound) IsAppNotFound() bool {
+	return s.Type == AppNotFoundSetApplicationLoginNotFound
+}
+
+// IsProjNotFound reports whether SetApplicationLoginNotFound is ProjNotFound.
+func (s SetApplicationLoginNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundSetApplicationLoginNotFound
+}
+
+// SetAppNotFound sets SetApplicationLoginNotFound to AppNotFound.
+func (s *SetApplicationLoginNotFound) SetAppNotFound(v AppNotFound) {
+	s.Type = AppNotFoundSetApplicationLoginNotFound
+	s.AppNotFound = v
+}
+
+// GetAppNotFound returns AppNotFound and true boolean if SetApplicationLoginNotFound is AppNotFound.
+func (s SetApplicationLoginNotFound) GetAppNotFound() (v AppNotFound, ok bool) {
+	if !s.IsAppNotFound() {
+		return v, false
+	}
+	return s.AppNotFound, true
+}
+
+// NewAppNotFoundSetApplicationLoginNotFound returns new SetApplicationLoginNotFound from AppNotFound.
+func NewAppNotFoundSetApplicationLoginNotFound(v AppNotFound) SetApplicationLoginNotFound {
+	var s SetApplicationLoginNotFound
+	s.SetAppNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets SetApplicationLoginNotFound to ProjNotFound.
+func (s *SetApplicationLoginNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundSetApplicationLoginNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if SetApplicationLoginNotFound is ProjNotFound.
+func (s SetApplicationLoginNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundSetApplicationLoginNotFound returns new SetApplicationLoginNotFound from ProjNotFound.
+func NewProjNotFoundSetApplicationLoginNotFound(v ProjNotFound) SetApplicationLoginNotFound {
+	var s SetApplicationLoginNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+func (*SetApplicationLoginNotFound) setApplicationLoginRes()         {}
+func (*SetApplicationLoginNotFound) setPlatformApplicationLoginRes() {}
+
+type SetApplicationLoginReq struct {
+	// The slug of the Login to choose, or null to choose none.
+	Login OptNilString `json:"login"`
+	// The origins that belong to the application, replacing the ones it had.
+	Origins []string `json:"origins"`
+}
+
+// GetLogin returns the value of Login.
+func (s *SetApplicationLoginReq) GetLogin() OptNilString {
+	return s.Login
+}
+
+// GetOrigins returns the value of Origins.
+func (s *SetApplicationLoginReq) GetOrigins() []string {
+	return s.Origins
+}
+
+// SetLogin sets the value of Login.
+func (s *SetApplicationLoginReq) SetLogin(val OptNilString) {
+	s.Login = val
+}
+
+// SetOrigins sets the value of Origins.
+func (s *SetApplicationLoginReq) SetOrigins(val []string) {
+	s.Origins = val
+}
+
+// SetApplicationLoginUnprocessableEntity represents sum type.
+type SetApplicationLoginUnprocessableEntity struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                SetApplicationLoginUnprocessableEntityType
+	IntegrityWouldBreak IntegrityWouldBreak
+}
+
+// SetApplicationLoginUnprocessableEntityType is oneOf type of SetApplicationLoginUnprocessableEntity.
+type SetApplicationLoginUnprocessableEntityType string
+
+// Possible values for SetApplicationLoginUnprocessableEntityType.
+const (
+	IntegrityWouldBreakSetApplicationLoginUnprocessableEntity SetApplicationLoginUnprocessableEntityType = "integrity.would_break"
+)
+
+// IsIntegrityWouldBreak reports whether SetApplicationLoginUnprocessableEntity is IntegrityWouldBreak.
+func (s SetApplicationLoginUnprocessableEntity) IsIntegrityWouldBreak() bool {
+	return s.Type == IntegrityWouldBreakSetApplicationLoginUnprocessableEntity
+}
+
+// SetIntegrityWouldBreak sets SetApplicationLoginUnprocessableEntity to IntegrityWouldBreak.
+func (s *SetApplicationLoginUnprocessableEntity) SetIntegrityWouldBreak(v IntegrityWouldBreak) {
+	s.Type = IntegrityWouldBreakSetApplicationLoginUnprocessableEntity
+	s.IntegrityWouldBreak = v
+}
+
+// GetIntegrityWouldBreak returns IntegrityWouldBreak and true boolean if SetApplicationLoginUnprocessableEntity is IntegrityWouldBreak.
+func (s SetApplicationLoginUnprocessableEntity) GetIntegrityWouldBreak() (v IntegrityWouldBreak, ok bool) {
+	if !s.IsIntegrityWouldBreak() {
+		return v, false
+	}
+	return s.IntegrityWouldBreak, true
+}
+
+// NewIntegrityWouldBreakSetApplicationLoginUnprocessableEntity returns new SetApplicationLoginUnprocessableEntity from IntegrityWouldBreak.
+func NewIntegrityWouldBreakSetApplicationLoginUnprocessableEntity(v IntegrityWouldBreak) SetApplicationLoginUnprocessableEntity {
+	var s SetApplicationLoginUnprocessableEntity
+	s.SetIntegrityWouldBreak(v)
+	return s
+}
+
+func (*SetApplicationLoginUnprocessableEntity) setApplicationLoginRes()         {}
+func (*SetApplicationLoginUnprocessableEntity) setPlatformApplicationLoginRes() {}
+
+type SetPlatformApplicationLoginReq struct {
+	// The slug of the Login to choose, or null to choose none.
+	Login OptNilString `json:"login"`
+	// The origins that belong to the application, replacing the ones it had.
+	Origins []string `json:"origins"`
+}
+
+// GetLogin returns the value of Login.
+func (s *SetPlatformApplicationLoginReq) GetLogin() OptNilString {
+	return s.Login
+}
+
+// GetOrigins returns the value of Origins.
+func (s *SetPlatformApplicationLoginReq) GetOrigins() []string {
+	return s.Origins
+}
+
+// SetLogin sets the value of Login.
+func (s *SetPlatformApplicationLoginReq) SetLogin(val OptNilString) {
+	s.Login = val
+}
+
+// SetOrigins sets the value of Origins.
+func (s *SetPlatformApplicationLoginReq) SetOrigins(val []string) {
+	s.Origins = val
+}
 
 // SetPlatformTeamRoleBadRequest represents sum type.
 type SetPlatformTeamRoleBadRequest struct {
@@ -123293,6 +123990,7 @@ type SubmitFlowStepNotFound struct {
 	AttNotFound  AttNotFound
 	DepNotFound  DepNotFound
 	FlowNotFound FlowNotFound
+	ProjNotFound ProjNotFound
 	RelNotFound  RelNotFound
 	UserNotFound UserNotFound
 }
@@ -123305,6 +124003,7 @@ const (
 	AttNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "att.not_found"
 	DepNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "dep.not_found"
 	FlowNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "flow.not_found"
+	ProjNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "proj.not_found"
 	RelNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "rel.not_found"
 	UserNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "user.not_found"
 )
@@ -123322,6 +124021,11 @@ func (s SubmitFlowStepNotFound) IsDepNotFound() bool {
 // IsFlowNotFound reports whether SubmitFlowStepNotFound is FlowNotFound.
 func (s SubmitFlowStepNotFound) IsFlowNotFound() bool {
 	return s.Type == FlowNotFoundSubmitFlowStepNotFound
+}
+
+// IsProjNotFound reports whether SubmitFlowStepNotFound is ProjNotFound.
+func (s SubmitFlowStepNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundSubmitFlowStepNotFound
 }
 
 // IsRelNotFound reports whether SubmitFlowStepNotFound is RelNotFound.
@@ -123394,6 +124098,27 @@ func (s SubmitFlowStepNotFound) GetFlowNotFound() (v FlowNotFound, ok bool) {
 func NewFlowNotFoundSubmitFlowStepNotFound(v FlowNotFound) SubmitFlowStepNotFound {
 	var s SubmitFlowStepNotFound
 	s.SetFlowNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets SubmitFlowStepNotFound to ProjNotFound.
+func (s *SubmitFlowStepNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundSubmitFlowStepNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if SubmitFlowStepNotFound is ProjNotFound.
+func (s SubmitFlowStepNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundSubmitFlowStepNotFound returns new SubmitFlowStepNotFound from ProjNotFound.
+func NewProjNotFoundSubmitFlowStepNotFound(v ProjNotFound) SubmitFlowStepNotFound {
+	var s SubmitFlowStepNotFound
+	s.SetProjNotFound(v)
 	return s
 }
 
@@ -127320,6 +128045,8 @@ func (*UnauthorizedResponse) rollbackPlatformDeploymentRes()              {}
 func (*UnauthorizedResponse) rollbackPlatformLoginRes()                   {}
 func (*UnauthorizedResponse) rotateApplicationClientSecretRes()           {}
 func (*UnauthorizedResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*UnauthorizedResponse) setApplicationLoginRes()                     {}
+func (*UnauthorizedResponse) setPlatformApplicationLoginRes()             {}
 func (*UnauthorizedResponse) setPlatformTeamRoleRes()                     {}
 func (*UnauthorizedResponse) setPlatformUserPasswordRes()                 {}
 func (*UnauthorizedResponse) setPlatformVariablesRes()                    {}

@@ -1,5 +1,5 @@
-cache bypass, force executing fe98fae93f44cb25
-$ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} NEXTGEN_SERVER_CONSOLE_ENABLED=${NEXTGEN_SERVER_CONSOLE_ENABLED-false} tsx examples/integrity/demo.ts
+cache bypass, force executing 376ea2d105f2680d
+$ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} NEXTGEN_SERVER_CONSOLE_ENABLED=${NEXTGEN_SERVER_CONSOLE_ENABLED-false} NEXTGEN_OAUTH_ENABLED=${NEXTGEN_OAUTH_ENABLED-true} tsx examples/integrity/demo.ts
 # Setup
 
 > POST /projects
@@ -19,7 +19,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 > }
 < 201
 < {
-<   "id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "name": "integrity-demo",
 <   "project_secret": "<redacted>",
 <   "preview_secret": "<redacted>",
@@ -33,10 +33,10 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <       "kind": "primary"
 <     }
 <   ],
-<   "created_at": "2026-12-16T15:26:15Z"
+<   "created_at": "2026-12-16T16:33:13Z"
 < }
 
-> PATCH /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/variables
+> PATCH /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/variables
 > {
 >   "GOOGLE_CLIENT_ID": "demo-client-id",
 >   "GOOGLE_CLIENT_SECRET": {
@@ -46,24 +46,24 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 > }
 < 200
 < {
-<   "GOOGLE_CLIENT_ID": {
-<     "primary": "demo-client-id",
-<     "preview": "demo-client-id"
-<   },
 <   "GOOGLE_CLIENT_SECRET": {
 <     "primary": {
 <       "secret": true
 <     }
+<   },
+<   "GOOGLE_CLIENT_ID": {
+<     "primary": "demo-client-id",
+<     "preview": "demo-client-id"
 <   }
 < }
 
-> PATCH /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5
+> PATCH /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01
 > {
 >   "integrity_mode": "pinned_logins"
 > }
 < 200
 < {
-<   "id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "name": "integrity-demo",
 <   "origins": [
 <     {
@@ -75,8 +75,8 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <       "kind": "primary"
 <     }
 <   ],
-<   "created_at": "2026-12-16T15:26:15Z",
-<   "updated_at": "2026-12-16T15:26:15Z",
+<   "created_at": "2026-12-16T16:33:13Z",
+<   "updated_at": "2026-12-16T16:33:13Z",
 <   "password_hash": null,
 <   "owning_team_id": null,
 <   "integrity_mode": "pinned_logins"
@@ -84,7 +84,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 
 # Setup: save the fixture's resources one by one
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/schemas
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/schemas
 > {
 >   "title": "EndUser",
 >   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
@@ -126,7 +126,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 > }
 < 201
 < {
-<   "id": "sch_01M9ZQC5RGC13HJBBE4QP1F9C0",
+<   "id": "sch_01M9ZV6SFPHYGEMZMSWSG6EEJ0",
 <   "schema": {
 <     "kind": "user-schema",
 <     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -151,31 +151,31 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <       "email": {
 <         "x-unique": "project",
 <         "x-audit": false,
+<         "type": "string",
 <         "format": "email",
-<         "description": "The user's email address.",
-<         "type": "string"
+<         "description": "The user's email address."
 <       },
 <       "name": {
 <         "x-audit": false,
-<         "description": "The user's name.",
-<         "type": "string"
+<         "type": "string",
+<         "description": "The user's name."
 <       }
 <     },
-<     "title": "EndUser",
-<     "type": "object",
 <     "description": "The users of the integrity example.",
 <     "required": [
 <       "email",
 <       "name"
-<     ]
+<     ],
+<     "title": "EndUser",
+<     "type": "object"
 <   },
 <   "metadata": {
-<     "created_at": "2026-12-16T15:26:15Z"
+<     "created_at": "2026-12-16T16:33:13Z"
 <   },
 <   "logins_to_update": []
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/idps
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/idps
 > {
 >   "idp": {
 >     "slug": "google",
@@ -210,11 +210,11 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 > }
 < 201
 < {
-<   "id": "idp_01M9ZQC5RMNHM5H92YF9XC32R0",
-<   "revision_id": "idprev_01M9ZQC5RMNHM5H92YFAQN9KRV",
+<   "id": "idp_01M9ZV6SFTQ1ZNZDTCF14586P2",
+<   "revision_id": "idprev_01M9ZV6SFTQ1ZNZDTCF2S6TYQP",
 <   "slug": "google",
-<   "created_at": "2026-12-16T15:26:15Z",
-<   "updated_at": "2026-12-16T15:26:15Z",
+<   "created_at": "2026-12-16T16:33:13Z",
+<   "updated_at": "2026-12-16T16:33:13Z",
 <   "definition": {
 <     "slug": "google",
 <     "protocol": "oidc",
@@ -251,7 +251,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   "logins_to_update": []
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/policies
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/policies
 > {
 >   "policy": "authentication",
 >   "config": {
@@ -261,18 +261,18 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 < 201
 < {
 <   "policy": "authentication",
-<   "id": "pol_01M9ZQC5RQV3Z5H6PYZZ40XNS1",
-<   "revision_id": "polrev_01M9ZQC5RQV3Z5H6PZ01NZEZQ8",
-<   "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "id": "pol_01M9ZV6SFZBME88RGY518MEKHX",
+<   "revision_id": "polrev_01M9ZV6SFZBME88RGY53GK44T5",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "config": {
 <     "mfa_enabled": false
 <   },
-<   "created_at": "2026-12-16T15:26:15Z",
-<   "updated_at": "2026-12-16T15:26:15Z",
+<   "created_at": "2026-12-16T16:33:13Z",
+<   "updated_at": "2026-12-16T16:33:13Z",
 <   "logins_to_update": []
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/policies
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/policies
 > {
 >   "policy": "factor_enrollment",
 >   "config": {
@@ -283,19 +283,19 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 < 201
 < {
 <   "policy": "factor_enrollment",
-<   "id": "pol_01M9ZQC5RT9JMA7VRED5C75R4N",
-<   "revision_id": "polrev_01M9ZQC5RT9JMA7VRED78178JY",
-<   "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "id": "pol_01M9ZV6SG2CHNK7YGQZTGEYG6D",
+<   "revision_id": "polrev_01M9ZV6SG2CHNK7YGQZXGGKNZY",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "config": {
 <     "first_enrollment": "none",
 <     "factor_enrollment_link_seconds": 86400
 <   },
-<   "created_at": "2026-12-16T15:26:15Z",
-<   "updated_at": "2026-12-16T15:26:15Z",
+<   "created_at": "2026-12-16T16:33:13Z",
+<   "updated_at": "2026-12-16T16:33:13Z",
 <   "logins_to_update": []
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flow_definitions
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flow_definitions
 > {
 >   "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
 >   "flow_definition": {
@@ -518,14 +518,14 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 > }
 < 201
 < {
-<   "id": "flowdef_01M9ZQC5RYY5W6BZ4KE40ZAVK7",
-<   "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "id": "flowdef_01M9ZV6SG5HWYC2T1EDSRJFNPZ",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "flow_definition": {
 <     "name": "main-login",
 <     "user_schema": "end-user",
 <     "purposes": {
-<       "register": "register",
-<       "login": "identifier"
+<       "login": "identifier",
+<       "register": "register"
 <     },
 <     "audience": {},
 <     "steps": [
@@ -551,12 +551,6 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <           "google"
 <         ],
 <         "transitions": {
-<           "user_already_exists": {
-<             "target": "sso-conflict"
-<           },
-<           "sso_user_not_found": {
-<             "target": "register-sso"
-<           },
 <           "submit": {
 <             "target": "password"
 <           },
@@ -568,6 +562,12 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <           },
 <           "sso_authenticated": {
 <             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           },
+<           "sso_user_not_found": {
+<             "target": "register-sso"
 <           }
 <         }
 <       },
@@ -588,6 +588,9 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <           "google"
 <         ],
 <         "transitions": {
+<           "sso_authenticated": {
+<             "target": "done"
+<           },
 <           "user_already_exists": {
 <             "target": "sso-conflict"
 <           },
@@ -595,9 +598,6 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <             "target": "register-sso"
 <           },
 <           "submit": {
-<             "target": "done"
-<           },
-<           "sso_authenticated": {
 <             "target": "done"
 <           }
 <         }
@@ -625,9 +625,6 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <           "google"
 <         ],
 <         "transitions": {
-<           "sso_authenticated": {
-<             "target": "done"
-<           },
 <           "user_already_exists": {
 <             "target": "sso-conflict"
 <           },
@@ -639,6 +636,9 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <           },
 <           "sign_in": {
 <             "purpose": "login"
+<           },
+<           "sso_authenticated": {
+<             "target": "done"
 <           }
 <         }
 <       },
@@ -735,12 +735,12 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <       }
 <     ]
 <   },
-<   "created_at": "2026-12-16T15:26:15Z",
-<   "updated_at": "2026-12-16T15:26:15Z",
+<   "created_at": "2026-12-16T16:33:13Z",
+<   "updated_at": "2026-12-16T16:33:13Z",
 <   "logins_to_update": []
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flow_definitions
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flow_definitions
 > {
 >   "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
 >   "flow_definition": {
@@ -908,14 +908,14 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 > }
 < 201
 < {
-<   "id": "flowdef_01M9ZQC5S2HVC8267GAKFN2SEJ",
-<   "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "id": "flowdef_01M9ZV6SGABXE0DHT4MPZ3G1KT",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "flow_definition": {
 <     "name": "backoffice-login",
 <     "user_schema": "end-user",
 <     "purposes": {
-<       "register": "register",
-<       "login": "identifier"
+<       "login": "identifier",
+<       "register": "register"
 <     },
 <     "audience": {},
 <     "steps": [
@@ -938,14 +938,14 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <           }
 <         ],
 <         "transitions": {
+<           "submit": {
+<             "target": "password"
+<           },
 <           "user_not_found": {
 <             "target": "register"
 <           },
 <           "register": {
 <             "purpose": "register"
-<           },
-<           "submit": {
-<             "target": "password"
 <           }
 <         }
 <       },
@@ -988,14 +988,14 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <           }
 <         ],
 <         "transitions": {
+<           "user_already_exists": {
+<             "target": "password"
+<           },
 <           "sign_in": {
 <             "purpose": "login"
 <           },
 <           "submit": {
 <             "target": "register-password"
-<           },
-<           "user_already_exists": {
-<             "target": "password"
 <           }
 <         }
 <       },
@@ -1014,11 +1014,11 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <         ],
 <         "on_success": "create_user",
 <         "transitions": {
-<           "submit": {
-<             "target": "register-passkey"
-<           },
 <           "user_already_exists": {
 <             "target": "password"
+<           },
+<           "submit": {
+<             "target": "register-passkey"
 <           }
 <         }
 <       },
@@ -1068,20 +1068,551 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <       }
 <     ]
 <   },
-<   "created_at": "2026-12-16T15:26:15Z",
-<   "updated_at": "2026-12-16T15:26:15Z",
+<   "created_at": "2026-12-16T16:33:13Z",
+<   "updated_at": "2026-12-16T16:33:13Z",
 <   "logins_to_update": []
 < }
 = PASS setup: every resource is saved: 201 201 201 201 201 201
 
+# Setup: OAuth settings, which no save writes on their own
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/releases/build
+> {
+>   "bundle": {
+>     "schemas": [
+>       {
+>         "title": "EndUser",
+>         "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+>         "objectType": "end-user",
+>         "kind": "user-schema",
+>         "type": "object",
+>         "x-identifier": "email",
+>         "description": "The users of the integrity example.",
+>         "x-auth-methods": {
+>           "password": {
+>             "enabled": true
+>           },
+>           "passkey": {
+>             "enabled": true
+>           },
+>           "sso": {
+>             "enabled": true,
+>             "providers": [
+>               "google"
+>             ]
+>           }
+>         },
+>         "required": [
+>           "email",
+>           "name"
+>         ],
+>         "properties": {
+>           "email": {
+>             "type": "string",
+>             "format": "email",
+>             "x-unique": "project",
+>             "description": "The user's email address."
+>           },
+>           "name": {
+>             "type": "string",
+>             "description": "The user's name."
+>           }
+>         }
+>       }
+>     ],
+>     "flow_definitions": [
+>       {
+>         "name": "backoffice-login",
+>         "user_schema": "end-user",
+>         "purposes": {
+>           "login": "identifier",
+>           "register": "register"
+>         },
+>         "steps": [
+>           {
+>             "name": "identifier",
+>             "fields": [
+>               "email"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "identifier.action.continue"
+>               },
+>               {
+>                 "name": "register",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "identifier.action.register.link"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "password"
+>               },
+>               "user_not_found": {
+>                 "target": "register"
+>               },
+>               "register": {
+>                 "purpose": "register"
+>               }
+>             }
+>           },
+>           {
+>             "name": "password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "password.action.signin"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "passkey"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register",
+>             "fields": [
+>               "email",
+>               "name"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register.action.password"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "register.action.sign_in.link"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-password"
+>               },
+>               "user_already_exists": {
+>                 "target": "password"
+>               },
+>               "sign_in": {
+>                 "purpose": "login"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-password.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user",
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-passkey"
+>               },
+>               "user_already_exists": {
+>                 "target": "password"
+>               }
+>             }
+>           },
+>           {
+>             "name": "passkey",
+>             "fields": [],
+>             "actions": [
+>               {
+>                 "name": "passkey",
+>                 "kind": "passkey",
+>                 "primary": true,
+>                 "text_key": "passkey.action.passkey"
+>               },
+>               {
+>                 "name": "passkey_register",
+>                 "kind": "passkey_register",
+>                 "primary": false,
+>                 "text_key": "passkey.action.passkey_register"
+>               }
+>             ],
+>             "transitions": {
+>               "passkey": {
+>                 "target": "done"
+>               },
+>               "passkey_register": {
+>                 "target": "done"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-passkey",
+>             "fields": [],
+>             "actions": [
+>               {
+>                 "name": "passkey_register",
+>                 "kind": "passkey_register",
+>                 "primary": true,
+>                 "text_key": "register-passkey.action.passkey_register"
+>               }
+>             ],
+>             "transitions": {
+>               "passkey_register": {
+>                 "target": "done"
+>               }
+>             }
+>           },
+>           {
+>             "name": "done",
+>             "complete": "show"
+>           }
+>         ]
+>       },
+>       {
+>         "name": "main-login",
+>         "user_schema": "end-user",
+>         "purposes": {
+>           "login": "identifier",
+>           "register": "register"
+>         },
+>         "steps": [
+>           {
+>             "name": "identifier",
+>             "fields": [
+>               "email"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "identifier.action.continue"
+>               },
+>               {
+>                 "name": "register",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "identifier.action.register.link"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "password"
+>               },
+>               "user_not_found": {
+>                 "target": "register"
+>               },
+>               "register": {
+>                 "purpose": "register"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "password.action.signin"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register",
+>             "fields": [
+>               "email",
+>               "name"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register.action.password"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "register.action.sign_in.link"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-password"
+>               },
+>               "sign_in": {
+>                 "purpose": "login"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-password.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user",
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-sso",
+>             "fields": [
+>               "email",
+>               "name"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-sso.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user_with_sso",
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               }
+>             }
+>           },
+>           {
+>             "name": "sso-conflict",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "sso-conflict.action.submit"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "sso-conflict.action.sign_in"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "sign_in": {
+>                 "target": "identifier",
+>                 "purpose": "login"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "done",
+>             "complete": "show"
+>           }
+>         ]
+>       }
+>     ],
+>     "idps": [
+>       {
+>         "slug": "google",
+>         "protocol": "oidc",
+>         "template": "google",
+>         "display_name": "Google",
+>         "subject_claim": "sub",
+>         "claim_mapping": {
+>           "email": "email",
+>           "name": "name"
+>         },
+>         "verified_claims": {
+>           "email": "email_verified"
+>         },
+>         "provisioning": {
+>           "creation": "auto"
+>         },
+>         "oidc": {
+>           "issuer": "https://accounts.google.com",
+>           "client_id": "${{ GOOGLE_CLIENT_ID }}",
+>           "client_secret": "${{ GOOGLE_CLIENT_SECRET }}",
+>           "scopes": [
+>             "openid",
+>             "profile",
+>             "email"
+>           ],
+>           "static_authorize_parameters": {
+>             "prompt": "select_account"
+>           }
+>         }
+>       }
+>     ],
+>     "policies": [
+>       {
+>         "policy": "authentication",
+>         "config": {
+>           "mfa_enabled": false
+>         }
+>       },
+>       {
+>         "policy": "factor_enrollment",
+>         "config": {
+>           "first_enrollment": "none",
+>           "factor_enrollment_link_seconds": 86400
+>         }
+>       }
+>     ],
+>     "oauth": {
+>       "enabled": true
+>     }
+>   },
+>   "message": "OAuth settings"
+> }
+< 201
+< {
+<   "id": "rel_01M9ZV6SGFNTWVMSWTRGWZJ1D4",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<   "content_hash": "sha256:d8453ccac44a2ec9961159b0e4bd5ff5119abfeccee6f8615a568d1ff328179a",
+<   "metadata": {
+<     "message": "OAuth settings",
+<     "git_sha": null,
+<     "git_dirty": false,
+<     "created_at": "2026-12-16T16:33:13Z",
+<     "created_by": null,
+<     "created_by_type": "service"
+<   },
+<   "revoked_at": null,
+<   "pointers": [
+<     {
+<       "kind": "flow_definition",
+<       "handle": "backoffice-login",
+<       "revision_id": "flowdef_01M9ZV6SGABXE0DHT4MPZ3G1KT"
+<     },
+<     {
+<       "kind": "flow_definition",
+<       "handle": "main-login",
+<       "revision_id": "flowdef_01M9ZV6SG5HWYC2T1EDSRJFNPZ"
+<     },
+<     {
+<       "kind": "idp",
+<       "handle": "google",
+<       "revision_id": "idprev_01M9ZV6SFTQ1ZNZDTCF2S6TYQP"
+<     },
+<     {
+<       "kind": "oauth",
+<       "handle": "default",
+<       "revision_id": "oauthset_01M9ZV6SGFNTWVMSWTRBS5HXJ1"
+<     },
+<     {
+<       "kind": "policy",
+<       "handle": "authentication",
+<       "revision_id": "polrev_01M9ZV6SFZBME88RGY53GK44T5"
+<     },
+<     {
+<       "kind": "policy",
+<       "handle": "factor_enrollment",
+<       "revision_id": "polrev_01M9ZV6SG2CHNK7YGQZXGGKNZY"
+<     },
+<     {
+<       "kind": "schema",
+<       "handle": "end-user",
+<       "revision_id": "sch_01M9ZV6SFPHYGEMZMSWSG6EEJ0"
+<     }
+<   ]
+< }
+= PASS setup: the OAuth settings are saved: 201
+
 # Setup: create the Logins main and backoffice, and update both
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins
 > {
 >   "slug": "main",
->   "origins": [
->     "http://main.localhost:3000"
->   ],
 >   "flows": [
 >     "main-login"
 >   ]
@@ -1089,12 +1620,10 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 < 200
 < {
 <   "slug": "main",
-<   "origins": [
-<     "http://main.localhost:3000"
-<   ],
 <   "flows": [
 <     "main-login"
 <   ],
+<   "applications": [],
 <   "version": "",
 <   "updates": [
 <     {
@@ -1108,6 +1637,11 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <       "problems": []
 <     },
 <     {
+<       "resource": "oauth/default",
+<       "ready": true,
+<       "problems": []
+<     },
+<     {
 <       "resource": "policy/authentication",
 <       "ready": true,
 <       "problems": []
@@ -1127,12 +1661,9 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   "problems": []
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins
 > {
 >   "slug": "backoffice",
->   "origins": [
->     "http://backoffice.localhost:3000"
->   ],
 >   "flows": [
 >     "backoffice-login"
 >   ]
@@ -1140,12 +1671,10 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 < 200
 < {
 <   "slug": "backoffice",
-<   "origins": [
-<     "http://backoffice.localhost:3000"
-<   ],
 <   "flows": [
 <     "backoffice-login"
 <   ],
+<   "applications": [],
 <   "version": "",
 <   "updates": [
 <     {
@@ -1159,6 +1688,11 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <       "problems": []
 <     },
 <     {
+<       "resource": "oauth/default",
+<       "ready": true,
+<       "problems": []
+<     },
+<     {
 <       "resource": "policy/authentication",
 <       "ready": true,
 <       "problems": []
@@ -1177,34 +1711,18 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   "ready": true,
 <   "problems": []
 < }
-= PASS setup: both Logins are created, serving nothing yet: 200 200
+= PASS setup: both Logins are created, with no origins and no version yet: 200 200
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows
-> origin: http://main.localhost:3000
-> {
->   "purpose": "register"
-> }
-< 409
-< {
-<   "code": "logins.origin_not_served",
-<   "message": "no Login serves this origin",
-<   "details": {
-<     "details": {
-<       "origin": "http://main.localhost:3000"
-<     }
-<   }
-< }
-= PASS setup: an origin serves nothing before its Login is updated: 409 logins.origin_not_served
-
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/main/update
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main/update
 < 200
 < {
 <   "login": "main",
-<   "version": "dep_01M9ZQC5SEDHR8M4RKEN0SFKEN",
+<   "version": "lver_01M9ZV6SGRNB5BPQQC344AJDP9",
 <   "updated": true,
 <   "changed": [
 <     "flow_definition/main-login",
 <     "idp/google",
+<     "oauth/default",
 <     "policy/authentication",
 <     "policy/factor_enrollment",
 <     "schema/end-user"
@@ -1212,15 +1730,16 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   "problems": []
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/backoffice/update
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/backoffice/update
 < 200
 < {
 <   "login": "backoffice",
-<   "version": "dep_01M9ZQC5SHDSJ1MDNQCYKRBV6V",
+<   "version": "lver_01M9ZV6SGWPR4YBCN853PX8TC3",
 <   "updated": true,
 <   "changed": [
 <     "flow_definition/backoffice-login",
 <     "idp/google",
+<     "oauth/default",
 <     "policy/authentication",
 <     "policy/factor_enrollment",
 <     "schema/end-user"
@@ -1229,15 +1748,206 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 < }
 = PASS setup: both Logins are updated: 200 200
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows
+# Setup: the applications web, office and mobile, each choosing its Login
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
+> origin: http://main.localhost:3000
+> {
+>   "purpose": "register"
+> }
+< 409
+< {
+<   "code": "logins.origin_not_served",
+<   "message": "no Login serves this origin or client",
+<   "details": {
+<     "details": {
+<       "origin": "http://main.localhost:3000"
+<     }
+<   }
+< }
+= PASS setup: an origin of no application is not served: 409 logins.origin_not_served
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/applications
+> {
+>   "application": {
+>     "slug": "web",
+>     "name": "Web",
+>     "clients": [
+>       {
+>         "slug": "app",
+>         "type": "confidential",
+>         "grant_types": [
+>           "authorization_code"
+>         ],
+>         "redirect_uris": [
+>           "http://main.localhost:3000/callback"
+>         ]
+>       }
+>     ]
+>   },
+>   "login": "main",
+>   "origins": [
+>     "http://main.localhost:3000"
+>   ]
+> }
+< 201
+< {
+<   "id": "app_01M9ZV6SH0M4X6QVFRH1G1EE7W",
+<   "revision_id": "apprev_01M9ZV6SH0M4X6QVFRH25ZGV8Z",
+<   "slug": "web",
+<   "declared": false,
+<   "created_at": "2026-12-16T16:33:13Z",
+<   "updated_at": "2026-12-16T16:33:13Z",
+<   "definition": {
+<     "slug": "web",
+<     "name": "Web",
+<     "clients": [
+<       {
+<         "slug": "app",
+<         "client_id": "client_01M9ZV6SH0M4X6QVFRH4BQHNTB",
+<         "type": "confidential",
+<         "grant_types": [
+<           "authorization_code"
+<         ],
+<         "redirect_uris": [
+<           "http://main.localhost:3000/callback"
+<         ],
+<         "first_party": false
+<       }
+<     ]
+<   },
+<   "client_secrets": [
+<     {
+<       "client": "app",
+<       "client_id": "client_01M9ZV6SH0M4X6QVFRH4BQHNTB",
+<       "secret": "<redacted>"
+<     }
+<   ]
+< }
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/applications
+> {
+>   "application": {
+>     "slug": "office",
+>     "name": "Office",
+>     "clients": [
+>       {
+>         "slug": "app",
+>         "type": "confidential",
+>         "grant_types": [
+>           "authorization_code"
+>         ],
+>         "redirect_uris": [
+>           "http://backoffice.localhost:3000/callback"
+>         ]
+>       }
+>     ]
+>   },
+>   "login": "backoffice",
+>   "origins": [
+>     "http://backoffice.localhost:3000"
+>   ]
+> }
+< 201
+< {
+<   "id": "app_01M9ZV6SH3X98QC3SGED019JAW",
+<   "revision_id": "apprev_01M9ZV6SH3X98QC3SGEGKGYJRB",
+<   "slug": "office",
+<   "declared": false,
+<   "created_at": "2026-12-16T16:33:13Z",
+<   "updated_at": "2026-12-16T16:33:13Z",
+<   "definition": {
+<     "slug": "office",
+<     "name": "Office",
+<     "clients": [
+<       {
+<         "slug": "app",
+<         "client_id": "client_01M9ZV6SH3X98QC3SGEH6E2YC4",
+<         "type": "confidential",
+<         "grant_types": [
+<           "authorization_code"
+<         ],
+<         "redirect_uris": [
+<           "http://backoffice.localhost:3000/callback"
+<         ],
+<         "first_party": false
+<       }
+<     ]
+<   },
+<   "client_secrets": [
+<     {
+<       "client": "app",
+<       "client_id": "client_01M9ZV6SH3X98QC3SGEH6E2YC4",
+<       "secret": "<redacted>"
+<     }
+<   ]
+< }
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/applications
+> {
+>   "application": {
+>     "slug": "mobile",
+>     "name": "Mobile",
+>     "clients": [
+>       {
+>         "slug": "app",
+>         "type": "confidential",
+>         "grant_types": [
+>           "authorization_code"
+>         ],
+>         "redirect_uris": [
+>           "https://mobile.example.com/callback"
+>         ]
+>       }
+>     ]
+>   },
+>   "login": "main"
+> }
+< 201
+< {
+<   "id": "app_01M9ZV6SH69BK9C1Q73342HD7Z",
+<   "revision_id": "apprev_01M9ZV6SH69BK9C1Q733WC32JT",
+<   "slug": "mobile",
+<   "declared": false,
+<   "created_at": "2026-12-16T16:33:13Z",
+<   "updated_at": "2026-12-16T16:33:13Z",
+<   "definition": {
+<     "slug": "mobile",
+<     "name": "Mobile",
+<     "clients": [
+<       {
+<         "slug": "app",
+<         "client_id": "client_01M9ZV6SH69BK9C1Q736H35DG1",
+<         "type": "confidential",
+<         "grant_types": [
+<           "authorization_code"
+<         ],
+<         "redirect_uris": [
+<           "https://mobile.example.com/callback"
+<         ],
+<         "first_party": false
+<       }
+<     ]
+<   },
+<   "client_secrets": [
+<     {
+<       "client": "app",
+<       "client_id": "client_01M9ZV6SH69BK9C1Q736H35DG1",
+<       "secret": "<redacted>"
+<     }
+<   ]
+< }
+= PASS setup: the applications are saved: 201 201 201
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
 > origin: http://main.localhost:3000
 > {
 >   "purpose": "register"
 > }
 < 201
 < {
-<   "id": "flow_01M9ZQC5SMGG1B2AXVRPS4Z48W",
-<   "session_id": "sess_01M9ZQC5SMGG1B2AXVRSCWQ99V",
+<   "id": "flow_01M9ZV6SH9958C9EA3FKC5DSPZ",
+<   "session_id": "sess_01M9ZV6SH9958C9EA3FKFNMYA5",
 <   "step": {
 <     "name": "register",
 <     "texts": {
@@ -1291,15 +2001,15 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   }
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
 > origin: http://backoffice.localhost:3000
 > {
 >   "purpose": "register"
 > }
 < 201
 < {
-<   "id": "flow_01M9ZQC5SPRF2P498TN7F13CD2",
-<   "session_id": "sess_01M9ZQC5SPRF2P498TN9M84AFG",
+<   "id": "flow_01M9ZV6SHC313X5P7FH9TC0D3Q",
+<   "session_id": "sess_01M9ZV6SHC313X5P7FHCKBKAP3",
 <   "step": {
 <     "name": "register",
 <     "texts": {
@@ -1345,35 +2055,49 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <     "layout": "centered"
 <   }
 < }
-= PASS setup: each origin serves its own Login: see above
+= PASS setup: each origin is served the Login its application chose: web: main-login; office: backoffice-login
 
-> GET /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/releases?limit=100
+> GET /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/releases?limit=100
 < 200
 < {
 <   "releases": [
 <     {
-<       "id": "rel_01M9ZQC5SHDSJ1MDNQCVJ4YYQ2",
-<       "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
-<       "content_hash": "sha256:383e6a93e5b55311cd4d277d1e718ba56c9cef24eeb89bc1842dd0d86b928aa3",
+<       "id": "rel_01M9ZV6SGVMNQJYRWCX1MP4QWK",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:fc7ae565c04389468e44bd589f7092e1748761af085bdda7791590ba290c5072",
 <       "metadata": {
 <         "message": null,
 <         "git_sha": null,
 <         "git_dirty": false,
-<         "created_at": "2026-12-16T15:26:15Z",
+<         "created_at": "2026-12-16T16:33:13Z",
 <         "created_by": null,
 <         "created_by_type": "service"
 <       },
 <       "revoked_at": null
 <     },
 <     {
-<       "id": "rel_01M9ZQC5SEDHR8M4RKEGYDJMCP",
-<       "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
-<       "content_hash": "sha256:935b54268015890e704a6f56669dee81d10b2bce2ac11a1507ff458d9cd4dcb6",
+<       "id": "rel_01M9ZV6SGQ4C9KQ3QKT0Y5NPTN",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:22ae24351ca0e94fe2f69ff0b1b950ef009458e250cb208badb80d8c71ceca87",
 <       "metadata": {
 <         "message": null,
 <         "git_sha": null,
 <         "git_dirty": false,
-<         "created_at": "2026-12-16T15:26:15Z",
+<         "created_at": "2026-12-16T16:33:13Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6SGFNTWVMSWTRGWZJ1D4",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:d8453ccac44a2ec9961159b0e4bd5ff5119abfeccee6f8615a568d1ff328179a",
+<       "metadata": {
+<         "message": "OAuth settings",
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:13Z",
 <         "created_by": null,
 <         "created_by_type": "service"
 <       },
@@ -1382,39 +2106,45 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   ]
 < }
 
-> GET /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/deployments?limit=100
+> GET /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/deployments?limit=100
 < 200
 < {
 <   "deployments": [
 <     {
-<       "id": "dep_01M9ZQC5SHDSJ1MDNQCYKRBV6V",
-<       "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
-<       "release_id": "rel_01M9ZQC5SHDSJ1MDNQCVJ4YYQ2",
+<       "id": "dep_01M9ZV6SGVMNQJYRWCX4RV13S6",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SGVMNQJYRWCX1MP4QWK",
 <       "kind": "primary",
 <       "targets": [
 <         {
 <           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
 <         }
 <       ],
 <       "status": "live",
-<       "deployed_at": "2026-12-16T15:26:15Z",
+<       "deployed_at": "2026-12-16T16:33:13Z",
 <       "metadata": {
 <         "reason": "deploy",
 <         "deployed_by_type": "service"
 <       }
 <     },
 <     {
-<       "id": "dep_01M9ZQC5SEDHR8M4RKEN0SFKEN",
-<       "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
-<       "release_id": "rel_01M9ZQC5SEDHR8M4RKEGYDJMCP",
+<       "id": "dep_01M9ZV6SGRNB5BPQQC30TTTGR8",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SGQ4C9KQ3QKT0Y5NPTN",
 <       "kind": "primary",
 <       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
 <         {
 <           "origin": "http://main.localhost:3000"
 <         }
 <       ],
 <       "status": "inactive",
-<       "deployed_at": "2026-12-16T15:26:15Z",
+<       "deployed_at": "2026-12-16T16:33:13Z",
 <       "metadata": {
 <         "reason": "deploy",
 <         "deployed_by_type": "service"
@@ -1425,9 +2155,9 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 
 # Setup: a user with a password, and a sign-in opened on the second origin
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/users
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/users
 > {
->   "schema": "sch_01M9ZQC5RGC13HJBBE4QP1F9C0",
+>   "schema": "sch_01M9ZV6SFPHYGEMZMSWSG6EEJ0",
 >   "attributes": {
 >     "email": "ada@example.com",
 >     "name": "Ada"
@@ -1435,15 +2165,15 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 > }
 < 201
 < {
-<   "id": "user_01M9ZQC5SYM7NPV5ZNYB54KTVP",
-<   "schema": "sch_01M9ZQC5RGC13HJBBE4QP1F9C0",
+<   "id": "user_01M9ZV6SHMQ50F1FDBVVSZ1FJW",
+<   "schema": "sch_01M9ZV6SFPHYGEMZMSWSG6EEJ0",
 <   "attributes": {
-<     "email": "ada@example.com",
-<     "name": "Ada"
+<     "name": "Ada",
+<     "email": "ada@example.com"
 <   },
 <   "metadata": {
-<     "created_at": "2026-12-16T15:26:15Z",
-<     "updated_at": "2026-12-16T15:26:15Z",
+<     "created_at": "2026-12-16T16:33:13Z",
+<     "updated_at": "2026-12-16T16:33:13Z",
 <     "status": "active",
 <     "lifecycle_owner_team_id": null
 <   },
@@ -1451,31 +2181,31 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   "identifier_property": "email"
 < }
 
-> PUT /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/users/user_01M9ZQC5SYM7NPV5ZNYB54KTVP/password
+> PUT /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/users/user_01M9ZV6SHMQ50F1FDBVVSZ1FJW/password
 > {
 >   "password": "correct-horse-battery-staple"
 > }
 < 204
 = PASS setup: the user exists: 201 204
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/auth_attempts
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/auth_attempts
 > origin: http://backoffice.localhost:3000
 > {}
 < 201
 < {
-<   "attempt_id": "att_01M9ZQC5V1ZB26MXMWMJ58ZZV7",
-<   "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "attempt_id": "att_01M9ZV6SJSB9VRF93ZA465CB41",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "state": "in_progress",
 <   "required_factors": [],
 <   "completed_factors": [],
 <   "challenges": [],
-<   "expires_at": "2026-12-16T15:41:15Z",
-<   "created_at": "2026-12-16T15:26:15Z"
+<   "expires_at": "2026-12-16T16:48:13Z",
+<   "created_at": "2026-12-16T16:33:13Z"
 < }
 
 # Case 1: add required field company to end-user
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/schemas
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/schemas
 > {
 >   "title": "EndUser",
 >   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
@@ -1522,7 +2252,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 > }
 < 201
 < {
-<   "id": "sch_01M9ZQC5V4X3W2FWK8Z5E81X6T",
+<   "id": "sch_01M9ZV6SJWATDJ0HN8BTMH6YTJ",
 <   "schema": {
 <     "kind": "user-schema",
 <     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1544,40 +2274,40 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <     },
 <     "x-identifier": "email",
 <     "properties": {
-<       "email": {
-<         "x-unique": "project",
-<         "x-audit": false,
-<         "format": "email",
-<         "description": "The user's email address.",
-<         "type": "string"
-<       },
-<       "name": {
-<         "x-audit": false,
-<         "type": "string",
-<         "description": "The user's name."
-<       },
 <       "company": {
 <         "x-audit": false,
 <         "type": "string",
 <         "description": "The user's company."
+<       },
+<       "email": {
+<         "x-unique": "project",
+<         "x-audit": false,
+<         "type": "string",
+<         "format": "email",
+<         "description": "The user's email address."
+<       },
+<       "name": {
+<         "x-audit": false,
+<         "description": "The user's name.",
+<         "type": "string"
 <       }
 <     },
+<     "type": "object",
 <     "description": "The users of the integrity example.",
 <     "required": [
 <       "email",
 <       "name",
 <       "company"
 <     ],
-<     "title": "EndUser",
-<     "type": "object"
+<     "title": "EndUser"
 <   },
 <   "metadata": {
-<     "created_at": "2026-12-16T15:26:15Z"
+<     "created_at": "2026-12-16T16:33:13Z"
 <   },
 <   "logins_to_update": [
 <     {
 <       "login": "backoffice",
-<       "link": "/projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/backoffice",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/backoffice",
 <       "ready": false,
 <       "problems": [
 <         {
@@ -1590,7 +2320,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <     },
 <     {
 <       "login": "main",
-<       "link": "/projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/main",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main",
 <       "ready": false,
 <       "problems": [
 <         {
@@ -1605,15 +2335,15 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 < }
 = PASS case 1: saved; both Logins listed, ready false: 201 backoffice:false(required_field_not_collected) main:false(required_field_not_collected)
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
 > origin: http://main.localhost:3000
 > {
 >   "purpose": "register"
 > }
 < 201
 < {
-<   "id": "flow_01M9ZQC5V7HRSAF8Y7FWRM7230",
-<   "session_id": "sess_01M9ZQC5V7HRSAF8Y7FYA4JV2Q",
+<   "id": "flow_01M9ZV6SK0ZYSX34C3J137VQ1S",
+<   "session_id": "sess_01M9ZV6SK0ZYSX34C3J35AXGDP",
 <   "step": {
 <     "name": "register",
 <     "texts": {
@@ -1667,15 +2397,15 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   }
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
 > origin: http://backoffice.localhost:3000
 > {
 >   "purpose": "register"
 > }
 < 201
 < {
-<   "id": "flow_01M9ZQC5V9G2KC9MJACXEDFYGP",
-<   "session_id": "sess_01M9ZQC5V9G2KC9MJACY5M43T6",
+<   "id": "flow_01M9ZV6SK2FYFYFSDV2VC5G10V",
+<   "session_id": "sess_01M9ZV6SK2FYFYFSDV2XNKM6P6",
 <   "step": {
 <     "name": "register",
 <     "texts": {
@@ -1725,7 +2455,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 
 # Case 2: update main
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/main/update
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main/update
 < 422
 < {
 <   "code": "integrity.would_break",
@@ -1747,7 +2477,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 
 # Case 3: save main-login with company on its sign-up step
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flow_definitions
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flow_definitions
 > {
 >   "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
 >   "flow_definition": {
@@ -1972,8 +2702,8 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 > }
 < 201
 < {
-<   "id": "flowdef_01M9ZQC5VERZ9KRR3JF44Y9Y1D",
-<   "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "id": "flowdef_01M9ZV6SK8K95BR0VQRDWWC10F",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "flow_definition": {
 <     "name": "main-login",
 <     "user_schema": "end-user",
@@ -2005,6 +2735,9 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <           "google"
 <         ],
 <         "transitions": {
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           },
 <           "sso_user_not_found": {
 <             "target": "register-sso"
 <           },
@@ -2019,9 +2752,6 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <           },
 <           "sso_authenticated": {
 <             "target": "done"
-<           },
-<           "user_already_exists": {
-<             "target": "sso-conflict"
 <           }
 <         }
 <       },
@@ -2042,17 +2772,17 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <           "google"
 <         ],
 <         "transitions": {
-<           "user_already_exists": {
-<             "target": "sso-conflict"
-<           },
-<           "sso_user_not_found": {
-<             "target": "register-sso"
-<           },
 <           "submit": {
 <             "target": "done"
 <           },
 <           "sso_authenticated": {
 <             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           },
+<           "sso_user_not_found": {
+<             "target": "register-sso"
 <           }
 <         }
 <       },
@@ -2137,11 +2867,11 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <         ],
 <         "on_success": "create_user_with_sso",
 <         "transitions": {
-<           "submit": {
-<             "target": "done"
-<           },
 <           "user_already_exists": {
 <             "target": "sso-conflict"
+<           },
+<           "submit": {
+<             "target": "done"
 <           }
 <         }
 <       },
@@ -2167,13 +2897,6 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <           "google"
 <         ],
 <         "transitions": {
-<           "submit": {
-<             "target": "done"
-<           },
-<           "sign_in": {
-<             "target": "identifier",
-<             "purpose": "login"
-<           },
 <           "sso_authenticated": {
 <             "target": "done"
 <           },
@@ -2182,6 +2905,13 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <           },
 <           "sso_user_not_found": {
 <             "target": "register-sso"
+<           },
+<           "submit": {
+<             "target": "done"
+<           },
+<           "sign_in": {
+<             "target": "identifier",
+<             "purpose": "login"
 <           }
 <         }
 <       },
@@ -2191,12 +2921,12 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <       }
 <     ]
 <   },
-<   "created_at": "2026-12-16T15:26:15Z",
-<   "updated_at": "2026-12-16T15:26:15Z",
+<   "created_at": "2026-12-16T16:33:13Z",
+<   "updated_at": "2026-12-16T16:33:13Z",
 <   "logins_to_update": [
 <     {
 <       "login": "main",
-<       "link": "/projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/main",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main",
 <       "ready": true,
 <       "problems": []
 <     }
@@ -2206,11 +2936,11 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 
 # Case 4: update main
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/main/update
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main/update
 < 200
 < {
 <   "login": "main",
-<   "version": "dep_01M9ZQC5VK0V7TAQ2038VF7J9G",
+<   "version": "lver_01M9ZV6SKD5746ERR3MT09H0MK",
 <   "updated": true,
 <   "changed": [
 <     "flow_definition/main-login",
@@ -2220,15 +2950,15 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 < }
 = PASS case 4: 200, updated: 200
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
 > origin: http://main.localhost:3000
 > {
 >   "purpose": "register"
 > }
 < 201
 < {
-<   "id": "flow_01M9ZQC5VNWNF661AZ62N5X26K",
-<   "session_id": "sess_01M9ZQC5VNWNF661AZ65VRPF3F",
+<   "id": "flow_01M9ZV6SKF9SPVF3HKDNTJCBCR",
+<   "session_id": "sess_01M9ZV6SKF9SPVF3HKDQ8VANGY",
 <   "step": {
 <     "name": "register",
 <     "texts": {
@@ -2288,15 +3018,15 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   }
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
 > origin: http://backoffice.localhost:3000
 > {
 >   "purpose": "register"
 > }
 < 201
 < {
-<   "id": "flow_01M9ZQC5VQJBEQX4NB3JJVJHXQ",
-<   "session_id": "sess_01M9ZQC5VQJBEQX4NB3JSQXRS1",
+<   "id": "flow_01M9ZV6SKJD3A6FF692BN9FYE8",
+<   "session_id": "sess_01M9ZV6SKJD3A6FF692DH8D9NW",
 <   "step": {
 <     "name": "register",
 <     "texts": {
@@ -2346,7 +3076,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 
 # Case 5: set mfa_enabled: true
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/policies
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/policies
 > {
 >   "policy": "authentication",
 >   "config": {
@@ -2356,18 +3086,18 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 < 201
 < {
 <   "policy": "authentication",
-<   "id": "pol_01M9ZQC5RQV3Z5H6PYZZ40XNS1",
-<   "revision_id": "polrev_01M9ZQC5VTBBN4GSC14M615BV6",
-<   "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "id": "pol_01M9ZV6SFZBME88RGY518MEKHX",
+<   "revision_id": "polrev_01M9ZV6SKNQ3JX4Y83KY711ZY2",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "config": {
 <     "mfa_enabled": true
 <   },
-<   "created_at": "2026-12-16T15:26:15Z",
-<   "updated_at": "2026-12-16T15:26:15Z",
+<   "created_at": "2026-12-16T16:33:13Z",
+<   "updated_at": "2026-12-16T16:33:13Z",
 <   "logins_to_update": [
 <     {
 <       "login": "backoffice",
-<       "link": "/projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/backoffice",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/backoffice",
 <       "ready": true,
 <       "only": [
 <         "policy/authentication"
@@ -2376,7 +3106,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <     },
 <     {
 <       "login": "main",
-<       "link": "/projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/main",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main",
 <       "ready": false,
 <       "problems": [
 <         {
@@ -2392,7 +3122,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 
 # Case 6: update backoffice with only policy/authentication
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/backoffice/update
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/backoffice/update
 > {
 >   "resources": [
 >     "policy/authentication"
@@ -2401,7 +3131,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 < 200
 < {
 <   "login": "backoffice",
-<   "version": "dep_01M9ZQC5VYQGQGA0WHX3KEEAYH",
+<   "version": "lver_01M9ZV6SKTYQ4VNG7DEGZVBRKT",
 <   "updated": true,
 <   "changed": [
 <     "policy/authentication"
@@ -2410,15 +3140,15 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 < }
 = PASS case 6: 200, only the policy moved: 200 ["policy/authentication"]
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
 > origin: http://backoffice.localhost:3000
 > {
 >   "purpose": "login"
 > }
 < 201
 < {
-<   "id": "flow_01M9ZQC5W0HY09WAH7HWDE7CPB",
-<   "session_id": "sess_01M9ZQC5W0HY09WAH7HZ9ZPWFC",
+<   "id": "flow_01M9ZV6SKWP7R70RH9QKFSJ3RH",
+<   "session_id": "sess_01M9ZV6SKWP7R70RH9QQ4V0EZQ",
 <   "step": {
 <     "name": "identifier",
 <     "texts": {
@@ -2459,7 +3189,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   }
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows/flow_01M9ZQC5W0HY09WAH7HWDE7CPB/submit
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows/flow_01M9ZV6SKWP7R70RH9QKFSJ3RH/submit
 > origin: http://backoffice.localhost:3000
 > {
 >   "action": "submit",
@@ -2469,8 +3199,8 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 > }
 < 200
 < {
-<   "id": "flow_01M9ZQC5W0HY09WAH7HWDE7CPB",
-<   "session_id": "sess_01M9ZQC5W0HY09WAH7HZ9ZPWFC",
+<   "id": "flow_01M9ZV6SKWP7R70RH9QKFSJ3RH",
+<   "session_id": "sess_01M9ZV6SKWP7R70RH9QQ4V0EZQ",
 <   "step": {
 <     "name": "password",
 <     "texts": {
@@ -2512,7 +3242,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   }
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows/flow_01M9ZQC5W0HY09WAH7HWDE7CPB/submit
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows/flow_01M9ZV6SKWP7R70RH9QKFSJ3RH/submit
 > origin: http://backoffice.localhost:3000
 > {
 >   "action": "submit",
@@ -2522,8 +3252,8 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 > }
 < 200
 < {
-<   "id": "flow_01M9ZQC5W0HY09WAH7HWDE7CPB",
-<   "session_id": "sess_01M9ZQC5W0HY09WAH7HZ9ZPWFC",
+<   "id": "flow_01M9ZV6SKWP7R70RH9QKFSJ3RH",
+<   "session_id": "sess_01M9ZV6SKWP7R70RH9QQ4V0EZQ",
 <   "step": {
 <     "name": "passkey",
 <     "texts": {
@@ -2559,15 +3289,15 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   }
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
 > origin: http://main.localhost:3000
 > {
 >   "purpose": "login"
 > }
 < 201
 < {
-<   "id": "flow_01M9ZQC5X3QH08ZJHRBPP21TVT",
-<   "session_id": "sess_01M9ZQC5X3QH08ZJHRBSD1MTZH",
+<   "id": "flow_01M9ZV6SN1EAYZHCNXD83GT5HC",
+<   "session_id": "sess_01M9ZV6SN1EAYZHCNXDBPAWRT3",
 <   "step": {
 <     "name": "identifier",
 <     "texts": {
@@ -2615,7 +3345,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   }
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows/flow_01M9ZQC5X3QH08ZJHRBPP21TVT/submit
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows/flow_01M9ZV6SN1EAYZHCNXD83GT5HC/submit
 > origin: http://main.localhost:3000
 > {
 >   "action": "submit",
@@ -2625,8 +3355,8 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 > }
 < 200
 < {
-<   "id": "flow_01M9ZQC5X3QH08ZJHRBPP21TVT",
-<   "session_id": "sess_01M9ZQC5X3QH08ZJHRBSD1MTZH",
+<   "id": "flow_01M9ZV6SN1EAYZHCNXD83GT5HC",
+<   "session_id": "sess_01M9ZV6SN1EAYZHCNXDBPAWRT3",
 <   "step": {
 <     "name": "password",
 <     "texts": {
@@ -2675,7 +3405,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   }
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows/flow_01M9ZQC5X3QH08ZJHRBPP21TVT/submit
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows/flow_01M9ZV6SN1EAYZHCNXD83GT5HC/submit
 > origin: http://main.localhost:3000
 > {
 >   "action": "submit",
@@ -2685,8 +3415,8 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 > }
 < 200
 < {
-<   "id": "flow_01M9ZQC5X3QH08ZJHRBPP21TVT",
-<   "session_id": "sess_01M9ZQC5X3QH08ZJHRBSD1MTZH",
+<   "id": "flow_01M9ZV6SN1EAYZHCNXD83GT5HC",
+<   "session_id": "sess_01M9ZV6SN1EAYZHCNXDBPAWRT3",
 <   "step": {
 <     "name": "done",
 <     "texts": {
@@ -2707,17 +3437,24 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 < }
 = PASS case 6: a one-factor sign-in is not accepted on the second origin, and is on the first: second origin: passkey; first origin: done
 
-> GET /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/backoffice
+> GET /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/backoffice
 < 200
 < {
 <   "slug": "backoffice",
-<   "origins": [
-<     "http://backoffice.localhost:3000"
-<   ],
 <   "flows": [
 <     "backoffice-login"
 <   ],
-<   "version": "dep_01M9ZQC5VYQGQGA0WHX3KEEAYH",
+<   "applications": [
+<     {
+<       "application_id": "app_01M9ZV6SH3X98QC3SGED019JAW",
+<       "slug": "office",
+<       "login": "backoffice",
+<       "origins": [
+<         "http://backoffice.localhost:3000"
+<       ]
+<     }
+<   ],
+<   "version": "lver_01M9ZV6SKTYQ4VNG7DEGZVBRKT",
 <   "updates": [
 <     {
 <       "resource": "schema/end-user",
@@ -2746,202 +3483,202 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 
 # Step 4: sign-ins opened with the attempt API, before and after the update
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/auth_attempts/att_01M9ZQC5V1ZB26MXMWMJ58ZZV7/challenges
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/auth_attempts/att_01M9ZV6SJSB9VRF93ZA465CB41/challenges
 > origin: http://backoffice.localhost:3000
 > {
 >   "method": "identifier"
 > }
 < 201
 < {
-<   "challenge_id": "ch_01M9ZQC5Y9GDE5JSC8V4C0Y0XP",
+<   "challenge_id": "ch_01M9ZV6SPYGZR0SGVB5NN46DAG",
 <   "method": "identifier",
 <   "state": "pending",
-<   "created_at": "2026-12-16T15:26:15Z"
+<   "created_at": "2026-12-16T16:33:13Z"
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/auth_attempts/att_01M9ZQC5V1ZB26MXMWMJ58ZZV7/challenges/ch_01M9ZQC5Y9GDE5JSC8V4C0Y0XP/verify
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/auth_attempts/att_01M9ZV6SJSB9VRF93ZA465CB41/challenges/ch_01M9ZV6SPYGZR0SGVB5NN46DAG/verify
 > origin: http://backoffice.localhost:3000
 > {
 >   "login_name": "ada@example.com"
 > }
 < 200
 < {
-<   "attempt_id": "att_01M9ZQC5V1ZB26MXMWMJ58ZZV7",
-<   "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "attempt_id": "att_01M9ZV6SJSB9VRF93ZA465CB41",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "state": "in_progress",
 <   "required_factors": [],
 <   "completed_factors": [
 <     {
 <       "method": "identifier",
-<       "verified_at": "2026-12-16T15:26:15Z",
+<       "verified_at": "2026-12-16T16:33:13Z",
 <       "payload": {
 <         "method": "identifier",
-<         "user_id": "user_01M9ZQC5SYM7NPV5ZNYB54KTVP"
+<         "user_id": "user_01M9ZV6SHMQ50F1FDBVVSZ1FJW"
 <       }
 <     }
 <   ],
 <   "challenges": [],
-<   "expires_at": "2026-12-16T15:41:15Z",
-<   "created_at": "2026-12-16T15:26:15Z"
+<   "expires_at": "2026-12-16T16:48:13Z",
+<   "created_at": "2026-12-16T16:33:13Z"
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/auth_attempts/att_01M9ZQC5V1ZB26MXMWMJ58ZZV7/challenges
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/auth_attempts/att_01M9ZV6SJSB9VRF93ZA465CB41/challenges
 > origin: http://backoffice.localhost:3000
 > {
 >   "method": "password"
 > }
 < 201
 < {
-<   "challenge_id": "ch_01M9ZQC5YDEZFMNKFJPH29EPRB",
+<   "challenge_id": "ch_01M9ZV6SQ46HKDB9634ZMHH1VB",
 <   "method": "password",
 <   "state": "pending",
-<   "created_at": "2026-12-16T15:26:15Z"
+<   "created_at": "2026-12-16T16:33:13Z"
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/auth_attempts/att_01M9ZQC5V1ZB26MXMWMJ58ZZV7/challenges/ch_01M9ZQC5YDEZFMNKFJPH29EPRB/verify
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/auth_attempts/att_01M9ZV6SJSB9VRF93ZA465CB41/challenges/ch_01M9ZV6SQ46HKDB9634ZMHH1VB/verify
 > origin: http://backoffice.localhost:3000
 > {
 >   "password": "correct-horse-battery-staple"
 > }
 < 200
 < {
-<   "attempt_id": "att_01M9ZQC5V1ZB26MXMWMJ58ZZV7",
-<   "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "attempt_id": "att_01M9ZV6SJSB9VRF93ZA465CB41",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "state": "completed",
 <   "required_factors": [],
 <   "completed_factors": [
 <     {
 <       "method": "identifier",
-<       "verified_at": "2026-12-16T15:26:15Z",
+<       "verified_at": "2026-12-16T16:33:13Z",
 <       "payload": {
 <         "method": "identifier",
-<         "user_id": "user_01M9ZQC5SYM7NPV5ZNYB54KTVP"
+<         "user_id": "user_01M9ZV6SHMQ50F1FDBVVSZ1FJW"
 <       }
 <     },
 <     {
 <       "method": "password",
-<       "verified_at": "2026-12-16T15:26:15Z",
+<       "verified_at": "2026-12-16T16:33:13Z",
 <       "payload": {
 <         "method": "password"
 <       }
 <     }
 <   ],
 <   "challenges": [],
-<   "expires_at": "2026-12-16T15:41:15Z",
-<   "created_at": "2026-12-16T15:26:15Z"
+<   "expires_at": "2026-12-16T16:48:13Z",
+<   "created_at": "2026-12-16T16:33:13Z"
 < }
 = PASS step 4: a sign-in opened before the update keeps what it started on: completed
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/auth_attempts
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/auth_attempts
 > origin: http://main.localhost:3000
 > {}
 < 201
 < {
-<   "attempt_id": "att_01M9ZQC5ZBMQKFFFED69NG1CX3",
-<   "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "attempt_id": "att_01M9ZV6SR918VM202G5RZ34K0M",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "state": "in_progress",
 <   "required_factors": [],
 <   "completed_factors": [],
 <   "challenges": [],
-<   "expires_at": "2026-12-16T15:41:15Z",
-<   "created_at": "2026-12-16T15:26:15Z"
+<   "expires_at": "2026-12-16T16:48:13Z",
+<   "created_at": "2026-12-16T16:33:13Z"
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/auth_attempts/att_01M9ZQC5ZBMQKFFFED69NG1CX3/challenges
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/auth_attempts/att_01M9ZV6SR918VM202G5RZ34K0M/challenges
 > origin: http://main.localhost:3000
 > {
 >   "method": "identifier"
 > }
 < 201
 < {
-<   "challenge_id": "ch_01M9ZQC5ZDF2B36HSWKCKVZ15H",
+<   "challenge_id": "ch_01M9ZV6SRB77JG1RCCTZ379561",
 <   "method": "identifier",
 <   "state": "pending",
-<   "created_at": "2026-12-16T15:26:15Z"
+<   "created_at": "2026-12-16T16:33:13Z"
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/auth_attempts/att_01M9ZQC5ZBMQKFFFED69NG1CX3/challenges/ch_01M9ZQC5ZDF2B36HSWKCKVZ15H/verify
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/auth_attempts/att_01M9ZV6SR918VM202G5RZ34K0M/challenges/ch_01M9ZV6SRB77JG1RCCTZ379561/verify
 > origin: http://main.localhost:3000
 > {
 >   "login_name": "ada@example.com"
 > }
 < 200
 < {
-<   "attempt_id": "att_01M9ZQC5ZBMQKFFFED69NG1CX3",
-<   "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "attempt_id": "att_01M9ZV6SR918VM202G5RZ34K0M",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "state": "in_progress",
 <   "required_factors": [],
 <   "completed_factors": [
 <     {
 <       "method": "identifier",
-<       "verified_at": "2026-12-16T15:26:15Z",
+<       "verified_at": "2026-12-16T16:33:13Z",
 <       "payload": {
 <         "method": "identifier",
-<         "user_id": "user_01M9ZQC5SYM7NPV5ZNYB54KTVP"
+<         "user_id": "user_01M9ZV6SHMQ50F1FDBVVSZ1FJW"
 <       }
 <     }
 <   ],
 <   "challenges": [],
-<   "expires_at": "2026-12-16T15:41:15Z",
-<   "created_at": "2026-12-16T15:26:15Z"
+<   "expires_at": "2026-12-16T16:48:13Z",
+<   "created_at": "2026-12-16T16:33:13Z"
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/auth_attempts/att_01M9ZQC5ZBMQKFFFED69NG1CX3/challenges
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/auth_attempts/att_01M9ZV6SR918VM202G5RZ34K0M/challenges
 > origin: http://main.localhost:3000
 > {
 >   "method": "password"
 > }
 < 201
 < {
-<   "challenge_id": "ch_01M9ZQC5ZHD457E5GQX92GS17G",
+<   "challenge_id": "ch_01M9ZV6SRGGSQEC6C2CHZK7Z9A",
 <   "method": "password",
 <   "state": "pending",
-<   "created_at": "2026-12-16T15:26:15Z"
+<   "created_at": "2026-12-16T16:33:13Z"
 < }
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/auth_attempts/att_01M9ZQC5ZBMQKFFFED69NG1CX3/challenges/ch_01M9ZQC5ZHD457E5GQX92GS17G/verify
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/auth_attempts/att_01M9ZV6SR918VM202G5RZ34K0M/challenges/ch_01M9ZV6SRGGSQEC6C2CHZK7Z9A/verify
 > origin: http://main.localhost:3000
 > {
 >   "password": "correct-horse-battery-staple"
 > }
 < 200
 < {
-<   "attempt_id": "att_01M9ZQC5ZBMQKFFFED69NG1CX3",
-<   "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
+<   "attempt_id": "att_01M9ZV6SR918VM202G5RZ34K0M",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
 <   "state": "in_progress",
 <   "required_factors": [],
 <   "completed_factors": [
 <     {
 <       "method": "identifier",
-<       "verified_at": "2026-12-16T15:26:15Z",
+<       "verified_at": "2026-12-16T16:33:13Z",
 <       "payload": {
 <         "method": "identifier",
-<         "user_id": "user_01M9ZQC5SYM7NPV5ZNYB54KTVP"
+<         "user_id": "user_01M9ZV6SHMQ50F1FDBVVSZ1FJW"
 <       }
 <     },
 <     {
 <       "method": "password",
-<       "verified_at": "2026-12-16T15:26:15Z",
+<       "verified_at": "2026-12-16T16:33:13Z",
 <       "payload": {
 <         "method": "password"
 <       }
 <     }
 <   ],
 <   "challenges": [],
-<   "expires_at": "2026-12-16T15:41:15Z",
-<   "created_at": "2026-12-16T15:26:15Z"
+<   "expires_at": "2026-12-16T16:48:13Z",
+<   "created_at": "2026-12-16T16:33:13Z"
 < }
 = PASS finding: the attempt API ignores the origin and follows the Login updated last: first origin, one factor: in_progress (its own Login would complete it)
 
 # Case 7: update every ready Login
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/update_ready
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/update_ready
 < 200
 < {
 <   "results": [
 <     {
 <       "login": "backoffice",
-<       "version": "dep_01M9ZQC5VYQGQGA0WHX3KEEAYH",
+<       "version": "lver_01M9ZV6SKTYQ4VNG7DEGZVBRKT",
 <       "updated": false,
 <       "changed": [],
 <       "problems": [
@@ -2955,7 +3692,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <     },
 <     {
 <       "login": "main",
-<       "version": "dep_01M9ZQC5VK0V7TAQ2038VF7J9G",
+<       "version": "lver_01M9ZV6SKD5746ERR3MT09H0MK",
 <       "updated": false,
 <       "changed": [],
 <       "problems": [
@@ -2972,14 +3709,14 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 
 # Case 8: revert main to its version before case 4
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/main/revert
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main/revert
 > {
->   "to_version": "dep_01M9ZQC5SEDHR8M4RKEN0SFKEN"
+>   "to_version": "lver_01M9ZV6SGRNB5BPQQC344AJDP9"
 > }
 < 200
 < {
 <   "login": "main",
-<   "version": "dep_01M9ZQC60RXHTP9M9SK24P7RMA",
+<   "version": "lver_01M9ZV6SSRBCAMJTF6YAX1J9TR",
 <   "updated": true,
 <   "changed": [
 <     "flow_definition/main-login",
@@ -2989,15 +3726,15 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 < }
 = PASS case 8: 200 and a new version: 200
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/flows
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
 > origin: http://main.localhost:3000
 > {
 >   "purpose": "register"
 > }
 < 201
 < {
-<   "id": "flow_01M9ZQC60THCNAHEW62TC3HNQM",
-<   "session_id": "sess_01M9ZQC60THCNAHEW62V594AV0",
+<   "id": "flow_01M9ZV6SST7CA1NEH9WHEW8BXD",
+<   "session_id": "sess_01M9ZV6SST7CA1NEH9WHP69RBQ",
 <   "step": {
 <     "name": "register",
 <     "texts": {
@@ -3054,9 +3791,9 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 
 # Case 9: update a Login with a stale expected_version
 
-> POST /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/logins/main/update
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main/update
 > {
->   "expected_version": "dep_01M9ZQC5VK0V7TAQ2038VF7J9G"
+>   "expected_version": "lver_01M9ZV6SKD5746ERR3MT09H0MK"
 > }
 < 409
 < {
@@ -3064,7 +3801,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   "message": "The configuration changed since expected_version.",
 <   "details": {
 <     "details": {
-<       "version": "dep_01M9ZQC60RXHTP9M9SK24P7RMA"
+<       "version": "lver_01M9ZV6SSRBCAMJTF6YAX1J9TR"
 <     }
 <   }
 < }
@@ -3072,61 +3809,75 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 
 # Count: what the nine cases wrote underneath
 
-> GET /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/releases?limit=100
+> GET /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/releases?limit=100
 < 200
 < {
 <   "releases": [
 <     {
-<       "id": "rel_01M9ZQC5VYQGQGA0WHWXJ09G2N",
-<       "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
-<       "content_hash": "sha256:96d440b50672fa588dc5bde8354979a23844873204232b98efe3924c2e96751f",
+<       "id": "rel_01M9ZV6SKSXEHBNVMHGF5513VW",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:6aa45bba26d892356967ec708fbb8c545e2e3d31bf4dbb295e6f1c5739a76fe1",
 <       "metadata": {
 <         "message": null,
 <         "git_sha": null,
 <         "git_dirty": false,
-<         "created_at": "2026-12-16T15:26:15Z",
+<         "created_at": "2026-12-16T16:33:13Z",
 <         "created_by": null,
 <         "created_by_type": "service"
 <       },
 <       "revoked_at": null
 <     },
 <     {
-<       "id": "rel_01M9ZQC5VJG3TVRPJXXFHBJ8M8",
-<       "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
-<       "content_hash": "sha256:155e51c9df8d7e0736cfb2300db128633173327b379562c414a771d883f836e5",
+<       "id": "rel_01M9ZV6SKCEM2PG77DV83ZZH7S",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:005dcbe6e5ea4c4a0cdcaa19874a669b5c4b360a6b78acdc6327fd9440360a8f",
 <       "metadata": {
 <         "message": null,
 <         "git_sha": null,
 <         "git_dirty": false,
-<         "created_at": "2026-12-16T15:26:15Z",
+<         "created_at": "2026-12-16T16:33:13Z",
 <         "created_by": null,
 <         "created_by_type": "service"
 <       },
 <       "revoked_at": null
 <     },
 <     {
-<       "id": "rel_01M9ZQC5SHDSJ1MDNQCVJ4YYQ2",
-<       "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
-<       "content_hash": "sha256:383e6a93e5b55311cd4d277d1e718ba56c9cef24eeb89bc1842dd0d86b928aa3",
+<       "id": "rel_01M9ZV6SGVMNQJYRWCX1MP4QWK",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:fc7ae565c04389468e44bd589f7092e1748761af085bdda7791590ba290c5072",
 <       "metadata": {
 <         "message": null,
 <         "git_sha": null,
 <         "git_dirty": false,
-<         "created_at": "2026-12-16T15:26:15Z",
+<         "created_at": "2026-12-16T16:33:13Z",
 <         "created_by": null,
 <         "created_by_type": "service"
 <       },
 <       "revoked_at": null
 <     },
 <     {
-<       "id": "rel_01M9ZQC5SEDHR8M4RKEGYDJMCP",
-<       "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
-<       "content_hash": "sha256:935b54268015890e704a6f56669dee81d10b2bce2ac11a1507ff458d9cd4dcb6",
+<       "id": "rel_01M9ZV6SGQ4C9KQ3QKT0Y5NPTN",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:22ae24351ca0e94fe2f69ff0b1b950ef009458e250cb208badb80d8c71ceca87",
 <       "metadata": {
 <         "message": null,
 <         "git_sha": null,
 <         "git_dirty": false,
-<         "created_at": "2026-12-16T15:26:15Z",
+<         "created_at": "2026-12-16T16:33:13Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6SGFNTWVMSWTRGWZJ1D4",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:d8453ccac44a2ec9961159b0e4bd5ff5119abfeccee6f8615a568d1ff328179a",
+<       "metadata": {
+<         "message": "OAuth settings",
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:13Z",
 <         "created_by": null,
 <         "created_by_type": "service"
 <       },
@@ -3135,91 +3886,106 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <   ]
 < }
 
-> GET /projects/proj_01M9ZQC5R0Q5SBJES9S42HWEY5/deployments?limit=100
+> GET /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/deployments?limit=100
 < 200
 < {
 <   "deployments": [
 <     {
-<       "id": "dep_01M9ZQC60RXHTP9M9SK24P7RMA",
-<       "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
-<       "release_id": "rel_01M9ZQC5SEDHR8M4RKEGYDJMCP",
+<       "id": "dep_01M9ZV6SSRBCAMJTF6Y53MRDGT",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SGQ4C9KQ3QKT0Y5NPTN",
 <       "kind": "primary",
 <       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
 <         {
 <           "origin": "http://main.localhost:3000"
 <         }
 <       ],
 <       "status": "live",
-<       "deployed_at": "2026-12-16T15:26:15Z",
+<       "deployed_at": "2026-12-16T16:33:13Z",
 <       "metadata": {
 <         "reason": "rollback",
-<         "rollback_to": "dep_01M9ZQC5SEDHR8M4RKEN0SFKEN",
+<         "rollback_to": "dep_01M9ZV6SGRNB5BPQQC30TTTGR8",
 <         "deployed_by_type": "service"
 <       }
 <     },
 <     {
-<       "id": "dep_01M9ZQC5VYQGQGA0WHX3KEEAYH",
-<       "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
-<       "release_id": "rel_01M9ZQC5VYQGQGA0WHWXJ09G2N",
+<       "id": "dep_01M9ZV6SKTYQ4VNG7DEEAA88B8",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SKSXEHBNVMHGF5513VW",
 <       "kind": "primary",
 <       "targets": [
 <         {
 <           "origin": "http://backoffice.localhost:3000"
-<         }
-<       ],
-<       "status": "inactive",
-<       "deployed_at": "2026-12-16T15:26:15Z",
-<       "metadata": {
-<         "reason": "deploy",
-<         "deployed_by_type": "service"
-<       }
-<     },
-<     {
-<       "id": "dep_01M9ZQC5VK0V7TAQ2038VF7J9G",
-<       "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
-<       "release_id": "rel_01M9ZQC5VJG3TVRPJXXFHBJ8M8",
-<       "kind": "primary",
-<       "targets": [
+<         },
 <         {
 <           "origin": "http://main.localhost:3000"
 <         }
 <       ],
 <       "status": "inactive",
-<       "deployed_at": "2026-12-16T15:26:15Z",
+<       "deployed_at": "2026-12-16T16:33:13Z",
 <       "metadata": {
 <         "reason": "deploy",
 <         "deployed_by_type": "service"
 <       }
 <     },
 <     {
-<       "id": "dep_01M9ZQC5SHDSJ1MDNQCYKRBV6V",
-<       "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
-<       "release_id": "rel_01M9ZQC5SHDSJ1MDNQCVJ4YYQ2",
+<       "id": "dep_01M9ZV6SKD5746ERR3MN7MF78M",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SKCEM2PG77DV83ZZH7S",
 <       "kind": "primary",
 <       "targets": [
 <         {
 <           "origin": "http://backoffice.localhost:3000"
-<         }
-<       ],
-<       "status": "inactive",
-<       "deployed_at": "2026-12-16T15:26:15Z",
-<       "metadata": {
-<         "reason": "deploy",
-<         "deployed_by_type": "service"
-<       }
-<     },
-<     {
-<       "id": "dep_01M9ZQC5SEDHR8M4RKEN0SFKEN",
-<       "project_id": "proj_01M9ZQC5R0Q5SBJES9S42HWEY5",
-<       "release_id": "rel_01M9ZQC5SEDHR8M4RKEGYDJMCP",
-<       "kind": "primary",
-<       "targets": [
+<         },
 <         {
 <           "origin": "http://main.localhost:3000"
 <         }
 <       ],
 <       "status": "inactive",
-<       "deployed_at": "2026-12-16T15:26:15Z",
+<       "deployed_at": "2026-12-16T16:33:13Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6SGVMNQJYRWCX4RV13S6",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SGVMNQJYRWCX1MP4QWK",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:13Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6SGRNB5BPQQC30TTTGR8",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SGQ4C9KQ3QKT0Y5NPTN",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:13Z",
 <       "metadata": {
 <         "reason": "deploy",
 <         "deployed_by_type": "service"
@@ -3227,7 +3993,7 @@ $ ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} 
 <     }
 <   ]
 < }
-= PASS count: the nine cases: 2 builds and 3 deployments (the setup: 2 and 2)
+= PASS count: the nine cases: 2 builds and 3 deployments (the setup: 3 and 2)
 
 # CLI: the commands of this mode
 
@@ -3279,6 +4045,7 @@ $ zitadel --help
     upgrade                Upgrade this project to the latest Zitadel release
     apply                  Save one resource file
     logins                 Create a Login
+    application            Create and view applications
     settings               Change the project's protocol settings
   
   Releases
@@ -3314,25 +4081,28 @@ $ zitadel --help
 $ zitadel deploy -m demo --non-interactive
   Error: This project saves and goes live in one step: run npx @zitadel/cli@0.11.0 logins update instead (E_VALIDATION)
   
-  project proj_01M9ZQC5R0Q5SBJES9S42HWEY5 on 127.0.0.1:55019
+  project proj_01M9ZV6SF4E0JK4TBWRDGZRD01 on 127.0.0.1:57132
   (exit 3)
 = PASS cli: deploy names the command to use instead: exit 3
 
 $ zitadel logins list --non-interactive
   2 Logins
   
-    login        origins                            flows              state
-   ───────────────────────────────────────────────────────────────────────────────────────────
-    backoffice   http://backoffice.localhost:3000   backoffice-login   1 to update, not ready
-    main         http://main.localhost:3000         main-login         3 to update, not ready
+    login        flows              applications   state
+   ───────────────────────────────────────────────────────────────────────
+    backoffice   backoffice-login   office         1 to update, not ready
+    main         main-login         mobile, web    3 to update, not ready
   (exit 0)
 
 $ zitadel logins status main --non-interactive
   main is not ready
   
-  origins  http://main.localhost:3000
   flows    main-login
-  version  dep_01M9ZQC60RXHTP9M9SK24P7RMA
+  version  lver_01M9ZV6SSRBCAMJTF6YAX1J9TR
+  
+  Used by:
+    mobile
+    web  http://main.localhost:3000
   
   Saved since, not served yet:
     flow_definition/main-login  not ready on its own
@@ -3347,12 +4117,12 @@ $ zitadel logins status main --non-interactive
 $ zitadel apply .zitadel/schemas/end-user.json --non-interactive
   Saved. No Login serves it yet. Logins to update: 2
   
-    backoffice  ready: npx @zitadel/cli@0.11.0 logins update backoffice --cwd packages/testing/examples/integrity/base
-    main  ready: npx @zitadel/cli@0.11.0 logins update main --only schema/end-user --cwd packages/testing/examples/integrity/base
+    backoffice  ready: npx @zitadel/cli@0.11.0 logins update backoffice --cwd /Users/vitor/Developer/nextgen/.claude/worktrees/integrity-pinned-logins/packages/testing/examples/integrity/base
+    main  ready: npx @zitadel/cli@0.11.0 logins update main --only schema/end-user --cwd /Users/vitor/Developer/nextgen/.claude/worktrees/integrity-pinned-logins/packages/testing/examples/integrity/base
   
   Next:
-    $ npx @zitadel/cli@0.11.0 logins update backoffice --cwd packages/testing/examples/integrity/base
-    $ npx @zitadel/cli@0.11.0 logins update main --only schema/end-user --cwd packages/testing/examples/integrity/base
+    $ npx @zitadel/cli@0.11.0 logins update backoffice --cwd /Users/vitor/Developer/nextgen/.claude/worktrees/integrity-pinned-logins/packages/testing/examples/integrity/base
+    $ npx @zitadel/cli@0.11.0 logins update main --only schema/end-user --cwd /Users/vitor/Developer/nextgen/.claude/worktrees/integrity-pinned-logins/packages/testing/examples/integrity/base
   (exit 0)
 = PASS cli: apply saves one file and prints the Logins to update, each with the command to run next: exit 0
 
@@ -3376,7 +4146,7 @@ $ zitadel logins update main --non-interactive
       flow_definition/main-login: step "register": flow field: not a property in the user schema: "company" (unknown_field) (E_VALIDATION)
   Save a fix for what is listed, then update the Login again.
   
-  project proj_01M9ZQC5R0Q5SBJES9S42HWEY5 on 127.0.0.1:55019
+  project proj_01M9ZV6SF4E0JK4TBWRDGZRD01 on 127.0.0.1:57132
   (exit 3)
 
 $ zitadel logins update main --only schema/end-user --non-interactive
@@ -3385,20 +4155,3022 @@ $ zitadel logins update main --only schema/end-user --non-interactive
     schema/end-user
   (exit 0)
 
-$ zitadel logins revert main --to dep_01M9ZQC5SEDHR8M4RKEN0SFKEN --non-interactive
+$ zitadel logins revert main --to lver_01M9ZV6SGRNB5BPQQC344AJDP9 --non-interactive
   Reverted main. Live now.
   
-  version  dep_01M9ZQCBC5T8BPZJ3DGTQNQMQD
+  version  lver_01M9ZV6Z2YXZZEDGQY992SAN6E
   (exit 0)
 = PASS cli: logins update refuses with the problem, --only moves one resource, logins revert goes back: exit 3, 0, 0
 = PASS cli: no release, deployment or pin wording in what these commands print: none
 
+# Before case 10: the fixture's resources saved again, and both Logins updated
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/policies
+> {
+>   "policy": "authentication",
+>   "config": {
+>     "mfa_enabled": false
+>   }
+> }
+< 201
+< {
+<   "policy": "authentication",
+<   "id": "pol_01M9ZV6SFZBME88RGY518MEKHX",
+<   "revision_id": "polrev_01M9ZV6Z7D01YHP0KC89EZBB2V",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<   "config": {
+<     "mfa_enabled": false
+<   },
+<   "created_at": "2026-12-16T16:33:13Z",
+<   "updated_at": "2026-12-16T16:33:19Z",
+<   "logins_to_update": [
+<     {
+<       "login": "backoffice",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/backoffice",
+<       "ready": true,
+<       "problems": []
+<     },
+<     {
+<       "login": "main",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main",
+<       "ready": true,
+<       "only": [
+<         "policy/authentication"
+<       ],
+<       "problems": []
+<     }
+<   ]
+< }
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/schemas
+> {
+>   "title": "EndUser",
+>   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+>   "objectType": "end-user",
+>   "kind": "user-schema",
+>   "type": "object",
+>   "x-identifier": "email",
+>   "description": "The users of the integrity example.",
+>   "x-auth-methods": {
+>     "password": {
+>       "enabled": true
+>     },
+>     "passkey": {
+>       "enabled": true
+>     },
+>     "sso": {
+>       "enabled": true,
+>       "providers": [
+>         "google"
+>       ]
+>     }
+>   },
+>   "required": [
+>     "email",
+>     "name"
+>   ],
+>   "properties": {
+>     "email": {
+>       "type": "string",
+>       "format": "email",
+>       "x-unique": "project",
+>       "description": "The user's email address."
+>     },
+>     "name": {
+>       "type": "string",
+>       "description": "The user's name."
+>     }
+>   }
+> }
+< 201
+< {
+<   "id": "sch_01M9ZV6Z7H2KSRHZ4ZFS4MD6KR",
+<   "schema": {
+<     "kind": "user-schema",
+<     "$schema": "https://json-schema.org/draft/2020-12/schema",
+<     "objectType": "end-user",
+<     "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+<     "x-auth-methods": {
+<       "password": {
+<         "enabled": true
+<       },
+<       "passkey": {
+<         "enabled": true
+<       },
+<       "sso": {
+<         "enabled": true,
+<         "providers": [
+<           "google"
+<         ]
+<       }
+<     },
+<     "x-identifier": "email",
+<     "properties": {
+<       "email": {
+<         "x-unique": "project",
+<         "x-audit": false,
+<         "type": "string",
+<         "format": "email",
+<         "description": "The user's email address."
+<       },
+<       "name": {
+<         "x-audit": false,
+<         "type": "string",
+<         "description": "The user's name."
+<       }
+<     },
+<     "title": "EndUser",
+<     "type": "object",
+<     "description": "The users of the integrity example.",
+<     "required": [
+<       "email",
+<       "name"
+<     ]
+<   },
+<   "metadata": {
+<     "created_at": "2026-12-16T16:33:19Z"
+<   },
+<   "logins_to_update": [
+<     {
+<       "login": "backoffice",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/backoffice",
+<       "ready": true,
+<       "problems": []
+<     },
+<     {
+<       "login": "main",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main",
+<       "ready": true,
+<       "only": [
+<         "schema/end-user"
+<       ],
+<       "problems": []
+<     }
+<   ]
+< }
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flow_definitions
+> {
+>   "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
+>   "flow_definition": {
+>     "name": "main-login",
+>     "user_schema": "end-user",
+>     "purposes": {
+>       "login": "identifier",
+>       "register": "register"
+>     },
+>     "steps": [
+>       {
+>         "name": "identifier",
+>         "fields": [
+>           "email"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "identifier.action.continue"
+>           },
+>           {
+>             "name": "register",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "identifier.action.register.link"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "password"
+>           },
+>           "user_not_found": {
+>             "target": "register"
+>           },
+>           "register": {
+>             "purpose": "register"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "password",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "password.action.signin"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register",
+>         "fields": [
+>           "email",
+>           "name"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register.action.password"
+>           },
+>           {
+>             "name": "sign_in",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "register.action.sign_in.link"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "register-password"
+>           },
+>           "sign_in": {
+>             "purpose": "login"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register-password",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register-password.action.submit"
+>           }
+>         ],
+>         "on_success": "create_user",
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register-sso",
+>         "fields": [
+>           "email",
+>           "name"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register-sso.action.submit"
+>           }
+>         ],
+>         "on_success": "create_user_with_sso",
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           }
+>         }
+>       },
+>       {
+>         "name": "sso-conflict",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "sso-conflict.action.submit"
+>           },
+>           {
+>             "name": "sign_in",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "sso-conflict.action.sign_in"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "sign_in": {
+>             "target": "identifier",
+>             "purpose": "login"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "done",
+>         "complete": "show"
+>       }
+>     ]
+>   }
+> }
+< 201
+< {
+<   "id": "flowdef_01M9ZV6Z7QEYHNC0XMTKAZNYVV",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<   "flow_definition": {
+<     "name": "main-login",
+<     "user_schema": "end-user",
+<     "purposes": {
+<       "login": "identifier",
+<       "register": "register"
+<     },
+<     "audience": {},
+<     "steps": [
+<       {
+<         "name": "identifier",
+<         "fields": [
+<           "email"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "identifier.action.continue"
+<           },
+<           {
+<             "name": "register",
+<             "kind": "navigate",
+<             "text_key": "identifier.action.register.link"
+<           }
+<         ],
+<         "sso_providers": [
+<           "google"
+<         ],
+<         "transitions": {
+<           "register": {
+<             "purpose": "register"
+<           },
+<           "sso_authenticated": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           },
+<           "sso_user_not_found": {
+<             "target": "register-sso"
+<           },
+<           "submit": {
+<             "target": "password"
+<           },
+<           "user_not_found": {
+<             "target": "register"
+<           }
+<         }
+<       },
+<       {
+<         "name": "password",
+<         "fields": [
+<           "x-auth-methods#password"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "password.action.signin"
+<           }
+<         ],
+<         "sso_providers": [
+<           "google"
+<         ],
+<         "transitions": {
+<           "submit": {
+<             "target": "done"
+<           },
+<           "sso_authenticated": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           },
+<           "sso_user_not_found": {
+<             "target": "register-sso"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register",
+<         "fields": [
+<           "email",
+<           "name"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "register.action.password"
+<           },
+<           {
+<             "name": "sign_in",
+<             "kind": "navigate",
+<             "text_key": "register.action.sign_in.link"
+<           }
+<         ],
+<         "sso_providers": [
+<           "google"
+<         ],
+<         "transitions": {
+<           "sso_authenticated": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           },
+<           "sso_user_not_found": {
+<             "target": "register-sso"
+<           },
+<           "submit": {
+<             "target": "register-password"
+<           },
+<           "sign_in": {
+<             "purpose": "login"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register-password",
+<         "fields": [
+<           "x-auth-methods#password"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "register-password.action.submit"
+<           }
+<         ],
+<         "on_success": "create_user",
+<         "transitions": {
+<           "submit": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register-sso",
+<         "fields": [
+<           "email",
+<           "name"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "register-sso.action.submit"
+<           }
+<         ],
+<         "on_success": "create_user_with_sso",
+<         "transitions": {
+<           "submit": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           }
+<         }
+<       },
+<       {
+<         "name": "sso-conflict",
+<         "fields": [
+<           "x-auth-methods#password"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "sso-conflict.action.submit"
+<           },
+<           {
+<             "name": "sign_in",
+<             "kind": "navigate",
+<             "text_key": "sso-conflict.action.sign_in"
+<           }
+<         ],
+<         "sso_providers": [
+<           "google"
+<         ],
+<         "transitions": {
+<           "submit": {
+<             "target": "done"
+<           },
+<           "sign_in": {
+<             "target": "identifier",
+<             "purpose": "login"
+<           },
+<           "sso_authenticated": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           },
+<           "sso_user_not_found": {
+<             "target": "register-sso"
+<           }
+<         }
+<       },
+<       {
+<         "name": "done",
+<         "complete": "show"
+<       }
+<     ]
+<   },
+<   "created_at": "2026-12-16T16:33:19Z",
+<   "updated_at": "2026-12-16T16:33:19Z",
+<   "logins_to_update": [
+<     {
+<       "login": "main",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main",
+<       "ready": true,
+<       "problems": []
+<     }
+<   ]
+< }
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flow_definitions
+> {
+>   "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
+>   "flow_definition": {
+>     "name": "backoffice-login",
+>     "user_schema": "end-user",
+>     "purposes": {
+>       "login": "identifier",
+>       "register": "register"
+>     },
+>     "steps": [
+>       {
+>         "name": "identifier",
+>         "fields": [
+>           "email"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "identifier.action.continue"
+>           },
+>           {
+>             "name": "register",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "identifier.action.register.link"
+>           }
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "password"
+>           },
+>           "user_not_found": {
+>             "target": "register"
+>           },
+>           "register": {
+>             "purpose": "register"
+>           }
+>         }
+>       },
+>       {
+>         "name": "password",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "password.action.signin"
+>           }
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "passkey"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register",
+>         "fields": [
+>           "email",
+>           "name"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register.action.password"
+>           },
+>           {
+>             "name": "sign_in",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "register.action.sign_in.link"
+>           }
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "register-password"
+>           },
+>           "user_already_exists": {
+>             "target": "password"
+>           },
+>           "sign_in": {
+>             "purpose": "login"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register-password",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register-password.action.submit"
+>           }
+>         ],
+>         "on_success": "create_user",
+>         "transitions": {
+>           "submit": {
+>             "target": "register-passkey"
+>           },
+>           "user_already_exists": {
+>             "target": "password"
+>           }
+>         }
+>       },
+>       {
+>         "name": "passkey",
+>         "fields": [],
+>         "actions": [
+>           {
+>             "name": "passkey",
+>             "kind": "passkey",
+>             "primary": true,
+>             "text_key": "passkey.action.passkey"
+>           },
+>           {
+>             "name": "passkey_register",
+>             "kind": "passkey_register",
+>             "primary": false,
+>             "text_key": "passkey.action.passkey_register"
+>           }
+>         ],
+>         "transitions": {
+>           "passkey": {
+>             "target": "done"
+>           },
+>           "passkey_register": {
+>             "target": "done"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register-passkey",
+>         "fields": [],
+>         "actions": [
+>           {
+>             "name": "passkey_register",
+>             "kind": "passkey_register",
+>             "primary": true,
+>             "text_key": "register-passkey.action.passkey_register"
+>           }
+>         ],
+>         "transitions": {
+>           "passkey_register": {
+>             "target": "done"
+>           }
+>         }
+>       },
+>       {
+>         "name": "done",
+>         "complete": "show"
+>       }
+>     ]
+>   }
+> }
+< 201
+< {
+<   "id": "flowdef_01M9ZV6Z7V24A50DRN39VS1KX8",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<   "flow_definition": {
+<     "name": "backoffice-login",
+<     "user_schema": "end-user",
+<     "purposes": {
+<       "login": "identifier",
+<       "register": "register"
+<     },
+<     "audience": {},
+<     "steps": [
+<       {
+<         "name": "identifier",
+<         "fields": [
+<           "email"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "identifier.action.continue"
+<           },
+<           {
+<             "name": "register",
+<             "kind": "navigate",
+<             "text_key": "identifier.action.register.link"
+<           }
+<         ],
+<         "transitions": {
+<           "register": {
+<             "purpose": "register"
+<           },
+<           "submit": {
+<             "target": "password"
+<           },
+<           "user_not_found": {
+<             "target": "register"
+<           }
+<         }
+<       },
+<       {
+<         "name": "password",
+<         "fields": [
+<           "x-auth-methods#password"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "password.action.signin"
+<           }
+<         ],
+<         "transitions": {
+<           "submit": {
+<             "target": "passkey"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register",
+<         "fields": [
+<           "email",
+<           "name"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "register.action.password"
+<           },
+<           {
+<             "name": "sign_in",
+<             "kind": "navigate",
+<             "text_key": "register.action.sign_in.link"
+<           }
+<         ],
+<         "transitions": {
+<           "submit": {
+<             "target": "register-password"
+<           },
+<           "user_already_exists": {
+<             "target": "password"
+<           },
+<           "sign_in": {
+<             "purpose": "login"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register-password",
+<         "fields": [
+<           "x-auth-methods#password"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "register-password.action.submit"
+<           }
+<         ],
+<         "on_success": "create_user",
+<         "transitions": {
+<           "user_already_exists": {
+<             "target": "password"
+<           },
+<           "submit": {
+<             "target": "register-passkey"
+<           }
+<         }
+<       },
+<       {
+<         "name": "passkey",
+<         "actions": [
+<           {
+<             "name": "passkey",
+<             "kind": "passkey",
+<             "primary": true,
+<             "text_key": "passkey.action.passkey"
+<           },
+<           {
+<             "name": "passkey_register",
+<             "kind": "passkey_register",
+<             "text_key": "passkey.action.passkey_register"
+<           }
+<         ],
+<         "transitions": {
+<           "passkey": {
+<             "target": "done"
+<           },
+<           "passkey_register": {
+<             "target": "done"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register-passkey",
+<         "actions": [
+<           {
+<             "name": "passkey_register",
+<             "kind": "passkey_register",
+<             "primary": true,
+<             "text_key": "register-passkey.action.passkey_register"
+<           }
+<         ],
+<         "transitions": {
+<           "passkey_register": {
+<             "target": "done"
+<           }
+<         }
+<       },
+<       {
+<         "name": "done",
+<         "complete": "show"
+<       }
+<     ]
+<   },
+<   "created_at": "2026-12-16T16:33:19Z",
+<   "updated_at": "2026-12-16T16:33:19Z",
+<   "logins_to_update": [
+<     {
+<       "login": "backoffice",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/backoffice",
+<       "ready": true,
+<       "problems": []
+<     }
+<   ]
+< }
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main/update
+< 200
+< {
+<   "login": "main",
+<   "version": "lver_01M9ZV6Z812YCWE8ESWZK8XD7B",
+<   "updated": true,
+<   "changed": [
+<     "flow_definition/main-login",
+<     "policy/authentication",
+<     "schema/end-user"
+<   ],
+<   "problems": []
+< }
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/backoffice/update
+< 200
+< {
+<   "login": "backoffice",
+<   "version": "lver_01M9ZV6Z85F2W4A4KXJQV2YB99",
+<   "updated": true,
+<   "changed": [
+<     "flow_definition/backoffice-login",
+<     "policy/authentication",
+<     "schema/end-user"
+<   ],
+<   "problems": []
+< }
+= PASS before case 10: saved, and both Logins take it: 201 201 201 201 200 200
+
+# Case 10: a sign-up on web's origin, and an authorization request from mobile
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
+> origin: http://main.localhost:3000
+> {
+>   "purpose": "register"
+> }
+< 201
+< {
+<   "id": "flow_01M9ZV6Z88ENT0Y6GEKFD63K0D",
+<   "session_id": "sess_01M9ZV6Z88ENT0Y6GEKH4HWA97",
+<   "step": {
+<     "name": "register",
+<     "texts": {
+<       "title_key": "register.title",
+<       "description_key": "register.description.sso"
+<     },
+<     "purpose": "register",
+<     "fields": [
+<       {
+<         "name": "email",
+<         "type": "email",
+<         "text_key": "register.field.email",
+<         "autocomplete": "username",
+<         "required": true,
+<         "validation": {
+<           "format": "email"
+<         }
+<       },
+<       {
+<         "name": "name",
+<         "type": "text",
+<         "text_key": "register.field.name",
+<         "required": true
+<       }
+<     ],
+<     "actions": [
+<       {
+<         "name": "submit",
+<         "kind": "submit",
+<         "primary": true,
+<         "text_key": "register.action.password"
+<       },
+<       {
+<         "name": "sign_in",
+<         "kind": "navigate",
+<         "primary": false,
+<         "text_key": "register.action.sign_in.link"
+<       }
+<     ],
+<     "gates": {},
+<     "sso_providers": [
+<       {
+<         "id": "google",
+<         "name": "Google",
+<         "template": "google"
+<       }
+<     ]
+<   },
+<   "branding": {
+<     "layout": "centered"
+<   }
+< }
+
+> GET /oauth/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/authorize?client_id=client_01M9ZV6SH69BK9C1Q736H35DG1&...
+> issuer origin: http://backoffice.localhost:3000
+< 302
+< location: http://backoffice.localhost:3000/login?auth_request=<id>
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
+> origin: http://backoffice.localhost:3000
+> {
+>   "purpose": "register",
+>   "auth_request_id": "authreq_01M9ZV6Z8CPZK7A9DTVBC78CVR"
+> }
+< 201
+< {
+<   "id": "flow_01M9ZV6Z8FSFYZMN7P5Y2WZ2EW",
+<   "session_id": "sess_01M9ZV6Z8FSFYZMN7P60199TAJ",
+<   "step": {
+<     "name": "register",
+<     "texts": {
+<       "title_key": "register.title",
+<       "description_key": "register.description.sso"
+<     },
+<     "purpose": "register",
+<     "fields": [
+<       {
+<         "name": "email",
+<         "type": "email",
+<         "text_key": "register.field.email",
+<         "autocomplete": "username",
+<         "required": true,
+<         "validation": {
+<           "format": "email"
+<         }
+<       },
+<       {
+<         "name": "name",
+<         "type": "text",
+<         "text_key": "register.field.name",
+<         "required": true
+<       }
+<     ],
+<     "actions": [
+<       {
+<         "name": "submit",
+<         "kind": "submit",
+<         "primary": true,
+<         "text_key": "register.action.password"
+<       },
+<       {
+<         "name": "sign_in",
+<         "kind": "navigate",
+<         "primary": false,
+<         "text_key": "register.action.sign_in.link"
+<       }
+<     ],
+<     "gates": {},
+<     "sso_providers": [
+<       {
+<         "id": "google",
+<         "name": "Google",
+<         "template": "google"
+<       }
+<     ]
+<   },
+<   "branding": {
+<     "layout": "centered"
+<   },
+<   "client": {
+<     "client_id": "client_01M9ZV6SH69BK9C1Q736H35DG1",
+<     "application_id": "app_01M9ZV6SH69BK9C1Q73342HD7Z",
+<     "name": "Mobile",
+<     "redirect_host": "mobile.example.com",
+<     "first_party": false
+<   }
+< }
+= PASS case 10: both get main's flow: web: main-login; mobile: main-login
+
+# Case 11: update Login main
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/schemas
+> {
+>   "title": "EndUser",
+>   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+>   "objectType": "end-user",
+>   "kind": "user-schema",
+>   "type": "object",
+>   "x-identifier": "email",
+>   "description": "The users of the integrity example.",
+>   "x-auth-methods": {
+>     "password": {
+>       "enabled": true
+>     },
+>     "passkey": {
+>       "enabled": true
+>     },
+>     "sso": {
+>       "enabled": true,
+>       "providers": [
+>         "google"
+>       ]
+>     }
+>   },
+>   "required": [
+>     "email",
+>     "name",
+>     "company"
+>   ],
+>   "properties": {
+>     "email": {
+>       "type": "string",
+>       "format": "email",
+>       "x-unique": "project",
+>       "description": "The user's email address."
+>     },
+>     "name": {
+>       "type": "string",
+>       "description": "The user's name."
+>     },
+>     "company": {
+>       "type": "string",
+>       "description": "The user's company."
+>     }
+>   }
+> }
+< 201
+< {
+<   "id": "sch_01M9ZV6Z8JVQ1FTWK92916DVGE",
+<   "schema": {
+<     "kind": "user-schema",
+<     "$schema": "https://json-schema.org/draft/2020-12/schema",
+<     "objectType": "end-user",
+<     "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+<     "x-auth-methods": {
+<       "password": {
+<         "enabled": true
+<       },
+<       "passkey": {
+<         "enabled": true
+<       },
+<       "sso": {
+<         "enabled": true,
+<         "providers": [
+<           "google"
+<         ]
+<       }
+<     },
+<     "x-identifier": "email",
+<     "properties": {
+<       "name": {
+<         "x-audit": false,
+<         "type": "string",
+<         "description": "The user's name."
+<       },
+<       "company": {
+<         "x-audit": false,
+<         "type": "string",
+<         "description": "The user's company."
+<       },
+<       "email": {
+<         "x-unique": "project",
+<         "x-audit": false,
+<         "type": "string",
+<         "format": "email",
+<         "description": "The user's email address."
+<       }
+<     },
+<     "required": [
+<       "email",
+<       "name",
+<       "company"
+<     ],
+<     "title": "EndUser",
+<     "type": "object",
+<     "description": "The users of the integrity example."
+<   },
+<   "metadata": {
+<     "created_at": "2026-12-16T16:33:19Z"
+<   },
+<   "logins_to_update": [
+<     {
+<       "login": "backoffice",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/backoffice",
+<       "ready": false,
+<       "problems": [
+<         {
+<           "resource": "flow_definition/backoffice-login",
+<           "rule": "required_field_not_collected",
+<           "field": "company",
+<           "message": "no step collects the required field company"
+<         }
+<       ]
+<     },
+<     {
+<       "login": "main",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main",
+<       "ready": false,
+<       "problems": [
+<         {
+<           "resource": "flow_definition/main-login",
+<           "rule": "required_field_not_collected",
+<           "field": "company",
+<           "message": "no step collects the required field company"
+<         }
+<       ]
+<     }
+<   ]
+< }
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flow_definitions
+> {
+>   "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
+>   "flow_definition": {
+>     "name": "main-login",
+>     "user_schema": "end-user",
+>     "purposes": {
+>       "login": "identifier",
+>       "register": "register"
+>     },
+>     "steps": [
+>       {
+>         "name": "identifier",
+>         "fields": [
+>           "email"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "identifier.action.continue"
+>           },
+>           {
+>             "name": "register",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "identifier.action.register.link"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "password"
+>           },
+>           "user_not_found": {
+>             "target": "register"
+>           },
+>           "register": {
+>             "purpose": "register"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "password",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "password.action.signin"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register",
+>         "fields": [
+>           "email",
+>           "name",
+>           "company"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register.action.password"
+>           },
+>           {
+>             "name": "sign_in",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "register.action.sign_in.link"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "register-password"
+>           },
+>           "sign_in": {
+>             "purpose": "login"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register-password",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register-password.action.submit"
+>           }
+>         ],
+>         "on_success": "create_user",
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register-sso",
+>         "fields": [
+>           "email",
+>           "name",
+>           "company"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register-sso.action.submit"
+>           }
+>         ],
+>         "on_success": "create_user_with_sso",
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           }
+>         }
+>       },
+>       {
+>         "name": "sso-conflict",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "sso-conflict.action.submit"
+>           },
+>           {
+>             "name": "sign_in",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "sso-conflict.action.sign_in"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "sign_in": {
+>             "target": "identifier",
+>             "purpose": "login"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "done",
+>         "complete": "show"
+>       }
+>     ]
+>   }
+> }
+< 201
+< {
+<   "id": "flowdef_01M9ZV6Z8Q3THWV3447JAW42JF",
+<   "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<   "flow_definition": {
+<     "name": "main-login",
+<     "user_schema": "end-user",
+<     "purposes": {
+<       "login": "identifier",
+<       "register": "register"
+<     },
+<     "audience": {},
+<     "steps": [
+<       {
+<         "name": "identifier",
+<         "fields": [
+<           "email"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "identifier.action.continue"
+<           },
+<           {
+<             "name": "register",
+<             "kind": "navigate",
+<             "text_key": "identifier.action.register.link"
+<           }
+<         ],
+<         "sso_providers": [
+<           "google"
+<         ],
+<         "transitions": {
+<           "sso_user_not_found": {
+<             "target": "register-sso"
+<           },
+<           "submit": {
+<             "target": "password"
+<           },
+<           "user_not_found": {
+<             "target": "register"
+<           },
+<           "register": {
+<             "purpose": "register"
+<           },
+<           "sso_authenticated": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           }
+<         }
+<       },
+<       {
+<         "name": "password",
+<         "fields": [
+<           "x-auth-methods#password"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "password.action.signin"
+<           }
+<         ],
+<         "sso_providers": [
+<           "google"
+<         ],
+<         "transitions": {
+<           "sso_authenticated": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           },
+<           "sso_user_not_found": {
+<             "target": "register-sso"
+<           },
+<           "submit": {
+<             "target": "done"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register",
+<         "fields": [
+<           "email",
+<           "name",
+<           "company"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "register.action.password"
+<           },
+<           {
+<             "name": "sign_in",
+<             "kind": "navigate",
+<             "text_key": "register.action.sign_in.link"
+<           }
+<         ],
+<         "sso_providers": [
+<           "google"
+<         ],
+<         "transitions": {
+<           "sso_user_not_found": {
+<             "target": "register-sso"
+<           },
+<           "submit": {
+<             "target": "register-password"
+<           },
+<           "sign_in": {
+<             "purpose": "login"
+<           },
+<           "sso_authenticated": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register-password",
+<         "fields": [
+<           "x-auth-methods#password"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "register-password.action.submit"
+<           }
+<         ],
+<         "on_success": "create_user",
+<         "transitions": {
+<           "submit": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register-sso",
+<         "fields": [
+<           "email",
+<           "name",
+<           "company"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "register-sso.action.submit"
+<           }
+<         ],
+<         "on_success": "create_user_with_sso",
+<         "transitions": {
+<           "submit": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           }
+<         }
+<       },
+<       {
+<         "name": "sso-conflict",
+<         "fields": [
+<           "x-auth-methods#password"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "sso-conflict.action.submit"
+<           },
+<           {
+<             "name": "sign_in",
+<             "kind": "navigate",
+<             "text_key": "sso-conflict.action.sign_in"
+<           }
+<         ],
+<         "sso_providers": [
+<           "google"
+<         ],
+<         "transitions": {
+<           "sso_user_not_found": {
+<             "target": "register-sso"
+<           },
+<           "submit": {
+<             "target": "done"
+<           },
+<           "sign_in": {
+<             "target": "identifier",
+<             "purpose": "login"
+<           },
+<           "sso_authenticated": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           }
+<         }
+<       },
+<       {
+<         "name": "done",
+<         "complete": "show"
+<       }
+<     ]
+<   },
+<   "created_at": "2026-12-16T16:33:19Z",
+<   "updated_at": "2026-12-16T16:33:19Z",
+<   "logins_to_update": [
+<     {
+<       "login": "main",
+<       "link": "/projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main",
+<       "ready": true,
+<       "problems": []
+<     }
+<   ]
+< }
+= PASS case 11: company is saved as a required field, collected by main-login: 201 201
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main/update
+< 200
+< {
+<   "login": "main",
+<   "version": "lver_01M9ZV6Z8XGH6TVT1NFAGFB7G3",
+<   "updated": true,
+<   "changed": [
+<     "flow_definition/main-login",
+<     "schema/end-user"
+<   ],
+<   "problems": []
+< }
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
+> origin: http://main.localhost:3000
+> {
+>   "purpose": "register"
+> }
+< 201
+< {
+<   "id": "flow_01M9ZV6Z908QWXXQ5HHX9N7M0S",
+<   "session_id": "sess_01M9ZV6Z908QWXXQ5HHYD7FJTY",
+<   "step": {
+<     "name": "register",
+<     "texts": {
+<       "title_key": "register.title",
+<       "description_key": "register.description.sso"
+<     },
+<     "purpose": "register",
+<     "fields": [
+<       {
+<         "name": "email",
+<         "type": "email",
+<         "text_key": "register.field.email",
+<         "autocomplete": "username",
+<         "required": true,
+<         "validation": {
+<           "format": "email"
+<         }
+<       },
+<       {
+<         "name": "name",
+<         "type": "text",
+<         "text_key": "register.field.name",
+<         "required": true
+<       },
+<       {
+<         "name": "company",
+<         "type": "text",
+<         "text_key": "register.field.company",
+<         "required": true
+<       }
+<     ],
+<     "actions": [
+<       {
+<         "name": "submit",
+<         "kind": "submit",
+<         "primary": true,
+<         "text_key": "register.action.password"
+<       },
+<       {
+<         "name": "sign_in",
+<         "kind": "navigate",
+<         "primary": false,
+<         "text_key": "register.action.sign_in.link"
+<       }
+<     ],
+<     "gates": {},
+<     "sso_providers": [
+<       {
+<         "id": "google",
+<         "name": "Google",
+<         "template": "google"
+<       }
+<     ]
+<   },
+<   "branding": {
+<     "layout": "centered"
+<   }
+< }
+
+> GET /oauth/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/authorize?client_id=client_01M9ZV6SH69BK9C1Q736H35DG1&...
+> issuer origin: http://backoffice.localhost:3000
+< 302
+< location: http://backoffice.localhost:3000/login?auth_request=<id>
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
+> origin: http://backoffice.localhost:3000
+> {
+>   "purpose": "register",
+>   "auth_request_id": "authreq_01M9ZV6Z93YE8SAE873AZDZ9EE"
+> }
+< 201
+< {
+<   "id": "flow_01M9ZV6Z95CZ0H0SN9H81HWPQR",
+<   "session_id": "sess_01M9ZV6Z95CZ0H0SN9HBDS03TX",
+<   "step": {
+<     "name": "register",
+<     "texts": {
+<       "title_key": "register.title",
+<       "description_key": "register.description.sso"
+<     },
+<     "purpose": "register",
+<     "fields": [
+<       {
+<         "name": "email",
+<         "type": "email",
+<         "text_key": "register.field.email",
+<         "autocomplete": "username",
+<         "required": true,
+<         "validation": {
+<           "format": "email"
+<         }
+<       },
+<       {
+<         "name": "name",
+<         "type": "text",
+<         "text_key": "register.field.name",
+<         "required": true
+<       },
+<       {
+<         "name": "company",
+<         "type": "text",
+<         "text_key": "register.field.company",
+<         "required": true
+<       }
+<     ],
+<     "actions": [
+<       {
+<         "name": "submit",
+<         "kind": "submit",
+<         "primary": true,
+<         "text_key": "register.action.password"
+<       },
+<       {
+<         "name": "sign_in",
+<         "kind": "navigate",
+<         "primary": false,
+<         "text_key": "register.action.sign_in.link"
+<       }
+<     ],
+<     "gates": {},
+<     "sso_providers": [
+<       {
+<         "id": "google",
+<         "name": "Google",
+<         "template": "google"
+<       }
+<     ]
+<   },
+<   "branding": {
+<     "layout": "centered"
+<   },
+<   "client": {
+<     "client_id": "client_01M9ZV6SH69BK9C1Q736H35DG1",
+<     "application_id": "app_01M9ZV6SH69BK9C1Q73342HD7Z",
+<     "name": "Mobile",
+<     "redirect_host": "mobile.example.com",
+<     "first_party": false
+<   }
+< }
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
+> origin: http://backoffice.localhost:3000
+> {
+>   "purpose": "register"
+> }
+< 201
+< {
+<   "id": "flow_01M9ZV6Z985B3VGQT0FDGCGQ5E",
+<   "session_id": "sess_01M9ZV6Z985B3VGQT0FGFAJBYW",
+<   "step": {
+<     "name": "register",
+<     "texts": {
+<       "title_key": "register.title",
+<       "description_key": "register.description"
+<     },
+<     "purpose": "register",
+<     "fields": [
+<       {
+<         "name": "email",
+<         "type": "email",
+<         "text_key": "register.field.email",
+<         "autocomplete": "username",
+<         "required": true,
+<         "validation": {
+<           "format": "email"
+<         }
+<       },
+<       {
+<         "name": "name",
+<         "type": "text",
+<         "text_key": "register.field.name",
+<         "required": true
+<       }
+<     ],
+<     "actions": [
+<       {
+<         "name": "submit",
+<         "kind": "submit",
+<         "primary": true,
+<         "text_key": "register.action.password"
+<       },
+<       {
+<         "name": "sign_in",
+<         "kind": "navigate",
+<         "primary": false,
+<         "text_key": "register.action.sign_in.link"
+<       }
+<     ],
+<     "gates": {}
+<   },
+<   "branding": {
+<     "layout": "centered"
+<   }
+< }
+= PASS case 11: 200; web and mobile see the change, office does not: 200; web: main-login, asks for company; mobile: main-login, asks for company; office: backoffice-login
+
+# Case 12: set web's login to backoffice
+
+> GET /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/releases?limit=100
+< 200
+< {
+<   "releases": [
+<     {
+<       "id": "rel_01M9ZV6Z8WSY5XMEXG0GGE6NK1",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:a2c1e4e62ea94742f77808f7f64e0da9228c7737e47d40bd756c82ed02d25f56",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:19Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6Z85F2W4A4KXJBBX86DS",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:d918f95739026541868ac365770b1a464ffaa3832470746c293a9187330d5c3f",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:19Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6Z80QMKAWYDBE1BC0DYG",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:45dc2e3172c0932b769bf1d7d8b3ca933bf84f39815abc7c854b013e5b4bb4ac",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:19Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6YJ02KPS591HJTBE0W3Z",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:269dafa0d2258560f7fcddb365b81ab3b10587215a59ccd56330daa9845d0166",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:18Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6XFBJ2CYCHXJG4JSD8FG",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:bc5a00e923bcae4d6f72ba4fe75b3dadb904f25d5b5bd263cc2b73660cd882aa",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:17Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6SKSXEHBNVMHGF5513VW",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:6aa45bba26d892356967ec708fbb8c545e2e3d31bf4dbb295e6f1c5739a76fe1",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:13Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6SKCEM2PG77DV83ZZH7S",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:005dcbe6e5ea4c4a0cdcaa19874a669b5c4b360a6b78acdc6327fd9440360a8f",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:13Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6SGVMNQJYRWCX1MP4QWK",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:fc7ae565c04389468e44bd589f7092e1748761af085bdda7791590ba290c5072",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:13Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6SGQ4C9KQ3QKT0Y5NPTN",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:22ae24351ca0e94fe2f69ff0b1b950ef009458e250cb208badb80d8c71ceca87",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:13Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6SGFNTWVMSWTRGWZJ1D4",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:d8453ccac44a2ec9961159b0e4bd5ff5119abfeccee6f8615a568d1ff328179a",
+<       "metadata": {
+<         "message": "OAuth settings",
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:13Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     }
+<   ]
+< }
+
+> GET /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/deployments?limit=100
+< 200
+< {
+<   "deployments": [
+<     {
+<       "id": "dep_01M9ZV6Z8XGH6TVT1NF4WZGYZG",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6Z8WSY5XMEXG0GGE6NK1",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "live",
+<       "deployed_at": "2026-12-16T16:33:19Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6Z85F2W4A4KXJHHE1E3A",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6Z85F2W4A4KXJBBX86DS",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:19Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6Z812YCWE8ESWW8HR08R",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6Z80QMKAWYDBE1BC0DYG",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:19Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6Z2YXZZEDGQY949CFXE9",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SGQ4C9KQ3QKT0Y5NPTN",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:18Z",
+<       "metadata": {
+<         "reason": "rollback",
+<         "rollback_to": "dep_01M9ZV6SGRNB5BPQQC30TTTGR8",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6YJ1KMPXPXA547NSVJVA",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6YJ02KPS591HJTBE0W3Z",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:18Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6XFCMYQR7H1VSD3PH84M",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6XFBJ2CYCHXJG4JSD8FG",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:17Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6SSRBCAMJTF6Y53MRDGT",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SGQ4C9KQ3QKT0Y5NPTN",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:13Z",
+<       "metadata": {
+<         "reason": "rollback",
+<         "rollback_to": "dep_01M9ZV6SGRNB5BPQQC30TTTGR8",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6SKTYQ4VNG7DEEAA88B8",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SKSXEHBNVMHGF5513VW",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:13Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6SKD5746ERR3MN7MF78M",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SKCEM2PG77DV83ZZH7S",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:13Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6SGVMNQJYRWCX4RV13S6",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SGVMNQJYRWCX1MP4QWK",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:13Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6SGRNB5BPQQC30TTTGR8",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SGQ4C9KQ3QKT0Y5NPTN",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:13Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     }
+<   ]
+< }
+
+> PUT /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/applications/app_01M9ZV6SH0M4X6QVFRH1G1EE7W/settings/login
+> {
+>   "login": "backoffice"
+> }
+< 200
+< {
+<   "application_id": "app_01M9ZV6SH0M4X6QVFRH1G1EE7W",
+<   "slug": "web",
+<   "login": "backoffice",
+<   "origins": [
+<     "http://main.localhost:3000"
+<   ]
+< }
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
+> origin: http://main.localhost:3000
+> {
+>   "purpose": "register"
+> }
+< 201
+< {
+<   "id": "flow_01M9ZV6Z9J2W9KTAJ8QNTG36DS",
+<   "session_id": "sess_01M9ZV6Z9J2W9KTAJ8QP2J6B57",
+<   "step": {
+<     "name": "register",
+<     "texts": {
+<       "title_key": "register.title",
+<       "description_key": "register.description"
+<     },
+<     "purpose": "register",
+<     "fields": [
+<       {
+<         "name": "email",
+<         "type": "email",
+<         "text_key": "register.field.email",
+<         "autocomplete": "username",
+<         "required": true,
+<         "validation": {
+<           "format": "email"
+<         }
+<       },
+<       {
+<         "name": "name",
+<         "type": "text",
+<         "text_key": "register.field.name",
+<         "required": true
+<       }
+<     ],
+<     "actions": [
+<       {
+<         "name": "submit",
+<         "kind": "submit",
+<         "primary": true,
+<         "text_key": "register.action.password"
+<       },
+<       {
+<         "name": "sign_in",
+<         "kind": "navigate",
+<         "primary": false,
+<         "text_key": "register.action.sign_in.link"
+<       }
+<     ],
+<     "gates": {}
+<   },
+<   "branding": {
+<     "layout": "centered"
+<   }
+< }
+
+> GET /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/main
+< 200
+< {
+<   "slug": "main",
+<   "flows": [
+<     "main-login"
+<   ],
+<   "applications": [
+<     {
+<       "application_id": "app_01M9ZV6SH69BK9C1Q73342HD7Z",
+<       "slug": "mobile",
+<       "login": "main",
+<       "origins": []
+<     }
+<   ],
+<   "version": "lver_01M9ZV6Z8XGH6TVT1NFAGFB7G3",
+<   "updates": [],
+<   "ready": true,
+<   "problems": []
+< }
+
+> GET /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins/backoffice
+< 200
+< {
+<   "slug": "backoffice",
+<   "flows": [
+<     "backoffice-login"
+<   ],
+<   "applications": [
+<     {
+<       "application_id": "app_01M9ZV6SH3X98QC3SGED019JAW",
+<       "slug": "office",
+<       "login": "backoffice",
+<       "origins": [
+<         "http://backoffice.localhost:3000"
+<       ]
+<     },
+<     {
+<       "application_id": "app_01M9ZV6SH0M4X6QVFRH1G1EE7W",
+<       "slug": "web",
+<       "login": "backoffice",
+<       "origins": [
+<         "http://main.localhost:3000"
+<       ]
+<     }
+<   ],
+<   "version": "lver_01M9ZV6Z85F2W4A4KXJQV2YB99",
+<   "updates": [
+<     {
+<       "resource": "schema/end-user",
+<       "ready": false,
+<       "problems": [
+<         {
+<           "resource": "flow_definition/backoffice-login",
+<           "rule": "required_field_not_collected",
+<           "field": "company",
+<           "message": "no step collects the required field company"
+<         }
+<       ]
+<     }
+<   ],
+<   "ready": false,
+<   "problems": [
+<     {
+<       "resource": "flow_definition/backoffice-login",
+<       "rule": "required_field_not_collected",
+<       "field": "company",
+<       "message": "no step collects the required field company"
+<     }
+<   ]
+< }
+
+> GET /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/releases?limit=100
+< 200
+< {
+<   "releases": [
+<     {
+<       "id": "rel_01M9ZV6Z8WSY5XMEXG0GGE6NK1",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:a2c1e4e62ea94742f77808f7f64e0da9228c7737e47d40bd756c82ed02d25f56",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:19Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6Z85F2W4A4KXJBBX86DS",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:d918f95739026541868ac365770b1a464ffaa3832470746c293a9187330d5c3f",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:19Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6Z80QMKAWYDBE1BC0DYG",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:45dc2e3172c0932b769bf1d7d8b3ca933bf84f39815abc7c854b013e5b4bb4ac",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:19Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6YJ02KPS591HJTBE0W3Z",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:269dafa0d2258560f7fcddb365b81ab3b10587215a59ccd56330daa9845d0166",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:18Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6XFBJ2CYCHXJG4JSD8FG",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:bc5a00e923bcae4d6f72ba4fe75b3dadb904f25d5b5bd263cc2b73660cd882aa",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:17Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6SKSXEHBNVMHGF5513VW",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:6aa45bba26d892356967ec708fbb8c545e2e3d31bf4dbb295e6f1c5739a76fe1",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:13Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6SKCEM2PG77DV83ZZH7S",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:005dcbe6e5ea4c4a0cdcaa19874a669b5c4b360a6b78acdc6327fd9440360a8f",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:13Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6SGVMNQJYRWCX1MP4QWK",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:fc7ae565c04389468e44bd589f7092e1748761af085bdda7791590ba290c5072",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:13Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6SGQ4C9KQ3QKT0Y5NPTN",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:22ae24351ca0e94fe2f69ff0b1b950ef009458e250cb208badb80d8c71ceca87",
+<       "metadata": {
+<         "message": null,
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:13Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     },
+<     {
+<       "id": "rel_01M9ZV6SGFNTWVMSWTRGWZJ1D4",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "content_hash": "sha256:d8453ccac44a2ec9961159b0e4bd5ff5119abfeccee6f8615a568d1ff328179a",
+<       "metadata": {
+<         "message": "OAuth settings",
+<         "git_sha": null,
+<         "git_dirty": false,
+<         "created_at": "2026-12-16T16:33:13Z",
+<         "created_by": null,
+<         "created_by_type": "service"
+<       },
+<       "revoked_at": null
+<     }
+<   ]
+< }
+
+> GET /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/deployments?limit=100
+< 200
+< {
+<   "deployments": [
+<     {
+<       "id": "dep_01M9ZV6Z8XGH6TVT1NF4WZGYZG",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6Z8WSY5XMEXG0GGE6NK1",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "live",
+<       "deployed_at": "2026-12-16T16:33:19Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6Z85F2W4A4KXJHHE1E3A",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6Z85F2W4A4KXJBBX86DS",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:19Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6Z812YCWE8ESWW8HR08R",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6Z80QMKAWYDBE1BC0DYG",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:19Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6Z2YXZZEDGQY949CFXE9",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SGQ4C9KQ3QKT0Y5NPTN",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:18Z",
+<       "metadata": {
+<         "reason": "rollback",
+<         "rollback_to": "dep_01M9ZV6SGRNB5BPQQC30TTTGR8",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6YJ1KMPXPXA547NSVJVA",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6YJ02KPS591HJTBE0W3Z",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:18Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6XFCMYQR7H1VSD3PH84M",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6XFBJ2CYCHXJG4JSD8FG",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:17Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6SSRBCAMJTF6Y53MRDGT",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SGQ4C9KQ3QKT0Y5NPTN",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:13Z",
+<       "metadata": {
+<         "reason": "rollback",
+<         "rollback_to": "dep_01M9ZV6SGRNB5BPQQC30TTTGR8",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6SKTYQ4VNG7DEEAA88B8",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SKSXEHBNVMHGF5513VW",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:13Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6SKD5746ERR3MN7MF78M",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SKCEM2PG77DV83ZZH7S",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:13Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6SGVMNQJYRWCX4RV13S6",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SGVMNQJYRWCX1MP4QWK",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:13Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     },
+<     {
+<       "id": "dep_01M9ZV6SGRNB5BPQQC30TTTGR8",
+<       "project_id": "proj_01M9ZV6SF4E0JK4TBWRDGZRD01",
+<       "release_id": "rel_01M9ZV6SGQ4C9KQ3QKT0Y5NPTN",
+<       "kind": "primary",
+<       "targets": [
+<         {
+<           "origin": "http://backoffice.localhost:3000"
+<         },
+<         {
+<           "origin": "http://main.localhost:3000"
+<         }
+<       ],
+<       "status": "inactive",
+<       "deployed_at": "2026-12-16T16:33:13Z",
+<       "metadata": {
+<         "reason": "deploy",
+<         "deployed_by_type": "service"
+<       }
+<     }
+<   ]
+< }
+= PASS case 12: 200, live at once, no Login update: 200; main is used by mobile, backoffice by office,web
+= PASS case 12: a sign-up on web's origin now behaves as backoffice does: web: backoffice-login
+
+# Case 13: set an application's login to a Login that does not exist
+
+> PUT /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/applications/app_01M9ZV6SH3X98QC3SGED019JAW/settings/login
+> {
+>   "login": "nowhere"
+> }
+< 422
+< {
+<   "code": "integrity.would_break",
+<   "message": "The change was not saved.",
+<   "details": {
+<     "details": {
+<       "failures": [
+<         {
+<           "resource": "application/office",
+<           "rule": "login_not_found",
+<           "field": "login",
+<           "message": "the project has no Login nowhere"
+<         }
+<       ]
+<     }
+<   }
+< }
+= PASS case 13: 422, login_not_found: 422 login_not_found
+
+# Case 14: remove the login from an application
+
+> PUT /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/applications/app_01M9ZV6SH0M4X6QVFRH1G1EE7W/settings/login
+> {
+>   "login": null
+> }
+< 200
+< {
+<   "application_id": "app_01M9ZV6SH0M4X6QVFRH1G1EE7W",
+<   "slug": "web",
+<   "login": null,
+<   "origins": [
+<     "http://main.localhost:3000"
+<   ]
+< }
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/flows
+> origin: http://main.localhost:3000
+> {
+>   "purpose": "register"
+> }
+< 409
+< {
+<   "code": "logins.origin_not_served",
+<   "message": "no Login serves this origin or client",
+<   "details": {
+<     "details": {
+<       "origin": "http://main.localhost:3000"
+<     }
+<   }
+< }
+= PASS case 14: 200; its origin answers logins.origin_not_served: 200; web: 409 logins.origin_not_served
+
+# Case 15: a Login with no version yet, and an application pointed at it
+
+> POST /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/logins
+> {
+>   "slug": "empty",
+>   "flows": [
+>     "main-login"
+>   ]
+> }
+< 200
+< {
+<   "slug": "empty",
+<   "flows": [
+<     "main-login"
+<   ],
+<   "applications": [],
+<   "version": "",
+<   "updates": [
+<     {
+<       "resource": "flow_definition/main-login",
+<       "ready": true,
+<       "problems": []
+<     },
+<     {
+<       "resource": "idp/google",
+<       "ready": true,
+<       "problems": []
+<     },
+<     {
+<       "resource": "oauth/default",
+<       "ready": true,
+<       "problems": []
+<     },
+<     {
+<       "resource": "policy/authentication",
+<       "ready": true,
+<       "problems": []
+<     },
+<     {
+<       "resource": "policy/factor_enrollment",
+<       "ready": true,
+<       "problems": []
+<     },
+<     {
+<       "resource": "schema/end-user",
+<       "ready": true,
+<       "problems": []
+<     }
+<   ],
+<   "ready": true,
+<   "problems": []
+< }
+
+> PUT /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/applications/app_01M9ZV6SH0M4X6QVFRH1G1EE7W/settings/login
+> {
+>   "login": "empty"
+> }
+< 422
+< {
+<   "code": "integrity.would_break",
+<   "message": "The change was not saved.",
+<   "details": {
+<     "details": {
+<       "failures": [
+<         {
+<           "resource": "application/web",
+<           "rule": "login_has_no_version",
+<           "field": "login",
+<           "message": "the Login empty was never updated, so it serves nothing yet"
+<         }
+<       ]
+<     }
+<   }
+< }
+= PASS case 15: 422, login_has_no_version: 200 422 login_has_no_version
+
+> PUT /projects/proj_01M9ZV6SF4E0JK4TBWRDGZRD01/applications/app_01M9ZV6SH0M4X6QVFRH1G1EE7W/settings/login
+> {
+>   "login": "main"
+> }
+< 200
+< {
+<   "application_id": "app_01M9ZV6SH0M4X6QVFRH1G1EE7W",
+<   "slug": "web",
+<   "login": "main",
+<   "origins": [
+<     "http://main.localhost:3000"
+<   ]
+< }
+
+# CLI: an application chooses its Login
+
+$ zitadel application set-login web backoffice --non-interactive
+  web uses the Login backoffice. Live now.
+  
+  origins  http://main.localhost:3000
+  (exit 0)
+
+$ zitadel logins status backoffice --non-interactive
+  backoffice is not ready
+  
+  flows    backoffice-login
+  version  lver_01M9ZV6Z85F2W4A4KXJQV2YB99
+  
+  Used by:
+    office  http://backoffice.localhost:3000
+    web  http://main.localhost:3000
+  
+  Saved since, not served yet:
+    schema/end-user  not ready on its own
+  
+  An update of everything is stopped by:
+      flow_definition/backoffice-login: no step collects the required field company (required_field_not_collected)
+  (exit 0)
+
+$ zitadel application set-login web nowhere --non-interactive
+  Error: web keeps the Login it had.
+      application/web: the project has no Login nowhere (login_not_found) (E_VALIDATION)
+  Choose a Login that was updated at least once.
+  
+  project proj_01M9ZV6SF4E0JK4TBWRDGZRD01 on 127.0.0.1:57132
+  (exit 3)
+
+$ zitadel application set-login web main --non-interactive
+  web uses the Login main. Live now.
+  
+  origins  http://main.localhost:3000
+  (exit 0)
+= PASS cli: application set-login is live at once, and logins status lists the applications using the Login: exit 0, 0, 0
+= PASS cli: application set-login refuses a Login that does not exist: exit 3
+= PASS cli: no release, deployment or pin wording in what these commands print: none
+
 # Summary
 PASS  setup: every resource is saved  (201 201 201 201 201 201)
-PASS  setup: both Logins are created, serving nothing yet  (200 200)
-PASS  setup: an origin serves nothing before its Login is updated  (409 logins.origin_not_served)
+PASS  setup: the OAuth settings are saved  (201)
+PASS  setup: both Logins are created, with no origins and no version yet  (200 200)
 PASS  setup: both Logins are updated  (200 200)
-PASS  setup: each origin serves its own Login  (see above)
+PASS  setup: an origin of no application is not served  (409 logins.origin_not_served)
+PASS  setup: the applications are saved  (201 201 201)
+PASS  setup: each origin is served the Login its application chose  (web: main-login; office: backoffice-login)
 PASS  setup: the user exists  (201 204)
 PASS  case 1: saved; both Logins listed, ready false  (201 backoffice:false(required_field_not_collected) main:false(required_field_not_collected))
 PASS  case 1: a sign-up on either origin still does not ask for company  (see above)
@@ -3416,7 +7188,7 @@ PASS  case 7: both skipped, each with its problem; nothing changes  (backoffice:
 PASS  case 8: 200 and a new version  (200)
 PASS  case 8: sign-up on the first origin no longer asks for company  (see above)
 PASS  case 9: 409 naming the Login's version  (409 integrity.version_conflict)
-PASS  count: the nine cases  (2 builds and 3 deployments (the setup: 2 and 2))
+PASS  count: the nine cases  (2 builds and 3 deployments (the setup: 3 and 2))
 PASS  cli: help lists apply and logins, and leaves deploy, release and deployment out  (see above)
 PASS  cli: deploy names the command to use instead  (exit 3)
 PASS  cli: logins list and logins status show each Login and what stops it  (exit 0, 0)
@@ -3424,3 +7196,17 @@ PASS  cli: apply saves one file and prints the Logins to update, each with the c
 PASS  cli: logins update --all-ready updates backoffice and skips main with its problem  (exit 0, 0)
 PASS  cli: logins update refuses with the problem, --only moves one resource, logins revert goes back  (exit 3, 0, 0)
 PASS  cli: no release, deployment or pin wording in what these commands print  (none)
+PASS  before case 10: saved, and both Logins take it  (201 201 201 201 200 200)
+PASS  case 10: both get main's flow  (web: main-login; mobile: main-login)
+PASS  case 11: company is saved as a required field, collected by main-login  (201 201)
+PASS  case 11: 200; web and mobile see the change, office does not  (200; web: main-login, asks for company; mobile: main-login, asks for company; office: backoffice-login)
+PASS  case 12: 200, live at once, no Login update  (200; main is used by mobile, backoffice by office,web)
+PASS  case 12: a sign-up on web's origin now behaves as backoffice does  (web: backoffice-login)
+PASS  case 13: 422, login_not_found  (422 login_not_found)
+PASS  case 14: 200; its origin answers logins.origin_not_served  (200; web: 409 logins.origin_not_served)
+PASS  case 15: 422, login_has_no_version  (200 422 login_has_no_version)
+PASS  cli: application set-login is live at once, and logins status lists the applications using the Login  (exit 0, 0, 0)
+PASS  cli: application set-login refuses a Login that does not exist  (exit 3)
+PASS  cli: no release, deployment or pin wording in what these commands print  (none)
+
+

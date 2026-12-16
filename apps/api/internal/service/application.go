@@ -841,7 +841,17 @@ func (s *applicationService) servedClient(ctx context.Context, projectID, deploy
 		return nil, clientLookupError(err)
 	}
 	declared := entity.IsDeclared
-	if entity.IsDeclared {
+	// A project in the pinned_logins mode serves an application at its newest
+	// revision: no Login pins one.
+	pinned := entity.IsDeclared
+	if pinned {
+		mode, err := projectIntegrityMode(ctx, stmts, projectID)
+		if err != nil {
+			return nil, err
+		}
+		pinned = mode != domain.IntegrityModePinnedLogins
+	}
+	if pinned {
 		if deploymentID != "" {
 			if resolution := RuntimeResolutionFromContext(ctx); resolution != nil && resolution.Deployment != nil && resolution.Deployment.ID != deploymentID {
 				return nil, domain.ErrInternal(nil).WithMessage("OAuth client lookup resolved a different deployment")

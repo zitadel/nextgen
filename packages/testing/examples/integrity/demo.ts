@@ -28,6 +28,8 @@ export interface Answer {
 
 export interface Demo {
   projectId: string;
+  /** The server's own address, where its OAuth endpoints are. */
+  serverUrl: string;
   /** Sends one request to the project and prints it with its answer. */
   call(
     method: string,
@@ -45,7 +47,7 @@ export interface Demo {
   expect(name: string, met: boolean, got: string): void;
   /** A document of the fixture, without its `$schema`. */
   // biome-ignore lint/suspicious/noExplicitAny: fixture documents are edited freely by the cases.
-  document(kind: "schemas" | "flows" | "idps" | "policies", name: string): any;
+  document(kind: "schemas" | "flows" | "idps" | "policies" | "applications", name: string): any;
   /** The whole fixture as a configuration bundle. */
   bundle(): Record<string, unknown>;
 }
@@ -115,6 +117,7 @@ async function main(): Promise<void> {
     const secret: string = created.body.project_secret;
     const demo: Demo = {
       projectId,
+      serverUrl: new URL(server.baseUrl).origin,
       call: (method, path, body, headers) =>
         request(secret, method, `/projects/${projectId}${path}`, body, headers),
       fixture: join(FIXTURE, ".."),

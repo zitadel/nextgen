@@ -2,4 +2,4 @@
 summary: logins.origin_not_served
 value:
   code: logins.origin_not_served
-  message: 'no Login serves this origin'
+  message: 'no Login serves this origin or client'

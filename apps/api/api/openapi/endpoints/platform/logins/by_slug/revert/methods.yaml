@@ -6,7 +6,7 @@ post:
   x-zitadel-secret-only: true
   summary: Rollback a Login to an earlier version on the platform
   description: |
-    Serves an earlier version of a Login on its origins again. Only for a project whose `integrity_mode` is `pinned_logins`; any
+    Makes an earlier version of a Login the one it serves again. Only for a project whose `integrity_mode` is `pinned_logins`; any
     other project answers `409` with `integrity.mode_mismatch`.
 
     `to_version` is a `version` the Login answered before: from `getLogin`
@@ -34,11 +34,11 @@ post:
             to_version:
               type: string
               description: The earlier version of the Login to serve again.
-              example: dep_01KX3RG8A7F0N9WD3P2E4YM5C2
+              example: lver_01KX3RG8A7F0N9WD3P2E4YM5C2
             expected_version:
               type: string
               description: The `version` of the Login the caller last saw.
-              example: dep_01KX3RG8A7F0N9WD3P2E4YM5C2
+              example: lver_01KX3RG8A7F0N9WD3P2E4YM5C2
   responses:
     '200':
       description: The Login serves the earlier version again.

@@ -1,0 +1,35 @@
+title: ApplicationLogin
+type: object
+description: |
+  The live settings of an application in a project whose `integrity_mode` is
+  `pinned_logins`: the Login it chose and the origins that belong to it. They
+  apply the moment they are saved.
+required:
+  - application_id
+  - slug
+  - login
+  - origins
+properties:
+  application_id:
+    type: string
+    description: The application ID.
+    example: app_01KWH3B72K7M7F0N9WD3P2E4YM
+  slug:
+    type: string
+    description: The application's slug.
+    example: web
+  login:
+    type:
+      - string
+      - "null"
+    description: |
+      The slug of the Login the application chose, null when it chose none. A
+      request from one of the application's origins, or from one of its OAuth
+      clients, is served by what that Login serves.
+    example: main
+  origins:
+    type: array
+    description: The primary origins of the project that belong to the application. An origin belongs to at most one application.
+    items:
+      type: string
+      example: https://app.example.com

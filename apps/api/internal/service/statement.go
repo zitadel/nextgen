@@ -1519,17 +1519,27 @@ type EventStatements interface {
 	EventsSettledBefore(ctx context.Context, projectID string) (time.Time, error)
 }
 
-// LoginStatements reads and writes Logins, and the deployments made to a
-// Login's origins.
+// LoginStatements reads and writes Logins, their versions, and the live
+// settings that tie an application to a Login.
 type LoginStatements interface {
 	CreateLogin(ctx context.Context, entity *domain.Login) error
 	GetLogin(ctx context.Context, projectID, slug string) (*domain.Login, error)
 	// ListLogins returns the project's Logins ordered by slug.
 	ListLogins(ctx context.Context, projectID string) ([]*domain.Login, error)
-	// GetLoginDeployment returns the newest primary deployment whose targets
-	// are exactly the Login's origins, with its release.
-	GetLoginDeployment(ctx context.Context, projectID, slug string) (*domain.Deployment, *domain.Release, error)
-	// GetLoginDeploymentOfOrigin is GetLoginDeployment for the Login that
-	// lists origin.
-	GetLoginDeploymentOfOrigin(ctx context.Context, projectID, origin string) (*domain.Deployment, *domain.Release, error)
+	// CreateLoginVersion records what a Login serves from now on. It mints
+	// the version's id.
+	CreateLoginVersion(ctx context.Context, entity *domain.LoginVersion) error
+	// GetLiveLoginVersion returns the newest version of a Login.
+	GetLiveLoginVersion(ctx context.Context, projectID, login string) (*domain.LoginVersion, error)
+	GetLoginVersion(ctx context.Context, projectID, login, id string) (*domain.LoginVersion, error)
+	// SetApplicationLogin writes an application's live settings, replacing
+	// the ones it had.
+	SetApplicationLogin(ctx context.Context, entity *domain.ApplicationLogin) error
+	GetApplicationLogin(ctx context.Context, projectID, applicationID string) (*domain.ApplicationLogin, error)
+	// GetApplicationLoginOfOrigin returns the live settings of the
+	// application origin belongs to.
+	GetApplicationLoginOfOrigin(ctx context.Context, projectID, origin string) (*domain.ApplicationLogin, error)
+	// ListApplicationLogins returns the live settings of the project's
+	// applications, ordered by the application's slug.
+	ListApplicationLogins(ctx context.Context, projectID string) ([]*domain.ApplicationLogin, error)
 }

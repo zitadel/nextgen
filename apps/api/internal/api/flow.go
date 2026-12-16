@@ -63,6 +63,20 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		if startReq.AuthRequest, err = h.flowService.AdmitAuthRequest(ctx, admit); err != nil {
 			return nil, normalizeFlowError(err)
 		}
+		// The flow reads what the request resolved, which in the pinned_logins
+		// mode is the Login of its client and not the one of this origin.
+		if served := service.RuntimeResolutionFromContext(ctx); served != nil && served.Deployment != nil &&
+			startReq.AuthRequest.DeploymentID != "" && served.Deployment.ID != startReq.AuthRequest.DeploymentID {
+			sealed, err := h.withSealedRuntime(ctx, string(params.ProjectID), startReq.AuthRequest.DeploymentID, startReq.AuthRequest.ReleaseID)
+			if err != nil {
+				return nil, err
+			}
+			resolution := *served
+			if of := service.RuntimeResolutionFromContext(sealed); of != nil {
+				resolution.Deployment, resolution.Release = of.Deployment, of.Release
+			}
+			ctx = service.WithRuntimeResolution(ctx, &resolution)
+		}
 		// The client's hint is about this sign-in; the page's is not.
 		if startReq.AuthRequest.LoginHint != "" {
 			startReq.LoginHint = startReq.AuthRequest.LoginHint

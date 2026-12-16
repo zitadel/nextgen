@@ -633,6 +633,12 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	SearchOperation: []string{
 		"project.write",
 	},
+	SetApplicationLoginOperation: []string{
+		"application.write",
+	},
+	SetPlatformApplicationLoginOperation: []string{
+		"application.write",
+	},
 	SetPlatformTeamRoleOperation: []string{
 		"team_membership.write",
 	},

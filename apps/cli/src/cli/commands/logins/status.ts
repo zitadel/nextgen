@@ -8,8 +8,8 @@ import { escapeControlCharacters } from "@/lib/terminal-text";
 import { refused } from "./refusals";
 
 /**
- * The `logins status` command: one Login: what it serves, each saved
- * resource that waits for it, and what stops an update.
+ * The `logins status` command: one Login: what it serves, the applications
+ * that use it, each saved resource that waits for it, and what stops an update.
  */
 export default class LoginsStatus extends Telemetered(ReadCommand) {
   static override description = "Show what a Login serves and what waits for it.";
@@ -35,9 +35,13 @@ export default class LoginsStatus extends Telemetered(ReadCommand) {
       throw refused(args.slug, error);
     });
     const lines = [
-      `origins  ${login.origins.join(", ")}`,
       `flows    ${login.flows.join(", ")}`,
       `version  ${login.version === "" ? "none: never updated" : login.version}`,
+      "",
+      login.applications.length === 0 ? "No application uses it." : "Used by:",
+      ...login.applications.map((application) => {
+        return `  ${application.slug}  ${application.origins.join(", ")}`.trimEnd();
+      }),
     ].map((line) => {
       return escapeControlCharacters(line);
     });

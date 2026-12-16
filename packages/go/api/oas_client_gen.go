@@ -446,13 +446,13 @@ type Invoker interface {
 	CreateInvitation(ctx context.Context, request CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
 	// CreateLogin invokes createLogin operation.
 	//
-	// Creates a Login: a named set of the project's primary origins and the flow definitions it serves
-	// there. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
-	// with `integrity.mode_mismatch`.
+	// Creates a Login: a name and the flow definitions it serves. Only for a project whose
+	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 	//
-	// Each origin must be a primary origin of the project that no other Login lists. The Login serves
-	// nothing until `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for
-	// it.
+	// The Login serves nothing until `updateLogin`
+	// (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it, and no application can
+	// choose it before that. An application chooses it with `setApplicationLogin`
+	// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
 	//
 	// POST /projects/{project_id}/logins
 	CreateLogin(ctx context.Context, request *CreateLoginReq, params CreateLoginParams) (CreateLoginRes, error)
@@ -692,13 +692,13 @@ type Invoker interface {
 	CreatePlatformFlow(ctx context.Context, request *CreateFlowRequest, params CreatePlatformFlowParams) (CreatePlatformFlowRes, error)
 	// CreatePlatformLogin invokes createPlatformLogin operation.
 	//
-	// Creates a Login: a named set of the project's primary origins and the flow definitions it serves
-	// there. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
-	// with `integrity.mode_mismatch`.
+	// Creates a Login: a name and the flow definitions it serves. Only for a project whose
+	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 	//
-	// Each origin must be a primary origin of the project that no other Login lists. The Login serves
-	// nothing until `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for
-	// it.
+	// The Login serves nothing until `updateLogin`
+	// (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it, and no application can
+	// choose it before that. An application chooses it with `setApplicationLogin`
+	// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
 	//
 	// The platform's own `createLogin`: the same operation for the platform project, which signs in the
 	// people who use the console, the CLI and other clients of the platform.
@@ -3975,8 +3975,8 @@ type Invoker interface {
 	RollbackDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackDeploymentParams) (RollbackDeploymentRes, error)
 	// RollbackLogin invokes rollbackLogin operation.
 	//
-	// Serves an earlier version of a Login on its origins again. Only for a project whose `integrity_mode`
-	// is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+	// Makes an earlier version of a Login the one it serves again. Only for a project whose
+	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 	//
 	// `to_version` is a `version` the Login answered before: from `getLogin`
 	// (`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login never
@@ -4027,8 +4027,8 @@ type Invoker interface {
 	RollbackPlatformDeployment(ctx context.Context, request OptRollbackDeploymentRequest, params RollbackPlatformDeploymentParams) (RollbackPlatformDeploymentRes, error)
 	// RollbackPlatformLogin invokes rollbackPlatformLogin operation.
 	//
-	// Serves an earlier version of a Login on its origins again. Only for a project whose `integrity_mode`
-	// is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+	// Makes an earlier version of a Login the one it serves again. Only for a project whose
+	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 	//
 	// `to_version` is a `version` the Login answered before: from `getLogin`
 	// (`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login never
@@ -4150,6 +4150,45 @@ type Invoker interface {
 	//
 	// POST /platform/search
 	Search(ctx context.Context, request *SearchRequest, params SearchParams) (SearchRes, error)
+	// SetApplicationLogin invokes setApplicationLogin operation.
+	//
+	// Sets the Login an application chose, the origins that belong to it, or both. Only for a project
+	// whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// The setting is live the moment it is saved: the next request from one of the application's origins,
+	// or from one of its OAuth clients, is served by what the Login serves. No Login is updated. Send
+	// `login: null` to remove the application's Login; its origins then answer `409` with
+	// `logins.origin_not_served`. A field left out keeps its value.
+	//
+	// A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
+	// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+	// `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
+	// another application, answers `400` with `logins.invalid`.
+	//
+	// PUT /projects/{project_id}/applications/{application_id}/settings/login
+	SetApplicationLogin(ctx context.Context, request *SetApplicationLoginReq, params SetApplicationLoginParams) (SetApplicationLoginRes, error)
+	// SetPlatformApplicationLogin invokes setPlatformApplicationLogin operation.
+	//
+	// Sets the Login an application chose, the origins that belong to it, or both. Only for a project
+	// whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// The setting is live the moment it is saved: the next request from one of the application's origins,
+	// or from one of its OAuth clients, is served by what the Login serves. No Login is updated. Send
+	// `login: null` to remove the application's Login; its origins then answer `409` with
+	// `logins.origin_not_served`. A field left out keeps its value.
+	//
+	// A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
+	// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+	// `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
+	// another application, answers `400` with `logins.invalid`.
+	//
+	// The platform's own `setApplicationLogin`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
+	// PUT /platform/applications/{application_id}/settings/login
+	SetPlatformApplicationLogin(ctx context.Context, request *SetPlatformApplicationLoginReq, params SetPlatformApplicationLoginParams) (SetPlatformApplicationLoginRes, error)
 	// SetPlatformTeamRole invokes setPlatformTeamRole operation.
 	//
 	// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
@@ -4472,13 +4511,13 @@ type Invoker interface {
 	SubmitPlatformFlowStep(ctx context.Context, request *FlowSubmitRequest, params SubmitPlatformFlowStepParams) (SubmitPlatformFlowStepRes, error)
 	// UpdateLogin invokes updateLogin operation.
 	//
-	// Moves a Login to the newest revisions of what it uses and serves them on its origins. Only for a
-	// project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
-	// `integrity.mode_mismatch`.
+	// Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
+	// served the result at once. Only for a project whose `integrity_mode` is `pinned_logins`; any other
+	// project answers `409` with `integrity.mode_mismatch`.
 	//
 	// A Login uses its flows, every schema and identity provider those name, and the project's policies,
-	// branding, OAuth settings and applications. Send `resources` to move only those and keep the rest as
-	// the Login serves it.
+	// branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
+	// serves it.
 	//
 	// An update that would leave the Login not working answers `422` with `integrity.would_break` and
 	// changes nothing; `details.details.failures` names the first problem found. A stale
@@ -4532,13 +4571,13 @@ type Invoker interface {
 	UpdatePlatform(ctx context.Context, request *PatchProjectRequest) (UpdatePlatformRes, error)
 	// UpdatePlatformLogin invokes updatePlatformLogin operation.
 	//
-	// Moves a Login to the newest revisions of what it uses and serves them on its origins. Only for a
-	// project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
-	// `integrity.mode_mismatch`.
+	// Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
+	// served the result at once. Only for a project whose `integrity_mode` is `pinned_logins`; any other
+	// project answers `409` with `integrity.mode_mismatch`.
 	//
 	// A Login uses its flows, every schema and identity provider those name, and the project's policies,
-	// branding, OAuth settings and applications. Send `resources` to move only those and keep the rest as
-	// the Login serves it.
+	// branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
+	// serves it.
 	//
 	// An update that would leave the Login not working answers `422` with `integrity.would_break` and
 	// changes nothing; `details.details.failures` names the first problem found. A stale
@@ -7384,13 +7423,13 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 
 // CreateLogin invokes createLogin operation.
 //
-// Creates a Login: a named set of the project's primary origins and the flow definitions it serves
-// there. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
-// with `integrity.mode_mismatch`.
+// Creates a Login: a name and the flow definitions it serves. Only for a project whose
+// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 //
-// Each origin must be a primary origin of the project that no other Login lists. The Login serves
-// nothing until `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for
-// it.
+// The Login serves nothing until `updateLogin`
+// (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it, and no application can
+// choose it before that. An application chooses it with `setApplicationLogin`
+// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
 //
 // POST /projects/{project_id}/logins
 func (c *Client) CreateLogin(ctx context.Context, request *CreateLoginReq, params CreateLoginParams) (CreateLoginRes, error) {
@@ -8652,13 +8691,13 @@ func (c *Client) sendCreatePlatformFlow(ctx context.Context, request *CreateFlow
 
 // CreatePlatformLogin invokes createPlatformLogin operation.
 //
-// Creates a Login: a named set of the project's primary origins and the flow definitions it serves
-// there. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
-// with `integrity.mode_mismatch`.
+// Creates a Login: a name and the flow definitions it serves. Only for a project whose
+// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 //
-// Each origin must be a primary origin of the project that no other Login lists. The Login serves
-// nothing until `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for
-// it.
+// The Login serves nothing until `updateLogin`
+// (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it, and no application can
+// choose it before that. An application chooses it with `setApplicationLogin`
+// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
 //
 // The platform's own `createLogin`: the same operation for the platform project, which signs in the
 // people who use the console, the CLI and other clients of the platform.
@@ -41561,8 +41600,8 @@ func (c *Client) sendRollbackDeployment(ctx context.Context, request OptRollback
 
 // RollbackLogin invokes rollbackLogin operation.
 //
-// Serves an earlier version of a Login on its origins again. Only for a project whose `integrity_mode`
-// is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+// Makes an earlier version of a Login the one it serves again. Only for a project whose
+// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 //
 // `to_version` is a `version` the Login answered before: from `getLogin`
 // (`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login never
@@ -41927,8 +41966,8 @@ func (c *Client) sendRollbackPlatformDeployment(ctx context.Context, request Opt
 
 // RollbackPlatformLogin invokes rollbackPlatformLogin operation.
 //
-// Serves an earlier version of a Login on its origins again. Only for a project whose `integrity_mode`
-// is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+// Makes an earlier version of a Login the one it serves again. Only for a project whose
+// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
 //
 // `to_version` is a `version` the Login answered before: from `getLogin`
 // (`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login never
@@ -42628,6 +42667,343 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 
 	stage = "DecodeResponse"
 	result, err := decodeSearchResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// SetApplicationLogin invokes setApplicationLogin operation.
+//
+// Sets the Login an application chose, the origins that belong to it, or both. Only for a project
+// whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// The setting is live the moment it is saved: the next request from one of the application's origins,
+// or from one of its OAuth clients, is served by what the Login serves. No Login is updated. Send
+// `login: null` to remove the application's Login; its origins then answer `409` with
+// `logins.origin_not_served`. A field left out keeps its value.
+//
+// A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
+// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+// `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
+// another application, answers `400` with `logins.invalid`.
+//
+// PUT /projects/{project_id}/applications/{application_id}/settings/login
+func (c *Client) SetApplicationLogin(ctx context.Context, request *SetApplicationLoginReq, params SetApplicationLoginParams) (SetApplicationLoginRes, error) {
+	res, err := c.sendSetApplicationLogin(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendSetApplicationLogin(ctx context.Context, request *SetApplicationLoginReq, params SetApplicationLoginParams) (res SetApplicationLoginRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("setApplicationLogin"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/applications/{application_id}/settings/login"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, SetApplicationLoginOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/applications/"
+	{
+		// Encode "application_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "application_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.ApplicationID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/settings/login"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeSetApplicationLoginRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, SetApplicationLoginOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeSetApplicationLoginResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// SetPlatformApplicationLogin invokes setPlatformApplicationLogin operation.
+//
+// Sets the Login an application chose, the origins that belong to it, or both. Only for a project
+// whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// The setting is live the moment it is saved: the next request from one of the application's origins,
+// or from one of its OAuth clients, is served by what the Login serves. No Login is updated. Send
+// `login: null` to remove the application's Login; its origins then answer `409` with
+// `logins.origin_not_served`. A field left out keeps its value.
+//
+// A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
+// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+// `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
+// another application, answers `400` with `logins.invalid`.
+//
+// The platform's own `setApplicationLogin`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// PUT /platform/applications/{application_id}/settings/login
+func (c *Client) SetPlatformApplicationLogin(ctx context.Context, request *SetPlatformApplicationLoginReq, params SetPlatformApplicationLoginParams) (SetPlatformApplicationLoginRes, error) {
+	res, err := c.sendSetPlatformApplicationLogin(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendSetPlatformApplicationLogin(ctx context.Context, request *SetPlatformApplicationLoginReq, params SetPlatformApplicationLoginParams) (res SetPlatformApplicationLoginRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("setPlatformApplicationLogin"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.URLTemplateKey.String("/platform/applications/{application_id}/settings/login"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, SetPlatformApplicationLoginOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/platform/applications/"
+	{
+		// Encode "application_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "application_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.ApplicationID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/settings/login"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeSetPlatformApplicationLoginRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, SetPlatformApplicationLoginOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeSetPlatformApplicationLoginResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -44044,13 +44420,13 @@ func (c *Client) sendSubmitPlatformFlowStep(ctx context.Context, request *FlowSu
 
 // UpdateLogin invokes updateLogin operation.
 //
-// Moves a Login to the newest revisions of what it uses and serves them on its origins. Only for a
-// project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
-// `integrity.mode_mismatch`.
+// Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
+// served the result at once. Only for a project whose `integrity_mode` is `pinned_logins`; any other
+// project answers `409` with `integrity.mode_mismatch`.
 //
 // A Login uses its flows, every schema and identity provider those name, and the project's policies,
-// branding, OAuth settings and applications. Send `resources` to move only those and keep the rest as
-// the Login serves it.
+// branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
+// serves it.
 //
 // An update that would leave the Login not working answers `422` with `integrity.would_break` and
 // changes nothing; `details.details.failures` names the first problem found. A stale
@@ -44689,13 +45065,13 @@ func (c *Client) sendUpdatePlatform(ctx context.Context, request *PatchProjectRe
 
 // UpdatePlatformLogin invokes updatePlatformLogin operation.
 //
-// Moves a Login to the newest revisions of what it uses and serves them on its origins. Only for a
-// project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
-// `integrity.mode_mismatch`.
+// Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
+// served the result at once. Only for a project whose `integrity_mode` is `pinned_logins`; any other
+// project answers `409` with `integrity.mode_mismatch`.
 //
 // A Login uses its flows, every schema and identity provider those name, and the project's policies,
-// branding, OAuth settings and applications. Send `resources` to move only those and keep the rest as
-// the Login serves it.
+// branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
+// serves it.
 //
 // An update that would leave the Login not working answers `422` with `integrity.would_break` and
 // changes nothing; `details.details.failures` names the first problem found. A stale

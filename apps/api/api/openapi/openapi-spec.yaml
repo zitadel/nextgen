@@ -347,6 +347,8 @@ paths:
     $ref: endpoints/applications/query/methods.yaml
   /projects/{project_id}/applications/{application_id}:
     $ref: endpoints/applications/by_id/methods.yaml
+  /projects/{project_id}/applications/{application_id}/settings/login:
+    $ref: endpoints/applications/by_id/settings/login/methods.yaml
   /projects/{project_id}/applications/{application_id}/client_secret/rotate:
     $ref: endpoints/applications/by_id/client_secret/rotate/methods.yaml
   /projects/{project_id}/applications/revisions/{revision_id}:

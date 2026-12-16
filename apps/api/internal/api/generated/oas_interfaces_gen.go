@@ -1097,6 +1097,14 @@ type SessionExpiredRes interface {
 	sessionExpiredRes()
 }
 
+type SetApplicationLoginRes interface {
+	setApplicationLoginRes()
+}
+
+type SetPlatformApplicationLoginRes interface {
+	setPlatformApplicationLoginRes()
+}
+
 type SetPlatformTeamRoleRes interface {
 	setPlatformTeamRoleRes()
 }

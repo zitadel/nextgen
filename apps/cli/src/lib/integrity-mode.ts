@@ -46,7 +46,7 @@ export function listsCommands(id: string | undefined): boolean {
 }
 
 /** The command ids the pinned_logins mode adds, which are hidden otherwise. */
-const ADDED_WITH_LOGINS = /^(apply$|logins:)/;
+const ADDED_WITH_LOGINS = /^(apply$|logins:|application:set-login$)/;
 
 /**
  * Whether a project in `mode` adds the command `id`, which is hidden otherwise.

@@ -6,21 +6,33 @@ content:
       oneOf:
         - $ref: '../../../components/schemas/errors/app-field_immutable.yaml'
         - $ref: '../../../components/schemas/errors/app-invalid.yaml'
+        - $ref: '../../../components/schemas/errors/dep-invalid.yaml'
         - $ref: '../../../components/schemas/errors/evt-invalid.yaml'
+        - $ref: '../../../components/schemas/errors/integrity-mode_invalid.yaml'
+        - $ref: '../../../components/schemas/errors/logins-invalid.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
       discriminator:
         propertyName: code
         mapping:
           app.field_immutable: '../../../components/schemas/errors/app-field_immutable.yaml'
           app.invalid: '../../../components/schemas/errors/app-invalid.yaml'
+          dep.invalid: '../../../components/schemas/errors/dep-invalid.yaml'
           evt.invalid: '../../../components/schemas/errors/evt-invalid.yaml'
+          integrity.mode_invalid: '../../../components/schemas/errors/integrity-mode_invalid.yaml'
+          logins.invalid: '../../../components/schemas/errors/logins-invalid.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
     examples:
       app.field_immutable:
         $ref: '../../../components/examples/errors/app-field_immutable.yaml'
       app.invalid:
         $ref: '../../../components/examples/errors/app-invalid.yaml'
+      dep.invalid:
+        $ref: '../../../components/examples/errors/dep-invalid.yaml'
       evt.invalid:
         $ref: '../../../components/examples/errors/evt-invalid.yaml'
+      integrity.mode_invalid:
+        $ref: '../../../components/examples/errors/integrity-mode_invalid.yaml'
+      logins.invalid:
+        $ref: '../../../components/examples/errors/logins-invalid.yaml'
       req.invalid:
         $ref: '../../../components/examples/errors/req-invalid.yaml'

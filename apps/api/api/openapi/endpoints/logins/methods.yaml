@@ -5,13 +5,15 @@ post:
   x-zitadel-secret-only: true
   summary: Create a Login
   description: |
-    Creates a Login: a named set of the project's primary origins and the flow
-    definitions it serves there. Only for a project whose `integrity_mode` is `pinned_logins`; any
-    other project answers `409` with `integrity.mode_mismatch`.
+    Creates a Login: a name and the flow definitions it serves. Only for a
+    project whose `integrity_mode` is `pinned_logins`; any other project
+    answers `409` with `integrity.mode_mismatch`.
 
-    Each origin must be a primary origin of the project that no other Login
-    lists. The Login serves nothing until `updateLogin`
-    (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it.
+    The Login serves nothing until `updateLogin`
+    (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for
+    it, and no application can choose it before that. An application chooses
+    it with `setApplicationLogin`
+    (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
   tags:
     - Projects
   parameters:
@@ -27,19 +29,10 @@ post:
           type: object
           required:
             - slug
-            - origins
             - flows
           properties:
             slug:
               $ref: ../../components/schemas/login-slug.yaml
-            origins:
-              type: array
-              description: The primary origins the Login serves.
-              minItems: 1
-              maxItems: 50
-              items:
-                type: string
-                example: https://app.example.com
             flows:
               type: array
               description: The names of the flow definitions the Login serves.

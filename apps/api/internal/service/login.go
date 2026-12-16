@@ -15,13 +15,20 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/policystore"
 )
 
-// CreateLoginInput names a Login, the primary origins it serves and the flow
-// definitions it serves there.
+// CreateLoginInput names a Login and the flow definitions it serves.
 type CreateLoginInput struct {
 	ProjectID string
 	Slug      string
-	Origins   []string
 	Flows     []string
+}
+
+// SetApplicationLoginInput changes an application's live settings. A nil
+// field keeps what the application has; an empty Login removes its Login.
+type SetApplicationLoginInput struct {
+	ProjectID     string
+	ApplicationID string
+	Login         *string
+	Origins       *[]string
 }
 
 // LoginView is a Login with what it serves compared to what was saved since.
@@ -29,6 +36,8 @@ type LoginView struct {
 	Login *domain.Login
 	// Version names what the Login serves, empty before its first update.
 	Version string
+	// Applications are the applications that chose the Login.
+	Applications []*domain.ApplicationLogin
 	// Updates are the resources saved since the Login was last updated.
 	Updates []LoginUpdate
 	// Ready is whether updating the Login to all of them would hold.
@@ -126,8 +135,7 @@ func (s *LoginService) requireMode(ctx context.Context, stmts ProjectStatements,
 	return nil
 }
 
-// Create adds a Login. Its origins must be primary origins of the project
-// that no other Login lists.
+// Create adds a Login. It serves nothing until its first update.
 func (s *LoginService) Create(ctx context.Context, input CreateLoginInput) (_ *LoginView, err error) {
 	ctx, end := startSpan(ctx, "LoginService.Create")
 	defer end(&err)
@@ -135,32 +143,20 @@ func (s *LoginService) Create(ctx context.Context, input CreateLoginInput) (_ *L
 	if !loginSlug.MatchString(input.Slug) {
 		return nil, domain.ErrLoginInvalid().WithMessage("slug must start with a lowercase letter and use only lowercase letters, digits and -")
 	}
-	if len(input.Origins) == 0 || len(input.Flows) == 0 {
-		return nil, domain.ErrLoginInvalid().WithMessage("a Login needs at least one origin and one flow")
+	if len(input.Flows) == 0 {
+		return nil, domain.ErrLoginInvalid().WithMessage("a Login needs at least one flow")
 	}
 	entity := &domain.Login{ProjectID: input.ProjectID, Slug: input.Slug, CreatedAt: s.now().UTC()}
-	for _, origin := range input.Origins {
-		normalized, err := domain.NormalizeOrigin(origin)
-		if err != nil {
-			return nil, domain.ErrLoginInvalid().WithMessage(origin + " is not an origin")
-		}
-		if !slices.Contains(entity.Origins, normalized) {
-			entity.Origins = append(entity.Origins, normalized)
-		}
-	}
 	for _, flow := range input.Flows {
 		if !slices.Contains(entity.Flows, flow) {
 			entity.Flows = append(entity.Flows, flow)
 		}
 	}
-	slices.Sort(entity.Origins)
 	slices.Sort(entity.Flows)
 
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		stmts := tx.Statements()
-		// Under the project lock, so two Logins cannot take one origin.
-		project, err := stmts.LockAndGetProject(ctx, input.ProjectID)
-		if err != nil {
+		if err := stmts.LockProject(ctx, input.ProjectID); err != nil {
 			if isNoRowFound(err) {
 				return domain.ErrProjectNotFound()
 			}
@@ -168,24 +164,6 @@ func (s *LoginService) Create(ctx context.Context, input CreateLoginInput) (_ *L
 		}
 		if err := s.requireMode(ctx, stmts, input.ProjectID); err != nil {
 			return err
-		}
-		primary, err := domain.PrimaryOrigins(project.Origins)
-		if err != nil {
-			return err
-		}
-		others, err := stmts.ListLogins(ctx, input.ProjectID)
-		if err != nil {
-			return err
-		}
-		for _, origin := range entity.Origins {
-			if !slices.Contains(primary, origin) {
-				return domain.ErrLoginInvalid().WithMessage(origin + " is not a primary origin of the project")
-			}
-			for _, other := range others {
-				if slices.Contains(other.Origins, origin) {
-					return domain.ErrLoginInvalid().WithMessage(origin + " already belongs to the Login " + other.Slug)
-				}
-			}
 		}
 		return stmts.CreateLogin(ctx, entity)
 	})
@@ -196,6 +174,154 @@ func (s *LoginService) Create(ctx context.Context, input CreateLoginInput) (_ *L
 		return nil, loginError(err, "failed to create the Login")
 	}
 	return s.view(ctx, s.v2Pool.Statements(), s.releases, entity)
+}
+
+// SetApplicationLogin changes the Login an application chose and the origins
+// that belong to it. It applies at once: the application is served by the
+// Login's live version from the next request on. A Login that does not exist
+// or was never updated is refused with domain.ErrIntegrityWouldBreak.
+func (s *LoginService) SetApplicationLogin(ctx context.Context, input SetApplicationLoginInput) (_ *domain.ApplicationLogin, err error) {
+	ctx, end := startSpan(ctx, "LoginService.SetApplicationLogin")
+	defer end(&err)
+
+	var settings *domain.ApplicationLogin
+	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		stmts := tx.Statements()
+		// Under the project lock, so two applications cannot take one origin.
+		project, err := stmts.LockAndGetProject(ctx, input.ProjectID)
+		if err != nil {
+			if isNoRowFound(err) {
+				return domain.ErrProjectNotFound()
+			}
+			return err
+		}
+		settings, err = s.applicationLogin(ctx, stmts, project, input)
+		if err != nil {
+			return err
+		}
+		return stmts.SetApplicationLogin(ctx, settings)
+	})
+	if err != nil {
+		return nil, loginError(err, "failed to set the application's Login")
+	}
+	return settings, nil
+}
+
+// CheckApplicationLogin reports whether SetApplicationLogin would accept the
+// Login, for a caller that creates the application first. chooses is false
+// when the caller sets origins only.
+func (s *LoginService) CheckApplicationLogin(ctx context.Context, projectID, applicationSlug, login string, chooses bool) (err error) {
+	ctx, end := startSpan(ctx, "LoginService.CheckApplicationLogin")
+	defer end(&err)
+
+	stmts := s.v2Pool.Statements()
+	if err := s.requireMode(ctx, stmts, projectID); err != nil {
+		return err
+	}
+	if !chooses || login == "" {
+		return nil
+	}
+	if err := chosenLogin(ctx, stmts, projectID, applicationSlug, login); err != nil {
+		return loginError(err, "failed to read the Login")
+	}
+	return nil
+}
+
+// GetApplicationLogin returns an application's live settings, empty ones for
+// an application that never set any.
+func (s *LoginService) GetApplicationLogin(ctx context.Context, projectID, applicationID string) (_ *domain.ApplicationLogin, err error) {
+	ctx, end := startSpan(ctx, "LoginService.GetApplicationLogin")
+	defer end(&err)
+
+	settings, err := s.v2Pool.Statements().GetApplicationLogin(ctx, projectID, applicationID)
+	if isNoRowFound(err) {
+		return &domain.ApplicationLogin{ProjectID: projectID, ApplicationID: applicationID, Origins: []string{}}, nil
+	}
+	if err != nil {
+		return nil, loginError(err, "failed to read the application's Login")
+	}
+	return settings, nil
+}
+
+// applicationLogin is the application's live settings with input applied,
+// checked against the project and its other applications.
+func (s *LoginService) applicationLogin(ctx context.Context, stmts AllStatements, project *domain.Project, input SetApplicationLoginInput) (*domain.ApplicationLogin, error) {
+	if err := s.requireMode(ctx, stmts, project.ID); err != nil {
+		return nil, err
+	}
+	application, err := stmts.GetApplication(ctx, applicationBy(project.ID, domain.ApplicationFieldID, input.ApplicationID))
+	if err != nil {
+		if isNoRowFound(err) {
+			return nil, domain.ErrApplicationNotFound()
+		}
+		return nil, err
+	}
+	others, err := stmts.ListApplicationLogins(ctx, project.ID)
+	if err != nil {
+		return nil, err
+	}
+	settings := &domain.ApplicationLogin{ProjectID: project.ID, ApplicationID: application.ID, Slug: application.Slug, Origins: []string{}}
+	for _, other := range others {
+		if other.ApplicationID == application.ID {
+			settings.Login, settings.Origins = other.Login, other.Origins
+		}
+	}
+	if input.Login != nil {
+		if *input.Login != "" {
+			if err := chosenLogin(ctx, stmts, project.ID, application.Slug, *input.Login); err != nil {
+				return nil, err
+			}
+		}
+		settings.Login = *input.Login
+	}
+	if input.Origins == nil {
+		return settings, nil
+	}
+	primary, err := domain.PrimaryOrigins(project.Origins)
+	if err != nil {
+		return nil, err
+	}
+	settings.Origins = []string{}
+	for _, origin := range *input.Origins {
+		normalized, err := domain.NormalizeOrigin(origin)
+		if err != nil {
+			return nil, domain.ErrLoginInvalid().WithMessage(origin + " is not an origin")
+		}
+		if !slices.Contains(primary, normalized) {
+			return nil, domain.ErrLoginInvalid().WithMessage(normalized + " is not a primary origin of the project")
+		}
+		for _, other := range others {
+			if other.ApplicationID != application.ID && slices.Contains(other.Origins, normalized) {
+				return nil, domain.ErrLoginInvalid().WithMessage(normalized + " already belongs to the application " + other.Slug)
+			}
+		}
+		if !slices.Contains(settings.Origins, normalized) {
+			settings.Origins = append(settings.Origins, normalized)
+		}
+	}
+	slices.Sort(settings.Origins)
+	return settings, nil
+}
+
+// chosenLogin refuses a Login an application cannot choose: one the project
+// does not have, or one that was never updated and so serves nothing.
+func chosenLogin(ctx context.Context, stmts LoginStatements, projectID, applicationSlug, login string) error {
+	failure := domain.IntegrityFailure{Resource: "application/" + applicationSlug, Field: "login"}
+	if _, err := stmts.GetLogin(ctx, projectID, login); err != nil {
+		if !isNoRowFound(err) {
+			return err
+		}
+		failure.Rule, failure.Message = domain.IntegrityRuleLoginNotFound, "the project has no Login "+login
+		return domain.ErrIntegrityWouldBreak([]domain.IntegrityFailure{failure})
+	}
+	if _, err := stmts.GetLiveLoginVersion(ctx, projectID, login); err != nil {
+		if !isNoRowFound(err) {
+			return err
+		}
+		failure.Rule, failure.Message = domain.IntegrityRuleLoginNotLive, "the Login "+login+" was never updated, so it serves nothing yet"
+		return domain.ErrIntegrityWouldBreak([]domain.IntegrityFailure{failure})
+	}
+	return nil
 }
 
 // List returns the project's Logins, each as Get returns it.
@@ -357,30 +483,32 @@ func (s *LoginService) UpdateReady(ctx context.Context, projectID string) (_ []*
 	return results, nil
 }
 
-// Revert serves an earlier version of the Login on its origins again.
+// Revert makes an earlier version of the Login its live version again.
 func (s *LoginService) Revert(ctx context.Context, input RevertLoginInput) (_ *UpdateLoginOutput, err error) {
 	ctx, end := startSpan(ctx, "LoginService.Revert")
 	defer end(&err)
 
 	return s.write(ctx, input.ProjectID, input.Slug, input.ExpectedVersion, false,
 		func(ctx context.Context, releases *releaseService, plan *loginPlan) (string, []string, *string, error) {
-			earlier, release, err := releases.v2Pool.Statements().GetDeploymentWithRelease(ctx, input.ProjectID, input.ToVersion)
+			stmts := releases.v2Pool.Statements()
+			earlier, err := stmts.GetLoginVersion(ctx, input.ProjectID, input.Slug, input.ToVersion)
 			if err != nil {
 				if isNoRowFound(err) {
 					return "", nil, nil, domain.ErrLoginVersionNotFound()
 				}
 				return "", nil, nil, err
 			}
-			if earlier.OriginKind != domain.DeploymentOriginKindPrimary || !slices.Equal(earlier.Origins(), plan.login.Origins) {
-				return "", nil, nil, domain.ErrLoginVersionNotFound()
+			release, err := stmts.GetReleaseByID(ctx, input.ProjectID, earlier.ReleaseID)
+			if err != nil {
+				return "", nil, nil, err
 			}
-			return release.ID, pointerChanges(plan.live, release.Pointers), &earlier.ID, nil
+			return release.ID, pointerChanges(plan.live, release.Pointers), &earlier.DeploymentID, nil
 		})
 }
 
-// write runs one change of what a Login serves: decide picks the release to
-// serve, and write serves it on the Login's origins. The Login's version is
-// compared and replaced under the project lock, in one transaction.
+// write runs one change of what a Login serves: decide picks the release, and
+// write records it as the Login's newest version. The version is compared and
+// written under the project lock, in one transaction.
 func (s *LoginService) write(
 	ctx context.Context, projectID, slug string, expected *string, dryRun bool,
 	decide func(ctx context.Context, releases *releaseService, plan *loginPlan) (releaseID string, changed []string, revertedTo *string, err error),
@@ -439,8 +567,7 @@ func (s *LoginService) writeOnce(
 		if plan.current != nil {
 			version = plan.current.ID
 		}
-		// Compared with this Login's version, not the project's newest
-		// deployment, which moves whenever another Login is updated.
+		// Compared with this Login's version, which no other Login moves.
 		if expected != nil && *expected != version {
 			return domain.ErrIntegrityVersionConflict(version)
 		}
@@ -455,12 +582,14 @@ func (s *LoginService) writeOnce(
 		if dryRun {
 			return errLoginDryRun
 		}
+		// The deployment is for the code that reads one; its targets do not
+		// decide who the version serves.
 		create := CreateDeploymentInput{
-			ProjectID:  projectID,
-			ReleaseID:  releaseID,
-			OriginKind: domain.DeploymentOriginKindPrimary,
-			Origins:    login.Origins,
-			Reason:     domain.DeploymentReasonDeploy,
+			ProjectID:             projectID,
+			ReleaseID:             releaseID,
+			OriginKind:            domain.DeploymentOriginKindPrimary,
+			CurrentPrimaryOrigins: true,
+			Reason:                domain.DeploymentReasonDeploy,
 		}
 		if revertedTo != nil {
 			create.Reason, create.RollbackTo = domain.DeploymentReasonRollback, revertedTo
@@ -469,7 +598,17 @@ func (s *LoginService) writeOnce(
 		if err != nil {
 			return err
 		}
-		output.Version, output.Updated = deployed.Deployment.ID, true
+		written := &domain.LoginVersion{
+			ProjectID:    projectID,
+			Login:        slug,
+			ReleaseID:    releaseID,
+			DeploymentID: deployed.Deployment.ID,
+			CreatedAt:    s.now().UTC(),
+		}
+		if err := stmts.CreateLoginVersion(ctx, written); err != nil {
+			return err
+		}
+		output.Version, output.Updated = written.ID, true
 		return nil
 	})
 	if err != nil && !errors.Is(err, errLoginDryRun) {
@@ -481,8 +620,8 @@ func (s *LoginService) writeOnce(
 // loginPlan is what a Login serves next to the newest revisions of what it uses.
 type loginPlan struct {
 	login *domain.Login
-	// current is the Login's newest deployment, nil before its first update.
-	current *domain.Deployment
+	// current is the Login's live version, nil before its first update.
+	current *domain.LoginVersion
 	live    []domain.ReleasePointer
 	newest  []domain.ReleasePointer
 	// changed are the resources whose newest revision the Login does not serve.
@@ -523,9 +662,13 @@ func (p *loginPlan) moved(resources []string) []domain.ReleasePointer {
 // plan reads what the Login serves and the newest revisions of what it uses.
 func (s *LoginService) plan(ctx context.Context, stmts AllStatements, releases *releaseService, login *domain.Login) (*loginPlan, error) {
 	plan := &loginPlan{login: login}
-	current, release, err := stmts.GetLoginDeployment(ctx, login.ProjectID, login.Slug)
+	current, err := stmts.GetLiveLoginVersion(ctx, login.ProjectID, login.Slug)
 	switch {
 	case err == nil:
+		release, err := stmts.GetReleaseByID(ctx, login.ProjectID, current.ReleaseID)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read the Login's live version")
+		}
 		plan.current, plan.live = current, release.Pointers
 	case !isNoRowFound(err):
 		return nil, domain.ErrInternal(err).WithMessage("failed to read the Login's live version")
@@ -553,6 +696,13 @@ func (s *LoginService) view(ctx context.Context, stmts AllStatements, releases *
 		return nil, err
 	}
 	view := &LoginView{Login: login, Updates: []LoginUpdate{}, Ready: len(plan.problems) == 0, Problems: plan.problems}
+	chosen, err := stmts.ListApplicationLogins(ctx, login.ProjectID)
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the applications of the Login")
+	}
+	view.Applications = slices.DeleteFunc(chosen, func(application *domain.ApplicationLogin) bool {
+		return application.Login != login.Slug
+	})
 	if plan.current != nil {
 		view.Version = plan.current.ID
 	}
@@ -625,26 +775,10 @@ func (s *LoginService) newestContent(ctx context.Context, stmts AllStatements, r
 	if len(settings.Items) > 0 {
 		content.OAuth = settings.Items[0]
 	}
-	orderBy, err := listOrderBy(nil, domain.ApplicationFieldCreatedAt, database.OrderAsc, applicationField, domain.ApplicationFieldID)
-	if err != nil {
-		return content, nil, err
-	}
-	applications, err := stmts.ListApplications(ctx, &database.ListOptions[domain.ApplicationField]{
-		Filter:     database.Equal(database.Col(domain.ApplicationFieldProjectID), projectID),
-		Pagination: database.Page[domain.ApplicationField]{Limit: maxLoginResources, OrderBy: orderBy},
-	})
-	if err != nil {
-		return content, nil, domain.ErrInternal(err).WithMessage("failed to read the project's applications")
-	}
-	for _, application := range applications.Items {
-		if application.IsDeclared {
-			content.Applications = append(content.Applications, application)
-		}
-	}
 	return content, missing, nil
 }
 
-// maxLoginResources bounds the policies and applications one Login reads.
+// maxLoginResources bounds the policies one Login reads.
 const maxLoginResources = 200
 
 // check reports why the Login would not work on the pointers, empty when it would.

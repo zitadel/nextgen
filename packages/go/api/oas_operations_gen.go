@@ -224,6 +224,8 @@ const (
 	RotateApplicationClientSecretOperation           OperationName = "RotateApplicationClientSecret"
 	RotatePlatformApplicationClientSecretOperation   OperationName = "RotatePlatformApplicationClientSecret"
 	SearchOperation                                  OperationName = "Search"
+	SetApplicationLoginOperation                     OperationName = "SetApplicationLogin"
+	SetPlatformApplicationLoginOperation             OperationName = "SetPlatformApplicationLogin"
 	SetPlatformTeamRoleOperation                     OperationName = "SetPlatformTeamRole"
 	SetPlatformUserPasswordOperation                 OperationName = "SetPlatformUserPassword"
 	SetPlatformVariablesOperation                    OperationName = "SetPlatformVariables"

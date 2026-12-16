@@ -1951,6 +1951,21 @@ type SearchParams struct {
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
 }
 
+// SetApplicationLoginParams is parameters of setApplicationLogin operation.
+type SetApplicationLoginParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The application ID: the `id` that `publishApplication` (`POST /applications`) returns.
+	ApplicationID string
+}
+
+// SetPlatformApplicationLoginParams is parameters of setPlatformApplicationLogin operation.
+type SetPlatformApplicationLoginParams struct {
+	// The application ID: the `id` that `publishApplication` (`POST /applications`) returns.
+	ApplicationID string
+}
+
 // SetPlatformTeamRoleParams is parameters of setPlatformTeamRole operation.
 type SetPlatformTeamRoleParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)

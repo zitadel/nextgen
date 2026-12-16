@@ -5300,6 +5300,163 @@ func (s *ApplicationFilterField) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *ApplicationLogin) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ApplicationLogin) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("application_id")
+		e.Str(s.ApplicationID)
+	}
+	{
+		e.FieldStart("slug")
+		e.Str(s.Slug)
+	}
+	{
+		e.FieldStart("login")
+		s.Login.Encode(e)
+	}
+	{
+		e.FieldStart("origins")
+		e.ArrStart()
+		for _, elem := range s.Origins {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfApplicationLogin = [4]string{
+	0: "application_id",
+	1: "slug",
+	2: "login",
+	3: "origins",
+}
+
+// Decode decodes ApplicationLogin from json.
+func (s *ApplicationLogin) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ApplicationLogin to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "application_id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ApplicationID = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"application_id\"")
+			}
+		case "slug":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Slug = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"slug\"")
+			}
+		case "login":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Login.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"login\"")
+			}
+		case "origins":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Origins = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Origins = append(s.Origins, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"origins\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ApplicationLogin")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfApplicationLogin) {
+					name = jsonFieldsNameOfApplicationLogin[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ApplicationLogin) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ApplicationLogin) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *ApplicationPayload) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -33473,13 +33630,31 @@ func (s *CreateApplicationRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CreateApplicationRequest) encodeFields(e *jx.Encoder) {
 	{
+		if s.Login.Set {
+			e.FieldStart("login")
+			s.Login.Encode(e)
+		}
+	}
+	{
+		if s.Origins != nil {
+			e.FieldStart("origins")
+			e.ArrStart()
+			for _, elem := range s.Origins {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("application")
 		s.Application.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfCreateApplicationRequest = [1]string{
-	0: "application",
+var jsonFieldsNameOfCreateApplicationRequest = [3]string{
+	0: "login",
+	1: "origins",
+	2: "application",
 }
 
 // Decode decodes CreateApplicationRequest from json.
@@ -33491,8 +33666,37 @@ func (s *CreateApplicationRequest) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "login":
+			if err := func() error {
+				s.Login.Reset()
+				if err := s.Login.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"login\"")
+			}
+		case "origins":
+			if err := func() error {
+				s.Origins = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Origins = append(s.Origins, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"origins\"")
+			}
 		case "application":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Application.Decode(d); err != nil {
 					return err
@@ -33511,7 +33715,7 @@ func (s *CreateApplicationRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000001,
+		0b00000100,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -40026,22 +40230,6 @@ func (s CreateLoginBadRequest) Encode(e *jx.Encoder) {
 
 func (s CreateLoginBadRequest) encodeFields(e *jx.Encoder) {
 	switch s.Type {
-	case DepInvalidCreateLoginBadRequest:
-		e.FieldStart("code")
-		e.Str("dep.invalid")
-		{
-			s := s.DepInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case IntegrityModeInvalidCreateLoginBadRequest:
 		e.FieldStart("code")
 		e.Str("integrity.mode_invalid")
@@ -40180,9 +40368,6 @@ func (s *CreateLoginBadRequest) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
-				case "dep.invalid":
-					s.Type = DepInvalidCreateLoginBadRequest
-					found = true
 				case "integrity.mode_invalid":
 					s.Type = IntegrityModeInvalidCreateLoginBadRequest
 					found = true
@@ -40218,10 +40403,6 @@ func (s *CreateLoginBadRequest) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
-	case DepInvalidCreateLoginBadRequest:
-		if err := s.DepInvalid.Decode(d); err != nil {
-			return err
-		}
 	case IntegrityModeInvalidCreateLoginBadRequest:
 		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
 			return err
@@ -40625,14 +40806,6 @@ func (s *CreateLoginReq) encodeFields(e *jx.Encoder) {
 		s.Slug.Encode(e)
 	}
 	{
-		e.FieldStart("origins")
-		e.ArrStart()
-		for _, elem := range s.Origins {
-			e.Str(elem)
-		}
-		e.ArrEnd()
-	}
-	{
 		e.FieldStart("flows")
 		e.ArrStart()
 		for _, elem := range s.Flows {
@@ -40642,10 +40815,9 @@ func (s *CreateLoginReq) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateLoginReq = [3]string{
+var jsonFieldsNameOfCreateLoginReq = [2]string{
 	0: "slug",
-	1: "origins",
-	2: "flows",
+	1: "flows",
 }
 
 // Decode decodes CreateLoginReq from json.
@@ -40667,28 +40839,8 @@ func (s *CreateLoginReq) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"slug\"")
 			}
-		case "origins":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				s.Origins = make([]string, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem string
-					v, err := d.Str()
-					elem = string(v)
-					if err != nil {
-						return err
-					}
-					s.Origins = append(s.Origins, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"origins\"")
-			}
 		case "flows":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				s.Flows = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -40717,7 +40869,7 @@ func (s *CreateLoginReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -42425,14 +42577,6 @@ func (s *CreatePlatformLoginReq) encodeFields(e *jx.Encoder) {
 		s.Slug.Encode(e)
 	}
 	{
-		e.FieldStart("origins")
-		e.ArrStart()
-		for _, elem := range s.Origins {
-			e.Str(elem)
-		}
-		e.ArrEnd()
-	}
-	{
 		e.FieldStart("flows")
 		e.ArrStart()
 		for _, elem := range s.Flows {
@@ -42442,10 +42586,9 @@ func (s *CreatePlatformLoginReq) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreatePlatformLoginReq = [3]string{
+var jsonFieldsNameOfCreatePlatformLoginReq = [2]string{
 	0: "slug",
-	1: "origins",
-	2: "flows",
+	1: "flows",
 }
 
 // Decode decodes CreatePlatformLoginReq from json.
@@ -42467,28 +42610,8 @@ func (s *CreatePlatformLoginReq) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"slug\"")
 			}
-		case "origins":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				s.Origins = make([]string, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem string
-					v, err := d.Str()
-					elem = string(v)
-					if err != nil {
-						return err
-					}
-					s.Origins = append(s.Origins, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"origins\"")
-			}
 		case "flows":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				s.Flows = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -42517,7 +42640,7 @@ func (s *CreatePlatformLoginReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -84402,6 +84525,22 @@ func (s GetFlowStepBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case IntegrityModeInvalidGetFlowStepBadRequest:
+		e.FieldStart("code")
+		e.Str("integrity.mode_invalid")
+		{
+			s := s.IntegrityModeInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ReqInvalidGetFlowStepBadRequest:
 		e.FieldStart("code")
 		e.Str("req.invalid")
@@ -84526,6 +84665,9 @@ func (s *GetFlowStepBadRequest) Decode(d *jx.Decoder) error {
 				case "flow.unsupported":
 					s.Type = FlowUnsupportedGetFlowStepBadRequest
 					found = true
+				case "integrity.mode_invalid":
+					s.Type = IntegrityModeInvalidGetFlowStepBadRequest
+					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidGetFlowStepBadRequest
 					found = true
@@ -84577,6 +84719,10 @@ func (s *GetFlowStepBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case FlowUnsupportedGetFlowStepBadRequest:
 		if err := s.FlowUnsupported.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityModeInvalidGetFlowStepBadRequest:
+		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
 			return err
 		}
 	case ReqInvalidGetFlowStepBadRequest:
@@ -114954,18 +115100,18 @@ func (s *Login) encodeFields(e *jx.Encoder) {
 		s.Slug.Encode(e)
 	}
 	{
-		e.FieldStart("origins")
+		e.FieldStart("flows")
 		e.ArrStart()
-		for _, elem := range s.Origins {
+		for _, elem := range s.Flows {
 			e.Str(elem)
 		}
 		e.ArrEnd()
 	}
 	{
-		e.FieldStart("flows")
+		e.FieldStart("applications")
 		e.ArrStart()
-		for _, elem := range s.Flows {
-			e.Str(elem)
+		for _, elem := range s.Applications {
+			elem.Encode(e)
 		}
 		e.ArrEnd()
 	}
@@ -114997,8 +115143,8 @@ func (s *Login) encodeFields(e *jx.Encoder) {
 
 var jsonFieldsNameOfLogin = [7]string{
 	0: "slug",
-	1: "origins",
-	2: "flows",
+	1: "flows",
+	2: "applications",
 	3: "version",
 	4: "updates",
 	5: "ready",
@@ -115024,28 +115170,8 @@ func (s *Login) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"slug\"")
 			}
-		case "origins":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				s.Origins = make([]string, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem string
-					v, err := d.Str()
-					elem = string(v)
-					if err != nil {
-						return err
-					}
-					s.Origins = append(s.Origins, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"origins\"")
-			}
 		case "flows":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				s.Flows = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -115063,6 +115189,24 @@ func (s *Login) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"flows\"")
+			}
+		case "applications":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				s.Applications = make([]ApplicationLogin, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ApplicationLogin
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Applications = append(s.Applications, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"applications\"")
 			}
 		case "version":
 			requiredBitSet[0] |= 1 << 3
@@ -116775,6 +116919,52 @@ func (s NilDeployment) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *NilDeployment) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes string as json.
+func (o NilString) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes string from json.
+func (o *NilString) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilString to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v string
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	v, err := d.Str()
+	if err != nil {
+		return err
+	}
+	o.Value = string(v)
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilString) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilString) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -153232,11 +153422,59 @@ func (s PublishApplicationBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case DepInvalidPublishApplicationBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.invalid")
+		{
+			s := s.DepInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidPublishApplicationBadRequest:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
 		{
 			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityModeInvalidPublishApplicationBadRequest:
+		e.FieldStart("code")
+		e.Str("integrity.mode_invalid")
+		{
+			s := s.IntegrityModeInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case LoginsInvalidPublishApplicationBadRequest:
+		e.FieldStart("code")
+		e.Str("logins.invalid")
+		{
+			s := s.LoginsInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -153296,8 +153534,17 @@ func (s *PublishApplicationBadRequest) Decode(d *jx.Decoder) error {
 				case "app.invalid":
 					s.Type = AppInvalidPublishApplicationBadRequest
 					found = true
+				case "dep.invalid":
+					s.Type = DepInvalidPublishApplicationBadRequest
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidPublishApplicationBadRequest
+					found = true
+				case "integrity.mode_invalid":
+					s.Type = IntegrityModeInvalidPublishApplicationBadRequest
+					found = true
+				case "logins.invalid":
+					s.Type = LoginsInvalidPublishApplicationBadRequest
 					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidPublishApplicationBadRequest
@@ -153324,8 +153571,20 @@ func (s *PublishApplicationBadRequest) Decode(d *jx.Decoder) error {
 		if err := s.AppInvalid.Decode(d); err != nil {
 			return err
 		}
+	case DepInvalidPublishApplicationBadRequest:
+		if err := s.DepInvalid.Decode(d); err != nil {
+			return err
+		}
 	case EvtInvalidPublishApplicationBadRequest:
 		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityModeInvalidPublishApplicationBadRequest:
+		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
+			return err
+		}
+	case LoginsInvalidPublishApplicationBadRequest:
+		if err := s.LoginsInvalid.Decode(d); err != nil {
 			return err
 		}
 	case ReqInvalidPublishApplicationBadRequest:
@@ -153408,6 +153667,22 @@ func (s PublishApplicationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case IntegrityModeMismatchPublishApplicationConflict:
+		e.FieldStart("code")
+		e.Str("integrity.mode_mismatch")
+		{
+			s := s.IntegrityModeMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -153443,6 +153718,9 @@ func (s *PublishApplicationConflict) Decode(d *jx.Decoder) error {
 				case "app.revision_conflict":
 					s.Type = AppRevisionConflictPublishApplicationConflict
 					found = true
+				case "integrity.mode_mismatch":
+					s.Type = IntegrityModeMismatchPublishApplicationConflict
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -153467,6 +153745,10 @@ func (s *PublishApplicationConflict) Decode(d *jx.Decoder) error {
 		}
 	case AppRevisionConflictPublishApplicationConflict:
 		if err := s.AppRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityModeMismatchPublishApplicationConflict:
+		if err := s.IntegrityModeMismatch.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -153688,6 +153970,22 @@ func (s PublishApplicationNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ProjNotFoundPublishApplicationNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -153717,6 +154015,9 @@ func (s *PublishApplicationNotFound) Decode(d *jx.Decoder) error {
 				case "app.not_found":
 					s.Type = AppNotFoundPublishApplicationNotFound
 					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundPublishApplicationNotFound
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -153733,6 +154034,10 @@ func (s *PublishApplicationNotFound) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AppNotFoundPublishApplicationNotFound:
 		if err := s.AppNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ProjNotFoundPublishApplicationNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -153817,6 +154122,22 @@ func (s PublishApplicationUnprocessableEntity) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case IntegrityWouldBreakPublishApplicationUnprocessableEntity:
+		e.FieldStart("code")
+		e.Str("integrity.would_break")
+		{
+			s := s.IntegrityWouldBreak
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	}
 }
 
@@ -153846,6 +154167,9 @@ func (s *PublishApplicationUnprocessableEntity) Decode(d *jx.Decoder) error {
 				case "app.idempotency_key_reused":
 					s.Type = AppIdempotencyKeyReusedPublishApplicationUnprocessableEntity
 					found = true
+				case "integrity.would_break":
+					s.Type = IntegrityWouldBreakPublishApplicationUnprocessableEntity
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -153862,6 +154186,10 @@ func (s *PublishApplicationUnprocessableEntity) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case AppIdempotencyKeyReusedPublishApplicationUnprocessableEntity:
 		if err := s.AppIdempotencyKeyReused.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityWouldBreakPublishApplicationUnprocessableEntity:
+		if err := s.IntegrityWouldBreak.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -189781,6 +190109,762 @@ func (s *SessionWithTokenResponse) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes SetApplicationLoginBadRequest as json.
+func (s SetApplicationLoginBadRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s SetApplicationLoginBadRequest) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case DepInvalidSetApplicationLoginBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.invalid")
+		{
+			s := s.DepInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityModeInvalidSetApplicationLoginBadRequest:
+		e.FieldStart("code")
+		e.Str("integrity.mode_invalid")
+		{
+			s := s.IntegrityModeInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case LoginsInvalidSetApplicationLoginBadRequest:
+		e.FieldStart("code")
+		e.Str("logins.invalid")
+		{
+			s := s.LoginsInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ReqInvalidSetApplicationLoginBadRequest:
+		e.FieldStart("code")
+		e.Str("req.invalid")
+		{
+			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes SetApplicationLoginBadRequest from json.
+func (s *SetApplicationLoginBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SetApplicationLoginBadRequest to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "dep.invalid":
+					s.Type = DepInvalidSetApplicationLoginBadRequest
+					found = true
+				case "integrity.mode_invalid":
+					s.Type = IntegrityModeInvalidSetApplicationLoginBadRequest
+					found = true
+				case "logins.invalid":
+					s.Type = LoginsInvalidSetApplicationLoginBadRequest
+					found = true
+				case "req.invalid":
+					s.Type = ReqInvalidSetApplicationLoginBadRequest
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case DepInvalidSetApplicationLoginBadRequest:
+		if err := s.DepInvalid.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityModeInvalidSetApplicationLoginBadRequest:
+		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
+			return err
+		}
+	case LoginsInvalidSetApplicationLoginBadRequest:
+		if err := s.LoginsInvalid.Decode(d); err != nil {
+			return err
+		}
+	case ReqInvalidSetApplicationLoginBadRequest:
+		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SetApplicationLoginBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SetApplicationLoginBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SetApplicationLoginConflict as json.
+func (s SetApplicationLoginConflict) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s SetApplicationLoginConflict) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case IntegrityModeMismatchSetApplicationLoginConflict:
+		e.FieldStart("code")
+		e.Str("integrity.mode_mismatch")
+		{
+			s := s.IntegrityModeMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes SetApplicationLoginConflict from json.
+func (s *SetApplicationLoginConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SetApplicationLoginConflict to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "integrity.mode_mismatch":
+					s.Type = IntegrityModeMismatchSetApplicationLoginConflict
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case IntegrityModeMismatchSetApplicationLoginConflict:
+		if err := s.IntegrityModeMismatch.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SetApplicationLoginConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SetApplicationLoginConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SetApplicationLoginForbidden as json.
+func (s SetApplicationLoginForbidden) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s SetApplicationLoginForbidden) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AppPermissionDeniedSetApplicationLoginForbidden:
+		e.FieldStart("code")
+		e.Str("app.permission_denied")
+		{
+			s := s.AppPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AuthProjectMismatchSetApplicationLoginForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes SetApplicationLoginForbidden from json.
+func (s *SetApplicationLoginForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SetApplicationLoginForbidden to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "app.permission_denied":
+					s.Type = AppPermissionDeniedSetApplicationLoginForbidden
+					found = true
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchSetApplicationLoginForbidden
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AppPermissionDeniedSetApplicationLoginForbidden:
+		if err := s.AppPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	case AuthProjectMismatchSetApplicationLoginForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SetApplicationLoginForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SetApplicationLoginForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SetApplicationLoginNotFound as json.
+func (s SetApplicationLoginNotFound) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s SetApplicationLoginNotFound) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AppNotFoundSetApplicationLoginNotFound:
+		e.FieldStart("code")
+		e.Str("app.not_found")
+		{
+			s := s.AppNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjNotFoundSetApplicationLoginNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes SetApplicationLoginNotFound from json.
+func (s *SetApplicationLoginNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SetApplicationLoginNotFound to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "app.not_found":
+					s.Type = AppNotFoundSetApplicationLoginNotFound
+					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundSetApplicationLoginNotFound
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AppNotFoundSetApplicationLoginNotFound:
+		if err := s.AppNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ProjNotFoundSetApplicationLoginNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SetApplicationLoginNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SetApplicationLoginNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *SetApplicationLoginReq) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SetApplicationLoginReq) encodeFields(e *jx.Encoder) {
+	{
+		if s.Login.Set {
+			e.FieldStart("login")
+			s.Login.Encode(e)
+		}
+	}
+	{
+		if s.Origins != nil {
+			e.FieldStart("origins")
+			e.ArrStart()
+			for _, elem := range s.Origins {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+}
+
+var jsonFieldsNameOfSetApplicationLoginReq = [2]string{
+	0: "login",
+	1: "origins",
+}
+
+// Decode decodes SetApplicationLoginReq from json.
+func (s *SetApplicationLoginReq) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SetApplicationLoginReq to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "login":
+			if err := func() error {
+				s.Login.Reset()
+				if err := s.Login.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"login\"")
+			}
+		case "origins":
+			if err := func() error {
+				s.Origins = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Origins = append(s.Origins, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"origins\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SetApplicationLoginReq")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SetApplicationLoginReq) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SetApplicationLoginReq) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes SetApplicationLoginUnprocessableEntity as json.
+func (s SetApplicationLoginUnprocessableEntity) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s SetApplicationLoginUnprocessableEntity) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case IntegrityWouldBreakSetApplicationLoginUnprocessableEntity:
+		e.FieldStart("code")
+		e.Str("integrity.would_break")
+		{
+			s := s.IntegrityWouldBreak
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes SetApplicationLoginUnprocessableEntity from json.
+func (s *SetApplicationLoginUnprocessableEntity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SetApplicationLoginUnprocessableEntity to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "integrity.would_break":
+					s.Type = IntegrityWouldBreakSetApplicationLoginUnprocessableEntity
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case IntegrityWouldBreakSetApplicationLoginUnprocessableEntity:
+		if err := s.IntegrityWouldBreak.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s SetApplicationLoginUnprocessableEntity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SetApplicationLoginUnprocessableEntity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *SetPlatformApplicationLoginReq) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SetPlatformApplicationLoginReq) encodeFields(e *jx.Encoder) {
+	{
+		if s.Login.Set {
+			e.FieldStart("login")
+			s.Login.Encode(e)
+		}
+	}
+	{
+		if s.Origins != nil {
+			e.FieldStart("origins")
+			e.ArrStart()
+			for _, elem := range s.Origins {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+}
+
+var jsonFieldsNameOfSetPlatformApplicationLoginReq = [2]string{
+	0: "login",
+	1: "origins",
+}
+
+// Decode decodes SetPlatformApplicationLoginReq from json.
+func (s *SetPlatformApplicationLoginReq) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SetPlatformApplicationLoginReq to nil")
+	}
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "login":
+			if err := func() error {
+				s.Login.Reset()
+				if err := s.Login.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"login\"")
+			}
+		case "origins":
+			if err := func() error {
+				s.Origins = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Origins = append(s.Origins, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"origins\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SetPlatformApplicationLoginReq")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SetPlatformApplicationLoginReq) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SetPlatformApplicationLoginReq) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes SetPlatformTeamRoleBadRequest as json.
 func (s SetPlatformTeamRoleBadRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -193429,6 +194513,22 @@ func (s SubmitFlowStepNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case ProjNotFoundSubmitFlowStepNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case RelNotFoundSubmitFlowStepNotFound:
 		e.FieldStart("code")
 		e.Str("rel.not_found")
@@ -193496,6 +194596,9 @@ func (s *SubmitFlowStepNotFound) Decode(d *jx.Decoder) error {
 				case "flow.not_found":
 					s.Type = FlowNotFoundSubmitFlowStepNotFound
 					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundSubmitFlowStepNotFound
+					found = true
 				case "rel.not_found":
 					s.Type = RelNotFoundSubmitFlowStepNotFound
 					found = true
@@ -193526,6 +194629,10 @@ func (s *SubmitFlowStepNotFound) Decode(d *jx.Decoder) error {
 		}
 	case FlowNotFoundSubmitFlowStepNotFound:
 		if err := s.FlowNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ProjNotFoundSubmitFlowStepNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
 			return err
 		}
 	case RelNotFoundSubmitFlowStepNotFound:

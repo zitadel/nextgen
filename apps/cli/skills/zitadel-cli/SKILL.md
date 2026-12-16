@@ -218,7 +218,10 @@ connected to it always reads the ones that match the server.
   declares from `.zitadel/applications/`; `declared: false` marks one registered
   through the API. Neither command returns a client secret.
 - **A project whose `integrity_mode` is `pinned_logins` has no `deploy`.** A
-  Login names origins and flows, and serves what its last update gave it.
+  Login names flows and serves what its last update gave it; an application
+  chooses its Login with `application set-login <application> <login>`
+  (`--origin` names the origins that belong to the application, `none` removes
+  the Login), live at once and with no Login update.
   `apply <file>` saves one resource and changes nothing a Login serves: its
   `data.logins_to_update` lists each Login with `ready`, `problems` and, in
   `next_commands`, the `logins update` to run. `logins update <slug>` checks
@@ -226,7 +229,8 @@ connected to it always reads the ones that match the server.
   `rule`, `field`, `message`) when the Login would break; `--only <kind/name>`
   moves one resource, `--dry-run` checks only, `--all-ready` updates every
   Login that passes and lists the skipped ones with their problems. `logins
-  list`, `logins status <slug>`, `logins create <slug> --origin --flow` and
+  list`, `logins status <slug>` (with the applications using the Login),
+  `logins create <slug> --flow` and
   `logins revert <slug> --to <version>` complete the group. `deploy`, `release`
   and `deployment` are left out of `--help` there and fail naming `logins
   update`.

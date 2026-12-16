@@ -55,7 +55,6 @@ func (h *Handler) CreateLogin(ctx context.Context, req *api.CreateLoginReq, para
 	view, err := logins.Create(ctx, service.CreateLoginInput{
 		ProjectID: string(params.ProjectID),
 		Slug:      string(req.Slug),
-		Origins:   req.Origins,
 		Flows:     req.Flows,
 	})
 	if err != nil {
@@ -159,15 +158,52 @@ func (h *Handler) RollbackLogin(ctx context.Context, req *api.RollbackLoginReq, 
 	return new(toAPILoginUpdateResult(result)), nil
 }
 
+func (h *Handler) SetApplicationLogin(ctx context.Context, req *api.SetApplicationLoginReq, params api.SetApplicationLoginParams) (api.SetApplicationLoginRes, error) {
+	projectID := string(params.ProjectID)
+	if err := h.requireProjectAccess(ctx, projectID, applicationAccess, opWrite); err != nil {
+		return nil, err
+	}
+	if h.loginService == nil {
+		return nil, domain.ErrInternal(errors.New("login service not configured"))
+	}
+	input := service.SetApplicationLoginInput{ProjectID: projectID, ApplicationID: params.ApplicationID}
+	if req.Login.Set {
+		input.Login = new(req.Login.Value)
+	}
+	if req.Origins != nil {
+		input.Origins = &req.Origins
+	}
+	settings, err := h.loginService.SetApplicationLogin(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	return new(toAPIApplicationLogin(settings)), nil
+}
+
+func toAPIApplicationLogin(settings *domain.ApplicationLogin) api.ApplicationLogin {
+	login := api.NilString{Null: true}
+	if settings.Login != "" {
+		login = api.NewNilString(settings.Login)
+	}
+	origins := settings.Origins
+	if origins == nil {
+		origins = []string{}
+	}
+	return api.ApplicationLogin{ApplicationID: settings.ApplicationID, Slug: settings.Slug, Login: login, Origins: origins}
+}
+
 func toAPILogin(view *service.LoginView) *api.Login {
 	login := &api.Login{
-		Slug:     api.LoginSlug(view.Login.Slug),
-		Origins:  view.Login.Origins,
-		Flows:    view.Login.Flows,
-		Version:  view.Version,
-		Updates:  make([]api.LoginUpdatesItem, len(view.Updates)),
-		Ready:    view.Ready,
-		Problems: toAPILoginProblems(view.Problems),
+		Slug:         api.LoginSlug(view.Login.Slug),
+		Flows:        view.Login.Flows,
+		Applications: make([]api.ApplicationLogin, len(view.Applications)),
+		Version:      view.Version,
+		Updates:      make([]api.LoginUpdatesItem, len(view.Updates)),
+		Ready:        view.Ready,
+		Problems:     toAPILoginProblems(view.Problems),
+	}
+	for i, application := range view.Applications {
+		login.Applications[i] = toAPIApplicationLogin(application)
 	}
 	for i, update := range view.Updates {
 		login.Updates[i] = api.LoginUpdatesItem{

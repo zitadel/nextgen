@@ -4,6 +4,7 @@ import { Autocomplete, Commands, Help, Version, Which } from "./cli/commands/bui
 import Api from "./cli/commands/api/index";
 import ApiLs from "./cli/commands/api/ls";
 import ApplicationCreate from "./cli/commands/application/create";
+import ApplicationSetLogin from "./cli/commands/application/set-login";
 import AuthMethodPasskeyDisable from "./cli/commands/auth-method/passkey/disable";
 import AuthMethodPasskeyEnable from "./cli/commands/auth-method/passkey/enable";
 import AuthMethodPasswordDisable from "./cli/commands/auth-method/password/disable";
@@ -112,6 +113,7 @@ export const WORKFLOW_COMMANDS = {
   "auth-method:sso:disable": AuthMethodSsoDisable,
   "api:ls": ApiLs,
   "application:create": ApplicationCreate,
+  "application:set-login": ApplicationSetLogin,
   "branding:eject": BrandingEject,
   "deployment:create": DeploymentCreate,
   "deployment:get": DeploymentGet,

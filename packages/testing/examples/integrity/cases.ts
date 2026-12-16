@@ -130,6 +130,91 @@ async function proveOnAttempt(demo: Demo, origin: string, attemptId: string): Pr
   return state;
 }
 
+/** The sign-up step an origin serves, or the one a client's authorization request gets. */
+interface SignUp {
+  status: number;
+  code?: string;
+  /** Which Login's flow it is: only main's offers Google. */
+  flow?: "main-login" | "backoffice-login";
+  company?: boolean;
+}
+
+function signUpOf(answer: Answer): SignUp {
+  if (answer.status !== 201) {
+    return { status: answer.status, code: answer.body?.code };
+  }
+  const step = JSON.stringify(answer.body?.step ?? {});
+  return {
+    status: answer.status,
+    flow: step.includes("google") ? "main-login" : "backoffice-login",
+    company: step.includes("company"),
+  };
+}
+
+/** Starts a sign-up on an origin. */
+async function signUpOn(demo: Demo, origin: string): Promise<SignUp> {
+  return signUpOf(await demo.call("POST", "/flows", { purpose: "register" }, { origin }));
+}
+
+/**
+ * Sends an authorization request of a client to the issuer on an origin, as
+ * the client's browser does, then starts the sign-up the issuer's login page
+ * would start for it.
+ */
+async function signUpThroughClient(
+  demo: Demo,
+  origin: string,
+  clientId: string,
+  redirectUri: string,
+): Promise<SignUp> {
+  const { protocol, host } = new URL(origin);
+  const query = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: "code",
+    code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    code_challenge_method: "S256",
+    state: "demo",
+  });
+  const path = `/oauth/${demo.projectId}/authorize`;
+  const response = await fetch(`${demo.serverUrl}${path}?${query}`, {
+    redirect: "manual",
+    headers: {
+      "x-forwarded-proto": protocol.replace(":", ""),
+      "x-forwarded-host": host,
+      "x-zitadel-login-path": "/login",
+    },
+  });
+  const location = response.headers.get("location") ?? "";
+  console.log(`\n> GET ${path}?client_id=${clientId}&...\n> issuer origin: ${origin}`);
+  console.log(
+    `< ${response.status}\n< location: ${location.replace(/auth_request=[^&]+/, "auth_request=<id>")}`,
+  );
+  if (response.status >= 400 || !location.includes("auth_request=")) {
+    console.log(`< ${await response.text()}`);
+    return { status: response.status, code: "no authorization request" };
+  }
+  const cookie = response.headers
+    .getSetCookie()
+    .map((entry) => entry.split(";")[0])
+    .join("; ");
+  const id = new URL(location, origin).searchParams.get("auth_request");
+  return signUpOf(
+    await demo.call(
+      "POST",
+      "/flows",
+      { purpose: "register", auth_request_id: id },
+      { origin, cookie },
+    ),
+  );
+}
+
+function shown(signUp: SignUp): string {
+  return signUp.flow === undefined
+    ? `${signUp.status} ${signUp.code}`
+    : `${signUp.flow}${signUp.company ? ", asks for company" : ""}`;
+}
+
 /**
  * The acceptance cases of "pin everything, explicit update", in order. A
  * save changes nothing a Login serves; a Login moves only when it is updated.
@@ -151,34 +236,25 @@ export async function cases(demo: Demo): Promise<void> {
     saves.map((save) => save.status).join(" "),
   );
 
+  demo.step("Setup: OAuth settings, which no save writes on their own");
+  const oauth = await demo.call("POST", "/releases/build", {
+    bundle: { ...demo.bundle(), oauth: { enabled: true } },
+    message: "OAuth settings",
+  });
+  demo.expect("setup: the OAuth settings are saved", oauth.status === 201, String(oauth.status));
+
   demo.step("Setup: create the Logins main and backoffice, and update both");
   const created = [
-    await demo.call("POST", "/logins", {
-      slug: "main",
-      origins: [MAIN_ORIGIN],
-      flows: ["main-login"],
-    }),
-    await demo.call("POST", "/logins", {
-      slug: "backoffice",
-      origins: [BACKOFFICE_ORIGIN],
-      flows: ["backoffice-login"],
-    }),
+    await demo.call("POST", "/logins", { slug: "main", flows: ["main-login"] }),
+    await demo.call("POST", "/logins", { slug: "backoffice", flows: ["backoffice-login"] }),
   ];
   demo.expect(
-    "setup: both Logins are created, serving nothing yet",
-    created.every((login) => login.status === 200 && login.body?.version === ""),
+    "setup: both Logins are created, with no origins and no version yet",
+    created.every(
+      (login) =>
+        login.status === 200 && login.body?.version === "" && login.body?.origins === undefined,
+    ),
     created.map((login) => login.status).join(" "),
-  );
-  const unserved = await demo.call(
-    "POST",
-    "/flows",
-    { purpose: "register" },
-    { origin: MAIN_ORIGIN },
-  );
-  demo.expect(
-    "setup: an origin serves nothing before its Login is updated",
-    unserved.status === 409 && unserved.body?.code === "logins.origin_not_served",
-    `${unserved.status} ${unserved.body?.code}`,
   );
   const mainFirst = await demo.call("POST", "/logins/main/update");
   const backofficeFirst = await demo.call("POST", "/logins/backoffice/update");
@@ -187,11 +263,42 @@ export async function cases(demo: Demo): Promise<void> {
     mainFirst.body?.updated === true && backofficeFirst.body?.updated === true,
     `${mainFirst.status} ${backofficeFirst.status}`,
   );
+
+  demo.step("Setup: the applications web, office and mobile, each choosing its Login");
+  const unserved = await signUpOn(demo, MAIN_ORIGIN);
   demo.expect(
-    "setup: each origin serves its own Login",
-    (await asksForCompany(demo, MAIN_ORIGIN)) === false &&
-      (await asksForCompany(demo, BACKOFFICE_ORIGIN)) === false,
-    "see above",
+    "setup: an origin of no application is not served",
+    unserved.status === 409 && unserved.code === "logins.origin_not_served",
+    shown(unserved),
+  );
+  const web = await demo.call("POST", "/applications", {
+    application: demo.document("applications", "web"),
+    login: "main",
+    origins: [MAIN_ORIGIN],
+  });
+  const office = await demo.call("POST", "/applications", {
+    application: demo.document("applications", "office"),
+    login: "backoffice",
+    origins: [BACKOFFICE_ORIGIN],
+  });
+  const mobile = await demo.call("POST", "/applications", {
+    application: demo.document("applications", "mobile"),
+    login: "main",
+  });
+  demo.expect(
+    "setup: the applications are saved",
+    [web, office, mobile].every((application) => application.status === 201),
+    [web, office, mobile].map((application) => application.status).join(" "),
+  );
+  const mobileClient = mobile.body?.definition?.clients?.[0];
+  const throughMobile = (origin: string) =>
+    signUpThroughClient(demo, origin, mobileClient?.client_id, mobileClient?.redirect_uris?.[0]);
+  const onWeb = await signUpOn(demo, MAIN_ORIGIN);
+  const onOffice = await signUpOn(demo, BACKOFFICE_ORIGIN);
+  demo.expect(
+    "setup: each origin is served the Login its application chose",
+    onWeb.flow === "main-login" && onOffice.flow === "backoffice-login",
+    `web: ${shown(onWeb)}; office: ${shown(onOffice)}`,
   );
 
   const counted = async () => ({
@@ -454,5 +561,167 @@ export async function cases(demo: Demo): Promise<void> {
     "cli: no release, deployment or pin wording in what these commands print",
     said.length === 0,
     said.length === 0 ? "none" : (said[0]?.output.match(wording)?.[0] ?? ""),
+  );
+
+  demo.step("Before case 10: the fixture's resources saved again, and both Logins updated");
+  const again = [
+    await demo.call("POST", "/policies", demo.document("policies", "authentication")),
+    await demo.call("POST", "/schemas", demo.document("schemas", "end-user")),
+    await saveFlow(demo, demo.document("flows", "main-login")),
+    await saveFlow(demo, demo.document("flows", "backoffice-login")),
+    await demo.call("POST", "/logins/main/update"),
+    await demo.call("POST", "/logins/backoffice/update"),
+  ];
+  demo.expect(
+    "before case 10: saved, and both Logins take it",
+    again.every((answer) => answer.status < 300),
+    again.map((answer) => answer.status).join(" "),
+  );
+
+  demo.step("Case 10: a sign-up on web's origin, and an authorization request from mobile");
+  const tenWeb = await signUpOn(demo, MAIN_ORIGIN);
+  // mobile has no origin: its request goes to the issuer on office's origin.
+  const tenMobile = await throughMobile(BACKOFFICE_ORIGIN);
+  demo.expect(
+    "case 10: both get main's flow",
+    tenWeb.flow === "main-login" &&
+      tenMobile.flow === "main-login" &&
+      !tenWeb.company &&
+      !tenMobile.company,
+    `web: ${shown(tenWeb)}; mobile: ${shown(tenMobile)}`,
+  );
+
+  demo.step("Case 11: update Login main");
+  const elevenSaved = [
+    await demo.call("POST", "/schemas", schemaWith(demo, { company: true })),
+    await saveFlow(demo, flowCollecting(demo, "main-login", ["company"])),
+  ];
+  demo.expect(
+    "case 11: company is saved as a required field, collected by main-login",
+    elevenSaved.every((answer) => answer.status < 300),
+    elevenSaved.map((answer) => answer.status).join(" "),
+  );
+  const eleven = await demo.call("POST", "/logins/main/update");
+  const elevenWeb = await signUpOn(demo, MAIN_ORIGIN);
+  const elevenMobile = await throughMobile(BACKOFFICE_ORIGIN);
+  const elevenOffice = await signUpOn(demo, BACKOFFICE_ORIGIN);
+  demo.expect(
+    "case 11: 200; web and mobile see the change, office does not",
+    eleven.status === 200 &&
+      eleven.body?.updated === true &&
+      elevenWeb.company === true &&
+      elevenMobile.company === true &&
+      elevenMobile.flow === "main-login" &&
+      elevenOffice.company === false &&
+      elevenOffice.flow === "backoffice-login",
+    `${eleven.status}; web: ${shown(elevenWeb)}; mobile: ${shown(elevenMobile)}; office: ${shown(elevenOffice)}`,
+  );
+
+  demo.step("Case 12: set web's login to backoffice");
+  const versionsBefore = await counted();
+  const twelve = await demo.call("PUT", `/applications/${web.body?.id}/settings/login`, {
+    login: "backoffice",
+  });
+  const twelveWeb = await signUpOn(demo, MAIN_ORIGIN);
+  const twelveMain = await demo.call("GET", "/logins/main");
+  const twelveBackoffice = await demo.call("GET", "/logins/backoffice");
+  const versionsAfter = await counted();
+  const using = (login: Answer) =>
+    (login.body?.applications ?? [])
+      .map((application: { slug: string }) => application.slug)
+      .join(",");
+  demo.expect(
+    "case 12: 200, live at once, no Login update",
+    twelve.status === 200 &&
+      twelve.body?.login === "backoffice" &&
+      twelveMain.body?.version === eleven.body?.version &&
+      versionsAfter.deployments === versionsBefore.deployments &&
+      using(twelveMain) === "mobile" &&
+      using(twelveBackoffice) === "office,web",
+    `${twelve.status}; main is used by ${using(twelveMain)}, backoffice by ${using(twelveBackoffice)}`,
+  );
+  demo.expect(
+    "case 12: a sign-up on web's origin now behaves as backoffice does",
+    twelveWeb.flow === "backoffice-login" && twelveWeb.company === false,
+    `web: ${shown(twelveWeb)}`,
+  );
+
+  demo.step("Case 13: set an application's login to a Login that does not exist");
+  const thirteen = await demo.call("PUT", `/applications/${office.body?.id}/settings/login`, {
+    login: "nowhere",
+  });
+  demo.expect(
+    "case 13: 422, login_not_found",
+    thirteen.status === 422 && rules(thirteen).includes("login_not_found"),
+    `${thirteen.status} ${rules(thirteen).join(",")}`,
+  );
+
+  demo.step("Case 14: remove the login from an application");
+  const fourteen = await demo.call("PUT", `/applications/${web.body?.id}/settings/login`, {
+    login: null,
+  });
+  const fourteenWeb = await signUpOn(demo, MAIN_ORIGIN);
+  demo.expect(
+    "case 14: 200; its origin answers logins.origin_not_served",
+    fourteen.status === 200 &&
+      fourteen.body?.login === null &&
+      fourteenWeb.status === 409 &&
+      fourteenWeb.code === "logins.origin_not_served",
+    `${fourteen.status}; web: ${shown(fourteenWeb)}`,
+  );
+
+  demo.step("Case 15: a Login with no version yet, and an application pointed at it");
+  const empty = await demo.call("POST", "/logins", { slug: "empty", flows: ["main-login"] });
+  const fifteen = await demo.call("PUT", `/applications/${web.body?.id}/settings/login`, {
+    login: "empty",
+  });
+  demo.expect(
+    "case 15: 422, login_has_no_version",
+    empty.status === 200 &&
+      fifteen.status === 422 &&
+      rules(fifteen).includes("login_has_no_version"),
+    `${empty.status} ${fifteen.status} ${rules(fifteen).join(",")}`,
+  );
+  await demo.call("PUT", `/applications/${web.body?.id}/settings/login`, { login: "main" });
+
+  demo.step("CLI: an application chooses its Login");
+  const chosen = await demo.cli([
+    "application",
+    "set-login",
+    "web",
+    "backoffice",
+    "--non-interactive",
+  ]);
+  const users = await demo.cli(["logins", "status", "backoffice", "--non-interactive"]);
+  const missing = await demo.cli([
+    "application",
+    "set-login",
+    "web",
+    "nowhere",
+    "--non-interactive",
+  ]);
+  const back = await demo.cli(["application", "set-login", "web", "main", "--non-interactive"]);
+  demo.expect(
+    "cli: application set-login is live at once, and logins status lists the applications using the Login",
+    chosen.exitCode === 0 &&
+      chosen.output.includes("web uses the Login backoffice") &&
+      users.exitCode === 0 &&
+      /Used by:[\s\S]*\bweb\b/.test(users.output) &&
+      /Used by:[\s\S]*\boffice\b/.test(users.output) &&
+      back.exitCode === 0,
+    `exit ${chosen.exitCode}, ${users.exitCode}, ${back.exitCode}`,
+  );
+  demo.expect(
+    "cli: application set-login refuses a Login that does not exist",
+    missing.exitCode !== 0 && missing.output.includes("login_not_found"),
+    `exit ${missing.exitCode}`,
+  );
+  const saidLater = [chosen, users, missing, back].filter((run) => {
+    return /\b(release|deployment|deploy|pin)s?\b/i.test(run.output);
+  });
+  demo.expect(
+    "cli: no release, deployment or pin wording in what these commands print",
+    saidLater.length === 0,
+    saidLater.length === 0 ? "none" : "found",
   );
 }

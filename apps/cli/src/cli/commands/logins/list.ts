@@ -5,8 +5,8 @@ import { Telemetered } from "@/cli/telemetry/telemetered";
 import { escapeControlCharacters } from "@/lib/terminal-text";
 
 /**
- * The `logins list` command: the project's Logins: the origins each serves, the
- * flows it names, and whether something saved since waits for it.
+ * The `logins list` command: the project's Logins: the flows each names, the
+ * applications that use it, and whether something saved since waits for it.
  */
 export default class LoginsList extends Telemetered(ReadCommand) {
   static override description = "List the project's Logins and what waits for each.";
@@ -36,12 +36,18 @@ export default class LoginsList extends Telemetered(ReadCommand) {
       return `${login.updates.length} to update, ${login.ready ? "ready" : "not ready"}`;
     };
     const table = await this.tabulate(
-      ["login", "origins", "flows", "state"],
+      ["login", "flows", "applications", "state"],
       logins.map((login) => {
         return {
           login: escapeControlCharacters(login.slug),
-          origins: escapeControlCharacters(login.origins.join(", ")),
           flows: escapeControlCharacters(login.flows.join(", ")),
+          applications: escapeControlCharacters(
+            login.applications
+              .map((application) => {
+                return application.slug;
+              })
+              .join(", "),
+          ),
           state: state(login),
         };
       }),
