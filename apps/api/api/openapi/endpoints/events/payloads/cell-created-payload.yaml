@@ -1,0 +1,13 @@
+title: CellCreatedPayload
+type: object
+description: Payload for `cell.created` events. The join token never appears.
+properties:
+  cell_id:
+    type: string
+    description: The cell's id, such as `us1`.
+  jurisdiction:
+    type: string
+    description: Where the cell keeps its projects' data, such as `us`.
+  url:
+    type: string
+    description: Where the cell is served.

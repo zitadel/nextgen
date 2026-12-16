@@ -165,6 +165,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return projectErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixPlatform.ErrorCodePrefix("")):
 		return platformErrorResponse(e)
+	case strings.HasPrefix(e.Code, "cell."):
+		return cellErrorResponse(e)
 	case e.Code == domain.ErrRecentSignInRequired().Code:
 		// The session is still good, so no 401: an SDK clears its cookie on one.
 		return errorResponseWithStatusCode(http.StatusForbidden, e)

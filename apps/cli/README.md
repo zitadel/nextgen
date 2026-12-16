@@ -167,6 +167,7 @@ which ships in this package.
 * [`zitadel personal-access-token list`](#zitadel-personal-access-token-list)
 * [`zitadel personal-access-token revoke [TOKEN_ID]`](#zitadel-personal-access-token-revoke-token_id)
 * [`zitadel platform admin list`](#zitadel-platform-admin-list)
+* [`zitadel platform cell list`](#zitadel-platform-cell-list)
 * [`zitadel platform session get ID`](#zitadel-platform-session-get-id)
 * [`zitadel platform session list`](#zitadel-platform-session-list)
 * [`zitadel platform session revoke ID`](#zitadel-platform-session-revoke-id)
@@ -249,7 +250,8 @@ USAGE
     GET|POST|PUT|PATCH|DELETE] [-F <value>...] [--file <value>] [--paginate]
 
 ARGUMENTS
-  [OPERATION...]  An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit it to choose one.
+  [OPERATION...]  An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit
+                  it to choose one.
 
 FLAGS
   -F, --field=<value>...                  A field: name=value, or name:=json for JSON, typed by the operation's schema.
@@ -2470,6 +2472,41 @@ EXAMPLES
   $ zitadel platform admin list
 
   $ zitadel platform admin list --json
+```
+
+## `zitadel platform cell list`
+
+List the cells of the deployment, oldest first. Add one in the console, which asks you to sign in again.
+
+```
+USAGE
+  $ zitadel platform cell list [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
+    [--telemetry] [--fields <value>] [--plain]
+
+FLAGS
+  -c, --cwd=<value>      Project directory to operate on.
+  -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
+  -s, --server=<value>   Override the resolved server URL.
+  -v, --verbose          Verbose logging.
+      --[no-]color       Colorize human output. Disable with --no-color; NO_COLOR and FORCE_COLOR are honored too.
+      --debug            Debug logging.
+      --fields=<value>   Fields to show and to return under --json, comma-separated dot-paths (e.g.
+                         id,attributes.email). Defaults to the command's own columns.
+      --input=<value>    The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
+                         positional arguments go under "args". Only the global flags may stand beside it.
+      --plain            Tab-separated rows with no header, for piping. Implied when stdout is not a terminal.
+      --[no-]telemetry   Send anonymous usage analytics. Disable with --no-telemetry.
+
+GLOBAL FLAGS
+  --json  Format output as json.
+
+DESCRIPTION
+  List the cells of the deployment, oldest first. Add one in the console, which asks you to sign in again.
+
+EXAMPLES
+  $ zitadel platform cell list
+
+  $ zitadel platform cell list --json
 ```
 
 ## `zitadel platform session get ID`

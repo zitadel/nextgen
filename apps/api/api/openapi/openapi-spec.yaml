@@ -235,6 +235,8 @@ paths:
     $ref: endpoints/platform_admins/methods.yaml
   /platform/admins/{user_id}:
     $ref: endpoints/platform_admins/by_id/methods.yaml
+  /platform/cells:
+    $ref: endpoints/platform_cells/methods.yaml
   /platform/teams/{team_id}/memberships/{user_id}/role:
     $ref: endpoints/platform_team_roles/methods.yaml
   /projects/{project_id}/users/me/schema:
@@ -609,6 +611,12 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-token-revoked.yaml
   branding.created:
     $ref: endpoints/events/webhooks/branding-created.yaml
+  cell.created:
+    $ref: endpoints/events/webhooks/cell-created.yaml
+  cell.joined:
+    $ref: endpoints/events/webhooks/cell-joined.yaml
+  cell.key_added:
+    $ref: endpoints/events/webhooks/cell-key_added.yaml
   claim.challenge_created:
     $ref: endpoints/events/webhooks/claim-challenge_created.yaml
   claim.completed:

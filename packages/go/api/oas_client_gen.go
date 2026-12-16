@@ -317,6 +317,25 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff
 	CreateAuthAttemptHandoff(ctx context.Context, params CreateAuthAttemptHandoffParams) (CreateAuthAttemptHandoffRes, error)
+	// CreateCell invokes createCell operation.
+	//
+	// Adds a cell to the deployment, `pending` until it joins, and answers its one-time join token, shown
+	// this once ([ADR 102] §7). The cell's server starts with its id, the platform's URL and the token,
+	// and joins within 15 minutes; the token works once. Writes a `cell.created` event in the platform
+	// project with the caller as actor. A token that expired before the cell joined cannot be renewed: add
+	// the cell again under a new id.
+	//
+	// Only a platform admin calls it, and only from their own console session, signed in within the last
+	// 15 minutes and after their password was last set, as `createPlatformAdmin` (`POST /platform/admins`)
+	// asks. The operation takes the session cookie alone, so a token answers `401`; an older sign-in
+	// answers `403 auth.sign_in_required`. Cookie requests follow that scheme's CSRF rules.
+	//
+	// A cell id the deployment has answers `409 cell.already_exists`.
+	//
+	// [ADR 102]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/102-cells-ask-the-platform-who-is-calling.md
+	//
+	// POST /platform/cells
+	CreateCell(ctx context.Context, request *CreateCellRequest) (CreateCellRes, error)
 	// CreateDeployment invokes createDeployment operation.
 	//
 	// Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
@@ -2303,6 +2322,18 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/branding
 	ListBranding(ctx context.Context, params ListBrandingParams) (ListBrandingRes, error)
+	// ListCells invokes listCells operation.
+	//
+	// Lists the deployment's cells, oldest first: each cell's id, jurisdiction, URL and state ([ADR 102]
+	// §7). No join token is ever listed.
+	//
+	// Only a platform admin lists them (`403 platform.permission_denied`). A token issued on an identity
+	// assertion never holds `platform.read`.
+	//
+	// [ADR 102]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/102-cells-ask-the-platform-who-is-calling.md
+	//
+	// GET /platform/cells
+	ListCells(ctx context.Context) (ListCellsRes, error)
 	// ListDeploymentVariables invokes listDeploymentVariables operation.
 	//
 	// Returns the variable values the deployment froze when it was made. Later changes to the project's
@@ -6671,6 +6702,144 @@ func (c *Client) sendCreateAuthAttemptHandoff(ctx context.Context, params Create
 
 	stage = "DecodeResponse"
 	result, err := decodeCreateAuthAttemptHandoffResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// CreateCell invokes createCell operation.
+//
+// Adds a cell to the deployment, `pending` until it joins, and answers its one-time join token, shown
+// this once ([ADR 102] §7). The cell's server starts with its id, the platform's URL and the token,
+// and joins within 15 minutes; the token works once. Writes a `cell.created` event in the platform
+// project with the caller as actor. A token that expired before the cell joined cannot be renewed: add
+// the cell again under a new id.
+//
+// Only a platform admin calls it, and only from their own console session, signed in within the last
+// 15 minutes and after their password was last set, as `createPlatformAdmin` (`POST /platform/admins`)
+// asks. The operation takes the session cookie alone, so a token answers `401`; an older sign-in
+// answers `403 auth.sign_in_required`. Cookie requests follow that scheme's CSRF rules.
+//
+// A cell id the deployment has answers `409 cell.already_exists`.
+//
+// POST /platform/cells
+//
+// [ADR 102]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/102-cells-ask-the-platform-who-is-calling.md
+func (c *Client) CreateCell(ctx context.Context, request *CreateCellRequest) (CreateCellRes, error) {
+	res, err := c.sendCreateCell(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendCreateCell(ctx context.Context, request *CreateCellRequest) (res CreateCellRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("createCell"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/platform/cells"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, CreateCellOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/cells"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeCreateCellRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, CreateCellOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeCreateCellResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -23308,6 +23477,137 @@ func (c *Client) sendListBranding(ctx context.Context, params ListBrandingParams
 
 	stage = "DecodeResponse"
 	result, err := decodeListBrandingResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListCells invokes listCells operation.
+//
+// Lists the deployment's cells, oldest first: each cell's id, jurisdiction, URL and state ([ADR 102]
+// §7). No join token is ever listed.
+//
+// Only a platform admin lists them (`403 platform.permission_denied`). A token issued on an identity
+// assertion never holds `platform.read`.
+//
+// GET /platform/cells
+//
+// [ADR 102]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/102-cells-ask-the-platform-who-is-calling.md
+func (c *Client) ListCells(ctx context.Context) (ListCellsRes, error) {
+	res, err := c.sendListCells(ctx)
+	return res, err
+}
+
+func (c *Client) sendListCells(ctx context.Context) (res ListCellsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listCells"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/cells"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListCellsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/cells"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListCellsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, ListCellsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListCellsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

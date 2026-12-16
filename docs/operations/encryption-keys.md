@@ -295,6 +295,11 @@ Rotation is driven entirely by configuration; there is no API call or CLI comman
 The plaintext key material is unchanged by rotation, so nothing encrypted *by* a project KEK or a purpose-scoped key has
 to be re-encrypted. Only the small wrapped-key column is rewritten, which is why routine rotation is cheap.
 
+A cell's own Ed25519 signing key, the one it signs its calls to the platform with
+([ADR 102 §7](../adrs/102-cells-ask-the-platform-who-is-calling.md#7-cells-are-enrolled-and-every-call-is-signed)),
+is wrapped by the master key too, in `cell_signing_keys`. The re-wrap does not reach it yet: keep the master key that
+wrapped it configured, or rotate the cell's signing key after a master key rotation.
+
 ### Rotating from an RSA master key
 
 Deployments set up before master keys became AES-256 have an RSA master key. Moving to AES is an ordinary rotation with

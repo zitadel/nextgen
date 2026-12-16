@@ -1,0 +1,47 @@
+type: object
+title: Cell
+description: |
+  A cell of the deployment: a server that holds projects in one
+  jurisdiction, and asks the platform about platform credentials
+  ([ADR 102](https://github.com/zitadel/nextgen/blob/main/docs/adrs/102-cells-ask-the-platform-who-is-calling.md) §7).
+additionalProperties: false
+required:
+  - id
+  - jurisdiction
+  - url
+  - state
+  - created_at
+  - updated_at
+properties:
+  id:
+    type: string
+    description: The cell's id, which every project id it mints names (`proj_us1_…`).
+    example: us1
+  jurisdiction:
+    type: string
+    description: Where the cell keeps its projects' data.
+    example: us
+  url:
+    type: string
+    format: uri
+    description: Where the cell is served.
+    example: https://us1.example.com
+  state:
+    type: string
+    enum:
+      - pending
+      - active
+      - draining
+      - retired
+    description: |
+      `pending`: added, and not joined yet. `active`: joined; new projects
+      go to it. `draining`: serves its projects, and takes no new ones.
+      `retired`: the platform refuses its calls.
+  created_at:
+    type: string
+    format: date-time
+    description: When a platform admin added the cell.
+  updated_at:
+    type: string
+    format: date-time
+    description: When the cell last changed state.

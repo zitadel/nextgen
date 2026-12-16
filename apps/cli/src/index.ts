@@ -37,6 +37,7 @@ import PatList from "./cli/commands/personal-access-token/list";
 import PatRevoke from "./cli/commands/personal-access-token/revoke";
 import Preview from "./cli/commands/preview/index";
 import PlatformAdminList from "./cli/commands/platform/admin/list";
+import PlatformCellList from "./cli/commands/platform/cell/list";
 import PlatformTeamMemberAdd from "./cli/commands/platform/team/member/add";
 import PlatformTeamMemberRm from "./cli/commands/platform/team/member/rm";
 import PlatformTeamRoleGet from "./cli/commands/platform/team/role/get";
@@ -125,6 +126,7 @@ export const WORKFLOW_COMMANDS = {
   "preview:list": PreviewList,
   "preview:rm": PreviewRm,
   "platform:admin:list": PlatformAdminList,
+  "platform:cell:list": PlatformCellList,
   "platform:team:member:add": PlatformTeamMemberAdd,
   "platform:team:member:rm": PlatformTeamMemberRm,
   "platform:team:role:get": PlatformTeamRoleGet,

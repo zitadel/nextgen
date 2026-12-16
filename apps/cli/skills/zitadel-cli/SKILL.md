@@ -328,6 +328,13 @@ connected to it always reads the ones that match the server.
   platform admin may (`E_AUTH` otherwise). Making or ending one takes a
   fresh sign-in in the console and refuses any token, so the CLI has no
   command for it: send the person to the console.
+- **Cells.** `zitadel platform cell list` lists the deployment's cells,
+  oldest first, each with its `id`, `jurisdiction`, `url` and `state`
+  (`pending` until it joins, `active`, `draining`, `retired`), as the person
+  signed in; only a platform admin may (`E_AUTH` otherwise). No join token is
+  ever listed. Adding a cell answers its one-time join token and, like making a
+  platform admin, takes a fresh sign-in in the console and refuses any token,
+  so the CLI has no command for it.
 - **Telemetry.** The CLI sends anonymous usage telemetry by default, and
   agent-driven runs are exactly the ones worth learning from — leave it on.
   Don't add `--no-telemetry` to commands. An opt-out exists for users who need
