@@ -61,10 +61,10 @@ func doubleServers(t *testing.T, serve func(mount string) http.HandlerFunc) api.
 		return apiDouble{Server: server.(*oasapi.Server), serve: serve(mount)}
 	}
 	return api.Servers{
-		API:    double(servers.API, "api"),
-		Probes: double(servers.Probes, "probes"),
-		Root:   double(servers.Root, "root"),
-		CellID: servers.CellID,
+		API:       double(servers.API, "api"),
+		Probes:    double(servers.Probes, "probes"),
+		Root:      double(servers.Root, "root"),
+		Placement: servers.Placement,
 	}
 }
 

@@ -37,10 +37,10 @@ type Servers struct {
 	// own paths (/platform/users and the like). Its project paths are
 	// refused.
 	PlatformProjectID string
-	// CellID is the server's cell, domain.DefaultCellID unless set. A project
-	// path whose id names another cell, or none, answers as a project that
-	// does not exist (ADR 103 §11).
-	CellID string
+	// Placement says which projects the project paths serve: those of the
+	// server's cell (domain.DefaultCellID unless set), and how a project of
+	// another cell is answered (ADR 103 §8, §11).
+	Placement ProjectPlacement
 }
 
 // RootPathAttribute marks the spans and metrics of an operation a request
@@ -74,7 +74,7 @@ func NewServers(h api.Handler, sec api.SecurityHandler, opts ...api.ServerOption
 	if err != nil {
 		return Servers{}, err
 	}
-	return Servers{API: prefixed, Probes: probes, Root: root, CellID: domain.DefaultCellID}, nil
+	return Servers{API: prefixed, Probes: probes, Root: root, Placement: ProjectPlacement{Cell: domain.DefaultCellID}}, nil
 }
 
 // MountAPI mounts servers on mux, each behind chain. The API answers under
@@ -90,14 +90,14 @@ func MountAPI(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler
 	// Exact path ahead of the prefix catch-all; observe only so tools need
 	// no CSRF or session cookie.
 	mux.Handle(openapibundled.Path, observe(openAPIDocumentHandler()))
-	prefixed := chain(withPathProjects(withLegacyPrimaryTargets(servers.API), client.PathPrefix, servers.PlatformProjectID, servers.CellID))
+	prefixed := chain(withPathProjects(withLegacyPrimaryTargets(servers.API), client.PathPrefix, servers.PlatformProjectID, servers.Placement))
 	mux.Handle(client.PathPrefix+"/", prefixed)
 	mux.Handle(client.PathPrefix, prefixed)
 	probes := chain(servers.Probes)
 	for _, path := range probePaths {
 		mux.Handle(path, probes)
 	}
-	mux.Handle("/", chain(withRootPathDeprecation(withPathProjects(withLegacyPrimaryTargets(servers.Root), "", servers.PlatformProjectID, servers.CellID))))
+	mux.Handle("/", chain(withRootPathDeprecation(withPathProjects(withLegacyPrimaryTargets(servers.Root), "", servers.PlatformProjectID, servers.Placement))))
 }
 
 // rootPathDeprecatedSince is the day the API moved under client.PathPrefix,

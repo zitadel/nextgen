@@ -7,35 +7,58 @@ import (
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
 )
 
+// ProjectPlacement says which projects a server's project paths serve, read
+// from the id alone (ADR 103 §8, §11).
+type ProjectPlacement struct {
+	// Cell is the server's cell: a project path names a project of it.
+	Cell string
+	// Misdirect answers a project of another cell 421 cell.misdirected,
+	// naming that cell, as a server of a deployment with cells does. Off, it
+	// is 404, as for a project that does not exist: an `all` server is
+	// alone, and no other cell's project is anywhere it knows of.
+	Misdirect bool
+	// Platform serves a project of every cell on the platform's own paths
+	// ([SidePlatform], a project's access), as the platform does: it keeps
+	// the access of every project, wherever the project is.
+	Platform bool
+}
+
 // projectCellRefusal is the answer to a path's project this server does not
 // hold by its id alone, before any lookup (ADR 103 §8, §11), or nil when the
-// id names cell, this server's cell, or is the platform project's.
+// id names placement's cell, is the platform project's, or the path is one
+// the platform serves for every cell (platformPath) and placement is the
+// platform's.
 //
-// In `all` the answer is 404: an id of another cell, or of none, is never
-// minted here (a server mints every project id in its own cell), so no
-// operation under that path can find anything. It is the router's own
-// req.not_found, as for the platform project's paths, and not an operation's
-// proj.not_found: it comes before authentication and before any operation
-// runs, and no operation declares it. The cell role answers an id of another
-// cell with 421 cell.misdirected naming that cell instead; this is the one
-// place that decides it.
-func projectCellRefusal(projectID, cell string) error {
-	place, idCell := domain.PlaceProject(projectID, cell)
+// An id that names no cell is 404: no server holds it. It is the router's
+// own req.not_found, as for the platform project's paths, and not an
+// operation's proj.not_found: it comes before authentication and before any
+// operation runs. An id of another cell is 404 in `all` too, where no other
+// cell exists; in a deployment with cells it is 421 cell.misdirected naming
+// that cell, which every operation declares. This is the one place that
+// decides it.
+func projectCellRefusal(projectID string, placement ProjectPlacement, platformPath bool) error {
+	place, idCell := domain.PlaceProject(projectID, placement.Cell)
 	switch place {
 	case domain.ProjectHere:
 		return nil
 	case domain.ProjectElsewhere:
+		switch {
+		case placement.Platform && platformPath:
+			return nil
+		case placement.Misdirect:
+			return domain.ErrProjectOfAnotherCell(idCell)
+		}
 		return domain.ErrRequestNotFound().WithMessage("No such project on this server: its id names the cell " + idCell + ".")
 	default: // domain.ProjectNowhere
 		return domain.ErrRequestNotFound().WithMessage("No such project: its id names no cell.")
 	}
 }
 
-// refuseProjectCell answers a request whose path names a project of another
-// cell, or of none, with projectCellRefusal's answer, and reports whether it
+// refuseProjectCell answers a request whose path names a project this server
+// does not serve with projectCellRefusal's answer, and reports whether it
 // did.
-func refuseProjectCell(w http.ResponseWriter, r *http.Request, projectID, cell string) bool {
-	err := projectCellRefusal(projectID, cell)
+func refuseProjectCell(w http.ResponseWriter, r *http.Request, projectID string, placement ProjectPlacement, platformPath bool) bool {
+	err := projectCellRefusal(projectID, placement, platformPath)
 	if err == nil {
 		return false
 	}

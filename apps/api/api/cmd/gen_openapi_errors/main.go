@@ -142,6 +142,7 @@ var sharedResponses = map[int][]string{
 	http.StatusInternalServerError: {"internal"},
 	http.StatusNotImplemented:      {"not_implemented"},
 	http.StatusServiceUnavailable:  {"platform.unavailable", "unavailable"},
+	http.StatusMisdirectedRequest:  {"cell.misdirected"},
 }
 
 // serverFaultStatuses carry only the server's own faults. An operation that
@@ -387,6 +388,9 @@ func writeErrorResponses(
 		}
 		if endpoint.projectOnPath {
 			errFuncs = append(errFuncs, projectOnPathErrors...)
+		}
+		if !servedEverywhere[endpoint.operationID] {
+			errFuncs = append(errFuncs, routingErrors...)
 		}
 		errFuncs = slices.DeleteFunc(errFuncs, func(errFunc string) bool {
 			return slices.Contains(remappedErrors, errFunc)
@@ -1324,6 +1328,21 @@ var csrfErrors = []string{
 // names, before dispatch (ADR 036, amendment of 2026-11-25).
 var personTokenErrors = []string{
 	"domain.ErrAuthScopeInsufficient",
+}
+
+// routingErrors join for every operation one side of a deployment with
+// cells serves (ADR 103 §8): a server of the other side, or a cell asked
+// about another cell's project, answers it 421 before dispatch, saying who
+// serves it.
+var routingErrors = []string{
+	"domain.ErrCellMisdirected",
+}
+
+// servedEverywhere are the operations every server serves, whatever its
+// role: the health probes.
+var servedEverywhere = map[string]bool{
+	"getLive":  true,
+	"getReady": true,
 }
 
 // projectOnPathErrors join for operations that name their project in the

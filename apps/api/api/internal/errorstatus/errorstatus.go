@@ -26,6 +26,7 @@ var httpStatusByName = map[string]int{
 	"StatusConflict":              http.StatusConflict,
 	"StatusGone":                  http.StatusGone,
 	"StatusPreconditionFailed":    http.StatusPreconditionFailed,
+	"StatusMisdirectedRequest":    http.StatusMisdirectedRequest,
 	"StatusRequestEntityTooLarge": http.StatusRequestEntityTooLarge,
 	"StatusUnprocessableEntity":   http.StatusUnprocessableEntity,
 	"StatusTooManyRequests":       http.StatusTooManyRequests,

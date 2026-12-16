@@ -178,7 +178,7 @@ func TestAnEscapedPlatformProjectPathIsRefused(t *testing.T) {
 	assert.Empty(t, got)
 
 	var routed []string
-	router := withPathProjects(routeRecorder{Router: servers.API, routed: &routed}, client.PathPrefix, "proj_platform", "local")
+	router := withPathProjects(routeRecorder{Router: servers.API, routed: &routed}, client.PathPrefix, "proj_platform", ProjectPlacement{Cell: "local"})
 	for _, path := range []string{"/api/v1/platform/flows", "/api/v1/%70latform/flows", "/api/v1/projects/proj%5Fplatform/flows"} {
 		router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, path, nil))
 	}
@@ -271,7 +271,7 @@ func TestToolRequestsAreServedAsTheNetworksAre(t *testing.T) {
 	handler := WithToolPathProjects(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		project, _ := PathProject(r.Context())
 		served = append(served, r.URL.Path+" "+project)
-	}), "proj_platform", "local")
+	}), "proj_platform", ProjectPlacement{Cell: "local"})
 
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/v1/platform/users/query", nil))
@@ -300,7 +300,7 @@ func TestAPathBelowProjectsQueryNamesAProject(t *testing.T) {
 	handler := WithToolPathProjects(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		project, ok := PathProject(r.Context())
 		served = append(served, fmt.Sprintf("%s %s %t", r.URL.Path, project, ok))
-	}), "proj_platform", "local")
+	}), "proj_platform", ProjectPlacement{Cell: "local"})
 
 	codes := map[string]int{}
 	for _, path := range []string{"/api/v1/projects/query", "/api/v1/projects/query/users/usr_1", "/api/v1/projects/query/users/query"} {
