@@ -38,30 +38,27 @@ function routeGuard(guard: Guard): CanActivateFn & CanActivateChildFn {
 }
 
 /**
- * What a navigation knows about the redirects of these guards that led to it. It travels in the
- * navigation's `info`, which the router carries over every further redirect, route-level
- * `redirectTo` included, so a guard can tell that it is being asked again because of its own answer.
+ * What a navigation knows about the redirects of these guards that led to it.
  */
-class GuardRedirects {
+interface GuardRedirects {
   /**
-   * The guards that redirected, one token per guard.
+   * The guards that redirected, by key. A key comes from a guard's kind and target, so a guard that
+   * an application builds again on every run is still the same guard.
    */
-  readonly guards: ReadonlySet<object>;
+  readonly guards: ReadonlySet<string>;
 
   /**
    * Whether the last of them had just read a signed-out answer.
    */
   readonly signedOut: boolean;
-
-  /**
-   * @param guards - The guards that redirected, one token per guard.
-   * @param signedOut - Whether the last of them had just read a signed-out answer.
-   */
-  constructor(guards: ReadonlySet<object>, signedOut: boolean) {
-    this.guards = guards;
-    this.signedOut = signedOut;
-  }
 }
+
+/**
+ * The redirects behind a URL these guards sent the router to. The router starts the redirected
+ * navigation with that very URL tree, and a route's `redirectTo` stays inside that navigation. The
+ * navigation's `info` belongs to the application and is left alone.
+ */
+const redirects = new WeakMap<UrlTree, GuardRedirects>();
 
 /**
  * The redirects of these guards that led to the navigation that is running.
@@ -70,29 +67,32 @@ class GuardRedirects {
  * @returns The redirects so far, none for a navigation that no guard here caused.
  */
 function redirectsSoFar(router: Router): GuardRedirects {
-  const info = router.getCurrentNavigation()?.extras.info;
-  return info instanceof GuardRedirects ? info : new GuardRedirects(new Set(), false);
+  const navigation = router.getCurrentNavigation();
+  const known = navigation ? redirects.get(navigation.initialUrl) : undefined;
+  return known ?? { guards: new Set(), signedOut: false };
 }
 
 /**
  * A redirect that leaves the history entry to the router, which replaces it for a page load and for
  * Back or Forward, and adds one for a link, so the page the visitor came from stays.
  *
+ * The target always reaches the address bar, also when the navigation it replaces asked for
+ * `skipLocationChange` or another `browserUrl`: the sign-in widget reads `next` from there.
+ *
  * @param target - Where to go.
  * @param before - The redirects that led here.
- * @param guard - The token of the guard that redirects.
+ * @param guard - The key of the guard that redirects.
  * @param signedOut - Whether that guard just read a signed-out answer.
  * @returns What the guard returns to the router.
  */
 function redirect(
   target: UrlTree,
   before: GuardRedirects,
-  guard: object,
+  guard: string,
   signedOut: boolean,
 ): RedirectCommand {
-  return new RedirectCommand(target, {
-    info: new GuardRedirects(new Set([...before.guards, guard]), signedOut),
-  });
+  redirects.set(target, { guards: new Set([...before.guards, guard]), signedOut });
+  return new RedirectCommand(target, { skipLocationChange: false, browserUrl: undefined });
 }
 
 /**
@@ -134,32 +134,6 @@ function returnQuery(location: Location, document: Document, url: string): { nex
     return {};
   }
   return { next: `${target.pathname}${target.search}${target.hash}` };
-}
-
-/**
- * The router URL a `next` query parameter names, the reverse of {@link returnQuery}.
- *
- * The value comes from the address bar, so anyone can have written it. It counts only as a path on
- * the app's own origin and under its base href.
- *
- * @param location - The application's location.
- * @param document - The application's document.
- * @param next - The parameter's value, or `null` when the URL has none.
- * @returns The router URL to go to, or `null` when `next` names no page of this app.
- */
-function returnUrl(location: Location, document: Document, next: string | null): string | null {
-  if (!next?.startsWith("/")) {
-    return null;
-  }
-  const { origin } = document.location;
-  const target = new URL(next, origin);
-  if (target.origin !== origin || target.pathname.startsWith("//")) {
-    return null;
-  }
-  const external = `${target.pathname}${target.search}${target.hash}`;
-  const internal = location.normalize(external);
-  const rebuilt = new URL(location.prepareExternalUrl(internal), origin);
-  return rebuilt.href === target.href ? internal : null;
 }
 
 /**
@@ -255,7 +229,7 @@ export interface ZitadelSignedOutOptions {
  */
 export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & CanActivateChildFn {
   const loginPath = options.loginPath ?? "/login";
-  const guard = {};
+  const guard = `signedIn:${loginPath}`;
   return routeGuard(async (state) => {
     if (!isPlatformBrowser(inject(PLATFORM_ID))) {
       throw new Error(
@@ -304,8 +278,9 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
 /**
  * A route guard for pages that only a signed-out visitor needs, such as the sign-in page.
  *
- * It waits for the session's answer and sends a signed-in visitor to the page named in the URL's
- * `next` parameter, or to {@link ZitadelSignedOutOptions.redirectTo}. It reads again before it turns
+ * It waits for the session's answer and sends a signed-in visitor to
+ * {@link ZitadelSignedOutOptions.redirectTo}. It does not read `next`, which belongs to the sign-in
+ * widget. It reads again before it turns
  * a visitor away, so an expired session gets the page. If the redirect leads back to the guarded
  * page, for example through a route's `redirectTo`, the page opens. Everyone else gets the
  * page, including when the read fails twice and during server rendering: a sign-in page must stay
@@ -328,17 +303,18 @@ export function signedOut(
   options: ZitadelSignedOutOptions = {},
 ): CanActivateFn & CanActivateChildFn {
   const redirectTo = options.redirectTo ?? "/";
-  const guard = {};
+  const guard = `signedOut:${redirectTo}`;
   return routeGuard(async (state) => {
     if (!isPlatformBrowser(inject(PLATFORM_ID))) {
       return true;
     }
     const router = inject(Router);
-    const location = inject(Location);
     const document = inject(DOCUMENT);
     const hash = inject(LocationStrategy) instanceof HashLocationStrategy;
     const query = state.root.queryParamMap;
-    const pageQuery = new URLSearchParams(hash ? document.location.search : "");
+    const pageQuery = new URLSearchParams(
+      hash && !router.navigated ? document.location.search : "",
+    );
     if (PENDING_SIGN_IN_PARAMS.some((param) => query.has(param) || pageQuery.has(param))) {
       return true;
     }
@@ -350,8 +326,7 @@ export function signedOut(
       return status === "authenticated" || !before.signedOut;
     });
     if (snapshot.status === "authenticated" && !snapshot.error) {
-      const next = hash ? null : returnUrl(location, document, query.get("next"));
-      return redirect(router.parseUrl(next ?? redirectTo), before, guard, false);
+      return redirect(router.parseUrl(redirectTo), before, guard, false);
     }
     return true;
   });

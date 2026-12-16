@@ -5,12 +5,13 @@ import {
   ErrorHandler,
   inject,
   PendingTasks,
+  provideAppInitializer,
   provideEnvironmentInitializer,
 } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
 import { configureZitadel } from "@zitadel/sdk-core/config";
-import { sessionStore, userStore } from "@zitadel/sdk-core/session";
+import { createSessionStore, sessionStore, userStore } from "@zitadel/sdk-core/session";
 import { commands } from "vitest/browser";
 import { describe, expect, vi } from "vitest";
 
@@ -183,6 +184,43 @@ describe("SharedResources", () => {
 
     expect(appRef.injector.get(SharedResources).bind(userStore()).status()).toBe("authenticated");
     appRef.destroy();
+  });
+
+  it("does not read before an app initializer has configured the project", async () => {
+    applySession(SIGNED_IN);
+    let projectId: string | undefined;
+    const store = createSessionStore({
+      config: () => {
+        return { projectId, proxyPath: "/__nextgen" };
+      },
+      events: new EventTarget(),
+    });
+    const duringStartup: string[] = [];
+    document.body.replaceChildren(document.createElement("app-root"));
+
+    const appRef = await bootstrapApplication(Root, {
+      providers: [
+        provideAppInitializer(async () => {
+          const bound = inject(SharedResources).bind(store);
+          await new Promise((resolve) => {
+            setTimeout(resolve, 100);
+          });
+          duringStartup.push(bound.status());
+          projectId = PROJECT_ID;
+        }),
+      ],
+    });
+
+    try {
+      expect(duringStartup).toEqual(["loading"]);
+      const bound = appRef.injector.get(SharedResources).bind(store);
+      await vi.waitFor(() => {
+        expect(bound.status()).toBe("authenticated");
+      });
+    } finally {
+      appRef.destroy();
+      document.body.replaceChildren();
+    }
   });
 
   it("stops following the store when the application is destroyed", async () => {

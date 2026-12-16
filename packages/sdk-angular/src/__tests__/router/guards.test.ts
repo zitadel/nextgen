@@ -2,6 +2,7 @@ import { APP_BASE_HREF } from "@angular/common";
 import { Component, ErrorHandler, inject, type Provider } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import {
+  type CanActivateFn,
   NavigationEnd,
   provideRouter,
   RedirectCommand,
@@ -220,6 +221,54 @@ describe("signedIn()", () => {
     );
   });
 
+  it("leaves the navigation's info to the application", async () => {
+    await answeredWith(null);
+    TestBed.configureTestingModule({ providers: [provideRouter(ROUTES)] });
+    const router = TestBed.inject(Router);
+    const infos: unknown[] = [];
+    const events = router.events.subscribe((event) => {
+      if (event instanceof NavigationEnd) {
+        infos.push(router.getCurrentNavigation()?.extras.info);
+      }
+    });
+
+    try {
+      await router.navigateByUrl("/profile", { info: { transition: "slide" } });
+    } finally {
+      events.unsubscribe();
+    }
+
+    expect(infos).toEqual([{ transition: "slide" }]);
+  });
+
+  it.each([{ skipLocationChange: true }, { browserUrl: "/elsewhere" }])(
+    "puts next in the address bar of a navigation with %o",
+    async (extras) => {
+      await answeredWith(null);
+      TestBed.configureTestingModule({ providers: [provideRouter(ROUTES)] });
+      const router = TestBed.inject(Router);
+      const shown: unknown[] = [];
+      const events = router.events.subscribe((event) => {
+        if (event instanceof NavigationEnd) {
+          const navigation = router.getCurrentNavigation();
+          shown.push({
+            skipLocationChange: Boolean(navigation?.extras.skipLocationChange),
+            browserUrl: navigation?.extras.browserUrl,
+          });
+        }
+      });
+
+      try {
+        await router.navigateByUrl("/profile", extras);
+      } finally {
+        events.unsubscribe();
+      }
+
+      expect(router.url).toBe("/login?next=%2Fprofile");
+      expect(shown).toEqual([{ skipLocationChange: false, browserUrl: undefined }]);
+    },
+  );
+
   it("guards the children of a route as canActivateChild", async () => {
     await answeredWith(null);
 
@@ -370,6 +419,27 @@ describe("a guard whose redirect comes back to it", () => {
     ).resolves.toEqual(behindTheGuard);
   });
 
+  it("signedIn() stops when the application builds the guard again on every run", async () => {
+    await answeredWith(null);
+
+    await expect(
+      refused(
+        [
+          {
+            path: "login",
+            component: Page,
+            canActivate: [
+              (...args: Parameters<CanActivateFn>) => {
+                return signedIn()(...args);
+              },
+            ],
+          },
+        ],
+        "/login",
+      ),
+    ).resolves.toEqual(behindTheGuard);
+  });
+
   it("signedOut() opens its page when a route redirects redirectTo back to it", async () => {
     await answeredWith(SIGNED_IN);
 
@@ -433,22 +503,8 @@ describe("signedOut()", () => {
     await expect(visit("/login")).resolves.toMatchObject({ url: "/login" });
   });
 
-  it("sends a signed-in visitor to the page named in next", async () => {
-    await answeredWith(SIGNED_IN);
-
-    await expect(visit("/login?next=%2Fsign-in")).resolves.toMatchObject({ url: "/sign-in" });
-  });
-
-  it("takes the base href off next", async () => {
-    await answeredWith(SIGNED_IN);
-
-    await expect(
-      visit("/login?next=%2Fbase%2Fsign-in", [{ provide: APP_BASE_HREF, useValue: "/base/" }]),
-    ).resolves.toMatchObject({ url: "/sign-in" });
-  });
-
-  it.each(["https://evil.example/", "//evil.example", "/\\evil.example", "sign-in"])(
-    "ignores next when it is %s",
+  it.each(["/sign-in", "/no-such-page", "https://evil.example/"])(
+    "sends a signed-in visitor to redirectTo although next is %s",
     async (next) => {
       await answeredWith(SIGNED_IN);
 
@@ -476,6 +532,23 @@ describe("signedOut()", () => {
       }
     },
   );
+
+  it("stops honoring auth_request in the page URL after the first hash navigation", async () => {
+    await answeredWith(SIGNED_IN);
+    const original = window.location.href;
+    history.replaceState(history.state, "", "?auth_request=abc");
+    try {
+      TestBed.configureTestingModule({ providers: [provideRouter(ROUTES, withHashLocation())] });
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl("/sign-in");
+
+      await router.navigateByUrl("/login");
+
+      expect(router.url).toBe("/");
+    } finally {
+      history.replaceState(history.state, "", original);
+    }
+  });
 
   it("sends a signed-in visitor to redirectTo", async () => {
     await answeredWith(SIGNED_IN);

@@ -1,5 +1,6 @@
 import { isPlatformBrowser } from "@angular/common";
 import {
+  ApplicationInitStatus,
   computed,
   DestroyRef,
   inject,
@@ -58,14 +59,19 @@ export class SharedResources {
   private readonly bound = new Map<Injector, Map<object, unknown>>();
   private readonly injector = inject(Injector);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
+  private readonly initializers = inject(ApplicationInitStatus);
 
   /**
    * Returns an injector's binding of a store, and makes it on the first call.
    *
-   * An environment injector has no render of its own to wait for, so in a browser the binding
-   * connects at once and holds what the store holds, also while a server-rendered page hydrates. A
-   * component that must hydrate with the server's `loading` makes its own binding, which waits for
-   * that component's render. A server never connects.
+   * An environment injector has no render of its own to wait for, so in a browser the binding holds
+   * what the store holds, also while a server-rendered page hydrates. A component that must hydrate
+   * with the server's `loading` makes its own binding, which waits for that component's render. A
+   * server never connects.
+   *
+   * Connecting is what starts the first read, so it waits for the application's initializers: one
+   * of them can be what calls `configureZitadel()`, and a read before that answers
+   * `session.no_project`.
    *
    * @param store - The store to bind, such as `sessionStore()`.
    * @param owner - The environment injector that asks. The application's own, if left out.
@@ -81,13 +87,14 @@ export class SharedResources {
       return known as BoundResource<S>;
     }
     const binding = createResourceBinding(store);
-    const state = signal<S>(binding.initial);
+    const state = signal<S>(binding.first({ mounted: this.browser }));
     if (this.browser) {
       binding.attach(
         {
-          mounted: true,
+          mounted: this.initializers.done,
           afterMount: (start) => {
-            start();
+            // A failed initializer fails the bootstrap, which reports it; nothing connects then.
+            void this.initializers.donePromise.then(start, () => undefined);
           },
           onDispose: (stop) => {
             owner.get(DestroyRef).onDestroy(stop);

@@ -144,7 +144,7 @@ export class AccountMenu {
 }
 ```
 
-Call it in an injection context. In a component, the subscription ends when the component is destroyed, through `DestroyRef`. In a route guard, a resolver or a service, calls with the same options share one subscription per environment injector, which ends when that injector is destroyed (for the root injector, with the app). `status`, `session`, `error` and `isRefreshing` are read-only signals.
+Call it in an injection context. In a component, the subscription ends when the component is destroyed, through `DestroyRef`. In a route guard, a resolver, or a service provided in the root or a route, calls with the same options share one subscription per environment injector, which ends when that injector is destroyed (for the root injector, with the app). `status`, `session`, `error` and `isRefreshing` are read-only signals.
 
 The project and proxy path come from `provideZitadel()` or `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
 
@@ -277,7 +277,7 @@ export const routes: Routes = [
 
 | Session | `signedIn({ loginPath })` | `signedOut({ redirectTo })` |
 | --- | --- | --- |
-| Signed in | Opens the route. | Reads the session again, then redirects to the page in `?next=`, or to `redirectTo`, `/` by default. Opens the route if the URL carries `auth_request` or `flow`, or if the redirect leads back to it. |
+| Signed in | Opens the route. | Reads the session again, then redirects to `redirectTo`, `/` by default. Opens the route if the URL carries `auth_request` or `flow`, or if the redirect leads back to it. |
 | Signed out | Redirects to `loginPath`, `/login` by default, with the requested page in `?next=`. `<zitadel-auth-login>` returns there if it has a `postSignInUrl` and the flow finishes on the page. | Opens the route. |
 | Unknown, because the read failed twice | Fails the navigation with an error. It never redirects to the sign-in page. A visitor who was signed in before the reads started to fail keeps the route. | Opens the route. |
 
@@ -285,8 +285,11 @@ A guard reads once more when the kept answer is a failed read, so an outage does
 
 ```ts
 provideRouter(
-  routes,
+  [...routes, { path: 'unavailable', component: UnavailablePage }],
   withNavigationErrorHandler((error) => {
+    if (error.url.startsWith('/unavailable')) {
+      return;
+    }
     return new RedirectCommand(
       inject(Router).createUrlTree(['/unavailable'], { queryParams: { from: error.url } }),
     );

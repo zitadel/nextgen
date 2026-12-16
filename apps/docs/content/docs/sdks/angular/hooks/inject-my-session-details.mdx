@@ -26,7 +26,7 @@ export class SessionExpiry {
 }
 ```
 
-Call it in an injection context. In a component, the subscription ends when the component is destroyed, through `DestroyRef`. In a route guard, a resolver or a service, calls with the same options share one subscription per environment injector, which ends when that injector is destroyed (for the root injector, with the app). `status`, `data` and `error` are read-only signals, so you read them as `details.status()`.
+Call it in an injection context. In a component, the subscription ends when the component is destroyed, through `DestroyRef`. In a route guard, a resolver, or a service provided in the root or a route, calls with the same options share one subscription per environment injector, which ends when that injector is destroyed (for the root injector, with the app). `status`, `data` and `error` are read-only signals, so you read them as `details.status()`.
 
 ## Options
 
