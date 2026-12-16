@@ -8,7 +8,7 @@ import { IdpDouble } from "./idp";
 import { Person, walk, type JourneyIntent, type JourneyResult } from "./journey";
 import {
   factorTypes,
-  isAccepted,
+  acceptedBy,
   judgeClaim,
   judgeRequirement,
   judgeSkipAttempt,
@@ -37,13 +37,21 @@ export interface OutcomeCheckOptions {
    */
   accept?: string[];
   /**
-   * Also check the way back: people who signed up under the change must
-   * still get in once the baseline is applied again. Needs `baselineDir`.
+   * Also check the way back: apply the baseline again on the same project,
+   * and everyone who has an account by then, from before the change and
+   * under it, must still get in. Needs `baselineDir`.
    */
   revert?: boolean;
 }
 
-export type CheckGroup = "apply" | "new" | "existing" | "security" | "declared" | "revert";
+export type CheckGroup =
+  | "apply"
+  | "new"
+  | "existing"
+  | "security"
+  | "removed"
+  | "declared"
+  | "revert";
 
 export interface CheckResult {
   /**
@@ -72,6 +80,8 @@ export interface CheckResult {
 export interface OutcomeReport {
   ok: boolean;
   results: CheckResult[];
+  /** The checks that failed and were accepted by name: what `ok` cost. */
+  accepted: string[];
   durationMs: number;
 }
 
@@ -99,108 +109,128 @@ interface SchemaProperty {
  */
 export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<OutcomeReport> {
   const started = Date.now();
-  const results = await runPass(options, "change");
-  const applied = results.every((result) => result.group !== "apply" || result.ok);
-  if (applied && options.revert && options.baselineDir) {
-    const back = await runPass(
-      { ...options, configDir: options.baselineDir, baselineDir: options.configDir },
-      "revert",
-    );
-    for (const result of back) {
-      if (result.group === "existing" || (result.group === "apply" && !result.ok)) {
-        results.push({ ...result, id: `revert:${result.id}`, group: "revert" });
-      }
-    }
+  // Read first: a broken checks.json should fail before any walking.
+  const required = [
+    ...new Set([
+      ...(options.baselineDir ? await readRequired(options.baselineDir) : []),
+      ...(await readRequired(options.configDir)),
+    ]),
+  ];
+  const revert = options.revert === true && options.baselineDir !== undefined;
+  const results = await walkAll(options, revert);
+  if (results.every((result) => result.group !== "apply" || result.ok)) {
+    results.push(...declared(required, results, { baseline: !!options.baselineDir, revert }));
   }
-  if (applied) {
-    results.push(...(await declared(options, results)));
-  }
+
   const accept = options.accept ?? [];
+  const removed = new Set(
+    results.filter((result) => result.group === "removed").map((result) => result.id),
+  );
+  const used = new Set<string>();
   for (const result of results) {
-    if (!result.ok && result.group !== "apply" && isAccepted(result.id, accept)) {
+    const by = !result.ok && result.group !== "apply" && acceptedBy(result.id, accept, removed);
+    if (by) {
+      used.add(by);
       result.ok = true;
       result.accepted = true;
-      result.notes.unshift(`accepted on purpose: ${result.failure ?? "failed"}`);
+      result.notes.unshift(`accepted on purpose (--accept ${by}): ${result.failure ?? "failed"}`);
       result.failure = undefined;
     }
+  }
+  // An accept that covers nothing is stale: left over, it would hide the
+  // next real failure of that check.
+  for (const id of accept.filter((candidate) => !used.has(candidate))) {
+    results.push({
+      id: `accept:${id}`,
+      group: "declared",
+      title: `--accept ${id} is not needed`,
+      ok: false,
+      trail: [],
+      failure: `no check "${id}" failed in this run; drop the accept so it cannot hide a later failure`,
+      notes: [],
+      warnings: [],
+    });
   }
   return finish(results, started);
 }
 
 /**
- * The checks `.zitadel/checks.json` declares must hold, before the change
- * and after it: a change cannot drop a promise by editing the file.
+ * The checks `.zitadel/checks.json` declares must hold, read from the
+ * baseline and the change, so a change cannot drop a promise by editing the
+ * file: it has to accept `require:<id>` by name.
  */
-async function declared(
-  options: OutcomeCheckOptions,
+function declared(
+  required: string[],
   results: CheckResult[],
-): Promise<CheckResult[]> {
-  const required = new Set([
-    ...(options.baselineDir ? await readRequired(options.baselineDir) : []),
-    ...(await readRequired(options.configDir)),
-  ]);
+  ran: { baseline: boolean; revert: boolean },
+): CheckResult[] {
   const known = results
-    .filter((result) => result.group !== "apply" && result.group !== "revert" && !result.unchecked)
+    .filter((result) => result.group !== "apply" && !result.unchecked)
     .map((result) => result.id);
-  return [...required].map((id) => {
-    const verdict = judgeRequirement(
+  return required.map((id) => {
+    const verdict = judgeRequirement({
       id,
-      results.find((result) => result.id === id && !result.unchecked),
+      result: results.find((result) => result.id === id),
       known,
-    );
+      ...ran,
+    });
     return {
       id: `require:${id}`,
       group: "declared",
       title: `checks.json requires "${id}"`,
       ok: verdict.ok,
+      unchecked: verdict.unchecked,
       trail: [],
       failure: verdict.failure,
-      notes: verdict.note ? [verdict.note] : [],
-      warnings: [],
+      notes: verdict.note && !verdict.unchecked ? [verdict.note] : [],
+      warnings: verdict.unchecked && verdict.note ? [verdict.note] : [],
     };
   });
 }
 
 async function readRequired(configDir: string): Promise<string[]> {
+  const path = join(configDir, ".zitadel", "checks.json");
   let raw: string;
   try {
-    raw = await readFile(join(configDir, ".zitadel", "checks.json"), "utf8");
+    raw = await readFile(path, "utf8");
   } catch {
     return [];
   }
-  const parsed = JSON.parse(raw) as { require?: unknown };
+  let parsed: { require?: unknown };
+  try {
+    parsed = JSON.parse(raw) as { require?: unknown };
+  } catch (error) {
+    throw new Error(`${path}: ${error instanceof Error ? error.message : String(error)}`);
+  }
   if (!Array.isArray(parsed.require) || !parsed.require.every((id) => typeof id === "string")) {
-    throw new Error(
-      `${join(configDir, ".zitadel", "checks.json")}: "require" must be a list of check ids`,
-    );
+    throw new Error(`${path}: "require" must be a list of check ids`);
   }
   return parsed.require;
 }
 
+/** Someone who signed up in an earlier phase and signs in again in a later one. */
+interface Member {
+  person: Person;
+  key: string;
+  how: string;
+  connection?: ConnectionInfo;
+  /** The configuration they signed up under. */
+  facts: ConfigFacts;
+}
+
 /**
- * One run of the checks: people sign up under `baselineDir`, then
- * `configDir` is applied and everyone tries again. On the way back
- * (`revert`) the two are swapped and only the wording changes.
+ * Every walk, on one throwaway project: people sign up under the baseline,
+ * the change is applied and everyone tries, and with `revert` the baseline
+ * is applied again and everyone who has an account tries once more.
  */
-async function runPass(
-  options: OutcomeCheckOptions,
-  mode: "change" | "revert",
-): Promise<CheckResult[]> {
-  const signedUpWhen = mode === "change" ? "before the change" : "under the change";
-  const afterRevert = mode === "change" ? "" : " after a revert";
+async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<CheckResult[]> {
   const origin = options.origin ?? "http://localhost:3000";
   const results: CheckResult[] = [];
   const idp = new IdpDouble();
   await idp.start();
   const project = await CheckProject.create(options.baseUrl, origin);
   try {
-    const existing: {
-      person: Person;
-      key: string;
-      how: string;
-      sso?: string;
-      facts: ConfigFacts;
-    }[] = [];
+    const existing: Member[] = [];
     // Ways in that did not work before the change either: nobody to check with.
     const uncovered: { key: string; how: string; journey: JourneyResult }[] = [];
     let before: ConfigFacts | undefined;
@@ -211,15 +241,17 @@ async function runPass(
         project,
         options.baselineDir,
         idp,
-        mode === "change" ? "the configuration before the change" : "the change",
+        "the configuration before the change",
         "apply:before",
       );
       results.push(applied);
       if (!applied.ok) {
         return results;
       }
-      // People who signed up before the change, one per way in.
-      const password = new Person("before-password", origin);
+      // People who signed up before the change, one per way in. The password
+      // person picks the shortest password allowed, so a stricter policy
+      // shows whether it locks out the people who already have one.
+      const password = new Person("before-password", origin, { shortestPassword: true });
       const signedUp = await walk(project.target, password, { purpose: "register" }, idp);
       if (signedUp.ok) {
         password.userId = signedUp.userId;
@@ -232,10 +264,7 @@ async function runPass(
         const journey = await walk(
           project.target,
           person,
-          {
-            purpose: "login",
-            sso: { slug: connection.slug, claims: claimsFor(person, connection, before) },
-          },
+          ssoIntent(person, connection, before),
           idp,
         );
         if (journey.ok) {
@@ -244,7 +273,7 @@ async function runPass(
             person,
             key: connection.slug,
             how: `with ${connection.slug}`,
-            sso: connection.slug,
+            connection,
             facts: before,
           });
         } else {
@@ -254,17 +283,12 @@ async function runPass(
     }
 
     const facts = await readFacts(options.configDir);
-    const applied = await apply(
-      project,
-      options.configDir,
-      idp,
-      mode === "change" ? "the change" : "the revert",
-      "apply:change",
-    );
+    const applied = await apply(project, options.configDir, idp, "the change", "apply:change");
     results.push(applied);
     if (!applied.ok) {
       return results;
     }
+    const newcomers: Member[] = [];
 
     // New people, with a password.
     const newcomer = new Person("new-password", origin);
@@ -277,13 +301,12 @@ async function runPass(
         "A new person can sign up with a password",
         signUp,
         facts,
-        {
-          method: "password",
-        },
+        { method: "password" },
       ),
     );
     if (signUp.ok) {
       newcomer.userId = signUp.userId;
+      newcomers.push({ person: newcomer, key: "password", how: "with a password", facts });
       const again = await walk(project.target, newcomer, { purpose: "login" }, idp);
       results.push(
         await judge(project.target, "signin:password", "new", "…and sign in again", again, facts, {
@@ -296,8 +319,7 @@ async function runPass(
     // New people, through each provider.
     for (const connection of facts.connections) {
       const person = new Person(`new-${connection.slug}`, origin);
-      const claims = claimsFor(person, connection, facts);
-      const intent: JourneyIntent = { purpose: "login", sso: { slug: connection.slug, claims } };
+      const intent = ssoIntent(person, connection, facts);
       const first = await walk(project.target, person, intent, idp);
       results.push(
         await judge(
@@ -307,11 +329,18 @@ async function runPass(
           `A new person can sign up with ${connection.slug}`,
           first,
           facts,
-          { method: "sso", claims: { connection, sent: claims } },
+          { method: "sso", claims: { connection, sent: intent.sso?.claims ?? {} } },
         ),
       );
       if (first.ok) {
         person.userId = first.userId;
+        newcomers.push({
+          person,
+          key: connection.slug,
+          how: `with ${connection.slug}`,
+          connection,
+          facts,
+        });
         const again = await walk(project.target, person, intent, idp);
         results.push(
           await judge(
@@ -328,40 +357,26 @@ async function runPass(
     }
 
     // People who were there before the change.
-    for (const { person, key, how, sso, facts: before } of existing) {
-      const connection = sso
-        ? before.connections.find((candidate) => candidate.slug === sso)
-        : undefined;
-      const intent: JourneyIntent = connection
-        ? {
-            purpose: "login",
-            sso: { slug: connection.slug, claims: claimsFor(person, connection, before) },
-          }
-        : { purpose: "login" };
-      const journey = await walk(project.target, person, intent, idp);
+    for (const member of existing) {
       results.push(
-        await judge(
-          project.target,
-          `existing:${key}`,
-          "existing",
-          `Someone who signed up ${how} ${signedUpWhen} can still sign in${afterRevert}`,
-          journey,
-          facts,
-          { sameUser: person.userId, method: connection ? "sso" : "password" },
-        ),
+        await signInAgain(project.target, idp, member, facts, {
+          id: `existing:${member.key}`,
+          group: "existing",
+          title: `Someone who signed up ${member.how} before the change can still sign in`,
+        }),
       );
     }
     for (const { key, how, journey } of uncovered) {
       results.push({
         id: `existing:${key}`,
         group: "existing",
-        title: `Someone who signed up ${how} ${signedUpWhen} can still sign in${afterRevert}`,
+        title: `Someone who signed up ${how} before the change can still sign in`,
         ok: true,
         unchecked: true,
         trail: journey.trail,
         notes: [],
         warnings: [
-          `not checked: nobody could sign up ${how} ${signedUpWhen} either (${journey.failure})`,
+          `not checked: nobody could sign up ${how} before the change either (${journey.failure})`,
         ],
       });
     }
@@ -388,12 +403,12 @@ async function runPass(
       });
     }
 
-    // What the change takes away. Turning a protection off also turns off the
-    // check that tested it, so it is read from the configuration before.
-    for (const removal of before && mode === "change" ? removals(before, facts) : []) {
+    // What the change takes away. Removing a protection or a way in also
+    // removes the check that tested it, so it is read from the baseline.
+    for (const removal of before ? removals(before, facts) : []) {
       results.push({
         id: removal.id,
-        group: "security",
+        group: "removed",
         title: removal.title,
         ok: false,
         trail: [],
@@ -403,11 +418,78 @@ async function runPass(
       });
     }
 
+    // The way back: the baseline again, on the same project and its users.
+    if (revert && options.baselineDir && before) {
+      const back = await apply(
+        project,
+        options.baselineDir,
+        idp,
+        "the configuration before the change again",
+        "apply:revert",
+      );
+      results.push(back);
+      if (!back.ok) {
+        return results;
+      }
+      const kept = new Set(before.connections.map((connection) => connection.slug));
+      for (const member of existing) {
+        results.push(
+          await signInAgain(project.target, idp, member, before, {
+            id: `revert:existing:${member.key}`,
+            group: "revert",
+            title: `Someone who signed up ${member.how} before the change still gets in after a revert`,
+          }),
+        );
+      }
+      for (const member of newcomers) {
+        const result = await signInAgain(project.target, idp, member, before, {
+          id: `revert:new:${member.key}`,
+          group: "revert",
+          title: `Someone who signed up ${member.how} under the change still gets in after a revert`,
+        });
+        // A connection the change adds is gone after a revert; its people
+        // losing that way in is what reverting an addition means.
+        if (!result.ok && member.connection && !kept.has(member.connection.slug)) {
+          result.ok = true;
+          result.warnings.push(
+            `the revert takes ${member.connection.slug} away again, so they cannot use it (${result.failure})`,
+          );
+          result.failure = undefined;
+        }
+        results.push(result);
+      }
+    }
+
     return results;
   } finally {
     await idp.stop();
     await project.dispose();
   }
+}
+
+function ssoIntent(person: Person, connection: ConnectionInfo, facts: ConfigFacts): JourneyIntent {
+  return {
+    purpose: "login",
+    sso: { slug: connection.slug, claims: claimsFor(person, connection, facts) },
+  };
+}
+
+/** Someone with an account signs in again the way they signed up, judged against `facts`. */
+async function signInAgain(
+  target: DriverTarget,
+  idp: IdpDouble,
+  member: Member,
+  facts: ConfigFacts,
+  check: { id: string; group: CheckGroup; title: string },
+): Promise<CheckResult> {
+  const intent: JourneyIntent = member.connection
+    ? ssoIntent(member.person, member.connection, member.facts)
+    : { purpose: "login" };
+  const journey = await walk(target, member.person, intent, idp);
+  return judge(target, check.id, check.group, check.title, journey, facts, {
+    sameUser: member.person.userId,
+    method: member.connection ? "sso" : "password",
+  });
 }
 
 async function apply(
@@ -418,7 +500,7 @@ async function apply(
   id: string,
 ): Promise<CheckResult> {
   try {
-    await project.apply(dir, idp, label);
+    const warnings = await project.apply(dir, idp, label);
     return {
       id,
       group: "apply",
@@ -426,7 +508,7 @@ async function apply(
       ok: true,
       trail: [],
       notes: [],
-      warnings: [],
+      warnings: warnings.map((warning) => `zitadel deploy: ${warning}`),
     };
   } catch (error) {
     const failure = error instanceof ApplyError ? error.detail : String(error);
@@ -588,38 +670,61 @@ function claimsFor(
   }
   const claims: Record<string, unknown> = { sub: subject };
   const sends = connection.template ? PROVIDER_CLAIMS[connection.template] : undefined;
+  // A known provider sends only its own claims, and those only for the
+  // scopes asked for: a mapping to a claim it never sends must fail here as
+  // it would in production.
+  const sent = (claim: string) =>
+    !sends || (sends.includes(claim) && scopeAllows(claim, connection.scopes));
   for (const [property, claim] of Object.entries(connection.claimMapping)) {
-    // A known provider sends only its own claims: a mapping to a claim it
-    // never sends must fail here as it would in production.
-    if (sends && !sends.includes(claim)) {
+    if (!sent(claim)) {
       continue;
     }
     // A standard claim carries what the provider puts in it, whatever
     // property it is mapped to: given_name mapped to an email stays a name.
-    const standard = standardClaim(claim, person);
+    const standard = standardClaim(claim, person, connection.template);
     claims[claim] =
       standard !== undefined
         ? standard
         : providerValue(property, facts.properties.get(property) ?? {}, person);
   }
   for (const source of Object.values(connection.verifiedClaims)) {
-    if (typeof source === "string") {
+    if (typeof source === "string" && sent(source)) {
       claims[source] = true;
     }
   }
   return claims;
 }
 
+/** The OIDC scope a standard claim comes with; claims not listed come with `openid`. */
+const SCOPE_OF: Record<string, string> = {
+  email: "email",
+  email_verified: "email",
+  name: "profile",
+  given_name: "profile",
+  family_name: "profile",
+  picture: "profile",
+  locale: "profile",
+  preferred_username: "profile",
+};
+
+/** Whether `scopes` brings `claim`; a connection without scopes gets the server's default, all of them. */
+function scopeAllows(claim: string, scopes: string[] | undefined): boolean {
+  const scope = SCOPE_OF[claim];
+  return !scope || !scopes || scopes.includes(scope);
+}
+
 /**
  * What a provider puts in a standard OIDC claim, so a mapping is tested with
  * the shape of value it will really get. `undefined` for any other claim.
  */
-function standardClaim(claim: string, person: Person): unknown {
+function standardClaim(claim: string, person: Person, template?: string): unknown {
   const local = person.email.split("@")[0] ?? "person";
   switch (claim) {
+    case "preferred_username":
+      // GitHub's is the account's handle; Entra's is a sign-in address.
+      return template === "github" ? local : person.email;
     case "email":
     case "upn":
-    case "preferred_username":
       return person.email;
     case "email_verified":
       return true;
@@ -708,5 +813,10 @@ async function readAttributes(
 }
 
 function finish(results: CheckResult[], started: number): OutcomeReport {
-  return { ok: results.every((result) => result.ok), results, durationMs: Date.now() - started };
+  return {
+    ok: results.every((result) => result.ok),
+    results,
+    accepted: results.filter((result) => result.accepted).map((result) => result.id),
+    durationMs: Date.now() - started,
+  };
 }

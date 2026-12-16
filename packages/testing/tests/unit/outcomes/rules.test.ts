@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   factorTypes,
-  isAccepted,
+  acceptedBy,
   judgeClaim,
   judgeRequirement,
   judgeSkipAttempt,
@@ -126,28 +126,64 @@ describe("removals", () => {
   });
 });
 
-describe("isAccepted", () => {
-  it("accepts a check named on purpose", () => {
-    expect(isAccepted("signup:password", ["signup:password"])).toBe(true);
-    expect(isAccepted("signup:password", ["signup:google"])).toBe(false);
+describe("acceptedBy", () => {
+  const none = new Set<string>();
+  const googleRemoved = new Set(["connection-off:google"]);
+
+  it("names the accept that covers a check", () => {
+    expect(acceptedBy("signup:password", ["signup:password"], none)).toBe("signup:password");
+    expect(acceptedBy("signup:password", ["signup:google"], none)).toBeUndefined();
   });
 
   it("lets a removed connection cover the people who used it, and nothing else", () => {
-    expect(isAccepted("existing:google", ["connection-off:google"])).toBe(true);
-    expect(isAccepted("signup:google", ["connection-off:google"])).toBe(false);
-    expect(isAccepted("existing:password", ["connection-off:google"])).toBe(false);
+    expect(acceptedBy("existing:google", ["connection-off:google"], googleRemoved)).toBe(
+      "connection-off:google",
+    );
+    expect(acceptedBy("signup:google", ["connection-off:google"], googleRemoved)).toBeUndefined();
+    expect(
+      acceptedBy("existing:password", ["connection-off:google"], googleRemoved),
+    ).toBeUndefined();
+  });
+
+  it("does not let a stale connection-off hide a lockout when the connection is still there", () => {
+    expect(acceptedBy("existing:google", ["connection-off:google"], none)).toBeUndefined();
   });
 });
 
 describe("judgeRequirement", () => {
+  const ran = { baseline: true, revert: true, known: ["signup:password"] };
+  const result = (ok: boolean) => ({ ok, title: "T", failure: ok ? undefined : "x", warnings: [] });
+
   it("fails a declared check that did not run, naming the ones that did", () => {
-    const verdict = judgeRequirement("signup:gogle", undefined, ["signup:password"]);
+    const verdict = judgeRequirement({ ...ran, id: "signup:gogle" });
     expect(verdict.ok).toBe(false);
     expect(verdict.failure).toContain("signup:password");
   });
 
   it("follows the check it names", () => {
-    expect(judgeRequirement("mfa", { ok: true, title: "MFA" }, []).ok).toBe(true);
-    expect(judgeRequirement("mfa", { ok: false, title: "MFA", failure: "x" }, []).ok).toBe(false);
+    expect(judgeRequirement({ ...ran, id: "mfa", result: result(true) }).ok).toBe(true);
+    expect(judgeRequirement({ ...ran, id: "mfa", result: result(false) }).ok).toBe(false);
+  });
+
+  it("leaves a check unchecked when the run lacks what it needs", () => {
+    const verdict = judgeRequirement({ ...ran, baseline: false, id: "existing:password" });
+    expect(verdict).toMatchObject({ ok: true, unchecked: true });
+    expect(judgeRequirement({ ...ran, revert: false, id: "revert:new:password" })).toMatchObject({
+      ok: true,
+      unchecked: true,
+    });
+  });
+
+  it("does not count a check that could not run as kept", () => {
+    const verdict = judgeRequirement({
+      ...ran,
+      id: "existing:google",
+      result: { ok: true, unchecked: true, title: "T", warnings: ["nobody could sign up"] },
+    });
+    expect(verdict.ok).toBe(false);
+  });
+
+  it("refuses ids that are not something people do", () => {
+    expect(judgeRequirement({ ...ran, id: "apply:change", result: result(true) }).ok).toBe(false);
   });
 });

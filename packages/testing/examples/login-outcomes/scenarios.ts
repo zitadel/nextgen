@@ -179,7 +179,44 @@ export const intent: Scenario[] = [
     change: "Add an Entra connection, and check the way back (--revert)",
     edit: (dir) => addEntra(dir),
     revert: true,
-    fails: ["Someone who signed up with entra under the change can still sign in after a revert"],
+    // Entra's people lose Entra on the way back: a warning, not a failure.
+    fails: [],
+  },
+  {
+    id: "12",
+    change: "Take Google off the sign-in steps, with a stale --accept connection-off:google",
+    edit: (dir) =>
+      edit(dir, "flows/default-login.json", (flow) => {
+        for (const step of flow.steps as Json[]) {
+          if (step.name === "identifier" || step.name === "password") {
+            delete step.sso_providers;
+          }
+        }
+      }),
+    accept: ["connection-off:google"],
+    fails: [
+      "…and sign in again with google",
+      "Someone who signed up with google before the change",
+      "--accept connection-off:google is not needed",
+    ],
+  },
+  {
+    id: "13",
+    change: "Stop asking Google for the email scope",
+    edit: (dir) =>
+      edit(dir, "idps/google.json", (connection) => {
+        connection.oidc.scopes = ["openid", "profile"];
+      }),
+    fails: ["A new person can sign up with google"],
+  },
+  {
+    id: "14",
+    change: "Raise the password minimum from 15 to 24 (people with 15 still get in)",
+    edit: (dir) =>
+      edit(dir, "policies/password.json", (policy) => {
+        policy.config.min_length = 24;
+      }),
+    fails: [],
   },
   {
     id: "11a",

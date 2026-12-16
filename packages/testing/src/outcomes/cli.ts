@@ -20,16 +20,16 @@ before the change still get in. Boots a throwaway local instance unless
   --baseline <dir>    the configuration before the change; git:HEAD reads it
                       from the repository, so an agent checks its edit against
                       the last commit
-  --revert            also check the way back: people who signed up under the
-                      change still get in once the baseline is applied again
+  --revert            also check the way back: apply the baseline again, and
+                      everyone with an account by then must still get in
   --accept <id>       a check the change means to fail, by the id the report
                       prints: mfa-off, connection-off:google, signup:password,
                       … Repeatable
+  --server <url>      check on this instance instead of booting one
+  --json              print the report as JSON
 
 .zitadel/checks.json may list checks that must always pass, before and after
 any change: { "require": ["signup:google", "existing:password", "mfa"] }
-  --server <url>      check on this instance instead of booting one
-  --json              print the report as JSON
 `;
 
 async function main(): Promise<number> {

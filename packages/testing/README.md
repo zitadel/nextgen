@@ -297,14 +297,18 @@ npx zitadel-check --baseline git:HEAD   # this folder's .zitadel/ against the la
   connection, also removes the check that tested it, so it fails the run
   unless it is accepted by name (`--accept mfa-off`,
   `--accept connection-off:google`).
-- **The way back** (`--revert`): people who sign up under the change must
-  still get in once the baseline is applied again, so a revert is safe
-  before it is needed.
+- **The way back** (`--revert`): the baseline is applied again on the same
+  project, and everyone with an account by then, from before the change and
+  under it, must still get in. People who signed up through a connection the
+  change adds lose it on the way back; that is a warning, not a failure.
 
 Every check has an id, printed beside it (`signup:password`,
 `signin:google`, `existing:password`, `mfa`). A change that means to fail
 one, such as dropping password sign-up, accepts it by that id with
-`--accept`; the report marks it `~` and says what failed.
+`--accept`; the report marks it `~`, says what failed, and lists every
+accepted id in the JSON report's `accepted`. An accept that covers no
+failing check fails the run, so one left behind in a CI command cannot hide
+a later failure of that check.
 
 Derived checks prove the configuration is consistent, not that it does what
 you meant. Declare what must always hold in `.zitadel/checks.json`:
@@ -314,9 +318,10 @@ you meant. Declare what must always hold in `.zitadel/checks.json`:
 ```
 
 A required check that fails, or no longer runs because the change removed
-it, fails the run. The list is read from the baseline and from the change,
-so a change cannot drop a promise by editing the file; it has to accept
-`require:<id>` by name. The file never reaches the server.
+it, fails the run; one that needs `--baseline` or `--revert` is reported as
+not checked without it. The list is read from the baseline and from the
+change, so a change cannot drop a promise by editing the file against the
+baseline you compare with; it has to accept `require:<id>` by name.
 
 Each check walks the real Flow API the way `<zitadel-login>` does: it fills
 every field from the rules the server sends, solves the built-in sign-up
@@ -357,6 +362,11 @@ jobs:
       - run: npx zitadel-check --baseline git:origin/${{ github.base_ref }} --revert
 ```
 
+Keep accepts out of the workflow file: a change that takes something away
+on purpose names its `--accept` where the change lives (for example a line
+in the pull request description that the workflow passes on), and the
+stale-accept check fails it once it is no longer needed.
+
 An agent that edits `.zitadel/` gets the same verdict to work against: run
 `npx zitadel-check --baseline git:HEAD --json` after each edit and keep
 going until `ok` is true, naming any `--accept` it needs in the pull
@@ -366,10 +376,12 @@ request so a person sees what the change takes away.
 
 `pnpm run eval:outcomes` evaluates the checker rather than a login: it makes
 breaking and harmless edits to the example project, runs the checks on each,
-and reports how many breaking edits were caught (and whether the server's
-own apply or only the outcome checks caught them) and how many harmless ones
-raised a false alarm. Add an edit there whenever a real change slipped
-through.
+and scores them against verdicts fixed in advance. It counts only the
+breaking edits the server's own apply lets through, and the checks that must
+fail for each, so a failure elsewhere is not a catch. The edits were written
+by the authors of the checks, so the score is a regression suite; a held-out
+set written by someone who has not read the checks is what measures them.
+Add an edit there whenever a real change slipped through.
 
 ## API
 

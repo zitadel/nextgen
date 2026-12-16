@@ -10,17 +10,18 @@ import type { FlowField } from "./driver";
  */
 export class Persona {
   readonly email: string;
-  readonly password: string;
   readonly values = new Map<string, unknown>();
 
   readonly label: string;
+  /** Picks the shortest password the policy allows, as a person who types as little as they can. */
+  readonly shortestPassword: boolean;
+  private password: string | undefined;
 
-  constructor(label: string) {
+  constructor(label: string, options: { shortestPassword?: boolean } = {}) {
     this.label = label;
+    this.shortestPassword = options.shortestPassword ?? false;
     const tag = randomBytes(5).toString("hex");
     this.email = `${label}-${tag}@outcome.example.com`;
-    // Long, mixed and unique: meets any password policy the schema can set.
-    this.password = `Oc-${randomBytes(12).toString("base64url")}-9!`;
   }
 
   /**
@@ -33,6 +34,9 @@ export class Persona {
     }
     const key = fieldKey(field.name);
     if (key === "password") {
+      // Fixed the first time a step asks, from the length that step demands,
+      // so sign-in later sends the same one.
+      this.password ??= makePassword(field.validation?.min_length, this.shortestPassword);
       return this.password;
     }
     if (this.values.has(field.name)) {
@@ -47,6 +51,15 @@ export class Persona {
   preset(property: string, value: unknown): void {
     this.values.set(property, value);
   }
+}
+
+/**
+ * A password with upper and lower case, a digit and a symbol: exactly the
+ * minimum length when `shortest`, otherwise comfortably above it.
+ */
+export function makePassword(minLength: number | undefined, shortest: boolean): string {
+  const length = shortest ? Math.max(minLength ?? 8, 8) : Math.max(22, (minLength ?? 0) + 4);
+  return `Oc9!${randomBytes(length).toString("base64url")}`.slice(0, length);
 }
 
 /**

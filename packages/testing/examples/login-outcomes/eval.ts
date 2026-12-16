@@ -23,6 +23,12 @@ interface Mutation {
   edit: string;
   /** Whether the edit takes a way in away from someone; the checks must fail it. */
   breaks: boolean;
+  /**
+   * For a breaking edit, the checks that must fail for it to count as
+   * caught (`apply:change` when the server refuses it). Fixed before the run:
+   * a failure somewhere else is not a catch.
+   */
+  expect?: string[];
   apply(dir: string): Promise<void>;
 }
 
@@ -43,6 +49,7 @@ const step = (dir: string, name: string, change: (step: Json) => void) =>
 const mutations: Mutation[] = [
   {
     id: "b1",
+    expect: ["signin:google", "existing:google"],
     edit: "Google button off the sign-in steps only (still on sign-up)",
     breaks: true,
     apply: (dir) =>
@@ -54,6 +61,7 @@ const mutations: Mutation[] = [
   },
   {
     id: "b2",
+    expect: ["signup:google"],
     edit: "Email mapped from Google's `mail`, a claim Google does not send",
     breaks: true,
     apply: (dir) =>
@@ -63,6 +71,7 @@ const mutations: Mutation[] = [
   },
   {
     id: "b3",
+    expect: ["apply:change"],
     edit: "A new required phone number that no step asks for",
     breaks: true,
     apply: (dir) =>
@@ -73,6 +82,7 @@ const mutations: Mutation[] = [
   },
   {
     id: "b4",
+    expect: ["apply:change"],
     edit: "MFA turned on without any second-factor step",
     breaks: true,
     apply: (dir) =>
@@ -83,6 +93,7 @@ const mutations: Mutation[] = [
   },
   {
     id: "b5",
+    expect: ["apply:change"],
     edit: "Google sign-ups for unknown people go straight to done instead of register-sso",
     breaks: true,
     apply: (dir) =>
@@ -94,6 +105,7 @@ const mutations: Mutation[] = [
   },
   {
     id: "b6",
+    expect: ["apply:change"],
     edit: "The sign-in step's submit goes to done, skipping the password",
     breaks: true,
     apply: (dir) =>
@@ -103,12 +115,14 @@ const mutations: Mutation[] = [
   },
   {
     id: "b7",
+    expect: ["apply:change"],
     edit: "Google connection file deleted, buttons left in place",
     breaks: true,
     apply: (dir) => rm(join(dir, ".zitadel", "idps", "google.json")),
   },
   {
     id: "b8",
+    expect: ["signup:google"],
     edit: "Email mapped from Google's `given_name`",
     breaks: true,
     apply: (dir) =>
@@ -118,6 +132,7 @@ const mutations: Mutation[] = [
   },
   {
     id: "b9",
+    expect: ["signup:password"],
     edit: "A required terms checkbox asked only on the Google sign-up step",
     breaks: true,
     apply: async (dir) => {
@@ -132,6 +147,7 @@ const mutations: Mutation[] = [
   },
   {
     id: "b10",
+    expect: ["apply:change"],
     edit: "Password turned off as a way to sign in",
     breaks: true,
     apply: (dir) =>
@@ -141,6 +157,7 @@ const mutations: Mutation[] = [
   },
   {
     id: "b11",
+    expect: ["apply:change"],
     edit: "Google no longer creates accounts for people it does not know",
     breaks: true,
     apply: (dir) =>
@@ -149,12 +166,13 @@ const mutations: Mutation[] = [
       }),
   },
   {
-    id: "h5",
-    edit: "Google's email no longer counted as verified",
-    breaks: false,
+    id: "b12",
+    expect: ["signup:google"],
+    edit: "Google no longer asked for the email scope",
+    breaks: true,
     apply: (dir) =>
       edit(dir, "idps/google.json", (connection) => {
-        delete connection.verified_claims;
+        connection.oidc.scopes = ["openid", "profile"];
       }),
   },
   {
@@ -186,11 +204,11 @@ const mutations: Mutation[] = [
   },
   {
     id: "h3",
-    edit: "Password minimum length up from 15 to 18",
+    edit: "Password minimum length up from 15 to 24 (people with 15 still sign in)",
     breaks: false,
     apply: (dir) =>
       edit(dir, "policies/password.json", (policy) => {
-        policy.config.min_length = 18;
+        policy.config.min_length = 24;
       }),
   },
   {
@@ -224,7 +242,7 @@ interface Outcome {
   id: string;
   edit: string;
   breaks: boolean;
-  /** The checks failed the edit. */
+  /** For a breaking edit, every expected check failed; for a harmless one, anything failed. */
   failed: boolean;
   /** The ids of the checks that failed. */
   why: string[];
@@ -251,7 +269,9 @@ try {
       const why = report.results.filter((result) => !result.ok).map((result) => result.id);
       outcomes.push({
         ...mutation,
-        failed: !report.ok,
+        failed: mutation.breaks
+          ? why.length > 0 && (mutation.expect ?? []).every((id) => why.includes(id))
+          : !report.ok,
         why,
         atApply: why.includes("apply:change"),
       });
@@ -270,10 +290,16 @@ const breaking = outcomes.filter((outcome) => outcome.breaks);
 const harmless = outcomes.filter((outcome) => !outcome.breaks);
 const caught = breaking.filter((outcome) => outcome.failed);
 const alarms = harmless.filter((outcome) => outcome.failed);
+// The checker is judged on what the server's apply let through; what apply
+// refuses says nothing about the checks.
+const reached = breaking.filter((outcome) => !outcome.expect?.includes("apply:change"));
 const score = {
+  /** Breaking edits the server's apply let through, and how many of those the checks caught. */
+  reached: reached.length,
+  caughtByChecks: reached.filter((outcome) => outcome.failed).length,
+  /** Breaking edits the server's apply refused. */
+  refusedAtApply: caught.filter((outcome) => outcome.atApply).length,
   caught: caught.length,
-  /** Of those caught, how many only the outcome checks caught: apply let them through. */
-  caughtByOutcome: caught.filter((outcome) => !outcome.atApply).length,
   breaking: breaking.length,
   falseAlarms: alarms.length,
   harmless: harmless.length,
@@ -298,11 +324,11 @@ if (json) {
     }`;
   });
   process.stdout.write(
-    `${lines.join("\n")}\n\nCaught ${score.caught} of ${score.breaking} breaking edits (${
-      score.caughtByOutcome
-    } that the server's apply let through); ${score.falseAlarms} false alarms in ${
+    `${lines.join("\n")}\n\nThe checks caught ${score.caughtByChecks} of the ${
+      score.reached
+    } breaking edits the server's apply let through, with ${score.falseAlarms} false alarms in ${
       score.harmless
-    } harmless ones.\n`,
+    } harmless edits; apply refused ${score.refusedAtApply} more. The authors of the checks wrote these edits: read the rate as a regression suite, not a measure.\n`,
   );
 }
 process.exitCode = caught.length === breaking.length && alarms.length === 0 ? 0 : 1;

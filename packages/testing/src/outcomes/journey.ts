@@ -23,8 +23,8 @@ export class Person extends Persona {
   readonly subjects = new Map<string, string>();
   userId: string | undefined;
 
-  constructor(label: string, origin: string) {
-    super(label);
+  constructor(label: string, origin: string, options: { shortestPassword?: boolean } = {}) {
+    super(label, options);
     this.authenticator = new SoftwareAuthenticator(origin);
   }
 }

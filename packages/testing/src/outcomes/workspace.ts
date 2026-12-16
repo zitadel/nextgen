@@ -56,13 +56,13 @@ export class CheckProject {
    * configuration, as one change: copy it in, point its connections at the
    * double, and apply it with `zitadel deploy`.
    */
-  async apply(configDir: string, idp: IdpDouble, label: string): Promise<void> {
+  async apply(configDir: string, idp: IdpDouble, label: string): Promise<string[]> {
     const target = join(this.dir, ".zitadel");
     const secret = await readFile(join(target, "secret"), "utf8");
     await rm(target, { recursive: true, force: true });
     await cp(join(configDir, ".zitadel"), target, {
       recursive: true,
-      // The secret stays this project's; checks.json is for the checks, not the server.
+      // The secret stays this project's; checks.json is read by the checks only.
       filter: (source) =>
         !source.endsWith(join(".zitadel", "secret")) &&
         !source.endsWith(join(".zitadel", "checks.json")),
@@ -90,10 +90,13 @@ export class CheckProject {
         "-c",
         this.dir,
       ],
+      // Throwaway deploys are not usage: keep them out of the CLI's analytics.
+      env: { ZITADEL_TELEMETRY: "0" },
     });
     if (result.exitCode !== 0) {
       throw new ApplyError(label, describeDeployFailure(result.stdout, result.stderr));
     }
+    return deployWarnings(result.stdout);
   }
 
   async dispose(): Promise<void> {
@@ -115,6 +118,8 @@ export interface ConnectionInfo {
   template?: string;
   claimMapping: Record<string, string>;
   verifiedClaims: Record<string, string | true>;
+  /** The scopes the connection asks for; unset means the server's default. */
+  scopes?: string[];
 }
 
 /** The OIDC connections a configuration declares, as the checks need them. */
@@ -129,6 +134,7 @@ export async function readConnections(configDir: string): Promise<ConnectionInfo
       template?: string;
       claim_mapping?: Record<string, string>;
       verified_claims?: Record<string, string | true>;
+      oidc?: { scopes?: string[] };
     };
     if (parsed.protocol === "oidc") {
       connections.push({
@@ -136,6 +142,7 @@ export async function readConnections(configDir: string): Promise<ConnectionInfo
         template: parsed.template,
         claimMapping: parsed.claim_mapping ?? {},
         verifiedClaims: parsed.verified_claims ?? {},
+        scopes: parsed.oidc?.scopes,
       });
     }
   }
@@ -176,6 +183,21 @@ async function pointConnectionsAtDouble(
     await writeFile(path, JSON.stringify(parsed, null, 2));
   }
   return variables;
+}
+
+/**
+ * What deploy warned about on success, such as existing users the new
+ * configuration leaves without a way to sign in: its own lockout scan.
+ */
+function deployWarnings(stdout: string): string[] {
+  try {
+    const envelope = JSON.parse(stdout) as { warnings?: unknown };
+    return Array.isArray(envelope.warnings)
+      ? envelope.warnings.filter((warning): warning is string => typeof warning === "string")
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 function describeDeployFailure(stdout: string, stderr: string): string {

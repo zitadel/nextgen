@@ -5,8 +5,9 @@ const HEADINGS: Record<CheckGroup, string> = {
   new: "New people",
   existing: "People who signed up before the change",
   security: "Security floor",
-  declared: "Declared in .zitadel/checks.json",
-  revert: "After a revert (people who signed up under the change)",
+  removed: "What the change takes away",
+  declared: "Declared: checks.json and --accept",
+  revert: "After a revert (the baseline applied again)",
 };
 
 /** The report as a person reads it in a terminal or a pull request comment. */
@@ -39,7 +40,7 @@ export function formatReport(report: OutcomeReport): string {
       }
       if (result.failure) {
         lines.push(`      → ${result.failure}`);
-        if (result.group !== "apply") {
+        if (result.group !== "apply" && !result.id.startsWith("accept:")) {
           lines.push(`      if the change means this: --accept ${result.id}`);
         }
       }

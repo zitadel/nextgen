@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { SoftwareAuthenticator } from "../../../src/outcomes/authenticator";
 import { solveSignupPow } from "../../../src/outcomes/pow";
-import { Persona, generate } from "../../../src/outcomes/values";
+import { Persona, generate, makePassword } from "../../../src/outcomes/values";
 
 describe("generate", () => {
   const persona = { email: "ada@outcome.example.com" };
@@ -31,8 +31,20 @@ describe("generate", () => {
     const person = new Persona("p");
     const field = { name: "company", type: "text" };
     expect(person.valueFor(field)).toBe(person.valueFor(field));
-    expect(person.valueFor({ name: "x-auth-methods#password", type: "password" })).toBe(
-      person.password,
+    const password = { name: "x-auth-methods#password", type: "password" };
+    expect(person.valueFor(password)).toBe(person.valueFor(password));
+  });
+
+  it("makes a password as long as the step demands, or exactly that long", () => {
+    const strict = {
+      name: "x-auth-methods#password",
+      type: "password",
+      validation: { min_length: 40 },
+    };
+    expect(String(new Persona("long").valueFor(strict)).length).toBeGreaterThanOrEqual(40);
+    expect(new Persona("short", { shortestPassword: true }).valueFor(strict)).toHaveLength(40);
+    expect(makePassword(15, true)).toMatch(
+      /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{15}$/,
     );
   });
 });

@@ -172,28 +172,70 @@ export function removals(
 }
 
 /**
- * Whether a failing check was accepted by name. Accepting a removed
- * connection also accepts that the people who used it cannot sign in with it.
+ * Which `accept` entry, if any, covers a failing check. Accepting a removed
+ * connection also covers the people who used it, but only when this run
+ * found that connection removed: a stale accept must not hide a lockout.
  */
-export function isAccepted(id: string, accept: readonly string[]): boolean {
+export function acceptedBy(
+  id: string,
+  accept: readonly string[],
+  removed: ReadonlySet<string>,
+): string | undefined {
   if (accept.includes(id)) {
-    return true;
+    return id;
   }
   const existing = /^existing:(.+)$/.exec(id);
-  return existing !== null && accept.includes(`connection-off:${existing[1]}`);
+  const removal = existing ? `connection-off:${existing[1]}` : undefined;
+  return removal && removed.has(removal) && accept.includes(removal) ? removal : undefined;
 }
 
+/** What a declared check needs to run at all, by the prefix of its id. */
+const NEEDS: { prefix: string; flag: "baseline" | "revert" }[] = [
+  { prefix: "existing:", flag: "baseline" },
+  { prefix: "revert:", flag: "revert" },
+];
+
+/** Ids a project can declare in `checks.json`: what people can do, and MFA. */
+const REQUIRABLE = /^(signup|signin|existing|revert):.+$|^mfa$/;
+
 /** A check the project declared must keep passing, and how the run went for it. */
-export function judgeRequirement(
-  id: string,
-  result: { ok: boolean; title: string; failure?: string } | undefined,
-  known: readonly string[],
-): Verdict {
+export function judgeRequirement(input: {
+  id: string;
+  /** The result with that id, when the run produced one. */
+  result?: {
+    ok: boolean;
+    title: string;
+    failure?: string;
+    unchecked?: boolean;
+    warnings: string[];
+  };
+  /** The ids of the checks that ran, to name when the id matches none. */
+  known: readonly string[];
+  baseline: boolean;
+  revert: boolean;
+}): Verdict & { unchecked?: boolean } {
+  const { id, result, known } = input;
+  if (!REQUIRABLE.test(id)) {
+    return {
+      ok: false,
+      failure: `"${id}" cannot be required; require what people can do (signup:…, signin:…, existing:…, revert:…) or mfa`,
+    };
+  }
+  const need = NEEDS.find((candidate) => id.startsWith(candidate.prefix));
+  if (need && !input[need.flag]) {
+    return { ok: true, unchecked: true, note: `not checked: needs --${need.flag}` };
+  }
+  if (!result && id === "mfa") {
+    return { ok: false, failure: "MFA is not on in this configuration (mfa_enabled)" };
+  }
   if (!result) {
     return {
       ok: false,
       failure: `no check "${id}" ran for this configuration (checks that ran: ${known.join(", ")})`,
     };
+  }
+  if (result.unchecked) {
+    return { ok: false, failure: `"${result.title}" could not run: ${result.warnings.join("; ")}` };
   }
   if (!result.ok) {
     return {
