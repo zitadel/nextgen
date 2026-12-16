@@ -1,0 +1,80 @@
+post:
+  operationId: updateLogin
+  x-zitadel-cli: logins update
+  x-zitadel-availability: both
+  x-zitadel-destructive: true
+  x-zitadel-secret-only: true
+  summary: Update a Login
+  description: |
+    Moves a Login to the newest revisions of what it uses and serves them on its
+    origins. Only for a project whose `integrity_mode` is `pinned_logins`; any
+    other project answers `409` with `integrity.mode_mismatch`.
+
+    A Login uses its flows, every schema and identity provider those name, and
+    the project's policies, branding, OAuth settings and applications. Send
+    `resources` to move only those and keep the rest as the Login serves it.
+
+    An update that would leave the Login not working answers `422` with
+    `integrity.would_break` and changes nothing; `details.details.failures`
+    names the first problem found. A stale `expected_version` answers `409`
+    with `integrity.version_conflict`. `dry_run` checks and changes nothing.
+  tags:
+    - Projects
+  parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../components/parameters/login-slug.yaml
+  security:
+    - oauth2:
+        - project.write
+  requestBody:
+    required: false
+    content:
+      application/json:
+        schema:
+          type: object
+          properties:
+            resources:
+              type: array
+              description: The resources to move, each as its kind and handle. Without it, every resource moves.
+              maxItems: 200
+              items:
+                type: string
+                example: policy/authentication
+            expected_version:
+              type: string
+              description: The `version` of the Login the caller last saw.
+              example: dep_01KX3RG8A7F0N9WD3P2E4YM5C2
+            dry_run:
+              type: boolean
+              description: Check the update and change nothing.
+  responses:
+    '200':
+      description: What the update changed.
+      content:
+        application/json:
+          schema:
+            $ref: ../../login-update-result.yaml
+    '400':
+      $ref: errors/updateLogin-bad-request.yaml
+    '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
+    '500':
+      $ref: errors/updateLogin-internal-server-error.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    '403':
+      $ref: errors/updateLogin-forbidden.yaml
+    '404':
+      $ref: errors/updateLogin-not-found.yaml
+    '409':
+      $ref: errors/updateLogin-conflict.yaml
+    '422':
+      $ref: errors/updateLogin-unprocessable-entity.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../components/error-details.yaml

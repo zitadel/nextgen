@@ -269,6 +269,11 @@ post:
         - evt.invalid
         - idp.endpoints_partial
         - idp.field_immutable
+        - integrity.mode_invalid
+        - rel.invalid
+        - rel.revision_not_found
+        - rel.revision_unpinnable
+        - rel.unresolved_reference
         - req.invalid
       x-zitadel-status-override: true
       description: |
@@ -297,6 +302,8 @@ post:
       $ref: ../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../components/responses/service-unavailable-response.yaml
+    '422':
+      $ref: errors/publishIdp-unprocessable-entity.yaml
     default:
       description: Any other error, with the shared error body.
       content:

@@ -1,0 +1,8 @@
+name: login_slug
+in: path
+required: true
+description: |
+  The Login's slug: the `slug` that `createLogin` (`POST /projects/{project_id}/logins`) was sent.
+schema:
+  $ref: '../schemas/login-slug.yaml'
+example: main

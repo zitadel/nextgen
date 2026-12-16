@@ -23,8 +23,9 @@ const (
 	// weigh, in bytes of JSON: a person's token with every scope that reads,
 	// which is what the consent screen starts with ticked. Raised from 80,000
 	// when every project operation moved under /projects/{project_id}: each
-	// tool's description names the longer path.
-	readListBudget = 84_000
+	// tool's description names the longer path, and to 86,000 for the two
+	// reads of a project's Logins.
+	readListBudget = 86_000
 )
 
 func embeddedCatalog(t *testing.T) *catalog {

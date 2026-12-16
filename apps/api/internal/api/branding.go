@@ -28,6 +28,9 @@ func (h *Handler) PublishBranding(ctx context.Context, req *api.Branding, params
 	if err != nil {
 		return nil, err
 	}
+	if err := h.loginsToUpdate(ctx, string(params.ProjectID), domain.ReleasePointerKindBranding, domain.ReleaseBrandingHandle); err != nil {
+		return nil, err
+	}
 	return brandingRevisionResponse(branding), nil
 }
 

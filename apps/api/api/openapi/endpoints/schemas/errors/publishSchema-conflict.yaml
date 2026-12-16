@@ -4,14 +4,18 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../components/schemas/errors/app-registered.yaml'
         - $ref: '../../../components/schemas/errors/sch-already_exists.yaml'
         - $ref: '../../../components/schemas/errors/sch-revision_conflict.yaml'
       discriminator:
         propertyName: code
         mapping:
+          app.registered: '../../../components/schemas/errors/app-registered.yaml'
           sch.already_exists: '../../../components/schemas/errors/sch-already_exists.yaml'
           sch.revision_conflict: '../../../components/schemas/errors/sch-revision_conflict.yaml'
     examples:
+      app.registered:
+        $ref: '../../../components/examples/errors/app-registered.yaml'
       sch.already_exists:
         $ref: '../../../components/examples/errors/sch-already_exists.yaml'
       sch.revision_conflict:

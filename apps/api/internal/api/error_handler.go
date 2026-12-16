@@ -165,6 +165,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return projectErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixIntegrity.ErrorCodePrefix("")):
 		return integrityErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixLogin.ErrorCodePrefix("")):
+		return loginErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixPlatform.ErrorCodePrefix("")):
 		return platformErrorResponse(e)
 	case e.Code == domain.ErrRecentSignInRequired().Code:

@@ -32,6 +32,11 @@ func (h *Handler) PublishSchema(ctx context.Context, req api.PublishSchemaReq, p
 		if err != nil {
 			return nil, err
 		}
+		if schema.ObjectType != nil {
+			if err := h.loginsToUpdate(ctx, string(params.ProjectID), domain.ReleasePointerKindSchema, *schema.ObjectType); err != nil {
+				return nil, err
+			}
+		}
 		return domainSchemaToApiSchema(schema)
 	case api.SchemaURLPublishSchemaReq:
 		schema, err := h.schemaService.CreateSchemaByUrl(ctx,
@@ -42,6 +47,11 @@ func (h *Handler) PublishSchema(ctx context.Context, req api.PublishSchemaReq, p
 			})
 		if err != nil {
 			return nil, err
+		}
+		if schema.ObjectType != nil {
+			if err := h.loginsToUpdate(ctx, string(params.ProjectID), domain.ReleasePointerKindSchema, *schema.ObjectType); err != nil {
+				return nil, err
+			}
 		}
 		return domainSchemaToApiSchema(schema)
 	default:

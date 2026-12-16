@@ -42,6 +42,7 @@ type AllStatements interface {
 	IDPIdentityLinkStatements
 	DeploymentStatements
 	PreviewStatements
+	LoginStatements
 	TeamStatements
 	TeamMembershipStatements
 	AssertionJTIStatements
@@ -1516,4 +1517,19 @@ type EventStatements interface {
 	// settled, because the dialect stamps events in commit order. Call it
 	// outside a transaction, or at READ COMMITTED, before the list it bounds.
 	EventsSettledBefore(ctx context.Context, projectID string) (time.Time, error)
+}
+
+// LoginStatements reads and writes Logins, and the deployments made to a
+// Login's origins.
+type LoginStatements interface {
+	CreateLogin(ctx context.Context, entity *domain.Login) error
+	GetLogin(ctx context.Context, projectID, slug string) (*domain.Login, error)
+	// ListLogins returns the project's Logins ordered by slug.
+	ListLogins(ctx context.Context, projectID string) ([]*domain.Login, error)
+	// GetLoginDeployment returns the newest primary deployment whose targets
+	// are exactly the Login's origins, with its release.
+	GetLoginDeployment(ctx context.Context, projectID, slug string) (*domain.Deployment, *domain.Release, error)
+	// GetLoginDeploymentOfOrigin is GetLoginDeployment for the Login that
+	// lists origin.
+	GetLoginDeploymentOfOrigin(ctx context.Context, projectID, origin string) (*domain.Deployment, *domain.Release, error)
 }

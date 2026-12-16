@@ -423,6 +423,18 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/invitations
 	CreateInvitation(ctx context.Context, req CreateInvitationRequest, params CreateInvitationParams) (CreateInvitationRes, error)
+	// CreateLogin implements createLogin operation.
+	//
+	// Creates a Login: a named set of the project's primary origins and the flow definitions it serves
+	// there. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
+	// with `integrity.mode_mismatch`.
+	//
+	// Each origin must be a primary origin of the project that no other Login lists. The Login serves
+	// nothing until `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for
+	// it.
+	//
+	// POST /projects/{project_id}/logins
+	CreateLogin(ctx context.Context, req *CreateLoginReq, params CreateLoginParams) (CreateLoginRes, error)
 	// CreateMyPersonalAccessToken implements createMyPersonalAccessToken operation.
 	//
 	// Creates a personal access token for the signed-in person and returns it once, with its record.
@@ -657,6 +669,21 @@ type Handler interface {
 	//
 	// POST /platform/flows
 	CreatePlatformFlow(ctx context.Context, req *CreateFlowRequest, params CreatePlatformFlowParams) (CreatePlatformFlowRes, error)
+	// CreatePlatformLogin implements createPlatformLogin operation.
+	//
+	// Creates a Login: a named set of the project's primary origins and the flow definitions it serves
+	// there. Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409`
+	// with `integrity.mode_mismatch`.
+	//
+	// Each origin must be a primary origin of the project that no other Login lists. The Login serves
+	// nothing until `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for
+	// it.
+	//
+	// The platform's own `createLogin`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/logins
+	CreatePlatformLogin(ctx context.Context, req *CreatePlatformLoginReq) (CreatePlatformLoginRes, error)
 	// CreatePlatformRelease implements createPlatformRelease operation.
 	//
 	// Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
@@ -1586,6 +1613,17 @@ type Handler interface {
 	//
 	// GET /livez
 	GetLive(ctx context.Context) (GetLiveRes, error)
+	// GetLogin implements getLogin operation.
+	//
+	// Returns one Login with the resources saved since it was last updated. Only for a project whose
+	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+	//
+	// `updates` lists each saved resource and whether the Login would work after moving to it alone.
+	// `ready` says the same for all of them together, which is what `updateLogin`
+	// (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
+	//
+	// GET /projects/{project_id}/logins/{login_slug}
+	GetLogin(ctx context.Context, params GetLoginParams) (GetLoginRes, error)
 	// GetMyPasswordState implements getMyPasswordState operation.
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
@@ -1912,6 +1950,20 @@ type Handler interface {
 	//
 	// GET /platform/idps/revisions/{revision_id}
 	GetPlatformIdpRevision(ctx context.Context, params GetPlatformIdpRevisionParams) (GetPlatformIdpRevisionRes, error)
+	// GetPlatformLogin implements getPlatformLogin operation.
+	//
+	// Returns one Login with the resources saved since it was last updated. Only for a project whose
+	// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+	//
+	// `updates` lists each saved resource and whether the Login would work after moving to it alone.
+	// `ready` says the same for all of them together, which is what `updateLogin`
+	// (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
+	//
+	// The platform's own `getLogin`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/logins/{login_slug}
+	GetPlatformLogin(ctx context.Context, params GetPlatformLoginParams) (GetPlatformLoginRes, error)
 	// GetPlatformOAuthSettings implements getPlatformOAuthSettings operation.
 	//
 	// Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
@@ -2375,6 +2427,14 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/invitations
 	ListInvitations(ctx context.Context, params ListInvitationsParams) (ListInvitationsRes, error)
+	// ListLogins implements listLogins operation.
+	//
+	// Lists the project's Logins ordered by slug, each with the resources saved since it was last updated
+	// and whether it would work after moving to them. Only for a project whose `integrity_mode` is
+	// `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+	//
+	// GET /projects/{project_id}/logins
+	ListLogins(ctx context.Context, params ListLoginsParams) (ListLoginsRes, error)
 	// ListMyConsents implements listMyConsents operation.
 	//
 	// Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
@@ -2699,6 +2759,17 @@ type Handler interface {
 	//
 	// GET /platform/idps/{idp_id}/revisions
 	ListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (ListPlatformIdpRevisionsRes, error)
+	// ListPlatformLogins implements listPlatformLogins operation.
+	//
+	// Lists the project's Logins ordered by slug, each with the resources saved since it was last updated
+	// and whether it would work after moving to them. Only for a project whose `integrity_mode` is
+	// `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+	//
+	// The platform's own `listLogins`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/logins
+	ListPlatformLogins(ctx context.Context, params ListPlatformLoginsParams) (ListPlatformLoginsRes, error)
 	// ListPlatformPolicies implements listPlatformPolicies operation.
 	//
 	// Lists the project's policies, one per policy name, each as its newest revision.
@@ -3881,6 +3952,17 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/deployments/{deployment_id}/rollback
 	RollbackDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackDeploymentParams) (RollbackDeploymentRes, error)
+	// RollbackLogin implements rollbackLogin operation.
+	//
+	// Serves an earlier version of a Login on its origins again. Only for a project whose `integrity_mode`
+	// is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+	//
+	// `to_version` is a `version` the Login answered before: from `getLogin`
+	// (`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login never
+	// served answers `404` with `logins.version_not_found`.
+	//
+	// POST /projects/{project_id}/logins/{login_slug}/revert
+	RollbackLogin(ctx context.Context, req *RollbackLoginReq, params RollbackLoginParams) (RollbackLoginRes, error)
 	// RollbackPlatformDeployment implements rollbackPlatformDeployment operation.
 	//
 	// Rolls back to an earlier deployment by deploying its release again to the same origins, with the
@@ -3922,6 +4004,20 @@ type Handler interface {
 	//
 	// POST /platform/deployments/{deployment_id}/rollback
 	RollbackPlatformDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackPlatformDeploymentParams) (RollbackPlatformDeploymentRes, error)
+	// RollbackPlatformLogin implements rollbackPlatformLogin operation.
+	//
+	// Serves an earlier version of a Login on its origins again. Only for a project whose `integrity_mode`
+	// is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+	//
+	// `to_version` is a `version` the Login answered before: from `getLogin`
+	// (`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login never
+	// served answers `404` with `logins.version_not_found`.
+	//
+	// The platform's own `rollbackLogin`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/logins/{login_slug}/revert
+	RollbackPlatformLogin(ctx context.Context, req *RollbackPlatformLoginReq, params RollbackPlatformLoginParams) (RollbackPlatformLoginRes, error)
 	// RotateApplicationClientSecret implements rotateApplicationClientSecret operation.
 	//
 	// Replaces the secret of one confidential client of an application and returns the new secret once.
@@ -4353,6 +4449,23 @@ type Handler interface {
 	//
 	// POST /platform/flows/{flow_id}/submit
 	SubmitPlatformFlowStep(ctx context.Context, req *FlowSubmitRequest, params SubmitPlatformFlowStepParams) (SubmitPlatformFlowStepRes, error)
+	// UpdateLogin implements updateLogin operation.
+	//
+	// Moves a Login to the newest revisions of what it uses and serves them on its origins. Only for a
+	// project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// A Login uses its flows, every schema and identity provider those name, and the project's policies,
+	// branding, OAuth settings and applications. Send `resources` to move only those and keep the rest as
+	// the Login serves it.
+	//
+	// An update that would leave the Login not working answers `422` with `integrity.would_break` and
+	// changes nothing; `details.details.failures` names the first problem found. A stale
+	// `expected_version` answers `409` with `integrity.version_conflict`. `dry_run` checks and changes
+	// nothing.
+	//
+	// POST /projects/{project_id}/logins/{login_slug}/update
+	UpdateLogin(ctx context.Context, req OptUpdateLoginReq, params UpdateLoginParams) (UpdateLoginRes, error)
 	// UpdateMyPlatformUser implements updateMyPlatformUser operation.
 	//
 	// Partially updates the caller's own schema-defined attributes. The merged result is validated against
@@ -4396,6 +4509,40 @@ type Handler interface {
 	//
 	// PATCH /platform
 	UpdatePlatform(ctx context.Context, req *PatchProjectRequest) (UpdatePlatformRes, error)
+	// UpdatePlatformLogin implements updatePlatformLogin operation.
+	//
+	// Moves a Login to the newest revisions of what it uses and serves them on its origins. Only for a
+	// project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// A Login uses its flows, every schema and identity provider those name, and the project's policies,
+	// branding, OAuth settings and applications. Send `resources` to move only those and keep the rest as
+	// the Login serves it.
+	//
+	// An update that would leave the Login not working answers `422` with `integrity.would_break` and
+	// changes nothing; `details.details.failures` names the first problem found. A stale
+	// `expected_version` answers `409` with `integrity.version_conflict`. `dry_run` checks and changes
+	// nothing.
+	//
+	// The platform's own `updateLogin`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/logins/{login_slug}/update
+	UpdatePlatformLogin(ctx context.Context, req OptUpdatePlatformLoginReq, params UpdatePlatformLoginParams) (UpdatePlatformLoginRes, error)
+	// UpdatePlatformReadyLogins implements updatePlatformReadyLogins operation.
+	//
+	// Updates every Login that would work on the newest revisions of what it uses, and skips the rest.
+	// Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// The answer holds one result per Login. A skipped Login has `updated` false and says why in
+	// `problems`.
+	//
+	// The platform's own `updateReadyLogins`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/logins/update_ready
+	UpdatePlatformReadyLogins(ctx context.Context) (UpdatePlatformReadyLoginsRes, error)
 	// UpdatePlatformTeam implements updatePlatformTeam operation.
 	//
 	// Renames an active team.
@@ -4457,6 +4604,17 @@ type Handler interface {
 	//
 	// PATCH /projects/{project_id}
 	UpdateProject(ctx context.Context, req *PatchProjectRequest, params UpdateProjectParams) (UpdateProjectRes, error)
+	// UpdateReadyLogins implements updateReadyLogins operation.
+	//
+	// Updates every Login that would work on the newest revisions of what it uses, and skips the rest.
+	// Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// The answer holds one result per Login. A skipped Login has `updated` false and says why in
+	// `problems`.
+	//
+	// POST /projects/{project_id}/logins/update_ready
+	UpdateReadyLogins(ctx context.Context, params UpdateReadyLoginsParams) (UpdateReadyLoginsRes, error)
 	// UpdateTeam implements updateTeam operation.
 	//
 	// Renames an active team.

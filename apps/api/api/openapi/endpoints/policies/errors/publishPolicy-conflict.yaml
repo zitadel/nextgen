@@ -4,11 +4,15 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../components/schemas/errors/app-registered.yaml'
         - $ref: '../../../components/schemas/errors/pol-revision_conflict.yaml'
       discriminator:
         propertyName: code
         mapping:
+          app.registered: '../../../components/schemas/errors/app-registered.yaml'
           pol.revision_conflict: '../../../components/schemas/errors/pol-revision_conflict.yaml'
     examples:
+      app.registered:
+        $ref: '../../../components/examples/errors/app-registered.yaml'
       pol.revision_conflict:
         $ref: '../../../components/examples/errors/pol-revision_conflict.yaml'

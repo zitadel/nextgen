@@ -23,7 +23,7 @@ func (h *Harness) EnsureRuntimeResolver(t testing.TB) *service.RuntimeResolver {
 	defer h.runtimeResolver.mutex.Unlock()
 
 	if h.runtimeResolver.value == nil {
-		h.runtimeResolver.value = service.NewRuntimeResolver(h.EnsureServiceDB(t), ConsoleOrigin)
+		h.runtimeResolver.value = service.NewRuntimeResolver(h.EnsureServiceDB(t), ConsoleOrigin).WithLoginResolution()
 	}
 	return h.runtimeResolver.value
 }

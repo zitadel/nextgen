@@ -217,6 +217,19 @@ connected to it always reads the ones that match the server.
   client's `client_id`. `declared: true` marks an application a release
   declares from `.zitadel/applications/`; `declared: false` marks one registered
   through the API. Neither command returns a client secret.
+- **A project whose `integrity_mode` is `pinned_logins` has no `deploy`.** A
+  Login names origins and flows, and serves what its last update gave it.
+  `apply <file>` saves one resource and changes nothing a Login serves: its
+  `data.logins_to_update` lists each Login with `ready`, `problems` and, in
+  `next_commands`, the `logins update` to run. `logins update <slug>` checks
+  the result first and fails with `E_VALIDATION` (`details.failures`: `resource`,
+  `rule`, `field`, `message`) when the Login would break; `--only <kind/name>`
+  moves one resource, `--dry-run` checks only, `--all-ready` updates every
+  Login that passes and lists the skipped ones with their problems. `logins
+  list`, `logins status <slug>`, `logins create <slug> --origin --flow` and
+  `logins revert <slug> --to <version>` complete the group. `deploy`, `release`
+  and `deployment` are left out of `--help` there and fail naming `logins
+  update`.
 - **Origins.** `zitadel origin add <url> --kind primary|preview`, `origin list`
   and `origin rm <url>` manage the URLs a project serves: a `primary` origin is
   where the app is served, a `preview` pattern (it may hold a `*`) is where

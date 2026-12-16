@@ -44,3 +44,17 @@ export function insteadIn(mode: keyof typeof INSTEAD): string {
 export function listsCommands(id: string | undefined): boolean {
   return id === undefined || id === "help" || id === "commands" || id === "--help" || id === "-h";
 }
+
+/** The command ids the pinned_logins mode adds, which are hidden otherwise. */
+const ADDED_WITH_LOGINS = /^(apply$|logins:)/;
+
+/**
+ * Whether a project in `mode` adds the command `id`, which is hidden otherwise.
+ *
+ * @param mode - The project's mode, undefined when the server reports none.
+ * @param id - The command's id, as oclif knows it.
+ * @returns Whether the command is added.
+ */
+export function addedIn(mode: string | undefined, id: string): boolean {
+  return mode === "pinned_logins" && ADDED_WITH_LOGINS.test(id);
+}

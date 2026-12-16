@@ -85,14 +85,14 @@ func MountAPI(mux *http.ServeMux, chain, observe func(http.Handler) http.Handler
 	// Exact path ahead of the prefix catch-all; observe only so tools need
 	// no CSRF or session cookie.
 	mux.Handle(openapibundled.Path, observe(openAPIDocumentHandler()))
-	prefixed := chain(withPathProjects(withLegacyPrimaryTargets(servers.API), client.PathPrefix, servers.PlatformProjectID))
+	prefixed := chain(withPathProjects(withLegacyPrimaryTargets(withLoginsToUpdate(servers.API)), client.PathPrefix, servers.PlatformProjectID))
 	mux.Handle(client.PathPrefix+"/", prefixed)
 	mux.Handle(client.PathPrefix, prefixed)
 	probes := chain(servers.Probes)
 	for _, path := range probePaths {
 		mux.Handle(path, probes)
 	}
-	mux.Handle("/", chain(withRootPathDeprecation(withPathProjects(withLegacyPrimaryTargets(servers.Root), "", servers.PlatformProjectID))))
+	mux.Handle("/", chain(withRootPathDeprecation(withPathProjects(withLegacyPrimaryTargets(withLoginsToUpdate(servers.Root)), "", servers.PlatformProjectID))))
 }
 
 // rootPathDeprecatedSince is the day the API moved under client.PathPrefix,

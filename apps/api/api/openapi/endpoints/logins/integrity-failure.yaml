@@ -1,0 +1,24 @@
+title: LoginProblem
+type: object
+description: One reason a Login would not work on a set of revisions.
+required:
+  - resource
+  - rule
+  - message
+properties:
+  resource:
+    type: string
+    description: The kind and handle of the resource that would break.
+    example: flow_definition/main-login
+  rule:
+    type: string
+    description: The rule that would be broken.
+    example: required_field_not_collected
+  field:
+    type: string
+    description: The field the rule is about, when it is about one.
+    example: company
+  message:
+    type: string
+    description: What is wrong, in words.
+    example: no step collects the required field company

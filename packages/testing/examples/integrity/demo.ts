@@ -20,6 +20,8 @@ const FIXTURE = fileURLToPath(new URL("./base/.zitadel", import.meta.url));
 
 export interface Answer {
   status: number;
+  /** The cookies the answer set, as a `cookie` header sends them back. */
+  cookie: string;
   // biome-ignore lint/suspicious/noExplicitAny: the demo prints whatever the server answers.
   body: any;
 }
@@ -81,8 +83,18 @@ async function main(): Promise<void> {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       const text = await response.text();
-      const answer = { status: response.status, body: text === "" ? undefined : JSON.parse(text) };
+      const answer = {
+        status: response.status,
+        cookie: response.headers
+          .getSetCookie()
+          .map((cookie) => cookie.split(";")[0])
+          .join("; "),
+        body: text === "" ? undefined : JSON.parse(text),
+      };
       console.log(`\n> ${method} ${url}`);
+      if (headers.origin !== undefined) {
+        console.log(`> origin: ${headers.origin}`);
+      }
       if (body !== undefined) {
         console.log(indent(JSON.stringify(body, null, 2), "> "));
       }

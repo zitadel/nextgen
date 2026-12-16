@@ -91,6 +91,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	CreateInvitationOperation: []string{
 		"role_assignment.create",
 	},
+	CreateLoginOperation: []string{
+		"project.write",
+	},
 	CreateMyPersonalAccessTokenOperation: []string{
 		"personal_access_token.create",
 	},
@@ -105,6 +108,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	CreatePlatformDeploymentOperation: []string{
 		"deployment.write",
+	},
+	CreatePlatformLoginOperation: []string{
+		"project.write",
 	},
 	CreatePlatformReleaseOperation: []string{
 		"release.write",
@@ -226,6 +232,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetInvitationOperation: []string{
 		"role_assignment.read",
 	},
+	GetLoginOperation: []string{
+		"project.read",
+	},
 	GetMyPasswordStateOperation: []string{
 		"user.read",
 	},
@@ -279,6 +288,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetPlatformIdpRevisionOperation: []string{
 		"idp.read",
+	},
+	GetPlatformLoginOperation: []string{
+		"project.read",
 	},
 	GetPlatformOAuthSettingsOperation: []string{
 		"oauth_settings.read",
@@ -371,6 +383,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListInvitationsOperation: []string{
 		"role_assignment.read",
 	},
+	ListLoginsOperation: []string{
+		"project.read",
+	},
 	ListMyConsentsOperation: []string{
 		"user.read",
 	},
@@ -428,6 +443,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListPlatformIdpRevisionsOperation: []string{
 		"idp.read",
+	},
+	ListPlatformLoginsOperation: []string{
+		"project.read",
 	},
 	ListPlatformPoliciesOperation: []string{
 		"policy.read",
@@ -614,8 +632,14 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	RollbackDeploymentOperation: []string{
 		"deployment.write",
 	},
+	RollbackLoginOperation: []string{
+		"project.write",
+	},
 	RollbackPlatformDeploymentOperation: []string{
 		"deployment.write",
+	},
+	RollbackPlatformLoginOperation: []string{
+		"project.write",
 	},
 	RotateApplicationClientSecretOperation: []string{
 		"application.write",
@@ -641,6 +665,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	SetVariablesOperation: []string{
 		"variable.write",
 	},
+	UpdateLoginOperation: []string{
+		"project.write",
+	},
 	UpdateMyPlatformUserOperation: []string{
 		"user.write",
 	},
@@ -650,6 +677,12 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	UpdatePlatformOperation: []string{
 		"project.write",
 	},
+	UpdatePlatformLoginOperation: []string{
+		"project.write",
+	},
+	UpdatePlatformReadyLoginsOperation: []string{
+		"project.write",
+	},
 	UpdatePlatformTeamOperation: []string{
 		"team.write",
 	},
@@ -657,6 +690,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"user.write",
 	},
 	UpdateProjectOperation: []string{
+		"project.write",
+	},
+	UpdateReadyLoginsOperation: []string{
 		"project.write",
 	},
 	UpdateTeamOperation: []string{

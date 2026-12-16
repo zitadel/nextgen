@@ -5,27 +5,39 @@ content:
     schema:
       oneOf:
         - $ref: '../../../components/schemas/errors/evt-invalid.yaml'
+        - $ref: '../../../components/schemas/errors/integrity-mode_invalid.yaml'
         - $ref: '../../../components/schemas/errors/sch-fetch_denied.yaml'
         - $ref: '../../../components/schemas/errors/sch-fetch_downgrade.yaml'
         - $ref: '../../../components/schemas/errors/sch-fetch_timeout.yaml'
         - $ref: '../../../components/schemas/errors/sch-fetch_too_large.yaml'
         - $ref: '../../../components/schemas/errors/sch-fetch_too_many_redirects.yaml'
         - $ref: '../../../components/schemas/errors/sch-invalid_request.yaml'
+        - $ref: '../../../components/schemas/errors/rel-invalid.yaml'
+        - $ref: '../../../components/schemas/errors/rel-revision_not_found.yaml'
+        - $ref: '../../../components/schemas/errors/rel-revision_unpinnable.yaml'
+        - $ref: '../../../components/schemas/errors/rel-unresolved_reference.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
       discriminator:
         propertyName: code
         mapping:
           evt.invalid: '../../../components/schemas/errors/evt-invalid.yaml'
+          integrity.mode_invalid: '../../../components/schemas/errors/integrity-mode_invalid.yaml'
           sch.fetch_denied: '../../../components/schemas/errors/sch-fetch_denied.yaml'
           sch.fetch_downgrade: '../../../components/schemas/errors/sch-fetch_downgrade.yaml'
           sch.fetch_timeout: '../../../components/schemas/errors/sch-fetch_timeout.yaml'
           sch.fetch_too_large: '../../../components/schemas/errors/sch-fetch_too_large.yaml'
           sch.fetch_too_many_redirects: '../../../components/schemas/errors/sch-fetch_too_many_redirects.yaml'
           sch.invalid_request: '../../../components/schemas/errors/sch-invalid_request.yaml'
+          rel.invalid: '../../../components/schemas/errors/rel-invalid.yaml'
+          rel.revision_not_found: '../../../components/schemas/errors/rel-revision_not_found.yaml'
+          rel.revision_unpinnable: '../../../components/schemas/errors/rel-revision_unpinnable.yaml'
+          rel.unresolved_reference: '../../../components/schemas/errors/rel-unresolved_reference.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
     examples:
       evt.invalid:
         $ref: '../../../components/examples/errors/evt-invalid.yaml'
+      integrity.mode_invalid:
+        $ref: '../../../components/examples/errors/integrity-mode_invalid.yaml'
       sch.fetch_denied:
         $ref: '../../../components/examples/errors/sch-fetch_denied.yaml'
       sch.fetch_downgrade:
@@ -38,5 +50,13 @@ content:
         $ref: '../../../components/examples/errors/sch-fetch_too_many_redirects.yaml'
       sch.invalid_request:
         $ref: '../../../components/examples/errors/sch-invalid_request.yaml'
+      rel.invalid:
+        $ref: '../../../components/examples/errors/rel-invalid.yaml'
+      rel.revision_not_found:
+        $ref: '../../../components/examples/errors/rel-revision_not_found.yaml'
+      rel.revision_unpinnable:
+        $ref: '../../../components/examples/errors/rel-revision_unpinnable.yaml'
+      rel.unresolved_reference:
+        $ref: '../../../components/examples/errors/rel-unresolved_reference.yaml'
       req.invalid:
         $ref: '../../../components/examples/errors/req-invalid.yaml'

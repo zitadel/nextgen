@@ -58,6 +58,16 @@ type RuntimeResolver struct {
 	// opening a flow.
 	ownOrigins []string
 	now        func() time.Time
+	// throughLogins resolves an origin of a project in the pinned_logins
+	// integrity mode through the Login that lists it.
+	throughLogins bool
+}
+
+// WithLoginResolution makes the resolver serve a project in the pinned_logins
+// integrity mode through its Logins. Every other project resolves as before.
+func (r *RuntimeResolver) WithLoginResolution() *RuntimeResolver {
+	r.throughLogins = true
+	return r
 }
 
 // NewRuntimeResolver builds the resolver. ownOrigins are the origins the
@@ -140,6 +150,13 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 		return r.resolvePrimary(ctx, project.ID, matched.origin)
 	}
 
+	if r.throughLogins {
+		resolution, pinned, err := r.resolveLogin(ctx, project, matched)
+		if err != nil || pinned {
+			return resolution, err
+		}
+	}
+
 	dep, rel, err := r.deploymentOf(ctx, projectID, matched)
 	if err != nil {
 		return nil, err
@@ -156,6 +173,29 @@ func (r *RuntimeResolver) resolve(ctx context.Context, projectID, origin string)
 	}
 	return nil, domain.ErrReleaseNotDeployed(map[string]string{"origin": matched.origin}).
 		WithMessage(message)
+}
+
+// resolveLogin serves an origin of a project in the pinned_logins integrity
+// mode: the newest deployment made to the origins of the Login that lists it.
+// pinned is false for a project in any other mode.
+func (r *RuntimeResolver) resolveLogin(ctx context.Context, project *domain.Project, matched *matchedOrigin) (_ *RuntimeResolution, pinned bool, _ error) {
+	stmts := r.v2Pool.Statements()
+	mode, err := projectIntegrityMode(ctx, stmts, project.ID)
+	if err != nil {
+		return nil, false, err
+	}
+	if mode != domain.IntegrityModePinnedLogins {
+		return nil, false, nil
+	}
+	dep, rel, err := stmts.GetLoginDeploymentOfOrigin(ctx, project.ID, matched.origin)
+	if err != nil {
+		if isNoRowFound(err) {
+			return nil, true, domain.ErrLoginOriginNotServed(matched.origin)
+		}
+		return nil, true, domain.ErrInternal(err).WithMessage("failed to read the Login's live version")
+	}
+	resolution, err := r.finishWithRelease(project, matched.origin, matched.pattern, "origin", dep, rel)
+	return resolution, true, err
 }
 
 // resolvePrimary reads the project, its newest primary deployment, and that

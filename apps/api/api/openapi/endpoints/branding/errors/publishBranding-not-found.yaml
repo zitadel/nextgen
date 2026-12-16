@@ -5,10 +5,14 @@ content:
     schema:
       oneOf:
         - $ref: '../../../components/schemas/errors/brnd-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/proj-not_found.yaml'
       discriminator:
         propertyName: code
         mapping:
           brnd.not_found: '../../../components/schemas/errors/brnd-not_found.yaml'
+          proj.not_found: '../../../components/schemas/errors/proj-not_found.yaml'
     examples:
       brnd.not_found:
         $ref: '../../../components/examples/errors/brnd-not_found.yaml'
+      proj.not_found:
+        $ref: '../../../components/examples/errors/proj-not_found.yaml'

@@ -4759,6 +4759,569 @@
         }
       }
     },
+    "/projects/{project_id}/logins": {
+      "post": {
+        "operationId": "createLogin",
+        "x-zitadel-cli": "logins create",
+        "x-zitadel-availability": "both",
+        "x-zitadel-secret-only": true,
+        "summary": "Create a Login",
+        "description": "Creates a Login: a named set of the project's primary origins and the flow\ndefinitions it serves there. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nEach origin must be a primary origin of the project that no other Login\nlists. The Login serves nothing until `updateLogin`\n(`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it.\n",
+        "tags": [
+          "Projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "slug",
+                  "origins",
+                  "flows"
+                ],
+                "properties": {
+                  "slug": {
+                    "$ref": "#/components/schemas/login-slug"
+                  },
+                  "origins": {
+                    "type": "array",
+                    "description": "The primary origins the Login serves.",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "example": "https://app.example.com"
+                    }
+                  },
+                  "flows": {
+                    "type": "array",
+                    "description": "The names of the flow definitions the Login serves.",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "example": "main-login"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The created Login.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/login"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createLogin-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/createLogin-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/createLogin-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createLogin-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/createLogin-unprocessable-entity"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "listLogins",
+        "x-zitadel-cli": "logins list",
+        "x-zitadel-availability": "both",
+        "x-zitadel-secret-only": true,
+        "summary": "List Logins",
+        "description": "Lists the project's Logins ordered by slug, each with the resources saved\nsince it was last updated and whether it would work after moving to them.\nOnly for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n",
+        "tags": [
+          "Projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/page-token"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the project's Logins.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-logins-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/listLogins-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/listLogins-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/listLogins-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/listLogins-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/listLogins-unprocessable-entity"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/logins/update_ready": {
+      "post": {
+        "operationId": "updateReadyLogins",
+        "x-zitadel-availability": "both",
+        "x-zitadel-destructive": true,
+        "x-zitadel-secret-only": true,
+        "summary": "Update every ready Login",
+        "description": "Updates every Login that would work on the newest revisions of what it uses,\nand skips the rest. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nThe answer holds one result per Login. A skipped Login has `updated` false\nand says why in `problems`.\n",
+        "tags": [
+          "Projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One result per Login.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "results"
+                  ],
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "description": "One result per Login, ordered by slug.",
+                      "items": {
+                        "$ref": "#/components/schemas/login-update-result"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/updateReadyLogins-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/updateReadyLogins-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/updateReadyLogins-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/updateReadyLogins-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/updateReadyLogins-unprocessable-entity"
+          },
+          "500": {
+            "$ref": "#/components/responses/updateReadyLogins-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/logins/{login_slug}": {
+      "get": {
+        "operationId": "getLogin",
+        "x-zitadel-cli": "logins status",
+        "x-zitadel-availability": "both",
+        "x-zitadel-secret-only": true,
+        "summary": "Get a Login",
+        "description": "Returns one Login with the resources saved since it was last updated.\nOnly for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\n`updates` lists each saved resource and whether the Login would work after\nmoving to it alone. `ready` says the same for all of them together, which\nis what `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.\n",
+        "tags": [
+          "Projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/login-slug"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Login.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/login"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/getLogin-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/getLogin-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/getLogin-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/getLogin-conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/logins/{login_slug}/update": {
+      "post": {
+        "operationId": "updateLogin",
+        "x-zitadel-cli": "logins update",
+        "x-zitadel-availability": "both",
+        "x-zitadel-destructive": true,
+        "x-zitadel-secret-only": true,
+        "summary": "Update a Login",
+        "description": "Moves a Login to the newest revisions of what it uses and serves them on its\norigins. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nA Login uses its flows, every schema and identity provider those name, and\nthe project's policies, branding, OAuth settings and applications. Send\n`resources` to move only those and keep the rest as the Login serves it.\n\nAn update that would leave the Login not working answers `422` with\n`integrity.would_break` and changes nothing; `details.details.failures`\nnames the first problem found. A stale `expected_version` answers `409`\nwith `integrity.version_conflict`. `dry_run` checks and changes nothing.\n",
+        "tags": [
+          "Projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/login-slug"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "resources": {
+                    "type": "array",
+                    "description": "The resources to move, each as its kind and handle. Without it, every resource moves.",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "string",
+                      "example": "policy/authentication"
+                    }
+                  },
+                  "expected_version": {
+                    "type": "string",
+                    "description": "The `version` of the Login the caller last saw.",
+                    "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+                  },
+                  "dry_run": {
+                    "type": "boolean",
+                    "description": "Check the update and change nothing."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the update changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/login-update-result"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/updateLogin-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/updateLogin-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/updateLogin-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/updateLogin-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/updateLogin-unprocessable-entity"
+          },
+          "500": {
+            "$ref": "#/components/responses/updateLogin-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/logins/{login_slug}/revert": {
+      "post": {
+        "operationId": "rollbackLogin",
+        "x-zitadel-cli": "logins revert",
+        "x-zitadel-availability": "both",
+        "x-zitadel-destructive": true,
+        "x-zitadel-secret-only": true,
+        "summary": "Rollback a Login to an earlier version",
+        "description": "Serves an earlier version of a Login on its origins again. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\n`to_version` is a `version` the Login answered before: from `getLogin`\n(`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login\nnever served answers `404` with `logins.version_not_found`.\n",
+        "tags": [
+          "Projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/login-slug"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "to_version"
+                ],
+                "properties": {
+                  "to_version": {
+                    "type": "string",
+                    "description": "The earlier version of the Login to serve again.",
+                    "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+                  },
+                  "expected_version": {
+                    "type": "string",
+                    "description": "The `version` of the Login the caller last saw.",
+                    "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Login serves the earlier version again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/login-update-result"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/rollbackLogin-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/rollbackLogin-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/rollbackLogin-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/rollbackLogin-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/rollbackLogin-unprocessable-entity"
+          },
+          "500": {
+            "$ref": "#/components/responses/rollbackLogin-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{project_id}/origins": {
       "post": {
         "operationId": "addProjectOrigin",
@@ -6001,6 +6564,9 @@
           "409": {
             "$ref": "#/components/responses/publishSchema-conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/publishSchema-unprocessable-entity"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -6857,6 +7423,9 @@
           },
           "409": {
             "$ref": "#/components/responses/publishFlowDefinition-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/publishFlowDefinition-unprocessable-entity"
           },
           "500": {
             "$ref": "#/components/responses/publishFlowDefinition-internal-server-error"
@@ -7825,6 +8394,12 @@
           "404": {
             "$ref": "#/components/responses/publishBranding-not-found"
           },
+          "409": {
+            "$ref": "#/components/responses/publishBranding-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/publishBranding-unprocessable-entity"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -8375,6 +8950,11 @@
               "evt.invalid",
               "idp.endpoints_partial",
               "idp.field_immutable",
+              "integrity.mode_invalid",
+              "rel.invalid",
+              "rel.revision_not_found",
+              "rel.revision_unpinnable",
+              "rel.unresolved_reference",
               "req.invalid"
             ],
             "x-zitadel-status-override": true,
@@ -8401,6 +8981,9 @@
           },
           "409": {
             "$ref": "#/components/responses/publishIdp-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/publishIdp-unprocessable-entity"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -10070,6 +10653,9 @@
           },
           "409": {
             "$ref": "#/components/responses/publishPolicy-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/publishPolicy-unprocessable-entity"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -17340,6 +17926,548 @@
         "x-zitadel-platform-of": "updateProject"
       }
     },
+    "/platform/logins": {
+      "post": {
+        "operationId": "createPlatformLogin",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-secret-only": true,
+        "summary": "Create a Login on the platform",
+        "description": "Creates a Login: a named set of the project's primary origins and the flow\ndefinitions it serves there. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nEach origin must be a primary origin of the project that no other Login\nlists. The Login serves nothing until `updateLogin`\n(`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it.\n\nThe platform's own `createLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "slug",
+                  "origins",
+                  "flows"
+                ],
+                "properties": {
+                  "slug": {
+                    "$ref": "#/components/schemas/login-slug"
+                  },
+                  "origins": {
+                    "type": "array",
+                    "description": "The primary origins the Login serves.",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "example": "https://app.example.com"
+                    }
+                  },
+                  "flows": {
+                    "type": "array",
+                    "description": "The names of the flow definitions the Login serves.",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "string",
+                      "example": "main-login"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The created Login.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/login"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/createLogin-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/createLogin-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/createLogin-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/createLogin-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/createLogin-unprocessable-entity"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "createLogin"
+      },
+      "get": {
+        "operationId": "listPlatformLogins",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-secret-only": true,
+        "summary": "List Logins on the platform",
+        "description": "Lists the project's Logins ordered by slug, each with the resources saved\nsince it was last updated and whether it would work after moving to them.\nOnly for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nThe platform's own `listLogins`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/limit"
+          },
+          {
+            "$ref": "#/components/parameters/page-token"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of the project's Logins.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/list-logins-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/listLogins-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/listLogins-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/listLogins-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/listLogins-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/listLogins-unprocessable-entity"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "listLogins"
+      }
+    },
+    "/platform/logins/update_ready": {
+      "post": {
+        "operationId": "updatePlatformReadyLogins",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-destructive": true,
+        "x-zitadel-secret-only": true,
+        "summary": "Update every ready Login on the platform",
+        "description": "Updates every Login that would work on the newest revisions of what it uses,\nand skips the rest. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nThe answer holds one result per Login. A skipped Login has `updated` false\nand says why in `problems`.\n\nThe platform's own `updateReadyLogins`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One result per Login.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "results"
+                  ],
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "description": "One result per Login, ordered by slug.",
+                      "items": {
+                        "$ref": "#/components/schemas/login-update-result"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/updateReadyLogins-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/updateReadyLogins-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/updateReadyLogins-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/updateReadyLogins-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/updateReadyLogins-unprocessable-entity"
+          },
+          "500": {
+            "$ref": "#/components/responses/updateReadyLogins-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "updateReadyLogins"
+      }
+    },
+    "/platform/logins/{login_slug}": {
+      "get": {
+        "operationId": "getPlatformLogin",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-secret-only": true,
+        "summary": "Get a Login on the platform",
+        "description": "Returns one Login with the resources saved since it was last updated.\nOnly for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\n`updates` lists each saved resource and whether the Login would work after\nmoving to it alone. `ready` says the same for all of them together, which\nis what `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.\n\nThe platform's own `getLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/login-slug"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Login.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/login"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/getLogin-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/getLogin-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/getLogin-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/getLogin-conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "getLogin"
+      }
+    },
+    "/platform/logins/{login_slug}/update": {
+      "post": {
+        "operationId": "updatePlatformLogin",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-destructive": true,
+        "x-zitadel-secret-only": true,
+        "summary": "Update a Login on the platform",
+        "description": "Moves a Login to the newest revisions of what it uses and serves them on its\norigins. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\nA Login uses its flows, every schema and identity provider those name, and\nthe project's policies, branding, OAuth settings and applications. Send\n`resources` to move only those and keep the rest as the Login serves it.\n\nAn update that would leave the Login not working answers `422` with\n`integrity.would_break` and changes nothing; `details.details.failures`\nnames the first problem found. A stale `expected_version` answers `409`\nwith `integrity.version_conflict`. `dry_run` checks and changes nothing.\n\nThe platform's own `updateLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/login-slug"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "resources": {
+                    "type": "array",
+                    "description": "The resources to move, each as its kind and handle. Without it, every resource moves.",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "string",
+                      "example": "policy/authentication"
+                    }
+                  },
+                  "expected_version": {
+                    "type": "string",
+                    "description": "The `version` of the Login the caller last saw.",
+                    "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+                  },
+                  "dry_run": {
+                    "type": "boolean",
+                    "description": "Check the update and change nothing."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the update changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/login-update-result"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/updateLogin-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/updateLogin-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/updateLogin-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/updateLogin-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/updateLogin-unprocessable-entity"
+          },
+          "500": {
+            "$ref": "#/components/responses/updateLogin-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "updateLogin"
+      }
+    },
+    "/platform/logins/{login_slug}/revert": {
+      "post": {
+        "operationId": "rollbackPlatformLogin",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-destructive": true,
+        "x-zitadel-secret-only": true,
+        "summary": "Rollback a Login to an earlier version on the platform",
+        "description": "Serves an earlier version of a Login on its origins again. Only for a project whose `integrity_mode` is `pinned_logins`; any\nother project answers `409` with `integrity.mode_mismatch`.\n\n`to_version` is a `version` the Login answered before: from `getLogin`\n(`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login\nnever served answers `404` with `logins.version_not_found`.\n\nThe platform's own `rollbackLogin`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/login-slug"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "to_version"
+                ],
+                "properties": {
+                  "to_version": {
+                    "type": "string",
+                    "description": "The earlier version of the Login to serve again.",
+                    "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+                  },
+                  "expected_version": {
+                    "type": "string",
+                    "description": "The `version` of the Login the caller last saw.",
+                    "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The Login serves the earlier version again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/login-update-result"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/rollbackLogin-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/rollbackLogin-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/rollbackLogin-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/rollbackLogin-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/rollbackLogin-unprocessable-entity"
+          },
+          "500": {
+            "$ref": "#/components/responses/rollbackLogin-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "rollbackLogin"
+      }
+    },
     "/platform/origins": {
       "post": {
         "operationId": "addPlatformOrigin",
@@ -18535,6 +19663,9 @@
           "409": {
             "$ref": "#/components/responses/publishSchema-conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/publishSchema-unprocessable-entity"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -19382,6 +20513,9 @@
           "409": {
             "$ref": "#/components/responses/publishFlowDefinition-conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/publishFlowDefinition-unprocessable-entity"
+          },
           "500": {
             "$ref": "#/components/responses/publishFlowDefinition-internal-server-error"
           },
@@ -20227,6 +21361,12 @@
           "404": {
             "$ref": "#/components/responses/publishBranding-not-found"
           },
+          "409": {
+            "$ref": "#/components/responses/publishBranding-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/publishBranding-unprocessable-entity"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -20764,6 +21904,11 @@
               "evt.invalid",
               "idp.endpoints_partial",
               "idp.field_immutable",
+              "integrity.mode_invalid",
+              "rel.invalid",
+              "rel.revision_not_found",
+              "rel.revision_unpinnable",
+              "rel.unresolved_reference",
               "req.invalid"
             ],
             "x-zitadel-status-override": true,
@@ -20790,6 +21935,9 @@
           },
           "409": {
             "$ref": "#/components/responses/publishIdp-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/publishIdp-unprocessable-entity"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -22426,6 +23574,9 @@
           },
           "409": {
             "$ref": "#/components/responses/publishPolicy-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/publishPolicy-unprocessable-entity"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -29120,6 +30271,26 @@
           }
         }
       },
+      "integrity-mode_invalid": {
+        "description": "Integrity_mode is one of off, validate_on_save, pinned_logins\n\nError code: integrity.mode_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "integrity.mode_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "proj-origin_not_allowed": {
         "description": "The request origin is not an origin of this project\n\nError code: proj.origin_not_allowed\n",
         "allOf": [
@@ -29192,6 +30363,26 @@
               "code": {
                 "type": "string",
                 "const": "rel.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "logins-origin_not_served": {
+        "description": "No Login serves this origin\n\nError code: logins.origin_not_served\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "logins.origin_not_served"
               }
             },
             "required": [
@@ -33257,26 +34448,6 @@
           }
         ]
       },
-      "integrity-mode_invalid": {
-        "description": "Integrity_mode is one of off, validate_on_save, pinned_logins\n\nError code: integrity.mode_invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "integrity.mode_invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "patch-project-request": {
         "type": "object",
         "properties": {
@@ -33748,6 +34919,575 @@
             "example": false
           }
         }
+      },
+      "login-slug": {
+        "type": "string",
+        "description": "The name of a Login, unique in its project.",
+        "pattern": "^[a-z][a-z0-9-]{0,62}$",
+        "x-zitadel-pattern-message": "must start with a lowercase letter, use only lowercase letters, digits and -, and be at most 63 characters",
+        "example": "main"
+      },
+      "integrity-failure": {
+        "title": "LoginProblem",
+        "type": "object",
+        "description": "One reason a Login would not work on a set of revisions.",
+        "required": [
+          "resource",
+          "rule",
+          "message"
+        ],
+        "properties": {
+          "resource": {
+            "type": "string",
+            "description": "The kind and handle of the resource that would break.",
+            "example": "flow_definition/main-login"
+          },
+          "rule": {
+            "type": "string",
+            "description": "The rule that would be broken.",
+            "example": "required_field_not_collected"
+          },
+          "field": {
+            "type": "string",
+            "description": "The field the rule is about, when it is about one.",
+            "example": "company"
+          },
+          "message": {
+            "type": "string",
+            "description": "What is wrong, in words.",
+            "example": "no step collects the required field company"
+          }
+        }
+      },
+      "login": {
+        "title": "Login",
+        "type": "object",
+        "description": "A Login: a named set of the project's primary origins and the flows it\nserves there, with the resources saved since it was last updated.\n",
+        "required": [
+          "slug",
+          "origins",
+          "flows",
+          "version",
+          "updates",
+          "ready",
+          "problems"
+        ],
+        "properties": {
+          "slug": {
+            "$ref": "#/components/schemas/login-slug"
+          },
+          "origins": {
+            "type": "array",
+            "description": "The primary origins the Login serves. An origin belongs to at most one Login.",
+            "items": {
+              "type": "string",
+              "example": "https://app.example.com"
+            }
+          },
+          "flows": {
+            "type": "array",
+            "description": "The names of the flow definitions the Login serves.",
+            "items": {
+              "type": "string",
+              "example": "main-login"
+            }
+          },
+          "version": {
+            "type": "string",
+            "description": "Names what the Login serves now. Opaque. Empty until the Login is\nupdated for the first time, and it serves nothing until then.\n",
+            "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+          },
+          "updates": {
+            "type": "array",
+            "description": "The resources saved since the Login was last updated. Each says whether\nthe Login would work after moving to that resource alone.\n",
+            "items": {
+              "type": "object",
+              "required": [
+                "resource",
+                "ready",
+                "problems"
+              ],
+              "properties": {
+                "resource": {
+                  "type": "string",
+                  "description": "The kind and handle of the saved resource.",
+                  "example": "schema/end-user"
+                },
+                "ready": {
+                  "type": "boolean",
+                  "description": "Whether the Login would work after moving to this resource alone."
+                },
+                "problems": {
+                  "type": "array",
+                  "description": "Why not, when `ready` is false.",
+                  "items": {
+                    "$ref": "#/components/schemas/integrity-failure"
+                  }
+                }
+              }
+            }
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "Whether the Login would work after moving to every resource in `updates`."
+          },
+          "problems": {
+            "type": "array",
+            "description": "Why not, when `ready` is false.",
+            "items": {
+              "$ref": "#/components/schemas/integrity-failure"
+            }
+          }
+        }
+      },
+      "list-logins-response": {
+        "title": "ListLoginsResponse",
+        "type": "object",
+        "description": "A page of the project's Logins.",
+        "required": [
+          "logins"
+        ],
+        "properties": {
+          "logins": {
+            "type": "array",
+            "description": "The Logins, ordered by slug.",
+            "items": {
+              "$ref": "#/components/schemas/login"
+            }
+          },
+          "next_page_token": {
+            "description": "Token to pass as `page_token` in the next request to fetch the following page.\nAbsent when there are no more results.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/page-token"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "rel-invalid": {
+        "description": "Release: invalid\n\nError code: rel.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-revision_not_found": {
+        "description": "Release: pinned revision does not exist\n\nError code: rel.revision_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.revision_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-revision_unpinnable": {
+        "description": "Release: pinned revision declares no handle\n\nError code: rel.revision_unpinnable\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.revision_unpinnable"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-unresolved_reference": {
+        "description": "Release: handle is not in the release\n\nError code: rel.unresolved_reference\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.unresolved_reference"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "app-registered": {
+        "description": "Application: registered through the API, so a release may not declare it\n\nError code: app.registered\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.registered"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "integrity-mode_mismatch": {
+        "description": "The project's integrity_mode does not offer this operation.\n\nError code: integrity.mode_mismatch\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "integrity.mode_mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "integrity-would_break": {
+        "description": "The change was not saved.\n\nError code: integrity.would_break\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "integrity.would_break"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-invalid": {
+        "description": "Deployment: invalid\n\nError code: dep.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "logins-invalid": {
+        "description": "The Login cannot be created as sent\n\nError code: logins.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "logins.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "logins-already_exists": {
+        "description": "A Login with this slug already exists\n\nError code: logins.already_exists\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "logins.already_exists"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "login-update-result": {
+        "title": "LoginUpdateResult",
+        "type": "object",
+        "description": "What an update or a revert of a Login did.",
+        "required": [
+          "login",
+          "version",
+          "updated",
+          "changed",
+          "problems"
+        ],
+        "properties": {
+          "login": {
+            "$ref": "#/components/schemas/login-slug"
+          },
+          "version": {
+            "type": "string",
+            "description": "Names what the Login serves after the call. Empty when it serves nothing yet.",
+            "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+          },
+          "updated": {
+            "type": "boolean",
+            "description": "Whether what the Login serves changed. False for a dry run, for a Login\nthat already served everything, and for a Login that was skipped.\n"
+          },
+          "changed": {
+            "type": "array",
+            "description": "The resources the Login moved to, or would move to in a dry run.",
+            "items": {
+              "type": "string",
+              "example": "schema/end-user"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "description": "Why the Login was skipped. Only `updateReadyLogins` fills it.",
+            "items": {
+              "$ref": "#/components/schemas/integrity-failure"
+            }
+          }
+        }
+      },
+      "dep-variables_missing": {
+        "description": "Deployment: the release references variables its kind has no value for\n\nError code: dep.variables_missing\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.variables_missing"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-variables_not_secret": {
+        "description": "Deployment: the release names variables as client secrets that are not secret, non-empty strings\n\nError code: dep.variables_not_secret\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.variables_not_secret"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-document_too_deep": {
+        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.document_too_deep"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "logins-not_found": {
+        "description": "The Login was not found\n\nError code: logins.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "logins.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-project_not_found": {
+        "description": "Release: project not found\n\nError code: rel.project_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.project_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-conflict": {
+        "description": "Deployment: the deployment it replaces does not match expected_deployment_id\n\nError code: dep.conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "integrity-version_conflict": {
+        "description": "The configuration changed since expected_version.\n\nError code: integrity.version_conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "integrity.version_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-decryption_failed": {
+        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.decryption_failed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "logins-version_not_found": {
+        "description": "The Login never served this version\n\nError code: logins.version_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "logins.version_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "add-origin-response": {
         "type": "object",
@@ -38267,126 +40007,6 @@
             }
           }
         }
-      },
-      "rel-invalid": {
-        "description": "Release: invalid\n\nError code: rel.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-revision_not_found": {
-        "description": "Release: pinned revision does not exist\n\nError code: rel.revision_not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.revision_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-revision_unpinnable": {
-        "description": "Release: pinned revision declares no handle\n\nError code: rel.revision_unpinnable\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.revision_unpinnable"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-unresolved_reference": {
-        "description": "Release: handle is not in the release\n\nError code: rel.unresolved_reference\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.unresolved_reference"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-project_not_found": {
-        "description": "Release: project not found\n\nError code: rel.project_not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.project_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "app-registered": {
-        "description": "Application: registered through the API, so a release may not declare it\n\nError code: app.registered\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "app.registered"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "configuration-bundle": {
         "title": "ConfigurationBundle",
@@ -44126,26 +45746,6 @@
           }
         }
       },
-      "dep-invalid": {
-        "description": "Deployment: invalid\n\nError code: dep.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "deployment-variables-missing": {
         "title": "DeploymentVariablesMissing",
         "type": "object",
@@ -44227,26 +45827,6 @@
             }
           }
         }
-      },
-      "var-document_too_deep": {
-        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.document_too_deep"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "create-deployment-bad-request": {
         "title": "CreateDeploymentBadRequest",
@@ -44360,26 +45940,6 @@
           }
         }
       },
-      "var-decryption_failed": {
-        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.decryption_failed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "rollback-deployment-request": {
         "title": "RollbackDeploymentRequest",
         "type": "object",
@@ -44397,46 +45957,6 @@
             "$ref": "#/components/schemas/deployment-id"
           }
         }
-      },
-      "dep-variables_missing": {
-        "description": "Deployment: the release references variables its kind has no value for\n\nError code: dep.variables_missing\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.variables_missing"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "dep-variables_not_secret": {
-        "description": "Deployment: the release names variables as client secrets that are not secret, non-empty strings\n\nError code: dep.variables_not_secret\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.variables_not_secret"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "variables": {
         "title": "Variables",
@@ -44654,6 +46174,13 @@
           "message": "The challenge is stale or was re-issued."
         }
       },
+      "integrity-mode_invalid": {
+        "summary": "integrity.mode_invalid",
+        "value": {
+          "code": "integrity.mode_invalid",
+          "message": "integrity_mode is one of off, validate_on_save, pinned_logins"
+        }
+      },
       "proj-origin_not_allowed": {
         "summary": "proj.origin_not_allowed",
         "value": {
@@ -44680,6 +46207,13 @@
         "value": {
           "code": "rel.not_found",
           "message": "release: not found"
+        }
+      },
+      "logins-origin_not_served": {
+        "summary": "logins.origin_not_served",
+        "value": {
+          "code": "logins.origin_not_served",
+          "message": "no Login serves this origin"
         }
       },
       "rel-no_default": {
@@ -45081,13 +46615,6 @@
           "message": "the project management API requires the project secret"
         }
       },
-      "integrity-mode_invalid": {
-        "summary": "integrity.mode_invalid",
-        "value": {
-          "code": "integrity.mode_invalid",
-          "message": "integrity_mode is one of off, validate_on_save, pinned_logins"
-        }
-      },
       "proj-password_hash_invalid": {
         "summary": "proj.password_hash_invalid",
         "value": {
@@ -45107,6 +46634,139 @@
         "value": {
           "code": "claim_challenge.not_found",
           "message": "claim challenge not found"
+        }
+      },
+      "rel-invalid": {
+        "summary": "rel.invalid",
+        "value": {
+          "code": "rel.invalid",
+          "message": "release: invalid"
+        }
+      },
+      "rel-revision_not_found": {
+        "summary": "rel.revision_not_found",
+        "value": {
+          "code": "rel.revision_not_found",
+          "message": "release: pinned revision does not exist"
+        }
+      },
+      "rel-revision_unpinnable": {
+        "summary": "rel.revision_unpinnable",
+        "value": {
+          "code": "rel.revision_unpinnable",
+          "message": "release: pinned revision declares no handle"
+        }
+      },
+      "rel-unresolved_reference": {
+        "summary": "rel.unresolved_reference",
+        "value": {
+          "code": "rel.unresolved_reference",
+          "message": "release: handle is not in the release"
+        }
+      },
+      "app-registered": {
+        "summary": "app.registered",
+        "value": {
+          "code": "app.registered",
+          "message": "application: registered through the API, so a release may not declare it"
+        }
+      },
+      "integrity-mode_mismatch": {
+        "summary": "integrity.mode_mismatch",
+        "value": {
+          "code": "integrity.mode_mismatch",
+          "message": "The project's integrity_mode does not offer this operation."
+        }
+      },
+      "integrity-would_break": {
+        "summary": "integrity.would_break",
+        "value": {
+          "code": "integrity.would_break",
+          "message": "The change was not saved."
+        }
+      },
+      "dep-invalid": {
+        "summary": "dep.invalid",
+        "value": {
+          "code": "dep.invalid",
+          "message": "deployment: invalid"
+        }
+      },
+      "logins-invalid": {
+        "summary": "logins.invalid",
+        "value": {
+          "code": "logins.invalid",
+          "message": "the Login cannot be created as sent"
+        }
+      },
+      "logins-already_exists": {
+        "summary": "logins.already_exists",
+        "value": {
+          "code": "logins.already_exists",
+          "message": "a Login with this slug already exists"
+        }
+      },
+      "dep-variables_missing": {
+        "summary": "dep.variables_missing",
+        "value": {
+          "code": "dep.variables_missing",
+          "message": "deployment: the release references variables its kind has no value for"
+        }
+      },
+      "dep-variables_not_secret": {
+        "summary": "dep.variables_not_secret",
+        "value": {
+          "code": "dep.variables_not_secret",
+          "message": "deployment: the release names variables as client secrets that are not secret, non-empty strings"
+        }
+      },
+      "var-document_too_deep": {
+        "summary": "var.document_too_deep",
+        "value": {
+          "code": "var.document_too_deep",
+          "message": "variable: document nests too deeply"
+        }
+      },
+      "logins-not_found": {
+        "summary": "logins.not_found",
+        "value": {
+          "code": "logins.not_found",
+          "message": "the Login was not found"
+        }
+      },
+      "rel-project_not_found": {
+        "summary": "rel.project_not_found",
+        "value": {
+          "code": "rel.project_not_found",
+          "message": "release: project not found"
+        }
+      },
+      "dep-conflict": {
+        "summary": "dep.conflict",
+        "value": {
+          "code": "dep.conflict",
+          "message": "deployment: the deployment it replaces does not match expected_deployment_id"
+        }
+      },
+      "integrity-version_conflict": {
+        "summary": "integrity.version_conflict",
+        "value": {
+          "code": "integrity.version_conflict",
+          "message": "The configuration changed since expected_version."
+        }
+      },
+      "var-decryption_failed": {
+        "summary": "var.decryption_failed",
+        "value": {
+          "code": "var.decryption_failed",
+          "message": "failed to decrypt variable"
+        }
+      },
+      "logins-version_not_found": {
+        "summary": "logins.version_not_found",
+        "value": {
+          "code": "logins.version_not_found",
+          "message": "the Login never served this version"
         }
       },
       "origin-permission_denied": {
@@ -45487,48 +47147,6 @@
           "message": "release: requires an operator-grade token bound to the project (project.write or a release.* scope)"
         }
       },
-      "rel-invalid": {
-        "summary": "rel.invalid",
-        "value": {
-          "code": "rel.invalid",
-          "message": "release: invalid"
-        }
-      },
-      "rel-revision_not_found": {
-        "summary": "rel.revision_not_found",
-        "value": {
-          "code": "rel.revision_not_found",
-          "message": "release: pinned revision does not exist"
-        }
-      },
-      "rel-revision_unpinnable": {
-        "summary": "rel.revision_unpinnable",
-        "value": {
-          "code": "rel.revision_unpinnable",
-          "message": "release: pinned revision declares no handle"
-        }
-      },
-      "rel-unresolved_reference": {
-        "summary": "rel.unresolved_reference",
-        "value": {
-          "code": "rel.unresolved_reference",
-          "message": "release: handle is not in the release"
-        }
-      },
-      "rel-project_not_found": {
-        "summary": "rel.project_not_found",
-        "value": {
-          "code": "rel.project_not_found",
-          "message": "release: project not found"
-        }
-      },
-      "app-registered": {
-        "summary": "app.registered",
-        "value": {
-          "code": "app.registered",
-          "message": "application: registered through the API, so a release may not declare it"
-        }
-      },
       "role_assignment-invalid": {
         "summary": "role_assignment.invalid",
         "value": {
@@ -45709,41 +47327,6 @@
         "value": {
           "code": "var.limit_exceeded",
           "message": "the variables of this kind would not fit in one deployment"
-        }
-      },
-      "var-decryption_failed": {
-        "summary": "var.decryption_failed",
-        "value": {
-          "code": "var.decryption_failed",
-          "message": "failed to decrypt variable"
-        }
-      },
-      "dep-invalid": {
-        "summary": "dep.invalid",
-        "value": {
-          "code": "dep.invalid",
-          "message": "deployment: invalid"
-        }
-      },
-      "dep-variables_missing": {
-        "summary": "dep.variables_missing",
-        "value": {
-          "code": "dep.variables_missing",
-          "message": "deployment: the release references variables its kind has no value for"
-        }
-      },
-      "dep-variables_not_secret": {
-        "summary": "dep.variables_not_secret",
-        "value": {
-          "code": "dep.variables_not_secret",
-          "message": "deployment: the release names variables as client secrets that are not secret, non-empty strings"
-        }
-      },
-      "var-document_too_deep": {
-        "summary": "var.document_too_deep",
-        "value": {
-          "code": "var.document_too_deep",
-          "message": "variable: document nests too deeply"
         }
       }
     },
@@ -47107,6 +48690,9 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
@@ -47126,6 +48712,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "user.invalid": "#/components/schemas/user-invalid",
                   "user.password_empty": "#/components/schemas/user-password_empty",
@@ -47137,6 +48724,9 @@
             "examples": {
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -47277,6 +48867,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/logins-origin_not_served"
+                },
+                {
                   "$ref": "#/components/schemas/rel-no_default"
                 },
                 {
@@ -47292,6 +48885,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "logins.origin_not_served": "#/components/schemas/logins-origin_not_served",
                   "rel.no_default": "#/components/schemas/rel-no_default",
                   "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked",
@@ -47300,6 +48894,9 @@
               }
             },
             "examples": {
+              "logins.origin_not_served": {
+                "$ref": "#/components/examples/logins-origin_not_served"
+              },
               "rel.no_default": {
                 "$ref": "#/components/examples/rel-no_default"
               },
@@ -49088,6 +50685,9 @@
                   "$ref": "#/components/schemas/flow-invalid_purpose"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 }
               ],
@@ -49100,6 +50700,7 @@
                   "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
                   "flowdef.purpose_mismatch": "#/components/schemas/flowdef-purpose_mismatch",
                   "flow.invalid_purpose": "#/components/schemas/flow-invalid_purpose",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "req.invalid": "#/components/schemas/req-invalid"
                 }
               }
@@ -49122,6 +50723,9 @@
               },
               "flow.invalid_purpose": {
                 "$ref": "#/components/examples/flow-invalid_purpose"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -49215,6 +50819,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/logins-origin_not_served"
+                },
+                {
                   "$ref": "#/components/schemas/rel-no_default"
                 },
                 {
@@ -49227,6 +50834,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "logins.origin_not_served": "#/components/schemas/logins-origin_not_served",
                   "rel.no_default": "#/components/schemas/rel-no_default",
                   "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked"
@@ -49234,6 +50842,9 @@
               }
             },
             "examples": {
+              "logins.origin_not_served": {
+                "$ref": "#/components/examples/logins-origin_not_served"
+              },
               "rel.no_default": {
                 "$ref": "#/components/examples/rel-no_default"
               },
@@ -51337,6 +52948,1387 @@
           }
         }
       },
+      "listLogins-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "listLogins-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "proj.permission_denied": "#/components/schemas/proj-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "proj.permission_denied": {
+                "$ref": "#/components/examples/proj-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "listLogins-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found"
+                }
+              }
+            },
+            "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              }
+            }
+          }
+        }
+      },
+      "listLogins-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_mismatch"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.registered": "#/components/schemas/app-registered",
+                  "integrity.mode_mismatch": "#/components/schemas/integrity-mode_mismatch"
+                }
+              }
+            },
+            "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
+              "integrity.mode_mismatch": {
+                "$ref": "#/components/examples/integrity-mode_mismatch"
+              }
+            }
+          }
+        }
+      },
+      "listLogins-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
+              }
+            }
+          }
+        }
+      },
+      "createLogin-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/logins-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.invalid": "#/components/schemas/dep-invalid",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "logins.invalid": "#/components/schemas/logins-invalid",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "logins.invalid": {
+                "$ref": "#/components/examples/logins-invalid"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "createLogin-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "proj.permission_denied": "#/components/schemas/proj-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "proj.permission_denied": {
+                "$ref": "#/components/examples/proj-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "createLogin-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found"
+                }
+              }
+            },
+            "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              }
+            }
+          }
+        }
+      },
+      "createLogin-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/logins-already_exists"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.registered": "#/components/schemas/app-registered",
+                  "integrity.mode_mismatch": "#/components/schemas/integrity-mode_mismatch",
+                  "logins.already_exists": "#/components/schemas/logins-already_exists"
+                }
+              }
+            },
+            "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
+              "integrity.mode_mismatch": {
+                "$ref": "#/components/examples/integrity-mode_mismatch"
+              },
+              "logins.already_exists": {
+                "$ref": "#/components/examples/logins-already_exists"
+              }
+            }
+          }
+        }
+      },
+      "createLogin-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
+              }
+            }
+          }
+        }
+      },
+      "updateReadyLogins-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_not_secret"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-document_too_deep"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.invalid": "#/components/schemas/dep-invalid",
+                  "dep.variables_missing": "#/components/schemas/dep-variables_missing",
+                  "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "var.document_too_deep": "#/components/schemas/var-document_too_deep"
+                }
+              }
+            },
+            "examples": {
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
+              "dep.variables_missing": {
+                "$ref": "#/components/examples/dep-variables_missing"
+              },
+              "dep.variables_not_secret": {
+                "$ref": "#/components/examples/dep-variables_not_secret"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "var.document_too_deep": {
+                "$ref": "#/components/examples/var-document_too_deep"
+              }
+            }
+          }
+        }
+      },
+      "updateReadyLogins-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "proj.permission_denied": "#/components/schemas/proj-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "proj.permission_denied": {
+                "$ref": "#/components/examples/proj-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "updateReadyLogins-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/logins-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-project_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "logins.not_found": "#/components/schemas/logins-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "rel.project_not_found": "#/components/schemas/rel-project_not_found"
+                }
+              }
+            },
+            "examples": {
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "logins.not_found": {
+                "$ref": "#/components/examples/logins-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "rel.project_not_found": {
+                "$ref": "#/components/examples/rel-project_not_found"
+              }
+            }
+          }
+        }
+      },
+      "updateReadyLogins-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-version_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.registered": "#/components/schemas/app-registered",
+                  "dep.conflict": "#/components/schemas/dep-conflict",
+                  "integrity.mode_mismatch": "#/components/schemas/integrity-mode_mismatch",
+                  "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "rel.revoked": "#/components/schemas/rel-revoked"
+                }
+              }
+            },
+            "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
+              "dep.conflict": {
+                "$ref": "#/components/examples/dep-conflict"
+              },
+              "integrity.mode_mismatch": {
+                "$ref": "#/components/examples/integrity-mode_mismatch"
+              },
+              "integrity.version_conflict": {
+                "$ref": "#/components/examples/integrity-version_conflict"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              }
+            }
+          }
+        }
+      },
+      "updateReadyLogins-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
+              }
+            }
+          }
+        }
+      },
+      "updateReadyLogins-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal"
+                }
+              }
+            },
+            "examples": {
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              }
+            }
+          }
+        }
+      },
+      "getLogin-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "getLogin-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "proj.permission_denied": "#/components/schemas/proj-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "proj.permission_denied": {
+                "$ref": "#/components/examples/proj-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "getLogin-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/logins-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "logins.not_found": "#/components/schemas/logins-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found"
+                }
+              }
+            },
+            "examples": {
+              "logins.not_found": {
+                "$ref": "#/components/examples/logins-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              }
+            }
+          }
+        }
+      },
+      "getLogin-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_mismatch"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.registered": "#/components/schemas/app-registered",
+                  "integrity.mode_mismatch": "#/components/schemas/integrity-mode_mismatch"
+                }
+              }
+            },
+            "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
+              "integrity.mode_mismatch": {
+                "$ref": "#/components/examples/integrity-mode_mismatch"
+              }
+            }
+          }
+        }
+      },
+      "updateLogin-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_not_secret"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-document_too_deep"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.invalid": "#/components/schemas/dep-invalid",
+                  "dep.variables_missing": "#/components/schemas/dep-variables_missing",
+                  "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "var.document_too_deep": "#/components/schemas/var-document_too_deep"
+                }
+              }
+            },
+            "examples": {
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
+              "dep.variables_missing": {
+                "$ref": "#/components/examples/dep-variables_missing"
+              },
+              "dep.variables_not_secret": {
+                "$ref": "#/components/examples/dep-variables_not_secret"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "var.document_too_deep": {
+                "$ref": "#/components/examples/var-document_too_deep"
+              }
+            }
+          }
+        }
+      },
+      "updateLogin-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "proj.permission_denied": "#/components/schemas/proj-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "proj.permission_denied": {
+                "$ref": "#/components/examples/proj-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "updateLogin-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/logins-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-project_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "logins.not_found": "#/components/schemas/logins-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "rel.project_not_found": "#/components/schemas/rel-project_not_found"
+                }
+              }
+            },
+            "examples": {
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "logins.not_found": {
+                "$ref": "#/components/examples/logins-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "rel.project_not_found": {
+                "$ref": "#/components/examples/rel-project_not_found"
+              }
+            }
+          }
+        }
+      },
+      "updateLogin-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-version_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.registered": "#/components/schemas/app-registered",
+                  "dep.conflict": "#/components/schemas/dep-conflict",
+                  "integrity.mode_mismatch": "#/components/schemas/integrity-mode_mismatch",
+                  "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "rel.revoked": "#/components/schemas/rel-revoked"
+                }
+              }
+            },
+            "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
+              "dep.conflict": {
+                "$ref": "#/components/examples/dep-conflict"
+              },
+              "integrity.mode_mismatch": {
+                "$ref": "#/components/examples/integrity-mode_mismatch"
+              },
+              "integrity.version_conflict": {
+                "$ref": "#/components/examples/integrity-version_conflict"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              }
+            }
+          }
+        }
+      },
+      "updateLogin-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
+              }
+            }
+          }
+        }
+      },
+      "updateLogin-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal"
+                }
+              }
+            },
+            "examples": {
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              }
+            }
+          }
+        }
+      },
+      "rollbackLogin-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_not_secret"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-document_too_deep"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.invalid": "#/components/schemas/dep-invalid",
+                  "dep.variables_missing": "#/components/schemas/dep-variables_missing",
+                  "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "var.document_too_deep": "#/components/schemas/var-document_too_deep"
+                }
+              }
+            },
+            "examples": {
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
+              "dep.variables_missing": {
+                "$ref": "#/components/examples/dep-variables_missing"
+              },
+              "dep.variables_not_secret": {
+                "$ref": "#/components/examples/dep-variables_not_secret"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "var.document_too_deep": {
+                "$ref": "#/components/examples/var-document_too_deep"
+              }
+            }
+          }
+        }
+      },
+      "rollbackLogin-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "proj.permission_denied": "#/components/schemas/proj-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "proj.permission_denied": {
+                "$ref": "#/components/examples/proj-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "rollbackLogin-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/logins-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/logins-version_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "logins.not_found": "#/components/schemas/logins-not_found",
+                  "logins.version_not_found": "#/components/schemas/logins-version_not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found"
+                }
+              }
+            },
+            "examples": {
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "logins.not_found": {
+                "$ref": "#/components/examples/logins-not_found"
+              },
+              "logins.version_not_found": {
+                "$ref": "#/components/examples/logins-version_not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              }
+            }
+          }
+        }
+      },
+      "rollbackLogin-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-version_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.conflict": "#/components/schemas/dep-conflict",
+                  "integrity.mode_mismatch": "#/components/schemas/integrity-mode_mismatch",
+                  "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "rel.revoked": "#/components/schemas/rel-revoked"
+                }
+              }
+            },
+            "examples": {
+              "dep.conflict": {
+                "$ref": "#/components/examples/dep-conflict"
+              },
+              "integrity.mode_mismatch": {
+                "$ref": "#/components/examples/integrity-mode_mismatch"
+              },
+              "integrity.version_conflict": {
+                "$ref": "#/components/examples/integrity-version_conflict"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              }
+            }
+          }
+        }
+      },
+      "rollbackLogin-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
+              }
+            }
+          }
+        }
+      },
+      "rollbackLogin-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal"
+                }
+              }
+            },
+            "examples": {
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              }
+            }
+          }
+        }
+      },
       "addProjectOrigin-bad-request": {
         "description": "Bad Request",
         "content": {
@@ -52536,6 +55528,9 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/sch-fetch_denied"
                 },
                 {
@@ -52554,6 +55549,18 @@
                   "$ref": "#/components/schemas/sch-invalid_request"
                 },
                 {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 }
               ],
@@ -52561,12 +55568,17 @@
                 "propertyName": "code",
                 "mapping": {
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "sch.fetch_denied": "#/components/schemas/sch-fetch_denied",
                   "sch.fetch_downgrade": "#/components/schemas/sch-fetch_downgrade",
                   "sch.fetch_timeout": "#/components/schemas/sch-fetch_timeout",
                   "sch.fetch_too_large": "#/components/schemas/sch-fetch_too_large",
                   "sch.fetch_too_many_redirects": "#/components/schemas/sch-fetch_too_many_redirects",
                   "sch.invalid_request": "#/components/schemas/sch-invalid_request",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
                   "req.invalid": "#/components/schemas/req-invalid"
                 }
               }
@@ -52574,6 +55586,9 @@
             "examples": {
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
               },
               "sch.fetch_denied": {
                 "$ref": "#/components/examples/sch-fetch_denied"
@@ -52592,6 +55607,18 @@
               },
               "sch.invalid_request": {
                 "$ref": "#/components/examples/sch-invalid_request"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -52647,18 +55674,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/sch-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "sch.not_found": "#/components/schemas/sch-not_found"
+                  "sch.not_found": "#/components/schemas/sch-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found"
                 }
               }
             },
             "examples": {
               "sch.not_found": {
                 "$ref": "#/components/examples/sch-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
               }
             }
           }
@@ -52671,6 +55705,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
                   "$ref": "#/components/schemas/sch-already_exists"
                 },
                 {
@@ -52680,17 +55717,46 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.registered": "#/components/schemas/app-registered",
                   "sch.already_exists": "#/components/schemas/sch-already_exists",
                   "sch.revision_conflict": "#/components/schemas/sch-revision_conflict"
                 }
               }
             },
             "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
               "sch.already_exists": {
                 "$ref": "#/components/examples/sch-already_exists"
               },
               "sch.revision_conflict": {
                 "$ref": "#/components/examples/sch-revision_conflict"
+              }
+            }
+          }
+        }
+      },
+      "publishSchema-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
               }
             }
           }
@@ -52890,6 +55956,21 @@
                   "$ref": "#/components/schemas/flowdef-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 }
               ],
@@ -52898,6 +55979,11 @@
                 "mapping": {
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
                   "req.invalid": "#/components/schemas/req-invalid"
                 }
               }
@@ -52908,6 +55994,21 @@
               },
               "flowdef.invalid": {
                 "$ref": "#/components/examples/flowdef-invalid"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -52966,13 +56067,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/sch-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "flowdef.not_found": "#/components/schemas/flowdef-not_found",
-                  "sch.not_found": "#/components/schemas/sch-not_found"
+                  "sch.not_found": "#/components/schemas/sch-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found"
                 }
               }
             },
@@ -52982,6 +56087,9 @@
               },
               "sch.not_found": {
                 "$ref": "#/components/examples/sch-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
               }
             }
           }
@@ -52994,19 +56102,51 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
                   "$ref": "#/components/schemas/flowdef-revision_conflict"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.registered": "#/components/schemas/app-registered",
                   "flowdef.revision_conflict": "#/components/schemas/flowdef-revision_conflict"
                 }
               }
             },
             "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
               "flowdef.revision_conflict": {
                 "$ref": "#/components/examples/flowdef-revision_conflict"
+              }
+            }
+          }
+        }
+      },
+      "publishFlowDefinition-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
               }
             }
           }
@@ -54214,6 +57354,21 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 }
               ],
@@ -54223,6 +57378,11 @@
                   "brnd.invalid": "#/components/schemas/brnd-invalid",
                   "brnd.missing_project_id": "#/components/schemas/brnd-missing_project_id",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
                   "req.invalid": "#/components/schemas/req-invalid"
                 }
               }
@@ -54236,6 +57396,21 @@
               },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -54291,18 +57466,75 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/brnd-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "brnd.not_found": "#/components/schemas/brnd-not_found"
+                  "brnd.not_found": "#/components/schemas/brnd-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found"
                 }
               }
             },
             "examples": {
               "brnd.not_found": {
                 "$ref": "#/components/examples/brnd-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              }
+            }
+          }
+        }
+      },
+      "publishBranding-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-registered"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.registered": "#/components/schemas/app-registered"
+                }
+              }
+            },
+            "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              }
+            }
+          }
+        }
+      },
+      "publishBranding-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
               }
             }
           }
@@ -54483,18 +57715,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "idp.not_found": "#/components/schemas/idp-not_found"
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found"
                 }
               }
             },
             "examples": {
               "idp.not_found": {
                 "$ref": "#/components/examples/idp-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
               }
             }
           }
@@ -54507,6 +57746,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
                   "$ref": "#/components/schemas/idp-revision_conflict"
                 },
                 {
@@ -54516,17 +57758,46 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.registered": "#/components/schemas/app-registered",
                   "idp.revision_conflict": "#/components/schemas/idp-revision_conflict",
                   "idp.issuer_taken": "#/components/schemas/idp-issuer_taken"
                 }
               }
             },
             "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
               "idp.revision_conflict": {
                 "$ref": "#/components/examples/idp-revision_conflict"
               },
               "idp.issuer_taken": {
                 "$ref": "#/components/examples/idp-issuer_taken"
+              }
+            }
+          }
+        }
+      },
+      "publishIdp-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
               }
             }
           }
@@ -55377,7 +58648,22 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/pol-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
                 },
                 {
                   "$ref": "#/components/schemas/req-invalid"
@@ -55387,7 +58673,12 @@
                 "propertyName": "code",
                 "mapping": {
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "pol.invalid": "#/components/schemas/pol-invalid",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
                   "req.invalid": "#/components/schemas/req-invalid"
                 }
               }
@@ -55396,8 +58687,23 @@
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
               },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
               "pol.invalid": {
                 "$ref": "#/components/examples/pol-invalid"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -55453,18 +58759,25 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/pol-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "pol.not_found": "#/components/schemas/pol-not_found"
+                  "pol.not_found": "#/components/schemas/pol-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found"
                 }
               }
             },
             "examples": {
               "pol.not_found": {
                 "$ref": "#/components/examples/pol-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
               }
             }
           }
@@ -55477,19 +58790,51 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.registered": "#/components/schemas/app-registered",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict"
                 }
               }
             },
             "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
+              }
+            }
+          }
+        }
+      },
+      "publishPolicy-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
               }
             }
           }
@@ -59020,6 +62365,16 @@
           "$ref": "#/components/schemas/challenge-id"
         },
         "example": "ch_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C"
+      },
+      "login-slug": {
+        "name": "login_slug",
+        "in": "path",
+        "required": true,
+        "description": "The Login's slug: the `slug` that `createLogin` (`POST /projects/{project_id}/logins`) was sent.\n",
+        "schema": {
+          "$ref": "#/components/schemas/login-slug"
+        },
+        "example": "main"
       },
       "session-id": {
         "name": "session_id",
