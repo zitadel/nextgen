@@ -4,12 +4,20 @@ import { HttpResponse, http } from "msw";
 import type { SetupServer } from "msw/node";
 import { afterEach, describe, expect, vi } from "vitest";
 
+import type { ErrorEnvelope } from "@/cli/core/types";
 import InvitationCreate from "@/cli/commands/invitation/create";
+import { ZitadelError } from "@/lib/errors";
 import { it } from "@tests/fixtures";
 import { parseFlag } from "@tests/helpers/inputs";
 import { answering } from "@tests/helpers/keyboard";
 import { aProjectDirectory } from "@tests/helpers/platform-project";
-import { parseJson, runCliForTest, runCommand } from "@tests/helpers/run-cli";
+import {
+  cliVersion,
+  expectedPublicCliCommand,
+  parseJson,
+  runCliForTest,
+  runCommand,
+} from "@tests/helpers/run-cli";
 import { asTerminal } from "@tests/fixtures/terminal";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
@@ -52,8 +60,15 @@ describe("invitation create", () => {
     });
 
     it("refuses a blank user id", async () => {
-      await expect(parseFlag(InvitationCreate.flags.user, "   ", "user")).rejects.toMatchObject({
+      const refusal = await rejectionOf(() => {
+        return parseFlag(InvitationCreate.flags.user, "   ", "user");
+      });
+
+      expect(refusal).toBeInstanceOf(ZitadelError);
+      expect(refusal).toMatchObject({
         code: "E_VALIDATION",
+        message: "Invalid --user: it was given an empty value",
+        hint: "Pass a user id from `zitadel user list` or `zitadel user create`.",
       });
     });
   });
@@ -385,6 +400,28 @@ function create(cwd: string, ...extra: string[]): Promise<unknown> {
   ]);
 }
 
+/** Meta every invitation:create JSON envelope carries for this suite's server. */
+const CREATE_META = {
+  cli_version: cliVersion.version,
+  command: "invitation:create",
+  source: SERVER,
+} as const;
+
+/** Help follow-up every create refusal suggests. */
+const CREATE_HELP = expectedPublicCliCommand("invitation create --help");
+
+/** A create refusal envelope with the given message and optional hint. */
+function createRefusal(message: string, hint?: string): ErrorEnvelope {
+  return {
+    status: "error",
+    ...CREATE_META,
+    code: "E_VALIDATION",
+    message,
+    ...(hint === undefined ? {} : { hint }),
+    next_commands: [CREATE_HELP],
+  };
+}
+
 describe("invitation create incompatible flags", () => {
   it("refuses --replaces of a user_activation with --relation on a dry run", async ({ server }) => {
     answeringActivationReads(server);
@@ -405,13 +442,22 @@ describe("invitation create incompatible flags", () => {
       SERVER,
     ]);
 
-    expect(parseJson(result.stdout)).toMatchObject({ code: "E_VALIDATION" });
+    expect(parseJson(result.stdout)).toEqual(
+      createRefusal(
+        "A user-activation invitation cannot take --relation or --name",
+        "Pass --type user_activation --user <user_id>, or create a project-member invitation with --relation.",
+      ),
+    );
     expect(posted).toEqual([]);
   });
 
   it("refuses --type project_member with --user on create and dry-run", async ({ server }) => {
     answeringReads(server, "pending");
     const cwd = await anApp(dirs);
+    const expected = createRefusal(
+      "A project-member invitation cannot take --user",
+      "Pass --relation viewer, editor or admin, or create a user-activation invitation with --type user_activation --user.",
+    );
 
     for (const extra of [[], ["--dry-run"]] as const) {
       const result = await runCliForTest([
@@ -429,7 +475,7 @@ describe("invitation create incompatible flags", () => {
         SERVER,
       ]);
 
-      expect(parseJson(result.stdout)).toMatchObject({ code: "E_VALIDATION" });
+      expect(parseJson(result.stdout)).toEqual(expected);
     }
     expect(posted).toEqual([]);
   });
@@ -454,8 +500,11 @@ describe("invitation create incompatible flags", () => {
       SERVER,
     ]);
 
-    // `--user` and `--name` are exclusive at the flag layer.
-    expect(parseJson(result.stdout)).toMatchObject({ code: expect.any(String) });
+    expect(parseJson(result.stdout)).toEqual(
+      createRefusal(
+        `--name=Someone cannot also be provided when using --user; --user=${USER} cannot also be provided when using --name`,
+      ),
+    );
     expect(posted).toEqual([]);
   });
 
@@ -480,7 +529,12 @@ describe("invitation create incompatible flags", () => {
       SERVER,
     ]);
 
-    expect(parseJson(result.stdout)).toMatchObject({ code: "E_VALIDATION" });
+    expect(parseJson(result.stdout)).toEqual(
+      createRefusal(
+        `${INVITATION} is a project_member invitation; a replacement must keep that type`,
+        "Omit --type, or pass --type project_member. Create a new invitation instead of replacing when the type should change.",
+      ),
+    );
     expect(posted).toEqual([]);
   });
 
@@ -505,7 +559,12 @@ describe("invitation create incompatible flags", () => {
       SERVER,
     ]);
 
-    expect(parseJson(result.stdout)).toMatchObject({ code: "E_VALIDATION" });
+    expect(parseJson(result.stdout)).toEqual(
+      createRefusal(
+        `${INVITATION} is a user_activation invitation; a replacement must keep that type`,
+        "Omit --type, or pass --type user_activation. Create a new invitation instead of replacing when the type should change.",
+      ),
+    );
     expect(posted).toEqual([]);
   });
 
@@ -529,7 +588,12 @@ describe("invitation create incompatible flags", () => {
       SERVER,
     ]);
 
-    expect(parseJson(result.stdout)).toMatchObject({ code: "E_VALIDATION" });
+    expect(parseJson(result.stdout)).toEqual(
+      createRefusal(
+        `${INVITATION} invites ${USER} to activate; a replacement must keep that user`,
+        `Omit --user, or pass --user ${USER}. Create a new invitation for a different user.`,
+      ),
+    );
     expect(posted).toEqual([]);
   });
 
@@ -560,7 +624,22 @@ describe("invitation create incompatible flags", () => {
       SERVER,
     ]);
 
-    expect(parseJson(result.stdout)).toMatchObject({ status: "ok" });
+    const expected = {
+      ...CREATE_META,
+      status: "ok" as const,
+      data: {
+        title: `Created ${INVITATION}`,
+        ...storedActivation(),
+        link: "https://x/#token=t",
+        next_commands: [
+          expectedPublicCliCommand(
+            `invitation list --status pending --server ${SERVER} --cwd ${cwd}`,
+          ),
+        ],
+      },
+      warnings: [] as string[],
+    };
+    expect(parseJson(result.stdout)).toEqual(expected);
     expect(posted).toEqual([
       {
         type: "user_activation",
@@ -629,7 +708,12 @@ describe("invitation create --type user_activation", () => {
       SERVER,
     ]);
 
-    expect(parseJson(result.stdout)).toMatchObject({ code: "E_VALIDATION" });
+    expect(parseJson(result.stdout)).toEqual(
+      createRefusal(
+        "A user-activation invitation needs --user",
+        "Pass --type user_activation --user <user_id>, or create a project-member invitation with --relation.",
+      ),
+    );
     expect(posted).toEqual([]);
   });
 });
