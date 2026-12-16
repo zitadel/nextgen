@@ -14,6 +14,8 @@ import type { SetupServer } from "msw/node";
 import { beforeEach, describe, expect, vi } from "vitest";
 
 import { UnavailableError } from "@/lib/backend/errors";
+import { toZitadelError } from "@/lib/errors";
+import { ZitadelLibError } from "@/lib/lib-error";
 import {
   type Baseline,
   type CheckHost,
@@ -93,6 +95,9 @@ function checksOf(dir: string, engine: Engine, host: Partial<CheckHost> = {}): L
     signal: new AbortController().signal,
     progress: () => {
       return undefined;
+    },
+    refused: (error) => {
+      return { message: toZitadelError(error).message };
     },
     engine,
     ...host,
@@ -194,15 +199,16 @@ async function gone(url: string): Promise<void> {
 
 describe("LoginChecks.run", () => {
   describe("in a folder that holds no configuration", () => {
-    it("refuses, naming the folder", async ({ dir }) => {
+    it("refuses, saying what the directory lacks", async ({ dir }) => {
       const error = await rejectionOf(() => {
         return checksOf(dir, anEngine().engine).run(ON_THE_SERVER);
       });
 
       expect(error).toBeInstanceOf(LoginChecksError);
       expect(error).toMatchObject({
-        kind: "no-configuration",
-        message: `${dir} holds no .zitadel/ folder`,
+        reason: "checks-no-configuration",
+        code: "E_VALIDATION",
+        message: "This directory holds no .zitadel/ folder to check",
       });
     });
   });
@@ -324,8 +330,9 @@ describe("LoginChecks.run", () => {
 
       expect(error).toBeInstanceOf(LoginChecksError);
       expect(error).toMatchObject({
-        kind: "no-baseline",
-        message: `${other} holds no .zitadel/ folder`,
+        reason: "checks-no-baseline",
+        code: "E_VALIDATION",
+        message: `The baseline cannot be read: ${other} holds no .zitadel/ folder`,
       });
     });
   });
@@ -386,8 +393,8 @@ describe("LoginChecks.run", () => {
 
       expect(error).toBeInstanceOf(LoginChecksError);
       expect(error).toMatchObject({
-        kind: "no-baseline",
-        message: "this folder is in no git repository",
+        reason: "checks-no-baseline",
+        message: "The baseline cannot be read: this folder is in no git repository",
       });
     });
 
@@ -401,8 +408,8 @@ describe("LoginChecks.run", () => {
 
       expect(error).toBeInstanceOf(LoginChecksError);
       expect(error).toMatchObject({
-        kind: "no-baseline",
-        message: "nowhere names no commit in this repository",
+        reason: "checks-no-baseline",
+        message: "The baseline cannot be read: nowhere names no commit in this repository",
       });
     });
 
@@ -418,8 +425,8 @@ describe("LoginChecks.run", () => {
 
       expect(error).toBeInstanceOf(LoginChecksError);
       expect(error).toMatchObject({
-        kind: "no-baseline",
-        message: "HEAD has no folder .zitadel here",
+        reason: "checks-no-baseline",
+        message: "The baseline cannot be read: HEAD has no folder .zitadel here",
       });
     });
   });
@@ -478,8 +485,9 @@ describe("LoginChecks.run", () => {
 
       expect(error).toBeInstanceOf(LoginChecksError);
       expect(error).toMatchObject({
-        kind: "unreadable",
-        message: `${named(other)}: not valid JSON`,
+        reason: "checks-unreadable",
+        code: "E_VALIDATION",
+        message: `The checks cannot read ${named(other)}: not valid JSON`,
       });
     });
   });
@@ -576,8 +584,10 @@ describe("LoginChecks.run", () => {
 
       expect(error).toBeInstanceOf(LoginChecksError);
       expect(error).toMatchObject({
-        kind: "no-server",
-        details: { reason: "exited", log_tail: expect.stringContaining(DYING_WORDS) },
+        reason: "checks-no-server",
+        code: "E_NETWORK",
+        message: expect.stringContaining("The checks could not start a server to run on: "),
+        details: { reason: "server-exited", log_tail: expect.stringContaining(DYING_WORDS) },
       });
     });
 
@@ -738,21 +748,31 @@ describe("LoginChecks.run, deploying for the checks", () => {
     expect(error).toMatchObject({ message: "not yours", fix: undefined });
   });
 
-  it("fails a deploy of a configuration that breaks a rule with the fix deploy suggests", async ({
+  it("fails a deploy of a configuration that breaks a rule with the fix the run gives for it", async ({
     dir,
     server,
   }) => {
     aProjectToDeployTo(server);
+    const refused: unknown[] = [];
 
     const error = await rejectionOf(async () => {
-      return checksOf(await aConfigurationIn(dir), anEngineDeploying().engine).run(ON_THE_SERVER);
+      return checksOf(await aConfigurationIn(dir), anEngineDeploying().engine, {
+        refused: (failure) => {
+          refused.push(failure);
+          return { message: "The configuration breaks a rule", fix: "Fix the files" };
+        },
+      }).run(ON_THE_SERVER);
     });
 
     expect(error).toBeInstanceOf(DeployRefusal);
     expect(error).toMatchObject({
-      message: expect.stringContaining("Configuration validation failed (5 issues)"),
-      fix: "Fix the files named above and rerun; no changes were made.",
+      message: "The configuration breaks a rule",
+      fix: "Fix the files",
     });
+    expect(refused).toEqual([expect.any(ZitadelLibError)]);
+    expect(refused).toMatchObject([
+      { message: expect.stringContaining("Configuration validation failed (5 issues)") },
+    ]);
   });
 
   it("fails a deploy that another deploy beat to the project", async ({ dir, server }) => {

@@ -60,38 +60,6 @@ const REMOTE_SERVER_REFUSAL = {
   next: ["{retry}"],
 } as const satisfies Refusal;
 
-/** How a run is refused in a directory that has no configuration to check. */
-const NO_CONFIGURATION_REFUSAL = {
-  message: "This directory holds no .zitadel/ folder to check",
-  hint: "Run the checks in the directory of a project, or name it with --cwd. Creating a project writes its .zitadel/ folder.",
-  next: [{ id: "project:create", flags: { origin: "<url>" } }],
-} as const satisfies Refusal;
-
-/** How a run is refused when what it is to be compared with cannot be found. */
-const NO_BASELINE_REFUSAL = {
-  message: "The baseline cannot be read: {problem}",
-  hint: "Name a folder that holds the .zitadel/ folder from before the change, or a commit that has it as git:<ref>, such as git:HEAD.",
-} as const satisfies Refusal;
-
-/** How a run is refused when a file of the configuration is not what it must be. */
-const UNREADABLE_REFUSAL = {
-  message: "The checks cannot read {problem}",
-  hint: "Fix the file and run the checks again. A file of a commit cannot be fixed, so compare with another baseline.",
-} as const satisfies Refusal;
-
-/**
- * How a run is refused when the server it starts for itself does not come up.
- * That server's folder and log go with it, so starting one in this directory
- * is how a person sees why, and the checks can then run on that one.
- */
-const NO_SERVER_REFUSAL = {
-  code: "E_NETWORK",
-  message: "The checks could not start a server to run on: {problem}",
-  hint: "Start a local server in this directory to see why, then run the checks on it.",
-  next: [{ id: "start" }, "{retry}"],
-  details: "{details}",
-} as const satisfies Refusal;
-
 /** How each check is marked on its line. */
 const MARKS: Record<CheckStatus, string> = {
   passed: "✓",
@@ -218,6 +186,10 @@ The checks run on a local server, in a project they create for themselves. Witho
       progress: (message) => {
         this.info(message);
       },
+      refused: (error) => {
+        const worded = this.worded(error);
+        return { message: worded.message, fix: worded.hint };
+      },
       engine: this.engine(),
     })
       .run({
@@ -227,7 +199,12 @@ The checks run on a local server, in a project they create for themselves. Witho
         server,
       })
       .catch(async (error: unknown) => {
-        throw await this.refusalOf(error);
+        // The server the checks start has gone with its folder and its log, so
+        // the way to see why it did not start is to run on one that stays.
+        if (error instanceof LoginChecksError && error.reason === "checks-no-server") {
+          throw error.given({ retry: await this.again("check", { with: { server: "local" } }) });
+        }
+        throw error;
       });
     this.meta = { ...this.meta, source: run.server };
     for (const warning of run.warnings) {
@@ -294,32 +271,6 @@ The checks run on a local server, in a project they create for themselves. Witho
    */
   protected engine(): CheckHost["engine"] {
     return undefined;
-  }
-
-  /**
-   * What stopped the checks from running, as the refusal the run reports.
-   *
-   * @param error - What the checks threw.
-   * @returns The refusal of a reason the checks name, or the error as it came.
-   */
-  private async refusalOf(error: unknown): Promise<unknown> {
-    if (!(error instanceof LoginChecksError)) {
-      return error;
-    }
-    switch (error.kind) {
-      case "no-configuration":
-        return refusalError(NO_CONFIGURATION_REFUSAL, {});
-      case "no-baseline":
-        return refusalError(NO_BASELINE_REFUSAL, { problem: error.message });
-      case "unreadable":
-        return refusalError(UNREADABLE_REFUSAL, { problem: error.message });
-      case "no-server":
-        return refusalError(
-          NO_SERVER_REFUSAL,
-          { problem: error.message, details: error.details ?? null },
-          { retry: await this.again("check", { with: { server: "local" } }) },
-        );
-    }
   }
 
   /**

@@ -1,5 +1,5 @@
 import { Config } from "@oclif/core";
-import { ConfigurationError, type OutcomeCheckOptions } from "@zitadel/login-checks";
+import { ConfigurationError, DeployRefusal, type OutcomeCheckOptions } from "@zitadel/login-checks";
 import { describe, expect, vi } from "vitest";
 
 import Check, { type DrawnChecks } from "@/cli/commands/check";
@@ -369,8 +369,43 @@ describe("check", () => {
       expect(result).toHintAt("Start a local server in this directory to see why");
       expect(result).toSuggestOnly(`start --cwd ${dir}`, `check --server local --cwd ${dir}`);
       expect(parseJson(result.stdout)).toMatchObject({
-        details: { reason: "exited", log_tail: expect.stringContaining(DYING_WORDS) },
+        details: { reason: "server-exited", log_tail: expect.stringContaining(DYING_WORDS) },
       });
+    });
+  });
+
+  describe("when a check's deploy is refused", () => {
+    it("words the refusal for the checks, with the hint as the fix", async ({ dir }) => {
+      const refusals: unknown[] = [];
+      const engine: Engine = async ({ configDir, deploy }) => {
+        await deploy({
+          dir: configDir,
+          baseUrl: SERVER,
+          projectId: "proj_1",
+          projectSecret: "zpk_check",
+          message: "the change",
+        }).catch((error: unknown) => {
+          refusals.push(error);
+        });
+        return aReportOf(SIGNED_UP);
+      };
+      await aConfigurationIn(dir);
+
+      await runCommandForTest(aCheckRunBy(engine), "check", [
+        "--cwd",
+        dir,
+        "--server",
+        SERVER,
+        "--json",
+      ]);
+
+      expect(refusals).toEqual([expect.any(DeployRefusal)]);
+      expect(refusals).toMatchObject([
+        {
+          message: expect.stringContaining("Configuration validation failed"),
+          fix: "Fix the files named above and rerun; no changes were made.",
+        },
+      ]);
     });
   });
 

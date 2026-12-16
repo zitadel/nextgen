@@ -13,12 +13,13 @@ import {
 } from "@zitadel/login-checks";
 
 import { createZitadelClient, translateFailure } from "@/lib/backend";
-import { errorMessage, toZitadelError } from "@/lib/errors";
+import { errorMessage } from "@/lib/errors";
 import { File, Folder } from "@/lib/folder";
 import { Repository, RepositoryError } from "@/lib/git";
-import { isObject } from "@/lib/json";
 import { Publisher } from "@/lib/publish";
-import { LocalRuntime, LocalServerError, ServerStartError } from "@/lib/server";
+import { LocalRuntime, LocalServerError } from "@/lib/server";
+
+import { LoginChecksError } from "./errors";
 
 /** The folder a project keeps its configuration in, from the project's root. */
 const CONFIGURATION = ".zitadel";
@@ -74,43 +75,15 @@ export type CheckHost = Readonly<{
   signal: AbortSignal;
   /** Where the run says what it is doing. */
   progress: (message: string) => void;
+  /**
+   * A deploy that was refused, as the run reports it: what the server or a
+   * rule said, and what to do about it where the run knows. A check that fails
+   * on the deploy shows the second as its suggested fix.
+   */
+  refused: (error: unknown) => Readonly<{ message: string; fix?: string }>;
   /** The engine; `@zitadel/login-checks` unless a test names another. */
   engine?: Engine;
 }>;
-
-/**
- * Why the checks could not start: the folder has no configuration
- * (`no-configuration`), the baseline it is to be compared with cannot be found
- * (`no-baseline`), a file of either cannot be read as what it must be
- * (`unreadable`), or the server the checks start for themselves did not come
- * up (`no-server`).
- */
-export type LoginChecksErrorKind = "no-configuration" | "no-baseline" | "unreadable" | "no-server";
-
-/**
- * The checks could not start, for a reason the developer can act on. The
- * message says what is missing or wrong, in words for them; the command adds
- * what to do about it.
- */
-export class LoginChecksError extends Error {
-  /** Which of the reasons it is. */
-  readonly kind: LoginChecksErrorKind;
-
-  /** The facts behind it, for a person debugging: what a server that did not start logged. */
-  readonly details: unknown;
-
-  /**
-   * @param kind - Which of the reasons it is.
-   * @param message - What is missing or wrong, in words for the developer.
-   * @param details - The facts behind it, when there are any.
-   */
-  constructor(kind: LoginChecksErrorKind, message: string, details?: unknown) {
-    super(message);
-    this.name = "LoginChecksError";
-    this.kind = kind;
-    this.details = details;
-  }
-}
 
 /**
  * The login checks of one folder's configuration: whether people can still
@@ -159,8 +132,8 @@ export class LoginChecks {
   async run(request: CheckRequest): Promise<CheckRun> {
     if (!(await holdsConfiguration(this.dir))) {
       throw new LoginChecksError(
-        "no-configuration",
-        `${this.dir} holds no ${CONFIGURATION}/ folder`,
+        "checks-no-configuration",
+        `This directory holds no ${CONFIGURATION}/ folder to check`,
       );
     }
     const engine = this.host.engine ?? runOutcomeChecks;
@@ -181,8 +154,8 @@ export class LoginChecks {
         } catch (error) {
           if (error instanceof ConfigurationError) {
             throw new LoginChecksError(
-              "unreadable",
-              `${fileOf(error, request.baseline)}: ${error.problem}`,
+              "checks-unreadable",
+              `The checks cannot read ${fileOf(error, request.baseline)}: ${error.problem}`,
             );
           }
           throw translateFailure(error);
@@ -202,7 +175,7 @@ export class LoginChecks {
    * @param baseline - What the change is compared with, if anything.
    * @param work - What to do with the folder.
    * @returns What `work` returns.
-   * @throws {LoginChecksError} `no-baseline` when the folder or the commit has no configuration to read.
+   * @throws {LoginChecksError} `checks-no-baseline` when the folder or the commit has no configuration to read.
    */
   private async withBaseline<T>(
     baseline: Baseline | undefined,
@@ -214,10 +187,7 @@ export class LoginChecks {
     if ("folder" in baseline) {
       const dir = resolve(this.dir, baseline.folder);
       if (!(await holdsConfiguration(dir))) {
-        throw new LoginChecksError(
-          "no-baseline",
-          `${baseline.folder} holds no ${CONFIGURATION}/ folder`,
-        );
+        throw noBaseline(`${baseline.folder} holds no ${CONFIGURATION}/ folder`);
       }
       return work(dir);
     }
@@ -234,22 +204,22 @@ export class LoginChecks {
    * @param commit - The commit, by any name git knows it by.
    * @param into - The folder to write under.
    * @returns The folder that stands for the one being checked, holding `.zitadel/` as the commit has it.
-   * @throws {LoginChecksError} `no-baseline` when there is no repository, no such commit, or no configuration in it.
+   * @throws {LoginChecksError} `checks-no-baseline` when there is no repository, no such commit, or no configuration in it.
    */
   private async exported(commit: string, into: string): Promise<string> {
     try {
       const repository = await Repository.open(this.dir);
       if (repository === null) {
-        throw new LoginChecksError("no-baseline", "this folder is in no git repository");
+        throw noBaseline("this folder is in no git repository");
       }
       const outcome = await repository.exportAt(commit, CONFIGURATION, into);
       if (!outcome.exported) {
-        throw new LoginChecksError("no-baseline", outcome.reason);
+        throw noBaseline(outcome.reason);
       }
       return outcome.dir;
     } catch (error) {
       if (error instanceof RepositoryError) {
-        throw new LoginChecksError("no-baseline", error.message);
+        throw noBaseline(error.message);
       }
       throw error;
     }
@@ -276,7 +246,7 @@ export class LoginChecks {
    * @param server - The server to run on, if one was named.
    * @param checks - Runs the checks on a server's address.
    * @returns The report, and where it was made.
-   * @throws {LoginChecksError} `no-server` when the throwaway server does not start.
+   * @throws {LoginChecksError} `checks-no-server` when the throwaway server does not start.
    */
   private async onServer(
     server: string | undefined,
@@ -308,7 +278,11 @@ export class LoginChecks {
             // A start that Ctrl-C stopped did not fail: the run was cancelled.
             signal.throwIfAborted();
             if (error instanceof LocalServerError) {
-              throw new LoginChecksError("no-server", error.message, startFailure(error));
+              throw new LoginChecksError(
+                "checks-no-server",
+                `The checks could not start a server to run on: ${error.message}`,
+                startFailure(error),
+              );
             }
             throw error;
           });
@@ -378,8 +352,8 @@ export class LoginChecks {
         ],
       };
     } catch (error) {
-      const refused = toZitadelError(error);
-      throw new DeployRefusal(refused.message, refused.hint);
+      const refused = this.host.refused(error);
+      throw new DeployRefusal(refused.message, refused.fix);
     }
   }
 }
@@ -404,19 +378,29 @@ function fileOf(unreadable: ConfigurationError, baseline: Baseline | undefined):
 }
 
 /**
+ * The baseline cannot be read.
+ *
+ * @param problem - Why: the folder or the commit that has no configuration, or what git said.
+ * @returns The failure to throw.
+ */
+function noBaseline(problem: string): LoginChecksError {
+  return new LoginChecksError("checks-no-baseline", `The baseline cannot be read: ${problem}`);
+}
+
+/**
  * What a throwaway server that did not start leaves to say. Its folder goes
  * with it, so the end of its log is the only trace of why, and the paths its
  * own details name lead nowhere.
  *
  * @param failure - What starting it failed with.
- * @returns Why it failed (a server that `exited` or ran into the `timeout`, or the kind of any
- *   other failure), and what the server logged or the launch found.
+ * @returns Which failure it was, and what the server logged or the launch found.
  */
 function startFailure(failure: LocalServerError): Readonly<Record<string, unknown>> {
-  if (failure instanceof ServerStartError) {
-    return { reason: failure.reason, log_tail: failure.logTail ?? null };
+  if (failure.kind === "server-exited" || failure.kind === "server-unready") {
+    const { log_tail: logTail } = failure.details;
+    return { reason: failure.kind, log_tail: typeof logTail === "string" ? logTail : null };
   }
-  return { reason: failure.kind, ...(isObject(failure.details) ? failure.details : {}) };
+  return { reason: failure.kind, ...failure.details };
 }
 
 /**

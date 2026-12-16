@@ -3,5 +3,6 @@
  * folder's configuration, run on a server of this machine.
  */
 export type { CheckResult, CheckStatus, OutcomeReport } from "@zitadel/login-checks";
-export { LoginChecks, LoginChecksError } from "./login-checks";
+export { LoginChecksError } from "./errors";
+export { LoginChecks } from "./login-checks";
 export type { Baseline, CheckHost, CheckRequest, CheckRun } from "./login-checks";
