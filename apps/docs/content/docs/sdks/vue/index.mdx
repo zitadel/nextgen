@@ -45,24 +45,35 @@ Add the SDK to your app:
 
 ## Wire the SDK into your app
 
-Configure Zitadel once, then render the components. `VITE_ZITADEL_PROJECT_ID` and `VITE_ZITADEL_PUBLISHABLE_KEY` are the project ID and publishable key that `project create` wrote to `.env.local`:
+Register Zitadel once in `main.ts`, then render the components without a project prop. `VITE_ZITADEL_PROJECT_ID` and `VITE_ZITADEL_PUBLISHABLE_KEY` are the project ID and publishable key that `project create` wrote to `.env.local`:
+
+```ts
+// main.ts
+import { createApp } from "vue";
+import { zitadel } from "@zitadel/sdk-vue";
+import App from "./App.vue";
+
+createApp(App)
+  .use(zitadel({
+    projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+    publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
+    proxyPath: "/__nextgen",
+  }))
+  .mount("#app");
+```
 
 ```vue
 <script setup lang="ts">
-import { ZitadelLogin, ZitadelLogout, configureZitadel } from "@zitadel/sdk-vue";
-
-const project = configureZitadel({
-  projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
-  publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
-  proxyPath: "/__nextgen",
-});
+import { ZitadelLogin, ZitadelLogout } from "@zitadel/sdk-vue";
 </script>
 
 <template>
-  <ZitadelLogin :project="project" purpose="login" postSignInUrl="/" />
-  <ZitadelLogout :project="project" postSignOutUrl="/login" />
+  <ZitadelLogin purpose="login" postSignInUrl="/" />
+  <ZitadelLogout postSignOutUrl="/login" />
 </template>
 ```
+
+`configureZitadel` still works for an app that needs a second project. Its handle, passed as `:project`, wins over the plugin's project.
 
 ## Local development
 
@@ -112,7 +123,7 @@ export default defineConfig({
 
 | Prop | Type | Default | Components | Description |
 | --- | --- | --- | --- | --- |
-| `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle that `configureZitadel` returns. Wins over `projectId` and `proxyPath`. |
+| `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle that `configureZitadel` returns. Wins over the project from `zitadel()` and over `projectId` and `proxyPath`. |
 | `projectId` | `string` | unset | Login, Logout, Session | The project ID. Read when you pass no `project` handle. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | The same-origin path the component calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | The purpose of the flow. |

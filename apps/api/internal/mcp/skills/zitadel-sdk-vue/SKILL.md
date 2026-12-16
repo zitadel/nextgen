@@ -35,31 +35,43 @@ Peer dependencies: `vue >=3.2`. Requires TypeScript ≥ 5.0 (the published types
 
 ## Integrate
 
-Configure once with `configureZitadel(...)`, then pass the returned handle as
-`:project` to each component. The components register the underlying web
-components on import — no Vue plugin or `app.use(...)` is needed.
+Register the project once with the plugin, in `main.ts`. The components and
+composables then need no `:project` prop:
+
+```ts
+import { createApp } from 'vue';
+import { zitadel } from '@zitadel/sdk-vue';
+import App from './App.vue';
+
+createApp(App)
+  .use(zitadel({
+    projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+    publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
+    proxyPath: '/__nextgen',
+  }))
+  .mount('#app');
+```
+
+The plugin registers the project in `app.use`, before the app mounts, so
+`useSession()`, `useUser()` and the widgets read it from the first render.
+`configureZitadel(...)` and the `:project` prop still work, and the prop wins
+when both are given.
 
 ```vue
 <script setup lang="ts">
-import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-vue';
-
-const project = configureZitadel({
-  projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
-  publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
-  proxyPath: '/__nextgen',
-});
+import { ZitadelLogin } from '@zitadel/sdk-vue';
 </script>
 
 <template>
-  <ZitadelLogin :project="project" purpose="login" postSignInUrl="/" />
+  <ZitadelLogin purpose="login" postSignInUrl="/" />
 </template>
 ```
 
-Logout and the signed-in session card take the same `:project` handle:
+Logout and the signed-in session card need no project prop either:
 
 ```vue
-<ZitadelLogout :project="project" postSignOutUrl="/login" />
-<ZitadelSession :project="project" />
+<ZitadelLogout postSignOutUrl="/login" />
+<ZitadelSession />
 ```
 
 - `purpose` on `ZitadelLogin` is `"login"` by default (also accepts the other
