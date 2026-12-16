@@ -28,19 +28,36 @@ import {
 } from "@/lib/zitadel";
 
 /**
- * The advice the table gives a failure, worked out when its reason takes a function.
+ * The row the table holds for a failure's reason, unfilled.
  *
  * @param error - The lib error.
- * @param cwd - The folder the run acts on.
- * @returns The advice for its reason.
+ * @returns The row.
  */
-function adviceOf(error: ZitadelLibError, cwd = ""): Advice {
-  const wording = WORDINGS[error.reason];
-  if (wording === undefined) {
+function adviceOf(error: ZitadelLibError): Advice {
+  const row = WORDINGS[error.reason];
+  if (row === undefined) {
     throw new Error(`no wording for ${error.reason}`);
   }
 
-  return typeof wording === "function" ? wording(error, cwd) : wording;
+  return row;
+}
+
+/**
+ * What a failure is reported with once its row is filled.
+ *
+ * @param error - The lib error.
+ * @returns The hint and the commands to run next, each left out when there is none.
+ */
+function filledOf(error: ZitadelLibError): Readonly<{ hint?: string; next?: unknown }> {
+  const worded = wordedError(error, "/work");
+  if (!(worded instanceof ZitadelError)) {
+    throw new Error(`${error.reason} was not worded`);
+  }
+
+  return {
+    ...(worded.hint === undefined ? {} : { hint: worded.hint }),
+    ...(worded.nextCommands === undefined ? {} : { next: worded.nextCommands }),
+  };
 }
 
 describe("backend", () => {
@@ -330,7 +347,7 @@ describe("environment", () => {
     });
 
     it.each(rows)("fills every placeholder of $reason from the facts it states", ({ error }) => {
-      const advice = adviceOf(error, "/work");
+      const advice = adviceOf(error);
       const placeholders = [...(advice.hint ?? "").matchAll(/\{([\w-]+)\}/g)].map((match) => {
         return match[1];
       });
@@ -342,72 +359,32 @@ describe("environment", () => {
   });
 
   describe("the missing-variable wording", () => {
-    const consulted = ["process environment", ".env.development.local", ".env"];
-    const unbound = {
+    const facts = {
       environment: "development",
       variable: "ZITADEL_PROJECT_ID",
-      consulted,
-      env_file: null,
-      bound: false,
-      bound_file: ".env.development.local",
-      has_project_id: false,
-      cwd: process.cwd(),
+      consulted: ["process environment", ".env.development.local", ".env"],
+      file: ".env.development.local",
     };
+    const consulted = "Consulted, in order: process environment, .env.development.local, .env.";
 
-    it("points an unbound development environment at project create in the folder it acts on", () => {
-      const advice = adviceOf(failure("environment-variable-missing", unbound), process.cwd());
-
-      expect(advice).toEqual({
-        hint: "Consulted, in order: process environment, .env.development.local, .env. Set ZITADEL_PROJECT_ID in .env.development.local or the process environment, or create the project.",
+    it("points at project create when there is no project yet", () => {
+      expect(filledOf(failure("environment-project-missing", facts))).toEqual({
+        hint: `${consulted} Set ZITADEL_PROJECT_ID in .env.development.local or the process environment, or create the project.`,
         next: [{ id: "project:create", flags: { origin: "<url>" } }],
       });
     });
 
-    it("names the folder project create runs in when it is not the shell's", () => {
-      const advice = adviceOf(
-        failure("environment-variable-missing", { ...unbound, cwd: "/elsewhere" }),
-        "/elsewhere",
-      );
-
-      expect(advice.next).toEqual([
-        { id: "project:create", flags: { origin: "<url>", cwd: "/elsewhere" } },
-      ]);
+    it("names the folder project create runs in when one is stated", () => {
+      expect(
+        filledOf(failure("environment-project-missing", { ...facts, cwd: "/elsewhere" })).next,
+      ).toEqual([{ id: "project:create", flags: { origin: "<url>", cwd: "/elsewhere" } }]);
     });
 
-    it("suggests no command for an unbound environment that is not the development one", () => {
-      const advice = adviceOf(
-        failure("environment-variable-missing", { ...unbound, environment: "production" }),
-        process.cwd(),
-      );
-
-      expect(advice.next).toEqual([]);
-    });
-
-    it("points an --env-file run at that file, with no command to run", () => {
-      const advice = adviceOf(
-        failure("environment-variable-missing", { ...unbound, env_file: "ci.env" }),
-        process.cwd(),
-      );
-
-      expect(advice).toEqual({
-        hint: "Consulted, in order: process environment, .env.development.local, .env. Set ZITADEL_PROJECT_ID in ci.env or the process environment.",
-      });
-    });
-
-    it("points a bound environment at its own file, with no command to run", () => {
-      const advice = adviceOf(
-        failure("environment-variable-missing", {
-          ...unbound,
-          environment: "production",
-          bound: true,
-          has_project_id: true,
-          bound_file: ".env.production.local",
-        }),
-        process.cwd(),
-      );
-
-      expect(advice).toEqual({
-        hint: "Consulted, in order: process environment, .env.development.local, .env. Set ZITADEL_PROJECT_ID in .env.production.local or the process environment.",
+    it("points at the file the variable belongs in, with no command to run", () => {
+      expect(
+        filledOf(failure("environment-variable-missing", { ...facts, file: "ci.env" })),
+      ).toEqual({
+        hint: `${consulted} Set ZITADEL_PROJECT_ID in ci.env or the process environment.`,
       });
     });
   });
@@ -538,11 +515,9 @@ describe("index", () => {
   describe("wordedError", () => {
     it.each(
       Object.entries(WORDINGS).flatMap(([reason, wording]) => {
-        return typeof wording === "object"
-          ? [...(wording.hint ?? "").matchAll(/\{([a-z_]+)\}/g)].map((match) => {
-              return { reason, name: match[1] ?? "" };
-            })
-          : [];
+        return [...(wording.hint ?? "").matchAll(/\{([a-z_]+)\}/g)].map((match) => {
+          return { reason, name: match[1] ?? "" };
+        });
       }),
     )("names a fact some library raises in {$name} of the $reason hint", ({ name }) => {
       expect(librarySource()).toMatch(new RegExp(`\\b${name}\\b`));
@@ -719,7 +694,7 @@ describe("publish", () => {
       {
         name: "a missing connection client secret",
         error: refusal(
-          "publish-connection-variable-missing",
+          "publish-connection-secret-missing",
           { variable: "ACME_SECRET", field: "client_secret", file: "acme.json" },
           { preview: false },
         ),
@@ -737,7 +712,7 @@ describe("publish", () => {
       {
         name: "a missing connection client id, which the command publishes as plain",
         error: refusal(
-          "publish-connection-variable-missing",
+          "publish-connection-id-missing",
           { variable: "ACME_ID", field: "client_id", file: "acme.json" },
           { preview: false },
         ),
@@ -755,7 +730,7 @@ describe("publish", () => {
       {
         name: "a connection client secret held as a plain variable",
         error: refusal(
-          "publish-connection-variable-wrong-kind",
+          "publish-connection-secret-not-secret",
           { variable: "ACME_SECRET", field: "client_secret", file: "acme.json", secret: false },
           { preview: false },
         ),
@@ -773,7 +748,7 @@ describe("publish", () => {
       {
         name: "a connection client id held as a secret variable",
         error: refusal(
-          "publish-connection-variable-wrong-kind",
+          "publish-connection-id-is-secret",
           { variable: "ACME_ID", field: "client_id", file: "acme.json", secret: true },
           { preview: false },
         ),
@@ -800,7 +775,7 @@ describe("publish", () => {
       },
       {
         name: "a literal client secret, which the command fixes by publishing a secret",
-        error: refusal("publish-validation-failed", {
+        error: refusal("publish-literal-secret", {
           issues: [
             { rule: "connection/literal-secret", path: "acme.json", message: "holds a value" },
           ],
@@ -821,7 +796,7 @@ describe("publish", () => {
       },
       {
         name: "a refused key, which also names a newer server",
-        error: refusal("publish-validation-failed", {
+        error: refusal("publish-validation-failed-newer-key", {
           issues: [
             {
               rule: "contract/schema",
@@ -842,7 +817,7 @@ describe("publish", () => {
     ];
 
     it.each(cases)("advises on $name", ({ error, expected }) => {
-      expect(adviceOf(error)).toEqual(expected);
+      expect(filledOf(error)).toEqual(expected);
     });
 
     it.each(cases)("leaves no placeholder unfilled in $name", ({ error }) => {
@@ -1111,7 +1086,7 @@ describe("zitadel", () => {
       hint: "A handle must be a single name, without slashes or dots that climb out of its directory.",
     },
     {
-      reason: "method-in-use",
+      reason: "password-in-use",
       error: new BrokenFlowsError({
         kind: "method-in-use",
         method: "password",
@@ -1120,7 +1095,7 @@ describe("zitadel", () => {
         issues: [],
         uses: [],
       }),
-      hint: "Edit those steps first; login flows are not edited for you. From each step, remove its x-auth-methods#password field. `zitadel deploy --dry-run` checks the edited flow; then run the command again.",
+      hint: "Edit those steps first; login flows are not edited for you. From each step, remove its x-auth-methods#password field. If that leaves a step with no field or sign-in method, delete the step and retarget what points at it. `zitadel deploy --dry-run` checks the edited flow; then run the command again.",
     },
     {
       reason: "no-flow-for-schema",
@@ -1298,7 +1273,7 @@ describe("zitadel", () => {
       );
     });
 
-    it.each(["flows-unchecked", "method-in-use"])(
+    it.each(["flows-unchecked", "password-in-use"])(
       "suggests the dry-run deploy for %s",
       (reason) => {
         expect(wordedError(errorOf(reason), "/work")).toMatchObject({

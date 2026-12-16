@@ -3,6 +3,8 @@ import { ProjOriginNotAllowedError } from "@zitadel/api/generated/errors";
 
 import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/lib-error";
 
+import { describeRejection } from "./rejection";
+
 /**
  * Why a backend refused something it decided itself, as the CLI words it. Each
  * reason has one wording in `src/cli/core/advice.ts`.
@@ -161,6 +163,15 @@ export class BackendError extends ZitadelLibError {
     return typeof this.facts === "object" && this.facts !== null && !Array.isArray(this.facts)
       ? Object.fromEntries(Object.entries(this.facts))
       : {};
+  }
+
+  /**
+   * What the server's answer says it refused, for the CLI's hint.
+   *
+   * @returns The description, empty when the body names nothing.
+   */
+  override get adviceFacts(): Readonly<Record<string, unknown>> {
+    return { rejection: describeRejection(this.body) };
   }
 
   /**

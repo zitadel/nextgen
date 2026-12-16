@@ -9,9 +9,14 @@ export type PublishReason =
   | "publish-client-secret-missing"
   | "publish-client-secret-not-secret"
   | "publish-credentials-share-variable"
-  | "publish-connection-variable-missing"
-  | "publish-connection-variable-wrong-kind"
-  | "publish-validation-failed";
+  | "publish-connection-id-missing"
+  | "publish-connection-id-is-secret"
+  | "publish-connection-secret-missing"
+  | "publish-connection-secret-not-secret"
+  | "publish-validation-failed"
+  | "publish-validation-failed-newer-key"
+  | "publish-literal-secret"
+  | "publish-literal-secret-newer-key";
 
 /**
  * What a publish refusal carries beyond its message.

@@ -5,70 +5,47 @@ import { CUSTOM_PROVIDER } from "@zitadel/config/idp";
 
 import { SERVER } from "@/constants";
 import { interpolate, type Placeholders } from "@/cli/core/refusal";
-import type { BackendError, BackendKind, BackendReason } from "@/lib/backend";
 import { Cmd } from "@/lib/cmd";
-import type { EnvironmentError, EnvironmentReason } from "@/lib/environment";
 import { toZitadelError, ZitadelError, ZitadelLibError } from "@/lib/errors";
-import type { GitReason } from "@/lib/git";
-import type { IdpError, IdpReason } from "@/lib/idp/errors";
 import { isObject } from "@/lib/json";
 import { PM } from "@/lib/pm";
-import type { ProjectReason } from "@/lib/project";
-import type { PublishError, PublishReason } from "@/lib/publish/errors";
-import { LocalServerError, type LocalServerErrorKind } from "@/lib/server";
-import type { ServerUrlReason } from "@/lib/server/url-error";
-import type { SignInReason } from "@/lib/sign-in/errors";
+import { LocalServerError } from "@/lib/server";
 import { shellCommand, type Suggested, suggestedCommandOf } from "@/lib/suggestion";
-import type { SyncStateReason } from "@/lib/sync/errors";
-import type { TtlReason } from "@/lib/ttl";
-import { CliPackage, type UpgradeReason } from "@/lib/upgrade";
-import type { VariableViewReason } from "@/lib/variable/errors";
-import {
-  BrokenFlowsError,
-  CONFIG_DIRECTORIES,
-  type ConfigError,
-  type ConfigReason,
-  PASSWORD_FIELD,
-  UserSchema,
-} from "@/lib/zitadel";
+import { CliPackage } from "@/lib/upgrade";
+import { CONFIG_DIRECTORIES, PASSWORD_FIELD } from "@/lib/zitadel";
 
 /**
- * What the CLI says of one reason an error states beyond what the error says of
- * itself: the hint that goes with it and the commands to run next. The message
- * and the facts are the error's own; a library never says what to do.
+ * A suggestion as a row writes it: a flag that takes a boolean may be a
+ * `{name}` placeholder, filled from the error's facts.
+ */
+type Templated<T> = T extends string
+  ? T
+  : T extends boolean
+    ? T | `{${string}}`
+    : T extends object
+      ? { [K in keyof T]: Templated<T[K]> }
+      : T;
+
+/**
+ * What the CLI says of one reason: the hint that goes with it and the commands
+ * to run next. It is data only, with `{name}` filled from the error's facts. A
+ * message that would need a condition is two reasons.
  */
 export type Advice = Readonly<{
-  /** The hint, `{name}` filled from the error's fields, its details, its message and `values`. */
+  /** The hint. One that fills to nothing is left out. */
   hint?: string;
   /** What to run next. */
-  next?: readonly Suggested[];
-  /** Values the hint is filled from. */
-  values?: Placeholders;
-  /** The hint when the failing record or file sits in another folder than the run's. */
-  elsewhere?: string;
-  /** The hint when a server another folder started is running. */
-  running?: string;
-  /** The details the report shows, when they are not the error's own. */
+  next?: readonly Templated<Suggested>[];
+  /** Facts added to the report's details. */
   details?: Readonly<Record<string, unknown>>;
+  /** What replaces the above when the failing record sits in another folder than the run's. */
+  elsewhere?: Advice;
+  /** What replaces the above when a server another folder started is running. */
+  running?: Advice;
 }>;
 
-/**
- * What works out a reason's advice from the error and the folder the run acts on.
- * It is written as a method type so the table can hold rows for every error class
- * under one type; each row is checked against its own class by {@link Wordings}.
- */
-type Derive<E extends Error> = {
-  derive(error: E, cwd?: string): Advice;
-}["derive"];
-
-/**
- * The advice of every reason one package states: the advice itself, or a
- * function of the error class that package raises. The parameter is checked
- * strictly, so a row cannot read a field its class does not have.
- */
-type Wordings<Reason extends string, Raised extends ZitadelLibError = ZitadelLibError> = {
-  readonly [R in Reason]: Advice | ((error: Raised, cwd: string) => Advice);
-};
+/** One row of advice for each of these reasons. */
+type Wordings<Reason extends string> = Readonly<Record<Reason, Advice>>;
 
 /** The check a developer runs to see every error a flow has. */
 const DRY_RUN = [{ id: "deploy", flags: { dryRun: true } }] as const;
@@ -94,8 +71,24 @@ export const START_HINTS = {
  * What the CLI says of every reason a lib error states, one row each. A reason
  * with no row fails typecheck, and a reason with two rows fails typecheck too.
  */
-export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>> = {
-  "admin-malformed": adminMalformed,
+export const WORDINGS: Readonly<Record<string, Advice>> = {
+  "admin-malformed": {
+    hint: "Delete {path} and run `zitadel reset --force`, then `zitadel start`. Both are needed: reset keeps the file, and deleting it alone leaves the server holding the old password.",
+    next: [shellCommand("rm", "{path}"), { id: "reset", flags: { force: true } }, { id: "start" }],
+    elsewhere: {
+      next: [
+        shellCommand("rm", "{path}"),
+        { id: "reset", flags: { force: true, cwd: "{directory}" } },
+        { id: "start", flags: { cwd: "{directory}" } },
+      ],
+      details: {
+        suggested_args: [
+          ["reset", "--force", "--cwd", "{directory}"],
+          ["start", "--cwd", "{directory}"],
+        ],
+      },
+    },
+  },
   "admin-not-found": {
     hint: "Check `zitadel logs` first: a server that failed the lookup reports it the same way. If the logs show no error, the local data directory predates the local admin — `zitadel reset --force` deletes the local data so `zitadel start` can import it again.",
     next: [{ id: "logs" }],
@@ -134,7 +127,9 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "backend-preview-unset": {
     hint: "A name has a preview value only once one is set with `--preview`.",
   },
-  "backend-rejected": backendRejected,
+  "backend-rejected": {
+    hint: "{rejection}",
+  },
   "backend-release-revoked": {
     hint: "A revoked release can never be served again. Change the configuration so it builds a new release.",
   },
@@ -233,7 +228,13 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "environment-server-invalid": {
     hint: `Fix or remove ZITADEL_URL in {source}; it must be a URL such as ${SERVER}.`,
   },
-  "environment-variable-missing": environmentVariableMissing,
+  "environment-project-missing": {
+    hint: "Consulted, in order: {consulted}. Set {variable} in {file} or the process environment, or create the project.",
+    next: [{ id: "project:create", flags: { origin: "<url>", cwd: "{cwd}" } }],
+  },
+  "environment-variable-missing": {
+    hint: "Consulted, in order: {consulted}. Set {variable} in {file} or the process environment.",
+  },
   EOUTSIDE: {
     hint: "Name a path inside the project; the CLI does not read or write outside it.",
   },
@@ -279,7 +280,14 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     hint: "A handle must be a single name, without slashes or dots that climb out of its directory.",
   },
   "json-not-object": {},
-  "method-in-use": methodInUse,
+  "passkey-in-use": {
+    hint: "Edit those steps first; login flows are not edited for you. From each step, remove its passkey actions and their transitions. If that leaves a step with no field or sign-in method, delete the step and retarget what points at it. `zitadel deploy --dry-run` checks the edited flow; then run the command again.",
+    next: DRY_RUN,
+  },
+  "password-in-use": {
+    hint: `Edit those steps first; login flows are not edited for you. From each step, remove its ${PASSWORD_FIELD} field. If that leaves a step with no field or sign-in method, delete the step and retarget what points at it. \`zitadel deploy --dry-run\` checks the edited flow; then run the command again.`,
+    next: DRY_RUN,
+  },
   "no-flow-for-schema": {
     hint: "The provider is offered by a flow, and none of the files under .zitadel/flows/ names this schema. Check that the flow's user_schema names the schema's objectType.",
   },
@@ -295,14 +303,20 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   },
   "not-responding": {
     hint: "No healthy local server responded at {server_url}. Run `zitadel start` to bring it back.",
-    elsewhere:
-      "No healthy local server responded at {server_url}. It was started in {directory}, so run `zitadel start --cwd {directory}` to bring it back.",
     next: [{ id: "start" }],
+    elsewhere: {
+      hint: "No healthy local server responded at {server_url}. It was started in {directory}, so run `zitadel start --cwd {directory}` to bring it back.",
+      next: [{ id: "start", flags: { cwd: "{directory}" } }],
+      details: {
+        suggested_args: [["start", "--cwd", "{directory}"]],
+      },
+    },
   },
   "not-running": {
     hint: "No local server has been started in this directory or a parent. Run `zitadel start`, or name a server another directory started with --server <url>.",
-    running:
-      "No local server has been started in this directory or a parent. The one started in {running_directory} answers at {running_url}: pass --server {running_url} to use it, or run `zitadel start` to give this directory its own.",
+    running: {
+      hint: "No local server has been started in this directory or a parent. The one started in {running_directory} answers at {running_url}: pass --server {running_url} to use it, or run `zitadel start` to give this directory its own.",
+    },
     next: [{ id: "start" }],
   },
   "not-started": {
@@ -358,20 +372,100 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
   "project-server-mismatch": {
     hint: "Put back the server zitadel.json named, or set ZITADEL_URL in {file} to the server the project is on.",
   },
-  "publish-client-secret-missing": publishClientSecretMissing,
-  "publish-client-secret-not-secret": publishClientSecretNotSecret,
-  "publish-connection-variable-missing": publishConnectionVariableMissing,
-  "publish-connection-variable-wrong-kind": publishConnectionVariableWrongKind,
+  "publish-client-secret-missing": {
+    hint: "Publish it as a secret with the command below, then deploy again.",
+    next: [
+      {
+        id: "variable:set",
+        args: { name: "{variable}" },
+        flags: { secret: true, preview: "{preview}" },
+      },
+    ],
+  },
+  "publish-client-secret-not-secret": {
+    hint: "A client secret must be a secret variable: publish it with the command below.",
+    next: [
+      {
+        id: "variable:set",
+        args: { name: "{variable}" },
+        flags: { secret: true, preview: "{preview}" },
+      },
+    ],
+  },
+  "publish-connection-id-is-secret": {
+    hint: "The client id must be a plain variable the engine can read back: publish it with the command below, without --secret.",
+    next: [
+      {
+        id: "variable:set",
+        args: { name: "{variable}" },
+        flags: { secret: false, preview: "{preview}" },
+      },
+    ],
+  },
+  "publish-connection-id-missing": {
+    hint: "Publish it with the command below, then deploy again.",
+    next: [
+      {
+        id: "variable:set",
+        args: { name: "{variable}" },
+        flags: { secret: false, preview: "{preview}" },
+      },
+    ],
+  },
+  "publish-connection-secret-missing": {
+    hint: "Publish it with the command below, then deploy again.",
+    next: [
+      {
+        id: "variable:set",
+        args: { name: "{variable}" },
+        flags: { secret: true, preview: "{preview}" },
+      },
+    ],
+  },
+  "publish-connection-secret-not-secret": {
+    hint: "The client secret must be a secret variable: publish it with the command below.",
+    next: [
+      {
+        id: "variable:set",
+        args: { name: "{variable}" },
+        flags: { secret: true, preview: "{preview}" },
+      },
+    ],
+  },
   "publish-credentials-share-variable": {
     hint: "Give each its own variable: a plain one for the client id, a secret one for the client secret.",
   },
   "publish-release-body-invalid": {},
-  "publish-validation-failed": publishValidationFailed,
+  "publish-literal-secret": {
+    hint: 'Publish a secret with the command below and reference it as "${{ NAME }}".',
+    next: [{ id: "variable:set", args: { name: "NAME" }, flags: { secret: true } }],
+  },
+  "publish-literal-secret-newer-key": {
+    hint: 'Publish a secret with the command below and reference it as "${{ NAME }}". A key a newer Zitadel server added needs a CLI as new as the server.',
+    next: [{ id: "variable:set", args: { name: "NAME" }, flags: { secret: true } }],
+  },
+  "publish-validation-failed": {
+    hint: "Fix the files named above and rerun; no changes were made.",
+  },
+  "publish-validation-failed-newer-key": {
+    hint: "Fix the files named above and rerun; no changes were made. A key a newer Zitadel server added needs a CLI as new as the server.",
+  },
   "record-malformed": {
     hint: "Run `zitadel reset --force`, then `zitadel start`.",
-    elsewhere:
-      "Reset the local runtime, then start it again, each with the --cwd of the directory that holds it.",
     next: [{ id: "reset", flags: { force: true } }, { id: "start" }],
+    elsewhere: {
+      hint: "Reset the local runtime, then start it again, each with the --cwd of the directory that holds it.",
+      next: [
+        { id: "reset", flags: { force: true, cwd: "{directory}" } },
+        { id: "start", flags: { cwd: "{directory}" } },
+      ],
+      details: {
+        suggested_args: [
+          ["reset", "--force", "--cwd", "{directory}"],
+          ["start", "--cwd", "{directory}"],
+        ],
+      },
+    },
   },
   "record-unreadable": {
     hint: "Check that {path} and its directory are readable by you.",
@@ -493,491 +587,90 @@ export const WORDINGS: Readonly<Record<string, Advice | Derive<ZitadelLibError>>
     hint: "Store it as a string, which keeps every digit.",
   },
   "wizard-definition-invalid": {},
-} satisfies Readonly<Record<LibReason, unknown>> &
-  Readonly<
-    Record<
-      "EACCES" | "EALIAS" | "EEXIST" | "ELINK" | "ELOOP" | "ENOENT" | "EOUTSIDE" | "EPERM",
-      Advice
-    >
-  > &
-  Wordings<BackendKind | BackendReason, BackendError> &
-  Wordings<ConfigReason, ConfigError> &
-  Wordings<EnvironmentReason, EnvironmentError> &
-  Wordings<IdpReason, IdpError> &
-  Wordings<LocalServerErrorKind, LocalServerError> &
-  Wordings<PublishReason, PublishError> &
-  Wordings<
-    | GitReason
-    | ProjectReason
-    | ServerUrlReason
-    | SignInReason
-    | SyncStateReason
-    | TtlReason
-    | UpgradeReason
-    | VariableViewReason
-    | "wizard-definition-invalid"
-  >;
+} satisfies Readonly<
+  Record<
+    "EACCES" | "EALIAS" | "EEXIST" | "ELINK" | "ELOOP" | "ENOENT" | "EOUTSIDE" | "EPERM",
+    Advice
+  >
+> &
+  Wordings<LibReason>;
 
 /**
- * The advice for an `admin-malformed` failure: the file is removed before the
- * reset, because a reset keeps it and the server would hold the old password.
+ * `template` with every `{name}` in it filled: a string that is one placeholder
+ * takes the value as it is, any other string takes it as text, and a key whose
+ * value is absent is left out.
  *
- * @param error - The error.
- * @returns The advice.
+ * @param template - A row's commands or details.
+ * @param values - What the placeholders are filled from.
+ * @returns The same shape, filled.
  */
-function adminMalformed(error: LocalServerError): Advice {
-  const path = error.details.path;
+function filled(template: unknown, values: Placeholders): unknown {
+  if (typeof template === "string") {
+    const whole = /^\{(\w+)\}$/.exec(template)?.[1];
 
-  return {
-    hint: "Delete {path} and run `zitadel reset --force`, then `zitadel start`. Both are needed: reset keeps the file, and deleting it alone leaves the server holding the old password.",
-    next: [
-      ...(typeof path === "string" ? [shellCommand("rm", Cmd.quote(path))] : []),
-      { id: "reset", flags: { force: true } },
-      { id: "start" },
-    ],
-  };
-}
-
-/**
- * The advice for a `backend-rejected` failure, from the facts the error carries.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function backendRejected(error: BackendError): Advice {
-  const fields = listedInDetails(error.body, "fields");
-  const missing = listedInDetails(error.body, "missing");
-  const resources = rejectedResources(error.body);
-  const hint = [
-    ...(resources.length > 0 ? [`${resources.join("; ")}.`] : []),
-    ...(fields.length > 0
-      ? [
-          `The server rejected ${new Intl.PluralRules("en").select(fields.length) === "one" ? "this field" : "these fields"}: ${fields.join(", ")}.`,
-        ]
-      : []),
-    ...(missing.length > 0
-      ? [
-          `The server reports ${new Intl.PluralRules("en").select(missing.length) === "one" ? "this endpoint" : "these endpoints"} missing: ${missing.join(", ")}.`,
-        ]
-      : []),
-  ].join(" ");
-
-  return hint === "" ? {} : { hint: "{rejection}", values: { rejection: hint } };
-}
-
-/**
- * The advice for a `environment-variable-missing` failure, from the facts the error carries.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function environmentVariableMissing(error: EnvironmentError): Advice {
-  const facts = { ...error.details, ...error.adviceFacts };
-  const environment = String(facts.environment ?? "");
-  const variable = String(facts.variable ?? "");
-  const boundFile = String(facts.bound_file ?? "");
-  const file =
-    typeof facts.env_file === "string"
-      ? facts.env_file
-      : facts.bound === true
-        ? boundFile
-        : undefined;
-  const sources = Array.isArray(facts.consulted) ? facts.consulted.join(", ") : "";
-  const consulted = `Consulted, in order: ${sources}.`;
-  if (file === undefined && facts.has_project_id !== true) {
-    const cwd = typeof facts.cwd === "string" ? facts.cwd : undefined;
-    const creating = environment === "development";
-
-    return {
-      hint: `${consulted} Set ${variable} in ${boundFile} or the process environment${creating ? ", or create the project" : ""}.`,
-      next: creating
-        ? [
-            {
-              id: "project:create",
-              flags: {
-                origin: "<url>",
-                ...(cwd === undefined || cwd === process.cwd() ? {} : { cwd }),
-              },
-            },
-          ]
-        : [],
-    };
+    return whole === undefined ? interpolate(template, values) : values[whole];
   }
-
-  return {
-    hint: `${consulted} Set ${variable} in ${file ?? boundFile} or the process environment.`,
-  };
-}
-
-/**
- * The names a platform error envelope lists under `key`, if any: the dotted
- * field paths it blames (`fields`), or what it reports missing (`missing`).
- *
- * The envelope nests them under `details`, and the server wraps its own
- * `details` map in the response's `details` field, so the names arrive at
- * `body.details.details.<key>`. Both depths are read: the extra wrapper is
- * the serialiser's doing rather than part of the contract, and a reader that
- * insisted on it would go silent the day it goes away.
- */
-function listedInDetails(
-  body: unknown,
-  key: "fields" | "missing",
-  seen = new Set<string>(),
-  depth = 0,
-): string[] {
-  if (depth >= 4 || !isObject(body)) {
-    return [...seen];
-  }
-  const listed = (body as Record<string, unknown>)[key];
-  if (Array.isArray(listed)) {
-    for (const name of listed) {
-      if (typeof name === "string" && name !== "") {
-        seen.add(name);
-      }
-    }
-  }
-
-  return listedInDetails((body as { details?: unknown }).details, key, seen, depth + 1);
-}
-
-/**
- * The advice for a `method-in-use` failure, from the facts the error carries.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function methodInUse(error: ConfigError): Advice {
-  if (!(error instanceof BrokenFlowsError) || error.method === undefined) {
-    return {};
-  }
-  const emptied = error.uses.filter((use) => {
-    return use.keeps.length === 0;
-  });
-  const incoming = emptied.flatMap((use) => {
-    return use.staying;
-  });
-  const viaPurpose = incoming.some((item) => {
-    return item.purpose !== undefined;
-  });
-  const retargets =
-    incoming.length > 0
-      ? [
-          viaPurpose
-            ? "retarget the transitions listed for it (one marked via purposes.<key> follows that key instead)"
-            : "retarget the transitions listed for it",
-        ]
-      : [];
-  const repoints = emptied.some((use) => {
-    return use.entryFor.length > 0;
-  })
-    ? ["point the purposes key it is the entry step of at another step"]
-    : [];
-  const fixes = [...retargets, ...repoints];
-  const deletion =
-    fixes.length > 0
-      ? `Delete a step left with no field or sign-in method: ${fixes.join(", and ")}.`
-      : "Delete a step left with no field or sign-in method.";
-  const removed =
-    error.method === "password"
-      ? `${PASSWORD_FIELD} field`
-      : "passkey actions and their transitions";
-
-  return {
-    hint: [
-      `Edit those steps first; login flows are not edited for you. From each step, remove its ${removed}.`,
-      ...(emptied.length > 0 ? [deletion] : []),
-      "`zitadel deploy --dry-run` checks the edited flow; then run the command again.",
-    ].join(" "),
-    next: DRY_RUN,
-  };
-}
-
-/**
- * The advice for a `publish-client-secret-missing` failure, from the facts the error carries.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function publishClientSecretMissing(error: PublishError): Advice {
-  return {
-    hint: "Publish it as a secret with the command below, then deploy again.",
-    next: [
-      {
-        id: "variable:set",
-        args: { name: String(error.details.variable) },
-        flags: { secret: true, preview: error.adviceFacts.preview === true },
-      },
-    ],
-  };
-}
-
-/**
- * The advice for a `publish-client-secret-not-secret` failure, from the facts the error carries.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function publishClientSecretNotSecret(error: PublishError): Advice {
-  return {
-    hint: "A client secret must be a secret variable: publish it with the command below.",
-    next: [
-      {
-        id: "variable:set",
-        args: { name: String(error.details.variable) },
-        flags: { secret: true, preview: error.adviceFacts.preview === true },
-      },
-    ],
-  };
-}
-
-/**
- * The advice for a `publish-connection-variable-missing` failure, from the facts the error carries.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function publishConnectionVariableMissing(error: PublishError): Advice {
-  return {
-    hint: "Publish it with the command below, then deploy again.",
-    next: [
-      {
-        id: "variable:set",
-        args: { name: String(error.details.variable) },
-        flags: {
-          secret: error.details.field === "client_secret",
-          preview: error.adviceFacts.preview === true,
-        },
-      },
-    ],
-  };
-}
-
-/**
- * The advice for a `publish-connection-variable-wrong-kind` failure, from the facts the error carries.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function publishConnectionVariableWrongKind(error: PublishError): Advice {
-  const wantsSecret = error.details.field === "client_secret";
-
-  return {
-    hint: wantsSecret
-      ? "The client secret must be a secret variable: publish it with the command below."
-      : "The client id must be a plain variable the engine can read back: publish it with the command below, without --secret.",
-    next: [
-      {
-        id: "variable:set",
-        args: { name: String(error.details.variable) },
-        flags: { secret: wantsSecret, preview: error.adviceFacts.preview === true },
-      },
-    ],
-  };
-}
-
-/**
- * The advice for a `publish-validation-failed` failure, from the facts the error carries.
- *
- * @param error - The error.
- * @returns The advice.
- */
-function publishValidationFailed(error: PublishError): Advice {
-  const issues: unknown = error.details.issues;
-  const findings = (Array.isArray(issues) ? issues : []).flatMap((issue: unknown) => {
-    return isObject(issue) && typeof issue.rule === "string" && typeof issue.message === "string"
-      ? [{ rule: issue.rule, message: issue.message }]
-      : [];
-  });
-  const literalSecret = findings.some((finding) => {
-    return finding.rule === "connection/literal-secret";
-  });
-  const refusedKey = findings.some((finding) => {
-    return UserSchema.refusesKey(finding);
-  });
-  const fix = literalSecret
-    ? 'Publish a secret with the command below and reference it as "${{ NAME }}".'
-    : "Fix the files named above and rerun; no changes were made.";
-  const hint = refusedKey
-    ? `${fix} A key a newer Zitadel server added needs a CLI as new as the server.`
-    : fix;
-
-  return literalSecret
-    ? {
-        hint,
-        next: [{ id: "variable:set", args: { name: "NAME" }, flags: { secret: true } }],
-      }
-    : { hint };
-}
-
-/**
- * The resources a refusal names, one line each: `<kind> <handle>: <message>`.
- * A rejected release carries the reason per schema or flow under
- * `details.resources`, and the top-level message only says the release was
- * invalid, so without these lines the reason shows only in `--json`. A flow
- * keeps its reason in the resource's own `details.details`, behind a generic
- * message, so that text is appended when the message does not already hold it.
- * A connection names what it refused there too, as a list: the fields an
- * `idp.field_immutable` blames, or the endpoints an `idp.endpoints_partial`
- * reports missing. Those are appended the same way.
- */
-function rejectedResources(body: unknown, depth = 0): readonly string[] {
-  if (depth >= 4 || !isObject(body)) {
-    return [];
-  }
-  const listed = (body as Record<string, unknown>).resources;
-  if (Array.isArray(listed)) {
-    return listed.flatMap((item) => {
-      return resourceLine(item) ?? [];
+  if (Array.isArray(template)) {
+    return template.map((item) => {
+      return filled(item, values);
     });
   }
-  return rejectedResources((body as { details?: unknown }).details, depth + 1);
-}
+  if (isObject(template)) {
+    return Object.fromEntries(
+      Object.entries(template).flatMap(([key, value]) => {
+        const result = filled(value, values);
 
-/**
- * One resource a refusal names, as a line.
- *
- * @param item - The resource as the body lists it.
- * @returns `<kind> <handle>: <message>`, or nothing when it says none.
- */
-function resourceLine(item: unknown): string | undefined {
-  if (!isObject(item)) {
-    return undefined;
-  }
-  const { kind, handle, message, details } = item as Record<string, unknown>;
-  const reason = typeof message === "string" ? message : "";
-  const nested = isObject(details) ? (details as Record<string, unknown>).details : undefined;
-  const detail =
-    typeof nested === "string"
-      ? nested
-      : [...listedInDetails(details, "fields"), ...listedInDetails(details, "missing")].join(", ");
-  const text =
-    detail === "" || reason.includes(detail) ? reason : [reason, detail].filter(Boolean).join(": ");
-  if (text === "") {
-    return undefined;
-  }
-  const subject = [kind, handle]
-    .filter((part) => {
-      return typeof part === "string" && part !== "";
-    })
-    .join(" ");
-
-  return subject === "" ? text : `${subject}: ${text}`;
-}
-
-/**
- * The facts as a hint reads them: a list is its items joined with a comma, and
- * an empty list is `none`.
- *
- * @param facts - What the error states.
- * @returns The same facts, with each list as text.
- */
-function listed(facts: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
-  return Object.fromEntries(
-    Object.entries(facts).map(([name, value]) => {
-      return [name, Array.isArray(value) ? value.join(", ") || "none" : value];
-    }),
-  );
-}
-
-/**
- * What to say of a failure of the local server: the server package names what
- * failed, and this says what to do about it. Where the failing record or file
- * sits in another folder than this run's, the commands it suggests carry that
- * folder's `--cwd`, so they fix the right one.
- *
- * @param error - What the command threw.
- * @param advice - The advice for its kind.
- * @param cwd - The folder this run acts on, from the settled meta.
- * @returns The advice for it.
- */
-function inFolder(error: LocalServerError, advice: Advice, cwd: string | undefined): Advice {
-  if (cwd === undefined) {
-    return advice;
-  }
-
-  const details: Record<string, unknown> = isObject(error.details) ? { ...error.details } : {};
-  const { directory } = details;
-  const elsewhere = typeof directory === "string" && resolve(directory) !== resolve(cwd);
-  const steps = (advice.next ?? []).map((step) => {
-    if (elsewhere && typeof step === "object" && (step.id === "reset" || step.id === "start")) {
-      const flags = { ...("flags" in step ? step.flags : undefined), cwd: directory };
-
-      return {
-        next: { ...step, flags } as Suggested,
-        args: [
-          step.id,
-          ...Object.entries(flags).flatMap(([name, value]) => {
-            if (value === true) {
-              return [`--${name}`];
-            } else {
-              return [`--${name}`, String(value)];
-            }
-          }),
-        ],
-      };
-    } else {
-      return { next: step, args: undefined };
-    }
-  });
-  const next = steps.map((step) => {
-    return step.next;
-  });
-  const retargeted = steps.flatMap((step) => {
-    return step.args === undefined ? [] : [step.args];
-  });
-  const quoted = {
-    ...details,
-    ...Object.fromEntries(
-      ["directory", "path", "running_directory"].flatMap((key) => {
-        const value = details[key];
-
-        return typeof value === "string" ? [[key, Cmd.quote(value)]] : [];
+        return result === undefined ? [] : [[key, result]];
       }),
-    ),
-  };
-  const running = typeof details.running_url === "string";
-  const hint = [elsewhere && advice.elsewhere, running && advice.running, advice.hint].find(
-    (text) => {
-      return typeof text === "string";
-    },
-  );
-  const visible = {
-    ...Object.fromEntries(
-      Object.entries(details).filter(([key]) => {
-        return key !== "directory";
-      }),
-    ),
-    ...(retargeted.length > 0 ? { suggested_args: retargeted } : {}),
-  };
-  return {
-    hint: typeof hint === "string" ? hint : advice.hint,
-    next,
-    values: quoted,
-    details: visible,
-  };
+    );
+  }
+
+  return template;
 }
 
 /**
  * A failure with the advice for it.
  *
  * @param failure - The failure as the CLI reports it, without advice.
- * @param advice - What the CLI says of it.
- * @param values - What the hint's `{name}` placeholders are filled from.
+ * @param advice - The row for its reason.
+ * @param facts - What the placeholders are filled from.
+ * @param details - The details the report shows.
  * @returns The failure with its hint and next commands.
  */
 function advised(
   failure: ZitadelError,
   advice: Advice,
-  values: Readonly<Record<string, unknown>>,
+  facts: Placeholders,
+  details: unknown,
 ): ZitadelError {
-  const filled = { ...values, ...advice.values };
+  const text = {
+    ...Object.fromEntries(
+      Object.entries(facts).map(([name, value]) => {
+        return [name, Array.isArray(value) ? value.join(", ") || "none" : value];
+      }),
+    ),
+    ...Object.fromEntries(
+      ["directory", "path", "running_directory"].flatMap((name) => {
+        const value = facts[name];
+
+        return typeof value === "string" ? [[name, Cmd.quote(value)]] : [];
+      }),
+    ),
+  };
+  const hint = advice.hint === undefined ? "" : interpolate(advice.hint, text);
+  const next = advice.next?.map((step) => {
+    return filled(step, typeof step === "string" ? text : facts) as Suggested;
+  });
+  const added = filled(advice.details, facts);
 
   return new ZitadelError(failure.code, failure.message, {
-    ...(advice.hint === undefined ? {} : { hint: interpolate(advice.hint, filled) }),
-    ...(advice.next === undefined ? {} : { nextCommands: advice.next }),
-    ...((advice.details ?? failure.details) === undefined
+    ...(hint === "" ? {} : { hint }),
+    ...(next === undefined ? {} : { nextCommands: next }),
+    ...(details === undefined
       ? {}
-      : { details: advice.details ?? failure.details }),
+      : {
+          details: isObject(details) ? { ...details, ...(isObject(added) ? added : {}) } : details,
+        }),
   });
 }
 
@@ -985,7 +678,10 @@ function advised(
  * A failure with the CLI's advice, or what was thrown as it was.
  *
  * Two things carry advice: a lib error, by its reason, and a file-system
- * error, by its errno. Everything else is reported as it states itself.
+ * error, by its errno. Everything else is reported as it states itself. A
+ * local-server failure that names its folder keeps that folder out of the
+ * report's details, and takes its row's `elsewhere` when the folder is not the
+ * run's.
  *
  * @param error - What was thrown.
  * @param cwd - The folder the run acts on.
@@ -993,22 +689,36 @@ function advised(
  */
 export function wordedError(error: unknown, cwd?: string): unknown {
   if (error instanceof ZitadelLibError) {
-    const wording = Object.hasOwn(WORDINGS, error.reason) ? WORDINGS[error.reason] : undefined;
-    if (wording === undefined) {
+    const row = Object.hasOwn(WORDINGS, error.reason) ? WORDINGS[error.reason] : undefined;
+    if (row === undefined) {
       return error;
     }
-    const worded: Advice = typeof wording === "function" ? wording(error, cwd) : wording;
-    const advice = error instanceof LocalServerError ? inFolder(error, worded, cwd) : worded;
+    const local = error instanceof LocalServerError && cwd !== undefined;
+    const failure = toZitadelError(error);
+    const { directory, running_url: runningUrl } = error.details;
+    const elsewhere = local && typeof directory === "string" && resolve(directory) !== resolve(cwd);
+    const advice = {
+      ...row,
+      ...(local && typeof runningUrl === "string" ? row.running : {}),
+      ...(elsewhere ? row.elsewhere : {}),
+    };
+    const { directory: _folder, ...withoutFolder } = error.details;
 
-    return advised(toZitadelError(error), advice, {
-      ...listed({ ...error.details, ...error.adviceFacts }),
-      message: error.message,
-    });
+    return advised(
+      failure,
+      advice,
+      { ...error.details, ...error.adviceFacts, message: error.message },
+      local ? withoutFolder : failure.details,
+    );
   }
   if (error instanceof Error && "code" in error && typeof error.code === "string") {
     const advice = Object.hasOwn(WORDINGS, error.code) ? WORDINGS[error.code] : undefined;
+    if (advice === undefined) {
+      return error;
+    }
+    const failure = toZitadelError(error);
 
-    return typeof advice === "object" ? advised(toZitadelError(error), advice, {}) : error;
+    return advised(failure, advice, {}, failure.details);
   }
 
   return error;

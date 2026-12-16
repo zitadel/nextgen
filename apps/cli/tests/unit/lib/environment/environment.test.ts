@@ -492,62 +492,43 @@ describe("Environment.require", () => {
     });
   });
 
-  it("records the facts a development environment is pointed at project create from", async ({
-    dir,
-  }) => {
+  it("states a missing project for an unbound development environment", async ({ dir }) => {
     const development = await resolve(dir);
 
-    expect(() => development.require("ZITADEL_URL")).toThrow(
-      expect.objectContaining({
-        details: expect.objectContaining({ environment: "development" }),
-        adviceFacts: expect.objectContaining({
-          env_file: null,
-          bound: false,
-          bound_file: ".env.development.local",
-          has_project_id: false,
-          cwd: dir,
-        }),
-      }),
-    );
+    expect(thrownBy(() => development.require("ZITADEL_URL"))).toMatchObject({
+      reason: "environment-project-missing",
+      adviceFacts: { file: ".env.development.local", cwd: dir },
+    });
   });
 
-  it("records the --env-file a run named", async ({ dir }) => {
+  it("states a missing variable, in the --env-file a run named", async ({ dir }) => {
     await write(dir, "ci.env", { ZITADEL_URL: "https://ci.example" });
     const environment = await resolveFromDir(dir, { envFile: "ci.env" });
 
-    expect(() => environment.require("ZITADEL_PROJECT_ID")).toThrow(
-      expect.objectContaining({
-        adviceFacts: expect.objectContaining({ env_file: "ci.env", has_project_id: false }),
-      }),
-    );
+    expect(thrownBy(() => environment.require("ZITADEL_PROJECT_ID"))).toMatchObject({
+      reason: "environment-variable-missing",
+      adviceFacts: { file: "ci.env" },
+    });
   });
 
-  it("records a bound environment and the file it is bound by", async ({ dir }) => {
+  it("states a missing variable, in the file a bound environment is bound by", async ({ dir }) => {
     await write(dir, ".env.production.local", { ZITADEL_PROJECT_ID: "proj_production" });
     const environment = await resolve(dir, { envName: "production" });
 
-    expect(() => environment.require("ZITADEL_PROJECT_SECRET")).toThrow(
-      expect.objectContaining({
-        adviceFacts: expect.objectContaining({
-          bound: true,
-          bound_file: ".env.production.local",
-          has_project_id: true,
-        }),
-      }),
-    );
+    expect(thrownBy(() => environment.require("ZITADEL_PROJECT_SECRET"))).toMatchObject({
+      reason: "environment-variable-missing",
+      adviceFacts: { file: ".env.production.local" },
+    });
   });
 
-  it("records that the process environment already names the project", async ({ dir }) => {
-    const environment = await resolve(dir, {
-      envName: "production",
-      env: { ZITADEL_PROJECT_ID: "proj_ci" },
-    });
+  it("states a missing variable when the process environment already names the project", async ({
+    dir,
+  }) => {
+    const environment = await resolve(dir, { env: { ZITADEL_PROJECT_ID: "proj_ci" } });
 
-    expect(() => environment.require("ZITADEL_PROJECT_SECRET")).toThrow(
-      expect.objectContaining({
-        adviceFacts: expect.objectContaining({ has_project_id: true }),
-      }),
-    );
+    expect(thrownBy(() => environment.require("ZITADEL_PROJECT_SECRET"))).toMatchObject({
+      reason: "environment-variable-missing",
+    });
   });
 
   it("returns the value when it resolved", async ({ dir }) => {

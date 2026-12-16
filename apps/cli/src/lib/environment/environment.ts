@@ -278,7 +278,13 @@ export class Environment {
     });
     throw new EnvironmentError(`${key} is not set for the ${name} environment`, {
       code: "E_VALIDATION",
-      reason: "environment-variable-missing",
+      reason:
+        name === "development" &&
+        !bound &&
+        this.envFile === undefined &&
+        this.values.ZITADEL_PROJECT_ID === undefined
+          ? "environment-project-missing"
+          : "environment-variable-missing",
       details: {
         environment: name,
         variable: key,
@@ -287,11 +293,8 @@ export class Environment {
         }),
       },
       advice: {
-        env_file: this.envFile ?? null,
-        bound,
-        bound_file: boundFile,
-        has_project_id: this.values.ZITADEL_PROJECT_ID !== undefined,
-        cwd: this.cwd,
+        file: this.envFile ?? boundFile,
+        cwd: this.cwd === process.cwd() ? undefined : this.cwd,
       },
     });
   }

@@ -27,7 +27,8 @@ export type ConfigReason =
   | "flows-unchecked"
   | "invalid-handle"
   | "json-not-object"
-  | "method-in-use"
+  | "passkey-in-use"
+  | "password-in-use"
   | "no-flow-for-schema"
   | "no-provider"
   | "no-sign-in-left"
@@ -769,7 +770,7 @@ export class BrokenFlowsError extends ConfigError {
    */
   private static reasonOf(input: BrokenFlows): ConfigReason {
     if (input.kind === "method-in-use") {
-      return "method-in-use";
+      return input.method === "password" ? "password-in-use" : "passkey-in-use";
     }
     return input.unchecked === true ? "flows-unchecked" : "flows-broken";
   }

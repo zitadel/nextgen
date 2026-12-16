@@ -133,7 +133,7 @@ describe("BrokenFlowsError", () => {
   it("states the method-in-use reason for a method still in use", () => {
     const error = refusalOf([BROKEN], [useOf("password")]);
 
-    expect(error.reason).toBe("method-in-use");
+    expect(error.reason).toBe("password-in-use");
   });
 
   it("names the schema and each issue in its details", () => {

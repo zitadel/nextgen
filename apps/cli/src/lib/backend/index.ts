@@ -21,8 +21,6 @@ export {
 } from "./client";
 export {
   BackendError,
-  type BackendKind,
-  type BackendReason,
   ForbiddenError,
   InvalidError,
   UnauthorizedError,

@@ -400,7 +400,7 @@ describe("assertMethodUnused", () => {
       });
     });
 
-    it("is refused as method-in-use", () => {
+    it("is refused as passkey-in-use", () => {
       const config = aConfig({
         schemas: { [SCHEMA_FILE]: BOTH_METHODS },
         flows: { [FLOW_FILE]: PASSKEY_FIRST_FLOW },
@@ -412,12 +412,12 @@ describe("assertMethodUnused", () => {
       });
 
       expect(error).toBeInstanceOf(BrokenFlowsError);
-      expect(error).toMatchObject({ reason: "method-in-use" });
+      expect(error).toMatchObject({ reason: "passkey-in-use" });
     });
   });
 
   describe("when steps still collect the password being turned off", () => {
-    it("is refused as method-in-use", () => {
+    it("is refused as password-in-use", () => {
       const config = aConfig({
         schemas: { [SCHEMA_FILE]: BOTH_METHODS },
         flows: { [FLOW_FILE]: PASSKEY_FIRST_FLOW },
@@ -429,7 +429,7 @@ describe("assertMethodUnused", () => {
       });
 
       expect(error).toBeInstanceOf(BrokenFlowsError);
-      expect(error).toMatchObject({ reason: "method-in-use" });
+      expect(error).toMatchObject({ reason: "password-in-use" });
     });
 
     it("lists a step that keeps a field as still having it", () => {
@@ -556,7 +556,7 @@ describe("assertMethodUnused", () => {
       expect(error).toBeInstanceOf(BrokenFlowsError);
       expect(error).toMatchObject({
         message: expect.stringContaining("Entry step of purposes.login."),
-        reason: "method-in-use",
+        reason: "password-in-use",
       });
     });
   });

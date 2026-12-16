@@ -328,6 +328,8 @@
   with a `reason` of its package's closed set, the values it is about in `details`, and any fact only
   a hint needs in `adviceFacts`, which stays out of `--json`. It never
   builds a `ZitadelError`, and never sets a `hint` or `nextCommands`.
+- A row in `WORDINGS` is data with `{name}` placeholders, never a function: a message that
+  needs a condition is two reasons, chosen where the error is thrown.
 - What to do about a failure is written once, in the `WORDINGS` table of
   `src/cli/core/advice.ts`: one row per `reason`, applied by `BaseCommand`
   through `wordedError`. A reason with no row, or with two, fails typecheck.

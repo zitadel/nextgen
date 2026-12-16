@@ -74,9 +74,7 @@ const KINDS: readonly LocalServerErrorKind[] = [
 
 /** The hint the table words a local-server failure with, before it is spelled out. */
 function wordedHint(error: LocalServerError): string | undefined {
-  const wording = WORDINGS[error.kind];
-
-  return (typeof wording === "function" ? wording(error, "") : wording)?.hint;
+  return WORDINGS[error.kind]?.hint;
 }
 
 describe("BaseCommand advice for failures of the local server", () => {

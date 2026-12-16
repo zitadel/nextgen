@@ -12,7 +12,8 @@ export type EnvironmentReason =
   | "environment-file-missing"
   | "environment-name-invalid"
   | "environment-server-invalid"
-  | "environment-variable-missing";
+  | "environment-variable-missing"
+  | "environment-project-missing";
 
 /**
  * What an environment failure carries beyond its message.

@@ -210,7 +210,7 @@ describe("validateStep", () => {
       });
 
       expect(error).toMatchObject({
-        reason: "publish-validation-failed",
+        reason: "publish-validation-failed-newer-key",
       });
     });
   });
@@ -241,7 +241,7 @@ describe("validateStep", () => {
 
       expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
-        reason: "publish-validation-failed",
+        reason: "publish-literal-secret",
       });
     });
 

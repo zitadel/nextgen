@@ -101,7 +101,10 @@ function checkCredentialVariables(
         `${file}: ${field} names the variable ${variable}, which the project does not have`,
         {
           code: "E_CREDENTIAL_MISSING",
-          reason: "publish-connection-variable-missing",
+          reason:
+            field === "client_secret"
+              ? "publish-connection-secret-missing"
+              : "publish-connection-id-missing",
           details: { variable, field, file },
           advice: { preview },
         },
@@ -112,7 +115,9 @@ function checkCredentialVariables(
       const kind = isSecret ? "a secret" : "not a secret";
       throw new PublishError(`${file}: ${field} names the variable ${variable}, which is ${kind}`, {
         code: "E_VALIDATION",
-        reason: "publish-connection-variable-wrong-kind",
+        reason: wantsSecret
+          ? "publish-connection-secret-not-secret"
+          : "publish-connection-id-is-secret",
         details: { variable, field, file, secret: isSecret },
         advice: { preview },
       });

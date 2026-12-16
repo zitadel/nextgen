@@ -117,7 +117,7 @@ describe("validateConnections", () => {
 
       expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
-        reason: "publish-connection-variable-missing",
+        reason: "publish-connection-secret-missing",
         details: expect.objectContaining({ variable: "ACME_CLIENT_SECRET" }),
         adviceFacts: expect.objectContaining({ preview: false }),
       });
@@ -217,7 +217,7 @@ describe("validateConnections", () => {
 
       expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
-        reason: "publish-connection-variable-missing",
+        reason: "publish-connection-secret-missing",
         details: expect.objectContaining({ variable: "ACME_CLIENT_SECRET" }),
         adviceFacts: expect.objectContaining({ preview: true }),
       });

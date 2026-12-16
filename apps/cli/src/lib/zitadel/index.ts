@@ -35,7 +35,6 @@ export {
   BrokenFilesError,
   BrokenFlowsError,
   ConfigError,
-  type ConfigReason,
   ConflictError,
   ConnectionExistsError,
   FileExistsError,

@@ -1,7 +1,7 @@
 import { mapBounded } from "@/lib/map-bounded";
-import { PublishError } from "@/lib/publish/errors";
+import { PublishError, type PublishReason } from "@/lib/publish/errors";
 import type { Step, StepContext, StepResult } from "@/lib/publish/pipeline";
-import { CONFIG_DIRECTORIES, type Issue, type RuleId } from "@/lib/zitadel";
+import { CONFIG_DIRECTORIES, type Issue, type RuleId, UserSchema } from "@/lib/zitadel";
 
 import { validateApplications } from "./application-checks";
 import { brandingAssetWarnings } from "./asset-probe";
@@ -89,6 +89,27 @@ function reported(finding: Issue | ServerFinding): ReportedFinding {
 }
 
 /**
+ * Which refusal a set of errors is: a secret written into a file needs
+ * publishing, and a key the CLI does not know may come from a newer server.
+ *
+ * @param errors - The findings that are errors.
+ * @returns The reason.
+ */
+function reasonFor(errors: readonly (Issue | ServerFinding)[]): PublishReason {
+  const literal = errors.some((finding) => {
+    return finding.rule === "connection/literal-secret";
+  });
+  const newerKey = errors.some((finding) => {
+    return UserSchema.refusesKey(finding);
+  });
+  if (literal) {
+    return newerKey ? "publish-literal-secret-newer-key" : "publish-literal-secret";
+  }
+
+  return newerKey ? "publish-validation-failed-newer-key" : "publish-validation-failed";
+}
+
+/**
  * Stop the deploy on every error, named in one `E_VALIDATION`, before anything
  * is sent.
  *
@@ -109,7 +130,7 @@ function refuseErrors(findings: readonly (Issue | ServerFinding)[]): void {
     `Configuration validation failed (${errors.length} ${new Intl.PluralRules("en").select(errors.length) === "one" ? "issue" : "issues"}):\n${lines.join("\n")}`,
     {
       code: "E_VALIDATION",
-      reason: "publish-validation-failed",
+      reason: reasonFor(errors),
       details: {
         issues: errors.map(reported),
       },
