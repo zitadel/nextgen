@@ -72,26 +72,6 @@
       "types": "./dist/runtime/fetch.d.mts",
       "import": "./dist/runtime/fetch.mjs"
     },
-    "./runtime/emit": {
-      "@zitadel/source": "./src/runtime/emit.ts",
-      "types": "./dist/runtime/emit.d.mts",
-      "import": "./dist/runtime/emit.mjs"
-    },
-    "./runtime/return-path": {
-      "@zitadel/source": "./src/runtime/return-path.ts",
-      "types": "./dist/runtime/return-path.d.mts",
-      "import": "./dist/runtime/return-path.mjs"
-    },
-    "./runtime/session-broadcast": {
-      "@zitadel/source": "./src/runtime/session-broadcast.ts",
-      "types": "./dist/runtime/session-broadcast.d.mts",
-      "import": "./dist/runtime/session-broadcast.mjs"
-    },
-    "./runtime/session-end": {
-      "@zitadel/source": "./src/runtime/session-end.ts",
-      "types": "./dist/runtime/session-end.d.mts",
-      "import": "./dist/runtime/session-end.mjs"
-    },
     "./client": {
       "@zitadel/source": "./src/runtime/api-factory.ts",
       "types": "./dist/runtime/api-factory.d.mts",

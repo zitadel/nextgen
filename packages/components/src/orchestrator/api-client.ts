@@ -37,8 +37,12 @@ import {
   exchangePlatformHandoff,
   getFlowStep,
   getMyPlatformSession,
+  getMyPlatformSessionCsrfToken,
   getMySession,
+  getMySessionCsrfToken,
   getPlatformFlowStep,
+  revokeMyPlatformSession,
+  revokeMySession,
   submitFlowStep,
   submitPlatformFlowStep,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen";
@@ -50,10 +54,12 @@ import type {
   GetMySession200,
   SubmitFlowStepBody,
 } from "@zitadel/api/generated/model";
-import { SessProjectMismatchError } from "@zitadel/api/generated/errors";
+import { AuthUnauthorizedError, SessProjectMismatchError } from "@zitadel/api/generated/errors";
 import type { ZitadelClient } from "@zitadel/api/runtime/client";
-import { projectIdOf, type SessionProject } from "@zitadel/api/runtime/session-end";
 import { HttpBadRequestError } from "@zitadel/api/runtime/fetch";
+
+/** The header the session-bound CSRF token travels in (ADR 053 §5). */
+const CSRF_HEADER = "X-Zitadel-CSRF";
 
 const apiRequestInit: RequestInit = { credentials: "include" };
 
@@ -65,10 +71,25 @@ const apiRequestInit: RequestInit = { credentials: "include" };
  */
 export type SessionIdentity = GetMySession200;
 
-export type { SessionProject };
+/**
+ * The project a session call is for, and whether it is the platform (the
+ * `ZitadelProject` handle's `platform`).
+ */
+export type SessionProject = Readonly<{ projectId: string; platform?: boolean }>;
 
 /** A flow call's project: a project's id, or the handle that may say it is the platform. */
 export type FlowProject = string | SessionProject;
+
+/**
+ * The project's id when `project` is a project's, or `undefined` for the
+ * platform, whose operations are its own and name no project.
+ */
+function projectIdOf(project: FlowProject): string | undefined {
+  if (typeof project === "string") {
+    return project;
+  }
+  return project.platform ? undefined : project.projectId;
+}
 
 export async function startFlow(
   client: ZitadelClient,
@@ -170,6 +191,54 @@ export async function getSession(
   } catch (error) {
     if (error instanceof SessProjectMismatchError) {
       return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Revokes the current session (`DELETE /projects/{project_id}/sessions/me`)
+ * with credentials. The
+ * server deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.
+ * Sign-out is a write, so it carries the session's CSRF token (ADR 053 §5),
+ * read first from `GET .../sessions/me/csrf` and sent on this one request only:
+ * the element shares the page with the host app's own API client.
+ *
+ * Both calls name the element's project. Two refusals leave nothing of this
+ * app's to revoke, so the call resolves: a session that is already gone, signed
+ * out in another tab or expired (`401 auth.unauthorized`), and a session of
+ * another project on the same server (`403 sess.project_mismatch`), which stays
+ * live and keeps its cookie. Any other failure rejects.
+ *
+ * @param client - The API client to send the calls with.
+ * @param project - The project whose session to revoke.
+ * @returns `true` once this call revoked a session, `false` when there was
+ *   none to revoke or the cookie holds another project's session, which stays.
+ * @throws When the revoke fails for any other reason, such as an `ApiError` for an HTTP error
+ *   answer.
+ */
+export async function revokeSession(
+  client: ZitadelClient,
+  project: SessionProject,
+): Promise<boolean> {
+  const { projectId } = project;
+  if (!projectId) {
+    return false;
+  }
+  try {
+    const id = projectIdOf(project);
+    const { csrf_token } =
+      id === undefined
+        ? await getMyPlatformSessionCsrfToken(client, apiRequestInit)
+        : await getMySessionCsrfToken(client, id, apiRequestInit);
+    const init = { ...apiRequestInit, headers: { [CSRF_HEADER]: csrf_token } };
+    await (id === undefined
+      ? revokeMyPlatformSession(client, init)
+      : revokeMySession(client, id, init));
+    return true;
+  } catch (error) {
+    if (error instanceof AuthUnauthorizedError || error instanceof SessProjectMismatchError) {
+      return false;
     }
     throw error;
   }

@@ -1,5 +1,4 @@
 ---
-"@zitadel/api": minor
 "@zitadel/components": minor
 "@zitadel/sdk-core": minor
 "@zitadel/sdk-angular": minor

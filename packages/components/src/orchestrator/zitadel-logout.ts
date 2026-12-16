@@ -1,4 +1,3 @@
-import { isHttpUrl } from "@zitadel/api/runtime/session-end";
 import { css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { property } from "../internal/property.js";
@@ -360,7 +359,14 @@ export class ZitadelLogout extends ZitadelConfigured {
    * @returns Whether the navigation went ahead.
    */
   private navigateTo(target: string, assign: (url: string) => void): boolean {
-    if (!isHttpUrl(target, document.baseURI)) {
+    let allowed = false;
+    try {
+      const { protocol } = new URL(target, document.baseURI);
+      allowed = protocol === "http:" || protocol === "https:";
+    } catch {
+      allowed = false;
+    }
+    if (!allowed) {
       this.session.errorMessage = "Refused to navigate: the target URL must use http or https.";
       this.open = true;
       this.requestUpdate();

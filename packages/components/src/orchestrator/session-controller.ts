@@ -3,11 +3,11 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
 import { AuthUnauthorizedError, SessNotFoundError } from "@zitadel/api/generated/errors";
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
-import { announceSignOut, revokeSession } from "@zitadel/api/runtime/session-end";
 
-import { getSession } from "./api-client.js";
+import { getSession, revokeSession } from "./api-client.js";
 import type { resolveApi } from "./resolve-api.js";
 import { emit } from "../internal/emit.js";
+import { SessionBroadcast } from "../session/broadcast.js";
 
 type Resolved = ReturnType<typeof resolveApi>;
 
@@ -218,10 +218,10 @@ export class SessionController implements ReactiveController {
     // Another tab's change can clear the identity while the revoke runs.
     const signedOut = { display: this.display, identifier: this.identifier };
 
-    let revoked: boolean;
+    let ended: boolean;
     try {
       const { client, project } = this.resolve();
-      revoked = await revokeSession(client, project);
+      ended = await revokeSession(client, project);
     } catch (error) {
       const detail = sessionErrorDetail(error, "signout");
       this.errorMessage = detail.message;
@@ -235,7 +235,10 @@ export class SessionController implements ReactiveController {
     this.currentRead?.abort();
     const attached = this.host.isConnected;
     onRevoked?.();
-    await announceSignOut(this.host, revoked, signedOut);
+    if (ended) {
+      SessionBroadcast.shared()?.announce("signed-out");
+    }
+    await emit(this.host, "zitadel-signout", signedOut, { waitForListeners: true });
     this.loading = false;
     this.host.requestUpdate();
     return attached;

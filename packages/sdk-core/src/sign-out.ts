@@ -1,5 +1,9 @@
-import { getClient, getZitadelConfig } from "@zitadel/api/config";
-import { announceSignOut, isHttpUrl, revokeSession } from "@zitadel/api/runtime/session-end";
+import { getClient, getZitadelConfig, type ZitadelProject } from "@zitadel/api/config";
+import {
+  getMySessionCsrfToken,
+  revokeMySession,
+} from "@zitadel/api/generated/endpoints/zitadelNextGen";
+import { AuthUnauthorizedError, SessProjectMismatchError } from "@zitadel/api/generated/errors";
 
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
@@ -23,6 +27,77 @@ export interface ZitadelSignOutOptions {
    * the page URL without checking it. When unset or empty, the page stays where it is.
    */
   redirectTo?: string;
+}
+
+/**
+ * Whether `target` is an `http:` or `https:` URL once resolved against `base`.
+ */
+function isHttpUrl(target: string, base: string): boolean {
+  return URL.canParse(target, base) && /^https?:$/.test(new URL(target, base).protocol);
+}
+
+/**
+ * Revokes the session. Resolves `false` when there was none of this project's to revoke.
+ */
+async function revokeSession(project: ZitadelProject): Promise<boolean> {
+  const client = getClient(project);
+  const init: RequestInit = { credentials: "include" };
+  try {
+    const { csrf_token } = await getMySessionCsrfToken(client, project.projectId, init);
+    await revokeMySession(client, project.projectId, {
+      ...init,
+      headers: { "X-Zitadel-CSRF": csrf_token },
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof AuthUnauthorizedError || error instanceof SessProjectMismatchError) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Fires `zitadel-signout` on the document, and waits up to two seconds for the work its listeners
+ * pass to `detail.waitUntil()`.
+ */
+async function dispatchSignOut(): Promise<void> {
+  const pending: unknown[] = [];
+  document.dispatchEvent(
+    new CustomEvent("zitadel-signout", {
+      detail: {
+        display: "",
+        identifier: "",
+        waitUntil: (work: unknown) => {
+          pending.push(work);
+        },
+      },
+    }),
+  );
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    Promise.allSettled(pending),
+    new Promise<void>((resolve) => {
+      timeout = setTimeout(resolve, 2000);
+    }),
+  ]);
+  clearTimeout(timeout);
+}
+
+/**
+ * Tells the other tabs of the site, on the channel the components listen to.
+ */
+function tellOtherTabs(): void {
+  if (typeof BroadcastChannel === "undefined") {
+    return;
+  }
+  try {
+    const channel = new BroadcastChannel("zitadel-session");
+    channel.postMessage({ change: "signed-out" });
+    channel.close();
+  } catch {
+    return;
+  }
 }
 
 /**
@@ -76,7 +151,7 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
 
   let revoked: boolean;
   try {
-    revoked = await revokeSession(getClient(project), project);
+    revoked = await revokeSession(project);
   } catch (error) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_SIGN_OUT_FAILED",
@@ -85,7 +160,10 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
     );
   }
 
-  await announceSignOut(document, revoked, { display: "", identifier: "" });
+  if (revoked) {
+    tellOtherTabs();
+  }
+  await dispatchSignOut();
 
   if (redirectTo) {
     window.location.href = redirectTo;

@@ -1,5 +1,3 @@
-import { RETURN_PATH_PARAM, safeReturnPath } from "@zitadel/api/runtime/return-path";
-
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
 
@@ -40,6 +38,19 @@ export interface ZitadelSignInOptions {
    * @defaultValue "/login"
    */
   loginPath?: string;
+}
+
+/**
+ * `value` as a path on `page`'s origin, or `undefined` when it is anything else. `<zitadel-login>`
+ * checks `next` again when it reads it.
+ */
+function pathOn(value: string, page: string): string | undefined {
+  if (!value.startsWith("/") || !URL.canParse(value, page)) {
+    return undefined;
+  }
+  const url = new URL(value, page);
+  const path = `${url.pathname}${url.search}${url.hash}`;
+  return url.origin === new URL(page).origin && !path.startsWith("//") ? path : undefined;
 }
 
 /**
@@ -84,18 +95,18 @@ export function signIn(options: ZitadelSignInOptions = {}): void {
   }
 
   const page = window.location.href;
-  const loginPath = safeReturnPath(options.loginPath || DEFAULT_LOGIN_PATH, page);
+  const loginPath = pathOn(options.loginPath || DEFAULT_LOGIN_PATH, page);
   if (loginPath === undefined) {
     throw refused("loginPath", "/login");
   }
 
   const url = new URL(loginPath, page);
   if (options.redirectTo) {
-    const path = safeReturnPath(options.redirectTo, page);
+    const path = pathOn(options.redirectTo, page);
     if (path === undefined) {
       throw refused("redirectTo", "/reports");
     }
-    url.searchParams.set(RETURN_PATH_PARAM, path);
+    url.searchParams.set("next", path);
   }
 
   window.location.href = url.href;

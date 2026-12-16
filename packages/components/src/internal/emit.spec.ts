@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { emit, LISTENER_WAIT_MS } from "./emit";
+import { emit, LISTENER_WAIT_MS } from "./emit.js";
 
-function hostWithListener(work: () => Promise<unknown> | undefined): EventTarget {
-  const host = new EventTarget();
+function hostWithListener(work: () => Promise<unknown> | undefined): HTMLElement {
+  const host = document.createElement("div");
   host.addEventListener("zitadel-test", (event) => {
     const pending = work();
     if (event instanceof CustomEvent && pending) {
@@ -60,7 +60,7 @@ describe("emit with waitForListeners", () => {
   });
 
   it("takes the fast path with no timer when a listener registers nothing thenable", async () => {
-    const host = new EventTarget();
+    const host = document.createElement("div");
     host.addEventListener("zitadel-test", (event) => {
       if (event instanceof CustomEvent) {
         event.detail.waitUntil(undefined);
@@ -92,7 +92,7 @@ describe("emit with waitForListeners", () => {
   });
 
   it("leaves the detail untouched and waits for nothing without the option", async () => {
-    const host = new EventTarget();
+    const host = document.createElement("div");
     const received = vi.fn();
     host.addEventListener("zitadel-test", (event) => {
       received(event instanceof CustomEvent ? event.detail : undefined);

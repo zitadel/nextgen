@@ -1,4 +1,3 @@
-import { safeReturnPath } from "@zitadel/api/runtime/return-path";
 import { describe, expect, it } from "vitest";
 
 import { signIn } from "../session.js";
@@ -59,7 +58,7 @@ describe("signIn()", () => {
   });
 
   it.each(["/", "/reports", "/reports?tab=open&page=2", "/admin/users?tab=roles#top"])(
-    "round-trips %j with the return path the login page reads",
+    "round-trips %j through the next parameter",
     (path) => {
       const location = { href: PAGE };
       Reflect.set(globalThis, "window", { location });
@@ -72,7 +71,7 @@ describe("signIn()", () => {
       }
 
       const next = new URL(location.href).searchParams.get("next");
-      expect(safeReturnPath(next, location.href)).toBe(path);
+      expect(next).toBe(path);
     },
   );
 
