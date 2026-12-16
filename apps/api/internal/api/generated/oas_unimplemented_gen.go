@@ -1789,7 +1789,8 @@ func (UnimplementedHandler) GetLive(ctx context.Context) (r GetLiveRes, _ error)
 // GetMyPasswordState implements getMyPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-// none. The password and its hash are never returned.
+// none. The password and its hash are never returned. `enabled` says whether password sign-in is on,
+// as the project's newest primary deployment turns it on.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -1804,7 +1805,8 @@ func (UnimplementedHandler) GetMyPasswordState(ctx context.Context, params GetMy
 // GetMyPlatformPasswordState implements getMyPlatformPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-// none. The password and its hash are never returned.
+// none. The password and its hash are never returned. `enabled` says whether password sign-in is on,
+// as the project's newest primary deployment turns it on.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -2350,6 +2352,8 @@ func (UnimplementedHandler) GetPlatformUser(ctx context.Context, params GetPlatf
 //
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+// `enabled` says whether password sign-in is on, as the project's newest primary deployment turns it
+// on.
 //
 // The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
 // are the people who sign in to the console and manage projects.
@@ -2585,6 +2589,8 @@ func (UnimplementedHandler) GetUser(ctx context.Context, params GetUserParams) (
 //
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+// `enabled` says whether password sign-in is on, as the project's newest primary deployment turns it
+// on.
 //
 // GET /projects/{project_id}/users/{user_id}/password
 func (UnimplementedHandler) GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (r GetUserPasswordStateRes, _ error) {

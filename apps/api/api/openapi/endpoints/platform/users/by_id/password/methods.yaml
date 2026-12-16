@@ -6,7 +6,8 @@ get:
   description: |
     Returns when the user's current password was set, and leaves `set_at` out
     when the user has none. The password and its hash are never returned;
-    `setUserPassword` (`PUT` on the same path) sets one.
+    `setUserPassword` (`PUT` on the same path) sets one. `enabled` says whether
+    password sign-in is on, as the project's newest primary deployment turns it on.
 
     The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
     are the people who sign in to the console and manage projects.
@@ -43,6 +44,8 @@ get:
       $ref: ../../../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../../../components/responses/service-unavailable-response.yaml
+    '409':
+      $ref: ../../../../users/by_id/password/errors/getUserPasswordState-conflict.yaml
     default:
       description: Any other error, with the shared error body.
       content:

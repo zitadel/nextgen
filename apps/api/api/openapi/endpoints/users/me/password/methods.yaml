@@ -6,7 +6,8 @@ get:
   description: |
     Returns when the signed-in user's current password was set, and leaves
     `set_at` out when they have none. The password and its hash are never
-    returned.
+    returned. `enabled` says whether password sign-in is on, as the project's
+    newest primary deployment turns it on.
 
     With `project_id`, the state is read only when the session belongs to that
     project.
@@ -56,6 +57,8 @@ get:
       $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../../components/responses/service-unavailable-response.yaml
+    '409':
+      $ref: errors/getMyPasswordState-conflict.yaml
     default:
       description: Any other error, with the shared error body.
       content:

@@ -1105,7 +1105,7 @@
         "operationId": "getUserPasswordState",
         "x-zitadel-availability": "both",
         "summary": "Get a user's password state",
-        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one.\n",
+        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` says whether\npassword sign-in is on, as the project's newest primary deployment turns it on.\n",
         "tags": [
           "Users"
         ],
@@ -1152,6 +1152,9 @@
           "404": {
             "$ref": "#/components/responses/getUserPasswordState-not-found",
             "description": "No user was found for the provided user ID."
+          },
+          "409": {
+            "$ref": "#/components/responses/getUserPasswordState-conflict"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
@@ -1949,7 +1952,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-self": true,
         "summary": "Get my password state",
-        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether password sign-in is on, as the project's\nnewest primary deployment turns it on.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
@@ -2003,6 +2006,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getMyPasswordState-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/getMyPasswordState-conflict"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -15255,7 +15261,7 @@
         "operationId": "getPlatformUserPasswordState",
         "x-zitadel-availability": "platform",
         "summary": "Get a user's password state on the platform",
-        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one.\n\nThe platform's own `getUserPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` says whether\npassword sign-in is on, as the project's newest primary deployment turns it on.\n\nThe platform's own `getUserPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -15299,6 +15305,9 @@
           "404": {
             "$ref": "#/components/responses/getUserPasswordState-not-found",
             "description": "No user was found for the provided user ID."
+          },
+          "409": {
+            "$ref": "#/components/responses/getUserPasswordState-conflict"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
@@ -16073,7 +16082,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-self": true,
         "summary": "Get my password state on the platform",
-        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n\nThe platform's own `getMyPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether password sign-in is on, as the project's\nnewest primary deployment turns it on.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n\nThe platform's own `getMyPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -16122,6 +16131,9 @@
           },
           "404": {
             "$ref": "#/components/responses/getMyPasswordState-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/getMyPasswordState-conflict"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -28668,6 +28680,7 @@
         "required": [
           "id",
           "connection_id",
+          "connection_name",
           "created_at"
         ],
         "properties": {
@@ -28680,6 +28693,11 @@
             "type": "string",
             "description": "The ID of the identity provider connection the account signs in through,\nnot a revision ID. `getIdp` (`GET /idps/{idp_id}`) resolves it.\n",
             "example": "idp_01KWH3A9F2J7K5P3Q1W8E6Y4UB"
+          },
+          "connection_name": {
+            "type": "string",
+            "description": "The display name of the identity provider connection, such as `Google`,\nfrom its current configuration. Use it instead of `connection_id` to tell\nthe link apart.\n",
+            "example": "Google"
           },
           "created_at": {
             "type": "string",
@@ -28743,6 +28761,11 @@
                   "type": "string",
                   "format": "date-time",
                   "description": "The timestamp when the passkey was created."
+                },
+                "last_used_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "The timestamp when the passkey last signed the user in. Absent when\nit has never been used.\n"
                 }
               }
             }
@@ -29104,8 +29127,75 @@
             "type": "string",
             "format": "date-time",
             "description": "When the current password was set. Absent when the user has no password."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether password sign-in is on for the user, as the project's newest\nprimary deployment turns it on. A UI hides its password section when it is\n`false`. A project with no primary deployment reads it as `true`.\n"
           }
-        }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "proj-not_found": {
+        "description": "Project not found\n\nError code: proj.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-not_found": {
+        "description": "Release: not found\n\nError code: rel.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-revoked": {
+        "description": "The release this attempt runs on was revoked\n\nError code: rel.revoked\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.revoked"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "set-user-password-request": {
         "type": "object",
@@ -29160,46 +29250,6 @@
           }
         ]
       },
-      "proj-not_found": {
-        "description": "Project not found\n\nError code: proj.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-not_found": {
-        "description": "Release: not found\n\nError code: rel.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "rel-no_default": {
         "description": "The project has no primary deployment\n\nError code: rel.no_default\n",
         "allOf": [
@@ -29232,26 +29282,6 @@
               "code": {
                 "type": "string",
                 "const": "rel.not_deployed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-revoked": {
-        "description": "The release this attempt runs on was revoked\n\nError code: rel.revoked\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.revoked"
               }
             },
             "required": [
@@ -29350,6 +29380,11 @@
             "type": "string",
             "description": "The client the user consented to: a client ID of an application, or the\nURL of the client's metadata document.\n",
             "example": "https://agent.example.com/oauth/client-metadata.json"
+          },
+          "client_name": {
+            "type": "string",
+            "description": "The name the client is shown under: the client's name in the application\nit belongs to, or the application's name when the client has none. Absent\nfor a client whose name is not stored, such as a client that identifies\nitself by the URL of its metadata document, and for a client no\napplication of the project holds.\n",
+            "example": "Support assistant"
           },
           "resource": {
             "type": "string",
@@ -44618,20 +44653,6 @@
           "message": "The challenge is stale or was re-issued."
         }
       },
-      "proj-origin_not_allowed": {
-        "summary": "proj.origin_not_allowed",
-        "value": {
-          "code": "proj.origin_not_allowed",
-          "message": "the request origin is not an origin of this project"
-        }
-      },
-      "proj-preview_not_live": {
-        "summary": "proj.preview_not_live",
-        "value": {
-          "code": "proj.preview_not_live",
-          "message": "no live preview for this origin; run zitadel preview on this branch"
-        }
-      },
       "proj-not_found": {
         "summary": "proj.not_found",
         "value": {
@@ -44646,6 +44667,27 @@
           "message": "release: not found"
         }
       },
+      "rel-revoked": {
+        "summary": "rel.revoked",
+        "value": {
+          "code": "rel.revoked",
+          "message": "the release this attempt runs on was revoked"
+        }
+      },
+      "proj-origin_not_allowed": {
+        "summary": "proj.origin_not_allowed",
+        "value": {
+          "code": "proj.origin_not_allowed",
+          "message": "the request origin is not an origin of this project"
+        }
+      },
+      "proj-preview_not_live": {
+        "summary": "proj.preview_not_live",
+        "value": {
+          "code": "proj.preview_not_live",
+          "message": "no live preview for this origin; run zitadel preview on this branch"
+        }
+      },
       "rel-no_default": {
         "summary": "rel.no_default",
         "value": {
@@ -44658,13 +44700,6 @@
         "value": {
           "code": "rel.not_deployed",
           "message": "nothing is deployed to this origin"
-        }
-      },
-      "rel-revoked": {
-        "summary": "rel.revoked",
-        "value": {
-          "code": "rel.revoked",
-          "message": "the release this attempt runs on was revoked"
         }
       },
       "sess-project_mismatch": {
@@ -47036,19 +47071,58 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
             "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "getUserPasswordState-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "rel.revoked": "#/components/schemas/rel-revoked"
+                }
+              }
+            },
+            "examples": {
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
               }
             }
           }
@@ -47841,19 +47915,58 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
             "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "getMyPasswordState-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "rel.revoked": "#/components/schemas/rel-revoked"
+                }
+              }
+            },
+            "examples": {
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
               }
             }
           }

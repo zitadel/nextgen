@@ -36,6 +36,7 @@ func TestConsentService_ListMinePages(t *testing.T) {
 	svc, stmts := newConsentService(t)
 	stored := []*domain.Consent{{ID: "consent_c"}, {ID: "consent_b"}, {ID: "consent_a"}}
 	stmts.EXPECT().ListUserConsents(gomock.Any(), "proj_1", "user_1").Return(stored, nil).Times(3)
+	stmts.EXPECT().ListStoredClients(gomock.Any(), "proj_1", gomock.Any()).Return(nil, nil).AnyTimes()
 
 	first, next, err := svc.ListMine(t.Context(), service.ListMyConsentsInput{ProjectID: "proj_1", UserID: "user_1", Limit: 2})
 	require.NoError(t, err)
@@ -179,4 +180,29 @@ func TestConsentService_RevokeAllOfUser(t *testing.T) {
 			require.NoError(t, svc.RevokeAllOfUser(t.Context(), input))
 		})
 	}
+}
+
+// A consent is named by its client's name in the application that stores the
+// client, or by the application's name when the client has none. A client no
+// application holds keeps no name.
+func TestConsentService_ListMineNamesTheClients(t *testing.T) {
+	t.Parallel()
+	svc, stmts := newConsentService(t)
+	stored := []*domain.Consent{
+		{ID: "consent_a", ClientID: "client_a"},
+		{ID: "consent_b", ClientID: "client_b"},
+		{ID: "consent_c", ClientID: "client_missing"},
+	}
+	stmts.EXPECT().ListUserConsents(gomock.Any(), "proj_1", "user_1").Return(stored, nil)
+	stmts.EXPECT().ListStoredClients(gomock.Any(), "proj_1", []string{"client_a", "client_b", "client_missing"}).Return([]*domain.StoredClient{
+		{ClientID: "client_a", Slug: "web", Document: []byte(`{"name":"Shop","clients":[{"slug":"web","name":"Shop web"}]}`)},
+		{ClientID: "client_b", Slug: "api", Document: []byte(`{"name":"Support assistant","clients":[{"slug":"api"}]}`)},
+	}, nil)
+
+	got, _, err := svc.ListMine(t.Context(), service.ListMyConsentsInput{ProjectID: "proj_1", UserID: "user_1"})
+	require.NoError(t, err)
+	require.Len(t, got, 3)
+	assert.Equal(t, "Shop web", got[0].ClientName)
+	assert.Equal(t, "Support assistant", got[1].ClientName)
+	assert.Empty(t, got[2].ClientName)
 }

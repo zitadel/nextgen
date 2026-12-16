@@ -20046,6 +20046,11 @@ type Consent struct {
 	// The client the user consented to: a client ID of an application, or the URL of the client's metadata
 	// document.
 	ClientID string `json:"client_id"`
+	// The name the client is shown under: the client's name in the application it belongs to, or the
+	// application's name when the client has none. Absent for a client whose name is not stored, such as a
+	// client that identifies itself by the URL of its metadata document, and for a client no application
+	// of the project holds.
+	ClientName OptString `json:"client_name"`
 	// The API the consent is for, by the identifier the client's request named as its `resource`. Absent
 	// when the request named none.
 	Resource OptString `json:"resource"`
@@ -20071,6 +20076,11 @@ func (s *Consent) GetID() ConsentID {
 // GetClientID returns the value of ClientID.
 func (s *Consent) GetClientID() string {
 	return s.ClientID
+}
+
+// GetClientName returns the value of ClientName.
+func (s *Consent) GetClientName() OptString {
+	return s.ClientName
 }
 
 // GetResource returns the value of Resource.
@@ -20111,6 +20121,11 @@ func (s *Consent) SetID(val ConsentID) {
 // SetClientID sets the value of ClientID.
 func (s *Consent) SetClientID(val string) {
 	s.ClientID = val
+}
+
+// SetClientName sets the value of ClientName.
+func (s *Consent) SetClientName(val OptString) {
+	s.ClientName = val
 }
 
 // SetResource sets the value of Resource.
@@ -46421,6 +46436,50 @@ func (s GetLiveOK) Read(p []byte) (n int, err error) {
 
 func (*GetLiveOK) getLiveRes() {}
 
+// GetMyPasswordStateConflict represents sum type.
+type GetMyPasswordStateConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       GetMyPasswordStateConflictType
+	RelRevoked RelRevoked
+}
+
+// GetMyPasswordStateConflictType is oneOf type of GetMyPasswordStateConflict.
+type GetMyPasswordStateConflictType string
+
+// Possible values for GetMyPasswordStateConflictType.
+const (
+	RelRevokedGetMyPasswordStateConflict GetMyPasswordStateConflictType = "rel.revoked"
+)
+
+// IsRelRevoked reports whether GetMyPasswordStateConflict is RelRevoked.
+func (s GetMyPasswordStateConflict) IsRelRevoked() bool {
+	return s.Type == RelRevokedGetMyPasswordStateConflict
+}
+
+// SetRelRevoked sets GetMyPasswordStateConflict to RelRevoked.
+func (s *GetMyPasswordStateConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedGetMyPasswordStateConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if GetMyPasswordStateConflict is RelRevoked.
+func (s GetMyPasswordStateConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedGetMyPasswordStateConflict returns new GetMyPasswordStateConflict from RelRevoked.
+func NewRelRevokedGetMyPasswordStateConflict(v RelRevoked) GetMyPasswordStateConflict {
+	var s GetMyPasswordStateConflict
+	s.SetRelRevoked(v)
+	return s
+}
+
+func (*GetMyPasswordStateConflict) getMyPasswordStateRes()         {}
+func (*GetMyPasswordStateConflict) getMyPlatformPasswordStateRes() {}
+
 // GetMyPasswordStateForbidden represents sum type.
 type GetMyPasswordStateForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -46525,6 +46584,8 @@ func (*GetMyPasswordStateForbidden) getMyPlatformPasswordStateRes() {}
 type GetMyPasswordStateNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         GetMyPasswordStateNotFoundType
+	ProjNotFound ProjNotFound
+	RelNotFound  RelNotFound
 	UserNotFound UserNotFound
 }
 
@@ -46533,12 +46594,66 @@ type GetMyPasswordStateNotFoundType string
 
 // Possible values for GetMyPasswordStateNotFoundType.
 const (
+	ProjNotFoundGetMyPasswordStateNotFound GetMyPasswordStateNotFoundType = "proj.not_found"
+	RelNotFoundGetMyPasswordStateNotFound  GetMyPasswordStateNotFoundType = "rel.not_found"
 	UserNotFoundGetMyPasswordStateNotFound GetMyPasswordStateNotFoundType = "user.not_found"
 )
+
+// IsProjNotFound reports whether GetMyPasswordStateNotFound is ProjNotFound.
+func (s GetMyPasswordStateNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundGetMyPasswordStateNotFound
+}
+
+// IsRelNotFound reports whether GetMyPasswordStateNotFound is RelNotFound.
+func (s GetMyPasswordStateNotFound) IsRelNotFound() bool {
+	return s.Type == RelNotFoundGetMyPasswordStateNotFound
+}
 
 // IsUserNotFound reports whether GetMyPasswordStateNotFound is UserNotFound.
 func (s GetMyPasswordStateNotFound) IsUserNotFound() bool {
 	return s.Type == UserNotFoundGetMyPasswordStateNotFound
+}
+
+// SetProjNotFound sets GetMyPasswordStateNotFound to ProjNotFound.
+func (s *GetMyPasswordStateNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundGetMyPasswordStateNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if GetMyPasswordStateNotFound is ProjNotFound.
+func (s GetMyPasswordStateNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundGetMyPasswordStateNotFound returns new GetMyPasswordStateNotFound from ProjNotFound.
+func NewProjNotFoundGetMyPasswordStateNotFound(v ProjNotFound) GetMyPasswordStateNotFound {
+	var s GetMyPasswordStateNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets GetMyPasswordStateNotFound to RelNotFound.
+func (s *GetMyPasswordStateNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundGetMyPasswordStateNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if GetMyPasswordStateNotFound is RelNotFound.
+func (s GetMyPasswordStateNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundGetMyPasswordStateNotFound returns new GetMyPasswordStateNotFound from RelNotFound.
+func NewRelNotFoundGetMyPasswordStateNotFound(v RelNotFound) GetMyPasswordStateNotFound {
+	var s GetMyPasswordStateNotFound
+	s.SetRelNotFound(v)
+	return s
 }
 
 // SetUserNotFound sets GetMyPasswordStateNotFound to UserNotFound.
@@ -48687,6 +48802,50 @@ func NewUserNotFoundGetUserNotFound(v UserNotFound) GetUserNotFound {
 func (*GetUserNotFound) getPlatformUserRes() {}
 func (*GetUserNotFound) getUserRes()         {}
 
+// GetUserPasswordStateConflict represents sum type.
+type GetUserPasswordStateConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type       GetUserPasswordStateConflictType
+	RelRevoked RelRevoked
+}
+
+// GetUserPasswordStateConflictType is oneOf type of GetUserPasswordStateConflict.
+type GetUserPasswordStateConflictType string
+
+// Possible values for GetUserPasswordStateConflictType.
+const (
+	RelRevokedGetUserPasswordStateConflict GetUserPasswordStateConflictType = "rel.revoked"
+)
+
+// IsRelRevoked reports whether GetUserPasswordStateConflict is RelRevoked.
+func (s GetUserPasswordStateConflict) IsRelRevoked() bool {
+	return s.Type == RelRevokedGetUserPasswordStateConflict
+}
+
+// SetRelRevoked sets GetUserPasswordStateConflict to RelRevoked.
+func (s *GetUserPasswordStateConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedGetUserPasswordStateConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if GetUserPasswordStateConflict is RelRevoked.
+func (s GetUserPasswordStateConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedGetUserPasswordStateConflict returns new GetUserPasswordStateConflict from RelRevoked.
+func NewRelRevokedGetUserPasswordStateConflict(v RelRevoked) GetUserPasswordStateConflict {
+	var s GetUserPasswordStateConflict
+	s.SetRelRevoked(v)
+	return s
+}
+
+func (*GetUserPasswordStateConflict) getPlatformUserPasswordStateRes() {}
+func (*GetUserPasswordStateConflict) getUserPasswordStateRes()         {}
+
 // GetUserPasswordStateForbidden represents sum type.
 type GetUserPasswordStateForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -48791,6 +48950,8 @@ func (*GetUserPasswordStateForbidden) getUserPasswordStateRes()         {}
 type GetUserPasswordStateNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         GetUserPasswordStateNotFoundType
+	ProjNotFound ProjNotFound
+	RelNotFound  RelNotFound
 	UserNotFound UserNotFound
 }
 
@@ -48799,12 +48960,66 @@ type GetUserPasswordStateNotFoundType string
 
 // Possible values for GetUserPasswordStateNotFoundType.
 const (
+	ProjNotFoundGetUserPasswordStateNotFound GetUserPasswordStateNotFoundType = "proj.not_found"
+	RelNotFoundGetUserPasswordStateNotFound  GetUserPasswordStateNotFoundType = "rel.not_found"
 	UserNotFoundGetUserPasswordStateNotFound GetUserPasswordStateNotFoundType = "user.not_found"
 )
+
+// IsProjNotFound reports whether GetUserPasswordStateNotFound is ProjNotFound.
+func (s GetUserPasswordStateNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundGetUserPasswordStateNotFound
+}
+
+// IsRelNotFound reports whether GetUserPasswordStateNotFound is RelNotFound.
+func (s GetUserPasswordStateNotFound) IsRelNotFound() bool {
+	return s.Type == RelNotFoundGetUserPasswordStateNotFound
+}
 
 // IsUserNotFound reports whether GetUserPasswordStateNotFound is UserNotFound.
 func (s GetUserPasswordStateNotFound) IsUserNotFound() bool {
 	return s.Type == UserNotFoundGetUserPasswordStateNotFound
+}
+
+// SetProjNotFound sets GetUserPasswordStateNotFound to ProjNotFound.
+func (s *GetUserPasswordStateNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundGetUserPasswordStateNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if GetUserPasswordStateNotFound is ProjNotFound.
+func (s GetUserPasswordStateNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundGetUserPasswordStateNotFound returns new GetUserPasswordStateNotFound from ProjNotFound.
+func NewProjNotFoundGetUserPasswordStateNotFound(v ProjNotFound) GetUserPasswordStateNotFound {
+	var s GetUserPasswordStateNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets GetUserPasswordStateNotFound to RelNotFound.
+func (s *GetUserPasswordStateNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundGetUserPasswordStateNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if GetUserPasswordStateNotFound is RelNotFound.
+func (s GetUserPasswordStateNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundGetUserPasswordStateNotFound returns new GetUserPasswordStateNotFound from RelNotFound.
+func NewRelNotFoundGetUserPasswordStateNotFound(v RelNotFound) GetUserPasswordStateNotFound {
+	var s GetUserPasswordStateNotFound
+	s.SetRelNotFound(v)
+	return s
 }
 
 // SetUserNotFound sets GetUserPasswordStateNotFound to UserNotFound.
@@ -62004,6 +62219,8 @@ type ListUserPasskeysResponsePasskeysItem struct {
 	Name string `json:"name"`
 	// The timestamp when the passkey was created.
 	CreatedAt time.Time `json:"created_at"`
+	// The timestamp when the passkey last signed the user in. Absent when it has never been used.
+	LastUsedAt OptDateTime `json:"last_used_at"`
 }
 
 // GetID returns the value of ID.
@@ -62021,6 +62238,11 @@ func (s *ListUserPasskeysResponsePasskeysItem) GetCreatedAt() time.Time {
 	return s.CreatedAt
 }
 
+// GetLastUsedAt returns the value of LastUsedAt.
+func (s *ListUserPasskeysResponsePasskeysItem) GetLastUsedAt() OptDateTime {
+	return s.LastUsedAt
+}
+
 // SetID sets the value of ID.
 func (s *ListUserPasskeysResponsePasskeysItem) SetID(val string) {
 	s.ID = val
@@ -62034,6 +62256,11 @@ func (s *ListUserPasskeysResponsePasskeysItem) SetName(val string) {
 // SetCreatedAt sets the value of CreatedAt.
 func (s *ListUserPasskeysResponsePasskeysItem) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
+}
+
+// SetLastUsedAt sets the value of LastUsedAt.
+func (s *ListUserPasskeysResponsePasskeysItem) SetLastUsedAt(val OptDateTime) {
+	s.LastUsedAt = val
 }
 
 // ListUserTeamsForbidden represents sum type.
@@ -126639,6 +126866,9 @@ type UserIdentityLink struct {
 	// The ID of the identity provider connection the account signs in through, not a revision ID. `getIdp`
 	// (`GET /idps/{idp_id}`) resolves it.
 	ConnectionID string `json:"connection_id"`
+	// The display name of the identity provider connection, such as `Google`, from its current
+	// configuration. Use it instead of `connection_id` to tell the link apart.
+	ConnectionName string `json:"connection_name"`
 	// When the account was linked to the user.
 	CreatedAt time.Time `json:"created_at"`
 }
@@ -126651,6 +126881,11 @@ func (s *UserIdentityLink) GetID() string {
 // GetConnectionID returns the value of ConnectionID.
 func (s *UserIdentityLink) GetConnectionID() string {
 	return s.ConnectionID
+}
+
+// GetConnectionName returns the value of ConnectionName.
+func (s *UserIdentityLink) GetConnectionName() string {
+	return s.ConnectionName
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -126666,6 +126901,11 @@ func (s *UserIdentityLink) SetID(val string) {
 // SetConnectionID sets the value of ConnectionID.
 func (s *UserIdentityLink) SetConnectionID(val string) {
 	s.ConnectionID = val
+}
+
+// SetConnectionName sets the value of ConnectionName.
+func (s *UserIdentityLink) SetConnectionName(val string) {
+	s.ConnectionName = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -127117,6 +127357,10 @@ func (s *UserPasswordPolicyViolationDetails) init() UserPasswordPolicyViolationD
 type UserPasswordState struct {
 	// When the current password was set. Absent when the user has no password.
 	SetAt OptDateTime `json:"set_at"`
+	// Whether password sign-in is on for the user, as the project's newest primary deployment turns it on.
+	// A UI hides its password section when it is `false`. A project with no primary deployment reads it as
+	// `true`.
+	Enabled bool `json:"enabled"`
 }
 
 // GetSetAt returns the value of SetAt.
@@ -127124,9 +127368,19 @@ func (s *UserPasswordState) GetSetAt() OptDateTime {
 	return s.SetAt
 }
 
+// GetEnabled returns the value of Enabled.
+func (s *UserPasswordState) GetEnabled() bool {
+	return s.Enabled
+}
+
 // SetSetAt sets the value of SetAt.
 func (s *UserPasswordState) SetSetAt(val OptDateTime) {
 	s.SetAt = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *UserPasswordState) SetEnabled(val bool) {
+	s.Enabled = val
 }
 
 func (*UserPasswordState) getPlatformUserPasswordStateRes() {}

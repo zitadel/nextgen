@@ -1610,7 +1610,8 @@ type Invoker interface {
 	// GetMyPasswordState invokes getMyPasswordState operation.
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-	// none. The password and its hash are never returned.
+	// none. The password and its hash are never returned. `enabled` says whether password sign-in is on,
+	// as the project's newest primary deployment turns it on.
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
@@ -1622,7 +1623,8 @@ type Invoker interface {
 	// GetMyPlatformPasswordState invokes getMyPlatformPasswordState operation.
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-	// none. The password and its hash are never returned.
+	// none. The password and its hash are never returned. `enabled` says whether password sign-in is on,
+	// as the project's newest primary deployment turns it on.
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
@@ -2075,6 +2077,8 @@ type Invoker interface {
 	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+	// `enabled` says whether password sign-in is on, as the project's newest primary deployment turns it
+	// on.
 	//
 	// The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
 	// are the people who sign in to the console and manage projects.
@@ -2268,6 +2272,8 @@ type Invoker interface {
 	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+	// `enabled` says whether password sign-in is on, as the project's newest primary deployment turns it
+	// on.
 	//
 	// GET /projects/{project_id}/users/{user_id}/password
 	GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error)
@@ -15647,7 +15653,8 @@ func (c *Client) sendGetLive(ctx context.Context) (res GetLiveRes, err error) {
 // GetMyPasswordState invokes getMyPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-// none. The password and its hash are never returned.
+// none. The password and its hash are never returned. `enabled` says whether password sign-in is on,
+// as the project's newest primary deployment turns it on.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -15800,7 +15807,8 @@ func (c *Client) sendGetMyPasswordState(ctx context.Context, params GetMyPasswor
 // GetMyPlatformPasswordState invokes getMyPlatformPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-// none. The password and its hash are never returned.
+// none. The password and its hash are never returned. `enabled` says whether password sign-in is on,
+// as the project's newest primary deployment turns it on.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -20405,6 +20413,8 @@ func (c *Client) sendGetPlatformUser(ctx context.Context, params GetPlatformUser
 //
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+// `enabled` says whether password sign-in is on, as the project's newest primary deployment turns it
+// on.
 //
 // The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
 // are the people who sign in to the console and manage projects.
@@ -22737,6 +22747,8 @@ func (c *Client) sendGetUser(ctx context.Context, params GetUserParams) (res Get
 //
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+// `enabled` says whether password sign-in is on, as the project's newest primary deployment turns it
+// on.
 //
 // GET /projects/{project_id}/users/{user_id}/password
 func (c *Client) GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error) {

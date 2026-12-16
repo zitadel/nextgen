@@ -220,6 +220,9 @@ type UserService interface {
 	// GetPasswordSetAt reports when the user's current password was set, or
 	// nil when the user has none.
 	GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (*time.Time, error)
+	// PasswordSignInEnabled reports whether the user's schema turns password
+	// sign-in on, in the revision the release carried by ctx pins.
+	PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (bool, error)
 	GetMyUser(ctx context.Context, input GetMyUserInput) (*domain.User, error)
 	GetMyUserSchema(ctx context.Context, input GetMyUserInput) (*domain.JSONSchema, error)
 	PatchMyUser(ctx context.Context, input PatchMyUserInput) (*domain.User, error)
@@ -1219,6 +1222,54 @@ func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInp
 		return nil, domain.ErrInternal(err).WithMessage("failed to get user password from database")
 	}
 	return &password.CreatedAt, nil
+}
+
+// PasswordSignInEnabled implements [UserService]. A request with no release,
+// a user with no schema, or a release that pins no revision of the schema
+// turns nothing off, so the answer is true.
+func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (_ bool, err error) {
+	ctx, end := startSpan(ctx, "UserService.PasswordSignInEnabled")
+	defer end(&err)
+
+	resolution := RuntimeResolutionFromContext(ctx)
+	if resolution == nil || resolution.Release == nil {
+		return true, nil
+	}
+	stmts := s.v2Pool.Statements()
+	user, err := stmts.GetUser(ctx, database.And(
+		database.Equal(database.Col(domain.UserFieldProjectID), input.ProjectID),
+		database.Equal(database.Col(domain.UserFieldID), input.UserID),
+	), UserQueryOptions{})
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return false, domain.ErrUserNotFound()
+		}
+		return false, domain.ErrInternal(err).WithMessage("failed to get user from database")
+	}
+	if user.SchemaURL == "" {
+		return true, nil
+	}
+	objectType, err := userSchemaObjectType(ctx, stmts, input.ProjectID, user.SchemaURL)
+	if err != nil {
+		return false, domain.ErrInternal(err).WithMessage("failed to get the user schema")
+	}
+	pin, ok := resolution.Release.Pins(domain.ReleasePointerKindSchema)[objectType]
+	if !ok {
+		return true, nil
+	}
+	schema, err := stmts.GetJSONSchemaByID(ctx, input.ProjectID, pin.RevisionID)
+	if err != nil {
+		return false, domain.ErrInternal(err).WithMessage("failed to get the user schema the release pins")
+	}
+	document, err := schema.Document()
+	if err != nil {
+		return false, domain.ErrInternal(err).WithMessage("failed to parse the user schema the release pins")
+	}
+	authMethods, err := domain.NewSchemaReader(document).AuthMethods()
+	if err != nil {
+		return false, domain.ErrInternal(err).WithMessage("failed to read user schema auth methods")
+	}
+	return authMethods.IsEnabled("password"), nil
 }
 
 func (s *userService) GetMyUser(ctx context.Context, input GetMyUserInput) (_ *domain.User, err error) {
