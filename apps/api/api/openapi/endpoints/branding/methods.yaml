@@ -19,6 +19,7 @@ post:
     - Branding
   parameters:
     - $ref: ../../components/parameters/project-id-path.yaml
+    - $ref: ../../components/parameters/expected-version.yaml
   security:
     - oauth2:
         - branding.write
@@ -45,11 +46,15 @@ post:
     '404':
       $ref: errors/publishBranding-not-found.yaml
     '500':
-      $ref: ../../components/responses/internal-server-error-response.yaml
+      $ref: errors/publishBranding-internal-server-error.yaml
     '501':
       $ref: ../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../components/responses/service-unavailable-response.yaml
+    '409':
+      $ref: errors/publishBranding-conflict.yaml
+    '422':
+      $ref: errors/publishBranding-unprocessable-entity.yaml
     default:
       description: Any other error, with the shared error body.
       content:

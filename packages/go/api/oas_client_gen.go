@@ -3044,6 +3044,27 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/branding
 	PublishBranding(ctx context.Context, request *Branding, params PublishBrandingParams) (PublishBrandingRes, error)
+	// PublishConfiguration invokes publishConfiguration operation.
+	//
+	// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
+	// `integrity_mode` is `validate_on_save`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
+	// stays as it is. The change is checked against all of it: a schema against the flows that collect its
+	// fields, a flow against its schema and the authentication policy, a policy against the flows that
+	// have to meet it.
+	//
+	// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
+	// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
+	// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
+	// resource it finds.
+	//
+	// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
+	// writing it.
+	//
+	// POST /projects/{project_id}/apply
+	PublishConfiguration(ctx context.Context, request *ApplyRequest, params PublishConfigurationParams) (PublishConfigurationRes, error)
 	// PublishFlowDefinition invokes publishFlowDefinition operation.
 	//
 	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
@@ -3160,7 +3181,31 @@ type Invoker interface {
 	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/branding
-	PublishPlatformBranding(ctx context.Context, request *Branding) (PublishPlatformBrandingRes, error)
+	PublishPlatformBranding(ctx context.Context, request *Branding, params PublishPlatformBrandingParams) (PublishPlatformBrandingRes, error)
+	// PublishPlatformConfiguration invokes publishPlatformConfiguration operation.
+	//
+	// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
+	// `integrity_mode` is `validate_on_save`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
+	// stays as it is. The change is checked against all of it: a schema against the flows that collect its
+	// fields, a flow against its schema and the authentication policy, a policy against the flows that
+	// have to meet it.
+	//
+	// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
+	// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
+	// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
+	// resource it finds.
+	//
+	// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
+	// writing it.
+	//
+	// The platform's own `publishConfiguration`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/apply
+	PublishPlatformConfiguration(ctx context.Context, request *ApplyRequest) (PublishPlatformConfigurationRes, error)
 	// PublishPlatformFlowDefinition invokes publishPlatformFlowDefinition operation.
 	//
 	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
@@ -3183,7 +3228,7 @@ type Invoker interface {
 	// [flow definition]: /docs/concepts/flows-and-schemas
 	//
 	// POST /platform/flow_definitions
-	PublishPlatformFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest) (PublishPlatformFlowDefinitionRes, error)
+	PublishPlatformFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest, params PublishPlatformFlowDefinitionParams) (PublishPlatformFlowDefinitionRes, error)
 	// PublishPlatformIdp invokes publishPlatformIdp operation.
 	//
 	// Creates or revises an identity provider, an external sign-in such as Google, from its connection
@@ -3230,7 +3275,7 @@ type Invoker interface {
 	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/idps
-	PublishPlatformIdp(ctx context.Context, request *CreateIdpRequest) (PublishPlatformIdpRes, error)
+	PublishPlatformIdp(ctx context.Context, request *CreateIdpRequest, params PublishPlatformIdpParams) (PublishPlatformIdpRes, error)
 	// PublishPlatformPolicy invokes publishPlatformPolicy operation.
 	//
 	// Publishes one policy of the project as a new immutable revision, creating the policy on its first
@@ -3257,7 +3302,7 @@ type Invoker interface {
 	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/policies
-	PublishPlatformPolicy(ctx context.Context, request PublishPolicyRequest) (PublishPlatformPolicyRes, error)
+	PublishPlatformPolicy(ctx context.Context, request PublishPolicyRequest, params PublishPlatformPolicyParams) (PublishPlatformPolicyRes, error)
 	// PublishPlatformSchema invokes publishPlatformSchema operation.
 	//
 	// Publishes a user schema, the JSON Schema that says which attributes a user has and which attribute
@@ -33403,6 +33448,27 @@ func (c *Client) sendPublishBranding(ctx context.Context, request *Branding, par
 	pathParts[2] = "/branding"
 	uri.AddPathParts(u, pathParts[:]...)
 
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "expected_version" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ExpectedVersion.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
 	if err != nil {
@@ -33461,6 +33527,168 @@ func (c *Client) sendPublishBranding(ctx context.Context, request *Branding, par
 
 	stage = "DecodeResponse"
 	result, err := decodePublishBrandingResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// PublishConfiguration invokes publishConfiguration operation.
+//
+// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
+// `integrity_mode` is `validate_on_save`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
+// stays as it is. The change is checked against all of it: a schema against the flows that collect its
+// fields, a flow against its schema and the authentication policy, a policy against the flows that
+// have to meet it.
+//
+// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
+// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
+// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
+// resource it finds.
+//
+// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
+// writing it.
+//
+// POST /projects/{project_id}/apply
+func (c *Client) PublishConfiguration(ctx context.Context, request *ApplyRequest, params PublishConfigurationParams) (PublishConfigurationRes, error) {
+	res, err := c.sendPublishConfiguration(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendPublishConfiguration(ctx context.Context, request *ApplyRequest, params PublishConfigurationParams) (res PublishConfigurationRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("publishConfiguration"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/apply"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, PublishConfigurationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/apply"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodePublishConfigurationRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, PublishConfigurationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodePublishConfigurationResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -33563,6 +33791,27 @@ func (c *Client) sendPublishFlowDefinition(ctx context.Context, request *CreateF
 	}
 	pathParts[2] = "/flow_definitions"
 	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "expected_version" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ExpectedVersion.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -33748,6 +33997,27 @@ func (c *Client) sendPublishIdp(ctx context.Context, request *CreateIdpRequest, 
 	}
 	pathParts[2] = "/idps"
 	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "expected_version" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ExpectedVersion.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -34002,12 +34272,12 @@ func (c *Client) sendPublishPlatformApplication(ctx context.Context, request *Cr
 // the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/branding
-func (c *Client) PublishPlatformBranding(ctx context.Context, request *Branding) (PublishPlatformBrandingRes, error) {
-	res, err := c.sendPublishPlatformBranding(ctx, request)
+func (c *Client) PublishPlatformBranding(ctx context.Context, request *Branding, params PublishPlatformBrandingParams) (PublishPlatformBrandingRes, error) {
+	res, err := c.sendPublishPlatformBranding(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendPublishPlatformBranding(ctx context.Context, request *Branding) (res PublishPlatformBrandingRes, err error) {
+func (c *Client) sendPublishPlatformBranding(ctx context.Context, request *Branding, params PublishPlatformBrandingParams) (res PublishPlatformBrandingRes, err error) {
 	// Validate request before sending.
 	if err := func() error {
 		if err := request.Validate(); err != nil {
@@ -34056,6 +34326,27 @@ func (c *Client) sendPublishPlatformBranding(ctx context.Context, request *Brand
 	var pathParts [1]string
 	pathParts[0] = "/platform/branding"
 	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "expected_version" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ExpectedVersion.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -34122,6 +34413,149 @@ func (c *Client) sendPublishPlatformBranding(ctx context.Context, request *Brand
 	return result, nil
 }
 
+// PublishPlatformConfiguration invokes publishPlatformConfiguration operation.
+//
+// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
+// `integrity_mode` is `validate_on_save`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
+// stays as it is. The change is checked against all of it: a schema against the flows that collect its
+// fields, a flow against its schema and the authentication policy, a policy against the flows that
+// have to meet it.
+//
+// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
+// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
+// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
+// resource it finds.
+//
+// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
+// writing it.
+//
+// The platform's own `publishConfiguration`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/apply
+func (c *Client) PublishPlatformConfiguration(ctx context.Context, request *ApplyRequest) (PublishPlatformConfigurationRes, error) {
+	res, err := c.sendPublishPlatformConfiguration(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendPublishPlatformConfiguration(ctx context.Context, request *ApplyRequest) (res PublishPlatformConfigurationRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("publishPlatformConfiguration"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/platform/apply"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, PublishPlatformConfigurationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/apply"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodePublishPlatformConfigurationRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, PublishPlatformConfigurationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodePublishPlatformConfigurationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // PublishPlatformFlowDefinition invokes publishPlatformFlowDefinition operation.
 //
 // Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
@@ -34144,12 +34578,12 @@ func (c *Client) sendPublishPlatformBranding(ctx context.Context, request *Brand
 // [flow definition]: /docs/concepts/flows-and-schemas
 //
 // POST /platform/flow_definitions
-func (c *Client) PublishPlatformFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest) (PublishPlatformFlowDefinitionRes, error) {
-	res, err := c.sendPublishPlatformFlowDefinition(ctx, request)
+func (c *Client) PublishPlatformFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest, params PublishPlatformFlowDefinitionParams) (PublishPlatformFlowDefinitionRes, error) {
+	res, err := c.sendPublishPlatformFlowDefinition(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendPublishPlatformFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest) (res PublishPlatformFlowDefinitionRes, err error) {
+func (c *Client) sendPublishPlatformFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest, params PublishPlatformFlowDefinitionParams) (res PublishPlatformFlowDefinitionRes, err error) {
 	// Validate request before sending.
 	if err := func() error {
 		if err := request.Validate(); err != nil {
@@ -34198,6 +34632,27 @@ func (c *Client) sendPublishPlatformFlowDefinition(ctx context.Context, request 
 	var pathParts [1]string
 	pathParts[0] = "/platform/flow_definitions"
 	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "expected_version" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ExpectedVersion.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -34310,12 +34765,12 @@ func (c *Client) sendPublishPlatformFlowDefinition(ctx context.Context, request 
 // people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/idps
-func (c *Client) PublishPlatformIdp(ctx context.Context, request *CreateIdpRequest) (PublishPlatformIdpRes, error) {
-	res, err := c.sendPublishPlatformIdp(ctx, request)
+func (c *Client) PublishPlatformIdp(ctx context.Context, request *CreateIdpRequest, params PublishPlatformIdpParams) (PublishPlatformIdpRes, error) {
+	res, err := c.sendPublishPlatformIdp(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendPublishPlatformIdp(ctx context.Context, request *CreateIdpRequest) (res PublishPlatformIdpRes, err error) {
+func (c *Client) sendPublishPlatformIdp(ctx context.Context, request *CreateIdpRequest, params PublishPlatformIdpParams) (res PublishPlatformIdpRes, err error) {
 	// Validate request before sending.
 	if err := func() error {
 		if err := request.Validate(); err != nil {
@@ -34364,6 +34819,27 @@ func (c *Client) sendPublishPlatformIdp(ctx context.Context, request *CreateIdpR
 	var pathParts [1]string
 	pathParts[0] = "/platform/idps"
 	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "expected_version" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ExpectedVersion.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -34456,12 +34932,12 @@ func (c *Client) sendPublishPlatformIdp(ctx context.Context, request *CreateIdpR
 // people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/policies
-func (c *Client) PublishPlatformPolicy(ctx context.Context, request PublishPolicyRequest) (PublishPlatformPolicyRes, error) {
-	res, err := c.sendPublishPlatformPolicy(ctx, request)
+func (c *Client) PublishPlatformPolicy(ctx context.Context, request PublishPolicyRequest, params PublishPlatformPolicyParams) (PublishPlatformPolicyRes, error) {
+	res, err := c.sendPublishPlatformPolicy(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendPublishPlatformPolicy(ctx context.Context, request PublishPolicyRequest) (res PublishPlatformPolicyRes, err error) {
+func (c *Client) sendPublishPlatformPolicy(ctx context.Context, request PublishPolicyRequest, params PublishPlatformPolicyParams) (res PublishPlatformPolicyRes, err error) {
 	// Validate request before sending.
 	if err := func() error {
 		if err := request.Validate(); err != nil {
@@ -34510,6 +34986,27 @@ func (c *Client) sendPublishPlatformPolicy(ctx context.Context, request PublishP
 	var pathParts [1]string
 	pathParts[0] = "/platform/policies"
 	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "expected_version" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ExpectedVersion.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -34652,6 +35149,23 @@ func (c *Client) sendPublishPlatformSchema(ctx context.Context, request PublishP
 
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
+	{
+		// Encode "expected_version" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ExpectedVersion.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
 	{
 		// Encode "team_id" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
@@ -34839,6 +35353,27 @@ func (c *Client) sendPublishPolicy(ctx context.Context, request PublishPolicyReq
 	pathParts[2] = "/policies"
 	uri.AddPathParts(u, pathParts[:]...)
 
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "expected_version" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ExpectedVersion.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
 	if err != nil {
@@ -34999,6 +35534,23 @@ func (c *Client) sendPublishSchema(ctx context.Context, request PublishSchemaReq
 
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
+	{
+		// Encode "expected_version" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ExpectedVersion.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
 	{
 		// Encode "team_id" parameter.
 		cfg := uri.QueryParameterEncodingConfig{

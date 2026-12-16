@@ -61,6 +61,10 @@ type BuildReleaseInput struct {
 	Message         *string
 	GitSHA          *string
 	GitDirty        bool
+	// Carried holds stored revisions the release pins as they are, beside the
+	// bundle. A bundle entry of the same kind and handle wins. Its flows are
+	// ignored: a flow is checked against the bundle's schema only as an entry.
+	Carried domain.ReleaseContent
 }
 
 type preparedIDP struct {
@@ -105,6 +109,14 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 	}
 
 	preparedSchemas, schemaByHandle := s.prepareBundleSchemas(input, failures)
+	for _, schema := range input.Carried.Schemas {
+		if schema.ObjectType == nil {
+			continue
+		}
+		if _, bundled := schemaByHandle[*schema.ObjectType]; !bundled {
+			schemaByHandle[*schema.ObjectType] = schema
+		}
+	}
 	preparedIDPs := s.prepareBundleIDPs(input, failures)
 	preparedApplications, err := s.prepareBundleApplications(input, failures)
 	if err != nil {
@@ -237,6 +249,9 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 			content.OAuth = settings
 		}
 
+		if err := carryRevisions(&content, input.Carried); err != nil {
+			return err
+		}
 		if err := s.autoPinReferences(ctx, stmts, input.ProjectID, &content); err != nil {
 			return err
 		}
@@ -620,6 +635,65 @@ func (s *releaseService) checkBundleIDPImmutables(
 			failures.add(domain.ReleasePointerKindIDP, idp.index, idp.slug,
 				domain.ErrIDPConnectionFieldImmutable(map[string][]string{"fields": changed}))
 		}
+	}
+	return nil
+}
+
+// carryRevisions adds to content each carried revision whose kind and handle
+// the bundle did not supply.
+func carryRevisions(content *domain.ReleaseContent, carried domain.ReleaseContent) error {
+	type key struct {
+		kind   domain.ReleasePointerKind
+		handle string
+	}
+	pointers, err := content.Pointers()
+	if err != nil {
+		return err
+	}
+	included := make(map[key]bool, len(pointers))
+	for _, pointer := range pointers {
+		included[key{pointer.Kind, pointer.Handle}] = true
+	}
+	absent := func(one domain.ReleaseContent) (bool, error) {
+		pointers, err := one.Pointers()
+		if err != nil || len(pointers) != 1 {
+			return false, err
+		}
+		return !included[key{pointers[0].Kind, pointers[0].Handle}], nil
+	}
+	for _, schema := range carried.Schemas {
+		if ok, err := absent(domain.ReleaseContent{Schemas: []*domain.JSONSchema{schema}}); err != nil {
+			return err
+		} else if ok {
+			content.Schemas = append(content.Schemas, schema)
+		}
+	}
+	for _, connection := range carried.IDPConnections {
+		if ok, err := absent(domain.ReleaseContent{IDPConnections: []*domain.IDPConnection{connection}}); err != nil {
+			return err
+		} else if ok {
+			content.IDPConnections = append(content.IDPConnections, connection)
+		}
+	}
+	for _, application := range carried.Applications {
+		if ok, err := absent(domain.ReleaseContent{Applications: []*domain.Application{application}}); err != nil {
+			return err
+		} else if ok {
+			content.Applications = append(content.Applications, application)
+		}
+	}
+	for _, policy := range carried.Policies {
+		if ok, err := absent(domain.ReleaseContent{Policies: []*domain.Policy{policy}}); err != nil {
+			return err
+		} else if ok {
+			content.Policies = append(content.Policies, policy)
+		}
+	}
+	if content.Branding == nil {
+		content.Branding = carried.Branding
+	}
+	if content.OAuth == nil {
+		content.OAuth = carried.OAuth
 	}
 	return nil
 }

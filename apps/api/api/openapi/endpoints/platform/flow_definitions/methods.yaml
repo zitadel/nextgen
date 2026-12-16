@@ -24,6 +24,8 @@ post:
     the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
+  parameters:
+    - $ref: ../../../components/parameters/expected-version.yaml
   security:
     - oauth2:
         - flow_definition.write
@@ -79,6 +81,8 @@ post:
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../components/responses/service-unavailable-response.yaml
+    '422':
+      $ref: ../../flow_definitions/errors/publishFlowDefinition-unprocessable-entity.yaml
     default:
       description: Any other error, with the shared error body.
       content:

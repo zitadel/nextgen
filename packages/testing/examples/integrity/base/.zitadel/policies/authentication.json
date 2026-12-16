@@ -1,0 +1,7 @@
+{
+  "$schema": "../meta/policy.json",
+  "policy": "authentication",
+  "config": {
+    "mfa_enabled": false
+  }
+}

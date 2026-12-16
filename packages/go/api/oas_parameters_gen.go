@@ -1634,6 +1634,18 @@ type PublishBrandingParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
+}
+
+// PublishConfigurationParams is parameters of publishConfiguration operation.
+type PublishConfigurationParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // PublishFlowDefinitionParams is parameters of publishFlowDefinition operation.
@@ -1641,6 +1653,11 @@ type PublishFlowDefinitionParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
 }
 
 // PublishIdpParams is parameters of publishIdp operation.
@@ -1648,6 +1665,11 @@ type PublishIdpParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
 }
 
 // PublishPlatformApplicationParams is parameters of publishPlatformApplication operation.
@@ -1658,8 +1680,49 @@ type PublishPlatformApplicationParams struct {
 	IdempotencyKey OptString `json:",omitempty,omitzero"`
 }
 
+// PublishPlatformBrandingParams is parameters of publishPlatformBranding operation.
+type PublishPlatformBrandingParams struct {
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
+}
+
+// PublishPlatformFlowDefinitionParams is parameters of publishPlatformFlowDefinition operation.
+type PublishPlatformFlowDefinitionParams struct {
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
+}
+
+// PublishPlatformIdpParams is parameters of publishPlatformIdp operation.
+type PublishPlatformIdpParams struct {
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
+}
+
+// PublishPlatformPolicyParams is parameters of publishPlatformPolicy operation.
+type PublishPlatformPolicyParams struct {
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
+}
+
 // PublishPlatformSchemaParams is parameters of publishPlatformSchema operation.
 type PublishPlatformSchemaParams struct {
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
@@ -1670,6 +1733,11 @@ type PublishPolicyParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
 }
 
 // PublishSchemaParams is parameters of publishSchema operation.
@@ -1677,6 +1745,11 @@ type PublishSchemaParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`

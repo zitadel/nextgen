@@ -6336,6 +6336,277 @@ func (s *ApplicationUpdatedEventDelegationType) UnmarshalJSON(data []byte) error
 }
 
 // Encode implements json.Marshaler.
+func (s *ApplyRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ApplyRequest) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("bundle")
+		s.Bundle.Encode(e)
+	}
+	{
+		if s.ExpectedVersion.Set {
+			e.FieldStart("expected_version")
+			s.ExpectedVersion.Encode(e)
+		}
+	}
+	{
+		if s.DryRun.Set {
+			e.FieldStart("dry_run")
+			s.DryRun.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfApplyRequest = [3]string{
+	0: "bundle",
+	1: "expected_version",
+	2: "dry_run",
+}
+
+// Decode decodes ApplyRequest from json.
+func (s *ApplyRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ApplyRequest to nil")
+	}
+	var requiredBitSet [1]uint8
+	s.setDefaults()
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "bundle":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Bundle.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"bundle\"")
+			}
+		case "expected_version":
+			if err := func() error {
+				s.ExpectedVersion.Reset()
+				if err := s.ExpectedVersion.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"expected_version\"")
+			}
+		case "dry_run":
+			if err := func() error {
+				s.DryRun.Reset()
+				if err := s.DryRun.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"dry_run\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ApplyRequest")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfApplyRequest) {
+					name = jsonFieldsNameOfApplyRequest[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ApplyRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ApplyRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ApplyResponse) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ApplyResponse) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("version")
+		e.Str(s.Version)
+	}
+	{
+		e.FieldStart("live")
+		e.Bool(s.Live)
+	}
+	{
+		e.FieldStart("resources")
+		e.ArrStart()
+		for _, elem := range s.Resources {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfApplyResponse = [3]string{
+	0: "version",
+	1: "live",
+	2: "resources",
+}
+
+// Decode decodes ApplyResponse from json.
+func (s *ApplyResponse) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ApplyResponse to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "version":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Version = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		case "live":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Live = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"live\"")
+			}
+		case "resources":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				s.Resources = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Resources = append(s.Resources, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"resources\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ApplyResponse")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfApplyResponse) {
+					name = jsonFieldsNameOfApplyResponse[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ApplyResponse) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ApplyResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *AttAlreadyHandedOff) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -51256,6 +51527,194 @@ func (s *DeleteVariableNotFound) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *DepConflict) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *DepConflict) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("dep.conflict")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfDepConflict = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes DepConflict from json.
+func (s *DepConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DepConflict to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode DepConflict")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfDepConflict) {
+					name = jsonFieldsNameOfDepConflict[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *DepConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DepConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s DepConflictDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s DepConflictDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes DepConflictDetails from json.
+func (s *DepConflictDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DepConflictDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode DepConflictDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s DepConflictDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DepConflictDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *DepInvalid) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -86179,6 +86638,120 @@ func (s *GetPolicyRevisionNotFound) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes GetProjectBadRequest as json.
+func (s GetProjectBadRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s GetProjectBadRequest) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case IntegrityModeInvalidGetProjectBadRequest:
+		e.FieldStart("code")
+		e.Str("integrity.mode_invalid")
+		{
+			s := s.IntegrityModeInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ReqInvalidGetProjectBadRequest:
+		e.FieldStart("code")
+		e.Str("req.invalid")
+		{
+			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes GetProjectBadRequest from json.
+func (s *GetProjectBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode GetProjectBadRequest to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "integrity.mode_invalid":
+					s.Type = IntegrityModeInvalidGetProjectBadRequest
+					found = true
+				case "req.invalid":
+					s.Type = ReqInvalidGetProjectBadRequest
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case IntegrityModeInvalidGetProjectBadRequest:
+		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
+			return err
+		}
+	case ReqInvalidGetProjectBadRequest:
+		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s GetProjectBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *GetProjectBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes GetProjectClaimStatusForbidden as json.
 func (s GetProjectClaimStatusForbidden) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -91153,6 +91726,194 @@ func (s *IdpEndpointsPartialDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode implements json.Marshaler.
+func (s *IdpFieldImmutable) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *IdpFieldImmutable) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("idp.field_immutable")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfIdpFieldImmutable = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes IdpFieldImmutable from json.
+func (s *IdpFieldImmutable) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IdpFieldImmutable to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode IdpFieldImmutable")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfIdpFieldImmutable) {
+					name = jsonFieldsNameOfIdpFieldImmutable[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *IdpFieldImmutable) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IdpFieldImmutable) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s IdpFieldImmutableDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s IdpFieldImmutableDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes IdpFieldImmutableDetails from json.
+func (s *IdpFieldImmutableDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IdpFieldImmutableDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode IdpFieldImmutableDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s IdpFieldImmutableDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IdpFieldImmutableDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes IdpFilterField as json.
 func (s IdpFilterField) Encode(e *jx.Encoder) {
 	e.Str(string(s))
@@ -94185,6 +94946,800 @@ func (s *InitClaimResponse) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *InitClaimResponse) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes IntegrityMode as json.
+func (s IntegrityMode) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes IntegrityMode from json.
+func (s *IntegrityMode) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IntegrityMode to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch IntegrityMode(v) {
+	case IntegrityModeOff:
+		*s = IntegrityModeOff
+	case IntegrityModeValidateOnSave:
+		*s = IntegrityModeValidateOnSave
+	case IntegrityModePinnedLogins:
+		*s = IntegrityModePinnedLogins
+	default:
+		*s = IntegrityMode(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s IntegrityMode) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IntegrityMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *IntegrityModeInvalid) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *IntegrityModeInvalid) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("integrity.mode_invalid")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfIntegrityModeInvalid = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes IntegrityModeInvalid from json.
+func (s *IntegrityModeInvalid) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IntegrityModeInvalid to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode IntegrityModeInvalid")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfIntegrityModeInvalid) {
+					name = jsonFieldsNameOfIntegrityModeInvalid[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *IntegrityModeInvalid) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IntegrityModeInvalid) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s IntegrityModeInvalidDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s IntegrityModeInvalidDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes IntegrityModeInvalidDetails from json.
+func (s *IntegrityModeInvalidDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IntegrityModeInvalidDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode IntegrityModeInvalidDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s IntegrityModeInvalidDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IntegrityModeInvalidDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *IntegrityModeMismatch) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *IntegrityModeMismatch) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("integrity.mode_mismatch")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfIntegrityModeMismatch = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes IntegrityModeMismatch from json.
+func (s *IntegrityModeMismatch) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IntegrityModeMismatch to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode IntegrityModeMismatch")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfIntegrityModeMismatch) {
+					name = jsonFieldsNameOfIntegrityModeMismatch[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *IntegrityModeMismatch) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IntegrityModeMismatch) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s IntegrityModeMismatchDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s IntegrityModeMismatchDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes IntegrityModeMismatchDetails from json.
+func (s *IntegrityModeMismatchDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IntegrityModeMismatchDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode IntegrityModeMismatchDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s IntegrityModeMismatchDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IntegrityModeMismatchDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *IntegrityVersionConflict) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *IntegrityVersionConflict) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("integrity.version_conflict")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfIntegrityVersionConflict = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes IntegrityVersionConflict from json.
+func (s *IntegrityVersionConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IntegrityVersionConflict to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode IntegrityVersionConflict")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfIntegrityVersionConflict) {
+					name = jsonFieldsNameOfIntegrityVersionConflict[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *IntegrityVersionConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IntegrityVersionConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s IntegrityVersionConflictDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s IntegrityVersionConflictDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes IntegrityVersionConflictDetails from json.
+func (s *IntegrityVersionConflictDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IntegrityVersionConflictDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode IntegrityVersionConflictDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s IntegrityVersionConflictDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IntegrityVersionConflictDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *IntegrityWouldBreak) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *IntegrityWouldBreak) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("integrity.would_break")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfIntegrityWouldBreak = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes IntegrityWouldBreak from json.
+func (s *IntegrityWouldBreak) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IntegrityWouldBreak to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode IntegrityWouldBreak")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfIntegrityWouldBreak) {
+					name = jsonFieldsNameOfIntegrityWouldBreak[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *IntegrityWouldBreak) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IntegrityWouldBreak) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s IntegrityWouldBreakDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s IntegrityWouldBreakDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes IntegrityWouldBreakDetails from json.
+func (s *IntegrityWouldBreakDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IntegrityWouldBreakDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode IntegrityWouldBreakDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s IntegrityWouldBreakDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IntegrityWouldBreakDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -116007,6 +117562,40 @@ func (s *OptDateTime) UnmarshalJSON(data []byte) error {
 	return s.Decode(d, json.DecodeDateTime)
 }
 
+// Encode encodes DepConflictDetails as json.
+func (o OptDepConflictDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes DepConflictDetails from json.
+func (o *OptDepConflictDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptDepConflictDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(DepConflictDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptDepConflictDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptDepConflictDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes DepInvalidDetails as json.
 func (o OptDepInvalidDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -118966,6 +120555,40 @@ func (s *OptIdpEndpointsPartialDetails) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes IdpFieldImmutableDetails as json.
+func (o OptIdpFieldImmutableDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes IdpFieldImmutableDetails from json.
+func (o *OptIdpFieldImmutableDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptIdpFieldImmutableDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(IdpFieldImmutableDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptIdpFieldImmutableDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptIdpFieldImmutableDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes IdpIdentityLinkCreatedEventDelegationType as json.
 func (o OptIdpIdentityLinkCreatedEventDelegationType) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -119335,6 +120958,175 @@ func (s OptInt64) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptInt64) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes IntegrityMode as json.
+func (o OptIntegrityMode) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes IntegrityMode from json.
+func (o *OptIntegrityMode) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptIntegrityMode to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptIntegrityMode) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptIntegrityMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes IntegrityModeInvalidDetails as json.
+func (o OptIntegrityModeInvalidDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes IntegrityModeInvalidDetails from json.
+func (o *OptIntegrityModeInvalidDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptIntegrityModeInvalidDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(IntegrityModeInvalidDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptIntegrityModeInvalidDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptIntegrityModeInvalidDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes IntegrityModeMismatchDetails as json.
+func (o OptIntegrityModeMismatchDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes IntegrityModeMismatchDetails from json.
+func (o *OptIntegrityModeMismatchDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptIntegrityModeMismatchDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(IntegrityModeMismatchDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptIntegrityModeMismatchDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptIntegrityModeMismatchDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes IntegrityVersionConflictDetails as json.
+func (o OptIntegrityVersionConflictDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes IntegrityVersionConflictDetails from json.
+func (o *OptIntegrityVersionConflictDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptIntegrityVersionConflictDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(IntegrityVersionConflictDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptIntegrityVersionConflictDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptIntegrityVersionConflictDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes IntegrityWouldBreakDetails as json.
+func (o OptIntegrityWouldBreakDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes IntegrityWouldBreakDetails from json.
+func (o *OptIntegrityWouldBreakDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptIntegrityWouldBreakDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(IntegrityWouldBreakDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptIntegrityWouldBreakDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptIntegrityWouldBreakDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -135640,11 +137432,18 @@ func (s *PatchProjectRequest) encodeFields(e *jx.Encoder) {
 			s.PasswordHash.Encode(e)
 		}
 	}
+	{
+		if s.IntegrityMode.Set {
+			e.FieldStart("integrity_mode")
+			s.IntegrityMode.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfPatchProjectRequest = [2]string{
+var jsonFieldsNameOfPatchProjectRequest = [3]string{
 	0: "name",
 	1: "password_hash",
+	2: "integrity_mode",
 }
 
 // Decode decodes PatchProjectRequest from json.
@@ -135674,6 +137473,16 @@ func (s *PatchProjectRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash\"")
+			}
+		case "integrity_mode":
+			if err := func() error {
+				s.IntegrityMode.Reset()
+				if err := s.IntegrityMode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"integrity_mode\"")
 			}
 		default:
 			return d.Skip()
@@ -145734,9 +147543,15 @@ func (s *ProjectDetailResponse) encodeFields(e *jx.Encoder) {
 		e.FieldStart("owning_team_id")
 		s.OwningTeamID.Encode(e)
 	}
+	{
+		if s.IntegrityMode.Set {
+			e.FieldStart("integrity_mode")
+			s.IntegrityMode.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfProjectDetailResponse = [7]string{
+var jsonFieldsNameOfProjectDetailResponse = [8]string{
 	0: "id",
 	1: "name",
 	2: "origins",
@@ -145744,6 +147559,7 @@ var jsonFieldsNameOfProjectDetailResponse = [7]string{
 	4: "updated_at",
 	5: "password_hash",
 	6: "owning_team_id",
+	7: "integrity_mode",
 }
 
 // Decode decodes ProjectDetailResponse from json.
@@ -145840,6 +147656,16 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"owning_team_id\"")
+			}
+		case "integrity_mode":
+			if err := func() error {
+				s.IntegrityMode.Reset()
+				if err := s.IntegrityMode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"integrity_mode\"")
 			}
 		default:
 			return d.Skip()
@@ -148310,6 +150136,38 @@ func (s PublishBrandingBadRequest) Encode(e *jx.Encoder) {
 
 func (s PublishBrandingBadRequest) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AppFieldImmutablePublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("app.field_immutable")
+		{
+			s := s.AppFieldImmutable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppInvalidPublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("app.invalid")
+		{
+			s := s.AppInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case BrndInvalidPublishBrandingBadRequest:
 		e.FieldStart("code")
 		e.Str("brnd.invalid")
@@ -148342,6 +150200,54 @@ func (s PublishBrandingBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case DepInvalidPublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.invalid")
+		{
+			s := s.DepInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepVariablesMissingPublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.variables_missing")
+		{
+			s := s.DepVariablesMissing
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepVariablesNotSecretPublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.variables_not_secret")
+		{
+			s := s.DepVariablesNotSecret
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidPublishBrandingBadRequest:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -148358,11 +150264,235 @@ func (s PublishBrandingBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case FlowdefInvalidPublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("flowdef.invalid")
+		{
+			s := s.FlowdefInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IdpFieldImmutablePublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("idp.field_immutable")
+		{
+			s := s.IdpFieldImmutable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityModeInvalidPublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("integrity.mode_invalid")
+		{
+			s := s.IntegrityModeInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchDeniedPublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_denied")
+		{
+			s := s.SchFetchDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchDowngradePublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_downgrade")
+		{
+			s := s.SchFetchDowngrade
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchTimeoutPublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_timeout")
+		{
+			s := s.SchFetchTimeout
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchTooLargePublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_too_large")
+		{
+			s := s.SchFetchTooLarge
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchTooManyRedirectsPublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_too_many_redirects")
+		{
+			s := s.SchFetchTooManyRedirects
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case PolInvalidPublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("pol.invalid")
+		{
+			s := s.PolInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelInvalidPublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.invalid")
+		{
+			s := s.RelInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevisionNotFoundPublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.revision_not_found")
+		{
+			s := s.RelRevisionNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevisionUnpinnablePublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.revision_unpinnable")
+		{
+			s := s.RelRevisionUnpinnable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelUnresolvedReferencePublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.unresolved_reference")
+		{
+			s := s.RelUnresolvedReference
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ReqInvalidPublishBrandingBadRequest:
 		e.FieldStart("code")
 		e.Str("req.invalid")
 		{
 			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case VarDocumentTooDeepPublishBrandingBadRequest:
+		e.FieldStart("code")
+		e.Str("var.document_too_deep")
+		{
+			s := s.VarDocumentTooDeep
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -148400,17 +150530,74 @@ func (s *PublishBrandingBadRequest) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "app.field_immutable":
+					s.Type = AppFieldImmutablePublishBrandingBadRequest
+					found = true
+				case "app.invalid":
+					s.Type = AppInvalidPublishBrandingBadRequest
+					found = true
 				case "brnd.invalid":
 					s.Type = BrndInvalidPublishBrandingBadRequest
 					found = true
 				case "brnd.missing_project_id":
 					s.Type = BrndMissingProjectIDPublishBrandingBadRequest
 					found = true
+				case "dep.invalid":
+					s.Type = DepInvalidPublishBrandingBadRequest
+					found = true
+				case "dep.variables_missing":
+					s.Type = DepVariablesMissingPublishBrandingBadRequest
+					found = true
+				case "dep.variables_not_secret":
+					s.Type = DepVariablesNotSecretPublishBrandingBadRequest
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidPublishBrandingBadRequest
 					found = true
+				case "flowdef.invalid":
+					s.Type = FlowdefInvalidPublishBrandingBadRequest
+					found = true
+				case "idp.field_immutable":
+					s.Type = IdpFieldImmutablePublishBrandingBadRequest
+					found = true
+				case "integrity.mode_invalid":
+					s.Type = IntegrityModeInvalidPublishBrandingBadRequest
+					found = true
+				case "sch.fetch_denied":
+					s.Type = SchFetchDeniedPublishBrandingBadRequest
+					found = true
+				case "sch.fetch_downgrade":
+					s.Type = SchFetchDowngradePublishBrandingBadRequest
+					found = true
+				case "sch.fetch_timeout":
+					s.Type = SchFetchTimeoutPublishBrandingBadRequest
+					found = true
+				case "sch.fetch_too_large":
+					s.Type = SchFetchTooLargePublishBrandingBadRequest
+					found = true
+				case "sch.fetch_too_many_redirects":
+					s.Type = SchFetchTooManyRedirectsPublishBrandingBadRequest
+					found = true
+				case "pol.invalid":
+					s.Type = PolInvalidPublishBrandingBadRequest
+					found = true
+				case "rel.invalid":
+					s.Type = RelInvalidPublishBrandingBadRequest
+					found = true
+				case "rel.revision_not_found":
+					s.Type = RelRevisionNotFoundPublishBrandingBadRequest
+					found = true
+				case "rel.revision_unpinnable":
+					s.Type = RelRevisionUnpinnablePublishBrandingBadRequest
+					found = true
+				case "rel.unresolved_reference":
+					s.Type = RelUnresolvedReferencePublishBrandingBadRequest
+					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidPublishBrandingBadRequest
+					found = true
+				case "var.document_too_deep":
+					s.Type = VarDocumentTooDeepPublishBrandingBadRequest
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -148426,6 +150613,14 @@ func (s *PublishBrandingBadRequest) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AppFieldImmutablePublishBrandingBadRequest:
+		if err := s.AppFieldImmutable.Decode(d); err != nil {
+			return err
+		}
+	case AppInvalidPublishBrandingBadRequest:
+		if err := s.AppInvalid.Decode(d); err != nil {
+			return err
+		}
 	case BrndInvalidPublishBrandingBadRequest:
 		if err := s.BrndInvalid.Decode(d); err != nil {
 			return err
@@ -148434,12 +150629,80 @@ func (s *PublishBrandingBadRequest) Decode(d *jx.Decoder) error {
 		if err := s.BrndMissingProjectID.Decode(d); err != nil {
 			return err
 		}
+	case DepInvalidPublishBrandingBadRequest:
+		if err := s.DepInvalid.Decode(d); err != nil {
+			return err
+		}
+	case DepVariablesMissingPublishBrandingBadRequest:
+		if err := s.DepVariablesMissing.Decode(d); err != nil {
+			return err
+		}
+	case DepVariablesNotSecretPublishBrandingBadRequest:
+		if err := s.DepVariablesNotSecret.Decode(d); err != nil {
+			return err
+		}
 	case EvtInvalidPublishBrandingBadRequest:
 		if err := s.EvtInvalid.Decode(d); err != nil {
 			return err
 		}
+	case FlowdefInvalidPublishBrandingBadRequest:
+		if err := s.FlowdefInvalid.Decode(d); err != nil {
+			return err
+		}
+	case IdpFieldImmutablePublishBrandingBadRequest:
+		if err := s.IdpFieldImmutable.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityModeInvalidPublishBrandingBadRequest:
+		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchDeniedPublishBrandingBadRequest:
+		if err := s.SchFetchDenied.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchDowngradePublishBrandingBadRequest:
+		if err := s.SchFetchDowngrade.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchTimeoutPublishBrandingBadRequest:
+		if err := s.SchFetchTimeout.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchTooLargePublishBrandingBadRequest:
+		if err := s.SchFetchTooLarge.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchTooManyRedirectsPublishBrandingBadRequest:
+		if err := s.SchFetchTooManyRedirects.Decode(d); err != nil {
+			return err
+		}
+	case PolInvalidPublishBrandingBadRequest:
+		if err := s.PolInvalid.Decode(d); err != nil {
+			return err
+		}
+	case RelInvalidPublishBrandingBadRequest:
+		if err := s.RelInvalid.Decode(d); err != nil {
+			return err
+		}
+	case RelRevisionNotFoundPublishBrandingBadRequest:
+		if err := s.RelRevisionNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelRevisionUnpinnablePublishBrandingBadRequest:
+		if err := s.RelRevisionUnpinnable.Decode(d); err != nil {
+			return err
+		}
+	case RelUnresolvedReferencePublishBrandingBadRequest:
+		if err := s.RelUnresolvedReference.Decode(d); err != nil {
+			return err
+		}
 	case ReqInvalidPublishBrandingBadRequest:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case VarDocumentTooDeepPublishBrandingBadRequest:
+		if err := s.VarDocumentTooDeep.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -148457,6 +150720,235 @@ func (s PublishBrandingBadRequest) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PublishBrandingBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishBrandingConflict as json.
+func (s PublishBrandingConflict) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishBrandingConflict) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AppRegisteredPublishBrandingConflict:
+		e.FieldStart("code")
+		e.Str("app.registered")
+		{
+			s := s.AppRegistered
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppRevisionConflictPublishBrandingConflict:
+		e.FieldStart("code")
+		e.Str("app.revision_conflict")
+		{
+			s := s.AppRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepConflictPublishBrandingConflict:
+		e.FieldStart("code")
+		e.Str("dep.conflict")
+		{
+			s := s.DepConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IdpIssuerTakenPublishBrandingConflict:
+		e.FieldStart("code")
+		e.Str("idp.issuer_taken")
+		{
+			s := s.IdpIssuerTaken
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityVersionConflictPublishBrandingConflict:
+		e.FieldStart("code")
+		e.Str("integrity.version_conflict")
+		{
+			s := s.IntegrityVersionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case PolRevisionConflictPublishBrandingConflict:
+		e.FieldStart("code")
+		e.Str("pol.revision_conflict")
+		{
+			s := s.PolRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedPublishBrandingConflict:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishBrandingConflict from json.
+func (s *PublishBrandingConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishBrandingConflict to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "app.registered":
+					s.Type = AppRegisteredPublishBrandingConflict
+					found = true
+				case "app.revision_conflict":
+					s.Type = AppRevisionConflictPublishBrandingConflict
+					found = true
+				case "dep.conflict":
+					s.Type = DepConflictPublishBrandingConflict
+					found = true
+				case "idp.issuer_taken":
+					s.Type = IdpIssuerTakenPublishBrandingConflict
+					found = true
+				case "integrity.version_conflict":
+					s.Type = IntegrityVersionConflictPublishBrandingConflict
+					found = true
+				case "pol.revision_conflict":
+					s.Type = PolRevisionConflictPublishBrandingConflict
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedPublishBrandingConflict
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AppRegisteredPublishBrandingConflict:
+		if err := s.AppRegistered.Decode(d); err != nil {
+			return err
+		}
+	case AppRevisionConflictPublishBrandingConflict:
+		if err := s.AppRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case DepConflictPublishBrandingConflict:
+		if err := s.DepConflict.Decode(d); err != nil {
+			return err
+		}
+	case IdpIssuerTakenPublishBrandingConflict:
+		if err := s.IdpIssuerTaken.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityVersionConflictPublishBrandingConflict:
+		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
+			return err
+		}
+	case PolRevisionConflictPublishBrandingConflict:
+		if err := s.PolRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedPublishBrandingConflict:
+		if err := s.RelRevoked.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishBrandingConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishBrandingConflict) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -148598,6 +151090,143 @@ func (s *PublishBrandingForbidden) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PublishBrandingInternalServerError as json.
+func (s PublishBrandingInternalServerError) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishBrandingInternalServerError) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case VarDecryptionFailedPublishBrandingInternalServerError:
+		e.FieldStart("code")
+		e.Str("var.decryption_failed")
+		{
+			s := s.VarDecryptionFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InternalPublishBrandingInternalServerError:
+		e.FieldStart("code")
+		e.Str("internal")
+		{
+			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowdefSchemaFetchFailedPublishBrandingInternalServerError:
+		e.FieldStart("code")
+		e.Str("flowdef.schema_fetch_failed")
+		{
+			s := s.FlowdefSchemaFetchFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishBrandingInternalServerError from json.
+func (s *PublishBrandingInternalServerError) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishBrandingInternalServerError to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "var.decryption_failed":
+					s.Type = VarDecryptionFailedPublishBrandingInternalServerError
+					found = true
+				case "internal":
+					s.Type = InternalPublishBrandingInternalServerError
+					found = true
+				case "flowdef.schema_fetch_failed":
+					s.Type = FlowdefSchemaFetchFailedPublishBrandingInternalServerError
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case VarDecryptionFailedPublishBrandingInternalServerError:
+		if err := s.VarDecryptionFailed.Decode(d); err != nil {
+			return err
+		}
+	case InternalPublishBrandingInternalServerError:
+		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case FlowdefSchemaFetchFailedPublishBrandingInternalServerError:
+		if err := s.FlowdefSchemaFetchFailed.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishBrandingInternalServerError) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishBrandingInternalServerError) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PublishBrandingNotFound as json.
 func (s PublishBrandingNotFound) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -148612,6 +151241,102 @@ func (s PublishBrandingNotFound) encodeFields(e *jx.Encoder) {
 		e.Str("brnd.not_found")
 		{
 			s := s.BrndNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepNotFoundPublishBrandingNotFound:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IdpNotFoundPublishBrandingNotFound:
+		e.FieldStart("code")
+		e.Str("idp.not_found")
+		{
+			s := s.IdpNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchNotFoundPublishBrandingNotFound:
+		e.FieldStart("code")
+		e.Str("sch.not_found")
+		{
+			s := s.SchNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjNotFoundPublishBrandingNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundPublishBrandingNotFound:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelProjectNotFoundPublishBrandingNotFound:
+		e.FieldStart("code")
+		e.Str("rel.project_not_found")
+		{
+			s := s.RelProjectNotFound
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -148652,6 +151377,24 @@ func (s *PublishBrandingNotFound) Decode(d *jx.Decoder) error {
 				case "brnd.not_found":
 					s.Type = BrndNotFoundPublishBrandingNotFound
 					found = true
+				case "dep.not_found":
+					s.Type = DepNotFoundPublishBrandingNotFound
+					found = true
+				case "idp.not_found":
+					s.Type = IdpNotFoundPublishBrandingNotFound
+					found = true
+				case "sch.not_found":
+					s.Type = SchNotFoundPublishBrandingNotFound
+					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundPublishBrandingNotFound
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundPublishBrandingNotFound
+					found = true
+				case "rel.project_not_found":
+					s.Type = RelProjectNotFoundPublishBrandingNotFound
+					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
 				}
@@ -148668,6 +151411,30 @@ func (s *PublishBrandingNotFound) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case BrndNotFoundPublishBrandingNotFound:
 		if err := s.BrndNotFound.Decode(d); err != nil {
+			return err
+		}
+	case DepNotFoundPublishBrandingNotFound:
+		if err := s.DepNotFound.Decode(d); err != nil {
+			return err
+		}
+	case IdpNotFoundPublishBrandingNotFound:
+		if err := s.IdpNotFound.Decode(d); err != nil {
+			return err
+		}
+	case SchNotFoundPublishBrandingNotFound:
+		if err := s.SchNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ProjNotFoundPublishBrandingNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundPublishBrandingNotFound:
+		if err := s.RelNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelProjectNotFoundPublishBrandingNotFound:
+		if err := s.RelProjectNotFound.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -148689,6 +151456,1471 @@ func (s *PublishBrandingNotFound) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PublishBrandingUnprocessableEntity as json.
+func (s PublishBrandingUnprocessableEntity) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishBrandingUnprocessableEntity) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case IntegrityWouldBreakPublishBrandingUnprocessableEntity:
+		e.FieldStart("code")
+		e.Str("integrity.would_break")
+		{
+			s := s.IntegrityWouldBreak
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishBrandingUnprocessableEntity from json.
+func (s *PublishBrandingUnprocessableEntity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishBrandingUnprocessableEntity to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "integrity.would_break":
+					s.Type = IntegrityWouldBreakPublishBrandingUnprocessableEntity
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case IntegrityWouldBreakPublishBrandingUnprocessableEntity:
+		if err := s.IntegrityWouldBreak.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishBrandingUnprocessableEntity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishBrandingUnprocessableEntity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishConfigurationBadRequest as json.
+func (s PublishConfigurationBadRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishConfigurationBadRequest) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AppFieldImmutablePublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("app.field_immutable")
+		{
+			s := s.AppFieldImmutable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppInvalidPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("app.invalid")
+		{
+			s := s.AppInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepInvalidPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.invalid")
+		{
+			s := s.DepInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepVariablesMissingPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.variables_missing")
+		{
+			s := s.DepVariablesMissing
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepVariablesNotSecretPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.variables_not_secret")
+		{
+			s := s.DepVariablesNotSecret
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case EvtInvalidPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("evt.invalid")
+		{
+			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowdefInvalidPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("flowdef.invalid")
+		{
+			s := s.FlowdefInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IdpFieldImmutablePublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("idp.field_immutable")
+		{
+			s := s.IdpFieldImmutable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityModeInvalidPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("integrity.mode_invalid")
+		{
+			s := s.IntegrityModeInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchDeniedPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_denied")
+		{
+			s := s.SchFetchDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchDowngradePublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_downgrade")
+		{
+			s := s.SchFetchDowngrade
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchTimeoutPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_timeout")
+		{
+			s := s.SchFetchTimeout
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchTooLargePublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_too_large")
+		{
+			s := s.SchFetchTooLarge
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchTooManyRedirectsPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_too_many_redirects")
+		{
+			s := s.SchFetchTooManyRedirects
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case PolInvalidPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("pol.invalid")
+		{
+			s := s.PolInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelInvalidPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.invalid")
+		{
+			s := s.RelInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevisionNotFoundPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.revision_not_found")
+		{
+			s := s.RelRevisionNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevisionUnpinnablePublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.revision_unpinnable")
+		{
+			s := s.RelRevisionUnpinnable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelUnresolvedReferencePublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.unresolved_reference")
+		{
+			s := s.RelUnresolvedReference
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ReqInvalidPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("req.invalid")
+		{
+			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case VarDocumentTooDeepPublishConfigurationBadRequest:
+		e.FieldStart("code")
+		e.Str("var.document_too_deep")
+		{
+			s := s.VarDocumentTooDeep
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishConfigurationBadRequest from json.
+func (s *PublishConfigurationBadRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishConfigurationBadRequest to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "app.field_immutable":
+					s.Type = AppFieldImmutablePublishConfigurationBadRequest
+					found = true
+				case "app.invalid":
+					s.Type = AppInvalidPublishConfigurationBadRequest
+					found = true
+				case "dep.invalid":
+					s.Type = DepInvalidPublishConfigurationBadRequest
+					found = true
+				case "dep.variables_missing":
+					s.Type = DepVariablesMissingPublishConfigurationBadRequest
+					found = true
+				case "dep.variables_not_secret":
+					s.Type = DepVariablesNotSecretPublishConfigurationBadRequest
+					found = true
+				case "evt.invalid":
+					s.Type = EvtInvalidPublishConfigurationBadRequest
+					found = true
+				case "flowdef.invalid":
+					s.Type = FlowdefInvalidPublishConfigurationBadRequest
+					found = true
+				case "idp.field_immutable":
+					s.Type = IdpFieldImmutablePublishConfigurationBadRequest
+					found = true
+				case "integrity.mode_invalid":
+					s.Type = IntegrityModeInvalidPublishConfigurationBadRequest
+					found = true
+				case "sch.fetch_denied":
+					s.Type = SchFetchDeniedPublishConfigurationBadRequest
+					found = true
+				case "sch.fetch_downgrade":
+					s.Type = SchFetchDowngradePublishConfigurationBadRequest
+					found = true
+				case "sch.fetch_timeout":
+					s.Type = SchFetchTimeoutPublishConfigurationBadRequest
+					found = true
+				case "sch.fetch_too_large":
+					s.Type = SchFetchTooLargePublishConfigurationBadRequest
+					found = true
+				case "sch.fetch_too_many_redirects":
+					s.Type = SchFetchTooManyRedirectsPublishConfigurationBadRequest
+					found = true
+				case "pol.invalid":
+					s.Type = PolInvalidPublishConfigurationBadRequest
+					found = true
+				case "rel.invalid":
+					s.Type = RelInvalidPublishConfigurationBadRequest
+					found = true
+				case "rel.revision_not_found":
+					s.Type = RelRevisionNotFoundPublishConfigurationBadRequest
+					found = true
+				case "rel.revision_unpinnable":
+					s.Type = RelRevisionUnpinnablePublishConfigurationBadRequest
+					found = true
+				case "rel.unresolved_reference":
+					s.Type = RelUnresolvedReferencePublishConfigurationBadRequest
+					found = true
+				case "req.invalid":
+					s.Type = ReqInvalidPublishConfigurationBadRequest
+					found = true
+				case "var.document_too_deep":
+					s.Type = VarDocumentTooDeepPublishConfigurationBadRequest
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AppFieldImmutablePublishConfigurationBadRequest:
+		if err := s.AppFieldImmutable.Decode(d); err != nil {
+			return err
+		}
+	case AppInvalidPublishConfigurationBadRequest:
+		if err := s.AppInvalid.Decode(d); err != nil {
+			return err
+		}
+	case DepInvalidPublishConfigurationBadRequest:
+		if err := s.DepInvalid.Decode(d); err != nil {
+			return err
+		}
+	case DepVariablesMissingPublishConfigurationBadRequest:
+		if err := s.DepVariablesMissing.Decode(d); err != nil {
+			return err
+		}
+	case DepVariablesNotSecretPublishConfigurationBadRequest:
+		if err := s.DepVariablesNotSecret.Decode(d); err != nil {
+			return err
+		}
+	case EvtInvalidPublishConfigurationBadRequest:
+		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case FlowdefInvalidPublishConfigurationBadRequest:
+		if err := s.FlowdefInvalid.Decode(d); err != nil {
+			return err
+		}
+	case IdpFieldImmutablePublishConfigurationBadRequest:
+		if err := s.IdpFieldImmutable.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityModeInvalidPublishConfigurationBadRequest:
+		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchDeniedPublishConfigurationBadRequest:
+		if err := s.SchFetchDenied.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchDowngradePublishConfigurationBadRequest:
+		if err := s.SchFetchDowngrade.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchTimeoutPublishConfigurationBadRequest:
+		if err := s.SchFetchTimeout.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchTooLargePublishConfigurationBadRequest:
+		if err := s.SchFetchTooLarge.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchTooManyRedirectsPublishConfigurationBadRequest:
+		if err := s.SchFetchTooManyRedirects.Decode(d); err != nil {
+			return err
+		}
+	case PolInvalidPublishConfigurationBadRequest:
+		if err := s.PolInvalid.Decode(d); err != nil {
+			return err
+		}
+	case RelInvalidPublishConfigurationBadRequest:
+		if err := s.RelInvalid.Decode(d); err != nil {
+			return err
+		}
+	case RelRevisionNotFoundPublishConfigurationBadRequest:
+		if err := s.RelRevisionNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelRevisionUnpinnablePublishConfigurationBadRequest:
+		if err := s.RelRevisionUnpinnable.Decode(d); err != nil {
+			return err
+		}
+	case RelUnresolvedReferencePublishConfigurationBadRequest:
+		if err := s.RelUnresolvedReference.Decode(d); err != nil {
+			return err
+		}
+	case ReqInvalidPublishConfigurationBadRequest:
+		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case VarDocumentTooDeepPublishConfigurationBadRequest:
+		if err := s.VarDocumentTooDeep.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishConfigurationBadRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishConfigurationBadRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishConfigurationConflict as json.
+func (s PublishConfigurationConflict) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishConfigurationConflict) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AppRegisteredPublishConfigurationConflict:
+		e.FieldStart("code")
+		e.Str("app.registered")
+		{
+			s := s.AppRegistered
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppRevisionConflictPublishConfigurationConflict:
+		e.FieldStart("code")
+		e.Str("app.revision_conflict")
+		{
+			s := s.AppRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepConflictPublishConfigurationConflict:
+		e.FieldStart("code")
+		e.Str("dep.conflict")
+		{
+			s := s.DepConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IdpIssuerTakenPublishConfigurationConflict:
+		e.FieldStart("code")
+		e.Str("idp.issuer_taken")
+		{
+			s := s.IdpIssuerTaken
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityModeMismatchPublishConfigurationConflict:
+		e.FieldStart("code")
+		e.Str("integrity.mode_mismatch")
+		{
+			s := s.IntegrityModeMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityVersionConflictPublishConfigurationConflict:
+		e.FieldStart("code")
+		e.Str("integrity.version_conflict")
+		{
+			s := s.IntegrityVersionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case PolRevisionConflictPublishConfigurationConflict:
+		e.FieldStart("code")
+		e.Str("pol.revision_conflict")
+		{
+			s := s.PolRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedPublishConfigurationConflict:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishConfigurationConflict from json.
+func (s *PublishConfigurationConflict) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishConfigurationConflict to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "app.registered":
+					s.Type = AppRegisteredPublishConfigurationConflict
+					found = true
+				case "app.revision_conflict":
+					s.Type = AppRevisionConflictPublishConfigurationConflict
+					found = true
+				case "dep.conflict":
+					s.Type = DepConflictPublishConfigurationConflict
+					found = true
+				case "idp.issuer_taken":
+					s.Type = IdpIssuerTakenPublishConfigurationConflict
+					found = true
+				case "integrity.mode_mismatch":
+					s.Type = IntegrityModeMismatchPublishConfigurationConflict
+					found = true
+				case "integrity.version_conflict":
+					s.Type = IntegrityVersionConflictPublishConfigurationConflict
+					found = true
+				case "pol.revision_conflict":
+					s.Type = PolRevisionConflictPublishConfigurationConflict
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedPublishConfigurationConflict
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AppRegisteredPublishConfigurationConflict:
+		if err := s.AppRegistered.Decode(d); err != nil {
+			return err
+		}
+	case AppRevisionConflictPublishConfigurationConflict:
+		if err := s.AppRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case DepConflictPublishConfigurationConflict:
+		if err := s.DepConflict.Decode(d); err != nil {
+			return err
+		}
+	case IdpIssuerTakenPublishConfigurationConflict:
+		if err := s.IdpIssuerTaken.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityModeMismatchPublishConfigurationConflict:
+		if err := s.IntegrityModeMismatch.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityVersionConflictPublishConfigurationConflict:
+		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
+			return err
+		}
+	case PolRevisionConflictPublishConfigurationConflict:
+		if err := s.PolRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedPublishConfigurationConflict:
+		if err := s.RelRevoked.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishConfigurationConflict) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishConfigurationConflict) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishConfigurationForbidden as json.
+func (s PublishConfigurationForbidden) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishConfigurationForbidden) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case AuthProjectMismatchPublishConfigurationForbidden:
+		e.FieldStart("code")
+		e.Str("auth.project_mismatch")
+		{
+			s := s.AuthProjectMismatch
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AuthScopeInsufficientPublishConfigurationForbidden:
+		e.FieldStart("code")
+		e.Str("auth.scope_insufficient")
+		{
+			s := s.AuthScopeInsufficient
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelPermissionDeniedPublishConfigurationForbidden:
+		e.FieldStart("code")
+		e.Str("rel.permission_denied")
+		{
+			s := s.RelPermissionDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishConfigurationForbidden from json.
+func (s *PublishConfigurationForbidden) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishConfigurationForbidden to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "auth.project_mismatch":
+					s.Type = AuthProjectMismatchPublishConfigurationForbidden
+					found = true
+				case "auth.scope_insufficient":
+					s.Type = AuthScopeInsufficientPublishConfigurationForbidden
+					found = true
+				case "rel.permission_denied":
+					s.Type = RelPermissionDeniedPublishConfigurationForbidden
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case AuthProjectMismatchPublishConfigurationForbidden:
+		if err := s.AuthProjectMismatch.Decode(d); err != nil {
+			return err
+		}
+	case AuthScopeInsufficientPublishConfigurationForbidden:
+		if err := s.AuthScopeInsufficient.Decode(d); err != nil {
+			return err
+		}
+	case RelPermissionDeniedPublishConfigurationForbidden:
+		if err := s.RelPermissionDenied.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishConfigurationForbidden) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishConfigurationForbidden) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishConfigurationInternalServerError as json.
+func (s PublishConfigurationInternalServerError) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishConfigurationInternalServerError) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case VarDecryptionFailedPublishConfigurationInternalServerError:
+		e.FieldStart("code")
+		e.Str("var.decryption_failed")
+		{
+			s := s.VarDecryptionFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InternalPublishConfigurationInternalServerError:
+		e.FieldStart("code")
+		e.Str("internal")
+		{
+			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowdefSchemaFetchFailedPublishConfigurationInternalServerError:
+		e.FieldStart("code")
+		e.Str("flowdef.schema_fetch_failed")
+		{
+			s := s.FlowdefSchemaFetchFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishConfigurationInternalServerError from json.
+func (s *PublishConfigurationInternalServerError) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishConfigurationInternalServerError to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "var.decryption_failed":
+					s.Type = VarDecryptionFailedPublishConfigurationInternalServerError
+					found = true
+				case "internal":
+					s.Type = InternalPublishConfigurationInternalServerError
+					found = true
+				case "flowdef.schema_fetch_failed":
+					s.Type = FlowdefSchemaFetchFailedPublishConfigurationInternalServerError
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case VarDecryptionFailedPublishConfigurationInternalServerError:
+		if err := s.VarDecryptionFailed.Decode(d); err != nil {
+			return err
+		}
+	case InternalPublishConfigurationInternalServerError:
+		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case FlowdefSchemaFetchFailedPublishConfigurationInternalServerError:
+		if err := s.FlowdefSchemaFetchFailed.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishConfigurationInternalServerError) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishConfigurationInternalServerError) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishConfigurationNotFound as json.
+func (s PublishConfigurationNotFound) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishConfigurationNotFound) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case DepNotFoundPublishConfigurationNotFound:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IdpNotFoundPublishConfigurationNotFound:
+		e.FieldStart("code")
+		e.Str("idp.not_found")
+		{
+			s := s.IdpNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchNotFoundPublishConfigurationNotFound:
+		e.FieldStart("code")
+		e.Str("sch.not_found")
+		{
+			s := s.SchNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjNotFoundPublishConfigurationNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundPublishConfigurationNotFound:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelProjectNotFoundPublishConfigurationNotFound:
+		e.FieldStart("code")
+		e.Str("rel.project_not_found")
+		{
+			s := s.RelProjectNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishConfigurationNotFound from json.
+func (s *PublishConfigurationNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishConfigurationNotFound to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "dep.not_found":
+					s.Type = DepNotFoundPublishConfigurationNotFound
+					found = true
+				case "idp.not_found":
+					s.Type = IdpNotFoundPublishConfigurationNotFound
+					found = true
+				case "sch.not_found":
+					s.Type = SchNotFoundPublishConfigurationNotFound
+					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundPublishConfigurationNotFound
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundPublishConfigurationNotFound
+					found = true
+				case "rel.project_not_found":
+					s.Type = RelProjectNotFoundPublishConfigurationNotFound
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case DepNotFoundPublishConfigurationNotFound:
+		if err := s.DepNotFound.Decode(d); err != nil {
+			return err
+		}
+	case IdpNotFoundPublishConfigurationNotFound:
+		if err := s.IdpNotFound.Decode(d); err != nil {
+			return err
+		}
+	case SchNotFoundPublishConfigurationNotFound:
+		if err := s.SchNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ProjNotFoundPublishConfigurationNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundPublishConfigurationNotFound:
+		if err := s.RelNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelProjectNotFoundPublishConfigurationNotFound:
+		if err := s.RelProjectNotFound.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishConfigurationNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishConfigurationNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishConfigurationUnprocessableEntity as json.
+func (s PublishConfigurationUnprocessableEntity) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishConfigurationUnprocessableEntity) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case IntegrityWouldBreakPublishConfigurationUnprocessableEntity:
+		e.FieldStart("code")
+		e.Str("integrity.would_break")
+		{
+			s := s.IntegrityWouldBreak
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishConfigurationUnprocessableEntity from json.
+func (s *PublishConfigurationUnprocessableEntity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishConfigurationUnprocessableEntity to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "integrity.would_break":
+					s.Type = IntegrityWouldBreakPublishConfigurationUnprocessableEntity
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case IntegrityWouldBreakPublishConfigurationUnprocessableEntity:
+		if err := s.IntegrityWouldBreak.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishConfigurationUnprocessableEntity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishConfigurationUnprocessableEntity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PublishFlowDefinitionBadRequest as json.
 func (s PublishFlowDefinitionBadRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -148698,6 +152930,86 @@ func (s PublishFlowDefinitionBadRequest) Encode(e *jx.Encoder) {
 
 func (s PublishFlowDefinitionBadRequest) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AppFieldImmutablePublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("app.field_immutable")
+		{
+			s := s.AppFieldImmutable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppInvalidPublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("app.invalid")
+		{
+			s := s.AppInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepInvalidPublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.invalid")
+		{
+			s := s.DepInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepVariablesMissingPublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.variables_missing")
+		{
+			s := s.DepVariablesMissing
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepVariablesNotSecretPublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.variables_not_secret")
+		{
+			s := s.DepVariablesNotSecret
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidPublishFlowDefinitionBadRequest:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
@@ -148730,11 +153042,219 @@ func (s PublishFlowDefinitionBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case IdpFieldImmutablePublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("idp.field_immutable")
+		{
+			s := s.IdpFieldImmutable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityModeInvalidPublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("integrity.mode_invalid")
+		{
+			s := s.IntegrityModeInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchDeniedPublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_denied")
+		{
+			s := s.SchFetchDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchDowngradePublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_downgrade")
+		{
+			s := s.SchFetchDowngrade
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchTimeoutPublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_timeout")
+		{
+			s := s.SchFetchTimeout
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchTooLargePublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_too_large")
+		{
+			s := s.SchFetchTooLarge
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchTooManyRedirectsPublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_too_many_redirects")
+		{
+			s := s.SchFetchTooManyRedirects
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case PolInvalidPublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("pol.invalid")
+		{
+			s := s.PolInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelInvalidPublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.invalid")
+		{
+			s := s.RelInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevisionNotFoundPublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.revision_not_found")
+		{
+			s := s.RelRevisionNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevisionUnpinnablePublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.revision_unpinnable")
+		{
+			s := s.RelRevisionUnpinnable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelUnresolvedReferencePublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.unresolved_reference")
+		{
+			s := s.RelUnresolvedReference
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ReqInvalidPublishFlowDefinitionBadRequest:
 		e.FieldStart("code")
 		e.Str("req.invalid")
 		{
 			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case VarDocumentTooDeepPublishFlowDefinitionBadRequest:
+		e.FieldStart("code")
+		e.Str("var.document_too_deep")
+		{
+			s := s.VarDocumentTooDeep
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -148772,14 +153292,68 @@ func (s *PublishFlowDefinitionBadRequest) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "app.field_immutable":
+					s.Type = AppFieldImmutablePublishFlowDefinitionBadRequest
+					found = true
+				case "app.invalid":
+					s.Type = AppInvalidPublishFlowDefinitionBadRequest
+					found = true
+				case "dep.invalid":
+					s.Type = DepInvalidPublishFlowDefinitionBadRequest
+					found = true
+				case "dep.variables_missing":
+					s.Type = DepVariablesMissingPublishFlowDefinitionBadRequest
+					found = true
+				case "dep.variables_not_secret":
+					s.Type = DepVariablesNotSecretPublishFlowDefinitionBadRequest
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidPublishFlowDefinitionBadRequest
 					found = true
 				case "flowdef.invalid":
 					s.Type = FlowdefInvalidPublishFlowDefinitionBadRequest
 					found = true
+				case "idp.field_immutable":
+					s.Type = IdpFieldImmutablePublishFlowDefinitionBadRequest
+					found = true
+				case "integrity.mode_invalid":
+					s.Type = IntegrityModeInvalidPublishFlowDefinitionBadRequest
+					found = true
+				case "sch.fetch_denied":
+					s.Type = SchFetchDeniedPublishFlowDefinitionBadRequest
+					found = true
+				case "sch.fetch_downgrade":
+					s.Type = SchFetchDowngradePublishFlowDefinitionBadRequest
+					found = true
+				case "sch.fetch_timeout":
+					s.Type = SchFetchTimeoutPublishFlowDefinitionBadRequest
+					found = true
+				case "sch.fetch_too_large":
+					s.Type = SchFetchTooLargePublishFlowDefinitionBadRequest
+					found = true
+				case "sch.fetch_too_many_redirects":
+					s.Type = SchFetchTooManyRedirectsPublishFlowDefinitionBadRequest
+					found = true
+				case "pol.invalid":
+					s.Type = PolInvalidPublishFlowDefinitionBadRequest
+					found = true
+				case "rel.invalid":
+					s.Type = RelInvalidPublishFlowDefinitionBadRequest
+					found = true
+				case "rel.revision_not_found":
+					s.Type = RelRevisionNotFoundPublishFlowDefinitionBadRequest
+					found = true
+				case "rel.revision_unpinnable":
+					s.Type = RelRevisionUnpinnablePublishFlowDefinitionBadRequest
+					found = true
+				case "rel.unresolved_reference":
+					s.Type = RelUnresolvedReferencePublishFlowDefinitionBadRequest
+					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidPublishFlowDefinitionBadRequest
+					found = true
+				case "var.document_too_deep":
+					s.Type = VarDocumentTooDeepPublishFlowDefinitionBadRequest
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -148795,6 +153369,26 @@ func (s *PublishFlowDefinitionBadRequest) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AppFieldImmutablePublishFlowDefinitionBadRequest:
+		if err := s.AppFieldImmutable.Decode(d); err != nil {
+			return err
+		}
+	case AppInvalidPublishFlowDefinitionBadRequest:
+		if err := s.AppInvalid.Decode(d); err != nil {
+			return err
+		}
+	case DepInvalidPublishFlowDefinitionBadRequest:
+		if err := s.DepInvalid.Decode(d); err != nil {
+			return err
+		}
+	case DepVariablesMissingPublishFlowDefinitionBadRequest:
+		if err := s.DepVariablesMissing.Decode(d); err != nil {
+			return err
+		}
+	case DepVariablesNotSecretPublishFlowDefinitionBadRequest:
+		if err := s.DepVariablesNotSecret.Decode(d); err != nil {
+			return err
+		}
 	case EvtInvalidPublishFlowDefinitionBadRequest:
 		if err := s.EvtInvalid.Decode(d); err != nil {
 			return err
@@ -148803,8 +153397,60 @@ func (s *PublishFlowDefinitionBadRequest) Decode(d *jx.Decoder) error {
 		if err := s.FlowdefInvalid.Decode(d); err != nil {
 			return err
 		}
+	case IdpFieldImmutablePublishFlowDefinitionBadRequest:
+		if err := s.IdpFieldImmutable.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityModeInvalidPublishFlowDefinitionBadRequest:
+		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchDeniedPublishFlowDefinitionBadRequest:
+		if err := s.SchFetchDenied.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchDowngradePublishFlowDefinitionBadRequest:
+		if err := s.SchFetchDowngrade.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchTimeoutPublishFlowDefinitionBadRequest:
+		if err := s.SchFetchTimeout.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchTooLargePublishFlowDefinitionBadRequest:
+		if err := s.SchFetchTooLarge.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchTooManyRedirectsPublishFlowDefinitionBadRequest:
+		if err := s.SchFetchTooManyRedirects.Decode(d); err != nil {
+			return err
+		}
+	case PolInvalidPublishFlowDefinitionBadRequest:
+		if err := s.PolInvalid.Decode(d); err != nil {
+			return err
+		}
+	case RelInvalidPublishFlowDefinitionBadRequest:
+		if err := s.RelInvalid.Decode(d); err != nil {
+			return err
+		}
+	case RelRevisionNotFoundPublishFlowDefinitionBadRequest:
+		if err := s.RelRevisionNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelRevisionUnpinnablePublishFlowDefinitionBadRequest:
+		if err := s.RelRevisionUnpinnable.Decode(d); err != nil {
+			return err
+		}
+	case RelUnresolvedReferencePublishFlowDefinitionBadRequest:
+		if err := s.RelUnresolvedReference.Decode(d); err != nil {
+			return err
+		}
 	case ReqInvalidPublishFlowDefinitionBadRequest:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case VarDocumentTooDeepPublishFlowDefinitionBadRequest:
+		if err := s.VarDocumentTooDeep.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -148835,11 +153481,123 @@ func (s PublishFlowDefinitionConflict) Encode(e *jx.Encoder) {
 
 func (s PublishFlowDefinitionConflict) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AppRegisteredPublishFlowDefinitionConflict:
+		e.FieldStart("code")
+		e.Str("app.registered")
+		{
+			s := s.AppRegistered
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppRevisionConflictPublishFlowDefinitionConflict:
+		e.FieldStart("code")
+		e.Str("app.revision_conflict")
+		{
+			s := s.AppRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepConflictPublishFlowDefinitionConflict:
+		e.FieldStart("code")
+		e.Str("dep.conflict")
+		{
+			s := s.DepConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case FlowdefRevisionConflictPublishFlowDefinitionConflict:
 		e.FieldStart("code")
 		e.Str("flowdef.revision_conflict")
 		{
 			s := s.FlowdefRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IdpIssuerTakenPublishFlowDefinitionConflict:
+		e.FieldStart("code")
+		e.Str("idp.issuer_taken")
+		{
+			s := s.IdpIssuerTaken
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityVersionConflictPublishFlowDefinitionConflict:
+		e.FieldStart("code")
+		e.Str("integrity.version_conflict")
+		{
+			s := s.IntegrityVersionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case PolRevisionConflictPublishFlowDefinitionConflict:
+		e.FieldStart("code")
+		e.Str("pol.revision_conflict")
+		{
+			s := s.PolRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedPublishFlowDefinitionConflict:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -148877,8 +153635,29 @@ func (s *PublishFlowDefinitionConflict) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "app.registered":
+					s.Type = AppRegisteredPublishFlowDefinitionConflict
+					found = true
+				case "app.revision_conflict":
+					s.Type = AppRevisionConflictPublishFlowDefinitionConflict
+					found = true
+				case "dep.conflict":
+					s.Type = DepConflictPublishFlowDefinitionConflict
+					found = true
 				case "flowdef.revision_conflict":
 					s.Type = FlowdefRevisionConflictPublishFlowDefinitionConflict
+					found = true
+				case "idp.issuer_taken":
+					s.Type = IdpIssuerTakenPublishFlowDefinitionConflict
+					found = true
+				case "integrity.version_conflict":
+					s.Type = IntegrityVersionConflictPublishFlowDefinitionConflict
+					found = true
+				case "pol.revision_conflict":
+					s.Type = PolRevisionConflictPublishFlowDefinitionConflict
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedPublishFlowDefinitionConflict
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -148894,8 +153673,36 @@ func (s *PublishFlowDefinitionConflict) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AppRegisteredPublishFlowDefinitionConflict:
+		if err := s.AppRegistered.Decode(d); err != nil {
+			return err
+		}
+	case AppRevisionConflictPublishFlowDefinitionConflict:
+		if err := s.AppRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case DepConflictPublishFlowDefinitionConflict:
+		if err := s.DepConflict.Decode(d); err != nil {
+			return err
+		}
 	case FlowdefRevisionConflictPublishFlowDefinitionConflict:
 		if err := s.FlowdefRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case IdpIssuerTakenPublishFlowDefinitionConflict:
+		if err := s.IdpIssuerTaken.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityVersionConflictPublishFlowDefinitionConflict:
+		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
+			return err
+		}
+	case PolRevisionConflictPublishFlowDefinitionConflict:
+		if err := s.PolRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedPublishFlowDefinitionConflict:
+		if err := s.RelRevoked.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -149063,6 +153870,22 @@ func (s PublishFlowDefinitionInternalServerError) Encode(e *jx.Encoder) {
 
 func (s PublishFlowDefinitionInternalServerError) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case VarDecryptionFailedPublishFlowDefinitionInternalServerError:
+		e.FieldStart("code")
+		e.Str("var.decryption_failed")
+		{
+			s := s.VarDecryptionFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case InternalPublishFlowDefinitionInternalServerError:
 		e.FieldStart("code")
 		e.Str("internal")
@@ -149121,6 +153944,9 @@ func (s *PublishFlowDefinitionInternalServerError) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "var.decryption_failed":
+					s.Type = VarDecryptionFailedPublishFlowDefinitionInternalServerError
+					found = true
 				case "internal":
 					s.Type = InternalPublishFlowDefinitionInternalServerError
 					found = true
@@ -149141,6 +153967,10 @@ func (s *PublishFlowDefinitionInternalServerError) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case VarDecryptionFailedPublishFlowDefinitionInternalServerError:
+		if err := s.VarDecryptionFailed.Decode(d); err != nil {
+			return err
+		}
 	case InternalPublishFlowDefinitionInternalServerError:
 		if err := s.Internal.Decode(d); err != nil {
 			return err
@@ -149177,6 +154007,22 @@ func (s PublishFlowDefinitionNotFound) Encode(e *jx.Encoder) {
 
 func (s PublishFlowDefinitionNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case DepNotFoundPublishFlowDefinitionNotFound:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case FlowdefNotFoundPublishFlowDefinitionNotFound:
 		e.FieldStart("code")
 		e.Str("flowdef.not_found")
@@ -149193,11 +154039,75 @@ func (s PublishFlowDefinitionNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case IdpNotFoundPublishFlowDefinitionNotFound:
+		e.FieldStart("code")
+		e.Str("idp.not_found")
+		{
+			s := s.IdpNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case SchNotFoundPublishFlowDefinitionNotFound:
 		e.FieldStart("code")
 		e.Str("sch.not_found")
 		{
 			s := s.SchNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjNotFoundPublishFlowDefinitionNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundPublishFlowDefinitionNotFound:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelProjectNotFoundPublishFlowDefinitionNotFound:
+		e.FieldStart("code")
+		e.Str("rel.project_not_found")
+		{
+			s := s.RelProjectNotFound
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -149235,11 +154145,26 @@ func (s *PublishFlowDefinitionNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "dep.not_found":
+					s.Type = DepNotFoundPublishFlowDefinitionNotFound
+					found = true
 				case "flowdef.not_found":
 					s.Type = FlowdefNotFoundPublishFlowDefinitionNotFound
 					found = true
+				case "idp.not_found":
+					s.Type = IdpNotFoundPublishFlowDefinitionNotFound
+					found = true
 				case "sch.not_found":
 					s.Type = SchNotFoundPublishFlowDefinitionNotFound
+					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundPublishFlowDefinitionNotFound
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundPublishFlowDefinitionNotFound
+					found = true
+				case "rel.project_not_found":
+					s.Type = RelProjectNotFoundPublishFlowDefinitionNotFound
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -149255,12 +154180,32 @@ func (s *PublishFlowDefinitionNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case DepNotFoundPublishFlowDefinitionNotFound:
+		if err := s.DepNotFound.Decode(d); err != nil {
+			return err
+		}
 	case FlowdefNotFoundPublishFlowDefinitionNotFound:
 		if err := s.FlowdefNotFound.Decode(d); err != nil {
 			return err
 		}
+	case IdpNotFoundPublishFlowDefinitionNotFound:
+		if err := s.IdpNotFound.Decode(d); err != nil {
+			return err
+		}
 	case SchNotFoundPublishFlowDefinitionNotFound:
 		if err := s.SchNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ProjNotFoundPublishFlowDefinitionNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundPublishFlowDefinitionNotFound:
+		if err := s.RelNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelProjectNotFoundPublishFlowDefinitionNotFound:
+		if err := s.RelProjectNotFound.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -149282,6 +154227,97 @@ func (s *PublishFlowDefinitionNotFound) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PublishFlowDefinitionUnprocessableEntity as json.
+func (s PublishFlowDefinitionUnprocessableEntity) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishFlowDefinitionUnprocessableEntity) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case IntegrityWouldBreakPublishFlowDefinitionUnprocessableEntity:
+		e.FieldStart("code")
+		e.Str("integrity.would_break")
+		{
+			s := s.IntegrityWouldBreak
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishFlowDefinitionUnprocessableEntity from json.
+func (s *PublishFlowDefinitionUnprocessableEntity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishFlowDefinitionUnprocessableEntity to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "integrity.would_break":
+					s.Type = IntegrityWouldBreakPublishFlowDefinitionUnprocessableEntity
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case IntegrityWouldBreakPublishFlowDefinitionUnprocessableEntity:
+		if err := s.IntegrityWouldBreak.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishFlowDefinitionUnprocessableEntity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishFlowDefinitionUnprocessableEntity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PublishIdpConflict as json.
 func (s PublishIdpConflict) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -149291,6 +154327,54 @@ func (s PublishIdpConflict) Encode(e *jx.Encoder) {
 
 func (s PublishIdpConflict) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AppRegisteredPublishIdpConflict:
+		e.FieldStart("code")
+		e.Str("app.registered")
+		{
+			s := s.AppRegistered
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppRevisionConflictPublishIdpConflict:
+		e.FieldStart("code")
+		e.Str("app.revision_conflict")
+		{
+			s := s.AppRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepConflictPublishIdpConflict:
+		e.FieldStart("code")
+		e.Str("dep.conflict")
+		{
+			s := s.DepConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case IdpRevisionConflictPublishIdpConflict:
 		e.FieldStart("code")
 		e.Str("idp.revision_conflict")
@@ -149312,6 +154396,54 @@ func (s PublishIdpConflict) encodeFields(e *jx.Encoder) {
 		e.Str("idp.issuer_taken")
 		{
 			s := s.IdpIssuerTaken
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityVersionConflictPublishIdpConflict:
+		e.FieldStart("code")
+		e.Str("integrity.version_conflict")
+		{
+			s := s.IntegrityVersionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case PolRevisionConflictPublishIdpConflict:
+		e.FieldStart("code")
+		e.Str("pol.revision_conflict")
+		{
+			s := s.PolRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedPublishIdpConflict:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -149349,11 +154481,29 @@ func (s *PublishIdpConflict) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "app.registered":
+					s.Type = AppRegisteredPublishIdpConflict
+					found = true
+				case "app.revision_conflict":
+					s.Type = AppRevisionConflictPublishIdpConflict
+					found = true
+				case "dep.conflict":
+					s.Type = DepConflictPublishIdpConflict
+					found = true
 				case "idp.revision_conflict":
 					s.Type = IdpRevisionConflictPublishIdpConflict
 					found = true
 				case "idp.issuer_taken":
 					s.Type = IdpIssuerTakenPublishIdpConflict
+					found = true
+				case "integrity.version_conflict":
+					s.Type = IntegrityVersionConflictPublishIdpConflict
+					found = true
+				case "pol.revision_conflict":
+					s.Type = PolRevisionConflictPublishIdpConflict
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedPublishIdpConflict
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -149369,12 +154519,36 @@ func (s *PublishIdpConflict) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AppRegisteredPublishIdpConflict:
+		if err := s.AppRegistered.Decode(d); err != nil {
+			return err
+		}
+	case AppRevisionConflictPublishIdpConflict:
+		if err := s.AppRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case DepConflictPublishIdpConflict:
+		if err := s.DepConflict.Decode(d); err != nil {
+			return err
+		}
 	case IdpRevisionConflictPublishIdpConflict:
 		if err := s.IdpRevisionConflict.Decode(d); err != nil {
 			return err
 		}
 	case IdpIssuerTakenPublishIdpConflict:
 		if err := s.IdpIssuerTaken.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityVersionConflictPublishIdpConflict:
+		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
+			return err
+		}
+	case PolRevisionConflictPublishIdpConflict:
+		if err := s.PolRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedPublishIdpConflict:
+		if err := s.RelRevoked.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -149571,6 +154745,143 @@ func (s *PublishIdpForbidden) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PublishIdpInternalServerError as json.
+func (s PublishIdpInternalServerError) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishIdpInternalServerError) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case VarDecryptionFailedPublishIdpInternalServerError:
+		e.FieldStart("code")
+		e.Str("var.decryption_failed")
+		{
+			s := s.VarDecryptionFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InternalPublishIdpInternalServerError:
+		e.FieldStart("code")
+		e.Str("internal")
+		{
+			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowdefSchemaFetchFailedPublishIdpInternalServerError:
+		e.FieldStart("code")
+		e.Str("flowdef.schema_fetch_failed")
+		{
+			s := s.FlowdefSchemaFetchFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishIdpInternalServerError from json.
+func (s *PublishIdpInternalServerError) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishIdpInternalServerError to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "var.decryption_failed":
+					s.Type = VarDecryptionFailedPublishIdpInternalServerError
+					found = true
+				case "internal":
+					s.Type = InternalPublishIdpInternalServerError
+					found = true
+				case "flowdef.schema_fetch_failed":
+					s.Type = FlowdefSchemaFetchFailedPublishIdpInternalServerError
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case VarDecryptionFailedPublishIdpInternalServerError:
+		if err := s.VarDecryptionFailed.Decode(d); err != nil {
+			return err
+		}
+	case InternalPublishIdpInternalServerError:
+		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case FlowdefSchemaFetchFailedPublishIdpInternalServerError:
+		if err := s.FlowdefSchemaFetchFailed.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishIdpInternalServerError) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishIdpInternalServerError) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PublishIdpNotFound as json.
 func (s PublishIdpNotFound) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -149580,11 +154891,91 @@ func (s PublishIdpNotFound) Encode(e *jx.Encoder) {
 
 func (s PublishIdpNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case DepNotFoundPublishIdpNotFound:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case IdpNotFoundPublishIdpNotFound:
 		e.FieldStart("code")
 		e.Str("idp.not_found")
 		{
 			s := s.IdpNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchNotFoundPublishIdpNotFound:
+		e.FieldStart("code")
+		e.Str("sch.not_found")
+		{
+			s := s.SchNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjNotFoundPublishIdpNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundPublishIdpNotFound:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelProjectNotFoundPublishIdpNotFound:
+		e.FieldStart("code")
+		e.Str("rel.project_not_found")
+		{
+			s := s.RelProjectNotFound
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -149622,8 +155013,23 @@ func (s *PublishIdpNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "dep.not_found":
+					s.Type = DepNotFoundPublishIdpNotFound
+					found = true
 				case "idp.not_found":
 					s.Type = IdpNotFoundPublishIdpNotFound
+					found = true
+				case "sch.not_found":
+					s.Type = SchNotFoundPublishIdpNotFound
+					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundPublishIdpNotFound
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundPublishIdpNotFound
+					found = true
+				case "rel.project_not_found":
+					s.Type = RelProjectNotFoundPublishIdpNotFound
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -149639,8 +155045,28 @@ func (s *PublishIdpNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case DepNotFoundPublishIdpNotFound:
+		if err := s.DepNotFound.Decode(d); err != nil {
+			return err
+		}
 	case IdpNotFoundPublishIdpNotFound:
 		if err := s.IdpNotFound.Decode(d); err != nil {
+			return err
+		}
+	case SchNotFoundPublishIdpNotFound:
+		if err := s.SchNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ProjNotFoundPublishIdpNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundPublishIdpNotFound:
+		if err := s.RelNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelProjectNotFoundPublishIdpNotFound:
+		if err := s.RelProjectNotFound.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -149696,6 +155122,97 @@ func (s *PublishIdpOK) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PublishIdpOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishIdpUnprocessableEntity as json.
+func (s PublishIdpUnprocessableEntity) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishIdpUnprocessableEntity) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case IntegrityWouldBreakPublishIdpUnprocessableEntity:
+		e.FieldStart("code")
+		e.Str("integrity.would_break")
+		{
+			s := s.IntegrityWouldBreak
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishIdpUnprocessableEntity from json.
+func (s *PublishIdpUnprocessableEntity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishIdpUnprocessableEntity to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "integrity.would_break":
+					s.Type = IntegrityWouldBreakPublishIdpUnprocessableEntity
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case IntegrityWouldBreakPublishIdpUnprocessableEntity:
+		if err := s.IntegrityWouldBreak.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishIdpUnprocessableEntity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishIdpUnprocessableEntity) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -150004,11 +155521,219 @@ func (s PublishPolicyBadRequest) Encode(e *jx.Encoder) {
 
 func (s PublishPolicyBadRequest) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AppFieldImmutablePublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("app.field_immutable")
+		{
+			s := s.AppFieldImmutable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppInvalidPublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("app.invalid")
+		{
+			s := s.AppInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepInvalidPublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.invalid")
+		{
+			s := s.DepInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepVariablesMissingPublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.variables_missing")
+		{
+			s := s.DepVariablesMissing
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepVariablesNotSecretPublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.variables_not_secret")
+		{
+			s := s.DepVariablesNotSecret
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidPublishPolicyBadRequest:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
 		{
 			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowdefInvalidPublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("flowdef.invalid")
+		{
+			s := s.FlowdefInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IdpFieldImmutablePublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("idp.field_immutable")
+		{
+			s := s.IdpFieldImmutable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityModeInvalidPublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("integrity.mode_invalid")
+		{
+			s := s.IntegrityModeInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchDeniedPublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_denied")
+		{
+			s := s.SchFetchDenied
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchDowngradePublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_downgrade")
+		{
+			s := s.SchFetchDowngrade
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchTimeoutPublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_timeout")
+		{
+			s := s.SchFetchTimeout
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchTooLargePublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_too_large")
+		{
+			s := s.SchFetchTooLarge
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchFetchTooManyRedirectsPublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("sch.fetch_too_many_redirects")
+		{
+			s := s.SchFetchTooManyRedirects
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -150036,11 +155761,91 @@ func (s PublishPolicyBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case RelInvalidPublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.invalid")
+		{
+			s := s.RelInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevisionNotFoundPublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.revision_not_found")
+		{
+			s := s.RelRevisionNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevisionUnpinnablePublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.revision_unpinnable")
+		{
+			s := s.RelRevisionUnpinnable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelUnresolvedReferencePublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.unresolved_reference")
+		{
+			s := s.RelUnresolvedReference
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ReqInvalidPublishPolicyBadRequest:
 		e.FieldStart("code")
 		e.Str("req.invalid")
 		{
 			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case VarDocumentTooDeepPublishPolicyBadRequest:
+		e.FieldStart("code")
+		e.Str("var.document_too_deep")
+		{
+			s := s.VarDocumentTooDeep
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -150078,14 +155883,68 @@ func (s *PublishPolicyBadRequest) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "app.field_immutable":
+					s.Type = AppFieldImmutablePublishPolicyBadRequest
+					found = true
+				case "app.invalid":
+					s.Type = AppInvalidPublishPolicyBadRequest
+					found = true
+				case "dep.invalid":
+					s.Type = DepInvalidPublishPolicyBadRequest
+					found = true
+				case "dep.variables_missing":
+					s.Type = DepVariablesMissingPublishPolicyBadRequest
+					found = true
+				case "dep.variables_not_secret":
+					s.Type = DepVariablesNotSecretPublishPolicyBadRequest
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidPublishPolicyBadRequest
+					found = true
+				case "flowdef.invalid":
+					s.Type = FlowdefInvalidPublishPolicyBadRequest
+					found = true
+				case "idp.field_immutable":
+					s.Type = IdpFieldImmutablePublishPolicyBadRequest
+					found = true
+				case "integrity.mode_invalid":
+					s.Type = IntegrityModeInvalidPublishPolicyBadRequest
+					found = true
+				case "sch.fetch_denied":
+					s.Type = SchFetchDeniedPublishPolicyBadRequest
+					found = true
+				case "sch.fetch_downgrade":
+					s.Type = SchFetchDowngradePublishPolicyBadRequest
+					found = true
+				case "sch.fetch_timeout":
+					s.Type = SchFetchTimeoutPublishPolicyBadRequest
+					found = true
+				case "sch.fetch_too_large":
+					s.Type = SchFetchTooLargePublishPolicyBadRequest
+					found = true
+				case "sch.fetch_too_many_redirects":
+					s.Type = SchFetchTooManyRedirectsPublishPolicyBadRequest
 					found = true
 				case "pol.invalid":
 					s.Type = PolInvalidPublishPolicyBadRequest
 					found = true
+				case "rel.invalid":
+					s.Type = RelInvalidPublishPolicyBadRequest
+					found = true
+				case "rel.revision_not_found":
+					s.Type = RelRevisionNotFoundPublishPolicyBadRequest
+					found = true
+				case "rel.revision_unpinnable":
+					s.Type = RelRevisionUnpinnablePublishPolicyBadRequest
+					found = true
+				case "rel.unresolved_reference":
+					s.Type = RelUnresolvedReferencePublishPolicyBadRequest
+					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidPublishPolicyBadRequest
+					found = true
+				case "var.document_too_deep":
+					s.Type = VarDocumentTooDeepPublishPolicyBadRequest
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -150101,16 +155960,88 @@ func (s *PublishPolicyBadRequest) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AppFieldImmutablePublishPolicyBadRequest:
+		if err := s.AppFieldImmutable.Decode(d); err != nil {
+			return err
+		}
+	case AppInvalidPublishPolicyBadRequest:
+		if err := s.AppInvalid.Decode(d); err != nil {
+			return err
+		}
+	case DepInvalidPublishPolicyBadRequest:
+		if err := s.DepInvalid.Decode(d); err != nil {
+			return err
+		}
+	case DepVariablesMissingPublishPolicyBadRequest:
+		if err := s.DepVariablesMissing.Decode(d); err != nil {
+			return err
+		}
+	case DepVariablesNotSecretPublishPolicyBadRequest:
+		if err := s.DepVariablesNotSecret.Decode(d); err != nil {
+			return err
+		}
 	case EvtInvalidPublishPolicyBadRequest:
 		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case FlowdefInvalidPublishPolicyBadRequest:
+		if err := s.FlowdefInvalid.Decode(d); err != nil {
+			return err
+		}
+	case IdpFieldImmutablePublishPolicyBadRequest:
+		if err := s.IdpFieldImmutable.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityModeInvalidPublishPolicyBadRequest:
+		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchDeniedPublishPolicyBadRequest:
+		if err := s.SchFetchDenied.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchDowngradePublishPolicyBadRequest:
+		if err := s.SchFetchDowngrade.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchTimeoutPublishPolicyBadRequest:
+		if err := s.SchFetchTimeout.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchTooLargePublishPolicyBadRequest:
+		if err := s.SchFetchTooLarge.Decode(d); err != nil {
+			return err
+		}
+	case SchFetchTooManyRedirectsPublishPolicyBadRequest:
+		if err := s.SchFetchTooManyRedirects.Decode(d); err != nil {
 			return err
 		}
 	case PolInvalidPublishPolicyBadRequest:
 		if err := s.PolInvalid.Decode(d); err != nil {
 			return err
 		}
+	case RelInvalidPublishPolicyBadRequest:
+		if err := s.RelInvalid.Decode(d); err != nil {
+			return err
+		}
+	case RelRevisionNotFoundPublishPolicyBadRequest:
+		if err := s.RelRevisionNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelRevisionUnpinnablePublishPolicyBadRequest:
+		if err := s.RelRevisionUnpinnable.Decode(d); err != nil {
+			return err
+		}
+	case RelUnresolvedReferencePublishPolicyBadRequest:
+		if err := s.RelUnresolvedReference.Decode(d); err != nil {
+			return err
+		}
 	case ReqInvalidPublishPolicyBadRequest:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case VarDocumentTooDeepPublishPolicyBadRequest:
+		if err := s.VarDocumentTooDeep.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -150141,11 +156072,107 @@ func (s PublishPolicyConflict) Encode(e *jx.Encoder) {
 
 func (s PublishPolicyConflict) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AppRegisteredPublishPolicyConflict:
+		e.FieldStart("code")
+		e.Str("app.registered")
+		{
+			s := s.AppRegistered
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppRevisionConflictPublishPolicyConflict:
+		e.FieldStart("code")
+		e.Str("app.revision_conflict")
+		{
+			s := s.AppRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepConflictPublishPolicyConflict:
+		e.FieldStart("code")
+		e.Str("dep.conflict")
+		{
+			s := s.DepConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IdpIssuerTakenPublishPolicyConflict:
+		e.FieldStart("code")
+		e.Str("idp.issuer_taken")
+		{
+			s := s.IdpIssuerTaken
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityVersionConflictPublishPolicyConflict:
+		e.FieldStart("code")
+		e.Str("integrity.version_conflict")
+		{
+			s := s.IntegrityVersionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case PolRevisionConflictPublishPolicyConflict:
 		e.FieldStart("code")
 		e.Str("pol.revision_conflict")
 		{
 			s := s.PolRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedPublishPolicyConflict:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -150183,8 +156210,26 @@ func (s *PublishPolicyConflict) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "app.registered":
+					s.Type = AppRegisteredPublishPolicyConflict
+					found = true
+				case "app.revision_conflict":
+					s.Type = AppRevisionConflictPublishPolicyConflict
+					found = true
+				case "dep.conflict":
+					s.Type = DepConflictPublishPolicyConflict
+					found = true
+				case "idp.issuer_taken":
+					s.Type = IdpIssuerTakenPublishPolicyConflict
+					found = true
+				case "integrity.version_conflict":
+					s.Type = IntegrityVersionConflictPublishPolicyConflict
+					found = true
 				case "pol.revision_conflict":
 					s.Type = PolRevisionConflictPublishPolicyConflict
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedPublishPolicyConflict
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -150200,8 +156245,32 @@ func (s *PublishPolicyConflict) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AppRegisteredPublishPolicyConflict:
+		if err := s.AppRegistered.Decode(d); err != nil {
+			return err
+		}
+	case AppRevisionConflictPublishPolicyConflict:
+		if err := s.AppRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case DepConflictPublishPolicyConflict:
+		if err := s.DepConflict.Decode(d); err != nil {
+			return err
+		}
+	case IdpIssuerTakenPublishPolicyConflict:
+		if err := s.IdpIssuerTaken.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityVersionConflictPublishPolicyConflict:
+		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
+			return err
+		}
 	case PolRevisionConflictPublishPolicyConflict:
 		if err := s.PolRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedPublishPolicyConflict:
+		if err := s.RelRevoked.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -150360,6 +156429,143 @@ func (s *PublishPolicyForbidden) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PublishPolicyInternalServerError as json.
+func (s PublishPolicyInternalServerError) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishPolicyInternalServerError) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case VarDecryptionFailedPublishPolicyInternalServerError:
+		e.FieldStart("code")
+		e.Str("var.decryption_failed")
+		{
+			s := s.VarDecryptionFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InternalPublishPolicyInternalServerError:
+		e.FieldStart("code")
+		e.Str("internal")
+		{
+			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowdefSchemaFetchFailedPublishPolicyInternalServerError:
+		e.FieldStart("code")
+		e.Str("flowdef.schema_fetch_failed")
+		{
+			s := s.FlowdefSchemaFetchFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishPolicyInternalServerError from json.
+func (s *PublishPolicyInternalServerError) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishPolicyInternalServerError to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "var.decryption_failed":
+					s.Type = VarDecryptionFailedPublishPolicyInternalServerError
+					found = true
+				case "internal":
+					s.Type = InternalPublishPolicyInternalServerError
+					found = true
+				case "flowdef.schema_fetch_failed":
+					s.Type = FlowdefSchemaFetchFailedPublishPolicyInternalServerError
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case VarDecryptionFailedPublishPolicyInternalServerError:
+		if err := s.VarDecryptionFailed.Decode(d); err != nil {
+			return err
+		}
+	case InternalPublishPolicyInternalServerError:
+		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case FlowdefSchemaFetchFailedPublishPolicyInternalServerError:
+		if err := s.FlowdefSchemaFetchFailed.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishPolicyInternalServerError) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishPolicyInternalServerError) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PublishPolicyNotFound as json.
 func (s PublishPolicyNotFound) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -150369,11 +156575,107 @@ func (s PublishPolicyNotFound) Encode(e *jx.Encoder) {
 
 func (s PublishPolicyNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case DepNotFoundPublishPolicyNotFound:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IdpNotFoundPublishPolicyNotFound:
+		e.FieldStart("code")
+		e.Str("idp.not_found")
+		{
+			s := s.IdpNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case SchNotFoundPublishPolicyNotFound:
+		e.FieldStart("code")
+		e.Str("sch.not_found")
+		{
+			s := s.SchNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case PolNotFoundPublishPolicyNotFound:
 		e.FieldStart("code")
 		e.Str("pol.not_found")
 		{
 			s := s.PolNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjNotFoundPublishPolicyNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundPublishPolicyNotFound:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelProjectNotFoundPublishPolicyNotFound:
+		e.FieldStart("code")
+		e.Str("rel.project_not_found")
+		{
+			s := s.RelProjectNotFound
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -150411,8 +156713,26 @@ func (s *PublishPolicyNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "dep.not_found":
+					s.Type = DepNotFoundPublishPolicyNotFound
+					found = true
+				case "idp.not_found":
+					s.Type = IdpNotFoundPublishPolicyNotFound
+					found = true
+				case "sch.not_found":
+					s.Type = SchNotFoundPublishPolicyNotFound
+					found = true
 				case "pol.not_found":
 					s.Type = PolNotFoundPublishPolicyNotFound
+					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundPublishPolicyNotFound
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundPublishPolicyNotFound
+					found = true
+				case "rel.project_not_found":
+					s.Type = RelProjectNotFoundPublishPolicyNotFound
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -150428,8 +156748,32 @@ func (s *PublishPolicyNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case DepNotFoundPublishPolicyNotFound:
+		if err := s.DepNotFound.Decode(d); err != nil {
+			return err
+		}
+	case IdpNotFoundPublishPolicyNotFound:
+		if err := s.IdpNotFound.Decode(d); err != nil {
+			return err
+		}
+	case SchNotFoundPublishPolicyNotFound:
+		if err := s.SchNotFound.Decode(d); err != nil {
+			return err
+		}
 	case PolNotFoundPublishPolicyNotFound:
 		if err := s.PolNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ProjNotFoundPublishPolicyNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundPublishPolicyNotFound:
+		if err := s.RelNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelProjectNotFoundPublishPolicyNotFound:
+		if err := s.RelProjectNotFound.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -150604,6 +156948,97 @@ func (s *PublishPolicyRequest) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PublishPolicyUnprocessableEntity as json.
+func (s PublishPolicyUnprocessableEntity) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishPolicyUnprocessableEntity) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case IntegrityWouldBreakPublishPolicyUnprocessableEntity:
+		e.FieldStart("code")
+		e.Str("integrity.would_break")
+		{
+			s := s.IntegrityWouldBreak
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishPolicyUnprocessableEntity from json.
+func (s *PublishPolicyUnprocessableEntity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishPolicyUnprocessableEntity to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "integrity.would_break":
+					s.Type = IntegrityWouldBreakPublishPolicyUnprocessableEntity
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case IntegrityWouldBreakPublishPolicyUnprocessableEntity:
+		if err := s.IntegrityWouldBreak.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishPolicyUnprocessableEntity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishPolicyUnprocessableEntity) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PublishSchemaBadRequest as json.
 func (s PublishSchemaBadRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -150613,11 +157048,139 @@ func (s PublishSchemaBadRequest) Encode(e *jx.Encoder) {
 
 func (s PublishSchemaBadRequest) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AppFieldImmutablePublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("app.field_immutable")
+		{
+			s := s.AppFieldImmutable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppInvalidPublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("app.invalid")
+		{
+			s := s.AppInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepInvalidPublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.invalid")
+		{
+			s := s.DepInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepVariablesMissingPublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.variables_missing")
+		{
+			s := s.DepVariablesMissing
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepVariablesNotSecretPublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("dep.variables_not_secret")
+		{
+			s := s.DepVariablesNotSecret
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case EvtInvalidPublishSchemaBadRequest:
 		e.FieldStart("code")
 		e.Str("evt.invalid")
 		{
 			s := s.EvtInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowdefInvalidPublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("flowdef.invalid")
+		{
+			s := s.FlowdefInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IdpFieldImmutablePublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("idp.field_immutable")
+		{
+			s := s.IdpFieldImmutable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityModeInvalidPublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("integrity.mode_invalid")
+		{
+			s := s.IntegrityModeInvalid
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -150725,11 +157288,107 @@ func (s PublishSchemaBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case PolInvalidPublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("pol.invalid")
+		{
+			s := s.PolInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelInvalidPublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.invalid")
+		{
+			s := s.RelInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevisionNotFoundPublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.revision_not_found")
+		{
+			s := s.RelRevisionNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevisionUnpinnablePublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.revision_unpinnable")
+		{
+			s := s.RelRevisionUnpinnable
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelUnresolvedReferencePublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("rel.unresolved_reference")
+		{
+			s := s.RelUnresolvedReference
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ReqInvalidPublishSchemaBadRequest:
 		e.FieldStart("code")
 		e.Str("req.invalid")
 		{
 			s := s.ReqInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case VarDocumentTooDeepPublishSchemaBadRequest:
+		e.FieldStart("code")
+		e.Str("var.document_too_deep")
+		{
+			s := s.VarDocumentTooDeep
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -150767,8 +157426,32 @@ func (s *PublishSchemaBadRequest) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "app.field_immutable":
+					s.Type = AppFieldImmutablePublishSchemaBadRequest
+					found = true
+				case "app.invalid":
+					s.Type = AppInvalidPublishSchemaBadRequest
+					found = true
+				case "dep.invalid":
+					s.Type = DepInvalidPublishSchemaBadRequest
+					found = true
+				case "dep.variables_missing":
+					s.Type = DepVariablesMissingPublishSchemaBadRequest
+					found = true
+				case "dep.variables_not_secret":
+					s.Type = DepVariablesNotSecretPublishSchemaBadRequest
+					found = true
 				case "evt.invalid":
 					s.Type = EvtInvalidPublishSchemaBadRequest
+					found = true
+				case "flowdef.invalid":
+					s.Type = FlowdefInvalidPublishSchemaBadRequest
+					found = true
+				case "idp.field_immutable":
+					s.Type = IdpFieldImmutablePublishSchemaBadRequest
+					found = true
+				case "integrity.mode_invalid":
+					s.Type = IntegrityModeInvalidPublishSchemaBadRequest
 					found = true
 				case "sch.fetch_denied":
 					s.Type = SchFetchDeniedPublishSchemaBadRequest
@@ -150788,8 +157471,26 @@ func (s *PublishSchemaBadRequest) Decode(d *jx.Decoder) error {
 				case "sch.invalid_request":
 					s.Type = SchInvalidRequestPublishSchemaBadRequest
 					found = true
+				case "pol.invalid":
+					s.Type = PolInvalidPublishSchemaBadRequest
+					found = true
+				case "rel.invalid":
+					s.Type = RelInvalidPublishSchemaBadRequest
+					found = true
+				case "rel.revision_not_found":
+					s.Type = RelRevisionNotFoundPublishSchemaBadRequest
+					found = true
+				case "rel.revision_unpinnable":
+					s.Type = RelRevisionUnpinnablePublishSchemaBadRequest
+					found = true
+				case "rel.unresolved_reference":
+					s.Type = RelUnresolvedReferencePublishSchemaBadRequest
+					found = true
 				case "req.invalid":
 					s.Type = ReqInvalidPublishSchemaBadRequest
+					found = true
+				case "var.document_too_deep":
+					s.Type = VarDocumentTooDeepPublishSchemaBadRequest
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -150805,8 +157506,40 @@ func (s *PublishSchemaBadRequest) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AppFieldImmutablePublishSchemaBadRequest:
+		if err := s.AppFieldImmutable.Decode(d); err != nil {
+			return err
+		}
+	case AppInvalidPublishSchemaBadRequest:
+		if err := s.AppInvalid.Decode(d); err != nil {
+			return err
+		}
+	case DepInvalidPublishSchemaBadRequest:
+		if err := s.DepInvalid.Decode(d); err != nil {
+			return err
+		}
+	case DepVariablesMissingPublishSchemaBadRequest:
+		if err := s.DepVariablesMissing.Decode(d); err != nil {
+			return err
+		}
+	case DepVariablesNotSecretPublishSchemaBadRequest:
+		if err := s.DepVariablesNotSecret.Decode(d); err != nil {
+			return err
+		}
 	case EvtInvalidPublishSchemaBadRequest:
 		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case FlowdefInvalidPublishSchemaBadRequest:
+		if err := s.FlowdefInvalid.Decode(d); err != nil {
+			return err
+		}
+	case IdpFieldImmutablePublishSchemaBadRequest:
+		if err := s.IdpFieldImmutable.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityModeInvalidPublishSchemaBadRequest:
+		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
 			return err
 		}
 	case SchFetchDeniedPublishSchemaBadRequest:
@@ -150833,8 +157566,32 @@ func (s *PublishSchemaBadRequest) Decode(d *jx.Decoder) error {
 		if err := s.SchInvalidRequest.Decode(d); err != nil {
 			return err
 		}
+	case PolInvalidPublishSchemaBadRequest:
+		if err := s.PolInvalid.Decode(d); err != nil {
+			return err
+		}
+	case RelInvalidPublishSchemaBadRequest:
+		if err := s.RelInvalid.Decode(d); err != nil {
+			return err
+		}
+	case RelRevisionNotFoundPublishSchemaBadRequest:
+		if err := s.RelRevisionNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelRevisionUnpinnablePublishSchemaBadRequest:
+		if err := s.RelRevisionUnpinnable.Decode(d); err != nil {
+			return err
+		}
+	case RelUnresolvedReferencePublishSchemaBadRequest:
+		if err := s.RelUnresolvedReference.Decode(d); err != nil {
+			return err
+		}
 	case ReqInvalidPublishSchemaBadRequest:
 		if err := s.ReqInvalid.Decode(d); err != nil {
+			return err
+		}
+	case VarDocumentTooDeepPublishSchemaBadRequest:
+		if err := s.VarDocumentTooDeep.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -150865,6 +157622,86 @@ func (s PublishSchemaConflict) Encode(e *jx.Encoder) {
 
 func (s PublishSchemaConflict) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AppRegisteredPublishSchemaConflict:
+		e.FieldStart("code")
+		e.Str("app.registered")
+		{
+			s := s.AppRegistered
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case AppRevisionConflictPublishSchemaConflict:
+		e.FieldStart("code")
+		e.Str("app.revision_conflict")
+		{
+			s := s.AppRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case DepConflictPublishSchemaConflict:
+		e.FieldStart("code")
+		e.Str("dep.conflict")
+		{
+			s := s.DepConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IdpIssuerTakenPublishSchemaConflict:
+		e.FieldStart("code")
+		e.Str("idp.issuer_taken")
+		{
+			s := s.IdpIssuerTaken
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IntegrityVersionConflictPublishSchemaConflict:
+		e.FieldStart("code")
+		e.Str("integrity.version_conflict")
+		{
+			s := s.IntegrityVersionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case SchAlreadyExistsPublishSchemaConflict:
 		e.FieldStart("code")
 		e.Str("sch.already_exists")
@@ -150886,6 +157723,38 @@ func (s PublishSchemaConflict) encodeFields(e *jx.Encoder) {
 		e.Str("sch.revision_conflict")
 		{
 			s := s.SchRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case PolRevisionConflictPublishSchemaConflict:
+		e.FieldStart("code")
+		e.Str("pol.revision_conflict")
+		{
+			s := s.PolRevisionConflict
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelRevokedPublishSchemaConflict:
+		e.FieldStart("code")
+		e.Str("rel.revoked")
+		{
+			s := s.RelRevoked
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -150923,11 +157792,32 @@ func (s *PublishSchemaConflict) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "app.registered":
+					s.Type = AppRegisteredPublishSchemaConflict
+					found = true
+				case "app.revision_conflict":
+					s.Type = AppRevisionConflictPublishSchemaConflict
+					found = true
+				case "dep.conflict":
+					s.Type = DepConflictPublishSchemaConflict
+					found = true
+				case "idp.issuer_taken":
+					s.Type = IdpIssuerTakenPublishSchemaConflict
+					found = true
+				case "integrity.version_conflict":
+					s.Type = IntegrityVersionConflictPublishSchemaConflict
+					found = true
 				case "sch.already_exists":
 					s.Type = SchAlreadyExistsPublishSchemaConflict
 					found = true
 				case "sch.revision_conflict":
 					s.Type = SchRevisionConflictPublishSchemaConflict
+					found = true
+				case "pol.revision_conflict":
+					s.Type = PolRevisionConflictPublishSchemaConflict
+					found = true
+				case "rel.revoked":
+					s.Type = RelRevokedPublishSchemaConflict
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -150943,12 +157833,40 @@ func (s *PublishSchemaConflict) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AppRegisteredPublishSchemaConflict:
+		if err := s.AppRegistered.Decode(d); err != nil {
+			return err
+		}
+	case AppRevisionConflictPublishSchemaConflict:
+		if err := s.AppRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case DepConflictPublishSchemaConflict:
+		if err := s.DepConflict.Decode(d); err != nil {
+			return err
+		}
+	case IdpIssuerTakenPublishSchemaConflict:
+		if err := s.IdpIssuerTaken.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityVersionConflictPublishSchemaConflict:
+		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
+			return err
+		}
 	case SchAlreadyExistsPublishSchemaConflict:
 		if err := s.SchAlreadyExists.Decode(d); err != nil {
 			return err
 		}
 	case SchRevisionConflictPublishSchemaConflict:
 		if err := s.SchRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case PolRevisionConflictPublishSchemaConflict:
+		if err := s.PolRevisionConflict.Decode(d); err != nil {
+			return err
+		}
+	case RelRevokedPublishSchemaConflict:
+		if err := s.RelRevoked.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -151107,6 +158025,143 @@ func (s *PublishSchemaForbidden) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PublishSchemaInternalServerError as json.
+func (s PublishSchemaInternalServerError) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishSchemaInternalServerError) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case VarDecryptionFailedPublishSchemaInternalServerError:
+		e.FieldStart("code")
+		e.Str("var.decryption_failed")
+		{
+			s := s.VarDecryptionFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case InternalPublishSchemaInternalServerError:
+		e.FieldStart("code")
+		e.Str("internal")
+		{
+			s := s.Internal
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case FlowdefSchemaFetchFailedPublishSchemaInternalServerError:
+		e.FieldStart("code")
+		e.Str("flowdef.schema_fetch_failed")
+		{
+			s := s.FlowdefSchemaFetchFailed
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishSchemaInternalServerError from json.
+func (s *PublishSchemaInternalServerError) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishSchemaInternalServerError to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "var.decryption_failed":
+					s.Type = VarDecryptionFailedPublishSchemaInternalServerError
+					found = true
+				case "internal":
+					s.Type = InternalPublishSchemaInternalServerError
+					found = true
+				case "flowdef.schema_fetch_failed":
+					s.Type = FlowdefSchemaFetchFailedPublishSchemaInternalServerError
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case VarDecryptionFailedPublishSchemaInternalServerError:
+		if err := s.VarDecryptionFailed.Decode(d); err != nil {
+			return err
+		}
+	case InternalPublishSchemaInternalServerError:
+		if err := s.Internal.Decode(d); err != nil {
+			return err
+		}
+	case FlowdefSchemaFetchFailedPublishSchemaInternalServerError:
+		if err := s.FlowdefSchemaFetchFailed.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishSchemaInternalServerError) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishSchemaInternalServerError) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PublishSchemaNotFound as json.
 func (s PublishSchemaNotFound) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -151116,11 +158171,91 @@ func (s PublishSchemaNotFound) Encode(e *jx.Encoder) {
 
 func (s PublishSchemaNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case DepNotFoundPublishSchemaNotFound:
+		e.FieldStart("code")
+		e.Str("dep.not_found")
+		{
+			s := s.DepNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case IdpNotFoundPublishSchemaNotFound:
+		e.FieldStart("code")
+		e.Str("idp.not_found")
+		{
+			s := s.IdpNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case SchNotFoundPublishSchemaNotFound:
 		e.FieldStart("code")
 		e.Str("sch.not_found")
 		{
 			s := s.SchNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case ProjNotFoundPublishSchemaNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelNotFoundPublishSchemaNotFound:
+		e.FieldStart("code")
+		e.Str("rel.not_found")
+		{
+			s := s.RelNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	case RelProjectNotFoundPublishSchemaNotFound:
+		e.FieldStart("code")
+		e.Str("rel.project_not_found")
+		{
+			s := s.RelProjectNotFound
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -151158,8 +158293,23 @@ func (s *PublishSchemaNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "dep.not_found":
+					s.Type = DepNotFoundPublishSchemaNotFound
+					found = true
+				case "idp.not_found":
+					s.Type = IdpNotFoundPublishSchemaNotFound
+					found = true
 				case "sch.not_found":
 					s.Type = SchNotFoundPublishSchemaNotFound
+					found = true
+				case "proj.not_found":
+					s.Type = ProjNotFoundPublishSchemaNotFound
+					found = true
+				case "rel.not_found":
+					s.Type = RelNotFoundPublishSchemaNotFound
+					found = true
+				case "rel.project_not_found":
+					s.Type = RelProjectNotFoundPublishSchemaNotFound
 					found = true
 				default:
 					return errors.Errorf("unknown type %s", typ)
@@ -151175,8 +158325,28 @@ func (s *PublishSchemaNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case DepNotFoundPublishSchemaNotFound:
+		if err := s.DepNotFound.Decode(d); err != nil {
+			return err
+		}
+	case IdpNotFoundPublishSchemaNotFound:
+		if err := s.IdpNotFound.Decode(d); err != nil {
+			return err
+		}
 	case SchNotFoundPublishSchemaNotFound:
 		if err := s.SchNotFound.Decode(d); err != nil {
+			return err
+		}
+	case ProjNotFoundPublishSchemaNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelNotFoundPublishSchemaNotFound:
+		if err := s.RelNotFound.Decode(d); err != nil {
+			return err
+		}
+	case RelProjectNotFoundPublishSchemaNotFound:
+		if err := s.RelProjectNotFound.Decode(d); err != nil {
 			return err
 		}
 	default:
@@ -151337,6 +158507,97 @@ func (s PublishSchemaReq) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PublishSchemaReq) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PublishSchemaUnprocessableEntity as json.
+func (s PublishSchemaUnprocessableEntity) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s PublishSchemaUnprocessableEntity) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case IntegrityWouldBreakPublishSchemaUnprocessableEntity:
+		e.FieldStart("code")
+		e.Str("integrity.would_break")
+		{
+			s := s.IntegrityWouldBreak
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes PublishSchemaUnprocessableEntity from json.
+func (s *PublishSchemaUnprocessableEntity) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PublishSchemaUnprocessableEntity to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "integrity.would_break":
+					s.Type = IntegrityWouldBreakPublishSchemaUnprocessableEntity
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case IntegrityWouldBreakPublishSchemaUnprocessableEntity:
+		if err := s.IntegrityWouldBreak.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PublishSchemaUnprocessableEntity) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PublishSchemaUnprocessableEntity) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -193307,6 +200568,22 @@ func (s UpdateProjectBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case IntegrityModeInvalidUpdateProjectBadRequest:
+		e.FieldStart("code")
+		e.Str("integrity.mode_invalid")
+		{
+			s := s.IntegrityModeInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case ProjMissingIDUpdateProjectBadRequest:
 		e.FieldStart("code")
 		e.Str("proj.missing_id")
@@ -193400,6 +200677,9 @@ func (s *UpdateProjectBadRequest) Decode(d *jx.Decoder) error {
 				case "evt.invalid":
 					s.Type = EvtInvalidUpdateProjectBadRequest
 					found = true
+				case "integrity.mode_invalid":
+					s.Type = IntegrityModeInvalidUpdateProjectBadRequest
+					found = true
 				case "proj.missing_id":
 					s.Type = ProjMissingIDUpdateProjectBadRequest
 					found = true
@@ -193428,6 +200708,10 @@ func (s *UpdateProjectBadRequest) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case EvtInvalidUpdateProjectBadRequest:
 		if err := s.EvtInvalid.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityModeInvalidUpdateProjectBadRequest:
+		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
 			return err
 		}
 	case ProjMissingIDUpdateProjectBadRequest:

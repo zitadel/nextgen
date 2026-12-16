@@ -1,0 +1,8 @@
+{
+  "$schema": "../meta/policy.json",
+  "policy": "factor_enrollment",
+  "config": {
+    "first_enrollment": "none",
+    "factor_enrollment_link_seconds": 86400
+  }
+}

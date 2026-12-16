@@ -480,6 +480,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	PublishBrandingOperation: []string{
 		"branding.write",
 	},
+	PublishConfigurationOperation: []string{
+		"project.write",
+	},
 	PublishFlowDefinitionOperation: []string{
 		"flow_definition.write",
 	},
@@ -491,6 +494,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	PublishPlatformBrandingOperation: []string{
 		"branding.write",
+	},
+	PublishPlatformConfigurationOperation: []string{
+		"project.write",
 	},
 	PublishPlatformFlowDefinitionOperation: []string{
 		"flow_definition.write",

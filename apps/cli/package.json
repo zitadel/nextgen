@@ -40,7 +40,10 @@
     "hooks": {
       "command_not_found": "./dist/hooks/command-not-found",
       "finally": "./dist/hooks/version-notice",
-      "init": "./dist/hooks/json-shortcuts"
+      "init": [
+        "./dist/hooks/json-shortcuts",
+        "./dist/hooks/integrity-mode"
+      ]
     },
     "additionalHelpFlags": [
       "-h"

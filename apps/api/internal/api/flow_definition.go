@@ -22,6 +22,21 @@ func (h Handler) PublishFlowDefinition(ctx context.Context, req *api.CreateFlowD
 		return nil, err
 	}
 
+	if output, ok, err := h.integritySave(ctx, service.BuildReleaseInput{
+		ProjectID:       string(params.ProjectID),
+		FlowDefinitions: []service.BuildFlowDefinition{{Request: svcReq}},
+	}, params.ExpectedVersion); ok || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		for _, saved := range output.Content.FlowDefinitions {
+			if saved.Name == svcReq.Name {
+				return flowDefinitionResponse(saved), nil
+			}
+		}
+		return nil, domain.ErrInternal(nil).WithMessage("the saved flow definition is not live")
+	}
+
 	flowDefinition, err := h.flowDefinitionService.Create(ctx, svcReq)
 	if err != nil {
 		return nil, err

@@ -34852,6 +34852,10 @@ func (s *Server) handlePublishBrandingRequest(args [1]string, argsEscaped bool, 
 					Name: "project_id",
 					In:   "path",
 				}: params.ProjectID,
+				{
+					Name: "expected_version",
+					In:   "query",
+				}: params.ExpectedVersion,
 			},
 			Raw: r,
 		}
@@ -34884,6 +34888,223 @@ func (s *Server) handlePublishBrandingRequest(args [1]string, argsEscaped bool, 
 	}
 
 	if err := encodePublishBrandingResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handlePublishConfigurationRequest handles publishConfiguration operation.
+//
+// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
+// `integrity_mode` is `validate_on_save`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
+// stays as it is. The change is checked against all of it: a schema against the flows that collect its
+// fields, a flow against its schema and the authentication policy, a policy against the flows that
+// have to meet it.
+//
+// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
+// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
+// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
+// resource it finds.
+//
+// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
+// writing it.
+//
+// POST /projects/{project_id}/apply
+func (s *Server) handlePublishConfigurationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("publishConfiguration"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/projects/{project_id}/apply"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), PublishConfigurationOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: PublishConfigurationOperation,
+			ID:   "publishConfiguration",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, PublishConfigurationOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+	params, err := decodePublishConfigurationParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodePublishConfigurationRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response PublishConfigurationRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    PublishConfigurationOperation,
+			OperationSummary: "Publish configuration and make it live",
+			OperationID:      "publishConfiguration",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "project_id",
+					In:   "path",
+				}: params.ProjectID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ApplyRequest
+			Params   = PublishConfigurationParams
+			Response = PublishConfigurationRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackPublishConfigurationParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.PublishConfiguration(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.PublishConfiguration(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodePublishConfigurationResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -35068,6 +35289,10 @@ func (s *Server) handlePublishFlowDefinitionRequest(args [1]string, argsEscaped 
 					Name: "project_id",
 					In:   "path",
 				}: params.ProjectID,
+				{
+					Name: "expected_version",
+					In:   "query",
+				}: params.ExpectedVersion,
 			},
 			Raw: r,
 		}
@@ -35308,6 +35533,10 @@ func (s *Server) handlePublishIdpRequest(args [1]string, argsEscaped bool, w htt
 					Name: "project_id",
 					In:   "path",
 				}: params.ProjectID,
+				{
+					Name: "expected_version",
+					In:   "query",
+				}: params.ExpectedVersion,
 			},
 			Raw: r,
 		}
@@ -35711,6 +35940,16 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 			return
 		}
 	}
+	params, err := decodePublishPlatformBrandingParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodePublishPlatformBrandingRequest(r)
@@ -35738,14 +35977,224 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 			OperationID:      "publishPlatformBranding",
 			Body:             request,
 			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "expected_version",
+					In:   "query",
+				}: params.ExpectedVersion,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *Branding
+			Params   = PublishPlatformBrandingParams
+			Response = PublishPlatformBrandingRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackPublishPlatformBrandingParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.PublishPlatformBranding(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.PublishPlatformBranding(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodePublishPlatformBrandingResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handlePublishPlatformConfigurationRequest handles publishPlatformConfiguration operation.
+//
+// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
+// `integrity_mode` is `validate_on_save`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
+// stays as it is. The change is checked against all of it: a schema against the flows that collect its
+// fields, a flow against its schema and the authentication policy, a policy against the flows that
+// have to meet it.
+//
+// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
+// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
+// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
+// resource it finds.
+//
+// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
+// writing it.
+//
+// The platform's own `publishConfiguration`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/apply
+func (s *Server) handlePublishPlatformConfigurationRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("publishPlatformConfiguration"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.HTTPRouteKey.String("/platform/apply"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), PublishPlatformConfigurationOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: PublishPlatformConfigurationOperation,
+			ID:   "publishPlatformConfiguration",
+		}
+	)
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			sctx, ok, err := s.securityOAuth2(ctx, PublishPlatformConfigurationOperation, r)
+			if err != nil {
+				err = &ogenerrors.SecurityError{
+					OperationContext: opErrContext,
+					Security:         "OAuth2",
+					Err:              err,
+				}
+				defer recordError("Security:OAuth2", err)
+				s.cfg.ErrorHandler(ctx, w, r, err)
+				return
+			}
+			if ok {
+				satisfied[0] |= 1 << 0
+				ctx = sctx
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			err = &ogenerrors.SecurityError{
+				OperationContext: opErrContext,
+				Err:              ogenerrors.ErrSecurityRequirementIsNotSatisfied,
+			}
+			defer recordError("Security", err)
+			s.cfg.ErrorHandler(ctx, w, r, err)
+			return
+		}
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodePublishPlatformConfigurationRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response PublishPlatformConfigurationRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    PublishPlatformConfigurationOperation,
+			OperationSummary: "Publish configuration and make it live on the platform",
+			OperationID:      "publishPlatformConfiguration",
+			Body:             request,
+			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
 			Raw:              r,
 		}
 
 		type (
-			Request  = *Branding
+			Request  = *ApplyRequest
 			Params   = struct{}
-			Response = PublishPlatformBrandingRes
+			Response = PublishPlatformConfigurationRes
 		)
 		response, err = middleware.HookMiddleware[
 			Request,
@@ -35756,12 +36205,12 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 			mreq,
 			nil,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PublishPlatformBranding(ctx, request)
+				response, err = s.h.PublishPlatformConfiguration(ctx, request)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.PublishPlatformBranding(ctx, request)
+		response, err = s.h.PublishPlatformConfiguration(ctx, request)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -35769,7 +36218,7 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 		return
 	}
 
-	if err := encodePublishPlatformBrandingResponse(response, w, span); err != nil {
+	if err := encodePublishPlatformConfigurationResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -35915,6 +36364,16 @@ func (s *Server) handlePublishPlatformFlowDefinitionRequest(args [0]string, args
 			return
 		}
 	}
+	params, err := decodePublishPlatformFlowDefinitionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodePublishPlatformFlowDefinitionRequest(r)
@@ -35942,13 +36401,18 @@ func (s *Server) handlePublishPlatformFlowDefinitionRequest(args [0]string, args
 			OperationID:      "publishPlatformFlowDefinition",
 			Body:             request,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "expected_version",
+					In:   "query",
+				}: params.ExpectedVersion,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = *CreateFlowDefinitionRequest
-			Params   = struct{}
+			Params   = PublishPlatformFlowDefinitionParams
 			Response = PublishPlatformFlowDefinitionRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -35958,14 +36422,14 @@ func (s *Server) handlePublishPlatformFlowDefinitionRequest(args [0]string, args
 		](
 			m,
 			mreq,
-			nil,
+			unpackPublishPlatformFlowDefinitionParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PublishPlatformFlowDefinition(ctx, request)
+				response, err = s.h.PublishPlatformFlowDefinition(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.PublishPlatformFlowDefinition(ctx, request)
+		response, err = s.h.PublishPlatformFlowDefinition(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -36143,6 +36607,16 @@ func (s *Server) handlePublishPlatformIdpRequest(args [0]string, argsEscaped boo
 			return
 		}
 	}
+	params, err := decodePublishPlatformIdpParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodePublishPlatformIdpRequest(r)
@@ -36170,13 +36644,18 @@ func (s *Server) handlePublishPlatformIdpRequest(args [0]string, argsEscaped boo
 			OperationID:      "publishPlatformIdp",
 			Body:             request,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "expected_version",
+					In:   "query",
+				}: params.ExpectedVersion,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = *CreateIdpRequest
-			Params   = struct{}
+			Params   = PublishPlatformIdpParams
 			Response = PublishPlatformIdpRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -36186,14 +36665,14 @@ func (s *Server) handlePublishPlatformIdpRequest(args [0]string, argsEscaped boo
 		](
 			m,
 			mreq,
-			nil,
+			unpackPublishPlatformIdpParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PublishPlatformIdp(ctx, request)
+				response, err = s.h.PublishPlatformIdp(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.PublishPlatformIdp(ctx, request)
+		response, err = s.h.PublishPlatformIdp(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -36351,6 +36830,16 @@ func (s *Server) handlePublishPlatformPolicyRequest(args [0]string, argsEscaped 
 			return
 		}
 	}
+	params, err := decodePublishPlatformPolicyParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodePublishPlatformPolicyRequest(r)
@@ -36378,13 +36867,18 @@ func (s *Server) handlePublishPlatformPolicyRequest(args [0]string, argsEscaped 
 			OperationID:      "publishPlatformPolicy",
 			Body:             request,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "expected_version",
+					In:   "query",
+				}: params.ExpectedVersion,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = PublishPolicyRequest
-			Params   = struct{}
+			Params   = PublishPlatformPolicyParams
 			Response = PublishPlatformPolicyRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -36394,14 +36888,14 @@ func (s *Server) handlePublishPlatformPolicyRequest(args [0]string, argsEscaped 
 		](
 			m,
 			mreq,
-			nil,
+			unpackPublishPlatformPolicyParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PublishPlatformPolicy(ctx, request)
+				response, err = s.h.PublishPlatformPolicy(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.PublishPlatformPolicy(ctx, request)
+		response, err = s.h.PublishPlatformPolicy(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -36590,6 +37084,10 @@ func (s *Server) handlePublishPlatformSchemaRequest(args [0]string, argsEscaped 
 			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "expected_version",
+					In:   "query",
+				}: params.ExpectedVersion,
 				{
 					Name: "team_id",
 					In:   "query",
@@ -36814,6 +37312,10 @@ func (s *Server) handlePublishPolicyRequest(args [1]string, argsEscaped bool, w 
 					Name: "project_id",
 					In:   "path",
 				}: params.ProjectID,
+				{
+					Name: "expected_version",
+					In:   "query",
+				}: params.ExpectedVersion,
 			},
 			Raw: r,
 		}
@@ -37027,6 +37529,10 @@ func (s *Server) handlePublishSchemaRequest(args [1]string, argsEscaped bool, w 
 					Name: "project_id",
 					In:   "path",
 				}: params.ProjectID,
+				{
+					Name: "expected_version",
+					In:   "query",
+				}: params.ExpectedVersion,
 				{
 					Name: "team_id",
 					In:   "query",

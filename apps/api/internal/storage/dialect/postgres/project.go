@@ -142,6 +142,26 @@ func (ps projectStatements) SetProjectPasswordHashPolicy(ctx context.Context, pr
 	return wrapError(ps.client.QueryRow(ctx, setProjectPasswordHashPolicyStmt, projectID, encoded).Scan(&updatedAt))
 }
 
+const (
+	getProjectIntegrityModeStmt = `SELECT integrity_mode FROM zitadel_nextgen.projects WHERE id = $1`
+	setProjectIntegrityModeStmt = `UPDATE zitadel_nextgen.projects SET integrity_mode = $2, updated_at = now() WHERE id = $1 RETURNING id`
+)
+
+// GetProjectIntegrityMode implements [service.ProjectStatements].
+func (ps projectStatements) GetProjectIntegrityMode(ctx context.Context, projectID string) (domain.IntegrityMode, error) {
+	var mode string
+	if err := ps.client.QueryRow(ctx, getProjectIntegrityModeStmt, projectID).Scan(&mode); err != nil {
+		return "", wrapError(err)
+	}
+	return domain.ParseIntegrityMode(mode)
+}
+
+// SetProjectIntegrityMode implements [service.ProjectStatements].
+func (ps projectStatements) SetProjectIntegrityMode(ctx context.Context, projectID string, mode domain.IntegrityMode) error {
+	var id string
+	return wrapError(ps.client.QueryRow(ctx, setProjectIntegrityModeStmt, projectID, string(mode)).Scan(&id))
+}
+
 // ListProjects implements [service.ProjectStatements].
 func (ps projectStatements) ListProjects(ctx context.Context, filter *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error) {
 	projects, nextCursor, err := pagination.Page(filter.Pagination, projectSchema, func(limit uint32) ([]*domain.Project, error) {

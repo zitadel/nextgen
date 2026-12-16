@@ -108,6 +108,8 @@ post:
     the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
+  parameters:
+    - $ref: ../../../components/parameters/expected-version.yaml
   security:
     - oauth2:
         - policy.write
@@ -168,11 +170,13 @@ post:
     '409':
       $ref: ../../policies/errors/publishPolicy-conflict.yaml
     '500':
-      $ref: ../../../components/responses/internal-server-error-response.yaml
+      $ref: ../../policies/errors/publishPolicy-internal-server-error.yaml
     '501':
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../components/responses/service-unavailable-response.yaml
+    '422':
+      $ref: ../../policies/errors/publishPolicy-unprocessable-entity.yaml
     default:
       description: Any other error, with the shared error body.
       content:

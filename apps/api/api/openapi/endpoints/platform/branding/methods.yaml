@@ -21,6 +21,8 @@ post:
     the people who use the console, the CLI and other clients of the platform.
   tags:
     - Platform
+  parameters:
+    - $ref: ../../../components/parameters/expected-version.yaml
   security:
     - oauth2:
         - branding.write
@@ -47,11 +49,15 @@ post:
     '404':
       $ref: ../../branding/errors/publishBranding-not-found.yaml
     '500':
-      $ref: ../../../components/responses/internal-server-error-response.yaml
+      $ref: ../../branding/errors/publishBranding-internal-server-error.yaml
     '501':
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../components/responses/service-unavailable-response.yaml
+    '409':
+      $ref: ../../branding/errors/publishBranding-conflict.yaml
+    '422':
+      $ref: ../../branding/errors/publishBranding-unprocessable-entity.yaml
     default:
       description: Any other error, with the shared error body.
       content:

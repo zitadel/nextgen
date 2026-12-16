@@ -833,6 +833,10 @@ type PublishBrandingRes interface {
 	publishBrandingRes()
 }
 
+type PublishConfigurationRes interface {
+	publishConfigurationRes()
+}
+
 type PublishFlowDefinitionRes interface {
 	publishFlowDefinitionRes()
 }
@@ -847,6 +851,10 @@ type PublishPlatformApplicationRes interface {
 
 type PublishPlatformBrandingRes interface {
 	publishPlatformBrandingRes()
+}
+
+type PublishPlatformConfigurationRes interface {
+	publishPlatformConfigurationRes()
 }
 
 type PublishPlatformFlowDefinitionRes interface {

@@ -1,0 +1,3023 @@
+# Setup
+
+> POST /projects
+> {
+>   "name": "integrity-demo",
+>   "origins": [
+>     {
+>       "pattern": "http://main.localhost:3000",
+>       "kind": "primary"
+>     },
+>     {
+>       "pattern": "http://backoffice.localhost:3000",
+>       "kind": "primary"
+>     }
+>   ],
+>   "seed_defaults": false
+> }
+< 201
+< {
+<   "id": "proj_01M9ZMDYQFC6219X756V6ZX67N",
+<   "name": "integrity-demo",
+<   "project_secret": "<redacted>",
+<   "preview_secret": "<redacted>",
+<   "origins": [
+<     {
+<       "pattern": "http://main.localhost:3000",
+<       "kind": "primary"
+<     },
+<     {
+<       "pattern": "http://backoffice.localhost:3000",
+<       "kind": "primary"
+<     }
+<   ],
+<   "created_at": "2026-12-16T14:34:47Z"
+< }
+
+> PATCH /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/variables
+> {
+>   "GOOGLE_CLIENT_ID": "demo-client-id",
+>   "GOOGLE_CLIENT_SECRET": {
+>     "value": "demo-client-secret",
+>     "secret": true
+>   }
+> }
+< 200
+< {
+<   "GOOGLE_CLIENT_ID": {
+<     "primary": "demo-client-id",
+<     "preview": "demo-client-id"
+<   },
+<   "GOOGLE_CLIENT_SECRET": {
+<     "primary": {
+<       "secret": true
+<     }
+<   }
+< }
+
+> PATCH /projects/proj_01M9ZMDYQFC6219X756V6ZX67N
+> {
+>   "integrity_mode": "validate_on_save"
+> }
+< 200
+< {
+<   "id": "proj_01M9ZMDYQFC6219X756V6ZX67N",
+<   "name": "integrity-demo",
+<   "origins": [
+<     {
+<       "pattern": "http://main.localhost:3000",
+<       "kind": "primary"
+<     },
+<     {
+<       "pattern": "http://backoffice.localhost:3000",
+<       "kind": "primary"
+<     }
+<   ],
+<   "created_at": "2026-12-16T14:34:47Z",
+<   "updated_at": "2026-12-16T14:34:47Z",
+<   "password_hash": null,
+<   "owning_team_id": null,
+<   "integrity_mode": "validate_on_save"
+< }
+
+# Setup: apply the fixture folder
+
+> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/apply
+> {
+>   "bundle": {
+>     "schemas": [
+>       {
+>         "title": "EndUser",
+>         "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+>         "objectType": "end-user",
+>         "kind": "user-schema",
+>         "type": "object",
+>         "x-identifier": "email",
+>         "description": "The users of the integrity example.",
+>         "x-auth-methods": {
+>           "password": {
+>             "enabled": true
+>           },
+>           "passkey": {
+>             "enabled": true
+>           },
+>           "sso": {
+>             "enabled": true,
+>             "providers": [
+>               "google"
+>             ]
+>           }
+>         },
+>         "required": [
+>           "email",
+>           "name"
+>         ],
+>         "properties": {
+>           "email": {
+>             "type": "string",
+>             "format": "email",
+>             "x-unique": "project",
+>             "description": "The user's email address."
+>           },
+>           "name": {
+>             "type": "string",
+>             "description": "The user's name."
+>           }
+>         }
+>       }
+>     ],
+>     "flow_definitions": [
+>       {
+>         "name": "backoffice-login",
+>         "user_schema": "end-user",
+>         "purposes": {
+>           "login": "identifier",
+>           "register": "register"
+>         },
+>         "steps": [
+>           {
+>             "name": "identifier",
+>             "fields": [
+>               "email"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "identifier.action.continue"
+>               },
+>               {
+>                 "name": "register",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "identifier.action.register.link"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "password"
+>               },
+>               "user_not_found": {
+>                 "target": "register"
+>               },
+>               "register": {
+>                 "purpose": "register"
+>               }
+>             }
+>           },
+>           {
+>             "name": "password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "password.action.signin"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "passkey"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register",
+>             "fields": [
+>               "email",
+>               "name"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register.action.password"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "register.action.sign_in.link"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-password"
+>               },
+>               "user_already_exists": {
+>                 "target": "password"
+>               },
+>               "sign_in": {
+>                 "purpose": "login"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-password.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user",
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-passkey"
+>               },
+>               "user_already_exists": {
+>                 "target": "password"
+>               }
+>             }
+>           },
+>           {
+>             "name": "passkey",
+>             "fields": [],
+>             "actions": [
+>               {
+>                 "name": "passkey",
+>                 "kind": "passkey",
+>                 "primary": true,
+>                 "text_key": "passkey.action.passkey"
+>               },
+>               {
+>                 "name": "passkey_register",
+>                 "kind": "passkey_register",
+>                 "primary": false,
+>                 "text_key": "passkey.action.passkey_register"
+>               }
+>             ],
+>             "transitions": {
+>               "passkey": {
+>                 "target": "done"
+>               },
+>               "passkey_register": {
+>                 "target": "done"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-passkey",
+>             "fields": [],
+>             "actions": [
+>               {
+>                 "name": "passkey_register",
+>                 "kind": "passkey_register",
+>                 "primary": true,
+>                 "text_key": "register-passkey.action.passkey_register"
+>               }
+>             ],
+>             "transitions": {
+>               "passkey_register": {
+>                 "target": "done"
+>               }
+>             }
+>           },
+>           {
+>             "name": "done",
+>             "complete": "show"
+>           }
+>         ]
+>       },
+>       {
+>         "name": "main-login",
+>         "user_schema": "end-user",
+>         "purposes": {
+>           "login": "identifier",
+>           "register": "register"
+>         },
+>         "steps": [
+>           {
+>             "name": "identifier",
+>             "fields": [
+>               "email"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "identifier.action.continue"
+>               },
+>               {
+>                 "name": "register",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "identifier.action.register.link"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "password"
+>               },
+>               "user_not_found": {
+>                 "target": "register"
+>               },
+>               "register": {
+>                 "purpose": "register"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "password.action.signin"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register",
+>             "fields": [
+>               "email",
+>               "name"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register.action.password"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "register.action.sign_in.link"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-password"
+>               },
+>               "sign_in": {
+>                 "purpose": "login"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-password.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user",
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-sso",
+>             "fields": [
+>               "email",
+>               "name"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-sso.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user_with_sso",
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               }
+>             }
+>           },
+>           {
+>             "name": "sso-conflict",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "sso-conflict.action.submit"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "sso-conflict.action.sign_in"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "sign_in": {
+>                 "target": "identifier",
+>                 "purpose": "login"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "done",
+>             "complete": "show"
+>           }
+>         ]
+>       }
+>     ],
+>     "idps": [
+>       {
+>         "slug": "google",
+>         "protocol": "oidc",
+>         "template": "google",
+>         "display_name": "Google",
+>         "subject_claim": "sub",
+>         "claim_mapping": {
+>           "email": "email",
+>           "name": "name"
+>         },
+>         "verified_claims": {
+>           "email": "email_verified"
+>         },
+>         "provisioning": {
+>           "creation": "auto"
+>         },
+>         "oidc": {
+>           "issuer": "https://accounts.google.com",
+>           "client_id": "${{ GOOGLE_CLIENT_ID }}",
+>           "client_secret": "${{ GOOGLE_CLIENT_SECRET }}",
+>           "scopes": [
+>             "openid",
+>             "profile",
+>             "email"
+>           ],
+>           "static_authorize_parameters": {
+>             "prompt": "select_account"
+>           }
+>         }
+>       }
+>     ],
+>     "policies": [
+>       {
+>         "policy": "authentication",
+>         "config": {
+>           "mfa_enabled": false
+>         }
+>       },
+>       {
+>         "policy": "factor_enrollment",
+>         "config": {
+>           "first_enrollment": "none",
+>           "factor_enrollment_link_seconds": 86400
+>         }
+>       }
+>     ]
+>   }
+> }
+< 200
+< {
+<   "version": "dep_01M9ZMDYR6D9Q9ST4HZRKYPSJP",
+<   "live": true,
+<   "resources": [
+<     "flow_definition/backoffice-login",
+<     "flow_definition/main-login",
+<     "idp/google",
+<     "policy/authentication",
+<     "policy/factor_enrollment",
+<     "schema/end-user"
+<   ]
+< }
+= PASS setup: the fixture is live: 200
+
+# Case 1: add required field company to end-user
+
+> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/schemas
+> {
+>   "title": "EndUser",
+>   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+>   "objectType": "end-user",
+>   "kind": "user-schema",
+>   "type": "object",
+>   "x-identifier": "email",
+>   "description": "The users of the integrity example.",
+>   "x-auth-methods": {
+>     "password": {
+>       "enabled": true
+>     },
+>     "passkey": {
+>       "enabled": true
+>     },
+>     "sso": {
+>       "enabled": true,
+>       "providers": [
+>         "google"
+>       ]
+>     }
+>   },
+>   "required": [
+>     "email",
+>     "name",
+>     "company"
+>   ],
+>   "properties": {
+>     "email": {
+>       "type": "string",
+>       "format": "email",
+>       "x-unique": "project",
+>       "description": "The user's email address."
+>     },
+>     "name": {
+>       "type": "string",
+>       "description": "The user's name."
+>     },
+>     "company": {
+>       "type": "string",
+>       "description": "The user's company."
+>     }
+>   }
+> }
+< 422
+< {
+<   "code": "integrity.would_break",
+<   "message": "The change was not saved.",
+<   "details": {
+<     "details": {
+<       "failures": [
+<         {
+<           "resource": "flow_definition/backoffice-login",
+<           "rule": "required_field_not_collected",
+<           "field": "company",
+<           "message": "no step collects the required field company"
+<         },
+<         {
+<           "resource": "flow_definition/main-login",
+<           "rule": "required_field_not_collected",
+<           "field": "company",
+<           "message": "no step collects the required field company"
+<         }
+<       ]
+<     }
+<   }
+< }
+= PASS case 1: 422, both flows, required_field_not_collected: 422 flow_definition/backoffice-login:required_field_not_collected:company, flow_definition/main-login:required_field_not_collected:company
+
+# Case 2: add company as optional
+
+> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/schemas
+> {
+>   "title": "EndUser",
+>   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+>   "objectType": "end-user",
+>   "kind": "user-schema",
+>   "type": "object",
+>   "x-identifier": "email",
+>   "description": "The users of the integrity example.",
+>   "x-auth-methods": {
+>     "password": {
+>       "enabled": true
+>     },
+>     "passkey": {
+>       "enabled": true
+>     },
+>     "sso": {
+>       "enabled": true,
+>       "providers": [
+>         "google"
+>       ]
+>     }
+>   },
+>   "required": [
+>     "email",
+>     "name"
+>   ],
+>   "properties": {
+>     "email": {
+>       "type": "string",
+>       "format": "email",
+>       "x-unique": "project",
+>       "description": "The user's email address."
+>     },
+>     "name": {
+>       "type": "string",
+>       "description": "The user's name."
+>     },
+>     "company": {
+>       "type": "string",
+>       "description": "The user's company."
+>     }
+>   }
+> }
+< 201
+< zitadel-version: dep_01M9ZMDYRF55YEFNAZF2TQ7KJZ
+< {
+<   "id": "sch_01M9ZMDYREGT7CEFAC581Z1FXG",
+<   "schema": {
+<     "kind": "user-schema",
+<     "$schema": "https://json-schema.org/draft/2020-12/schema",
+<     "objectType": "end-user",
+<     "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+<     "x-auth-methods": {
+<       "password": {
+<         "enabled": true
+<       },
+<       "passkey": {
+<         "enabled": true
+<       },
+<       "sso": {
+<         "enabled": true,
+<         "providers": [
+<           "google"
+<         ]
+<       }
+<     },
+<     "x-identifier": "email",
+<     "properties": {
+<       "company": {
+<         "x-audit": false,
+<         "type": "string",
+<         "description": "The user's company."
+<       },
+<       "email": {
+<         "x-unique": "project",
+<         "x-audit": false,
+<         "type": "string",
+<         "format": "email",
+<         "description": "The user's email address."
+<       },
+<       "name": {
+<         "x-audit": false,
+<         "type": "string",
+<         "description": "The user's name."
+<       }
+<     },
+<     "type": "object",
+<     "description": "The users of the integrity example.",
+<     "required": [
+<       "email",
+<       "name"
+<     ],
+<     "title": "EndUser"
+<   },
+<   "metadata": {
+<     "created_at": "2026-12-16T14:34:47Z"
+<   }
+< }
+= PASS case 2: saved: 201
+
+# Case 3: add company to the sign-up step of both flows, one save each
+
+> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/flow_definitions
+> {
+>   "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
+>   "flow_definition": {
+>     "name": "main-login",
+>     "user_schema": "end-user",
+>     "purposes": {
+>       "login": "identifier",
+>       "register": "register"
+>     },
+>     "steps": [
+>       {
+>         "name": "identifier",
+>         "fields": [
+>           "email"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "identifier.action.continue"
+>           },
+>           {
+>             "name": "register",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "identifier.action.register.link"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "password"
+>           },
+>           "user_not_found": {
+>             "target": "register"
+>           },
+>           "register": {
+>             "purpose": "register"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "password",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "password.action.signin"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register",
+>         "fields": [
+>           "email",
+>           "name",
+>           "company"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register.action.password"
+>           },
+>           {
+>             "name": "sign_in",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "register.action.sign_in.link"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "register-password"
+>           },
+>           "sign_in": {
+>             "purpose": "login"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register-password",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register-password.action.submit"
+>           }
+>         ],
+>         "on_success": "create_user",
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register-sso",
+>         "fields": [
+>           "email",
+>           "name",
+>           "company"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register-sso.action.submit"
+>           }
+>         ],
+>         "on_success": "create_user_with_sso",
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           }
+>         }
+>       },
+>       {
+>         "name": "sso-conflict",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "sso-conflict.action.submit"
+>           },
+>           {
+>             "name": "sign_in",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "sso-conflict.action.sign_in"
+>           }
+>         ],
+>         "sso_providers": [
+>           "google"
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "done"
+>           },
+>           "sign_in": {
+>             "target": "identifier",
+>             "purpose": "login"
+>           },
+>           "sso_authenticated": {
+>             "target": "done"
+>           },
+>           "user_already_exists": {
+>             "target": "sso-conflict"
+>           },
+>           "sso_user_not_found": {
+>             "target": "register-sso"
+>           }
+>         }
+>       },
+>       {
+>         "name": "done",
+>         "complete": "show"
+>       }
+>     ]
+>   }
+> }
+< 201
+< zitadel-version: dep_01M9ZMDYRKQHQMSBV992XZ76G6
+< {
+<   "id": "flowdef_01M9ZMDYRJEQNRMCRQ3SGAKKZW",
+<   "project_id": "proj_01M9ZMDYQFC6219X756V6ZX67N",
+<   "flow_definition": {
+<     "name": "main-login",
+<     "user_schema": "end-user",
+<     "purposes": {
+<       "login": "identifier",
+<       "register": "register"
+<     },
+<     "audience": {},
+<     "steps": [
+<       {
+<         "name": "identifier",
+<         "fields": [
+<           "email"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "identifier.action.continue"
+<           },
+<           {
+<             "name": "register",
+<             "kind": "navigate",
+<             "text_key": "identifier.action.register.link"
+<           }
+<         ],
+<         "sso_providers": [
+<           "google"
+<         ],
+<         "transitions": {
+<           "register": {
+<             "purpose": "register"
+<           },
+<           "sso_authenticated": {
+<             "target": "done"
+<           },
+<           "sso_user_not_found": {
+<             "target": "register-sso"
+<           },
+<           "submit": {
+<             "target": "password"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           },
+<           "user_not_found": {
+<             "target": "register"
+<           }
+<         }
+<       },
+<       {
+<         "name": "password",
+<         "fields": [
+<           "x-auth-methods#password"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "password.action.signin"
+<           }
+<         ],
+<         "sso_providers": [
+<           "google"
+<         ],
+<         "transitions": {
+<           "sso_authenticated": {
+<             "target": "done"
+<           },
+<           "sso_user_not_found": {
+<             "target": "register-sso"
+<           },
+<           "submit": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register",
+<         "fields": [
+<           "email",
+<           "name",
+<           "company"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "register.action.password"
+<           },
+<           {
+<             "name": "sign_in",
+<             "kind": "navigate",
+<             "text_key": "register.action.sign_in.link"
+<           }
+<         ],
+<         "sso_providers": [
+<           "google"
+<         ],
+<         "transitions": {
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           },
+<           "sign_in": {
+<             "purpose": "login"
+<           },
+<           "sso_authenticated": {
+<             "target": "done"
+<           },
+<           "sso_user_not_found": {
+<             "target": "register-sso"
+<           },
+<           "submit": {
+<             "target": "register-password"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register-password",
+<         "fields": [
+<           "x-auth-methods#password"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "register-password.action.submit"
+<           }
+<         ],
+<         "on_success": "create_user",
+<         "transitions": {
+<           "submit": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register-sso",
+<         "fields": [
+<           "email",
+<           "name",
+<           "company"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "register-sso.action.submit"
+<           }
+<         ],
+<         "on_success": "create_user_with_sso",
+<         "transitions": {
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           },
+<           "submit": {
+<             "target": "done"
+<           }
+<         }
+<       },
+<       {
+<         "name": "sso-conflict",
+<         "fields": [
+<           "x-auth-methods#password"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "sso-conflict.action.submit"
+<           },
+<           {
+<             "name": "sign_in",
+<             "kind": "navigate",
+<             "text_key": "sso-conflict.action.sign_in"
+<           }
+<         ],
+<         "sso_providers": [
+<           "google"
+<         ],
+<         "transitions": {
+<           "sso_authenticated": {
+<             "target": "done"
+<           },
+<           "sso_user_not_found": {
+<             "target": "register-sso"
+<           },
+<           "submit": {
+<             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
+<           },
+<           "sign_in": {
+<             "target": "identifier",
+<             "purpose": "login"
+<           }
+<         }
+<       },
+<       {
+<         "name": "done",
+<         "complete": "show"
+<       }
+<     ]
+<   },
+<   "created_at": "2026-12-16T14:34:47Z",
+<   "updated_at": "2026-12-16T14:34:47Z"
+< }
+= PASS case 3: saved for main-login: 201
+
+> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/flow_definitions
+> {
+>   "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
+>   "flow_definition": {
+>     "name": "backoffice-login",
+>     "user_schema": "end-user",
+>     "purposes": {
+>       "login": "identifier",
+>       "register": "register"
+>     },
+>     "steps": [
+>       {
+>         "name": "identifier",
+>         "fields": [
+>           "email"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "identifier.action.continue"
+>           },
+>           {
+>             "name": "register",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "identifier.action.register.link"
+>           }
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "password"
+>           },
+>           "user_not_found": {
+>             "target": "register"
+>           },
+>           "register": {
+>             "purpose": "register"
+>           }
+>         }
+>       },
+>       {
+>         "name": "password",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "password.action.signin"
+>           }
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "passkey"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register",
+>         "fields": [
+>           "email",
+>           "name",
+>           "company"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register.action.password"
+>           },
+>           {
+>             "name": "sign_in",
+>             "kind": "navigate",
+>             "primary": false,
+>             "text_key": "register.action.sign_in.link"
+>           }
+>         ],
+>         "transitions": {
+>           "submit": {
+>             "target": "register-password"
+>           },
+>           "user_already_exists": {
+>             "target": "password"
+>           },
+>           "sign_in": {
+>             "purpose": "login"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register-password",
+>         "fields": [
+>           "x-auth-methods#password"
+>         ],
+>         "actions": [
+>           {
+>             "name": "submit",
+>             "kind": "submit",
+>             "primary": true,
+>             "text_key": "register-password.action.submit"
+>           }
+>         ],
+>         "on_success": "create_user",
+>         "transitions": {
+>           "submit": {
+>             "target": "register-passkey"
+>           },
+>           "user_already_exists": {
+>             "target": "password"
+>           }
+>         }
+>       },
+>       {
+>         "name": "passkey",
+>         "fields": [],
+>         "actions": [
+>           {
+>             "name": "passkey",
+>             "kind": "passkey",
+>             "primary": true,
+>             "text_key": "passkey.action.passkey"
+>           },
+>           {
+>             "name": "passkey_register",
+>             "kind": "passkey_register",
+>             "primary": false,
+>             "text_key": "passkey.action.passkey_register"
+>           }
+>         ],
+>         "transitions": {
+>           "passkey": {
+>             "target": "done"
+>           },
+>           "passkey_register": {
+>             "target": "done"
+>           }
+>         }
+>       },
+>       {
+>         "name": "register-passkey",
+>         "fields": [],
+>         "actions": [
+>           {
+>             "name": "passkey_register",
+>             "kind": "passkey_register",
+>             "primary": true,
+>             "text_key": "register-passkey.action.passkey_register"
+>           }
+>         ],
+>         "transitions": {
+>           "passkey_register": {
+>             "target": "done"
+>           }
+>         }
+>       },
+>       {
+>         "name": "done",
+>         "complete": "show"
+>       }
+>     ]
+>   }
+> }
+< 201
+< zitadel-version: dep_01M9ZMDYRRG5JT2D1A0Z4JZDEM
+< {
+<   "id": "flowdef_01M9ZMDYRQ4Q7BFG7TFT9B4GCY",
+<   "project_id": "proj_01M9ZMDYQFC6219X756V6ZX67N",
+<   "flow_definition": {
+<     "name": "backoffice-login",
+<     "user_schema": "end-user",
+<     "purposes": {
+<       "login": "identifier",
+<       "register": "register"
+<     },
+<     "audience": {},
+<     "steps": [
+<       {
+<         "name": "identifier",
+<         "fields": [
+<           "email"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "identifier.action.continue"
+<           },
+<           {
+<             "name": "register",
+<             "kind": "navigate",
+<             "text_key": "identifier.action.register.link"
+<           }
+<         ],
+<         "transitions": {
+<           "register": {
+<             "purpose": "register"
+<           },
+<           "submit": {
+<             "target": "password"
+<           },
+<           "user_not_found": {
+<             "target": "register"
+<           }
+<         }
+<       },
+<       {
+<         "name": "password",
+<         "fields": [
+<           "x-auth-methods#password"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "password.action.signin"
+<           }
+<         ],
+<         "transitions": {
+<           "submit": {
+<             "target": "passkey"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register",
+<         "fields": [
+<           "email",
+<           "name",
+<           "company"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "register.action.password"
+<           },
+<           {
+<             "name": "sign_in",
+<             "kind": "navigate",
+<             "text_key": "register.action.sign_in.link"
+<           }
+<         ],
+<         "transitions": {
+<           "sign_in": {
+<             "purpose": "login"
+<           },
+<           "submit": {
+<             "target": "register-password"
+<           },
+<           "user_already_exists": {
+<             "target": "password"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register-password",
+<         "fields": [
+<           "x-auth-methods#password"
+<         ],
+<         "actions": [
+<           {
+<             "name": "submit",
+<             "kind": "submit",
+<             "primary": true,
+<             "text_key": "register-password.action.submit"
+<           }
+<         ],
+<         "on_success": "create_user",
+<         "transitions": {
+<           "user_already_exists": {
+<             "target": "password"
+<           },
+<           "submit": {
+<             "target": "register-passkey"
+<           }
+<         }
+<       },
+<       {
+<         "name": "passkey",
+<         "actions": [
+<           {
+<             "name": "passkey",
+<             "kind": "passkey",
+<             "primary": true,
+<             "text_key": "passkey.action.passkey"
+<           },
+<           {
+<             "name": "passkey_register",
+<             "kind": "passkey_register",
+<             "text_key": "passkey.action.passkey_register"
+<           }
+<         ],
+<         "transitions": {
+<           "passkey_register": {
+<             "target": "done"
+<           },
+<           "passkey": {
+<             "target": "done"
+<           }
+<         }
+<       },
+<       {
+<         "name": "register-passkey",
+<         "actions": [
+<           {
+<             "name": "passkey_register",
+<             "kind": "passkey_register",
+<             "primary": true,
+<             "text_key": "register-passkey.action.passkey_register"
+<           }
+<         ],
+<         "transitions": {
+<           "passkey_register": {
+<             "target": "done"
+<           }
+<         }
+<       },
+<       {
+<         "name": "done",
+<         "complete": "show"
+<       }
+<     ]
+<   },
+<   "created_at": "2026-12-16T14:34:47Z",
+<   "updated_at": "2026-12-16T14:34:47Z"
+< }
+= PASS case 3: saved for backoffice-login: 201
+
+# Case 4: make company required
+
+> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/schemas
+> {
+>   "title": "EndUser",
+>   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+>   "objectType": "end-user",
+>   "kind": "user-schema",
+>   "type": "object",
+>   "x-identifier": "email",
+>   "description": "The users of the integrity example.",
+>   "x-auth-methods": {
+>     "password": {
+>       "enabled": true
+>     },
+>     "passkey": {
+>       "enabled": true
+>     },
+>     "sso": {
+>       "enabled": true,
+>       "providers": [
+>         "google"
+>       ]
+>     }
+>   },
+>   "required": [
+>     "email",
+>     "name",
+>     "company"
+>   ],
+>   "properties": {
+>     "email": {
+>       "type": "string",
+>       "format": "email",
+>       "x-unique": "project",
+>       "description": "The user's email address."
+>     },
+>     "name": {
+>       "type": "string",
+>       "description": "The user's name."
+>     },
+>     "company": {
+>       "type": "string",
+>       "description": "The user's company."
+>     }
+>   }
+> }
+< 201
+< zitadel-version: dep_01M9ZMDYRXR71A6C891Q2CXHRQ
+< {
+<   "id": "sch_01M9ZMDYRWXQ42ZQSKTDFARRTD",
+<   "schema": {
+<     "kind": "user-schema",
+<     "$schema": "https://json-schema.org/draft/2020-12/schema",
+<     "objectType": "end-user",
+<     "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+<     "x-auth-methods": {
+<       "password": {
+<         "enabled": true
+<       },
+<       "passkey": {
+<         "enabled": true
+<       },
+<       "sso": {
+<         "enabled": true,
+<         "providers": [
+<           "google"
+<         ]
+<       }
+<     },
+<     "x-identifier": "email",
+<     "properties": {
+<       "email": {
+<         "x-unique": "project",
+<         "x-audit": false,
+<         "description": "The user's email address.",
+<         "type": "string",
+<         "format": "email"
+<       },
+<       "name": {
+<         "x-audit": false,
+<         "type": "string",
+<         "description": "The user's name."
+<       },
+<       "company": {
+<         "x-audit": false,
+<         "type": "string",
+<         "description": "The user's company."
+<       }
+<     },
+<     "type": "object",
+<     "description": "The users of the integrity example.",
+<     "required": [
+<       "email",
+<       "name",
+<       "company"
+<     ],
+<     "title": "EndUser"
+<   },
+<   "metadata": {
+<     "created_at": "2026-12-16T14:34:47Z"
+<   }
+< }
+= PASS case 4: saved: 201
+
+# Case 9: after case 4, start a sign-up on each origin
+
+> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/flows
+> {
+>   "purpose": "register",
+>   "flow_definition_name": "main-login"
+> }
+< 201
+< {
+<   "id": "flow_01M9ZMDYS0CW312HKEWW7G03YH",
+<   "session_id": "sess_01M9ZMDYS0CW312HKEWXFRVV3Q",
+<   "step": {
+<     "name": "register",
+<     "texts": {
+<       "title_key": "register.title",
+<       "description_key": "register.description.sso"
+<     },
+<     "purpose": "register",
+<     "fields": [
+<       {
+<         "name": "email",
+<         "type": "email",
+<         "text_key": "register.field.email",
+<         "autocomplete": "username",
+<         "required": true,
+<         "validation": {
+<           "format": "email"
+<         }
+<       },
+<       {
+<         "name": "name",
+<         "type": "text",
+<         "text_key": "register.field.name",
+<         "required": true
+<       },
+<       {
+<         "name": "company",
+<         "type": "text",
+<         "text_key": "register.field.company",
+<         "required": true
+<       }
+<     ],
+<     "actions": [
+<       {
+<         "name": "submit",
+<         "kind": "submit",
+<         "primary": true,
+<         "text_key": "register.action.password"
+<       },
+<       {
+<         "name": "sign_in",
+<         "kind": "navigate",
+<         "primary": false,
+<         "text_key": "register.action.sign_in.link"
+<       }
+<     ],
+<     "gates": {},
+<     "sso_providers": [
+<       {
+<         "id": "google",
+<         "name": "Google",
+<         "template": "google"
+<       }
+<     ]
+<   },
+<   "branding": {
+<     "layout": "centered"
+<   }
+< }
+= PASS case 9: the sign-up step on http://main.localhost:3000 asks for company: 201
+
+> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/flows
+> {
+>   "purpose": "register",
+>   "flow_definition_name": "backoffice-login"
+> }
+< 201
+< {
+<   "id": "flow_01M9ZMDYS325SVEBEP1H0RW97X",
+<   "session_id": "sess_01M9ZMDYS325SVEBEP1JF61VAW",
+<   "step": {
+<     "name": "register",
+<     "texts": {
+<       "title_key": "register.title",
+<       "description_key": "register.description"
+<     },
+<     "purpose": "register",
+<     "fields": [
+<       {
+<         "name": "email",
+<         "type": "email",
+<         "text_key": "register.field.email",
+<         "autocomplete": "username",
+<         "required": true,
+<         "validation": {
+<           "format": "email"
+<         }
+<       },
+<       {
+<         "name": "name",
+<         "type": "text",
+<         "text_key": "register.field.name",
+<         "required": true
+<       },
+<       {
+<         "name": "company",
+<         "type": "text",
+<         "text_key": "register.field.company",
+<         "required": true
+<       }
+<     ],
+<     "actions": [
+<       {
+<         "name": "submit",
+<         "kind": "submit",
+<         "primary": true,
+<         "text_key": "register.action.password"
+<       },
+<       {
+<         "name": "sign_in",
+<         "kind": "navigate",
+<         "primary": false,
+<         "text_key": "register.action.sign_in.link"
+<       }
+<     ],
+<     "gates": {}
+<   },
+<   "branding": {
+<     "layout": "centered"
+<   }
+< }
+= PASS case 9: the sign-up step on http://backoffice.localhost:3000 asks for company: 201
+
+# Case 5: set mfa_enabled: true
+
+> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/policies
+> {
+>   "policy": "authentication",
+>   "config": {
+>     "mfa_enabled": true
+>   }
+> }
+< 422
+< {
+<   "code": "integrity.would_break",
+<   "message": "The change was not saved.",
+<   "details": {
+<     "details": {
+<       "failures": [
+<         {
+<           "resource": "flow_definition/main-login",
+<           "rule": "second_factor_missing",
+<           "message": "add an action of kind passkey to a step the login purpose reaches (identifier, password), because mfa_enabled: true needs it"
+<         }
+<       ]
+<     }
+<   }
+< }
+= PASS case 5: 422, main-login only: 422 flow_definition/main-login:second_factor_missing
+
+# Case 6: remove name from the schema
+
+> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/schemas
+> {
+>   "title": "EndUser",
+>   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+>   "objectType": "end-user",
+>   "kind": "user-schema",
+>   "type": "object",
+>   "x-identifier": "email",
+>   "description": "The users of the integrity example.",
+>   "x-auth-methods": {
+>     "password": {
+>       "enabled": true
+>     },
+>     "passkey": {
+>       "enabled": true
+>     },
+>     "sso": {
+>       "enabled": true,
+>       "providers": [
+>         "google"
+>       ]
+>     }
+>   },
+>   "required": [
+>     "email",
+>     "company"
+>   ],
+>   "properties": {
+>     "email": {
+>       "type": "string",
+>       "format": "email",
+>       "x-unique": "project",
+>       "description": "The user's email address."
+>     },
+>     "company": {
+>       "type": "string",
+>       "description": "The user's company."
+>     }
+>   }
+> }
+< 422
+< {
+<   "code": "integrity.would_break",
+<   "message": "The change was not saved.",
+<   "details": {
+<     "details": {
+<       "failures": [
+<         {
+<           "resource": "flow_definition/backoffice-login",
+<           "rule": "unknown_field",
+<           "field": "name",
+<           "message": "step \"register\": flow field: not a property in the user schema: \"name\""
+<         },
+<         {
+<           "resource": "flow_definition/main-login",
+<           "rule": "unknown_field",
+<           "field": "name",
+<           "message": "step \"register\": flow field: not a property in the user schema: \"name\""
+<         }
+<       ]
+<     }
+<   }
+< }
+= PASS case 6: 422, both flows, unknown_field: 422 flow_definition/backoffice-login:unknown_field:name, flow_definition/main-login:unknown_field:name
+
+# Case 7: apply a folder that adds a required field and collects it in both flows
+
+> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/apply
+> {
+>   "bundle": {
+>     "schemas": [
+>       {
+>         "title": "EndUser",
+>         "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+>         "objectType": "end-user",
+>         "kind": "user-schema",
+>         "type": "object",
+>         "x-identifier": "email",
+>         "description": "The users of the integrity example.",
+>         "x-auth-methods": {
+>           "password": {
+>             "enabled": true
+>           },
+>           "passkey": {
+>             "enabled": true
+>           },
+>           "sso": {
+>             "enabled": true,
+>             "providers": [
+>               "google"
+>             ]
+>           }
+>         },
+>         "required": [
+>           "email",
+>           "name",
+>           "company",
+>           "department"
+>         ],
+>         "properties": {
+>           "email": {
+>             "type": "string",
+>             "format": "email",
+>             "x-unique": "project",
+>             "description": "The user's email address."
+>           },
+>           "name": {
+>             "type": "string",
+>             "description": "The user's name."
+>           },
+>           "company": {
+>             "type": "string",
+>             "description": "The user's company."
+>           },
+>           "department": {
+>             "type": "string",
+>             "description": "The user's department."
+>           }
+>         }
+>       }
+>     ],
+>     "flow_definitions": [
+>       {
+>         "name": "main-login",
+>         "user_schema": "end-user",
+>         "purposes": {
+>           "login": "identifier",
+>           "register": "register"
+>         },
+>         "steps": [
+>           {
+>             "name": "identifier",
+>             "fields": [
+>               "email"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "identifier.action.continue"
+>               },
+>               {
+>                 "name": "register",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "identifier.action.register.link"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "password"
+>               },
+>               "user_not_found": {
+>                 "target": "register"
+>               },
+>               "register": {
+>                 "purpose": "register"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "password.action.signin"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register",
+>             "fields": [
+>               "email",
+>               "name",
+>               "company",
+>               "department"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register.action.password"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "register.action.sign_in.link"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-password"
+>               },
+>               "sign_in": {
+>                 "purpose": "login"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-password.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user",
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-sso",
+>             "fields": [
+>               "email",
+>               "name",
+>               "company",
+>               "department"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-sso.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user_with_sso",
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               }
+>             }
+>           },
+>           {
+>             "name": "sso-conflict",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "sso-conflict.action.submit"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "sso-conflict.action.sign_in"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "sign_in": {
+>                 "target": "identifier",
+>                 "purpose": "login"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "done",
+>             "complete": "show"
+>           }
+>         ]
+>       },
+>       {
+>         "name": "backoffice-login",
+>         "user_schema": "end-user",
+>         "purposes": {
+>           "login": "identifier",
+>           "register": "register"
+>         },
+>         "steps": [
+>           {
+>             "name": "identifier",
+>             "fields": [
+>               "email"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "identifier.action.continue"
+>               },
+>               {
+>                 "name": "register",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "identifier.action.register.link"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "password"
+>               },
+>               "user_not_found": {
+>                 "target": "register"
+>               },
+>               "register": {
+>                 "purpose": "register"
+>               }
+>             }
+>           },
+>           {
+>             "name": "password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "password.action.signin"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "passkey"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register",
+>             "fields": [
+>               "email",
+>               "name",
+>               "company",
+>               "department"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register.action.password"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "register.action.sign_in.link"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-password"
+>               },
+>               "user_already_exists": {
+>                 "target": "password"
+>               },
+>               "sign_in": {
+>                 "purpose": "login"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-password.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user",
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-passkey"
+>               },
+>               "user_already_exists": {
+>                 "target": "password"
+>               }
+>             }
+>           },
+>           {
+>             "name": "passkey",
+>             "fields": [],
+>             "actions": [
+>               {
+>                 "name": "passkey",
+>                 "kind": "passkey",
+>                 "primary": true,
+>                 "text_key": "passkey.action.passkey"
+>               },
+>               {
+>                 "name": "passkey_register",
+>                 "kind": "passkey_register",
+>                 "primary": false,
+>                 "text_key": "passkey.action.passkey_register"
+>               }
+>             ],
+>             "transitions": {
+>               "passkey": {
+>                 "target": "done"
+>               },
+>               "passkey_register": {
+>                 "target": "done"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-passkey",
+>             "fields": [],
+>             "actions": [
+>               {
+>                 "name": "passkey_register",
+>                 "kind": "passkey_register",
+>                 "primary": true,
+>                 "text_key": "register-passkey.action.passkey_register"
+>               }
+>             ],
+>             "transitions": {
+>               "passkey_register": {
+>                 "target": "done"
+>               }
+>             }
+>           },
+>           {
+>             "name": "done",
+>             "complete": "show"
+>           }
+>         ]
+>       }
+>     ],
+>     "idps": [
+>       {
+>         "slug": "google",
+>         "protocol": "oidc",
+>         "template": "google",
+>         "display_name": "Google",
+>         "subject_claim": "sub",
+>         "claim_mapping": {
+>           "email": "email",
+>           "name": "name"
+>         },
+>         "verified_claims": {
+>           "email": "email_verified"
+>         },
+>         "provisioning": {
+>           "creation": "auto"
+>         },
+>         "oidc": {
+>           "issuer": "https://accounts.google.com",
+>           "client_id": "${{ GOOGLE_CLIENT_ID }}",
+>           "client_secret": "${{ GOOGLE_CLIENT_SECRET }}",
+>           "scopes": [
+>             "openid",
+>             "profile",
+>             "email"
+>           ],
+>           "static_authorize_parameters": {
+>             "prompt": "select_account"
+>           }
+>         }
+>       }
+>     ],
+>     "policies": [
+>       {
+>         "policy": "authentication",
+>         "config": {
+>           "mfa_enabled": false
+>         }
+>       },
+>       {
+>         "policy": "factor_enrollment",
+>         "config": {
+>           "first_enrollment": "none",
+>           "factor_enrollment_link_seconds": 86400
+>         }
+>       }
+>     ]
+>   },
+>   "dry_run": true
+> }
+< 200
+< {
+<   "version": "dep_01M9ZMDYRXR71A6C891Q2CXHRQ",
+<   "live": false,
+<   "resources": [
+<     "flow_definition/backoffice-login",
+<     "flow_definition/main-login",
+<     "idp/google",
+<     "policy/authentication",
+<     "policy/factor_enrollment",
+<     "schema/end-user"
+<   ]
+< }
+= PASS case 7: the dry run passes and writes nothing: 200
+
+> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/apply
+> {
+>   "bundle": {
+>     "schemas": [
+>       {
+>         "title": "EndUser",
+>         "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
+>         "objectType": "end-user",
+>         "kind": "user-schema",
+>         "type": "object",
+>         "x-identifier": "email",
+>         "description": "The users of the integrity example.",
+>         "x-auth-methods": {
+>           "password": {
+>             "enabled": true
+>           },
+>           "passkey": {
+>             "enabled": true
+>           },
+>           "sso": {
+>             "enabled": true,
+>             "providers": [
+>               "google"
+>             ]
+>           }
+>         },
+>         "required": [
+>           "email",
+>           "name",
+>           "company",
+>           "department"
+>         ],
+>         "properties": {
+>           "email": {
+>             "type": "string",
+>             "format": "email",
+>             "x-unique": "project",
+>             "description": "The user's email address."
+>           },
+>           "name": {
+>             "type": "string",
+>             "description": "The user's name."
+>           },
+>           "company": {
+>             "type": "string",
+>             "description": "The user's company."
+>           },
+>           "department": {
+>             "type": "string",
+>             "description": "The user's department."
+>           }
+>         }
+>       }
+>     ],
+>     "flow_definitions": [
+>       {
+>         "name": "main-login",
+>         "user_schema": "end-user",
+>         "purposes": {
+>           "login": "identifier",
+>           "register": "register"
+>         },
+>         "steps": [
+>           {
+>             "name": "identifier",
+>             "fields": [
+>               "email"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "identifier.action.continue"
+>               },
+>               {
+>                 "name": "register",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "identifier.action.register.link"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "password"
+>               },
+>               "user_not_found": {
+>                 "target": "register"
+>               },
+>               "register": {
+>                 "purpose": "register"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "password.action.signin"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register",
+>             "fields": [
+>               "email",
+>               "name",
+>               "company",
+>               "department"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register.action.password"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "register.action.sign_in.link"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-password"
+>               },
+>               "sign_in": {
+>                 "purpose": "login"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-password.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user",
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-sso",
+>             "fields": [
+>               "email",
+>               "name",
+>               "company",
+>               "department"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-sso.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user_with_sso",
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               }
+>             }
+>           },
+>           {
+>             "name": "sso-conflict",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "sso-conflict.action.submit"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "sso-conflict.action.sign_in"
+>               }
+>             ],
+>             "sso_providers": [
+>               "google"
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "done"
+>               },
+>               "sign_in": {
+>                 "target": "identifier",
+>                 "purpose": "login"
+>               },
+>               "sso_authenticated": {
+>                 "target": "done"
+>               },
+>               "user_already_exists": {
+>                 "target": "sso-conflict"
+>               },
+>               "sso_user_not_found": {
+>                 "target": "register-sso"
+>               }
+>             }
+>           },
+>           {
+>             "name": "done",
+>             "complete": "show"
+>           }
+>         ]
+>       },
+>       {
+>         "name": "backoffice-login",
+>         "user_schema": "end-user",
+>         "purposes": {
+>           "login": "identifier",
+>           "register": "register"
+>         },
+>         "steps": [
+>           {
+>             "name": "identifier",
+>             "fields": [
+>               "email"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "identifier.action.continue"
+>               },
+>               {
+>                 "name": "register",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "identifier.action.register.link"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "password"
+>               },
+>               "user_not_found": {
+>                 "target": "register"
+>               },
+>               "register": {
+>                 "purpose": "register"
+>               }
+>             }
+>           },
+>           {
+>             "name": "password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "password.action.signin"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "passkey"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register",
+>             "fields": [
+>               "email",
+>               "name",
+>               "company",
+>               "department"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register.action.password"
+>               },
+>               {
+>                 "name": "sign_in",
+>                 "kind": "navigate",
+>                 "primary": false,
+>                 "text_key": "register.action.sign_in.link"
+>               }
+>             ],
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-password"
+>               },
+>               "user_already_exists": {
+>                 "target": "password"
+>               },
+>               "sign_in": {
+>                 "purpose": "login"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-password",
+>             "fields": [
+>               "x-auth-methods#password"
+>             ],
+>             "actions": [
+>               {
+>                 "name": "submit",
+>                 "kind": "submit",
+>                 "primary": true,
+>                 "text_key": "register-password.action.submit"
+>               }
+>             ],
+>             "on_success": "create_user",
+>             "transitions": {
+>               "submit": {
+>                 "target": "register-passkey"
+>               },
+>               "user_already_exists": {
+>                 "target": "password"
+>               }
+>             }
+>           },
+>           {
+>             "name": "passkey",
+>             "fields": [],
+>             "actions": [
+>               {
+>                 "name": "passkey",
+>                 "kind": "passkey",
+>                 "primary": true,
+>                 "text_key": "passkey.action.passkey"
+>               },
+>               {
+>                 "name": "passkey_register",
+>                 "kind": "passkey_register",
+>                 "primary": false,
+>                 "text_key": "passkey.action.passkey_register"
+>               }
+>             ],
+>             "transitions": {
+>               "passkey": {
+>                 "target": "done"
+>               },
+>               "passkey_register": {
+>                 "target": "done"
+>               }
+>             }
+>           },
+>           {
+>             "name": "register-passkey",
+>             "fields": [],
+>             "actions": [
+>               {
+>                 "name": "passkey_register",
+>                 "kind": "passkey_register",
+>                 "primary": true,
+>                 "text_key": "register-passkey.action.passkey_register"
+>               }
+>             ],
+>             "transitions": {
+>               "passkey_register": {
+>                 "target": "done"
+>               }
+>             }
+>           },
+>           {
+>             "name": "done",
+>             "complete": "show"
+>           }
+>         ]
+>       }
+>     ],
+>     "idps": [
+>       {
+>         "slug": "google",
+>         "protocol": "oidc",
+>         "template": "google",
+>         "display_name": "Google",
+>         "subject_claim": "sub",
+>         "claim_mapping": {
+>           "email": "email",
+>           "name": "name"
+>         },
+>         "verified_claims": {
+>           "email": "email_verified"
+>         },
+>         "provisioning": {
+>           "creation": "auto"
+>         },
+>         "oidc": {
+>           "issuer": "https://accounts.google.com",
+>           "client_id": "${{ GOOGLE_CLIENT_ID }}",
+>           "client_secret": "${{ GOOGLE_CLIENT_SECRET }}",
+>           "scopes": [
+>             "openid",
+>             "profile",
+>             "email"
+>           ],
+>           "static_authorize_parameters": {
+>             "prompt": "select_account"
+>           }
+>         }
+>       }
+>     ],
+>     "policies": [
+>       {
+>         "policy": "authentication",
+>         "config": {
+>           "mfa_enabled": false
+>         }
+>       },
+>       {
+>         "policy": "factor_enrollment",
+>         "config": {
+>           "first_enrollment": "none",
+>           "factor_enrollment_link_seconds": 86400
+>         }
+>       }
+>     ]
+>   }
+> }
+< 200
+< {
+<   "version": "dep_01M9ZMDYSJXJ1RKW70GMRGX2JA",
+<   "live": true,
+<   "resources": [
+<     "flow_definition/backoffice-login",
+<     "flow_definition/main-login",
+<     "idp/google",
+<     "policy/authentication",
+<     "policy/factor_enrollment",
+<     "schema/end-user"
+<   ]
+< }
+= PASS case 7: 200: 200
+
+# Case 8: save with a stale expected_version
+
+> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/policies?expected_version=dep_01M9ZMDYR6D9Q9ST4HZRKYPSJP
+> {
+>   "policy": "authentication",
+>   "config": {
+>     "mfa_enabled": false
+>   }
+> }
+< 409
+< {
+<   "code": "integrity.version_conflict",
+<   "message": "The configuration changed since expected_version.",
+<   "details": {
+<     "details": {
+<       "version": "dep_01M9ZMDYSJXJ1RKW70GMRGX2JA"
+<     }
+<   }
+< }
+= PASS case 8: 409 naming the current version: 409
+
+# CLI: zitadel apply <file> with a change that would break both flows
+
+$ zitadel apply .zitadel/schemas/end-user.json --non-interactive
+  Error: Not saved. It would break:
+    flow_definition/backoffice-login: no step collects the required field team (required_field_not_collected)
+    flow_definition/main-login: no step collects the required field team (required_field_not_collected) (E_VALIDATION)
+  Fix what is listed, or save the resources it names in the same apply.
+  
+  project proj_01M9ZMDYQFC6219X756V6ZX67N on 127.0.0.1:62000
+  (exit 3)
+= PASS cli: apply <file> lists the failures: exit 3
+
+# CLI: zitadel apply --dry-run, then zitadel apply, on the fixture folder
+
+$ zitadel apply --dry-run --non-interactive
+  Valid. Nothing was saved.
+  (exit 0)
+= PASS cli: apply --dry-run validates and writes nothing: exit 0
+
+$ zitadel apply --non-interactive
+  Saved. Live now.
+  (exit 0)
+= PASS cli: apply prints Saved. Live now.: exit 0
+
+$ zitadel --help
+  Manage your Zitadel project and local identity server from the command line.
+  
+  Usage
+    zitadel <command> [flags]
+  
+  Run a command below. Use `zitadel <command> --help` to see its options.
+  
+  Getting started
+    claim                  Claim this project to make it permanent
+    doctor                 Verify local runtime and project state
+  
+  Local server
+    start                  Start a local Zitadel server
+    stop                   Stop the local Zitadel server
+    status                 Summarize the local Zitadel server and project state
+    logs                   Show local Zitadel server logs
+    console                Open the console of the server the project uses
+    reset                  Delete the local Zitadel server runtime and data
+  
+  Users and access
+    user                   Create and manage users
+    team                   Create and manage teams
+    role-assignment        Assign roles on a project to users and teams
+    session                View and revoke sessions
+    delegation             View and revoke what agents may do for users
+    invitation             Invite people into the project with a link
+    login                  Sign in to a Zitadel server as yourself, in the browser
+    personal-access-token  Create, list and revoke your personal access tokens
+    logout                 Forget your sign-in at a Zitadel server on this machine
+  
+  Sign-in
+    auth-method            Configure how users sign in
+    idp                    Manage identity provider connections
+    schema                 View user schemas
+    branding               Manage the login branding
+    flow-definition        View login flows
+    policy                 View and test policies
+    application            Create and view applications
+  
+  Project settings
+    project                Create, view and update projects
+    env                    Show and bind environments
+    origin                 Manage the project's allowed origins
+    variable               Manage project variables
+    upgrade                Upgrade this project to the latest Zitadel release
+    apply                  Save your local configuration and make it live
+    settings               Change the project's protocol settings
+  
+  Releases
+    preview                Deploy and manage pull-request preview URLs
+    pull                   Rebuild your .zitadel/ files from a release
+  
+  API and events
+    event                  View events
+    api                    Call any operation of the Zitadel API
+    resources              List the resources this CLI manages
+  
+  Platform accounts
+    platform               Manage the people who sign in to Zitadel, their teams, sessions and admins
+  
+  CLI
+    commands               List all zitadel commands
+    search                 Search for a command
+    autocomplete           Display autocomplete installation instructions
+    version                Show the CLI version
+    which                  Show which plugin a command is in
+  
+  Flags
+    -h, --help  Show help for command
+    --version   Show zitadel version
+  
+  Examples
+    $ zitadel start
+    $ zitadel project create --origin http://localhost:3000
+    $ zitadel doctor
+  (exit 0)
+= PASS cli: help lists apply and leaves deploy, release and deployment out: see above
+
+# Summary
+PASS  setup: the fixture is live  (200)
+PASS  case 1: 422, both flows, required_field_not_collected  (422 flow_definition/backoffice-login:required_field_not_collected:company, flow_definition/main-login:required_field_not_collected:company)
+PASS  case 2: saved  (201)
+PASS  case 3: saved for main-login  (201)
+PASS  case 3: saved for backoffice-login  (201)
+PASS  case 4: saved  (201)
+PASS  case 9: the sign-up step on http://main.localhost:3000 asks for company  (201)
+PASS  case 9: the sign-up step on http://backoffice.localhost:3000 asks for company  (201)
+PASS  case 5: 422, main-login only  (422 flow_definition/main-login:second_factor_missing)
+PASS  case 6: 422, both flows, unknown_field  (422 flow_definition/backoffice-login:unknown_field:name, flow_definition/main-login:unknown_field:name)
+PASS  case 7: the dry run passes and writes nothing  (200)
+PASS  case 7: 200  (200)
+PASS  case 8: 409 naming the current version  (409)
+PASS  cli: apply <file> lists the failures  (exit 3)
+PASS  cli: apply --dry-run validates and writes nothing  (exit 0)
+PASS  cli: apply prints Saved. Live now.  (exit 0)
+PASS  cli: help lists apply and leaves deploy, release and deployment out  (see above)

@@ -3498,6 +3498,92 @@ func (s *ApplicationUpdatedEventDelegationType) UnmarshalText(data []byte) error
 	}
 }
 
+// The resources to save, and how to save them.
+// Ref: #
+type ApplyRequest struct {
+	Bundle ConfigurationBundle `json:"bundle"`
+	// The `version` the caller last saw. When the project's configuration has changed since, the request
+	// answers `409` with `integrity.version_conflict` and writes nothing.
+	ExpectedVersion OptString `json:"expected_version"`
+	// Check the change and write nothing.
+	DryRun OptBool `json:"dry_run"`
+}
+
+// GetBundle returns the value of Bundle.
+func (s *ApplyRequest) GetBundle() ConfigurationBundle {
+	return s.Bundle
+}
+
+// GetExpectedVersion returns the value of ExpectedVersion.
+func (s *ApplyRequest) GetExpectedVersion() OptString {
+	return s.ExpectedVersion
+}
+
+// GetDryRun returns the value of DryRun.
+func (s *ApplyRequest) GetDryRun() OptBool {
+	return s.DryRun
+}
+
+// SetBundle sets the value of Bundle.
+func (s *ApplyRequest) SetBundle(val ConfigurationBundle) {
+	s.Bundle = val
+}
+
+// SetExpectedVersion sets the value of ExpectedVersion.
+func (s *ApplyRequest) SetExpectedVersion(val OptString) {
+	s.ExpectedVersion = val
+}
+
+// SetDryRun sets the value of DryRun.
+func (s *ApplyRequest) SetDryRun(val OptBool) {
+	s.DryRun = val
+}
+
+// The outcome of an accepted change.
+// Ref: #
+type ApplyResponse struct {
+	// Names the project's live configuration. Opaque. Send it as `expected_version` to refuse a later
+	// write made on top of something else. Empty when nothing is live yet, which only a dry run answers.
+	Version string `json:"version"`
+	// Whether the change is live. False for a dry run.
+	Live bool `json:"live"`
+	// Every resource of the live configuration, the saved ones included.
+	Resources []string `json:"resources"`
+}
+
+// GetVersion returns the value of Version.
+func (s *ApplyResponse) GetVersion() string {
+	return s.Version
+}
+
+// GetLive returns the value of Live.
+func (s *ApplyResponse) GetLive() bool {
+	return s.Live
+}
+
+// GetResources returns the value of Resources.
+func (s *ApplyResponse) GetResources() []string {
+	return s.Resources
+}
+
+// SetVersion sets the value of Version.
+func (s *ApplyResponse) SetVersion(val string) {
+	s.Version = val
+}
+
+// SetLive sets the value of Live.
+func (s *ApplyResponse) SetLive(val bool) {
+	s.Live = val
+}
+
+// SetResources sets the value of Resources.
+func (s *ApplyResponse) SetResources(val []string) {
+	s.Resources = val
+}
+
+func (*ApplyResponse) publishConfigurationRes()         {}
+func (*ApplyResponse) publishPlatformConfigurationRes() {}
+
 // Merged schema.
 // Ref: #
 type AttAlreadyHandedOff struct {
@@ -14063,7 +14149,6 @@ func (*BadRequestResponse) getPlatformOAuthSettingsRes()        {}
 func (*BadRequestResponse) getPlatformPolicyRes()               {}
 func (*BadRequestResponse) getPlatformPolicyRevisionRes()       {}
 func (*BadRequestResponse) getPlatformReleaseRes()              {}
-func (*BadRequestResponse) getPlatformRes()                     {}
 func (*BadRequestResponse) getPlatformSchemaRes()               {}
 func (*BadRequestResponse) getPlatformSessionRes()              {}
 func (*BadRequestResponse) getPlatformTeamRes()                 {}
@@ -14075,7 +14160,6 @@ func (*BadRequestResponse) getPolicyRes()                       {}
 func (*BadRequestResponse) getPolicyRevisionRes()               {}
 func (*BadRequestResponse) getProjectClaimStatusRes()           {}
 func (*BadRequestResponse) getProjectClaimWindowRes()           {}
-func (*BadRequestResponse) getProjectRes()                      {}
 func (*BadRequestResponse) getReadyRes()                        {}
 func (*BadRequestResponse) getReleaseRes()                      {}
 func (*BadRequestResponse) getRoleAssignmentRes()               {}
@@ -31560,6 +31644,59 @@ func (*DeleteVariableNotFound) deleteVariableRes()         {}
 
 // Merged schema.
 // Ref: #
+type DepConflict struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptDepConflictDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *DepConflict) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *DepConflict) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *DepConflict) GetDetails() OptDepConflictDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *DepConflict) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *DepConflict) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *DepConflict) SetDetails(val OptDepConflictDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type DepConflictDetails map[string]jx.Raw
+
+func (s *DepConflictDetails) init() DepConflictDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
 type DepInvalid struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -47377,6 +47514,76 @@ func NewPolNotFoundGetPolicyRevisionNotFound(v PolNotFound) GetPolicyRevisionNot
 func (*GetPolicyRevisionNotFound) getPlatformPolicyRevisionRes() {}
 func (*GetPolicyRevisionNotFound) getPolicyRevisionRes()         {}
 
+// GetProjectBadRequest represents sum type.
+type GetProjectBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                 GetProjectBadRequestType
+	IntegrityModeInvalid IntegrityModeInvalid
+	ReqInvalid           ReqInvalid
+}
+
+// GetProjectBadRequestType is oneOf type of GetProjectBadRequest.
+type GetProjectBadRequestType string
+
+// Possible values for GetProjectBadRequestType.
+const (
+	IntegrityModeInvalidGetProjectBadRequest GetProjectBadRequestType = "integrity.mode_invalid"
+	ReqInvalidGetProjectBadRequest           GetProjectBadRequestType = "req.invalid"
+)
+
+// IsIntegrityModeInvalid reports whether GetProjectBadRequest is IntegrityModeInvalid.
+func (s GetProjectBadRequest) IsIntegrityModeInvalid() bool {
+	return s.Type == IntegrityModeInvalidGetProjectBadRequest
+}
+
+// IsReqInvalid reports whether GetProjectBadRequest is ReqInvalid.
+func (s GetProjectBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetProjectBadRequest }
+
+// SetIntegrityModeInvalid sets GetProjectBadRequest to IntegrityModeInvalid.
+func (s *GetProjectBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
+	s.Type = IntegrityModeInvalidGetProjectBadRequest
+	s.IntegrityModeInvalid = v
+}
+
+// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if GetProjectBadRequest is IntegrityModeInvalid.
+func (s GetProjectBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
+	if !s.IsIntegrityModeInvalid() {
+		return v, false
+	}
+	return s.IntegrityModeInvalid, true
+}
+
+// NewIntegrityModeInvalidGetProjectBadRequest returns new GetProjectBadRequest from IntegrityModeInvalid.
+func NewIntegrityModeInvalidGetProjectBadRequest(v IntegrityModeInvalid) GetProjectBadRequest {
+	var s GetProjectBadRequest
+	s.SetIntegrityModeInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets GetProjectBadRequest to ReqInvalid.
+func (s *GetProjectBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidGetProjectBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if GetProjectBadRequest is ReqInvalid.
+func (s GetProjectBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidGetProjectBadRequest returns new GetProjectBadRequest from ReqInvalid.
+func NewReqInvalidGetProjectBadRequest(v ReqInvalid) GetProjectBadRequest {
+	var s GetProjectBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*GetProjectBadRequest) getPlatformRes() {}
+func (*GetProjectBadRequest) getProjectRes()  {}
+
 // GetProjectClaimStatusForbidden represents sum type.
 type GetProjectClaimStatusForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -50311,6 +50518,59 @@ func (s *IdpEndpointsPartialDetails) init() IdpEndpointsPartialDetails {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type IdpFieldImmutable struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIdpFieldImmutableDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IdpFieldImmutable) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IdpFieldImmutable) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IdpFieldImmutable) GetDetails() OptIdpFieldImmutableDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IdpFieldImmutable) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IdpFieldImmutable) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IdpFieldImmutable) SetDetails(val OptIdpFieldImmutableDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IdpFieldImmutableDetails map[string]jx.Raw
+
+func (s *IdpFieldImmutableDetails) init() IdpFieldImmutableDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // The field to filter or sort identity providers by, one of:
 //
 //   - `slug`: unique within the project. `equals` returns the newest revision of that identity provider
@@ -51923,6 +52183,275 @@ func (s *InitClaimResponse) SetExpiresAt(val time.Time) {
 
 func (*InitClaimResponse) createProjectClaimRes() {}
 
+// How the project keeps its sign-in configuration consistent. `off` unless set.
+//
+//   - `off`: a save writes a revision, and nothing is served until it is released and deployed.
+//   - `validate_on_save`: a save is checked against everything else that is live. An accepted save is
+//     live at once, and a refused one writes nothing.
+//   - `pinned_logins`: a save never changes what a Login serves. A Login moves to newer revisions only
+//     when it is updated.
+//
+// Ref: #
+type IntegrityMode string
+
+const (
+	IntegrityModeOff            IntegrityMode = "off"
+	IntegrityModeValidateOnSave IntegrityMode = "validate_on_save"
+	IntegrityModePinnedLogins   IntegrityMode = "pinned_logins"
+)
+
+// AllValues returns all IntegrityMode values.
+func (IntegrityMode) AllValues() []IntegrityMode {
+	return []IntegrityMode{
+		IntegrityModeOff,
+		IntegrityModeValidateOnSave,
+		IntegrityModePinnedLogins,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s IntegrityMode) MarshalText() ([]byte, error) {
+	switch s {
+	case IntegrityModeOff:
+		return []byte(s), nil
+	case IntegrityModeValidateOnSave:
+		return []byte(s), nil
+	case IntegrityModePinnedLogins:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *IntegrityMode) UnmarshalText(data []byte) error {
+	switch IntegrityMode(data) {
+	case IntegrityModeOff:
+		*s = IntegrityModeOff
+		return nil
+	case IntegrityModeValidateOnSave:
+		*s = IntegrityModeValidateOnSave
+		return nil
+	case IntegrityModePinnedLogins:
+		*s = IntegrityModePinnedLogins
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type IntegrityModeInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIntegrityModeInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IntegrityModeInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IntegrityModeInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IntegrityModeInvalid) GetDetails() OptIntegrityModeInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IntegrityModeInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IntegrityModeInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IntegrityModeInvalid) SetDetails(val OptIntegrityModeInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IntegrityModeInvalidDetails map[string]jx.Raw
+
+func (s *IntegrityModeInvalidDetails) init() IntegrityModeInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type IntegrityModeMismatch struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIntegrityModeMismatchDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IntegrityModeMismatch) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IntegrityModeMismatch) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IntegrityModeMismatch) GetDetails() OptIntegrityModeMismatchDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IntegrityModeMismatch) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IntegrityModeMismatch) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IntegrityModeMismatch) SetDetails(val OptIntegrityModeMismatchDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IntegrityModeMismatchDetails map[string]jx.Raw
+
+func (s *IntegrityModeMismatchDetails) init() IntegrityModeMismatchDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type IntegrityVersionConflict struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIntegrityVersionConflictDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IntegrityVersionConflict) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IntegrityVersionConflict) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IntegrityVersionConflict) GetDetails() OptIntegrityVersionConflictDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IntegrityVersionConflict) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IntegrityVersionConflict) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IntegrityVersionConflict) SetDetails(val OptIntegrityVersionConflictDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IntegrityVersionConflictDetails map[string]jx.Raw
+
+func (s *IntegrityVersionConflictDetails) init() IntegrityVersionConflictDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type IntegrityWouldBreak struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIntegrityWouldBreakDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IntegrityWouldBreak) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IntegrityWouldBreak) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IntegrityWouldBreak) GetDetails() OptIntegrityWouldBreakDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IntegrityWouldBreak) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IntegrityWouldBreak) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IntegrityWouldBreak) SetDetails(val OptIntegrityWouldBreakDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IntegrityWouldBreakDetails map[string]jx.Raw
+
+func (s *IntegrityWouldBreakDetails) init() IntegrityWouldBreakDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // Merged schema.
 // Ref: #
 type Internal struct {
@@ -52160,15 +52689,7 @@ func (*InternalServerErrorResponse) listUserTeamsRes()                          
 func (*InternalServerErrorResponse) listVariablesRes()                           {}
 func (*InternalServerErrorResponse) lookupInvitationRes()                        {}
 func (*InternalServerErrorResponse) publishApplicationRes()                      {}
-func (*InternalServerErrorResponse) publishBrandingRes()                         {}
-func (*InternalServerErrorResponse) publishIdpRes()                              {}
 func (*InternalServerErrorResponse) publishPlatformApplicationRes()              {}
-func (*InternalServerErrorResponse) publishPlatformBrandingRes()                 {}
-func (*InternalServerErrorResponse) publishPlatformIdpRes()                      {}
-func (*InternalServerErrorResponse) publishPlatformPolicyRes()                   {}
-func (*InternalServerErrorResponse) publishPlatformSchemaRes()                   {}
-func (*InternalServerErrorResponse) publishPolicyRes()                           {}
-func (*InternalServerErrorResponse) publishSchemaRes()                           {}
 func (*InternalServerErrorResponse) queryApplicationsRes()                       {}
 func (*InternalServerErrorResponse) queryDelegationsRes()                        {}
 func (*InternalServerErrorResponse) queryIdpsRes()                               {}
@@ -62887,10 +63408,12 @@ func (*NotImplementedResponse) listVariablesRes()                           {}
 func (*NotImplementedResponse) lookupInvitationRes()                        {}
 func (*NotImplementedResponse) publishApplicationRes()                      {}
 func (*NotImplementedResponse) publishBrandingRes()                         {}
+func (*NotImplementedResponse) publishConfigurationRes()                    {}
 func (*NotImplementedResponse) publishFlowDefinitionRes()                   {}
 func (*NotImplementedResponse) publishIdpRes()                              {}
 func (*NotImplementedResponse) publishPlatformApplicationRes()              {}
 func (*NotImplementedResponse) publishPlatformBrandingRes()                 {}
+func (*NotImplementedResponse) publishPlatformConfigurationRes()            {}
 func (*NotImplementedResponse) publishPlatformFlowDefinitionRes()           {}
 func (*NotImplementedResponse) publishPlatformIdpRes()                      {}
 func (*NotImplementedResponse) publishPlatformPolicyRes()                   {}
@@ -67357,6 +67880,52 @@ func (o OptDateTime) Or(d time.Time) time.Time {
 	return d
 }
 
+// NewOptDepConflictDetails returns new OptDepConflictDetails with value set to v.
+func NewOptDepConflictDetails(v DepConflictDetails) OptDepConflictDetails {
+	return OptDepConflictDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDepConflictDetails is optional DepConflictDetails.
+type OptDepConflictDetails struct {
+	Value DepConflictDetails
+	Set   bool
+}
+
+// IsSet returns true if OptDepConflictDetails was set.
+func (o OptDepConflictDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDepConflictDetails) Reset() {
+	var v DepConflictDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDepConflictDetails) SetTo(v DepConflictDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDepConflictDetails) Get() (v DepConflictDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDepConflictDetails) Or(d DepConflictDetails) DepConflictDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptDepInvalidDetails returns new OptDepInvalidDetails with value set to v.
 func NewOptDepInvalidDetails(v DepInvalidDetails) OptDepInvalidDetails {
 	return OptDepInvalidDetails{
@@ -71405,6 +71974,52 @@ func (o OptIdpEndpointsPartialDetails) Or(d IdpEndpointsPartialDetails) IdpEndpo
 	return d
 }
 
+// NewOptIdpFieldImmutableDetails returns new OptIdpFieldImmutableDetails with value set to v.
+func NewOptIdpFieldImmutableDetails(v IdpFieldImmutableDetails) OptIdpFieldImmutableDetails {
+	return OptIdpFieldImmutableDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIdpFieldImmutableDetails is optional IdpFieldImmutableDetails.
+type OptIdpFieldImmutableDetails struct {
+	Value IdpFieldImmutableDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIdpFieldImmutableDetails was set.
+func (o OptIdpFieldImmutableDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIdpFieldImmutableDetails) Reset() {
+	var v IdpFieldImmutableDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIdpFieldImmutableDetails) SetTo(v IdpFieldImmutableDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIdpFieldImmutableDetails) Get() (v IdpFieldImmutableDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIdpFieldImmutableDetails) Or(d IdpFieldImmutableDetails) IdpFieldImmutableDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptIdpIdentityLinkCreatedEventDelegationType returns new OptIdpIdentityLinkCreatedEventDelegationType with value set to v.
 func NewOptIdpIdentityLinkCreatedEventDelegationType(v IdpIdentityLinkCreatedEventDelegationType) OptIdpIdentityLinkCreatedEventDelegationType {
 	return OptIdpIdentityLinkCreatedEventDelegationType{
@@ -71905,6 +72520,236 @@ func (o OptInt64) Get() (v int64, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInt64) Or(d int64) int64 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptIntegrityMode returns new OptIntegrityMode with value set to v.
+func NewOptIntegrityMode(v IntegrityMode) OptIntegrityMode {
+	return OptIntegrityMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIntegrityMode is optional IntegrityMode.
+type OptIntegrityMode struct {
+	Value IntegrityMode
+	Set   bool
+}
+
+// IsSet returns true if OptIntegrityMode was set.
+func (o OptIntegrityMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIntegrityMode) Reset() {
+	var v IntegrityMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIntegrityMode) SetTo(v IntegrityMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIntegrityMode) Get() (v IntegrityMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIntegrityMode) Or(d IntegrityMode) IntegrityMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptIntegrityModeInvalidDetails returns new OptIntegrityModeInvalidDetails with value set to v.
+func NewOptIntegrityModeInvalidDetails(v IntegrityModeInvalidDetails) OptIntegrityModeInvalidDetails {
+	return OptIntegrityModeInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIntegrityModeInvalidDetails is optional IntegrityModeInvalidDetails.
+type OptIntegrityModeInvalidDetails struct {
+	Value IntegrityModeInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIntegrityModeInvalidDetails was set.
+func (o OptIntegrityModeInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIntegrityModeInvalidDetails) Reset() {
+	var v IntegrityModeInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIntegrityModeInvalidDetails) SetTo(v IntegrityModeInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIntegrityModeInvalidDetails) Get() (v IntegrityModeInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIntegrityModeInvalidDetails) Or(d IntegrityModeInvalidDetails) IntegrityModeInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptIntegrityModeMismatchDetails returns new OptIntegrityModeMismatchDetails with value set to v.
+func NewOptIntegrityModeMismatchDetails(v IntegrityModeMismatchDetails) OptIntegrityModeMismatchDetails {
+	return OptIntegrityModeMismatchDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIntegrityModeMismatchDetails is optional IntegrityModeMismatchDetails.
+type OptIntegrityModeMismatchDetails struct {
+	Value IntegrityModeMismatchDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIntegrityModeMismatchDetails was set.
+func (o OptIntegrityModeMismatchDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIntegrityModeMismatchDetails) Reset() {
+	var v IntegrityModeMismatchDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIntegrityModeMismatchDetails) SetTo(v IntegrityModeMismatchDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIntegrityModeMismatchDetails) Get() (v IntegrityModeMismatchDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIntegrityModeMismatchDetails) Or(d IntegrityModeMismatchDetails) IntegrityModeMismatchDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptIntegrityVersionConflictDetails returns new OptIntegrityVersionConflictDetails with value set to v.
+func NewOptIntegrityVersionConflictDetails(v IntegrityVersionConflictDetails) OptIntegrityVersionConflictDetails {
+	return OptIntegrityVersionConflictDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIntegrityVersionConflictDetails is optional IntegrityVersionConflictDetails.
+type OptIntegrityVersionConflictDetails struct {
+	Value IntegrityVersionConflictDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIntegrityVersionConflictDetails was set.
+func (o OptIntegrityVersionConflictDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIntegrityVersionConflictDetails) Reset() {
+	var v IntegrityVersionConflictDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIntegrityVersionConflictDetails) SetTo(v IntegrityVersionConflictDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIntegrityVersionConflictDetails) Get() (v IntegrityVersionConflictDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIntegrityVersionConflictDetails) Or(d IntegrityVersionConflictDetails) IntegrityVersionConflictDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptIntegrityWouldBreakDetails returns new OptIntegrityWouldBreakDetails with value set to v.
+func NewOptIntegrityWouldBreakDetails(v IntegrityWouldBreakDetails) OptIntegrityWouldBreakDetails {
+	return OptIntegrityWouldBreakDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIntegrityWouldBreakDetails is optional IntegrityWouldBreakDetails.
+type OptIntegrityWouldBreakDetails struct {
+	Value IntegrityWouldBreakDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIntegrityWouldBreakDetails was set.
+func (o OptIntegrityWouldBreakDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIntegrityWouldBreakDetails) Reset() {
+	var v IntegrityWouldBreakDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIntegrityWouldBreakDetails) SetTo(v IntegrityWouldBreakDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIntegrityWouldBreakDetails) Get() (v IntegrityWouldBreakDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIntegrityWouldBreakDetails) Or(d IntegrityWouldBreakDetails) IntegrityWouldBreakDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -90621,7 +91466,8 @@ type PatchProjectRequest struct {
 	Name OptNilString `json:"name"`
 	// The method this project's passwords are hashed with. Send `null` to drop the project's own method
 	// and go back to the server default. Leave the field out to keep whatever the project has.
-	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
+	PasswordHash  OptNilPasswordHashPolicy `json:"password_hash"`
+	IntegrityMode OptIntegrityMode         `json:"integrity_mode"`
 }
 
 // GetName returns the value of Name.
@@ -90634,6 +91480,11 @@ func (s *PatchProjectRequest) GetPasswordHash() OptNilPasswordHashPolicy {
 	return s.PasswordHash
 }
 
+// GetIntegrityMode returns the value of IntegrityMode.
+func (s *PatchProjectRequest) GetIntegrityMode() OptIntegrityMode {
+	return s.IntegrityMode
+}
+
 // SetName sets the value of Name.
 func (s *PatchProjectRequest) SetName(val OptNilString) {
 	s.Name = val
@@ -90642,6 +91493,11 @@ func (s *PatchProjectRequest) SetName(val OptNilString) {
 // SetPasswordHash sets the value of PasswordHash.
 func (s *PatchProjectRequest) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
+}
+
+// SetIntegrityMode sets the value of IntegrityMode.
+func (s *PatchProjectRequest) SetIntegrityMode(val OptIntegrityMode) {
+	s.IntegrityMode = val
 }
 
 // A partial update, merged into the user's current state. At least one of `schema` and `attributes`
@@ -95952,7 +96808,8 @@ type ProjectDetailResponse struct {
 	// The team lives in the platform project, so treat this ID as opaque.
 	// `GET /projects/{project_id}/members?role=admin` lists the people who administer the project, through
 	// it or through a role assignment.
-	OwningTeamID NilTeamID `json:"owning_team_id"`
+	OwningTeamID  NilTeamID        `json:"owning_team_id"`
+	IntegrityMode OptIntegrityMode `json:"integrity_mode"`
 }
 
 // GetID returns the value of ID.
@@ -95990,6 +96847,11 @@ func (s *ProjectDetailResponse) GetOwningTeamID() NilTeamID {
 	return s.OwningTeamID
 }
 
+// GetIntegrityMode returns the value of IntegrityMode.
+func (s *ProjectDetailResponse) GetIntegrityMode() OptIntegrityMode {
+	return s.IntegrityMode
+}
+
 // SetID sets the value of ID.
 func (s *ProjectDetailResponse) SetID(val string) {
 	s.ID = val
@@ -96023,6 +96885,11 @@ func (s *ProjectDetailResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 // SetOwningTeamID sets the value of OwningTeamID.
 func (s *ProjectDetailResponse) SetOwningTeamID(val NilTeamID) {
 	s.OwningTeamID = val
+}
+
+// SetIntegrityMode sets the value of IntegrityMode.
+func (s *ProjectDetailResponse) SetIntegrityMode(val OptIntegrityMode) {
+	s.IntegrityMode = val
 }
 
 func (*ProjectDetailResponse) getPlatformRes()    {}
@@ -97459,11 +98326,30 @@ func (*PublishApplicationUnprocessableEntity) publishPlatformApplicationRes() {}
 // PublishBrandingBadRequest represents sum type.
 type PublishBrandingBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                 PublishBrandingBadRequestType
-	BrndInvalid          BrndInvalid
-	BrndMissingProjectID BrndMissingProjectID
-	EvtInvalid           EvtInvalid
-	ReqInvalid           ReqInvalid
+	Type                     PublishBrandingBadRequestType
+	AppFieldImmutable        AppFieldImmutable
+	AppInvalid               AppInvalid
+	BrndInvalid              BrndInvalid
+	BrndMissingProjectID     BrndMissingProjectID
+	DepInvalid               DepInvalid
+	DepVariablesMissing      DepVariablesMissing
+	DepVariablesNotSecret    DepVariablesNotSecret
+	EvtInvalid               EvtInvalid
+	FlowdefInvalid           FlowdefInvalid
+	IdpFieldImmutable        IdpFieldImmutable
+	IntegrityModeInvalid     IntegrityModeInvalid
+	SchFetchDenied           SchFetchDenied
+	SchFetchDowngrade        SchFetchDowngrade
+	SchFetchTimeout          SchFetchTimeout
+	SchFetchTooLarge         SchFetchTooLarge
+	SchFetchTooManyRedirects SchFetchTooManyRedirects
+	PolInvalid               PolInvalid
+	RelInvalid               RelInvalid
+	RelRevisionNotFound      RelRevisionNotFound
+	RelRevisionUnpinnable    RelRevisionUnpinnable
+	RelUnresolvedReference   RelUnresolvedReference
+	ReqInvalid               ReqInvalid
+	VarDocumentTooDeep       VarDocumentTooDeep
 }
 
 // PublishBrandingBadRequestType is oneOf type of PublishBrandingBadRequest.
@@ -97471,11 +98357,40 @@ type PublishBrandingBadRequestType string
 
 // Possible values for PublishBrandingBadRequestType.
 const (
-	BrndInvalidPublishBrandingBadRequest          PublishBrandingBadRequestType = "brnd.invalid"
-	BrndMissingProjectIDPublishBrandingBadRequest PublishBrandingBadRequestType = "brnd.missing_project_id"
-	EvtInvalidPublishBrandingBadRequest           PublishBrandingBadRequestType = "evt.invalid"
-	ReqInvalidPublishBrandingBadRequest           PublishBrandingBadRequestType = "req.invalid"
+	AppFieldImmutablePublishBrandingBadRequest        PublishBrandingBadRequestType = "app.field_immutable"
+	AppInvalidPublishBrandingBadRequest               PublishBrandingBadRequestType = "app.invalid"
+	BrndInvalidPublishBrandingBadRequest              PublishBrandingBadRequestType = "brnd.invalid"
+	BrndMissingProjectIDPublishBrandingBadRequest     PublishBrandingBadRequestType = "brnd.missing_project_id"
+	DepInvalidPublishBrandingBadRequest               PublishBrandingBadRequestType = "dep.invalid"
+	DepVariablesMissingPublishBrandingBadRequest      PublishBrandingBadRequestType = "dep.variables_missing"
+	DepVariablesNotSecretPublishBrandingBadRequest    PublishBrandingBadRequestType = "dep.variables_not_secret"
+	EvtInvalidPublishBrandingBadRequest               PublishBrandingBadRequestType = "evt.invalid"
+	FlowdefInvalidPublishBrandingBadRequest           PublishBrandingBadRequestType = "flowdef.invalid"
+	IdpFieldImmutablePublishBrandingBadRequest        PublishBrandingBadRequestType = "idp.field_immutable"
+	IntegrityModeInvalidPublishBrandingBadRequest     PublishBrandingBadRequestType = "integrity.mode_invalid"
+	SchFetchDeniedPublishBrandingBadRequest           PublishBrandingBadRequestType = "sch.fetch_denied"
+	SchFetchDowngradePublishBrandingBadRequest        PublishBrandingBadRequestType = "sch.fetch_downgrade"
+	SchFetchTimeoutPublishBrandingBadRequest          PublishBrandingBadRequestType = "sch.fetch_timeout"
+	SchFetchTooLargePublishBrandingBadRequest         PublishBrandingBadRequestType = "sch.fetch_too_large"
+	SchFetchTooManyRedirectsPublishBrandingBadRequest PublishBrandingBadRequestType = "sch.fetch_too_many_redirects"
+	PolInvalidPublishBrandingBadRequest               PublishBrandingBadRequestType = "pol.invalid"
+	RelInvalidPublishBrandingBadRequest               PublishBrandingBadRequestType = "rel.invalid"
+	RelRevisionNotFoundPublishBrandingBadRequest      PublishBrandingBadRequestType = "rel.revision_not_found"
+	RelRevisionUnpinnablePublishBrandingBadRequest    PublishBrandingBadRequestType = "rel.revision_unpinnable"
+	RelUnresolvedReferencePublishBrandingBadRequest   PublishBrandingBadRequestType = "rel.unresolved_reference"
+	ReqInvalidPublishBrandingBadRequest               PublishBrandingBadRequestType = "req.invalid"
+	VarDocumentTooDeepPublishBrandingBadRequest       PublishBrandingBadRequestType = "var.document_too_deep"
 )
+
+// IsAppFieldImmutable reports whether PublishBrandingBadRequest is AppFieldImmutable.
+func (s PublishBrandingBadRequest) IsAppFieldImmutable() bool {
+	return s.Type == AppFieldImmutablePublishBrandingBadRequest
+}
+
+// IsAppInvalid reports whether PublishBrandingBadRequest is AppInvalid.
+func (s PublishBrandingBadRequest) IsAppInvalid() bool {
+	return s.Type == AppInvalidPublishBrandingBadRequest
+}
 
 // IsBrndInvalid reports whether PublishBrandingBadRequest is BrndInvalid.
 func (s PublishBrandingBadRequest) IsBrndInvalid() bool {
@@ -97487,14 +98402,141 @@ func (s PublishBrandingBadRequest) IsBrndMissingProjectID() bool {
 	return s.Type == BrndMissingProjectIDPublishBrandingBadRequest
 }
 
+// IsDepInvalid reports whether PublishBrandingBadRequest is DepInvalid.
+func (s PublishBrandingBadRequest) IsDepInvalid() bool {
+	return s.Type == DepInvalidPublishBrandingBadRequest
+}
+
+// IsDepVariablesMissing reports whether PublishBrandingBadRequest is DepVariablesMissing.
+func (s PublishBrandingBadRequest) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingPublishBrandingBadRequest
+}
+
+// IsDepVariablesNotSecret reports whether PublishBrandingBadRequest is DepVariablesNotSecret.
+func (s PublishBrandingBadRequest) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretPublishBrandingBadRequest
+}
+
 // IsEvtInvalid reports whether PublishBrandingBadRequest is EvtInvalid.
 func (s PublishBrandingBadRequest) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidPublishBrandingBadRequest
 }
 
+// IsFlowdefInvalid reports whether PublishBrandingBadRequest is FlowdefInvalid.
+func (s PublishBrandingBadRequest) IsFlowdefInvalid() bool {
+	return s.Type == FlowdefInvalidPublishBrandingBadRequest
+}
+
+// IsIdpFieldImmutable reports whether PublishBrandingBadRequest is IdpFieldImmutable.
+func (s PublishBrandingBadRequest) IsIdpFieldImmutable() bool {
+	return s.Type == IdpFieldImmutablePublishBrandingBadRequest
+}
+
+// IsIntegrityModeInvalid reports whether PublishBrandingBadRequest is IntegrityModeInvalid.
+func (s PublishBrandingBadRequest) IsIntegrityModeInvalid() bool {
+	return s.Type == IntegrityModeInvalidPublishBrandingBadRequest
+}
+
+// IsSchFetchDenied reports whether PublishBrandingBadRequest is SchFetchDenied.
+func (s PublishBrandingBadRequest) IsSchFetchDenied() bool {
+	return s.Type == SchFetchDeniedPublishBrandingBadRequest
+}
+
+// IsSchFetchDowngrade reports whether PublishBrandingBadRequest is SchFetchDowngrade.
+func (s PublishBrandingBadRequest) IsSchFetchDowngrade() bool {
+	return s.Type == SchFetchDowngradePublishBrandingBadRequest
+}
+
+// IsSchFetchTimeout reports whether PublishBrandingBadRequest is SchFetchTimeout.
+func (s PublishBrandingBadRequest) IsSchFetchTimeout() bool {
+	return s.Type == SchFetchTimeoutPublishBrandingBadRequest
+}
+
+// IsSchFetchTooLarge reports whether PublishBrandingBadRequest is SchFetchTooLarge.
+func (s PublishBrandingBadRequest) IsSchFetchTooLarge() bool {
+	return s.Type == SchFetchTooLargePublishBrandingBadRequest
+}
+
+// IsSchFetchTooManyRedirects reports whether PublishBrandingBadRequest is SchFetchTooManyRedirects.
+func (s PublishBrandingBadRequest) IsSchFetchTooManyRedirects() bool {
+	return s.Type == SchFetchTooManyRedirectsPublishBrandingBadRequest
+}
+
+// IsPolInvalid reports whether PublishBrandingBadRequest is PolInvalid.
+func (s PublishBrandingBadRequest) IsPolInvalid() bool {
+	return s.Type == PolInvalidPublishBrandingBadRequest
+}
+
+// IsRelInvalid reports whether PublishBrandingBadRequest is RelInvalid.
+func (s PublishBrandingBadRequest) IsRelInvalid() bool {
+	return s.Type == RelInvalidPublishBrandingBadRequest
+}
+
+// IsRelRevisionNotFound reports whether PublishBrandingBadRequest is RelRevisionNotFound.
+func (s PublishBrandingBadRequest) IsRelRevisionNotFound() bool {
+	return s.Type == RelRevisionNotFoundPublishBrandingBadRequest
+}
+
+// IsRelRevisionUnpinnable reports whether PublishBrandingBadRequest is RelRevisionUnpinnable.
+func (s PublishBrandingBadRequest) IsRelRevisionUnpinnable() bool {
+	return s.Type == RelRevisionUnpinnablePublishBrandingBadRequest
+}
+
+// IsRelUnresolvedReference reports whether PublishBrandingBadRequest is RelUnresolvedReference.
+func (s PublishBrandingBadRequest) IsRelUnresolvedReference() bool {
+	return s.Type == RelUnresolvedReferencePublishBrandingBadRequest
+}
+
 // IsReqInvalid reports whether PublishBrandingBadRequest is ReqInvalid.
 func (s PublishBrandingBadRequest) IsReqInvalid() bool {
 	return s.Type == ReqInvalidPublishBrandingBadRequest
+}
+
+// IsVarDocumentTooDeep reports whether PublishBrandingBadRequest is VarDocumentTooDeep.
+func (s PublishBrandingBadRequest) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepPublishBrandingBadRequest
+}
+
+// SetAppFieldImmutable sets PublishBrandingBadRequest to AppFieldImmutable.
+func (s *PublishBrandingBadRequest) SetAppFieldImmutable(v AppFieldImmutable) {
+	s.Type = AppFieldImmutablePublishBrandingBadRequest
+	s.AppFieldImmutable = v
+}
+
+// GetAppFieldImmutable returns AppFieldImmutable and true boolean if PublishBrandingBadRequest is AppFieldImmutable.
+func (s PublishBrandingBadRequest) GetAppFieldImmutable() (v AppFieldImmutable, ok bool) {
+	if !s.IsAppFieldImmutable() {
+		return v, false
+	}
+	return s.AppFieldImmutable, true
+}
+
+// NewAppFieldImmutablePublishBrandingBadRequest returns new PublishBrandingBadRequest from AppFieldImmutable.
+func NewAppFieldImmutablePublishBrandingBadRequest(v AppFieldImmutable) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetAppFieldImmutable(v)
+	return s
+}
+
+// SetAppInvalid sets PublishBrandingBadRequest to AppInvalid.
+func (s *PublishBrandingBadRequest) SetAppInvalid(v AppInvalid) {
+	s.Type = AppInvalidPublishBrandingBadRequest
+	s.AppInvalid = v
+}
+
+// GetAppInvalid returns AppInvalid and true boolean if PublishBrandingBadRequest is AppInvalid.
+func (s PublishBrandingBadRequest) GetAppInvalid() (v AppInvalid, ok bool) {
+	if !s.IsAppInvalid() {
+		return v, false
+	}
+	return s.AppInvalid, true
+}
+
+// NewAppInvalidPublishBrandingBadRequest returns new PublishBrandingBadRequest from AppInvalid.
+func NewAppInvalidPublishBrandingBadRequest(v AppInvalid) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetAppInvalid(v)
+	return s
 }
 
 // SetBrndInvalid sets PublishBrandingBadRequest to BrndInvalid.
@@ -97539,6 +98581,69 @@ func NewBrndMissingProjectIDPublishBrandingBadRequest(v BrndMissingProjectID) Pu
 	return s
 }
 
+// SetDepInvalid sets PublishBrandingBadRequest to DepInvalid.
+func (s *PublishBrandingBadRequest) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidPublishBrandingBadRequest
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if PublishBrandingBadRequest is DepInvalid.
+func (s PublishBrandingBadRequest) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidPublishBrandingBadRequest returns new PublishBrandingBadRequest from DepInvalid.
+func NewDepInvalidPublishBrandingBadRequest(v DepInvalid) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepVariablesMissing sets PublishBrandingBadRequest to DepVariablesMissing.
+func (s *PublishBrandingBadRequest) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingPublishBrandingBadRequest
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if PublishBrandingBadRequest is DepVariablesMissing.
+func (s PublishBrandingBadRequest) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingPublishBrandingBadRequest returns new PublishBrandingBadRequest from DepVariablesMissing.
+func NewDepVariablesMissingPublishBrandingBadRequest(v DepVariablesMissing) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets PublishBrandingBadRequest to DepVariablesNotSecret.
+func (s *PublishBrandingBadRequest) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretPublishBrandingBadRequest
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if PublishBrandingBadRequest is DepVariablesNotSecret.
+func (s PublishBrandingBadRequest) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretPublishBrandingBadRequest returns new PublishBrandingBadRequest from DepVariablesNotSecret.
+func NewDepVariablesNotSecretPublishBrandingBadRequest(v DepVariablesNotSecret) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetDepVariablesNotSecret(v)
+	return s
+}
+
 // SetEvtInvalid sets PublishBrandingBadRequest to EvtInvalid.
 func (s *PublishBrandingBadRequest) SetEvtInvalid(v EvtInvalid) {
 	s.Type = EvtInvalidPublishBrandingBadRequest
@@ -97557,6 +98662,279 @@ func (s PublishBrandingBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidPublishBrandingBadRequest(v EvtInvalid) PublishBrandingBadRequest {
 	var s PublishBrandingBadRequest
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetFlowdefInvalid sets PublishBrandingBadRequest to FlowdefInvalid.
+func (s *PublishBrandingBadRequest) SetFlowdefInvalid(v FlowdefInvalid) {
+	s.Type = FlowdefInvalidPublishBrandingBadRequest
+	s.FlowdefInvalid = v
+}
+
+// GetFlowdefInvalid returns FlowdefInvalid and true boolean if PublishBrandingBadRequest is FlowdefInvalid.
+func (s PublishBrandingBadRequest) GetFlowdefInvalid() (v FlowdefInvalid, ok bool) {
+	if !s.IsFlowdefInvalid() {
+		return v, false
+	}
+	return s.FlowdefInvalid, true
+}
+
+// NewFlowdefInvalidPublishBrandingBadRequest returns new PublishBrandingBadRequest from FlowdefInvalid.
+func NewFlowdefInvalidPublishBrandingBadRequest(v FlowdefInvalid) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetFlowdefInvalid(v)
+	return s
+}
+
+// SetIdpFieldImmutable sets PublishBrandingBadRequest to IdpFieldImmutable.
+func (s *PublishBrandingBadRequest) SetIdpFieldImmutable(v IdpFieldImmutable) {
+	s.Type = IdpFieldImmutablePublishBrandingBadRequest
+	s.IdpFieldImmutable = v
+}
+
+// GetIdpFieldImmutable returns IdpFieldImmutable and true boolean if PublishBrandingBadRequest is IdpFieldImmutable.
+func (s PublishBrandingBadRequest) GetIdpFieldImmutable() (v IdpFieldImmutable, ok bool) {
+	if !s.IsIdpFieldImmutable() {
+		return v, false
+	}
+	return s.IdpFieldImmutable, true
+}
+
+// NewIdpFieldImmutablePublishBrandingBadRequest returns new PublishBrandingBadRequest from IdpFieldImmutable.
+func NewIdpFieldImmutablePublishBrandingBadRequest(v IdpFieldImmutable) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetIdpFieldImmutable(v)
+	return s
+}
+
+// SetIntegrityModeInvalid sets PublishBrandingBadRequest to IntegrityModeInvalid.
+func (s *PublishBrandingBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
+	s.Type = IntegrityModeInvalidPublishBrandingBadRequest
+	s.IntegrityModeInvalid = v
+}
+
+// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if PublishBrandingBadRequest is IntegrityModeInvalid.
+func (s PublishBrandingBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
+	if !s.IsIntegrityModeInvalid() {
+		return v, false
+	}
+	return s.IntegrityModeInvalid, true
+}
+
+// NewIntegrityModeInvalidPublishBrandingBadRequest returns new PublishBrandingBadRequest from IntegrityModeInvalid.
+func NewIntegrityModeInvalidPublishBrandingBadRequest(v IntegrityModeInvalid) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetIntegrityModeInvalid(v)
+	return s
+}
+
+// SetSchFetchDenied sets PublishBrandingBadRequest to SchFetchDenied.
+func (s *PublishBrandingBadRequest) SetSchFetchDenied(v SchFetchDenied) {
+	s.Type = SchFetchDeniedPublishBrandingBadRequest
+	s.SchFetchDenied = v
+}
+
+// GetSchFetchDenied returns SchFetchDenied and true boolean if PublishBrandingBadRequest is SchFetchDenied.
+func (s PublishBrandingBadRequest) GetSchFetchDenied() (v SchFetchDenied, ok bool) {
+	if !s.IsSchFetchDenied() {
+		return v, false
+	}
+	return s.SchFetchDenied, true
+}
+
+// NewSchFetchDeniedPublishBrandingBadRequest returns new PublishBrandingBadRequest from SchFetchDenied.
+func NewSchFetchDeniedPublishBrandingBadRequest(v SchFetchDenied) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetSchFetchDenied(v)
+	return s
+}
+
+// SetSchFetchDowngrade sets PublishBrandingBadRequest to SchFetchDowngrade.
+func (s *PublishBrandingBadRequest) SetSchFetchDowngrade(v SchFetchDowngrade) {
+	s.Type = SchFetchDowngradePublishBrandingBadRequest
+	s.SchFetchDowngrade = v
+}
+
+// GetSchFetchDowngrade returns SchFetchDowngrade and true boolean if PublishBrandingBadRequest is SchFetchDowngrade.
+func (s PublishBrandingBadRequest) GetSchFetchDowngrade() (v SchFetchDowngrade, ok bool) {
+	if !s.IsSchFetchDowngrade() {
+		return v, false
+	}
+	return s.SchFetchDowngrade, true
+}
+
+// NewSchFetchDowngradePublishBrandingBadRequest returns new PublishBrandingBadRequest from SchFetchDowngrade.
+func NewSchFetchDowngradePublishBrandingBadRequest(v SchFetchDowngrade) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetSchFetchDowngrade(v)
+	return s
+}
+
+// SetSchFetchTimeout sets PublishBrandingBadRequest to SchFetchTimeout.
+func (s *PublishBrandingBadRequest) SetSchFetchTimeout(v SchFetchTimeout) {
+	s.Type = SchFetchTimeoutPublishBrandingBadRequest
+	s.SchFetchTimeout = v
+}
+
+// GetSchFetchTimeout returns SchFetchTimeout and true boolean if PublishBrandingBadRequest is SchFetchTimeout.
+func (s PublishBrandingBadRequest) GetSchFetchTimeout() (v SchFetchTimeout, ok bool) {
+	if !s.IsSchFetchTimeout() {
+		return v, false
+	}
+	return s.SchFetchTimeout, true
+}
+
+// NewSchFetchTimeoutPublishBrandingBadRequest returns new PublishBrandingBadRequest from SchFetchTimeout.
+func NewSchFetchTimeoutPublishBrandingBadRequest(v SchFetchTimeout) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetSchFetchTimeout(v)
+	return s
+}
+
+// SetSchFetchTooLarge sets PublishBrandingBadRequest to SchFetchTooLarge.
+func (s *PublishBrandingBadRequest) SetSchFetchTooLarge(v SchFetchTooLarge) {
+	s.Type = SchFetchTooLargePublishBrandingBadRequest
+	s.SchFetchTooLarge = v
+}
+
+// GetSchFetchTooLarge returns SchFetchTooLarge and true boolean if PublishBrandingBadRequest is SchFetchTooLarge.
+func (s PublishBrandingBadRequest) GetSchFetchTooLarge() (v SchFetchTooLarge, ok bool) {
+	if !s.IsSchFetchTooLarge() {
+		return v, false
+	}
+	return s.SchFetchTooLarge, true
+}
+
+// NewSchFetchTooLargePublishBrandingBadRequest returns new PublishBrandingBadRequest from SchFetchTooLarge.
+func NewSchFetchTooLargePublishBrandingBadRequest(v SchFetchTooLarge) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetSchFetchTooLarge(v)
+	return s
+}
+
+// SetSchFetchTooManyRedirects sets PublishBrandingBadRequest to SchFetchTooManyRedirects.
+func (s *PublishBrandingBadRequest) SetSchFetchTooManyRedirects(v SchFetchTooManyRedirects) {
+	s.Type = SchFetchTooManyRedirectsPublishBrandingBadRequest
+	s.SchFetchTooManyRedirects = v
+}
+
+// GetSchFetchTooManyRedirects returns SchFetchTooManyRedirects and true boolean if PublishBrandingBadRequest is SchFetchTooManyRedirects.
+func (s PublishBrandingBadRequest) GetSchFetchTooManyRedirects() (v SchFetchTooManyRedirects, ok bool) {
+	if !s.IsSchFetchTooManyRedirects() {
+		return v, false
+	}
+	return s.SchFetchTooManyRedirects, true
+}
+
+// NewSchFetchTooManyRedirectsPublishBrandingBadRequest returns new PublishBrandingBadRequest from SchFetchTooManyRedirects.
+func NewSchFetchTooManyRedirectsPublishBrandingBadRequest(v SchFetchTooManyRedirects) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetSchFetchTooManyRedirects(v)
+	return s
+}
+
+// SetPolInvalid sets PublishBrandingBadRequest to PolInvalid.
+func (s *PublishBrandingBadRequest) SetPolInvalid(v PolInvalid) {
+	s.Type = PolInvalidPublishBrandingBadRequest
+	s.PolInvalid = v
+}
+
+// GetPolInvalid returns PolInvalid and true boolean if PublishBrandingBadRequest is PolInvalid.
+func (s PublishBrandingBadRequest) GetPolInvalid() (v PolInvalid, ok bool) {
+	if !s.IsPolInvalid() {
+		return v, false
+	}
+	return s.PolInvalid, true
+}
+
+// NewPolInvalidPublishBrandingBadRequest returns new PublishBrandingBadRequest from PolInvalid.
+func NewPolInvalidPublishBrandingBadRequest(v PolInvalid) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetPolInvalid(v)
+	return s
+}
+
+// SetRelInvalid sets PublishBrandingBadRequest to RelInvalid.
+func (s *PublishBrandingBadRequest) SetRelInvalid(v RelInvalid) {
+	s.Type = RelInvalidPublishBrandingBadRequest
+	s.RelInvalid = v
+}
+
+// GetRelInvalid returns RelInvalid and true boolean if PublishBrandingBadRequest is RelInvalid.
+func (s PublishBrandingBadRequest) GetRelInvalid() (v RelInvalid, ok bool) {
+	if !s.IsRelInvalid() {
+		return v, false
+	}
+	return s.RelInvalid, true
+}
+
+// NewRelInvalidPublishBrandingBadRequest returns new PublishBrandingBadRequest from RelInvalid.
+func NewRelInvalidPublishBrandingBadRequest(v RelInvalid) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetRelInvalid(v)
+	return s
+}
+
+// SetRelRevisionNotFound sets PublishBrandingBadRequest to RelRevisionNotFound.
+func (s *PublishBrandingBadRequest) SetRelRevisionNotFound(v RelRevisionNotFound) {
+	s.Type = RelRevisionNotFoundPublishBrandingBadRequest
+	s.RelRevisionNotFound = v
+}
+
+// GetRelRevisionNotFound returns RelRevisionNotFound and true boolean if PublishBrandingBadRequest is RelRevisionNotFound.
+func (s PublishBrandingBadRequest) GetRelRevisionNotFound() (v RelRevisionNotFound, ok bool) {
+	if !s.IsRelRevisionNotFound() {
+		return v, false
+	}
+	return s.RelRevisionNotFound, true
+}
+
+// NewRelRevisionNotFoundPublishBrandingBadRequest returns new PublishBrandingBadRequest from RelRevisionNotFound.
+func NewRelRevisionNotFoundPublishBrandingBadRequest(v RelRevisionNotFound) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetRelRevisionNotFound(v)
+	return s
+}
+
+// SetRelRevisionUnpinnable sets PublishBrandingBadRequest to RelRevisionUnpinnable.
+func (s *PublishBrandingBadRequest) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
+	s.Type = RelRevisionUnpinnablePublishBrandingBadRequest
+	s.RelRevisionUnpinnable = v
+}
+
+// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if PublishBrandingBadRequest is RelRevisionUnpinnable.
+func (s PublishBrandingBadRequest) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
+	if !s.IsRelRevisionUnpinnable() {
+		return v, false
+	}
+	return s.RelRevisionUnpinnable, true
+}
+
+// NewRelRevisionUnpinnablePublishBrandingBadRequest returns new PublishBrandingBadRequest from RelRevisionUnpinnable.
+func NewRelRevisionUnpinnablePublishBrandingBadRequest(v RelRevisionUnpinnable) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetRelRevisionUnpinnable(v)
+	return s
+}
+
+// SetRelUnresolvedReference sets PublishBrandingBadRequest to RelUnresolvedReference.
+func (s *PublishBrandingBadRequest) SetRelUnresolvedReference(v RelUnresolvedReference) {
+	s.Type = RelUnresolvedReferencePublishBrandingBadRequest
+	s.RelUnresolvedReference = v
+}
+
+// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if PublishBrandingBadRequest is RelUnresolvedReference.
+func (s PublishBrandingBadRequest) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
+	if !s.IsRelUnresolvedReference() {
+		return v, false
+	}
+	return s.RelUnresolvedReference, true
+}
+
+// NewRelUnresolvedReferencePublishBrandingBadRequest returns new PublishBrandingBadRequest from RelUnresolvedReference.
+func NewRelUnresolvedReferencePublishBrandingBadRequest(v RelUnresolvedReference) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetRelUnresolvedReference(v)
 	return s
 }
 
@@ -97581,8 +98959,241 @@ func NewReqInvalidPublishBrandingBadRequest(v ReqInvalid) PublishBrandingBadRequ
 	return s
 }
 
+// SetVarDocumentTooDeep sets PublishBrandingBadRequest to VarDocumentTooDeep.
+func (s *PublishBrandingBadRequest) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepPublishBrandingBadRequest
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if PublishBrandingBadRequest is VarDocumentTooDeep.
+func (s PublishBrandingBadRequest) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepPublishBrandingBadRequest returns new PublishBrandingBadRequest from VarDocumentTooDeep.
+func NewVarDocumentTooDeepPublishBrandingBadRequest(v VarDocumentTooDeep) PublishBrandingBadRequest {
+	var s PublishBrandingBadRequest
+	s.SetVarDocumentTooDeep(v)
+	return s
+}
+
 func (*PublishBrandingBadRequest) publishBrandingRes()         {}
 func (*PublishBrandingBadRequest) publishPlatformBrandingRes() {}
+
+// PublishBrandingConflict represents sum type.
+type PublishBrandingConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     PublishBrandingConflictType
+	AppRegistered            AppRegistered
+	AppRevisionConflict      AppRevisionConflict
+	DepConflict              DepConflict
+	IdpIssuerTaken           IdpIssuerTaken
+	IntegrityVersionConflict IntegrityVersionConflict
+	PolRevisionConflict      PolRevisionConflict
+	RelRevoked               RelRevoked
+}
+
+// PublishBrandingConflictType is oneOf type of PublishBrandingConflict.
+type PublishBrandingConflictType string
+
+// Possible values for PublishBrandingConflictType.
+const (
+	AppRegisteredPublishBrandingConflict            PublishBrandingConflictType = "app.registered"
+	AppRevisionConflictPublishBrandingConflict      PublishBrandingConflictType = "app.revision_conflict"
+	DepConflictPublishBrandingConflict              PublishBrandingConflictType = "dep.conflict"
+	IdpIssuerTakenPublishBrandingConflict           PublishBrandingConflictType = "idp.issuer_taken"
+	IntegrityVersionConflictPublishBrandingConflict PublishBrandingConflictType = "integrity.version_conflict"
+	PolRevisionConflictPublishBrandingConflict      PublishBrandingConflictType = "pol.revision_conflict"
+	RelRevokedPublishBrandingConflict               PublishBrandingConflictType = "rel.revoked"
+)
+
+// IsAppRegistered reports whether PublishBrandingConflict is AppRegistered.
+func (s PublishBrandingConflict) IsAppRegistered() bool {
+	return s.Type == AppRegisteredPublishBrandingConflict
+}
+
+// IsAppRevisionConflict reports whether PublishBrandingConflict is AppRevisionConflict.
+func (s PublishBrandingConflict) IsAppRevisionConflict() bool {
+	return s.Type == AppRevisionConflictPublishBrandingConflict
+}
+
+// IsDepConflict reports whether PublishBrandingConflict is DepConflict.
+func (s PublishBrandingConflict) IsDepConflict() bool {
+	return s.Type == DepConflictPublishBrandingConflict
+}
+
+// IsIdpIssuerTaken reports whether PublishBrandingConflict is IdpIssuerTaken.
+func (s PublishBrandingConflict) IsIdpIssuerTaken() bool {
+	return s.Type == IdpIssuerTakenPublishBrandingConflict
+}
+
+// IsIntegrityVersionConflict reports whether PublishBrandingConflict is IntegrityVersionConflict.
+func (s PublishBrandingConflict) IsIntegrityVersionConflict() bool {
+	return s.Type == IntegrityVersionConflictPublishBrandingConflict
+}
+
+// IsPolRevisionConflict reports whether PublishBrandingConflict is PolRevisionConflict.
+func (s PublishBrandingConflict) IsPolRevisionConflict() bool {
+	return s.Type == PolRevisionConflictPublishBrandingConflict
+}
+
+// IsRelRevoked reports whether PublishBrandingConflict is RelRevoked.
+func (s PublishBrandingConflict) IsRelRevoked() bool {
+	return s.Type == RelRevokedPublishBrandingConflict
+}
+
+// SetAppRegistered sets PublishBrandingConflict to AppRegistered.
+func (s *PublishBrandingConflict) SetAppRegistered(v AppRegistered) {
+	s.Type = AppRegisteredPublishBrandingConflict
+	s.AppRegistered = v
+}
+
+// GetAppRegistered returns AppRegistered and true boolean if PublishBrandingConflict is AppRegistered.
+func (s PublishBrandingConflict) GetAppRegistered() (v AppRegistered, ok bool) {
+	if !s.IsAppRegistered() {
+		return v, false
+	}
+	return s.AppRegistered, true
+}
+
+// NewAppRegisteredPublishBrandingConflict returns new PublishBrandingConflict from AppRegistered.
+func NewAppRegisteredPublishBrandingConflict(v AppRegistered) PublishBrandingConflict {
+	var s PublishBrandingConflict
+	s.SetAppRegistered(v)
+	return s
+}
+
+// SetAppRevisionConflict sets PublishBrandingConflict to AppRevisionConflict.
+func (s *PublishBrandingConflict) SetAppRevisionConflict(v AppRevisionConflict) {
+	s.Type = AppRevisionConflictPublishBrandingConflict
+	s.AppRevisionConflict = v
+}
+
+// GetAppRevisionConflict returns AppRevisionConflict and true boolean if PublishBrandingConflict is AppRevisionConflict.
+func (s PublishBrandingConflict) GetAppRevisionConflict() (v AppRevisionConflict, ok bool) {
+	if !s.IsAppRevisionConflict() {
+		return v, false
+	}
+	return s.AppRevisionConflict, true
+}
+
+// NewAppRevisionConflictPublishBrandingConflict returns new PublishBrandingConflict from AppRevisionConflict.
+func NewAppRevisionConflictPublishBrandingConflict(v AppRevisionConflict) PublishBrandingConflict {
+	var s PublishBrandingConflict
+	s.SetAppRevisionConflict(v)
+	return s
+}
+
+// SetDepConflict sets PublishBrandingConflict to DepConflict.
+func (s *PublishBrandingConflict) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictPublishBrandingConflict
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if PublishBrandingConflict is DepConflict.
+func (s PublishBrandingConflict) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictPublishBrandingConflict returns new PublishBrandingConflict from DepConflict.
+func NewDepConflictPublishBrandingConflict(v DepConflict) PublishBrandingConflict {
+	var s PublishBrandingConflict
+	s.SetDepConflict(v)
+	return s
+}
+
+// SetIdpIssuerTaken sets PublishBrandingConflict to IdpIssuerTaken.
+func (s *PublishBrandingConflict) SetIdpIssuerTaken(v IdpIssuerTaken) {
+	s.Type = IdpIssuerTakenPublishBrandingConflict
+	s.IdpIssuerTaken = v
+}
+
+// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if PublishBrandingConflict is IdpIssuerTaken.
+func (s PublishBrandingConflict) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
+	if !s.IsIdpIssuerTaken() {
+		return v, false
+	}
+	return s.IdpIssuerTaken, true
+}
+
+// NewIdpIssuerTakenPublishBrandingConflict returns new PublishBrandingConflict from IdpIssuerTaken.
+func NewIdpIssuerTakenPublishBrandingConflict(v IdpIssuerTaken) PublishBrandingConflict {
+	var s PublishBrandingConflict
+	s.SetIdpIssuerTaken(v)
+	return s
+}
+
+// SetIntegrityVersionConflict sets PublishBrandingConflict to IntegrityVersionConflict.
+func (s *PublishBrandingConflict) SetIntegrityVersionConflict(v IntegrityVersionConflict) {
+	s.Type = IntegrityVersionConflictPublishBrandingConflict
+	s.IntegrityVersionConflict = v
+}
+
+// GetIntegrityVersionConflict returns IntegrityVersionConflict and true boolean if PublishBrandingConflict is IntegrityVersionConflict.
+func (s PublishBrandingConflict) GetIntegrityVersionConflict() (v IntegrityVersionConflict, ok bool) {
+	if !s.IsIntegrityVersionConflict() {
+		return v, false
+	}
+	return s.IntegrityVersionConflict, true
+}
+
+// NewIntegrityVersionConflictPublishBrandingConflict returns new PublishBrandingConflict from IntegrityVersionConflict.
+func NewIntegrityVersionConflictPublishBrandingConflict(v IntegrityVersionConflict) PublishBrandingConflict {
+	var s PublishBrandingConflict
+	s.SetIntegrityVersionConflict(v)
+	return s
+}
+
+// SetPolRevisionConflict sets PublishBrandingConflict to PolRevisionConflict.
+func (s *PublishBrandingConflict) SetPolRevisionConflict(v PolRevisionConflict) {
+	s.Type = PolRevisionConflictPublishBrandingConflict
+	s.PolRevisionConflict = v
+}
+
+// GetPolRevisionConflict returns PolRevisionConflict and true boolean if PublishBrandingConflict is PolRevisionConflict.
+func (s PublishBrandingConflict) GetPolRevisionConflict() (v PolRevisionConflict, ok bool) {
+	if !s.IsPolRevisionConflict() {
+		return v, false
+	}
+	return s.PolRevisionConflict, true
+}
+
+// NewPolRevisionConflictPublishBrandingConflict returns new PublishBrandingConflict from PolRevisionConflict.
+func NewPolRevisionConflictPublishBrandingConflict(v PolRevisionConflict) PublishBrandingConflict {
+	var s PublishBrandingConflict
+	s.SetPolRevisionConflict(v)
+	return s
+}
+
+// SetRelRevoked sets PublishBrandingConflict to RelRevoked.
+func (s *PublishBrandingConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedPublishBrandingConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if PublishBrandingConflict is RelRevoked.
+func (s PublishBrandingConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedPublishBrandingConflict returns new PublishBrandingConflict from RelRevoked.
+func NewRelRevokedPublishBrandingConflict(v RelRevoked) PublishBrandingConflict {
+	var s PublishBrandingConflict
+	s.SetRelRevoked(v)
+	return s
+}
+
+func (*PublishBrandingConflict) publishBrandingRes()         {}
+func (*PublishBrandingConflict) publishPlatformBrandingRes() {}
 
 // PublishBrandingForbidden represents sum type.
 type PublishBrandingForbidden struct {
@@ -97684,11 +99295,117 @@ func NewBrndPermissionDeniedPublishBrandingForbidden(v BrndPermissionDenied) Pub
 func (*PublishBrandingForbidden) publishBrandingRes()         {}
 func (*PublishBrandingForbidden) publishPlatformBrandingRes() {}
 
+// PublishBrandingInternalServerError represents sum type.
+type PublishBrandingInternalServerError struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     PublishBrandingInternalServerErrorType
+	VarDecryptionFailed      VarDecryptionFailed
+	Internal                 Internal
+	FlowdefSchemaFetchFailed FlowdefSchemaFetchFailed
+}
+
+// PublishBrandingInternalServerErrorType is oneOf type of PublishBrandingInternalServerError.
+type PublishBrandingInternalServerErrorType string
+
+// Possible values for PublishBrandingInternalServerErrorType.
+const (
+	VarDecryptionFailedPublishBrandingInternalServerError      PublishBrandingInternalServerErrorType = "var.decryption_failed"
+	InternalPublishBrandingInternalServerError                 PublishBrandingInternalServerErrorType = "internal"
+	FlowdefSchemaFetchFailedPublishBrandingInternalServerError PublishBrandingInternalServerErrorType = "flowdef.schema_fetch_failed"
+)
+
+// IsVarDecryptionFailed reports whether PublishBrandingInternalServerError is VarDecryptionFailed.
+func (s PublishBrandingInternalServerError) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedPublishBrandingInternalServerError
+}
+
+// IsInternal reports whether PublishBrandingInternalServerError is Internal.
+func (s PublishBrandingInternalServerError) IsInternal() bool {
+	return s.Type == InternalPublishBrandingInternalServerError
+}
+
+// IsFlowdefSchemaFetchFailed reports whether PublishBrandingInternalServerError is FlowdefSchemaFetchFailed.
+func (s PublishBrandingInternalServerError) IsFlowdefSchemaFetchFailed() bool {
+	return s.Type == FlowdefSchemaFetchFailedPublishBrandingInternalServerError
+}
+
+// SetVarDecryptionFailed sets PublishBrandingInternalServerError to VarDecryptionFailed.
+func (s *PublishBrandingInternalServerError) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedPublishBrandingInternalServerError
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if PublishBrandingInternalServerError is VarDecryptionFailed.
+func (s PublishBrandingInternalServerError) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedPublishBrandingInternalServerError returns new PublishBrandingInternalServerError from VarDecryptionFailed.
+func NewVarDecryptionFailedPublishBrandingInternalServerError(v VarDecryptionFailed) PublishBrandingInternalServerError {
+	var s PublishBrandingInternalServerError
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetInternal sets PublishBrandingInternalServerError to Internal.
+func (s *PublishBrandingInternalServerError) SetInternal(v Internal) {
+	s.Type = InternalPublishBrandingInternalServerError
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if PublishBrandingInternalServerError is Internal.
+func (s PublishBrandingInternalServerError) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalPublishBrandingInternalServerError returns new PublishBrandingInternalServerError from Internal.
+func NewInternalPublishBrandingInternalServerError(v Internal) PublishBrandingInternalServerError {
+	var s PublishBrandingInternalServerError
+	s.SetInternal(v)
+	return s
+}
+
+// SetFlowdefSchemaFetchFailed sets PublishBrandingInternalServerError to FlowdefSchemaFetchFailed.
+func (s *PublishBrandingInternalServerError) SetFlowdefSchemaFetchFailed(v FlowdefSchemaFetchFailed) {
+	s.Type = FlowdefSchemaFetchFailedPublishBrandingInternalServerError
+	s.FlowdefSchemaFetchFailed = v
+}
+
+// GetFlowdefSchemaFetchFailed returns FlowdefSchemaFetchFailed and true boolean if PublishBrandingInternalServerError is FlowdefSchemaFetchFailed.
+func (s PublishBrandingInternalServerError) GetFlowdefSchemaFetchFailed() (v FlowdefSchemaFetchFailed, ok bool) {
+	if !s.IsFlowdefSchemaFetchFailed() {
+		return v, false
+	}
+	return s.FlowdefSchemaFetchFailed, true
+}
+
+// NewFlowdefSchemaFetchFailedPublishBrandingInternalServerError returns new PublishBrandingInternalServerError from FlowdefSchemaFetchFailed.
+func NewFlowdefSchemaFetchFailedPublishBrandingInternalServerError(v FlowdefSchemaFetchFailed) PublishBrandingInternalServerError {
+	var s PublishBrandingInternalServerError
+	s.SetFlowdefSchemaFetchFailed(v)
+	return s
+}
+
+func (*PublishBrandingInternalServerError) publishBrandingRes()         {}
+func (*PublishBrandingInternalServerError) publishPlatformBrandingRes() {}
+
 // PublishBrandingNotFound represents sum type.
 type PublishBrandingNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type         PublishBrandingNotFoundType
-	BrndNotFound BrndNotFound
+	Type               PublishBrandingNotFoundType
+	BrndNotFound       BrndNotFound
+	DepNotFound        DepNotFound
+	IdpNotFound        IdpNotFound
+	SchNotFound        SchNotFound
+	ProjNotFound       ProjNotFound
+	RelNotFound        RelNotFound
+	RelProjectNotFound RelProjectNotFound
 }
 
 // PublishBrandingNotFoundType is oneOf type of PublishBrandingNotFound.
@@ -97696,12 +99413,48 @@ type PublishBrandingNotFoundType string
 
 // Possible values for PublishBrandingNotFoundType.
 const (
-	BrndNotFoundPublishBrandingNotFound PublishBrandingNotFoundType = "brnd.not_found"
+	BrndNotFoundPublishBrandingNotFound       PublishBrandingNotFoundType = "brnd.not_found"
+	DepNotFoundPublishBrandingNotFound        PublishBrandingNotFoundType = "dep.not_found"
+	IdpNotFoundPublishBrandingNotFound        PublishBrandingNotFoundType = "idp.not_found"
+	SchNotFoundPublishBrandingNotFound        PublishBrandingNotFoundType = "sch.not_found"
+	ProjNotFoundPublishBrandingNotFound       PublishBrandingNotFoundType = "proj.not_found"
+	RelNotFoundPublishBrandingNotFound        PublishBrandingNotFoundType = "rel.not_found"
+	RelProjectNotFoundPublishBrandingNotFound PublishBrandingNotFoundType = "rel.project_not_found"
 )
 
 // IsBrndNotFound reports whether PublishBrandingNotFound is BrndNotFound.
 func (s PublishBrandingNotFound) IsBrndNotFound() bool {
 	return s.Type == BrndNotFoundPublishBrandingNotFound
+}
+
+// IsDepNotFound reports whether PublishBrandingNotFound is DepNotFound.
+func (s PublishBrandingNotFound) IsDepNotFound() bool {
+	return s.Type == DepNotFoundPublishBrandingNotFound
+}
+
+// IsIdpNotFound reports whether PublishBrandingNotFound is IdpNotFound.
+func (s PublishBrandingNotFound) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundPublishBrandingNotFound
+}
+
+// IsSchNotFound reports whether PublishBrandingNotFound is SchNotFound.
+func (s PublishBrandingNotFound) IsSchNotFound() bool {
+	return s.Type == SchNotFoundPublishBrandingNotFound
+}
+
+// IsProjNotFound reports whether PublishBrandingNotFound is ProjNotFound.
+func (s PublishBrandingNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundPublishBrandingNotFound
+}
+
+// IsRelNotFound reports whether PublishBrandingNotFound is RelNotFound.
+func (s PublishBrandingNotFound) IsRelNotFound() bool {
+	return s.Type == RelNotFoundPublishBrandingNotFound
+}
+
+// IsRelProjectNotFound reports whether PublishBrandingNotFound is RelProjectNotFound.
+func (s PublishBrandingNotFound) IsRelProjectNotFound() bool {
+	return s.Type == RelProjectNotFoundPublishBrandingNotFound
 }
 
 // SetBrndNotFound sets PublishBrandingNotFound to BrndNotFound.
@@ -97725,16 +99478,1476 @@ func NewBrndNotFoundPublishBrandingNotFound(v BrndNotFound) PublishBrandingNotFo
 	return s
 }
 
+// SetDepNotFound sets PublishBrandingNotFound to DepNotFound.
+func (s *PublishBrandingNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundPublishBrandingNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if PublishBrandingNotFound is DepNotFound.
+func (s PublishBrandingNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundPublishBrandingNotFound returns new PublishBrandingNotFound from DepNotFound.
+func NewDepNotFoundPublishBrandingNotFound(v DepNotFound) PublishBrandingNotFound {
+	var s PublishBrandingNotFound
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetIdpNotFound sets PublishBrandingNotFound to IdpNotFound.
+func (s *PublishBrandingNotFound) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundPublishBrandingNotFound
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if PublishBrandingNotFound is IdpNotFound.
+func (s PublishBrandingNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundPublishBrandingNotFound returns new PublishBrandingNotFound from IdpNotFound.
+func NewIdpNotFoundPublishBrandingNotFound(v IdpNotFound) PublishBrandingNotFound {
+	var s PublishBrandingNotFound
+	s.SetIdpNotFound(v)
+	return s
+}
+
+// SetSchNotFound sets PublishBrandingNotFound to SchNotFound.
+func (s *PublishBrandingNotFound) SetSchNotFound(v SchNotFound) {
+	s.Type = SchNotFoundPublishBrandingNotFound
+	s.SchNotFound = v
+}
+
+// GetSchNotFound returns SchNotFound and true boolean if PublishBrandingNotFound is SchNotFound.
+func (s PublishBrandingNotFound) GetSchNotFound() (v SchNotFound, ok bool) {
+	if !s.IsSchNotFound() {
+		return v, false
+	}
+	return s.SchNotFound, true
+}
+
+// NewSchNotFoundPublishBrandingNotFound returns new PublishBrandingNotFound from SchNotFound.
+func NewSchNotFoundPublishBrandingNotFound(v SchNotFound) PublishBrandingNotFound {
+	var s PublishBrandingNotFound
+	s.SetSchNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets PublishBrandingNotFound to ProjNotFound.
+func (s *PublishBrandingNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundPublishBrandingNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if PublishBrandingNotFound is ProjNotFound.
+func (s PublishBrandingNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundPublishBrandingNotFound returns new PublishBrandingNotFound from ProjNotFound.
+func NewProjNotFoundPublishBrandingNotFound(v ProjNotFound) PublishBrandingNotFound {
+	var s PublishBrandingNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets PublishBrandingNotFound to RelNotFound.
+func (s *PublishBrandingNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundPublishBrandingNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if PublishBrandingNotFound is RelNotFound.
+func (s PublishBrandingNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundPublishBrandingNotFound returns new PublishBrandingNotFound from RelNotFound.
+func NewRelNotFoundPublishBrandingNotFound(v RelNotFound) PublishBrandingNotFound {
+	var s PublishBrandingNotFound
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelProjectNotFound sets PublishBrandingNotFound to RelProjectNotFound.
+func (s *PublishBrandingNotFound) SetRelProjectNotFound(v RelProjectNotFound) {
+	s.Type = RelProjectNotFoundPublishBrandingNotFound
+	s.RelProjectNotFound = v
+}
+
+// GetRelProjectNotFound returns RelProjectNotFound and true boolean if PublishBrandingNotFound is RelProjectNotFound.
+func (s PublishBrandingNotFound) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
+	if !s.IsRelProjectNotFound() {
+		return v, false
+	}
+	return s.RelProjectNotFound, true
+}
+
+// NewRelProjectNotFoundPublishBrandingNotFound returns new PublishBrandingNotFound from RelProjectNotFound.
+func NewRelProjectNotFoundPublishBrandingNotFound(v RelProjectNotFound) PublishBrandingNotFound {
+	var s PublishBrandingNotFound
+	s.SetRelProjectNotFound(v)
+	return s
+}
+
 func (*PublishBrandingNotFound) publishBrandingRes()         {}
 func (*PublishBrandingNotFound) publishPlatformBrandingRes() {}
+
+// PublishBrandingUnprocessableEntity represents sum type.
+type PublishBrandingUnprocessableEntity struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                PublishBrandingUnprocessableEntityType
+	IntegrityWouldBreak IntegrityWouldBreak
+}
+
+// PublishBrandingUnprocessableEntityType is oneOf type of PublishBrandingUnprocessableEntity.
+type PublishBrandingUnprocessableEntityType string
+
+// Possible values for PublishBrandingUnprocessableEntityType.
+const (
+	IntegrityWouldBreakPublishBrandingUnprocessableEntity PublishBrandingUnprocessableEntityType = "integrity.would_break"
+)
+
+// IsIntegrityWouldBreak reports whether PublishBrandingUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishBrandingUnprocessableEntity) IsIntegrityWouldBreak() bool {
+	return s.Type == IntegrityWouldBreakPublishBrandingUnprocessableEntity
+}
+
+// SetIntegrityWouldBreak sets PublishBrandingUnprocessableEntity to IntegrityWouldBreak.
+func (s *PublishBrandingUnprocessableEntity) SetIntegrityWouldBreak(v IntegrityWouldBreak) {
+	s.Type = IntegrityWouldBreakPublishBrandingUnprocessableEntity
+	s.IntegrityWouldBreak = v
+}
+
+// GetIntegrityWouldBreak returns IntegrityWouldBreak and true boolean if PublishBrandingUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishBrandingUnprocessableEntity) GetIntegrityWouldBreak() (v IntegrityWouldBreak, ok bool) {
+	if !s.IsIntegrityWouldBreak() {
+		return v, false
+	}
+	return s.IntegrityWouldBreak, true
+}
+
+// NewIntegrityWouldBreakPublishBrandingUnprocessableEntity returns new PublishBrandingUnprocessableEntity from IntegrityWouldBreak.
+func NewIntegrityWouldBreakPublishBrandingUnprocessableEntity(v IntegrityWouldBreak) PublishBrandingUnprocessableEntity {
+	var s PublishBrandingUnprocessableEntity
+	s.SetIntegrityWouldBreak(v)
+	return s
+}
+
+func (*PublishBrandingUnprocessableEntity) publishBrandingRes()         {}
+func (*PublishBrandingUnprocessableEntity) publishPlatformBrandingRes() {}
+
+// PublishConfigurationBadRequest represents sum type.
+type PublishConfigurationBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     PublishConfigurationBadRequestType
+	AppFieldImmutable        AppFieldImmutable
+	AppInvalid               AppInvalid
+	DepInvalid               DepInvalid
+	DepVariablesMissing      DepVariablesMissing
+	DepVariablesNotSecret    DepVariablesNotSecret
+	EvtInvalid               EvtInvalid
+	FlowdefInvalid           FlowdefInvalid
+	IdpFieldImmutable        IdpFieldImmutable
+	IntegrityModeInvalid     IntegrityModeInvalid
+	SchFetchDenied           SchFetchDenied
+	SchFetchDowngrade        SchFetchDowngrade
+	SchFetchTimeout          SchFetchTimeout
+	SchFetchTooLarge         SchFetchTooLarge
+	SchFetchTooManyRedirects SchFetchTooManyRedirects
+	PolInvalid               PolInvalid
+	RelInvalid               RelInvalid
+	RelRevisionNotFound      RelRevisionNotFound
+	RelRevisionUnpinnable    RelRevisionUnpinnable
+	RelUnresolvedReference   RelUnresolvedReference
+	ReqInvalid               ReqInvalid
+	VarDocumentTooDeep       VarDocumentTooDeep
+}
+
+// PublishConfigurationBadRequestType is oneOf type of PublishConfigurationBadRequest.
+type PublishConfigurationBadRequestType string
+
+// Possible values for PublishConfigurationBadRequestType.
+const (
+	AppFieldImmutablePublishConfigurationBadRequest        PublishConfigurationBadRequestType = "app.field_immutable"
+	AppInvalidPublishConfigurationBadRequest               PublishConfigurationBadRequestType = "app.invalid"
+	DepInvalidPublishConfigurationBadRequest               PublishConfigurationBadRequestType = "dep.invalid"
+	DepVariablesMissingPublishConfigurationBadRequest      PublishConfigurationBadRequestType = "dep.variables_missing"
+	DepVariablesNotSecretPublishConfigurationBadRequest    PublishConfigurationBadRequestType = "dep.variables_not_secret"
+	EvtInvalidPublishConfigurationBadRequest               PublishConfigurationBadRequestType = "evt.invalid"
+	FlowdefInvalidPublishConfigurationBadRequest           PublishConfigurationBadRequestType = "flowdef.invalid"
+	IdpFieldImmutablePublishConfigurationBadRequest        PublishConfigurationBadRequestType = "idp.field_immutable"
+	IntegrityModeInvalidPublishConfigurationBadRequest     PublishConfigurationBadRequestType = "integrity.mode_invalid"
+	SchFetchDeniedPublishConfigurationBadRequest           PublishConfigurationBadRequestType = "sch.fetch_denied"
+	SchFetchDowngradePublishConfigurationBadRequest        PublishConfigurationBadRequestType = "sch.fetch_downgrade"
+	SchFetchTimeoutPublishConfigurationBadRequest          PublishConfigurationBadRequestType = "sch.fetch_timeout"
+	SchFetchTooLargePublishConfigurationBadRequest         PublishConfigurationBadRequestType = "sch.fetch_too_large"
+	SchFetchTooManyRedirectsPublishConfigurationBadRequest PublishConfigurationBadRequestType = "sch.fetch_too_many_redirects"
+	PolInvalidPublishConfigurationBadRequest               PublishConfigurationBadRequestType = "pol.invalid"
+	RelInvalidPublishConfigurationBadRequest               PublishConfigurationBadRequestType = "rel.invalid"
+	RelRevisionNotFoundPublishConfigurationBadRequest      PublishConfigurationBadRequestType = "rel.revision_not_found"
+	RelRevisionUnpinnablePublishConfigurationBadRequest    PublishConfigurationBadRequestType = "rel.revision_unpinnable"
+	RelUnresolvedReferencePublishConfigurationBadRequest   PublishConfigurationBadRequestType = "rel.unresolved_reference"
+	ReqInvalidPublishConfigurationBadRequest               PublishConfigurationBadRequestType = "req.invalid"
+	VarDocumentTooDeepPublishConfigurationBadRequest       PublishConfigurationBadRequestType = "var.document_too_deep"
+)
+
+// IsAppFieldImmutable reports whether PublishConfigurationBadRequest is AppFieldImmutable.
+func (s PublishConfigurationBadRequest) IsAppFieldImmutable() bool {
+	return s.Type == AppFieldImmutablePublishConfigurationBadRequest
+}
+
+// IsAppInvalid reports whether PublishConfigurationBadRequest is AppInvalid.
+func (s PublishConfigurationBadRequest) IsAppInvalid() bool {
+	return s.Type == AppInvalidPublishConfigurationBadRequest
+}
+
+// IsDepInvalid reports whether PublishConfigurationBadRequest is DepInvalid.
+func (s PublishConfigurationBadRequest) IsDepInvalid() bool {
+	return s.Type == DepInvalidPublishConfigurationBadRequest
+}
+
+// IsDepVariablesMissing reports whether PublishConfigurationBadRequest is DepVariablesMissing.
+func (s PublishConfigurationBadRequest) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingPublishConfigurationBadRequest
+}
+
+// IsDepVariablesNotSecret reports whether PublishConfigurationBadRequest is DepVariablesNotSecret.
+func (s PublishConfigurationBadRequest) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretPublishConfigurationBadRequest
+}
+
+// IsEvtInvalid reports whether PublishConfigurationBadRequest is EvtInvalid.
+func (s PublishConfigurationBadRequest) IsEvtInvalid() bool {
+	return s.Type == EvtInvalidPublishConfigurationBadRequest
+}
+
+// IsFlowdefInvalid reports whether PublishConfigurationBadRequest is FlowdefInvalid.
+func (s PublishConfigurationBadRequest) IsFlowdefInvalid() bool {
+	return s.Type == FlowdefInvalidPublishConfigurationBadRequest
+}
+
+// IsIdpFieldImmutable reports whether PublishConfigurationBadRequest is IdpFieldImmutable.
+func (s PublishConfigurationBadRequest) IsIdpFieldImmutable() bool {
+	return s.Type == IdpFieldImmutablePublishConfigurationBadRequest
+}
+
+// IsIntegrityModeInvalid reports whether PublishConfigurationBadRequest is IntegrityModeInvalid.
+func (s PublishConfigurationBadRequest) IsIntegrityModeInvalid() bool {
+	return s.Type == IntegrityModeInvalidPublishConfigurationBadRequest
+}
+
+// IsSchFetchDenied reports whether PublishConfigurationBadRequest is SchFetchDenied.
+func (s PublishConfigurationBadRequest) IsSchFetchDenied() bool {
+	return s.Type == SchFetchDeniedPublishConfigurationBadRequest
+}
+
+// IsSchFetchDowngrade reports whether PublishConfigurationBadRequest is SchFetchDowngrade.
+func (s PublishConfigurationBadRequest) IsSchFetchDowngrade() bool {
+	return s.Type == SchFetchDowngradePublishConfigurationBadRequest
+}
+
+// IsSchFetchTimeout reports whether PublishConfigurationBadRequest is SchFetchTimeout.
+func (s PublishConfigurationBadRequest) IsSchFetchTimeout() bool {
+	return s.Type == SchFetchTimeoutPublishConfigurationBadRequest
+}
+
+// IsSchFetchTooLarge reports whether PublishConfigurationBadRequest is SchFetchTooLarge.
+func (s PublishConfigurationBadRequest) IsSchFetchTooLarge() bool {
+	return s.Type == SchFetchTooLargePublishConfigurationBadRequest
+}
+
+// IsSchFetchTooManyRedirects reports whether PublishConfigurationBadRequest is SchFetchTooManyRedirects.
+func (s PublishConfigurationBadRequest) IsSchFetchTooManyRedirects() bool {
+	return s.Type == SchFetchTooManyRedirectsPublishConfigurationBadRequest
+}
+
+// IsPolInvalid reports whether PublishConfigurationBadRequest is PolInvalid.
+func (s PublishConfigurationBadRequest) IsPolInvalid() bool {
+	return s.Type == PolInvalidPublishConfigurationBadRequest
+}
+
+// IsRelInvalid reports whether PublishConfigurationBadRequest is RelInvalid.
+func (s PublishConfigurationBadRequest) IsRelInvalid() bool {
+	return s.Type == RelInvalidPublishConfigurationBadRequest
+}
+
+// IsRelRevisionNotFound reports whether PublishConfigurationBadRequest is RelRevisionNotFound.
+func (s PublishConfigurationBadRequest) IsRelRevisionNotFound() bool {
+	return s.Type == RelRevisionNotFoundPublishConfigurationBadRequest
+}
+
+// IsRelRevisionUnpinnable reports whether PublishConfigurationBadRequest is RelRevisionUnpinnable.
+func (s PublishConfigurationBadRequest) IsRelRevisionUnpinnable() bool {
+	return s.Type == RelRevisionUnpinnablePublishConfigurationBadRequest
+}
+
+// IsRelUnresolvedReference reports whether PublishConfigurationBadRequest is RelUnresolvedReference.
+func (s PublishConfigurationBadRequest) IsRelUnresolvedReference() bool {
+	return s.Type == RelUnresolvedReferencePublishConfigurationBadRequest
+}
+
+// IsReqInvalid reports whether PublishConfigurationBadRequest is ReqInvalid.
+func (s PublishConfigurationBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidPublishConfigurationBadRequest
+}
+
+// IsVarDocumentTooDeep reports whether PublishConfigurationBadRequest is VarDocumentTooDeep.
+func (s PublishConfigurationBadRequest) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepPublishConfigurationBadRequest
+}
+
+// SetAppFieldImmutable sets PublishConfigurationBadRequest to AppFieldImmutable.
+func (s *PublishConfigurationBadRequest) SetAppFieldImmutable(v AppFieldImmutable) {
+	s.Type = AppFieldImmutablePublishConfigurationBadRequest
+	s.AppFieldImmutable = v
+}
+
+// GetAppFieldImmutable returns AppFieldImmutable and true boolean if PublishConfigurationBadRequest is AppFieldImmutable.
+func (s PublishConfigurationBadRequest) GetAppFieldImmutable() (v AppFieldImmutable, ok bool) {
+	if !s.IsAppFieldImmutable() {
+		return v, false
+	}
+	return s.AppFieldImmutable, true
+}
+
+// NewAppFieldImmutablePublishConfigurationBadRequest returns new PublishConfigurationBadRequest from AppFieldImmutable.
+func NewAppFieldImmutablePublishConfigurationBadRequest(v AppFieldImmutable) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetAppFieldImmutable(v)
+	return s
+}
+
+// SetAppInvalid sets PublishConfigurationBadRequest to AppInvalid.
+func (s *PublishConfigurationBadRequest) SetAppInvalid(v AppInvalid) {
+	s.Type = AppInvalidPublishConfigurationBadRequest
+	s.AppInvalid = v
+}
+
+// GetAppInvalid returns AppInvalid and true boolean if PublishConfigurationBadRequest is AppInvalid.
+func (s PublishConfigurationBadRequest) GetAppInvalid() (v AppInvalid, ok bool) {
+	if !s.IsAppInvalid() {
+		return v, false
+	}
+	return s.AppInvalid, true
+}
+
+// NewAppInvalidPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from AppInvalid.
+func NewAppInvalidPublishConfigurationBadRequest(v AppInvalid) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetAppInvalid(v)
+	return s
+}
+
+// SetDepInvalid sets PublishConfigurationBadRequest to DepInvalid.
+func (s *PublishConfigurationBadRequest) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidPublishConfigurationBadRequest
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if PublishConfigurationBadRequest is DepInvalid.
+func (s PublishConfigurationBadRequest) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from DepInvalid.
+func NewDepInvalidPublishConfigurationBadRequest(v DepInvalid) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepVariablesMissing sets PublishConfigurationBadRequest to DepVariablesMissing.
+func (s *PublishConfigurationBadRequest) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingPublishConfigurationBadRequest
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if PublishConfigurationBadRequest is DepVariablesMissing.
+func (s PublishConfigurationBadRequest) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from DepVariablesMissing.
+func NewDepVariablesMissingPublishConfigurationBadRequest(v DepVariablesMissing) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets PublishConfigurationBadRequest to DepVariablesNotSecret.
+func (s *PublishConfigurationBadRequest) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretPublishConfigurationBadRequest
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if PublishConfigurationBadRequest is DepVariablesNotSecret.
+func (s PublishConfigurationBadRequest) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from DepVariablesNotSecret.
+func NewDepVariablesNotSecretPublishConfigurationBadRequest(v DepVariablesNotSecret) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetDepVariablesNotSecret(v)
+	return s
+}
+
+// SetEvtInvalid sets PublishConfigurationBadRequest to EvtInvalid.
+func (s *PublishConfigurationBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidPublishConfigurationBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if PublishConfigurationBadRequest is EvtInvalid.
+func (s PublishConfigurationBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from EvtInvalid.
+func NewEvtInvalidPublishConfigurationBadRequest(v EvtInvalid) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetFlowdefInvalid sets PublishConfigurationBadRequest to FlowdefInvalid.
+func (s *PublishConfigurationBadRequest) SetFlowdefInvalid(v FlowdefInvalid) {
+	s.Type = FlowdefInvalidPublishConfigurationBadRequest
+	s.FlowdefInvalid = v
+}
+
+// GetFlowdefInvalid returns FlowdefInvalid and true boolean if PublishConfigurationBadRequest is FlowdefInvalid.
+func (s PublishConfigurationBadRequest) GetFlowdefInvalid() (v FlowdefInvalid, ok bool) {
+	if !s.IsFlowdefInvalid() {
+		return v, false
+	}
+	return s.FlowdefInvalid, true
+}
+
+// NewFlowdefInvalidPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from FlowdefInvalid.
+func NewFlowdefInvalidPublishConfigurationBadRequest(v FlowdefInvalid) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetFlowdefInvalid(v)
+	return s
+}
+
+// SetIdpFieldImmutable sets PublishConfigurationBadRequest to IdpFieldImmutable.
+func (s *PublishConfigurationBadRequest) SetIdpFieldImmutable(v IdpFieldImmutable) {
+	s.Type = IdpFieldImmutablePublishConfigurationBadRequest
+	s.IdpFieldImmutable = v
+}
+
+// GetIdpFieldImmutable returns IdpFieldImmutable and true boolean if PublishConfigurationBadRequest is IdpFieldImmutable.
+func (s PublishConfigurationBadRequest) GetIdpFieldImmutable() (v IdpFieldImmutable, ok bool) {
+	if !s.IsIdpFieldImmutable() {
+		return v, false
+	}
+	return s.IdpFieldImmutable, true
+}
+
+// NewIdpFieldImmutablePublishConfigurationBadRequest returns new PublishConfigurationBadRequest from IdpFieldImmutable.
+func NewIdpFieldImmutablePublishConfigurationBadRequest(v IdpFieldImmutable) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetIdpFieldImmutable(v)
+	return s
+}
+
+// SetIntegrityModeInvalid sets PublishConfigurationBadRequest to IntegrityModeInvalid.
+func (s *PublishConfigurationBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
+	s.Type = IntegrityModeInvalidPublishConfigurationBadRequest
+	s.IntegrityModeInvalid = v
+}
+
+// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if PublishConfigurationBadRequest is IntegrityModeInvalid.
+func (s PublishConfigurationBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
+	if !s.IsIntegrityModeInvalid() {
+		return v, false
+	}
+	return s.IntegrityModeInvalid, true
+}
+
+// NewIntegrityModeInvalidPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from IntegrityModeInvalid.
+func NewIntegrityModeInvalidPublishConfigurationBadRequest(v IntegrityModeInvalid) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetIntegrityModeInvalid(v)
+	return s
+}
+
+// SetSchFetchDenied sets PublishConfigurationBadRequest to SchFetchDenied.
+func (s *PublishConfigurationBadRequest) SetSchFetchDenied(v SchFetchDenied) {
+	s.Type = SchFetchDeniedPublishConfigurationBadRequest
+	s.SchFetchDenied = v
+}
+
+// GetSchFetchDenied returns SchFetchDenied and true boolean if PublishConfigurationBadRequest is SchFetchDenied.
+func (s PublishConfigurationBadRequest) GetSchFetchDenied() (v SchFetchDenied, ok bool) {
+	if !s.IsSchFetchDenied() {
+		return v, false
+	}
+	return s.SchFetchDenied, true
+}
+
+// NewSchFetchDeniedPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from SchFetchDenied.
+func NewSchFetchDeniedPublishConfigurationBadRequest(v SchFetchDenied) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetSchFetchDenied(v)
+	return s
+}
+
+// SetSchFetchDowngrade sets PublishConfigurationBadRequest to SchFetchDowngrade.
+func (s *PublishConfigurationBadRequest) SetSchFetchDowngrade(v SchFetchDowngrade) {
+	s.Type = SchFetchDowngradePublishConfigurationBadRequest
+	s.SchFetchDowngrade = v
+}
+
+// GetSchFetchDowngrade returns SchFetchDowngrade and true boolean if PublishConfigurationBadRequest is SchFetchDowngrade.
+func (s PublishConfigurationBadRequest) GetSchFetchDowngrade() (v SchFetchDowngrade, ok bool) {
+	if !s.IsSchFetchDowngrade() {
+		return v, false
+	}
+	return s.SchFetchDowngrade, true
+}
+
+// NewSchFetchDowngradePublishConfigurationBadRequest returns new PublishConfigurationBadRequest from SchFetchDowngrade.
+func NewSchFetchDowngradePublishConfigurationBadRequest(v SchFetchDowngrade) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetSchFetchDowngrade(v)
+	return s
+}
+
+// SetSchFetchTimeout sets PublishConfigurationBadRequest to SchFetchTimeout.
+func (s *PublishConfigurationBadRequest) SetSchFetchTimeout(v SchFetchTimeout) {
+	s.Type = SchFetchTimeoutPublishConfigurationBadRequest
+	s.SchFetchTimeout = v
+}
+
+// GetSchFetchTimeout returns SchFetchTimeout and true boolean if PublishConfigurationBadRequest is SchFetchTimeout.
+func (s PublishConfigurationBadRequest) GetSchFetchTimeout() (v SchFetchTimeout, ok bool) {
+	if !s.IsSchFetchTimeout() {
+		return v, false
+	}
+	return s.SchFetchTimeout, true
+}
+
+// NewSchFetchTimeoutPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from SchFetchTimeout.
+func NewSchFetchTimeoutPublishConfigurationBadRequest(v SchFetchTimeout) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetSchFetchTimeout(v)
+	return s
+}
+
+// SetSchFetchTooLarge sets PublishConfigurationBadRequest to SchFetchTooLarge.
+func (s *PublishConfigurationBadRequest) SetSchFetchTooLarge(v SchFetchTooLarge) {
+	s.Type = SchFetchTooLargePublishConfigurationBadRequest
+	s.SchFetchTooLarge = v
+}
+
+// GetSchFetchTooLarge returns SchFetchTooLarge and true boolean if PublishConfigurationBadRequest is SchFetchTooLarge.
+func (s PublishConfigurationBadRequest) GetSchFetchTooLarge() (v SchFetchTooLarge, ok bool) {
+	if !s.IsSchFetchTooLarge() {
+		return v, false
+	}
+	return s.SchFetchTooLarge, true
+}
+
+// NewSchFetchTooLargePublishConfigurationBadRequest returns new PublishConfigurationBadRequest from SchFetchTooLarge.
+func NewSchFetchTooLargePublishConfigurationBadRequest(v SchFetchTooLarge) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetSchFetchTooLarge(v)
+	return s
+}
+
+// SetSchFetchTooManyRedirects sets PublishConfigurationBadRequest to SchFetchTooManyRedirects.
+func (s *PublishConfigurationBadRequest) SetSchFetchTooManyRedirects(v SchFetchTooManyRedirects) {
+	s.Type = SchFetchTooManyRedirectsPublishConfigurationBadRequest
+	s.SchFetchTooManyRedirects = v
+}
+
+// GetSchFetchTooManyRedirects returns SchFetchTooManyRedirects and true boolean if PublishConfigurationBadRequest is SchFetchTooManyRedirects.
+func (s PublishConfigurationBadRequest) GetSchFetchTooManyRedirects() (v SchFetchTooManyRedirects, ok bool) {
+	if !s.IsSchFetchTooManyRedirects() {
+		return v, false
+	}
+	return s.SchFetchTooManyRedirects, true
+}
+
+// NewSchFetchTooManyRedirectsPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from SchFetchTooManyRedirects.
+func NewSchFetchTooManyRedirectsPublishConfigurationBadRequest(v SchFetchTooManyRedirects) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetSchFetchTooManyRedirects(v)
+	return s
+}
+
+// SetPolInvalid sets PublishConfigurationBadRequest to PolInvalid.
+func (s *PublishConfigurationBadRequest) SetPolInvalid(v PolInvalid) {
+	s.Type = PolInvalidPublishConfigurationBadRequest
+	s.PolInvalid = v
+}
+
+// GetPolInvalid returns PolInvalid and true boolean if PublishConfigurationBadRequest is PolInvalid.
+func (s PublishConfigurationBadRequest) GetPolInvalid() (v PolInvalid, ok bool) {
+	if !s.IsPolInvalid() {
+		return v, false
+	}
+	return s.PolInvalid, true
+}
+
+// NewPolInvalidPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from PolInvalid.
+func NewPolInvalidPublishConfigurationBadRequest(v PolInvalid) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetPolInvalid(v)
+	return s
+}
+
+// SetRelInvalid sets PublishConfigurationBadRequest to RelInvalid.
+func (s *PublishConfigurationBadRequest) SetRelInvalid(v RelInvalid) {
+	s.Type = RelInvalidPublishConfigurationBadRequest
+	s.RelInvalid = v
+}
+
+// GetRelInvalid returns RelInvalid and true boolean if PublishConfigurationBadRequest is RelInvalid.
+func (s PublishConfigurationBadRequest) GetRelInvalid() (v RelInvalid, ok bool) {
+	if !s.IsRelInvalid() {
+		return v, false
+	}
+	return s.RelInvalid, true
+}
+
+// NewRelInvalidPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from RelInvalid.
+func NewRelInvalidPublishConfigurationBadRequest(v RelInvalid) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetRelInvalid(v)
+	return s
+}
+
+// SetRelRevisionNotFound sets PublishConfigurationBadRequest to RelRevisionNotFound.
+func (s *PublishConfigurationBadRequest) SetRelRevisionNotFound(v RelRevisionNotFound) {
+	s.Type = RelRevisionNotFoundPublishConfigurationBadRequest
+	s.RelRevisionNotFound = v
+}
+
+// GetRelRevisionNotFound returns RelRevisionNotFound and true boolean if PublishConfigurationBadRequest is RelRevisionNotFound.
+func (s PublishConfigurationBadRequest) GetRelRevisionNotFound() (v RelRevisionNotFound, ok bool) {
+	if !s.IsRelRevisionNotFound() {
+		return v, false
+	}
+	return s.RelRevisionNotFound, true
+}
+
+// NewRelRevisionNotFoundPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from RelRevisionNotFound.
+func NewRelRevisionNotFoundPublishConfigurationBadRequest(v RelRevisionNotFound) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetRelRevisionNotFound(v)
+	return s
+}
+
+// SetRelRevisionUnpinnable sets PublishConfigurationBadRequest to RelRevisionUnpinnable.
+func (s *PublishConfigurationBadRequest) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
+	s.Type = RelRevisionUnpinnablePublishConfigurationBadRequest
+	s.RelRevisionUnpinnable = v
+}
+
+// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if PublishConfigurationBadRequest is RelRevisionUnpinnable.
+func (s PublishConfigurationBadRequest) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
+	if !s.IsRelRevisionUnpinnable() {
+		return v, false
+	}
+	return s.RelRevisionUnpinnable, true
+}
+
+// NewRelRevisionUnpinnablePublishConfigurationBadRequest returns new PublishConfigurationBadRequest from RelRevisionUnpinnable.
+func NewRelRevisionUnpinnablePublishConfigurationBadRequest(v RelRevisionUnpinnable) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetRelRevisionUnpinnable(v)
+	return s
+}
+
+// SetRelUnresolvedReference sets PublishConfigurationBadRequest to RelUnresolvedReference.
+func (s *PublishConfigurationBadRequest) SetRelUnresolvedReference(v RelUnresolvedReference) {
+	s.Type = RelUnresolvedReferencePublishConfigurationBadRequest
+	s.RelUnresolvedReference = v
+}
+
+// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if PublishConfigurationBadRequest is RelUnresolvedReference.
+func (s PublishConfigurationBadRequest) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
+	if !s.IsRelUnresolvedReference() {
+		return v, false
+	}
+	return s.RelUnresolvedReference, true
+}
+
+// NewRelUnresolvedReferencePublishConfigurationBadRequest returns new PublishConfigurationBadRequest from RelUnresolvedReference.
+func NewRelUnresolvedReferencePublishConfigurationBadRequest(v RelUnresolvedReference) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetRelUnresolvedReference(v)
+	return s
+}
+
+// SetReqInvalid sets PublishConfigurationBadRequest to ReqInvalid.
+func (s *PublishConfigurationBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidPublishConfigurationBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if PublishConfigurationBadRequest is ReqInvalid.
+func (s PublishConfigurationBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from ReqInvalid.
+func NewReqInvalidPublishConfigurationBadRequest(v ReqInvalid) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+// SetVarDocumentTooDeep sets PublishConfigurationBadRequest to VarDocumentTooDeep.
+func (s *PublishConfigurationBadRequest) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepPublishConfigurationBadRequest
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if PublishConfigurationBadRequest is VarDocumentTooDeep.
+func (s PublishConfigurationBadRequest) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from VarDocumentTooDeep.
+func NewVarDocumentTooDeepPublishConfigurationBadRequest(v VarDocumentTooDeep) PublishConfigurationBadRequest {
+	var s PublishConfigurationBadRequest
+	s.SetVarDocumentTooDeep(v)
+	return s
+}
+
+func (*PublishConfigurationBadRequest) publishConfigurationRes()         {}
+func (*PublishConfigurationBadRequest) publishPlatformConfigurationRes() {}
+
+// PublishConfigurationConflict represents sum type.
+type PublishConfigurationConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     PublishConfigurationConflictType
+	AppRegistered            AppRegistered
+	AppRevisionConflict      AppRevisionConflict
+	DepConflict              DepConflict
+	IdpIssuerTaken           IdpIssuerTaken
+	IntegrityModeMismatch    IntegrityModeMismatch
+	IntegrityVersionConflict IntegrityVersionConflict
+	PolRevisionConflict      PolRevisionConflict
+	RelRevoked               RelRevoked
+}
+
+// PublishConfigurationConflictType is oneOf type of PublishConfigurationConflict.
+type PublishConfigurationConflictType string
+
+// Possible values for PublishConfigurationConflictType.
+const (
+	AppRegisteredPublishConfigurationConflict            PublishConfigurationConflictType = "app.registered"
+	AppRevisionConflictPublishConfigurationConflict      PublishConfigurationConflictType = "app.revision_conflict"
+	DepConflictPublishConfigurationConflict              PublishConfigurationConflictType = "dep.conflict"
+	IdpIssuerTakenPublishConfigurationConflict           PublishConfigurationConflictType = "idp.issuer_taken"
+	IntegrityModeMismatchPublishConfigurationConflict    PublishConfigurationConflictType = "integrity.mode_mismatch"
+	IntegrityVersionConflictPublishConfigurationConflict PublishConfigurationConflictType = "integrity.version_conflict"
+	PolRevisionConflictPublishConfigurationConflict      PublishConfigurationConflictType = "pol.revision_conflict"
+	RelRevokedPublishConfigurationConflict               PublishConfigurationConflictType = "rel.revoked"
+)
+
+// IsAppRegistered reports whether PublishConfigurationConflict is AppRegistered.
+func (s PublishConfigurationConflict) IsAppRegistered() bool {
+	return s.Type == AppRegisteredPublishConfigurationConflict
+}
+
+// IsAppRevisionConflict reports whether PublishConfigurationConflict is AppRevisionConflict.
+func (s PublishConfigurationConflict) IsAppRevisionConflict() bool {
+	return s.Type == AppRevisionConflictPublishConfigurationConflict
+}
+
+// IsDepConflict reports whether PublishConfigurationConflict is DepConflict.
+func (s PublishConfigurationConflict) IsDepConflict() bool {
+	return s.Type == DepConflictPublishConfigurationConflict
+}
+
+// IsIdpIssuerTaken reports whether PublishConfigurationConflict is IdpIssuerTaken.
+func (s PublishConfigurationConflict) IsIdpIssuerTaken() bool {
+	return s.Type == IdpIssuerTakenPublishConfigurationConflict
+}
+
+// IsIntegrityModeMismatch reports whether PublishConfigurationConflict is IntegrityModeMismatch.
+func (s PublishConfigurationConflict) IsIntegrityModeMismatch() bool {
+	return s.Type == IntegrityModeMismatchPublishConfigurationConflict
+}
+
+// IsIntegrityVersionConflict reports whether PublishConfigurationConflict is IntegrityVersionConflict.
+func (s PublishConfigurationConflict) IsIntegrityVersionConflict() bool {
+	return s.Type == IntegrityVersionConflictPublishConfigurationConflict
+}
+
+// IsPolRevisionConflict reports whether PublishConfigurationConflict is PolRevisionConflict.
+func (s PublishConfigurationConflict) IsPolRevisionConflict() bool {
+	return s.Type == PolRevisionConflictPublishConfigurationConflict
+}
+
+// IsRelRevoked reports whether PublishConfigurationConflict is RelRevoked.
+func (s PublishConfigurationConflict) IsRelRevoked() bool {
+	return s.Type == RelRevokedPublishConfigurationConflict
+}
+
+// SetAppRegistered sets PublishConfigurationConflict to AppRegistered.
+func (s *PublishConfigurationConflict) SetAppRegistered(v AppRegistered) {
+	s.Type = AppRegisteredPublishConfigurationConflict
+	s.AppRegistered = v
+}
+
+// GetAppRegistered returns AppRegistered and true boolean if PublishConfigurationConflict is AppRegistered.
+func (s PublishConfigurationConflict) GetAppRegistered() (v AppRegistered, ok bool) {
+	if !s.IsAppRegistered() {
+		return v, false
+	}
+	return s.AppRegistered, true
+}
+
+// NewAppRegisteredPublishConfigurationConflict returns new PublishConfigurationConflict from AppRegistered.
+func NewAppRegisteredPublishConfigurationConflict(v AppRegistered) PublishConfigurationConflict {
+	var s PublishConfigurationConflict
+	s.SetAppRegistered(v)
+	return s
+}
+
+// SetAppRevisionConflict sets PublishConfigurationConflict to AppRevisionConflict.
+func (s *PublishConfigurationConflict) SetAppRevisionConflict(v AppRevisionConflict) {
+	s.Type = AppRevisionConflictPublishConfigurationConflict
+	s.AppRevisionConflict = v
+}
+
+// GetAppRevisionConflict returns AppRevisionConflict and true boolean if PublishConfigurationConflict is AppRevisionConflict.
+func (s PublishConfigurationConflict) GetAppRevisionConflict() (v AppRevisionConflict, ok bool) {
+	if !s.IsAppRevisionConflict() {
+		return v, false
+	}
+	return s.AppRevisionConflict, true
+}
+
+// NewAppRevisionConflictPublishConfigurationConflict returns new PublishConfigurationConflict from AppRevisionConflict.
+func NewAppRevisionConflictPublishConfigurationConflict(v AppRevisionConflict) PublishConfigurationConflict {
+	var s PublishConfigurationConflict
+	s.SetAppRevisionConflict(v)
+	return s
+}
+
+// SetDepConflict sets PublishConfigurationConflict to DepConflict.
+func (s *PublishConfigurationConflict) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictPublishConfigurationConflict
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if PublishConfigurationConflict is DepConflict.
+func (s PublishConfigurationConflict) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictPublishConfigurationConflict returns new PublishConfigurationConflict from DepConflict.
+func NewDepConflictPublishConfigurationConflict(v DepConflict) PublishConfigurationConflict {
+	var s PublishConfigurationConflict
+	s.SetDepConflict(v)
+	return s
+}
+
+// SetIdpIssuerTaken sets PublishConfigurationConflict to IdpIssuerTaken.
+func (s *PublishConfigurationConflict) SetIdpIssuerTaken(v IdpIssuerTaken) {
+	s.Type = IdpIssuerTakenPublishConfigurationConflict
+	s.IdpIssuerTaken = v
+}
+
+// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if PublishConfigurationConflict is IdpIssuerTaken.
+func (s PublishConfigurationConflict) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
+	if !s.IsIdpIssuerTaken() {
+		return v, false
+	}
+	return s.IdpIssuerTaken, true
+}
+
+// NewIdpIssuerTakenPublishConfigurationConflict returns new PublishConfigurationConflict from IdpIssuerTaken.
+func NewIdpIssuerTakenPublishConfigurationConflict(v IdpIssuerTaken) PublishConfigurationConflict {
+	var s PublishConfigurationConflict
+	s.SetIdpIssuerTaken(v)
+	return s
+}
+
+// SetIntegrityModeMismatch sets PublishConfigurationConflict to IntegrityModeMismatch.
+func (s *PublishConfigurationConflict) SetIntegrityModeMismatch(v IntegrityModeMismatch) {
+	s.Type = IntegrityModeMismatchPublishConfigurationConflict
+	s.IntegrityModeMismatch = v
+}
+
+// GetIntegrityModeMismatch returns IntegrityModeMismatch and true boolean if PublishConfigurationConflict is IntegrityModeMismatch.
+func (s PublishConfigurationConflict) GetIntegrityModeMismatch() (v IntegrityModeMismatch, ok bool) {
+	if !s.IsIntegrityModeMismatch() {
+		return v, false
+	}
+	return s.IntegrityModeMismatch, true
+}
+
+// NewIntegrityModeMismatchPublishConfigurationConflict returns new PublishConfigurationConflict from IntegrityModeMismatch.
+func NewIntegrityModeMismatchPublishConfigurationConflict(v IntegrityModeMismatch) PublishConfigurationConflict {
+	var s PublishConfigurationConflict
+	s.SetIntegrityModeMismatch(v)
+	return s
+}
+
+// SetIntegrityVersionConflict sets PublishConfigurationConflict to IntegrityVersionConflict.
+func (s *PublishConfigurationConflict) SetIntegrityVersionConflict(v IntegrityVersionConflict) {
+	s.Type = IntegrityVersionConflictPublishConfigurationConflict
+	s.IntegrityVersionConflict = v
+}
+
+// GetIntegrityVersionConflict returns IntegrityVersionConflict and true boolean if PublishConfigurationConflict is IntegrityVersionConflict.
+func (s PublishConfigurationConflict) GetIntegrityVersionConflict() (v IntegrityVersionConflict, ok bool) {
+	if !s.IsIntegrityVersionConflict() {
+		return v, false
+	}
+	return s.IntegrityVersionConflict, true
+}
+
+// NewIntegrityVersionConflictPublishConfigurationConflict returns new PublishConfigurationConflict from IntegrityVersionConflict.
+func NewIntegrityVersionConflictPublishConfigurationConflict(v IntegrityVersionConflict) PublishConfigurationConflict {
+	var s PublishConfigurationConflict
+	s.SetIntegrityVersionConflict(v)
+	return s
+}
+
+// SetPolRevisionConflict sets PublishConfigurationConflict to PolRevisionConflict.
+func (s *PublishConfigurationConflict) SetPolRevisionConflict(v PolRevisionConflict) {
+	s.Type = PolRevisionConflictPublishConfigurationConflict
+	s.PolRevisionConflict = v
+}
+
+// GetPolRevisionConflict returns PolRevisionConflict and true boolean if PublishConfigurationConflict is PolRevisionConflict.
+func (s PublishConfigurationConflict) GetPolRevisionConflict() (v PolRevisionConflict, ok bool) {
+	if !s.IsPolRevisionConflict() {
+		return v, false
+	}
+	return s.PolRevisionConflict, true
+}
+
+// NewPolRevisionConflictPublishConfigurationConflict returns new PublishConfigurationConflict from PolRevisionConflict.
+func NewPolRevisionConflictPublishConfigurationConflict(v PolRevisionConflict) PublishConfigurationConflict {
+	var s PublishConfigurationConflict
+	s.SetPolRevisionConflict(v)
+	return s
+}
+
+// SetRelRevoked sets PublishConfigurationConflict to RelRevoked.
+func (s *PublishConfigurationConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedPublishConfigurationConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if PublishConfigurationConflict is RelRevoked.
+func (s PublishConfigurationConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedPublishConfigurationConflict returns new PublishConfigurationConflict from RelRevoked.
+func NewRelRevokedPublishConfigurationConflict(v RelRevoked) PublishConfigurationConflict {
+	var s PublishConfigurationConflict
+	s.SetRelRevoked(v)
+	return s
+}
+
+func (*PublishConfigurationConflict) publishConfigurationRes()         {}
+func (*PublishConfigurationConflict) publishPlatformConfigurationRes() {}
+
+// PublishConfigurationForbidden represents sum type.
+type PublishConfigurationForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  PublishConfigurationForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	RelPermissionDenied   RelPermissionDenied
+}
+
+// PublishConfigurationForbiddenType is oneOf type of PublishConfigurationForbidden.
+type PublishConfigurationForbiddenType string
+
+// Possible values for PublishConfigurationForbiddenType.
+const (
+	AuthProjectMismatchPublishConfigurationForbidden   PublishConfigurationForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientPublishConfigurationForbidden PublishConfigurationForbiddenType = "auth.scope_insufficient"
+	RelPermissionDeniedPublishConfigurationForbidden   PublishConfigurationForbiddenType = "rel.permission_denied"
+)
+
+// IsAuthProjectMismatch reports whether PublishConfigurationForbidden is AuthProjectMismatch.
+func (s PublishConfigurationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishConfigurationForbidden
+}
+
+// IsAuthScopeInsufficient reports whether PublishConfigurationForbidden is AuthScopeInsufficient.
+func (s PublishConfigurationForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientPublishConfigurationForbidden
+}
+
+// IsRelPermissionDenied reports whether PublishConfigurationForbidden is RelPermissionDenied.
+func (s PublishConfigurationForbidden) IsRelPermissionDenied() bool {
+	return s.Type == RelPermissionDeniedPublishConfigurationForbidden
+}
+
+// SetAuthProjectMismatch sets PublishConfigurationForbidden to AuthProjectMismatch.
+func (s *PublishConfigurationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishConfigurationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishConfigurationForbidden is AuthProjectMismatch.
+func (s PublishConfigurationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishConfigurationForbidden returns new PublishConfigurationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishConfigurationForbidden(v AuthProjectMismatch) PublishConfigurationForbidden {
+	var s PublishConfigurationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets PublishConfigurationForbidden to AuthScopeInsufficient.
+func (s *PublishConfigurationForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientPublishConfigurationForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if PublishConfigurationForbidden is AuthScopeInsufficient.
+func (s PublishConfigurationForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientPublishConfigurationForbidden returns new PublishConfigurationForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientPublishConfigurationForbidden(v AuthScopeInsufficient) PublishConfigurationForbidden {
+	var s PublishConfigurationForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetRelPermissionDenied sets PublishConfigurationForbidden to RelPermissionDenied.
+func (s *PublishConfigurationForbidden) SetRelPermissionDenied(v RelPermissionDenied) {
+	s.Type = RelPermissionDeniedPublishConfigurationForbidden
+	s.RelPermissionDenied = v
+}
+
+// GetRelPermissionDenied returns RelPermissionDenied and true boolean if PublishConfigurationForbidden is RelPermissionDenied.
+func (s PublishConfigurationForbidden) GetRelPermissionDenied() (v RelPermissionDenied, ok bool) {
+	if !s.IsRelPermissionDenied() {
+		return v, false
+	}
+	return s.RelPermissionDenied, true
+}
+
+// NewRelPermissionDeniedPublishConfigurationForbidden returns new PublishConfigurationForbidden from RelPermissionDenied.
+func NewRelPermissionDeniedPublishConfigurationForbidden(v RelPermissionDenied) PublishConfigurationForbidden {
+	var s PublishConfigurationForbidden
+	s.SetRelPermissionDenied(v)
+	return s
+}
+
+func (*PublishConfigurationForbidden) publishConfigurationRes()         {}
+func (*PublishConfigurationForbidden) publishPlatformConfigurationRes() {}
+
+// PublishConfigurationInternalServerError represents sum type.
+type PublishConfigurationInternalServerError struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     PublishConfigurationInternalServerErrorType
+	VarDecryptionFailed      VarDecryptionFailed
+	Internal                 Internal
+	FlowdefSchemaFetchFailed FlowdefSchemaFetchFailed
+}
+
+// PublishConfigurationInternalServerErrorType is oneOf type of PublishConfigurationInternalServerError.
+type PublishConfigurationInternalServerErrorType string
+
+// Possible values for PublishConfigurationInternalServerErrorType.
+const (
+	VarDecryptionFailedPublishConfigurationInternalServerError      PublishConfigurationInternalServerErrorType = "var.decryption_failed"
+	InternalPublishConfigurationInternalServerError                 PublishConfigurationInternalServerErrorType = "internal"
+	FlowdefSchemaFetchFailedPublishConfigurationInternalServerError PublishConfigurationInternalServerErrorType = "flowdef.schema_fetch_failed"
+)
+
+// IsVarDecryptionFailed reports whether PublishConfigurationInternalServerError is VarDecryptionFailed.
+func (s PublishConfigurationInternalServerError) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedPublishConfigurationInternalServerError
+}
+
+// IsInternal reports whether PublishConfigurationInternalServerError is Internal.
+func (s PublishConfigurationInternalServerError) IsInternal() bool {
+	return s.Type == InternalPublishConfigurationInternalServerError
+}
+
+// IsFlowdefSchemaFetchFailed reports whether PublishConfigurationInternalServerError is FlowdefSchemaFetchFailed.
+func (s PublishConfigurationInternalServerError) IsFlowdefSchemaFetchFailed() bool {
+	return s.Type == FlowdefSchemaFetchFailedPublishConfigurationInternalServerError
+}
+
+// SetVarDecryptionFailed sets PublishConfigurationInternalServerError to VarDecryptionFailed.
+func (s *PublishConfigurationInternalServerError) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedPublishConfigurationInternalServerError
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if PublishConfigurationInternalServerError is VarDecryptionFailed.
+func (s PublishConfigurationInternalServerError) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedPublishConfigurationInternalServerError returns new PublishConfigurationInternalServerError from VarDecryptionFailed.
+func NewVarDecryptionFailedPublishConfigurationInternalServerError(v VarDecryptionFailed) PublishConfigurationInternalServerError {
+	var s PublishConfigurationInternalServerError
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetInternal sets PublishConfigurationInternalServerError to Internal.
+func (s *PublishConfigurationInternalServerError) SetInternal(v Internal) {
+	s.Type = InternalPublishConfigurationInternalServerError
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if PublishConfigurationInternalServerError is Internal.
+func (s PublishConfigurationInternalServerError) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalPublishConfigurationInternalServerError returns new PublishConfigurationInternalServerError from Internal.
+func NewInternalPublishConfigurationInternalServerError(v Internal) PublishConfigurationInternalServerError {
+	var s PublishConfigurationInternalServerError
+	s.SetInternal(v)
+	return s
+}
+
+// SetFlowdefSchemaFetchFailed sets PublishConfigurationInternalServerError to FlowdefSchemaFetchFailed.
+func (s *PublishConfigurationInternalServerError) SetFlowdefSchemaFetchFailed(v FlowdefSchemaFetchFailed) {
+	s.Type = FlowdefSchemaFetchFailedPublishConfigurationInternalServerError
+	s.FlowdefSchemaFetchFailed = v
+}
+
+// GetFlowdefSchemaFetchFailed returns FlowdefSchemaFetchFailed and true boolean if PublishConfigurationInternalServerError is FlowdefSchemaFetchFailed.
+func (s PublishConfigurationInternalServerError) GetFlowdefSchemaFetchFailed() (v FlowdefSchemaFetchFailed, ok bool) {
+	if !s.IsFlowdefSchemaFetchFailed() {
+		return v, false
+	}
+	return s.FlowdefSchemaFetchFailed, true
+}
+
+// NewFlowdefSchemaFetchFailedPublishConfigurationInternalServerError returns new PublishConfigurationInternalServerError from FlowdefSchemaFetchFailed.
+func NewFlowdefSchemaFetchFailedPublishConfigurationInternalServerError(v FlowdefSchemaFetchFailed) PublishConfigurationInternalServerError {
+	var s PublishConfigurationInternalServerError
+	s.SetFlowdefSchemaFetchFailed(v)
+	return s
+}
+
+func (*PublishConfigurationInternalServerError) publishConfigurationRes()         {}
+func (*PublishConfigurationInternalServerError) publishPlatformConfigurationRes() {}
+
+// PublishConfigurationNotFound represents sum type.
+type PublishConfigurationNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type               PublishConfigurationNotFoundType
+	DepNotFound        DepNotFound
+	IdpNotFound        IdpNotFound
+	SchNotFound        SchNotFound
+	ProjNotFound       ProjNotFound
+	RelNotFound        RelNotFound
+	RelProjectNotFound RelProjectNotFound
+}
+
+// PublishConfigurationNotFoundType is oneOf type of PublishConfigurationNotFound.
+type PublishConfigurationNotFoundType string
+
+// Possible values for PublishConfigurationNotFoundType.
+const (
+	DepNotFoundPublishConfigurationNotFound        PublishConfigurationNotFoundType = "dep.not_found"
+	IdpNotFoundPublishConfigurationNotFound        PublishConfigurationNotFoundType = "idp.not_found"
+	SchNotFoundPublishConfigurationNotFound        PublishConfigurationNotFoundType = "sch.not_found"
+	ProjNotFoundPublishConfigurationNotFound       PublishConfigurationNotFoundType = "proj.not_found"
+	RelNotFoundPublishConfigurationNotFound        PublishConfigurationNotFoundType = "rel.not_found"
+	RelProjectNotFoundPublishConfigurationNotFound PublishConfigurationNotFoundType = "rel.project_not_found"
+)
+
+// IsDepNotFound reports whether PublishConfigurationNotFound is DepNotFound.
+func (s PublishConfigurationNotFound) IsDepNotFound() bool {
+	return s.Type == DepNotFoundPublishConfigurationNotFound
+}
+
+// IsIdpNotFound reports whether PublishConfigurationNotFound is IdpNotFound.
+func (s PublishConfigurationNotFound) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundPublishConfigurationNotFound
+}
+
+// IsSchNotFound reports whether PublishConfigurationNotFound is SchNotFound.
+func (s PublishConfigurationNotFound) IsSchNotFound() bool {
+	return s.Type == SchNotFoundPublishConfigurationNotFound
+}
+
+// IsProjNotFound reports whether PublishConfigurationNotFound is ProjNotFound.
+func (s PublishConfigurationNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundPublishConfigurationNotFound
+}
+
+// IsRelNotFound reports whether PublishConfigurationNotFound is RelNotFound.
+func (s PublishConfigurationNotFound) IsRelNotFound() bool {
+	return s.Type == RelNotFoundPublishConfigurationNotFound
+}
+
+// IsRelProjectNotFound reports whether PublishConfigurationNotFound is RelProjectNotFound.
+func (s PublishConfigurationNotFound) IsRelProjectNotFound() bool {
+	return s.Type == RelProjectNotFoundPublishConfigurationNotFound
+}
+
+// SetDepNotFound sets PublishConfigurationNotFound to DepNotFound.
+func (s *PublishConfigurationNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundPublishConfigurationNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if PublishConfigurationNotFound is DepNotFound.
+func (s PublishConfigurationNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundPublishConfigurationNotFound returns new PublishConfigurationNotFound from DepNotFound.
+func NewDepNotFoundPublishConfigurationNotFound(v DepNotFound) PublishConfigurationNotFound {
+	var s PublishConfigurationNotFound
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetIdpNotFound sets PublishConfigurationNotFound to IdpNotFound.
+func (s *PublishConfigurationNotFound) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundPublishConfigurationNotFound
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if PublishConfigurationNotFound is IdpNotFound.
+func (s PublishConfigurationNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundPublishConfigurationNotFound returns new PublishConfigurationNotFound from IdpNotFound.
+func NewIdpNotFoundPublishConfigurationNotFound(v IdpNotFound) PublishConfigurationNotFound {
+	var s PublishConfigurationNotFound
+	s.SetIdpNotFound(v)
+	return s
+}
+
+// SetSchNotFound sets PublishConfigurationNotFound to SchNotFound.
+func (s *PublishConfigurationNotFound) SetSchNotFound(v SchNotFound) {
+	s.Type = SchNotFoundPublishConfigurationNotFound
+	s.SchNotFound = v
+}
+
+// GetSchNotFound returns SchNotFound and true boolean if PublishConfigurationNotFound is SchNotFound.
+func (s PublishConfigurationNotFound) GetSchNotFound() (v SchNotFound, ok bool) {
+	if !s.IsSchNotFound() {
+		return v, false
+	}
+	return s.SchNotFound, true
+}
+
+// NewSchNotFoundPublishConfigurationNotFound returns new PublishConfigurationNotFound from SchNotFound.
+func NewSchNotFoundPublishConfigurationNotFound(v SchNotFound) PublishConfigurationNotFound {
+	var s PublishConfigurationNotFound
+	s.SetSchNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets PublishConfigurationNotFound to ProjNotFound.
+func (s *PublishConfigurationNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundPublishConfigurationNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if PublishConfigurationNotFound is ProjNotFound.
+func (s PublishConfigurationNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundPublishConfigurationNotFound returns new PublishConfigurationNotFound from ProjNotFound.
+func NewProjNotFoundPublishConfigurationNotFound(v ProjNotFound) PublishConfigurationNotFound {
+	var s PublishConfigurationNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets PublishConfigurationNotFound to RelNotFound.
+func (s *PublishConfigurationNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundPublishConfigurationNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if PublishConfigurationNotFound is RelNotFound.
+func (s PublishConfigurationNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundPublishConfigurationNotFound returns new PublishConfigurationNotFound from RelNotFound.
+func NewRelNotFoundPublishConfigurationNotFound(v RelNotFound) PublishConfigurationNotFound {
+	var s PublishConfigurationNotFound
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelProjectNotFound sets PublishConfigurationNotFound to RelProjectNotFound.
+func (s *PublishConfigurationNotFound) SetRelProjectNotFound(v RelProjectNotFound) {
+	s.Type = RelProjectNotFoundPublishConfigurationNotFound
+	s.RelProjectNotFound = v
+}
+
+// GetRelProjectNotFound returns RelProjectNotFound and true boolean if PublishConfigurationNotFound is RelProjectNotFound.
+func (s PublishConfigurationNotFound) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
+	if !s.IsRelProjectNotFound() {
+		return v, false
+	}
+	return s.RelProjectNotFound, true
+}
+
+// NewRelProjectNotFoundPublishConfigurationNotFound returns new PublishConfigurationNotFound from RelProjectNotFound.
+func NewRelProjectNotFoundPublishConfigurationNotFound(v RelProjectNotFound) PublishConfigurationNotFound {
+	var s PublishConfigurationNotFound
+	s.SetRelProjectNotFound(v)
+	return s
+}
+
+func (*PublishConfigurationNotFound) publishConfigurationRes()         {}
+func (*PublishConfigurationNotFound) publishPlatformConfigurationRes() {}
+
+// PublishConfigurationUnprocessableEntity represents sum type.
+type PublishConfigurationUnprocessableEntity struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                PublishConfigurationUnprocessableEntityType
+	IntegrityWouldBreak IntegrityWouldBreak
+}
+
+// PublishConfigurationUnprocessableEntityType is oneOf type of PublishConfigurationUnprocessableEntity.
+type PublishConfigurationUnprocessableEntityType string
+
+// Possible values for PublishConfigurationUnprocessableEntityType.
+const (
+	IntegrityWouldBreakPublishConfigurationUnprocessableEntity PublishConfigurationUnprocessableEntityType = "integrity.would_break"
+)
+
+// IsIntegrityWouldBreak reports whether PublishConfigurationUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishConfigurationUnprocessableEntity) IsIntegrityWouldBreak() bool {
+	return s.Type == IntegrityWouldBreakPublishConfigurationUnprocessableEntity
+}
+
+// SetIntegrityWouldBreak sets PublishConfigurationUnprocessableEntity to IntegrityWouldBreak.
+func (s *PublishConfigurationUnprocessableEntity) SetIntegrityWouldBreak(v IntegrityWouldBreak) {
+	s.Type = IntegrityWouldBreakPublishConfigurationUnprocessableEntity
+	s.IntegrityWouldBreak = v
+}
+
+// GetIntegrityWouldBreak returns IntegrityWouldBreak and true boolean if PublishConfigurationUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishConfigurationUnprocessableEntity) GetIntegrityWouldBreak() (v IntegrityWouldBreak, ok bool) {
+	if !s.IsIntegrityWouldBreak() {
+		return v, false
+	}
+	return s.IntegrityWouldBreak, true
+}
+
+// NewIntegrityWouldBreakPublishConfigurationUnprocessableEntity returns new PublishConfigurationUnprocessableEntity from IntegrityWouldBreak.
+func NewIntegrityWouldBreakPublishConfigurationUnprocessableEntity(v IntegrityWouldBreak) PublishConfigurationUnprocessableEntity {
+	var s PublishConfigurationUnprocessableEntity
+	s.SetIntegrityWouldBreak(v)
+	return s
+}
+
+func (*PublishConfigurationUnprocessableEntity) publishConfigurationRes()         {}
+func (*PublishConfigurationUnprocessableEntity) publishPlatformConfigurationRes() {}
 
 // PublishFlowDefinitionBadRequest represents sum type.
 type PublishFlowDefinitionBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type           PublishFlowDefinitionBadRequestType
-	EvtInvalid     EvtInvalid
-	FlowdefInvalid FlowdefInvalid
-	ReqInvalid     ReqInvalid
+	Type                     PublishFlowDefinitionBadRequestType
+	AppFieldImmutable        AppFieldImmutable
+	AppInvalid               AppInvalid
+	DepInvalid               DepInvalid
+	DepVariablesMissing      DepVariablesMissing
+	DepVariablesNotSecret    DepVariablesNotSecret
+	EvtInvalid               EvtInvalid
+	FlowdefInvalid           FlowdefInvalid
+	IdpFieldImmutable        IdpFieldImmutable
+	IntegrityModeInvalid     IntegrityModeInvalid
+	SchFetchDenied           SchFetchDenied
+	SchFetchDowngrade        SchFetchDowngrade
+	SchFetchTimeout          SchFetchTimeout
+	SchFetchTooLarge         SchFetchTooLarge
+	SchFetchTooManyRedirects SchFetchTooManyRedirects
+	PolInvalid               PolInvalid
+	RelInvalid               RelInvalid
+	RelRevisionNotFound      RelRevisionNotFound
+	RelRevisionUnpinnable    RelRevisionUnpinnable
+	RelUnresolvedReference   RelUnresolvedReference
+	ReqInvalid               ReqInvalid
+	VarDocumentTooDeep       VarDocumentTooDeep
 }
 
 // PublishFlowDefinitionBadRequestType is oneOf type of PublishFlowDefinitionBadRequest.
@@ -97742,10 +100955,53 @@ type PublishFlowDefinitionBadRequestType string
 
 // Possible values for PublishFlowDefinitionBadRequestType.
 const (
-	EvtInvalidPublishFlowDefinitionBadRequest     PublishFlowDefinitionBadRequestType = "evt.invalid"
-	FlowdefInvalidPublishFlowDefinitionBadRequest PublishFlowDefinitionBadRequestType = "flowdef.invalid"
-	ReqInvalidPublishFlowDefinitionBadRequest     PublishFlowDefinitionBadRequestType = "req.invalid"
+	AppFieldImmutablePublishFlowDefinitionBadRequest        PublishFlowDefinitionBadRequestType = "app.field_immutable"
+	AppInvalidPublishFlowDefinitionBadRequest               PublishFlowDefinitionBadRequestType = "app.invalid"
+	DepInvalidPublishFlowDefinitionBadRequest               PublishFlowDefinitionBadRequestType = "dep.invalid"
+	DepVariablesMissingPublishFlowDefinitionBadRequest      PublishFlowDefinitionBadRequestType = "dep.variables_missing"
+	DepVariablesNotSecretPublishFlowDefinitionBadRequest    PublishFlowDefinitionBadRequestType = "dep.variables_not_secret"
+	EvtInvalidPublishFlowDefinitionBadRequest               PublishFlowDefinitionBadRequestType = "evt.invalid"
+	FlowdefInvalidPublishFlowDefinitionBadRequest           PublishFlowDefinitionBadRequestType = "flowdef.invalid"
+	IdpFieldImmutablePublishFlowDefinitionBadRequest        PublishFlowDefinitionBadRequestType = "idp.field_immutable"
+	IntegrityModeInvalidPublishFlowDefinitionBadRequest     PublishFlowDefinitionBadRequestType = "integrity.mode_invalid"
+	SchFetchDeniedPublishFlowDefinitionBadRequest           PublishFlowDefinitionBadRequestType = "sch.fetch_denied"
+	SchFetchDowngradePublishFlowDefinitionBadRequest        PublishFlowDefinitionBadRequestType = "sch.fetch_downgrade"
+	SchFetchTimeoutPublishFlowDefinitionBadRequest          PublishFlowDefinitionBadRequestType = "sch.fetch_timeout"
+	SchFetchTooLargePublishFlowDefinitionBadRequest         PublishFlowDefinitionBadRequestType = "sch.fetch_too_large"
+	SchFetchTooManyRedirectsPublishFlowDefinitionBadRequest PublishFlowDefinitionBadRequestType = "sch.fetch_too_many_redirects"
+	PolInvalidPublishFlowDefinitionBadRequest               PublishFlowDefinitionBadRequestType = "pol.invalid"
+	RelInvalidPublishFlowDefinitionBadRequest               PublishFlowDefinitionBadRequestType = "rel.invalid"
+	RelRevisionNotFoundPublishFlowDefinitionBadRequest      PublishFlowDefinitionBadRequestType = "rel.revision_not_found"
+	RelRevisionUnpinnablePublishFlowDefinitionBadRequest    PublishFlowDefinitionBadRequestType = "rel.revision_unpinnable"
+	RelUnresolvedReferencePublishFlowDefinitionBadRequest   PublishFlowDefinitionBadRequestType = "rel.unresolved_reference"
+	ReqInvalidPublishFlowDefinitionBadRequest               PublishFlowDefinitionBadRequestType = "req.invalid"
+	VarDocumentTooDeepPublishFlowDefinitionBadRequest       PublishFlowDefinitionBadRequestType = "var.document_too_deep"
 )
+
+// IsAppFieldImmutable reports whether PublishFlowDefinitionBadRequest is AppFieldImmutable.
+func (s PublishFlowDefinitionBadRequest) IsAppFieldImmutable() bool {
+	return s.Type == AppFieldImmutablePublishFlowDefinitionBadRequest
+}
+
+// IsAppInvalid reports whether PublishFlowDefinitionBadRequest is AppInvalid.
+func (s PublishFlowDefinitionBadRequest) IsAppInvalid() bool {
+	return s.Type == AppInvalidPublishFlowDefinitionBadRequest
+}
+
+// IsDepInvalid reports whether PublishFlowDefinitionBadRequest is DepInvalid.
+func (s PublishFlowDefinitionBadRequest) IsDepInvalid() bool {
+	return s.Type == DepInvalidPublishFlowDefinitionBadRequest
+}
+
+// IsDepVariablesMissing reports whether PublishFlowDefinitionBadRequest is DepVariablesMissing.
+func (s PublishFlowDefinitionBadRequest) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingPublishFlowDefinitionBadRequest
+}
+
+// IsDepVariablesNotSecret reports whether PublishFlowDefinitionBadRequest is DepVariablesNotSecret.
+func (s PublishFlowDefinitionBadRequest) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretPublishFlowDefinitionBadRequest
+}
 
 // IsEvtInvalid reports whether PublishFlowDefinitionBadRequest is EvtInvalid.
 func (s PublishFlowDefinitionBadRequest) IsEvtInvalid() bool {
@@ -97757,9 +101013,179 @@ func (s PublishFlowDefinitionBadRequest) IsFlowdefInvalid() bool {
 	return s.Type == FlowdefInvalidPublishFlowDefinitionBadRequest
 }
 
+// IsIdpFieldImmutable reports whether PublishFlowDefinitionBadRequest is IdpFieldImmutable.
+func (s PublishFlowDefinitionBadRequest) IsIdpFieldImmutable() bool {
+	return s.Type == IdpFieldImmutablePublishFlowDefinitionBadRequest
+}
+
+// IsIntegrityModeInvalid reports whether PublishFlowDefinitionBadRequest is IntegrityModeInvalid.
+func (s PublishFlowDefinitionBadRequest) IsIntegrityModeInvalid() bool {
+	return s.Type == IntegrityModeInvalidPublishFlowDefinitionBadRequest
+}
+
+// IsSchFetchDenied reports whether PublishFlowDefinitionBadRequest is SchFetchDenied.
+func (s PublishFlowDefinitionBadRequest) IsSchFetchDenied() bool {
+	return s.Type == SchFetchDeniedPublishFlowDefinitionBadRequest
+}
+
+// IsSchFetchDowngrade reports whether PublishFlowDefinitionBadRequest is SchFetchDowngrade.
+func (s PublishFlowDefinitionBadRequest) IsSchFetchDowngrade() bool {
+	return s.Type == SchFetchDowngradePublishFlowDefinitionBadRequest
+}
+
+// IsSchFetchTimeout reports whether PublishFlowDefinitionBadRequest is SchFetchTimeout.
+func (s PublishFlowDefinitionBadRequest) IsSchFetchTimeout() bool {
+	return s.Type == SchFetchTimeoutPublishFlowDefinitionBadRequest
+}
+
+// IsSchFetchTooLarge reports whether PublishFlowDefinitionBadRequest is SchFetchTooLarge.
+func (s PublishFlowDefinitionBadRequest) IsSchFetchTooLarge() bool {
+	return s.Type == SchFetchTooLargePublishFlowDefinitionBadRequest
+}
+
+// IsSchFetchTooManyRedirects reports whether PublishFlowDefinitionBadRequest is SchFetchTooManyRedirects.
+func (s PublishFlowDefinitionBadRequest) IsSchFetchTooManyRedirects() bool {
+	return s.Type == SchFetchTooManyRedirectsPublishFlowDefinitionBadRequest
+}
+
+// IsPolInvalid reports whether PublishFlowDefinitionBadRequest is PolInvalid.
+func (s PublishFlowDefinitionBadRequest) IsPolInvalid() bool {
+	return s.Type == PolInvalidPublishFlowDefinitionBadRequest
+}
+
+// IsRelInvalid reports whether PublishFlowDefinitionBadRequest is RelInvalid.
+func (s PublishFlowDefinitionBadRequest) IsRelInvalid() bool {
+	return s.Type == RelInvalidPublishFlowDefinitionBadRequest
+}
+
+// IsRelRevisionNotFound reports whether PublishFlowDefinitionBadRequest is RelRevisionNotFound.
+func (s PublishFlowDefinitionBadRequest) IsRelRevisionNotFound() bool {
+	return s.Type == RelRevisionNotFoundPublishFlowDefinitionBadRequest
+}
+
+// IsRelRevisionUnpinnable reports whether PublishFlowDefinitionBadRequest is RelRevisionUnpinnable.
+func (s PublishFlowDefinitionBadRequest) IsRelRevisionUnpinnable() bool {
+	return s.Type == RelRevisionUnpinnablePublishFlowDefinitionBadRequest
+}
+
+// IsRelUnresolvedReference reports whether PublishFlowDefinitionBadRequest is RelUnresolvedReference.
+func (s PublishFlowDefinitionBadRequest) IsRelUnresolvedReference() bool {
+	return s.Type == RelUnresolvedReferencePublishFlowDefinitionBadRequest
+}
+
 // IsReqInvalid reports whether PublishFlowDefinitionBadRequest is ReqInvalid.
 func (s PublishFlowDefinitionBadRequest) IsReqInvalid() bool {
 	return s.Type == ReqInvalidPublishFlowDefinitionBadRequest
+}
+
+// IsVarDocumentTooDeep reports whether PublishFlowDefinitionBadRequest is VarDocumentTooDeep.
+func (s PublishFlowDefinitionBadRequest) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepPublishFlowDefinitionBadRequest
+}
+
+// SetAppFieldImmutable sets PublishFlowDefinitionBadRequest to AppFieldImmutable.
+func (s *PublishFlowDefinitionBadRequest) SetAppFieldImmutable(v AppFieldImmutable) {
+	s.Type = AppFieldImmutablePublishFlowDefinitionBadRequest
+	s.AppFieldImmutable = v
+}
+
+// GetAppFieldImmutable returns AppFieldImmutable and true boolean if PublishFlowDefinitionBadRequest is AppFieldImmutable.
+func (s PublishFlowDefinitionBadRequest) GetAppFieldImmutable() (v AppFieldImmutable, ok bool) {
+	if !s.IsAppFieldImmutable() {
+		return v, false
+	}
+	return s.AppFieldImmutable, true
+}
+
+// NewAppFieldImmutablePublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from AppFieldImmutable.
+func NewAppFieldImmutablePublishFlowDefinitionBadRequest(v AppFieldImmutable) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetAppFieldImmutable(v)
+	return s
+}
+
+// SetAppInvalid sets PublishFlowDefinitionBadRequest to AppInvalid.
+func (s *PublishFlowDefinitionBadRequest) SetAppInvalid(v AppInvalid) {
+	s.Type = AppInvalidPublishFlowDefinitionBadRequest
+	s.AppInvalid = v
+}
+
+// GetAppInvalid returns AppInvalid and true boolean if PublishFlowDefinitionBadRequest is AppInvalid.
+func (s PublishFlowDefinitionBadRequest) GetAppInvalid() (v AppInvalid, ok bool) {
+	if !s.IsAppInvalid() {
+		return v, false
+	}
+	return s.AppInvalid, true
+}
+
+// NewAppInvalidPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from AppInvalid.
+func NewAppInvalidPublishFlowDefinitionBadRequest(v AppInvalid) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetAppInvalid(v)
+	return s
+}
+
+// SetDepInvalid sets PublishFlowDefinitionBadRequest to DepInvalid.
+func (s *PublishFlowDefinitionBadRequest) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidPublishFlowDefinitionBadRequest
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if PublishFlowDefinitionBadRequest is DepInvalid.
+func (s PublishFlowDefinitionBadRequest) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from DepInvalid.
+func NewDepInvalidPublishFlowDefinitionBadRequest(v DepInvalid) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepVariablesMissing sets PublishFlowDefinitionBadRequest to DepVariablesMissing.
+func (s *PublishFlowDefinitionBadRequest) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingPublishFlowDefinitionBadRequest
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if PublishFlowDefinitionBadRequest is DepVariablesMissing.
+func (s PublishFlowDefinitionBadRequest) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from DepVariablesMissing.
+func NewDepVariablesMissingPublishFlowDefinitionBadRequest(v DepVariablesMissing) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets PublishFlowDefinitionBadRequest to DepVariablesNotSecret.
+func (s *PublishFlowDefinitionBadRequest) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretPublishFlowDefinitionBadRequest
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if PublishFlowDefinitionBadRequest is DepVariablesNotSecret.
+func (s PublishFlowDefinitionBadRequest) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from DepVariablesNotSecret.
+func NewDepVariablesNotSecretPublishFlowDefinitionBadRequest(v DepVariablesNotSecret) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetDepVariablesNotSecret(v)
+	return s
 }
 
 // SetEvtInvalid sets PublishFlowDefinitionBadRequest to EvtInvalid.
@@ -97804,6 +101230,258 @@ func NewFlowdefInvalidPublishFlowDefinitionBadRequest(v FlowdefInvalid) PublishF
 	return s
 }
 
+// SetIdpFieldImmutable sets PublishFlowDefinitionBadRequest to IdpFieldImmutable.
+func (s *PublishFlowDefinitionBadRequest) SetIdpFieldImmutable(v IdpFieldImmutable) {
+	s.Type = IdpFieldImmutablePublishFlowDefinitionBadRequest
+	s.IdpFieldImmutable = v
+}
+
+// GetIdpFieldImmutable returns IdpFieldImmutable and true boolean if PublishFlowDefinitionBadRequest is IdpFieldImmutable.
+func (s PublishFlowDefinitionBadRequest) GetIdpFieldImmutable() (v IdpFieldImmutable, ok bool) {
+	if !s.IsIdpFieldImmutable() {
+		return v, false
+	}
+	return s.IdpFieldImmutable, true
+}
+
+// NewIdpFieldImmutablePublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from IdpFieldImmutable.
+func NewIdpFieldImmutablePublishFlowDefinitionBadRequest(v IdpFieldImmutable) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetIdpFieldImmutable(v)
+	return s
+}
+
+// SetIntegrityModeInvalid sets PublishFlowDefinitionBadRequest to IntegrityModeInvalid.
+func (s *PublishFlowDefinitionBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
+	s.Type = IntegrityModeInvalidPublishFlowDefinitionBadRequest
+	s.IntegrityModeInvalid = v
+}
+
+// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if PublishFlowDefinitionBadRequest is IntegrityModeInvalid.
+func (s PublishFlowDefinitionBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
+	if !s.IsIntegrityModeInvalid() {
+		return v, false
+	}
+	return s.IntegrityModeInvalid, true
+}
+
+// NewIntegrityModeInvalidPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from IntegrityModeInvalid.
+func NewIntegrityModeInvalidPublishFlowDefinitionBadRequest(v IntegrityModeInvalid) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetIntegrityModeInvalid(v)
+	return s
+}
+
+// SetSchFetchDenied sets PublishFlowDefinitionBadRequest to SchFetchDenied.
+func (s *PublishFlowDefinitionBadRequest) SetSchFetchDenied(v SchFetchDenied) {
+	s.Type = SchFetchDeniedPublishFlowDefinitionBadRequest
+	s.SchFetchDenied = v
+}
+
+// GetSchFetchDenied returns SchFetchDenied and true boolean if PublishFlowDefinitionBadRequest is SchFetchDenied.
+func (s PublishFlowDefinitionBadRequest) GetSchFetchDenied() (v SchFetchDenied, ok bool) {
+	if !s.IsSchFetchDenied() {
+		return v, false
+	}
+	return s.SchFetchDenied, true
+}
+
+// NewSchFetchDeniedPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from SchFetchDenied.
+func NewSchFetchDeniedPublishFlowDefinitionBadRequest(v SchFetchDenied) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetSchFetchDenied(v)
+	return s
+}
+
+// SetSchFetchDowngrade sets PublishFlowDefinitionBadRequest to SchFetchDowngrade.
+func (s *PublishFlowDefinitionBadRequest) SetSchFetchDowngrade(v SchFetchDowngrade) {
+	s.Type = SchFetchDowngradePublishFlowDefinitionBadRequest
+	s.SchFetchDowngrade = v
+}
+
+// GetSchFetchDowngrade returns SchFetchDowngrade and true boolean if PublishFlowDefinitionBadRequest is SchFetchDowngrade.
+func (s PublishFlowDefinitionBadRequest) GetSchFetchDowngrade() (v SchFetchDowngrade, ok bool) {
+	if !s.IsSchFetchDowngrade() {
+		return v, false
+	}
+	return s.SchFetchDowngrade, true
+}
+
+// NewSchFetchDowngradePublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from SchFetchDowngrade.
+func NewSchFetchDowngradePublishFlowDefinitionBadRequest(v SchFetchDowngrade) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetSchFetchDowngrade(v)
+	return s
+}
+
+// SetSchFetchTimeout sets PublishFlowDefinitionBadRequest to SchFetchTimeout.
+func (s *PublishFlowDefinitionBadRequest) SetSchFetchTimeout(v SchFetchTimeout) {
+	s.Type = SchFetchTimeoutPublishFlowDefinitionBadRequest
+	s.SchFetchTimeout = v
+}
+
+// GetSchFetchTimeout returns SchFetchTimeout and true boolean if PublishFlowDefinitionBadRequest is SchFetchTimeout.
+func (s PublishFlowDefinitionBadRequest) GetSchFetchTimeout() (v SchFetchTimeout, ok bool) {
+	if !s.IsSchFetchTimeout() {
+		return v, false
+	}
+	return s.SchFetchTimeout, true
+}
+
+// NewSchFetchTimeoutPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from SchFetchTimeout.
+func NewSchFetchTimeoutPublishFlowDefinitionBadRequest(v SchFetchTimeout) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetSchFetchTimeout(v)
+	return s
+}
+
+// SetSchFetchTooLarge sets PublishFlowDefinitionBadRequest to SchFetchTooLarge.
+func (s *PublishFlowDefinitionBadRequest) SetSchFetchTooLarge(v SchFetchTooLarge) {
+	s.Type = SchFetchTooLargePublishFlowDefinitionBadRequest
+	s.SchFetchTooLarge = v
+}
+
+// GetSchFetchTooLarge returns SchFetchTooLarge and true boolean if PublishFlowDefinitionBadRequest is SchFetchTooLarge.
+func (s PublishFlowDefinitionBadRequest) GetSchFetchTooLarge() (v SchFetchTooLarge, ok bool) {
+	if !s.IsSchFetchTooLarge() {
+		return v, false
+	}
+	return s.SchFetchTooLarge, true
+}
+
+// NewSchFetchTooLargePublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from SchFetchTooLarge.
+func NewSchFetchTooLargePublishFlowDefinitionBadRequest(v SchFetchTooLarge) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetSchFetchTooLarge(v)
+	return s
+}
+
+// SetSchFetchTooManyRedirects sets PublishFlowDefinitionBadRequest to SchFetchTooManyRedirects.
+func (s *PublishFlowDefinitionBadRequest) SetSchFetchTooManyRedirects(v SchFetchTooManyRedirects) {
+	s.Type = SchFetchTooManyRedirectsPublishFlowDefinitionBadRequest
+	s.SchFetchTooManyRedirects = v
+}
+
+// GetSchFetchTooManyRedirects returns SchFetchTooManyRedirects and true boolean if PublishFlowDefinitionBadRequest is SchFetchTooManyRedirects.
+func (s PublishFlowDefinitionBadRequest) GetSchFetchTooManyRedirects() (v SchFetchTooManyRedirects, ok bool) {
+	if !s.IsSchFetchTooManyRedirects() {
+		return v, false
+	}
+	return s.SchFetchTooManyRedirects, true
+}
+
+// NewSchFetchTooManyRedirectsPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from SchFetchTooManyRedirects.
+func NewSchFetchTooManyRedirectsPublishFlowDefinitionBadRequest(v SchFetchTooManyRedirects) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetSchFetchTooManyRedirects(v)
+	return s
+}
+
+// SetPolInvalid sets PublishFlowDefinitionBadRequest to PolInvalid.
+func (s *PublishFlowDefinitionBadRequest) SetPolInvalid(v PolInvalid) {
+	s.Type = PolInvalidPublishFlowDefinitionBadRequest
+	s.PolInvalid = v
+}
+
+// GetPolInvalid returns PolInvalid and true boolean if PublishFlowDefinitionBadRequest is PolInvalid.
+func (s PublishFlowDefinitionBadRequest) GetPolInvalid() (v PolInvalid, ok bool) {
+	if !s.IsPolInvalid() {
+		return v, false
+	}
+	return s.PolInvalid, true
+}
+
+// NewPolInvalidPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from PolInvalid.
+func NewPolInvalidPublishFlowDefinitionBadRequest(v PolInvalid) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetPolInvalid(v)
+	return s
+}
+
+// SetRelInvalid sets PublishFlowDefinitionBadRequest to RelInvalid.
+func (s *PublishFlowDefinitionBadRequest) SetRelInvalid(v RelInvalid) {
+	s.Type = RelInvalidPublishFlowDefinitionBadRequest
+	s.RelInvalid = v
+}
+
+// GetRelInvalid returns RelInvalid and true boolean if PublishFlowDefinitionBadRequest is RelInvalid.
+func (s PublishFlowDefinitionBadRequest) GetRelInvalid() (v RelInvalid, ok bool) {
+	if !s.IsRelInvalid() {
+		return v, false
+	}
+	return s.RelInvalid, true
+}
+
+// NewRelInvalidPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from RelInvalid.
+func NewRelInvalidPublishFlowDefinitionBadRequest(v RelInvalid) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetRelInvalid(v)
+	return s
+}
+
+// SetRelRevisionNotFound sets PublishFlowDefinitionBadRequest to RelRevisionNotFound.
+func (s *PublishFlowDefinitionBadRequest) SetRelRevisionNotFound(v RelRevisionNotFound) {
+	s.Type = RelRevisionNotFoundPublishFlowDefinitionBadRequest
+	s.RelRevisionNotFound = v
+}
+
+// GetRelRevisionNotFound returns RelRevisionNotFound and true boolean if PublishFlowDefinitionBadRequest is RelRevisionNotFound.
+func (s PublishFlowDefinitionBadRequest) GetRelRevisionNotFound() (v RelRevisionNotFound, ok bool) {
+	if !s.IsRelRevisionNotFound() {
+		return v, false
+	}
+	return s.RelRevisionNotFound, true
+}
+
+// NewRelRevisionNotFoundPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from RelRevisionNotFound.
+func NewRelRevisionNotFoundPublishFlowDefinitionBadRequest(v RelRevisionNotFound) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetRelRevisionNotFound(v)
+	return s
+}
+
+// SetRelRevisionUnpinnable sets PublishFlowDefinitionBadRequest to RelRevisionUnpinnable.
+func (s *PublishFlowDefinitionBadRequest) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
+	s.Type = RelRevisionUnpinnablePublishFlowDefinitionBadRequest
+	s.RelRevisionUnpinnable = v
+}
+
+// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if PublishFlowDefinitionBadRequest is RelRevisionUnpinnable.
+func (s PublishFlowDefinitionBadRequest) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
+	if !s.IsRelRevisionUnpinnable() {
+		return v, false
+	}
+	return s.RelRevisionUnpinnable, true
+}
+
+// NewRelRevisionUnpinnablePublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from RelRevisionUnpinnable.
+func NewRelRevisionUnpinnablePublishFlowDefinitionBadRequest(v RelRevisionUnpinnable) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetRelRevisionUnpinnable(v)
+	return s
+}
+
+// SetRelUnresolvedReference sets PublishFlowDefinitionBadRequest to RelUnresolvedReference.
+func (s *PublishFlowDefinitionBadRequest) SetRelUnresolvedReference(v RelUnresolvedReference) {
+	s.Type = RelUnresolvedReferencePublishFlowDefinitionBadRequest
+	s.RelUnresolvedReference = v
+}
+
+// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if PublishFlowDefinitionBadRequest is RelUnresolvedReference.
+func (s PublishFlowDefinitionBadRequest) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
+	if !s.IsRelUnresolvedReference() {
+		return v, false
+	}
+	return s.RelUnresolvedReference, true
+}
+
+// NewRelUnresolvedReferencePublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from RelUnresolvedReference.
+func NewRelUnresolvedReferencePublishFlowDefinitionBadRequest(v RelUnresolvedReference) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetRelUnresolvedReference(v)
+	return s
+}
+
 // SetReqInvalid sets PublishFlowDefinitionBadRequest to ReqInvalid.
 func (s *PublishFlowDefinitionBadRequest) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidPublishFlowDefinitionBadRequest
@@ -97825,14 +101503,42 @@ func NewReqInvalidPublishFlowDefinitionBadRequest(v ReqInvalid) PublishFlowDefin
 	return s
 }
 
+// SetVarDocumentTooDeep sets PublishFlowDefinitionBadRequest to VarDocumentTooDeep.
+func (s *PublishFlowDefinitionBadRequest) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepPublishFlowDefinitionBadRequest
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if PublishFlowDefinitionBadRequest is VarDocumentTooDeep.
+func (s PublishFlowDefinitionBadRequest) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from VarDocumentTooDeep.
+func NewVarDocumentTooDeepPublishFlowDefinitionBadRequest(v VarDocumentTooDeep) PublishFlowDefinitionBadRequest {
+	var s PublishFlowDefinitionBadRequest
+	s.SetVarDocumentTooDeep(v)
+	return s
+}
+
 func (*PublishFlowDefinitionBadRequest) publishFlowDefinitionRes()         {}
 func (*PublishFlowDefinitionBadRequest) publishPlatformFlowDefinitionRes() {}
 
 // PublishFlowDefinitionConflict represents sum type.
 type PublishFlowDefinitionConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                    PublishFlowDefinitionConflictType
-	FlowdefRevisionConflict FlowdefRevisionConflict
+	Type                     PublishFlowDefinitionConflictType
+	AppRegistered            AppRegistered
+	AppRevisionConflict      AppRevisionConflict
+	DepConflict              DepConflict
+	FlowdefRevisionConflict  FlowdefRevisionConflict
+	IdpIssuerTaken           IdpIssuerTaken
+	IntegrityVersionConflict IntegrityVersionConflict
+	PolRevisionConflict      PolRevisionConflict
+	RelRevoked               RelRevoked
 }
 
 // PublishFlowDefinitionConflictType is oneOf type of PublishFlowDefinitionConflict.
@@ -97840,12 +101546,117 @@ type PublishFlowDefinitionConflictType string
 
 // Possible values for PublishFlowDefinitionConflictType.
 const (
-	FlowdefRevisionConflictPublishFlowDefinitionConflict PublishFlowDefinitionConflictType = "flowdef.revision_conflict"
+	AppRegisteredPublishFlowDefinitionConflict            PublishFlowDefinitionConflictType = "app.registered"
+	AppRevisionConflictPublishFlowDefinitionConflict      PublishFlowDefinitionConflictType = "app.revision_conflict"
+	DepConflictPublishFlowDefinitionConflict              PublishFlowDefinitionConflictType = "dep.conflict"
+	FlowdefRevisionConflictPublishFlowDefinitionConflict  PublishFlowDefinitionConflictType = "flowdef.revision_conflict"
+	IdpIssuerTakenPublishFlowDefinitionConflict           PublishFlowDefinitionConflictType = "idp.issuer_taken"
+	IntegrityVersionConflictPublishFlowDefinitionConflict PublishFlowDefinitionConflictType = "integrity.version_conflict"
+	PolRevisionConflictPublishFlowDefinitionConflict      PublishFlowDefinitionConflictType = "pol.revision_conflict"
+	RelRevokedPublishFlowDefinitionConflict               PublishFlowDefinitionConflictType = "rel.revoked"
 )
+
+// IsAppRegistered reports whether PublishFlowDefinitionConflict is AppRegistered.
+func (s PublishFlowDefinitionConflict) IsAppRegistered() bool {
+	return s.Type == AppRegisteredPublishFlowDefinitionConflict
+}
+
+// IsAppRevisionConflict reports whether PublishFlowDefinitionConflict is AppRevisionConflict.
+func (s PublishFlowDefinitionConflict) IsAppRevisionConflict() bool {
+	return s.Type == AppRevisionConflictPublishFlowDefinitionConflict
+}
+
+// IsDepConflict reports whether PublishFlowDefinitionConflict is DepConflict.
+func (s PublishFlowDefinitionConflict) IsDepConflict() bool {
+	return s.Type == DepConflictPublishFlowDefinitionConflict
+}
 
 // IsFlowdefRevisionConflict reports whether PublishFlowDefinitionConflict is FlowdefRevisionConflict.
 func (s PublishFlowDefinitionConflict) IsFlowdefRevisionConflict() bool {
 	return s.Type == FlowdefRevisionConflictPublishFlowDefinitionConflict
+}
+
+// IsIdpIssuerTaken reports whether PublishFlowDefinitionConflict is IdpIssuerTaken.
+func (s PublishFlowDefinitionConflict) IsIdpIssuerTaken() bool {
+	return s.Type == IdpIssuerTakenPublishFlowDefinitionConflict
+}
+
+// IsIntegrityVersionConflict reports whether PublishFlowDefinitionConflict is IntegrityVersionConflict.
+func (s PublishFlowDefinitionConflict) IsIntegrityVersionConflict() bool {
+	return s.Type == IntegrityVersionConflictPublishFlowDefinitionConflict
+}
+
+// IsPolRevisionConflict reports whether PublishFlowDefinitionConflict is PolRevisionConflict.
+func (s PublishFlowDefinitionConflict) IsPolRevisionConflict() bool {
+	return s.Type == PolRevisionConflictPublishFlowDefinitionConflict
+}
+
+// IsRelRevoked reports whether PublishFlowDefinitionConflict is RelRevoked.
+func (s PublishFlowDefinitionConflict) IsRelRevoked() bool {
+	return s.Type == RelRevokedPublishFlowDefinitionConflict
+}
+
+// SetAppRegistered sets PublishFlowDefinitionConflict to AppRegistered.
+func (s *PublishFlowDefinitionConflict) SetAppRegistered(v AppRegistered) {
+	s.Type = AppRegisteredPublishFlowDefinitionConflict
+	s.AppRegistered = v
+}
+
+// GetAppRegistered returns AppRegistered and true boolean if PublishFlowDefinitionConflict is AppRegistered.
+func (s PublishFlowDefinitionConflict) GetAppRegistered() (v AppRegistered, ok bool) {
+	if !s.IsAppRegistered() {
+		return v, false
+	}
+	return s.AppRegistered, true
+}
+
+// NewAppRegisteredPublishFlowDefinitionConflict returns new PublishFlowDefinitionConflict from AppRegistered.
+func NewAppRegisteredPublishFlowDefinitionConflict(v AppRegistered) PublishFlowDefinitionConflict {
+	var s PublishFlowDefinitionConflict
+	s.SetAppRegistered(v)
+	return s
+}
+
+// SetAppRevisionConflict sets PublishFlowDefinitionConflict to AppRevisionConflict.
+func (s *PublishFlowDefinitionConflict) SetAppRevisionConflict(v AppRevisionConflict) {
+	s.Type = AppRevisionConflictPublishFlowDefinitionConflict
+	s.AppRevisionConflict = v
+}
+
+// GetAppRevisionConflict returns AppRevisionConflict and true boolean if PublishFlowDefinitionConflict is AppRevisionConflict.
+func (s PublishFlowDefinitionConflict) GetAppRevisionConflict() (v AppRevisionConflict, ok bool) {
+	if !s.IsAppRevisionConflict() {
+		return v, false
+	}
+	return s.AppRevisionConflict, true
+}
+
+// NewAppRevisionConflictPublishFlowDefinitionConflict returns new PublishFlowDefinitionConflict from AppRevisionConflict.
+func NewAppRevisionConflictPublishFlowDefinitionConflict(v AppRevisionConflict) PublishFlowDefinitionConflict {
+	var s PublishFlowDefinitionConflict
+	s.SetAppRevisionConflict(v)
+	return s
+}
+
+// SetDepConflict sets PublishFlowDefinitionConflict to DepConflict.
+func (s *PublishFlowDefinitionConflict) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictPublishFlowDefinitionConflict
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if PublishFlowDefinitionConflict is DepConflict.
+func (s PublishFlowDefinitionConflict) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictPublishFlowDefinitionConflict returns new PublishFlowDefinitionConflict from DepConflict.
+func NewDepConflictPublishFlowDefinitionConflict(v DepConflict) PublishFlowDefinitionConflict {
+	var s PublishFlowDefinitionConflict
+	s.SetDepConflict(v)
+	return s
 }
 
 // SetFlowdefRevisionConflict sets PublishFlowDefinitionConflict to FlowdefRevisionConflict.
@@ -97866,6 +101677,90 @@ func (s PublishFlowDefinitionConflict) GetFlowdefRevisionConflict() (v FlowdefRe
 func NewFlowdefRevisionConflictPublishFlowDefinitionConflict(v FlowdefRevisionConflict) PublishFlowDefinitionConflict {
 	var s PublishFlowDefinitionConflict
 	s.SetFlowdefRevisionConflict(v)
+	return s
+}
+
+// SetIdpIssuerTaken sets PublishFlowDefinitionConflict to IdpIssuerTaken.
+func (s *PublishFlowDefinitionConflict) SetIdpIssuerTaken(v IdpIssuerTaken) {
+	s.Type = IdpIssuerTakenPublishFlowDefinitionConflict
+	s.IdpIssuerTaken = v
+}
+
+// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if PublishFlowDefinitionConflict is IdpIssuerTaken.
+func (s PublishFlowDefinitionConflict) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
+	if !s.IsIdpIssuerTaken() {
+		return v, false
+	}
+	return s.IdpIssuerTaken, true
+}
+
+// NewIdpIssuerTakenPublishFlowDefinitionConflict returns new PublishFlowDefinitionConflict from IdpIssuerTaken.
+func NewIdpIssuerTakenPublishFlowDefinitionConflict(v IdpIssuerTaken) PublishFlowDefinitionConflict {
+	var s PublishFlowDefinitionConflict
+	s.SetIdpIssuerTaken(v)
+	return s
+}
+
+// SetIntegrityVersionConflict sets PublishFlowDefinitionConflict to IntegrityVersionConflict.
+func (s *PublishFlowDefinitionConflict) SetIntegrityVersionConflict(v IntegrityVersionConflict) {
+	s.Type = IntegrityVersionConflictPublishFlowDefinitionConflict
+	s.IntegrityVersionConflict = v
+}
+
+// GetIntegrityVersionConflict returns IntegrityVersionConflict and true boolean if PublishFlowDefinitionConflict is IntegrityVersionConflict.
+func (s PublishFlowDefinitionConflict) GetIntegrityVersionConflict() (v IntegrityVersionConflict, ok bool) {
+	if !s.IsIntegrityVersionConflict() {
+		return v, false
+	}
+	return s.IntegrityVersionConflict, true
+}
+
+// NewIntegrityVersionConflictPublishFlowDefinitionConflict returns new PublishFlowDefinitionConflict from IntegrityVersionConflict.
+func NewIntegrityVersionConflictPublishFlowDefinitionConflict(v IntegrityVersionConflict) PublishFlowDefinitionConflict {
+	var s PublishFlowDefinitionConflict
+	s.SetIntegrityVersionConflict(v)
+	return s
+}
+
+// SetPolRevisionConflict sets PublishFlowDefinitionConflict to PolRevisionConflict.
+func (s *PublishFlowDefinitionConflict) SetPolRevisionConflict(v PolRevisionConflict) {
+	s.Type = PolRevisionConflictPublishFlowDefinitionConflict
+	s.PolRevisionConflict = v
+}
+
+// GetPolRevisionConflict returns PolRevisionConflict and true boolean if PublishFlowDefinitionConflict is PolRevisionConflict.
+func (s PublishFlowDefinitionConflict) GetPolRevisionConflict() (v PolRevisionConflict, ok bool) {
+	if !s.IsPolRevisionConflict() {
+		return v, false
+	}
+	return s.PolRevisionConflict, true
+}
+
+// NewPolRevisionConflictPublishFlowDefinitionConflict returns new PublishFlowDefinitionConflict from PolRevisionConflict.
+func NewPolRevisionConflictPublishFlowDefinitionConflict(v PolRevisionConflict) PublishFlowDefinitionConflict {
+	var s PublishFlowDefinitionConflict
+	s.SetPolRevisionConflict(v)
+	return s
+}
+
+// SetRelRevoked sets PublishFlowDefinitionConflict to RelRevoked.
+func (s *PublishFlowDefinitionConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedPublishFlowDefinitionConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if PublishFlowDefinitionConflict is RelRevoked.
+func (s PublishFlowDefinitionConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedPublishFlowDefinitionConflict returns new PublishFlowDefinitionConflict from RelRevoked.
+func NewRelRevokedPublishFlowDefinitionConflict(v RelRevoked) PublishFlowDefinitionConflict {
+	var s PublishFlowDefinitionConflict
+	s.SetRelRevoked(v)
 	return s
 }
 
@@ -97976,6 +101871,7 @@ func (*PublishFlowDefinitionForbidden) publishPlatformFlowDefinitionRes() {}
 type PublishFlowDefinitionInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                     PublishFlowDefinitionInternalServerErrorType
+	VarDecryptionFailed      VarDecryptionFailed
 	Internal                 Internal
 	FlowdefSchemaFetchFailed FlowdefSchemaFetchFailed
 }
@@ -97985,9 +101881,15 @@ type PublishFlowDefinitionInternalServerErrorType string
 
 // Possible values for PublishFlowDefinitionInternalServerErrorType.
 const (
+	VarDecryptionFailedPublishFlowDefinitionInternalServerError      PublishFlowDefinitionInternalServerErrorType = "var.decryption_failed"
 	InternalPublishFlowDefinitionInternalServerError                 PublishFlowDefinitionInternalServerErrorType = "internal"
 	FlowdefSchemaFetchFailedPublishFlowDefinitionInternalServerError PublishFlowDefinitionInternalServerErrorType = "flowdef.schema_fetch_failed"
 )
+
+// IsVarDecryptionFailed reports whether PublishFlowDefinitionInternalServerError is VarDecryptionFailed.
+func (s PublishFlowDefinitionInternalServerError) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedPublishFlowDefinitionInternalServerError
+}
 
 // IsInternal reports whether PublishFlowDefinitionInternalServerError is Internal.
 func (s PublishFlowDefinitionInternalServerError) IsInternal() bool {
@@ -97997,6 +101899,27 @@ func (s PublishFlowDefinitionInternalServerError) IsInternal() bool {
 // IsFlowdefSchemaFetchFailed reports whether PublishFlowDefinitionInternalServerError is FlowdefSchemaFetchFailed.
 func (s PublishFlowDefinitionInternalServerError) IsFlowdefSchemaFetchFailed() bool {
 	return s.Type == FlowdefSchemaFetchFailedPublishFlowDefinitionInternalServerError
+}
+
+// SetVarDecryptionFailed sets PublishFlowDefinitionInternalServerError to VarDecryptionFailed.
+func (s *PublishFlowDefinitionInternalServerError) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedPublishFlowDefinitionInternalServerError
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if PublishFlowDefinitionInternalServerError is VarDecryptionFailed.
+func (s PublishFlowDefinitionInternalServerError) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedPublishFlowDefinitionInternalServerError returns new PublishFlowDefinitionInternalServerError from VarDecryptionFailed.
+func NewVarDecryptionFailedPublishFlowDefinitionInternalServerError(v VarDecryptionFailed) PublishFlowDefinitionInternalServerError {
+	var s PublishFlowDefinitionInternalServerError
+	s.SetVarDecryptionFailed(v)
+	return s
 }
 
 // SetInternal sets PublishFlowDefinitionInternalServerError to Internal.
@@ -98047,9 +101970,14 @@ func (*PublishFlowDefinitionInternalServerError) publishPlatformFlowDefinitionRe
 // PublishFlowDefinitionNotFound represents sum type.
 type PublishFlowDefinitionNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type            PublishFlowDefinitionNotFoundType
-	FlowdefNotFound FlowdefNotFound
-	SchNotFound     SchNotFound
+	Type               PublishFlowDefinitionNotFoundType
+	DepNotFound        DepNotFound
+	FlowdefNotFound    FlowdefNotFound
+	IdpNotFound        IdpNotFound
+	SchNotFound        SchNotFound
+	ProjNotFound       ProjNotFound
+	RelNotFound        RelNotFound
+	RelProjectNotFound RelProjectNotFound
 }
 
 // PublishFlowDefinitionNotFoundType is oneOf type of PublishFlowDefinitionNotFound.
@@ -98057,18 +101985,69 @@ type PublishFlowDefinitionNotFoundType string
 
 // Possible values for PublishFlowDefinitionNotFoundType.
 const (
-	FlowdefNotFoundPublishFlowDefinitionNotFound PublishFlowDefinitionNotFoundType = "flowdef.not_found"
-	SchNotFoundPublishFlowDefinitionNotFound     PublishFlowDefinitionNotFoundType = "sch.not_found"
+	DepNotFoundPublishFlowDefinitionNotFound        PublishFlowDefinitionNotFoundType = "dep.not_found"
+	FlowdefNotFoundPublishFlowDefinitionNotFound    PublishFlowDefinitionNotFoundType = "flowdef.not_found"
+	IdpNotFoundPublishFlowDefinitionNotFound        PublishFlowDefinitionNotFoundType = "idp.not_found"
+	SchNotFoundPublishFlowDefinitionNotFound        PublishFlowDefinitionNotFoundType = "sch.not_found"
+	ProjNotFoundPublishFlowDefinitionNotFound       PublishFlowDefinitionNotFoundType = "proj.not_found"
+	RelNotFoundPublishFlowDefinitionNotFound        PublishFlowDefinitionNotFoundType = "rel.not_found"
+	RelProjectNotFoundPublishFlowDefinitionNotFound PublishFlowDefinitionNotFoundType = "rel.project_not_found"
 )
+
+// IsDepNotFound reports whether PublishFlowDefinitionNotFound is DepNotFound.
+func (s PublishFlowDefinitionNotFound) IsDepNotFound() bool {
+	return s.Type == DepNotFoundPublishFlowDefinitionNotFound
+}
 
 // IsFlowdefNotFound reports whether PublishFlowDefinitionNotFound is FlowdefNotFound.
 func (s PublishFlowDefinitionNotFound) IsFlowdefNotFound() bool {
 	return s.Type == FlowdefNotFoundPublishFlowDefinitionNotFound
 }
 
+// IsIdpNotFound reports whether PublishFlowDefinitionNotFound is IdpNotFound.
+func (s PublishFlowDefinitionNotFound) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundPublishFlowDefinitionNotFound
+}
+
 // IsSchNotFound reports whether PublishFlowDefinitionNotFound is SchNotFound.
 func (s PublishFlowDefinitionNotFound) IsSchNotFound() bool {
 	return s.Type == SchNotFoundPublishFlowDefinitionNotFound
+}
+
+// IsProjNotFound reports whether PublishFlowDefinitionNotFound is ProjNotFound.
+func (s PublishFlowDefinitionNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundPublishFlowDefinitionNotFound
+}
+
+// IsRelNotFound reports whether PublishFlowDefinitionNotFound is RelNotFound.
+func (s PublishFlowDefinitionNotFound) IsRelNotFound() bool {
+	return s.Type == RelNotFoundPublishFlowDefinitionNotFound
+}
+
+// IsRelProjectNotFound reports whether PublishFlowDefinitionNotFound is RelProjectNotFound.
+func (s PublishFlowDefinitionNotFound) IsRelProjectNotFound() bool {
+	return s.Type == RelProjectNotFoundPublishFlowDefinitionNotFound
+}
+
+// SetDepNotFound sets PublishFlowDefinitionNotFound to DepNotFound.
+func (s *PublishFlowDefinitionNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundPublishFlowDefinitionNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if PublishFlowDefinitionNotFound is DepNotFound.
+func (s PublishFlowDefinitionNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundPublishFlowDefinitionNotFound returns new PublishFlowDefinitionNotFound from DepNotFound.
+func NewDepNotFoundPublishFlowDefinitionNotFound(v DepNotFound) PublishFlowDefinitionNotFound {
+	var s PublishFlowDefinitionNotFound
+	s.SetDepNotFound(v)
+	return s
 }
 
 // SetFlowdefNotFound sets PublishFlowDefinitionNotFound to FlowdefNotFound.
@@ -98089,6 +102068,27 @@ func (s PublishFlowDefinitionNotFound) GetFlowdefNotFound() (v FlowdefNotFound, 
 func NewFlowdefNotFoundPublishFlowDefinitionNotFound(v FlowdefNotFound) PublishFlowDefinitionNotFound {
 	var s PublishFlowDefinitionNotFound
 	s.SetFlowdefNotFound(v)
+	return s
+}
+
+// SetIdpNotFound sets PublishFlowDefinitionNotFound to IdpNotFound.
+func (s *PublishFlowDefinitionNotFound) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundPublishFlowDefinitionNotFound
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if PublishFlowDefinitionNotFound is IdpNotFound.
+func (s PublishFlowDefinitionNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundPublishFlowDefinitionNotFound returns new PublishFlowDefinitionNotFound from IdpNotFound.
+func NewIdpNotFoundPublishFlowDefinitionNotFound(v IdpNotFound) PublishFlowDefinitionNotFound {
+	var s PublishFlowDefinitionNotFound
+	s.SetIdpNotFound(v)
 	return s
 }
 
@@ -98113,15 +102113,128 @@ func NewSchNotFoundPublishFlowDefinitionNotFound(v SchNotFound) PublishFlowDefin
 	return s
 }
 
+// SetProjNotFound sets PublishFlowDefinitionNotFound to ProjNotFound.
+func (s *PublishFlowDefinitionNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundPublishFlowDefinitionNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if PublishFlowDefinitionNotFound is ProjNotFound.
+func (s PublishFlowDefinitionNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundPublishFlowDefinitionNotFound returns new PublishFlowDefinitionNotFound from ProjNotFound.
+func NewProjNotFoundPublishFlowDefinitionNotFound(v ProjNotFound) PublishFlowDefinitionNotFound {
+	var s PublishFlowDefinitionNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets PublishFlowDefinitionNotFound to RelNotFound.
+func (s *PublishFlowDefinitionNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundPublishFlowDefinitionNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if PublishFlowDefinitionNotFound is RelNotFound.
+func (s PublishFlowDefinitionNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundPublishFlowDefinitionNotFound returns new PublishFlowDefinitionNotFound from RelNotFound.
+func NewRelNotFoundPublishFlowDefinitionNotFound(v RelNotFound) PublishFlowDefinitionNotFound {
+	var s PublishFlowDefinitionNotFound
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelProjectNotFound sets PublishFlowDefinitionNotFound to RelProjectNotFound.
+func (s *PublishFlowDefinitionNotFound) SetRelProjectNotFound(v RelProjectNotFound) {
+	s.Type = RelProjectNotFoundPublishFlowDefinitionNotFound
+	s.RelProjectNotFound = v
+}
+
+// GetRelProjectNotFound returns RelProjectNotFound and true boolean if PublishFlowDefinitionNotFound is RelProjectNotFound.
+func (s PublishFlowDefinitionNotFound) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
+	if !s.IsRelProjectNotFound() {
+		return v, false
+	}
+	return s.RelProjectNotFound, true
+}
+
+// NewRelProjectNotFoundPublishFlowDefinitionNotFound returns new PublishFlowDefinitionNotFound from RelProjectNotFound.
+func NewRelProjectNotFoundPublishFlowDefinitionNotFound(v RelProjectNotFound) PublishFlowDefinitionNotFound {
+	var s PublishFlowDefinitionNotFound
+	s.SetRelProjectNotFound(v)
+	return s
+}
+
 func (*PublishFlowDefinitionNotFound) publishFlowDefinitionRes()         {}
 func (*PublishFlowDefinitionNotFound) publishPlatformFlowDefinitionRes() {}
+
+// PublishFlowDefinitionUnprocessableEntity represents sum type.
+type PublishFlowDefinitionUnprocessableEntity struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                PublishFlowDefinitionUnprocessableEntityType
+	IntegrityWouldBreak IntegrityWouldBreak
+}
+
+// PublishFlowDefinitionUnprocessableEntityType is oneOf type of PublishFlowDefinitionUnprocessableEntity.
+type PublishFlowDefinitionUnprocessableEntityType string
+
+// Possible values for PublishFlowDefinitionUnprocessableEntityType.
+const (
+	IntegrityWouldBreakPublishFlowDefinitionUnprocessableEntity PublishFlowDefinitionUnprocessableEntityType = "integrity.would_break"
+)
+
+// IsIntegrityWouldBreak reports whether PublishFlowDefinitionUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishFlowDefinitionUnprocessableEntity) IsIntegrityWouldBreak() bool {
+	return s.Type == IntegrityWouldBreakPublishFlowDefinitionUnprocessableEntity
+}
+
+// SetIntegrityWouldBreak sets PublishFlowDefinitionUnprocessableEntity to IntegrityWouldBreak.
+func (s *PublishFlowDefinitionUnprocessableEntity) SetIntegrityWouldBreak(v IntegrityWouldBreak) {
+	s.Type = IntegrityWouldBreakPublishFlowDefinitionUnprocessableEntity
+	s.IntegrityWouldBreak = v
+}
+
+// GetIntegrityWouldBreak returns IntegrityWouldBreak and true boolean if PublishFlowDefinitionUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishFlowDefinitionUnprocessableEntity) GetIntegrityWouldBreak() (v IntegrityWouldBreak, ok bool) {
+	if !s.IsIntegrityWouldBreak() {
+		return v, false
+	}
+	return s.IntegrityWouldBreak, true
+}
+
+// NewIntegrityWouldBreakPublishFlowDefinitionUnprocessableEntity returns new PublishFlowDefinitionUnprocessableEntity from IntegrityWouldBreak.
+func NewIntegrityWouldBreakPublishFlowDefinitionUnprocessableEntity(v IntegrityWouldBreak) PublishFlowDefinitionUnprocessableEntity {
+	var s PublishFlowDefinitionUnprocessableEntity
+	s.SetIntegrityWouldBreak(v)
+	return s
+}
+
+func (*PublishFlowDefinitionUnprocessableEntity) publishFlowDefinitionRes()         {}
+func (*PublishFlowDefinitionUnprocessableEntity) publishPlatformFlowDefinitionRes() {}
 
 // PublishIdpConflict represents sum type.
 type PublishIdpConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                PublishIdpConflictType
-	IdpRevisionConflict IdpRevisionConflict
-	IdpIssuerTaken      IdpIssuerTaken
+	Type                     PublishIdpConflictType
+	AppRegistered            AppRegistered
+	AppRevisionConflict      AppRevisionConflict
+	DepConflict              DepConflict
+	IdpRevisionConflict      IdpRevisionConflict
+	IdpIssuerTaken           IdpIssuerTaken
+	IntegrityVersionConflict IntegrityVersionConflict
+	PolRevisionConflict      PolRevisionConflict
+	RelRevoked               RelRevoked
 }
 
 // PublishIdpConflictType is oneOf type of PublishIdpConflict.
@@ -98129,9 +102242,26 @@ type PublishIdpConflictType string
 
 // Possible values for PublishIdpConflictType.
 const (
-	IdpRevisionConflictPublishIdpConflict PublishIdpConflictType = "idp.revision_conflict"
-	IdpIssuerTakenPublishIdpConflict      PublishIdpConflictType = "idp.issuer_taken"
+	AppRegisteredPublishIdpConflict            PublishIdpConflictType = "app.registered"
+	AppRevisionConflictPublishIdpConflict      PublishIdpConflictType = "app.revision_conflict"
+	DepConflictPublishIdpConflict              PublishIdpConflictType = "dep.conflict"
+	IdpRevisionConflictPublishIdpConflict      PublishIdpConflictType = "idp.revision_conflict"
+	IdpIssuerTakenPublishIdpConflict           PublishIdpConflictType = "idp.issuer_taken"
+	IntegrityVersionConflictPublishIdpConflict PublishIdpConflictType = "integrity.version_conflict"
+	PolRevisionConflictPublishIdpConflict      PublishIdpConflictType = "pol.revision_conflict"
+	RelRevokedPublishIdpConflict               PublishIdpConflictType = "rel.revoked"
 )
+
+// IsAppRegistered reports whether PublishIdpConflict is AppRegistered.
+func (s PublishIdpConflict) IsAppRegistered() bool { return s.Type == AppRegisteredPublishIdpConflict }
+
+// IsAppRevisionConflict reports whether PublishIdpConflict is AppRevisionConflict.
+func (s PublishIdpConflict) IsAppRevisionConflict() bool {
+	return s.Type == AppRevisionConflictPublishIdpConflict
+}
+
+// IsDepConflict reports whether PublishIdpConflict is DepConflict.
+func (s PublishIdpConflict) IsDepConflict() bool { return s.Type == DepConflictPublishIdpConflict }
 
 // IsIdpRevisionConflict reports whether PublishIdpConflict is IdpRevisionConflict.
 func (s PublishIdpConflict) IsIdpRevisionConflict() bool {
@@ -98141,6 +102271,82 @@ func (s PublishIdpConflict) IsIdpRevisionConflict() bool {
 // IsIdpIssuerTaken reports whether PublishIdpConflict is IdpIssuerTaken.
 func (s PublishIdpConflict) IsIdpIssuerTaken() bool {
 	return s.Type == IdpIssuerTakenPublishIdpConflict
+}
+
+// IsIntegrityVersionConflict reports whether PublishIdpConflict is IntegrityVersionConflict.
+func (s PublishIdpConflict) IsIntegrityVersionConflict() bool {
+	return s.Type == IntegrityVersionConflictPublishIdpConflict
+}
+
+// IsPolRevisionConflict reports whether PublishIdpConflict is PolRevisionConflict.
+func (s PublishIdpConflict) IsPolRevisionConflict() bool {
+	return s.Type == PolRevisionConflictPublishIdpConflict
+}
+
+// IsRelRevoked reports whether PublishIdpConflict is RelRevoked.
+func (s PublishIdpConflict) IsRelRevoked() bool { return s.Type == RelRevokedPublishIdpConflict }
+
+// SetAppRegistered sets PublishIdpConflict to AppRegistered.
+func (s *PublishIdpConflict) SetAppRegistered(v AppRegistered) {
+	s.Type = AppRegisteredPublishIdpConflict
+	s.AppRegistered = v
+}
+
+// GetAppRegistered returns AppRegistered and true boolean if PublishIdpConflict is AppRegistered.
+func (s PublishIdpConflict) GetAppRegistered() (v AppRegistered, ok bool) {
+	if !s.IsAppRegistered() {
+		return v, false
+	}
+	return s.AppRegistered, true
+}
+
+// NewAppRegisteredPublishIdpConflict returns new PublishIdpConflict from AppRegistered.
+func NewAppRegisteredPublishIdpConflict(v AppRegistered) PublishIdpConflict {
+	var s PublishIdpConflict
+	s.SetAppRegistered(v)
+	return s
+}
+
+// SetAppRevisionConflict sets PublishIdpConflict to AppRevisionConflict.
+func (s *PublishIdpConflict) SetAppRevisionConflict(v AppRevisionConflict) {
+	s.Type = AppRevisionConflictPublishIdpConflict
+	s.AppRevisionConflict = v
+}
+
+// GetAppRevisionConflict returns AppRevisionConflict and true boolean if PublishIdpConflict is AppRevisionConflict.
+func (s PublishIdpConflict) GetAppRevisionConflict() (v AppRevisionConflict, ok bool) {
+	if !s.IsAppRevisionConflict() {
+		return v, false
+	}
+	return s.AppRevisionConflict, true
+}
+
+// NewAppRevisionConflictPublishIdpConflict returns new PublishIdpConflict from AppRevisionConflict.
+func NewAppRevisionConflictPublishIdpConflict(v AppRevisionConflict) PublishIdpConflict {
+	var s PublishIdpConflict
+	s.SetAppRevisionConflict(v)
+	return s
+}
+
+// SetDepConflict sets PublishIdpConflict to DepConflict.
+func (s *PublishIdpConflict) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictPublishIdpConflict
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if PublishIdpConflict is DepConflict.
+func (s PublishIdpConflict) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictPublishIdpConflict returns new PublishIdpConflict from DepConflict.
+func NewDepConflictPublishIdpConflict(v DepConflict) PublishIdpConflict {
+	var s PublishIdpConflict
+	s.SetDepConflict(v)
+	return s
 }
 
 // SetIdpRevisionConflict sets PublishIdpConflict to IdpRevisionConflict.
@@ -98182,6 +102388,69 @@ func (s PublishIdpConflict) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
 func NewIdpIssuerTakenPublishIdpConflict(v IdpIssuerTaken) PublishIdpConflict {
 	var s PublishIdpConflict
 	s.SetIdpIssuerTaken(v)
+	return s
+}
+
+// SetIntegrityVersionConflict sets PublishIdpConflict to IntegrityVersionConflict.
+func (s *PublishIdpConflict) SetIntegrityVersionConflict(v IntegrityVersionConflict) {
+	s.Type = IntegrityVersionConflictPublishIdpConflict
+	s.IntegrityVersionConflict = v
+}
+
+// GetIntegrityVersionConflict returns IntegrityVersionConflict and true boolean if PublishIdpConflict is IntegrityVersionConflict.
+func (s PublishIdpConflict) GetIntegrityVersionConflict() (v IntegrityVersionConflict, ok bool) {
+	if !s.IsIntegrityVersionConflict() {
+		return v, false
+	}
+	return s.IntegrityVersionConflict, true
+}
+
+// NewIntegrityVersionConflictPublishIdpConflict returns new PublishIdpConflict from IntegrityVersionConflict.
+func NewIntegrityVersionConflictPublishIdpConflict(v IntegrityVersionConflict) PublishIdpConflict {
+	var s PublishIdpConflict
+	s.SetIntegrityVersionConflict(v)
+	return s
+}
+
+// SetPolRevisionConflict sets PublishIdpConflict to PolRevisionConflict.
+func (s *PublishIdpConflict) SetPolRevisionConflict(v PolRevisionConflict) {
+	s.Type = PolRevisionConflictPublishIdpConflict
+	s.PolRevisionConflict = v
+}
+
+// GetPolRevisionConflict returns PolRevisionConflict and true boolean if PublishIdpConflict is PolRevisionConflict.
+func (s PublishIdpConflict) GetPolRevisionConflict() (v PolRevisionConflict, ok bool) {
+	if !s.IsPolRevisionConflict() {
+		return v, false
+	}
+	return s.PolRevisionConflict, true
+}
+
+// NewPolRevisionConflictPublishIdpConflict returns new PublishIdpConflict from PolRevisionConflict.
+func NewPolRevisionConflictPublishIdpConflict(v PolRevisionConflict) PublishIdpConflict {
+	var s PublishIdpConflict
+	s.SetPolRevisionConflict(v)
+	return s
+}
+
+// SetRelRevoked sets PublishIdpConflict to RelRevoked.
+func (s *PublishIdpConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedPublishIdpConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if PublishIdpConflict is RelRevoked.
+func (s PublishIdpConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedPublishIdpConflict returns new PublishIdpConflict from RelRevoked.
+func NewRelRevokedPublishIdpConflict(v RelRevoked) PublishIdpConflict {
+	var s PublishIdpConflict
+	s.SetRelRevoked(v)
 	return s
 }
 
@@ -98292,11 +102561,116 @@ func NewIdpPermissionDeniedPublishIdpForbidden(v IdpPermissionDenied) PublishIdp
 func (*PublishIdpForbidden) publishIdpRes()         {}
 func (*PublishIdpForbidden) publishPlatformIdpRes() {}
 
+// PublishIdpInternalServerError represents sum type.
+type PublishIdpInternalServerError struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     PublishIdpInternalServerErrorType
+	VarDecryptionFailed      VarDecryptionFailed
+	Internal                 Internal
+	FlowdefSchemaFetchFailed FlowdefSchemaFetchFailed
+}
+
+// PublishIdpInternalServerErrorType is oneOf type of PublishIdpInternalServerError.
+type PublishIdpInternalServerErrorType string
+
+// Possible values for PublishIdpInternalServerErrorType.
+const (
+	VarDecryptionFailedPublishIdpInternalServerError      PublishIdpInternalServerErrorType = "var.decryption_failed"
+	InternalPublishIdpInternalServerError                 PublishIdpInternalServerErrorType = "internal"
+	FlowdefSchemaFetchFailedPublishIdpInternalServerError PublishIdpInternalServerErrorType = "flowdef.schema_fetch_failed"
+)
+
+// IsVarDecryptionFailed reports whether PublishIdpInternalServerError is VarDecryptionFailed.
+func (s PublishIdpInternalServerError) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedPublishIdpInternalServerError
+}
+
+// IsInternal reports whether PublishIdpInternalServerError is Internal.
+func (s PublishIdpInternalServerError) IsInternal() bool {
+	return s.Type == InternalPublishIdpInternalServerError
+}
+
+// IsFlowdefSchemaFetchFailed reports whether PublishIdpInternalServerError is FlowdefSchemaFetchFailed.
+func (s PublishIdpInternalServerError) IsFlowdefSchemaFetchFailed() bool {
+	return s.Type == FlowdefSchemaFetchFailedPublishIdpInternalServerError
+}
+
+// SetVarDecryptionFailed sets PublishIdpInternalServerError to VarDecryptionFailed.
+func (s *PublishIdpInternalServerError) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedPublishIdpInternalServerError
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if PublishIdpInternalServerError is VarDecryptionFailed.
+func (s PublishIdpInternalServerError) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedPublishIdpInternalServerError returns new PublishIdpInternalServerError from VarDecryptionFailed.
+func NewVarDecryptionFailedPublishIdpInternalServerError(v VarDecryptionFailed) PublishIdpInternalServerError {
+	var s PublishIdpInternalServerError
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetInternal sets PublishIdpInternalServerError to Internal.
+func (s *PublishIdpInternalServerError) SetInternal(v Internal) {
+	s.Type = InternalPublishIdpInternalServerError
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if PublishIdpInternalServerError is Internal.
+func (s PublishIdpInternalServerError) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalPublishIdpInternalServerError returns new PublishIdpInternalServerError from Internal.
+func NewInternalPublishIdpInternalServerError(v Internal) PublishIdpInternalServerError {
+	var s PublishIdpInternalServerError
+	s.SetInternal(v)
+	return s
+}
+
+// SetFlowdefSchemaFetchFailed sets PublishIdpInternalServerError to FlowdefSchemaFetchFailed.
+func (s *PublishIdpInternalServerError) SetFlowdefSchemaFetchFailed(v FlowdefSchemaFetchFailed) {
+	s.Type = FlowdefSchemaFetchFailedPublishIdpInternalServerError
+	s.FlowdefSchemaFetchFailed = v
+}
+
+// GetFlowdefSchemaFetchFailed returns FlowdefSchemaFetchFailed and true boolean if PublishIdpInternalServerError is FlowdefSchemaFetchFailed.
+func (s PublishIdpInternalServerError) GetFlowdefSchemaFetchFailed() (v FlowdefSchemaFetchFailed, ok bool) {
+	if !s.IsFlowdefSchemaFetchFailed() {
+		return v, false
+	}
+	return s.FlowdefSchemaFetchFailed, true
+}
+
+// NewFlowdefSchemaFetchFailedPublishIdpInternalServerError returns new PublishIdpInternalServerError from FlowdefSchemaFetchFailed.
+func NewFlowdefSchemaFetchFailedPublishIdpInternalServerError(v FlowdefSchemaFetchFailed) PublishIdpInternalServerError {
+	var s PublishIdpInternalServerError
+	s.SetFlowdefSchemaFetchFailed(v)
+	return s
+}
+
+func (*PublishIdpInternalServerError) publishIdpRes()         {}
+func (*PublishIdpInternalServerError) publishPlatformIdpRes() {}
+
 // PublishIdpNotFound represents sum type.
 type PublishIdpNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type        PublishIdpNotFoundType
-	IdpNotFound IdpNotFound
+	Type               PublishIdpNotFoundType
+	DepNotFound        DepNotFound
+	IdpNotFound        IdpNotFound
+	SchNotFound        SchNotFound
+	ProjNotFound       ProjNotFound
+	RelNotFound        RelNotFound
+	RelProjectNotFound RelProjectNotFound
 }
 
 // PublishIdpNotFoundType is oneOf type of PublishIdpNotFound.
@@ -98304,11 +102678,54 @@ type PublishIdpNotFoundType string
 
 // Possible values for PublishIdpNotFoundType.
 const (
-	IdpNotFoundPublishIdpNotFound PublishIdpNotFoundType = "idp.not_found"
+	DepNotFoundPublishIdpNotFound        PublishIdpNotFoundType = "dep.not_found"
+	IdpNotFoundPublishIdpNotFound        PublishIdpNotFoundType = "idp.not_found"
+	SchNotFoundPublishIdpNotFound        PublishIdpNotFoundType = "sch.not_found"
+	ProjNotFoundPublishIdpNotFound       PublishIdpNotFoundType = "proj.not_found"
+	RelNotFoundPublishIdpNotFound        PublishIdpNotFoundType = "rel.not_found"
+	RelProjectNotFoundPublishIdpNotFound PublishIdpNotFoundType = "rel.project_not_found"
 )
+
+// IsDepNotFound reports whether PublishIdpNotFound is DepNotFound.
+func (s PublishIdpNotFound) IsDepNotFound() bool { return s.Type == DepNotFoundPublishIdpNotFound }
 
 // IsIdpNotFound reports whether PublishIdpNotFound is IdpNotFound.
 func (s PublishIdpNotFound) IsIdpNotFound() bool { return s.Type == IdpNotFoundPublishIdpNotFound }
+
+// IsSchNotFound reports whether PublishIdpNotFound is SchNotFound.
+func (s PublishIdpNotFound) IsSchNotFound() bool { return s.Type == SchNotFoundPublishIdpNotFound }
+
+// IsProjNotFound reports whether PublishIdpNotFound is ProjNotFound.
+func (s PublishIdpNotFound) IsProjNotFound() bool { return s.Type == ProjNotFoundPublishIdpNotFound }
+
+// IsRelNotFound reports whether PublishIdpNotFound is RelNotFound.
+func (s PublishIdpNotFound) IsRelNotFound() bool { return s.Type == RelNotFoundPublishIdpNotFound }
+
+// IsRelProjectNotFound reports whether PublishIdpNotFound is RelProjectNotFound.
+func (s PublishIdpNotFound) IsRelProjectNotFound() bool {
+	return s.Type == RelProjectNotFoundPublishIdpNotFound
+}
+
+// SetDepNotFound sets PublishIdpNotFound to DepNotFound.
+func (s *PublishIdpNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundPublishIdpNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if PublishIdpNotFound is DepNotFound.
+func (s PublishIdpNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundPublishIdpNotFound returns new PublishIdpNotFound from DepNotFound.
+func NewDepNotFoundPublishIdpNotFound(v DepNotFound) PublishIdpNotFound {
+	var s PublishIdpNotFound
+	s.SetDepNotFound(v)
+	return s
+}
 
 // SetIdpNotFound sets PublishIdpNotFound to IdpNotFound.
 func (s *PublishIdpNotFound) SetIdpNotFound(v IdpNotFound) {
@@ -98331,12 +102748,140 @@ func NewIdpNotFoundPublishIdpNotFound(v IdpNotFound) PublishIdpNotFound {
 	return s
 }
 
+// SetSchNotFound sets PublishIdpNotFound to SchNotFound.
+func (s *PublishIdpNotFound) SetSchNotFound(v SchNotFound) {
+	s.Type = SchNotFoundPublishIdpNotFound
+	s.SchNotFound = v
+}
+
+// GetSchNotFound returns SchNotFound and true boolean if PublishIdpNotFound is SchNotFound.
+func (s PublishIdpNotFound) GetSchNotFound() (v SchNotFound, ok bool) {
+	if !s.IsSchNotFound() {
+		return v, false
+	}
+	return s.SchNotFound, true
+}
+
+// NewSchNotFoundPublishIdpNotFound returns new PublishIdpNotFound from SchNotFound.
+func NewSchNotFoundPublishIdpNotFound(v SchNotFound) PublishIdpNotFound {
+	var s PublishIdpNotFound
+	s.SetSchNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets PublishIdpNotFound to ProjNotFound.
+func (s *PublishIdpNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundPublishIdpNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if PublishIdpNotFound is ProjNotFound.
+func (s PublishIdpNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundPublishIdpNotFound returns new PublishIdpNotFound from ProjNotFound.
+func NewProjNotFoundPublishIdpNotFound(v ProjNotFound) PublishIdpNotFound {
+	var s PublishIdpNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets PublishIdpNotFound to RelNotFound.
+func (s *PublishIdpNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundPublishIdpNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if PublishIdpNotFound is RelNotFound.
+func (s PublishIdpNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundPublishIdpNotFound returns new PublishIdpNotFound from RelNotFound.
+func NewRelNotFoundPublishIdpNotFound(v RelNotFound) PublishIdpNotFound {
+	var s PublishIdpNotFound
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelProjectNotFound sets PublishIdpNotFound to RelProjectNotFound.
+func (s *PublishIdpNotFound) SetRelProjectNotFound(v RelProjectNotFound) {
+	s.Type = RelProjectNotFoundPublishIdpNotFound
+	s.RelProjectNotFound = v
+}
+
+// GetRelProjectNotFound returns RelProjectNotFound and true boolean if PublishIdpNotFound is RelProjectNotFound.
+func (s PublishIdpNotFound) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
+	if !s.IsRelProjectNotFound() {
+		return v, false
+	}
+	return s.RelProjectNotFound, true
+}
+
+// NewRelProjectNotFoundPublishIdpNotFound returns new PublishIdpNotFound from RelProjectNotFound.
+func NewRelProjectNotFoundPublishIdpNotFound(v RelProjectNotFound) PublishIdpNotFound {
+	var s PublishIdpNotFound
+	s.SetRelProjectNotFound(v)
+	return s
+}
+
 func (*PublishIdpNotFound) publishIdpRes()         {}
 func (*PublishIdpNotFound) publishPlatformIdpRes() {}
 
 type PublishIdpOK IdpResponse
 
 func (*PublishIdpOK) publishIdpRes() {}
+
+// PublishIdpUnprocessableEntity represents sum type.
+type PublishIdpUnprocessableEntity struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                PublishIdpUnprocessableEntityType
+	IntegrityWouldBreak IntegrityWouldBreak
+}
+
+// PublishIdpUnprocessableEntityType is oneOf type of PublishIdpUnprocessableEntity.
+type PublishIdpUnprocessableEntityType string
+
+// Possible values for PublishIdpUnprocessableEntityType.
+const (
+	IntegrityWouldBreakPublishIdpUnprocessableEntity PublishIdpUnprocessableEntityType = "integrity.would_break"
+)
+
+// IsIntegrityWouldBreak reports whether PublishIdpUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishIdpUnprocessableEntity) IsIntegrityWouldBreak() bool {
+	return s.Type == IntegrityWouldBreakPublishIdpUnprocessableEntity
+}
+
+// SetIntegrityWouldBreak sets PublishIdpUnprocessableEntity to IntegrityWouldBreak.
+func (s *PublishIdpUnprocessableEntity) SetIntegrityWouldBreak(v IntegrityWouldBreak) {
+	s.Type = IntegrityWouldBreakPublishIdpUnprocessableEntity
+	s.IntegrityWouldBreak = v
+}
+
+// GetIntegrityWouldBreak returns IntegrityWouldBreak and true boolean if PublishIdpUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishIdpUnprocessableEntity) GetIntegrityWouldBreak() (v IntegrityWouldBreak, ok bool) {
+	if !s.IsIntegrityWouldBreak() {
+		return v, false
+	}
+	return s.IntegrityWouldBreak, true
+}
+
+// NewIntegrityWouldBreakPublishIdpUnprocessableEntity returns new PublishIdpUnprocessableEntity from IntegrityWouldBreak.
+func NewIntegrityWouldBreakPublishIdpUnprocessableEntity(v IntegrityWouldBreak) PublishIdpUnprocessableEntity {
+	var s PublishIdpUnprocessableEntity
+	s.SetIntegrityWouldBreak(v)
+	return s
+}
+
+func (*PublishIdpUnprocessableEntity) publishIdpRes()         {}
+func (*PublishIdpUnprocessableEntity) publishPlatformIdpRes() {}
 
 type PublishPlatformApplicationCreated CreateApplicationResponse
 
@@ -98426,10 +102971,28 @@ func NewSchemaURLPublishPlatformSchemaReq(v SchemaURL) PublishPlatformSchemaReq 
 // PublishPolicyBadRequest represents sum type.
 type PublishPolicyBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
-	Type       PublishPolicyBadRequestType
-	EvtInvalid EvtInvalid
-	PolInvalid PolInvalid
-	ReqInvalid ReqInvalid
+	Type                     PublishPolicyBadRequestType
+	AppFieldImmutable        AppFieldImmutable
+	AppInvalid               AppInvalid
+	DepInvalid               DepInvalid
+	DepVariablesMissing      DepVariablesMissing
+	DepVariablesNotSecret    DepVariablesNotSecret
+	EvtInvalid               EvtInvalid
+	FlowdefInvalid           FlowdefInvalid
+	IdpFieldImmutable        IdpFieldImmutable
+	IntegrityModeInvalid     IntegrityModeInvalid
+	SchFetchDenied           SchFetchDenied
+	SchFetchDowngrade        SchFetchDowngrade
+	SchFetchTimeout          SchFetchTimeout
+	SchFetchTooLarge         SchFetchTooLarge
+	SchFetchTooManyRedirects SchFetchTooManyRedirects
+	PolInvalid               PolInvalid
+	RelInvalid               RelInvalid
+	RelRevisionNotFound      RelRevisionNotFound
+	RelRevisionUnpinnable    RelRevisionUnpinnable
+	RelUnresolvedReference   RelUnresolvedReference
+	ReqInvalid               ReqInvalid
+	VarDocumentTooDeep       VarDocumentTooDeep
 }
 
 // PublishPolicyBadRequestType is oneOf type of PublishPolicyBadRequest.
@@ -98437,14 +103000,97 @@ type PublishPolicyBadRequestType string
 
 // Possible values for PublishPolicyBadRequestType.
 const (
-	EvtInvalidPublishPolicyBadRequest PublishPolicyBadRequestType = "evt.invalid"
-	PolInvalidPublishPolicyBadRequest PublishPolicyBadRequestType = "pol.invalid"
-	ReqInvalidPublishPolicyBadRequest PublishPolicyBadRequestType = "req.invalid"
+	AppFieldImmutablePublishPolicyBadRequest        PublishPolicyBadRequestType = "app.field_immutable"
+	AppInvalidPublishPolicyBadRequest               PublishPolicyBadRequestType = "app.invalid"
+	DepInvalidPublishPolicyBadRequest               PublishPolicyBadRequestType = "dep.invalid"
+	DepVariablesMissingPublishPolicyBadRequest      PublishPolicyBadRequestType = "dep.variables_missing"
+	DepVariablesNotSecretPublishPolicyBadRequest    PublishPolicyBadRequestType = "dep.variables_not_secret"
+	EvtInvalidPublishPolicyBadRequest               PublishPolicyBadRequestType = "evt.invalid"
+	FlowdefInvalidPublishPolicyBadRequest           PublishPolicyBadRequestType = "flowdef.invalid"
+	IdpFieldImmutablePublishPolicyBadRequest        PublishPolicyBadRequestType = "idp.field_immutable"
+	IntegrityModeInvalidPublishPolicyBadRequest     PublishPolicyBadRequestType = "integrity.mode_invalid"
+	SchFetchDeniedPublishPolicyBadRequest           PublishPolicyBadRequestType = "sch.fetch_denied"
+	SchFetchDowngradePublishPolicyBadRequest        PublishPolicyBadRequestType = "sch.fetch_downgrade"
+	SchFetchTimeoutPublishPolicyBadRequest          PublishPolicyBadRequestType = "sch.fetch_timeout"
+	SchFetchTooLargePublishPolicyBadRequest         PublishPolicyBadRequestType = "sch.fetch_too_large"
+	SchFetchTooManyRedirectsPublishPolicyBadRequest PublishPolicyBadRequestType = "sch.fetch_too_many_redirects"
+	PolInvalidPublishPolicyBadRequest               PublishPolicyBadRequestType = "pol.invalid"
+	RelInvalidPublishPolicyBadRequest               PublishPolicyBadRequestType = "rel.invalid"
+	RelRevisionNotFoundPublishPolicyBadRequest      PublishPolicyBadRequestType = "rel.revision_not_found"
+	RelRevisionUnpinnablePublishPolicyBadRequest    PublishPolicyBadRequestType = "rel.revision_unpinnable"
+	RelUnresolvedReferencePublishPolicyBadRequest   PublishPolicyBadRequestType = "rel.unresolved_reference"
+	ReqInvalidPublishPolicyBadRequest               PublishPolicyBadRequestType = "req.invalid"
+	VarDocumentTooDeepPublishPolicyBadRequest       PublishPolicyBadRequestType = "var.document_too_deep"
 )
+
+// IsAppFieldImmutable reports whether PublishPolicyBadRequest is AppFieldImmutable.
+func (s PublishPolicyBadRequest) IsAppFieldImmutable() bool {
+	return s.Type == AppFieldImmutablePublishPolicyBadRequest
+}
+
+// IsAppInvalid reports whether PublishPolicyBadRequest is AppInvalid.
+func (s PublishPolicyBadRequest) IsAppInvalid() bool {
+	return s.Type == AppInvalidPublishPolicyBadRequest
+}
+
+// IsDepInvalid reports whether PublishPolicyBadRequest is DepInvalid.
+func (s PublishPolicyBadRequest) IsDepInvalid() bool {
+	return s.Type == DepInvalidPublishPolicyBadRequest
+}
+
+// IsDepVariablesMissing reports whether PublishPolicyBadRequest is DepVariablesMissing.
+func (s PublishPolicyBadRequest) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingPublishPolicyBadRequest
+}
+
+// IsDepVariablesNotSecret reports whether PublishPolicyBadRequest is DepVariablesNotSecret.
+func (s PublishPolicyBadRequest) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretPublishPolicyBadRequest
+}
 
 // IsEvtInvalid reports whether PublishPolicyBadRequest is EvtInvalid.
 func (s PublishPolicyBadRequest) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidPublishPolicyBadRequest
+}
+
+// IsFlowdefInvalid reports whether PublishPolicyBadRequest is FlowdefInvalid.
+func (s PublishPolicyBadRequest) IsFlowdefInvalid() bool {
+	return s.Type == FlowdefInvalidPublishPolicyBadRequest
+}
+
+// IsIdpFieldImmutable reports whether PublishPolicyBadRequest is IdpFieldImmutable.
+func (s PublishPolicyBadRequest) IsIdpFieldImmutable() bool {
+	return s.Type == IdpFieldImmutablePublishPolicyBadRequest
+}
+
+// IsIntegrityModeInvalid reports whether PublishPolicyBadRequest is IntegrityModeInvalid.
+func (s PublishPolicyBadRequest) IsIntegrityModeInvalid() bool {
+	return s.Type == IntegrityModeInvalidPublishPolicyBadRequest
+}
+
+// IsSchFetchDenied reports whether PublishPolicyBadRequest is SchFetchDenied.
+func (s PublishPolicyBadRequest) IsSchFetchDenied() bool {
+	return s.Type == SchFetchDeniedPublishPolicyBadRequest
+}
+
+// IsSchFetchDowngrade reports whether PublishPolicyBadRequest is SchFetchDowngrade.
+func (s PublishPolicyBadRequest) IsSchFetchDowngrade() bool {
+	return s.Type == SchFetchDowngradePublishPolicyBadRequest
+}
+
+// IsSchFetchTimeout reports whether PublishPolicyBadRequest is SchFetchTimeout.
+func (s PublishPolicyBadRequest) IsSchFetchTimeout() bool {
+	return s.Type == SchFetchTimeoutPublishPolicyBadRequest
+}
+
+// IsSchFetchTooLarge reports whether PublishPolicyBadRequest is SchFetchTooLarge.
+func (s PublishPolicyBadRequest) IsSchFetchTooLarge() bool {
+	return s.Type == SchFetchTooLargePublishPolicyBadRequest
+}
+
+// IsSchFetchTooManyRedirects reports whether PublishPolicyBadRequest is SchFetchTooManyRedirects.
+func (s PublishPolicyBadRequest) IsSchFetchTooManyRedirects() bool {
+	return s.Type == SchFetchTooManyRedirectsPublishPolicyBadRequest
 }
 
 // IsPolInvalid reports whether PublishPolicyBadRequest is PolInvalid.
@@ -98452,9 +103098,139 @@ func (s PublishPolicyBadRequest) IsPolInvalid() bool {
 	return s.Type == PolInvalidPublishPolicyBadRequest
 }
 
+// IsRelInvalid reports whether PublishPolicyBadRequest is RelInvalid.
+func (s PublishPolicyBadRequest) IsRelInvalid() bool {
+	return s.Type == RelInvalidPublishPolicyBadRequest
+}
+
+// IsRelRevisionNotFound reports whether PublishPolicyBadRequest is RelRevisionNotFound.
+func (s PublishPolicyBadRequest) IsRelRevisionNotFound() bool {
+	return s.Type == RelRevisionNotFoundPublishPolicyBadRequest
+}
+
+// IsRelRevisionUnpinnable reports whether PublishPolicyBadRequest is RelRevisionUnpinnable.
+func (s PublishPolicyBadRequest) IsRelRevisionUnpinnable() bool {
+	return s.Type == RelRevisionUnpinnablePublishPolicyBadRequest
+}
+
+// IsRelUnresolvedReference reports whether PublishPolicyBadRequest is RelUnresolvedReference.
+func (s PublishPolicyBadRequest) IsRelUnresolvedReference() bool {
+	return s.Type == RelUnresolvedReferencePublishPolicyBadRequest
+}
+
 // IsReqInvalid reports whether PublishPolicyBadRequest is ReqInvalid.
 func (s PublishPolicyBadRequest) IsReqInvalid() bool {
 	return s.Type == ReqInvalidPublishPolicyBadRequest
+}
+
+// IsVarDocumentTooDeep reports whether PublishPolicyBadRequest is VarDocumentTooDeep.
+func (s PublishPolicyBadRequest) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepPublishPolicyBadRequest
+}
+
+// SetAppFieldImmutable sets PublishPolicyBadRequest to AppFieldImmutable.
+func (s *PublishPolicyBadRequest) SetAppFieldImmutable(v AppFieldImmutable) {
+	s.Type = AppFieldImmutablePublishPolicyBadRequest
+	s.AppFieldImmutable = v
+}
+
+// GetAppFieldImmutable returns AppFieldImmutable and true boolean if PublishPolicyBadRequest is AppFieldImmutable.
+func (s PublishPolicyBadRequest) GetAppFieldImmutable() (v AppFieldImmutable, ok bool) {
+	if !s.IsAppFieldImmutable() {
+		return v, false
+	}
+	return s.AppFieldImmutable, true
+}
+
+// NewAppFieldImmutablePublishPolicyBadRequest returns new PublishPolicyBadRequest from AppFieldImmutable.
+func NewAppFieldImmutablePublishPolicyBadRequest(v AppFieldImmutable) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetAppFieldImmutable(v)
+	return s
+}
+
+// SetAppInvalid sets PublishPolicyBadRequest to AppInvalid.
+func (s *PublishPolicyBadRequest) SetAppInvalid(v AppInvalid) {
+	s.Type = AppInvalidPublishPolicyBadRequest
+	s.AppInvalid = v
+}
+
+// GetAppInvalid returns AppInvalid and true boolean if PublishPolicyBadRequest is AppInvalid.
+func (s PublishPolicyBadRequest) GetAppInvalid() (v AppInvalid, ok bool) {
+	if !s.IsAppInvalid() {
+		return v, false
+	}
+	return s.AppInvalid, true
+}
+
+// NewAppInvalidPublishPolicyBadRequest returns new PublishPolicyBadRequest from AppInvalid.
+func NewAppInvalidPublishPolicyBadRequest(v AppInvalid) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetAppInvalid(v)
+	return s
+}
+
+// SetDepInvalid sets PublishPolicyBadRequest to DepInvalid.
+func (s *PublishPolicyBadRequest) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidPublishPolicyBadRequest
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if PublishPolicyBadRequest is DepInvalid.
+func (s PublishPolicyBadRequest) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidPublishPolicyBadRequest returns new PublishPolicyBadRequest from DepInvalid.
+func NewDepInvalidPublishPolicyBadRequest(v DepInvalid) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepVariablesMissing sets PublishPolicyBadRequest to DepVariablesMissing.
+func (s *PublishPolicyBadRequest) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingPublishPolicyBadRequest
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if PublishPolicyBadRequest is DepVariablesMissing.
+func (s PublishPolicyBadRequest) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingPublishPolicyBadRequest returns new PublishPolicyBadRequest from DepVariablesMissing.
+func NewDepVariablesMissingPublishPolicyBadRequest(v DepVariablesMissing) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets PublishPolicyBadRequest to DepVariablesNotSecret.
+func (s *PublishPolicyBadRequest) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretPublishPolicyBadRequest
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if PublishPolicyBadRequest is DepVariablesNotSecret.
+func (s PublishPolicyBadRequest) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretPublishPolicyBadRequest returns new PublishPolicyBadRequest from DepVariablesNotSecret.
+func NewDepVariablesNotSecretPublishPolicyBadRequest(v DepVariablesNotSecret) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetDepVariablesNotSecret(v)
+	return s
 }
 
 // SetEvtInvalid sets PublishPolicyBadRequest to EvtInvalid.
@@ -98475,6 +103251,174 @@ func (s PublishPolicyBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidPublishPolicyBadRequest(v EvtInvalid) PublishPolicyBadRequest {
 	var s PublishPolicyBadRequest
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetFlowdefInvalid sets PublishPolicyBadRequest to FlowdefInvalid.
+func (s *PublishPolicyBadRequest) SetFlowdefInvalid(v FlowdefInvalid) {
+	s.Type = FlowdefInvalidPublishPolicyBadRequest
+	s.FlowdefInvalid = v
+}
+
+// GetFlowdefInvalid returns FlowdefInvalid and true boolean if PublishPolicyBadRequest is FlowdefInvalid.
+func (s PublishPolicyBadRequest) GetFlowdefInvalid() (v FlowdefInvalid, ok bool) {
+	if !s.IsFlowdefInvalid() {
+		return v, false
+	}
+	return s.FlowdefInvalid, true
+}
+
+// NewFlowdefInvalidPublishPolicyBadRequest returns new PublishPolicyBadRequest from FlowdefInvalid.
+func NewFlowdefInvalidPublishPolicyBadRequest(v FlowdefInvalid) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetFlowdefInvalid(v)
+	return s
+}
+
+// SetIdpFieldImmutable sets PublishPolicyBadRequest to IdpFieldImmutable.
+func (s *PublishPolicyBadRequest) SetIdpFieldImmutable(v IdpFieldImmutable) {
+	s.Type = IdpFieldImmutablePublishPolicyBadRequest
+	s.IdpFieldImmutable = v
+}
+
+// GetIdpFieldImmutable returns IdpFieldImmutable and true boolean if PublishPolicyBadRequest is IdpFieldImmutable.
+func (s PublishPolicyBadRequest) GetIdpFieldImmutable() (v IdpFieldImmutable, ok bool) {
+	if !s.IsIdpFieldImmutable() {
+		return v, false
+	}
+	return s.IdpFieldImmutable, true
+}
+
+// NewIdpFieldImmutablePublishPolicyBadRequest returns new PublishPolicyBadRequest from IdpFieldImmutable.
+func NewIdpFieldImmutablePublishPolicyBadRequest(v IdpFieldImmutable) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetIdpFieldImmutable(v)
+	return s
+}
+
+// SetIntegrityModeInvalid sets PublishPolicyBadRequest to IntegrityModeInvalid.
+func (s *PublishPolicyBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
+	s.Type = IntegrityModeInvalidPublishPolicyBadRequest
+	s.IntegrityModeInvalid = v
+}
+
+// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if PublishPolicyBadRequest is IntegrityModeInvalid.
+func (s PublishPolicyBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
+	if !s.IsIntegrityModeInvalid() {
+		return v, false
+	}
+	return s.IntegrityModeInvalid, true
+}
+
+// NewIntegrityModeInvalidPublishPolicyBadRequest returns new PublishPolicyBadRequest from IntegrityModeInvalid.
+func NewIntegrityModeInvalidPublishPolicyBadRequest(v IntegrityModeInvalid) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetIntegrityModeInvalid(v)
+	return s
+}
+
+// SetSchFetchDenied sets PublishPolicyBadRequest to SchFetchDenied.
+func (s *PublishPolicyBadRequest) SetSchFetchDenied(v SchFetchDenied) {
+	s.Type = SchFetchDeniedPublishPolicyBadRequest
+	s.SchFetchDenied = v
+}
+
+// GetSchFetchDenied returns SchFetchDenied and true boolean if PublishPolicyBadRequest is SchFetchDenied.
+func (s PublishPolicyBadRequest) GetSchFetchDenied() (v SchFetchDenied, ok bool) {
+	if !s.IsSchFetchDenied() {
+		return v, false
+	}
+	return s.SchFetchDenied, true
+}
+
+// NewSchFetchDeniedPublishPolicyBadRequest returns new PublishPolicyBadRequest from SchFetchDenied.
+func NewSchFetchDeniedPublishPolicyBadRequest(v SchFetchDenied) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetSchFetchDenied(v)
+	return s
+}
+
+// SetSchFetchDowngrade sets PublishPolicyBadRequest to SchFetchDowngrade.
+func (s *PublishPolicyBadRequest) SetSchFetchDowngrade(v SchFetchDowngrade) {
+	s.Type = SchFetchDowngradePublishPolicyBadRequest
+	s.SchFetchDowngrade = v
+}
+
+// GetSchFetchDowngrade returns SchFetchDowngrade and true boolean if PublishPolicyBadRequest is SchFetchDowngrade.
+func (s PublishPolicyBadRequest) GetSchFetchDowngrade() (v SchFetchDowngrade, ok bool) {
+	if !s.IsSchFetchDowngrade() {
+		return v, false
+	}
+	return s.SchFetchDowngrade, true
+}
+
+// NewSchFetchDowngradePublishPolicyBadRequest returns new PublishPolicyBadRequest from SchFetchDowngrade.
+func NewSchFetchDowngradePublishPolicyBadRequest(v SchFetchDowngrade) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetSchFetchDowngrade(v)
+	return s
+}
+
+// SetSchFetchTimeout sets PublishPolicyBadRequest to SchFetchTimeout.
+func (s *PublishPolicyBadRequest) SetSchFetchTimeout(v SchFetchTimeout) {
+	s.Type = SchFetchTimeoutPublishPolicyBadRequest
+	s.SchFetchTimeout = v
+}
+
+// GetSchFetchTimeout returns SchFetchTimeout and true boolean if PublishPolicyBadRequest is SchFetchTimeout.
+func (s PublishPolicyBadRequest) GetSchFetchTimeout() (v SchFetchTimeout, ok bool) {
+	if !s.IsSchFetchTimeout() {
+		return v, false
+	}
+	return s.SchFetchTimeout, true
+}
+
+// NewSchFetchTimeoutPublishPolicyBadRequest returns new PublishPolicyBadRequest from SchFetchTimeout.
+func NewSchFetchTimeoutPublishPolicyBadRequest(v SchFetchTimeout) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetSchFetchTimeout(v)
+	return s
+}
+
+// SetSchFetchTooLarge sets PublishPolicyBadRequest to SchFetchTooLarge.
+func (s *PublishPolicyBadRequest) SetSchFetchTooLarge(v SchFetchTooLarge) {
+	s.Type = SchFetchTooLargePublishPolicyBadRequest
+	s.SchFetchTooLarge = v
+}
+
+// GetSchFetchTooLarge returns SchFetchTooLarge and true boolean if PublishPolicyBadRequest is SchFetchTooLarge.
+func (s PublishPolicyBadRequest) GetSchFetchTooLarge() (v SchFetchTooLarge, ok bool) {
+	if !s.IsSchFetchTooLarge() {
+		return v, false
+	}
+	return s.SchFetchTooLarge, true
+}
+
+// NewSchFetchTooLargePublishPolicyBadRequest returns new PublishPolicyBadRequest from SchFetchTooLarge.
+func NewSchFetchTooLargePublishPolicyBadRequest(v SchFetchTooLarge) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetSchFetchTooLarge(v)
+	return s
+}
+
+// SetSchFetchTooManyRedirects sets PublishPolicyBadRequest to SchFetchTooManyRedirects.
+func (s *PublishPolicyBadRequest) SetSchFetchTooManyRedirects(v SchFetchTooManyRedirects) {
+	s.Type = SchFetchTooManyRedirectsPublishPolicyBadRequest
+	s.SchFetchTooManyRedirects = v
+}
+
+// GetSchFetchTooManyRedirects returns SchFetchTooManyRedirects and true boolean if PublishPolicyBadRequest is SchFetchTooManyRedirects.
+func (s PublishPolicyBadRequest) GetSchFetchTooManyRedirects() (v SchFetchTooManyRedirects, ok bool) {
+	if !s.IsSchFetchTooManyRedirects() {
+		return v, false
+	}
+	return s.SchFetchTooManyRedirects, true
+}
+
+// NewSchFetchTooManyRedirectsPublishPolicyBadRequest returns new PublishPolicyBadRequest from SchFetchTooManyRedirects.
+func NewSchFetchTooManyRedirectsPublishPolicyBadRequest(v SchFetchTooManyRedirects) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetSchFetchTooManyRedirects(v)
 	return s
 }
 
@@ -98499,6 +103443,90 @@ func NewPolInvalidPublishPolicyBadRequest(v PolInvalid) PublishPolicyBadRequest 
 	return s
 }
 
+// SetRelInvalid sets PublishPolicyBadRequest to RelInvalid.
+func (s *PublishPolicyBadRequest) SetRelInvalid(v RelInvalid) {
+	s.Type = RelInvalidPublishPolicyBadRequest
+	s.RelInvalid = v
+}
+
+// GetRelInvalid returns RelInvalid and true boolean if PublishPolicyBadRequest is RelInvalid.
+func (s PublishPolicyBadRequest) GetRelInvalid() (v RelInvalid, ok bool) {
+	if !s.IsRelInvalid() {
+		return v, false
+	}
+	return s.RelInvalid, true
+}
+
+// NewRelInvalidPublishPolicyBadRequest returns new PublishPolicyBadRequest from RelInvalid.
+func NewRelInvalidPublishPolicyBadRequest(v RelInvalid) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetRelInvalid(v)
+	return s
+}
+
+// SetRelRevisionNotFound sets PublishPolicyBadRequest to RelRevisionNotFound.
+func (s *PublishPolicyBadRequest) SetRelRevisionNotFound(v RelRevisionNotFound) {
+	s.Type = RelRevisionNotFoundPublishPolicyBadRequest
+	s.RelRevisionNotFound = v
+}
+
+// GetRelRevisionNotFound returns RelRevisionNotFound and true boolean if PublishPolicyBadRequest is RelRevisionNotFound.
+func (s PublishPolicyBadRequest) GetRelRevisionNotFound() (v RelRevisionNotFound, ok bool) {
+	if !s.IsRelRevisionNotFound() {
+		return v, false
+	}
+	return s.RelRevisionNotFound, true
+}
+
+// NewRelRevisionNotFoundPublishPolicyBadRequest returns new PublishPolicyBadRequest from RelRevisionNotFound.
+func NewRelRevisionNotFoundPublishPolicyBadRequest(v RelRevisionNotFound) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetRelRevisionNotFound(v)
+	return s
+}
+
+// SetRelRevisionUnpinnable sets PublishPolicyBadRequest to RelRevisionUnpinnable.
+func (s *PublishPolicyBadRequest) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
+	s.Type = RelRevisionUnpinnablePublishPolicyBadRequest
+	s.RelRevisionUnpinnable = v
+}
+
+// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if PublishPolicyBadRequest is RelRevisionUnpinnable.
+func (s PublishPolicyBadRequest) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
+	if !s.IsRelRevisionUnpinnable() {
+		return v, false
+	}
+	return s.RelRevisionUnpinnable, true
+}
+
+// NewRelRevisionUnpinnablePublishPolicyBadRequest returns new PublishPolicyBadRequest from RelRevisionUnpinnable.
+func NewRelRevisionUnpinnablePublishPolicyBadRequest(v RelRevisionUnpinnable) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetRelRevisionUnpinnable(v)
+	return s
+}
+
+// SetRelUnresolvedReference sets PublishPolicyBadRequest to RelUnresolvedReference.
+func (s *PublishPolicyBadRequest) SetRelUnresolvedReference(v RelUnresolvedReference) {
+	s.Type = RelUnresolvedReferencePublishPolicyBadRequest
+	s.RelUnresolvedReference = v
+}
+
+// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if PublishPolicyBadRequest is RelUnresolvedReference.
+func (s PublishPolicyBadRequest) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
+	if !s.IsRelUnresolvedReference() {
+		return v, false
+	}
+	return s.RelUnresolvedReference, true
+}
+
+// NewRelUnresolvedReferencePublishPolicyBadRequest returns new PublishPolicyBadRequest from RelUnresolvedReference.
+func NewRelUnresolvedReferencePublishPolicyBadRequest(v RelUnresolvedReference) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetRelUnresolvedReference(v)
+	return s
+}
+
 // SetReqInvalid sets PublishPolicyBadRequest to ReqInvalid.
 func (s *PublishPolicyBadRequest) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidPublishPolicyBadRequest
@@ -98520,14 +103548,41 @@ func NewReqInvalidPublishPolicyBadRequest(v ReqInvalid) PublishPolicyBadRequest 
 	return s
 }
 
+// SetVarDocumentTooDeep sets PublishPolicyBadRequest to VarDocumentTooDeep.
+func (s *PublishPolicyBadRequest) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepPublishPolicyBadRequest
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if PublishPolicyBadRequest is VarDocumentTooDeep.
+func (s PublishPolicyBadRequest) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepPublishPolicyBadRequest returns new PublishPolicyBadRequest from VarDocumentTooDeep.
+func NewVarDocumentTooDeepPublishPolicyBadRequest(v VarDocumentTooDeep) PublishPolicyBadRequest {
+	var s PublishPolicyBadRequest
+	s.SetVarDocumentTooDeep(v)
+	return s
+}
+
 func (*PublishPolicyBadRequest) publishPlatformPolicyRes() {}
 func (*PublishPolicyBadRequest) publishPolicyRes()         {}
 
 // PublishPolicyConflict represents sum type.
 type PublishPolicyConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                PublishPolicyConflictType
-	PolRevisionConflict PolRevisionConflict
+	Type                     PublishPolicyConflictType
+	AppRegistered            AppRegistered
+	AppRevisionConflict      AppRevisionConflict
+	DepConflict              DepConflict
+	IdpIssuerTaken           IdpIssuerTaken
+	IntegrityVersionConflict IntegrityVersionConflict
+	PolRevisionConflict      PolRevisionConflict
+	RelRevoked               RelRevoked
 }
 
 // PublishPolicyConflictType is oneOf type of PublishPolicyConflict.
@@ -98535,12 +103590,151 @@ type PublishPolicyConflictType string
 
 // Possible values for PublishPolicyConflictType.
 const (
-	PolRevisionConflictPublishPolicyConflict PublishPolicyConflictType = "pol.revision_conflict"
+	AppRegisteredPublishPolicyConflict            PublishPolicyConflictType = "app.registered"
+	AppRevisionConflictPublishPolicyConflict      PublishPolicyConflictType = "app.revision_conflict"
+	DepConflictPublishPolicyConflict              PublishPolicyConflictType = "dep.conflict"
+	IdpIssuerTakenPublishPolicyConflict           PublishPolicyConflictType = "idp.issuer_taken"
+	IntegrityVersionConflictPublishPolicyConflict PublishPolicyConflictType = "integrity.version_conflict"
+	PolRevisionConflictPublishPolicyConflict      PublishPolicyConflictType = "pol.revision_conflict"
+	RelRevokedPublishPolicyConflict               PublishPolicyConflictType = "rel.revoked"
 )
+
+// IsAppRegistered reports whether PublishPolicyConflict is AppRegistered.
+func (s PublishPolicyConflict) IsAppRegistered() bool {
+	return s.Type == AppRegisteredPublishPolicyConflict
+}
+
+// IsAppRevisionConflict reports whether PublishPolicyConflict is AppRevisionConflict.
+func (s PublishPolicyConflict) IsAppRevisionConflict() bool {
+	return s.Type == AppRevisionConflictPublishPolicyConflict
+}
+
+// IsDepConflict reports whether PublishPolicyConflict is DepConflict.
+func (s PublishPolicyConflict) IsDepConflict() bool {
+	return s.Type == DepConflictPublishPolicyConflict
+}
+
+// IsIdpIssuerTaken reports whether PublishPolicyConflict is IdpIssuerTaken.
+func (s PublishPolicyConflict) IsIdpIssuerTaken() bool {
+	return s.Type == IdpIssuerTakenPublishPolicyConflict
+}
+
+// IsIntegrityVersionConflict reports whether PublishPolicyConflict is IntegrityVersionConflict.
+func (s PublishPolicyConflict) IsIntegrityVersionConflict() bool {
+	return s.Type == IntegrityVersionConflictPublishPolicyConflict
+}
 
 // IsPolRevisionConflict reports whether PublishPolicyConflict is PolRevisionConflict.
 func (s PublishPolicyConflict) IsPolRevisionConflict() bool {
 	return s.Type == PolRevisionConflictPublishPolicyConflict
+}
+
+// IsRelRevoked reports whether PublishPolicyConflict is RelRevoked.
+func (s PublishPolicyConflict) IsRelRevoked() bool { return s.Type == RelRevokedPublishPolicyConflict }
+
+// SetAppRegistered sets PublishPolicyConflict to AppRegistered.
+func (s *PublishPolicyConflict) SetAppRegistered(v AppRegistered) {
+	s.Type = AppRegisteredPublishPolicyConflict
+	s.AppRegistered = v
+}
+
+// GetAppRegistered returns AppRegistered and true boolean if PublishPolicyConflict is AppRegistered.
+func (s PublishPolicyConflict) GetAppRegistered() (v AppRegistered, ok bool) {
+	if !s.IsAppRegistered() {
+		return v, false
+	}
+	return s.AppRegistered, true
+}
+
+// NewAppRegisteredPublishPolicyConflict returns new PublishPolicyConflict from AppRegistered.
+func NewAppRegisteredPublishPolicyConflict(v AppRegistered) PublishPolicyConflict {
+	var s PublishPolicyConflict
+	s.SetAppRegistered(v)
+	return s
+}
+
+// SetAppRevisionConflict sets PublishPolicyConflict to AppRevisionConflict.
+func (s *PublishPolicyConflict) SetAppRevisionConflict(v AppRevisionConflict) {
+	s.Type = AppRevisionConflictPublishPolicyConflict
+	s.AppRevisionConflict = v
+}
+
+// GetAppRevisionConflict returns AppRevisionConflict and true boolean if PublishPolicyConflict is AppRevisionConflict.
+func (s PublishPolicyConflict) GetAppRevisionConflict() (v AppRevisionConflict, ok bool) {
+	if !s.IsAppRevisionConflict() {
+		return v, false
+	}
+	return s.AppRevisionConflict, true
+}
+
+// NewAppRevisionConflictPublishPolicyConflict returns new PublishPolicyConflict from AppRevisionConflict.
+func NewAppRevisionConflictPublishPolicyConflict(v AppRevisionConflict) PublishPolicyConflict {
+	var s PublishPolicyConflict
+	s.SetAppRevisionConflict(v)
+	return s
+}
+
+// SetDepConflict sets PublishPolicyConflict to DepConflict.
+func (s *PublishPolicyConflict) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictPublishPolicyConflict
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if PublishPolicyConflict is DepConflict.
+func (s PublishPolicyConflict) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictPublishPolicyConflict returns new PublishPolicyConflict from DepConflict.
+func NewDepConflictPublishPolicyConflict(v DepConflict) PublishPolicyConflict {
+	var s PublishPolicyConflict
+	s.SetDepConflict(v)
+	return s
+}
+
+// SetIdpIssuerTaken sets PublishPolicyConflict to IdpIssuerTaken.
+func (s *PublishPolicyConflict) SetIdpIssuerTaken(v IdpIssuerTaken) {
+	s.Type = IdpIssuerTakenPublishPolicyConflict
+	s.IdpIssuerTaken = v
+}
+
+// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if PublishPolicyConflict is IdpIssuerTaken.
+func (s PublishPolicyConflict) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
+	if !s.IsIdpIssuerTaken() {
+		return v, false
+	}
+	return s.IdpIssuerTaken, true
+}
+
+// NewIdpIssuerTakenPublishPolicyConflict returns new PublishPolicyConflict from IdpIssuerTaken.
+func NewIdpIssuerTakenPublishPolicyConflict(v IdpIssuerTaken) PublishPolicyConflict {
+	var s PublishPolicyConflict
+	s.SetIdpIssuerTaken(v)
+	return s
+}
+
+// SetIntegrityVersionConflict sets PublishPolicyConflict to IntegrityVersionConflict.
+func (s *PublishPolicyConflict) SetIntegrityVersionConflict(v IntegrityVersionConflict) {
+	s.Type = IntegrityVersionConflictPublishPolicyConflict
+	s.IntegrityVersionConflict = v
+}
+
+// GetIntegrityVersionConflict returns IntegrityVersionConflict and true boolean if PublishPolicyConflict is IntegrityVersionConflict.
+func (s PublishPolicyConflict) GetIntegrityVersionConflict() (v IntegrityVersionConflict, ok bool) {
+	if !s.IsIntegrityVersionConflict() {
+		return v, false
+	}
+	return s.IntegrityVersionConflict, true
+}
+
+// NewIntegrityVersionConflictPublishPolicyConflict returns new PublishPolicyConflict from IntegrityVersionConflict.
+func NewIntegrityVersionConflictPublishPolicyConflict(v IntegrityVersionConflict) PublishPolicyConflict {
+	var s PublishPolicyConflict
+	s.SetIntegrityVersionConflict(v)
+	return s
 }
 
 // SetPolRevisionConflict sets PublishPolicyConflict to PolRevisionConflict.
@@ -98561,6 +103755,27 @@ func (s PublishPolicyConflict) GetPolRevisionConflict() (v PolRevisionConflict, 
 func NewPolRevisionConflictPublishPolicyConflict(v PolRevisionConflict) PublishPolicyConflict {
 	var s PublishPolicyConflict
 	s.SetPolRevisionConflict(v)
+	return s
+}
+
+// SetRelRevoked sets PublishPolicyConflict to RelRevoked.
+func (s *PublishPolicyConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedPublishPolicyConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if PublishPolicyConflict is RelRevoked.
+func (s PublishPolicyConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedPublishPolicyConflict returns new PublishPolicyConflict from RelRevoked.
+func NewRelRevokedPublishPolicyConflict(v RelRevoked) PublishPolicyConflict {
+	var s PublishPolicyConflict
+	s.SetRelRevoked(v)
 	return s
 }
 
@@ -98667,11 +103882,117 @@ func NewPolPermissionDeniedPublishPolicyForbidden(v PolPermissionDenied) Publish
 func (*PublishPolicyForbidden) publishPlatformPolicyRes() {}
 func (*PublishPolicyForbidden) publishPolicyRes()         {}
 
+// PublishPolicyInternalServerError represents sum type.
+type PublishPolicyInternalServerError struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     PublishPolicyInternalServerErrorType
+	VarDecryptionFailed      VarDecryptionFailed
+	Internal                 Internal
+	FlowdefSchemaFetchFailed FlowdefSchemaFetchFailed
+}
+
+// PublishPolicyInternalServerErrorType is oneOf type of PublishPolicyInternalServerError.
+type PublishPolicyInternalServerErrorType string
+
+// Possible values for PublishPolicyInternalServerErrorType.
+const (
+	VarDecryptionFailedPublishPolicyInternalServerError      PublishPolicyInternalServerErrorType = "var.decryption_failed"
+	InternalPublishPolicyInternalServerError                 PublishPolicyInternalServerErrorType = "internal"
+	FlowdefSchemaFetchFailedPublishPolicyInternalServerError PublishPolicyInternalServerErrorType = "flowdef.schema_fetch_failed"
+)
+
+// IsVarDecryptionFailed reports whether PublishPolicyInternalServerError is VarDecryptionFailed.
+func (s PublishPolicyInternalServerError) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedPublishPolicyInternalServerError
+}
+
+// IsInternal reports whether PublishPolicyInternalServerError is Internal.
+func (s PublishPolicyInternalServerError) IsInternal() bool {
+	return s.Type == InternalPublishPolicyInternalServerError
+}
+
+// IsFlowdefSchemaFetchFailed reports whether PublishPolicyInternalServerError is FlowdefSchemaFetchFailed.
+func (s PublishPolicyInternalServerError) IsFlowdefSchemaFetchFailed() bool {
+	return s.Type == FlowdefSchemaFetchFailedPublishPolicyInternalServerError
+}
+
+// SetVarDecryptionFailed sets PublishPolicyInternalServerError to VarDecryptionFailed.
+func (s *PublishPolicyInternalServerError) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedPublishPolicyInternalServerError
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if PublishPolicyInternalServerError is VarDecryptionFailed.
+func (s PublishPolicyInternalServerError) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedPublishPolicyInternalServerError returns new PublishPolicyInternalServerError from VarDecryptionFailed.
+func NewVarDecryptionFailedPublishPolicyInternalServerError(v VarDecryptionFailed) PublishPolicyInternalServerError {
+	var s PublishPolicyInternalServerError
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetInternal sets PublishPolicyInternalServerError to Internal.
+func (s *PublishPolicyInternalServerError) SetInternal(v Internal) {
+	s.Type = InternalPublishPolicyInternalServerError
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if PublishPolicyInternalServerError is Internal.
+func (s PublishPolicyInternalServerError) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalPublishPolicyInternalServerError returns new PublishPolicyInternalServerError from Internal.
+func NewInternalPublishPolicyInternalServerError(v Internal) PublishPolicyInternalServerError {
+	var s PublishPolicyInternalServerError
+	s.SetInternal(v)
+	return s
+}
+
+// SetFlowdefSchemaFetchFailed sets PublishPolicyInternalServerError to FlowdefSchemaFetchFailed.
+func (s *PublishPolicyInternalServerError) SetFlowdefSchemaFetchFailed(v FlowdefSchemaFetchFailed) {
+	s.Type = FlowdefSchemaFetchFailedPublishPolicyInternalServerError
+	s.FlowdefSchemaFetchFailed = v
+}
+
+// GetFlowdefSchemaFetchFailed returns FlowdefSchemaFetchFailed and true boolean if PublishPolicyInternalServerError is FlowdefSchemaFetchFailed.
+func (s PublishPolicyInternalServerError) GetFlowdefSchemaFetchFailed() (v FlowdefSchemaFetchFailed, ok bool) {
+	if !s.IsFlowdefSchemaFetchFailed() {
+		return v, false
+	}
+	return s.FlowdefSchemaFetchFailed, true
+}
+
+// NewFlowdefSchemaFetchFailedPublishPolicyInternalServerError returns new PublishPolicyInternalServerError from FlowdefSchemaFetchFailed.
+func NewFlowdefSchemaFetchFailedPublishPolicyInternalServerError(v FlowdefSchemaFetchFailed) PublishPolicyInternalServerError {
+	var s PublishPolicyInternalServerError
+	s.SetFlowdefSchemaFetchFailed(v)
+	return s
+}
+
+func (*PublishPolicyInternalServerError) publishPlatformPolicyRes() {}
+func (*PublishPolicyInternalServerError) publishPolicyRes()         {}
+
 // PublishPolicyNotFound represents sum type.
 type PublishPolicyNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type        PublishPolicyNotFoundType
-	PolNotFound PolNotFound
+	Type               PublishPolicyNotFoundType
+	DepNotFound        DepNotFound
+	IdpNotFound        IdpNotFound
+	SchNotFound        SchNotFound
+	PolNotFound        PolNotFound
+	ProjNotFound       ProjNotFound
+	RelNotFound        RelNotFound
+	RelProjectNotFound RelProjectNotFound
 }
 
 // PublishPolicyNotFoundType is oneOf type of PublishPolicyNotFound.
@@ -98679,12 +104000,111 @@ type PublishPolicyNotFoundType string
 
 // Possible values for PublishPolicyNotFoundType.
 const (
-	PolNotFoundPublishPolicyNotFound PublishPolicyNotFoundType = "pol.not_found"
+	DepNotFoundPublishPolicyNotFound        PublishPolicyNotFoundType = "dep.not_found"
+	IdpNotFoundPublishPolicyNotFound        PublishPolicyNotFoundType = "idp.not_found"
+	SchNotFoundPublishPolicyNotFound        PublishPolicyNotFoundType = "sch.not_found"
+	PolNotFoundPublishPolicyNotFound        PublishPolicyNotFoundType = "pol.not_found"
+	ProjNotFoundPublishPolicyNotFound       PublishPolicyNotFoundType = "proj.not_found"
+	RelNotFoundPublishPolicyNotFound        PublishPolicyNotFoundType = "rel.not_found"
+	RelProjectNotFoundPublishPolicyNotFound PublishPolicyNotFoundType = "rel.project_not_found"
 )
+
+// IsDepNotFound reports whether PublishPolicyNotFound is DepNotFound.
+func (s PublishPolicyNotFound) IsDepNotFound() bool {
+	return s.Type == DepNotFoundPublishPolicyNotFound
+}
+
+// IsIdpNotFound reports whether PublishPolicyNotFound is IdpNotFound.
+func (s PublishPolicyNotFound) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundPublishPolicyNotFound
+}
+
+// IsSchNotFound reports whether PublishPolicyNotFound is SchNotFound.
+func (s PublishPolicyNotFound) IsSchNotFound() bool {
+	return s.Type == SchNotFoundPublishPolicyNotFound
+}
 
 // IsPolNotFound reports whether PublishPolicyNotFound is PolNotFound.
 func (s PublishPolicyNotFound) IsPolNotFound() bool {
 	return s.Type == PolNotFoundPublishPolicyNotFound
+}
+
+// IsProjNotFound reports whether PublishPolicyNotFound is ProjNotFound.
+func (s PublishPolicyNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundPublishPolicyNotFound
+}
+
+// IsRelNotFound reports whether PublishPolicyNotFound is RelNotFound.
+func (s PublishPolicyNotFound) IsRelNotFound() bool {
+	return s.Type == RelNotFoundPublishPolicyNotFound
+}
+
+// IsRelProjectNotFound reports whether PublishPolicyNotFound is RelProjectNotFound.
+func (s PublishPolicyNotFound) IsRelProjectNotFound() bool {
+	return s.Type == RelProjectNotFoundPublishPolicyNotFound
+}
+
+// SetDepNotFound sets PublishPolicyNotFound to DepNotFound.
+func (s *PublishPolicyNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundPublishPolicyNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if PublishPolicyNotFound is DepNotFound.
+func (s PublishPolicyNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundPublishPolicyNotFound returns new PublishPolicyNotFound from DepNotFound.
+func NewDepNotFoundPublishPolicyNotFound(v DepNotFound) PublishPolicyNotFound {
+	var s PublishPolicyNotFound
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetIdpNotFound sets PublishPolicyNotFound to IdpNotFound.
+func (s *PublishPolicyNotFound) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundPublishPolicyNotFound
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if PublishPolicyNotFound is IdpNotFound.
+func (s PublishPolicyNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundPublishPolicyNotFound returns new PublishPolicyNotFound from IdpNotFound.
+func NewIdpNotFoundPublishPolicyNotFound(v IdpNotFound) PublishPolicyNotFound {
+	var s PublishPolicyNotFound
+	s.SetIdpNotFound(v)
+	return s
+}
+
+// SetSchNotFound sets PublishPolicyNotFound to SchNotFound.
+func (s *PublishPolicyNotFound) SetSchNotFound(v SchNotFound) {
+	s.Type = SchNotFoundPublishPolicyNotFound
+	s.SchNotFound = v
+}
+
+// GetSchNotFound returns SchNotFound and true boolean if PublishPolicyNotFound is SchNotFound.
+func (s PublishPolicyNotFound) GetSchNotFound() (v SchNotFound, ok bool) {
+	if !s.IsSchNotFound() {
+		return v, false
+	}
+	return s.SchNotFound, true
+}
+
+// NewSchNotFoundPublishPolicyNotFound returns new PublishPolicyNotFound from SchNotFound.
+func NewSchNotFoundPublishPolicyNotFound(v SchNotFound) PublishPolicyNotFound {
+	var s PublishPolicyNotFound
+	s.SetSchNotFound(v)
+	return s
 }
 
 // SetPolNotFound sets PublishPolicyNotFound to PolNotFound.
@@ -98705,6 +104125,69 @@ func (s PublishPolicyNotFound) GetPolNotFound() (v PolNotFound, ok bool) {
 func NewPolNotFoundPublishPolicyNotFound(v PolNotFound) PublishPolicyNotFound {
 	var s PublishPolicyNotFound
 	s.SetPolNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets PublishPolicyNotFound to ProjNotFound.
+func (s *PublishPolicyNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundPublishPolicyNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if PublishPolicyNotFound is ProjNotFound.
+func (s PublishPolicyNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundPublishPolicyNotFound returns new PublishPolicyNotFound from ProjNotFound.
+func NewProjNotFoundPublishPolicyNotFound(v ProjNotFound) PublishPolicyNotFound {
+	var s PublishPolicyNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets PublishPolicyNotFound to RelNotFound.
+func (s *PublishPolicyNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundPublishPolicyNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if PublishPolicyNotFound is RelNotFound.
+func (s PublishPolicyNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundPublishPolicyNotFound returns new PublishPolicyNotFound from RelNotFound.
+func NewRelNotFoundPublishPolicyNotFound(v RelNotFound) PublishPolicyNotFound {
+	var s PublishPolicyNotFound
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelProjectNotFound sets PublishPolicyNotFound to RelProjectNotFound.
+func (s *PublishPolicyNotFound) SetRelProjectNotFound(v RelProjectNotFound) {
+	s.Type = RelProjectNotFoundPublishPolicyNotFound
+	s.RelProjectNotFound = v
+}
+
+// GetRelProjectNotFound returns RelProjectNotFound and true boolean if PublishPolicyNotFound is RelProjectNotFound.
+func (s PublishPolicyNotFound) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
+	if !s.IsRelProjectNotFound() {
+		return v, false
+	}
+	return s.RelProjectNotFound, true
+}
+
+// NewRelProjectNotFoundPublishPolicyNotFound returns new PublishPolicyNotFound from RelProjectNotFound.
+func NewRelProjectNotFoundPublishPolicyNotFound(v RelProjectNotFound) PublishPolicyNotFound {
+	var s PublishPolicyNotFound
+	s.SetRelProjectNotFound(v)
 	return s
 }
 
@@ -98868,18 +104351,76 @@ func NewUserCreatePolicyInputPublishPolicyRequest(v UserCreatePolicyInput) Publi
 	return s
 }
 
+// PublishPolicyUnprocessableEntity represents sum type.
+type PublishPolicyUnprocessableEntity struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                PublishPolicyUnprocessableEntityType
+	IntegrityWouldBreak IntegrityWouldBreak
+}
+
+// PublishPolicyUnprocessableEntityType is oneOf type of PublishPolicyUnprocessableEntity.
+type PublishPolicyUnprocessableEntityType string
+
+// Possible values for PublishPolicyUnprocessableEntityType.
+const (
+	IntegrityWouldBreakPublishPolicyUnprocessableEntity PublishPolicyUnprocessableEntityType = "integrity.would_break"
+)
+
+// IsIntegrityWouldBreak reports whether PublishPolicyUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishPolicyUnprocessableEntity) IsIntegrityWouldBreak() bool {
+	return s.Type == IntegrityWouldBreakPublishPolicyUnprocessableEntity
+}
+
+// SetIntegrityWouldBreak sets PublishPolicyUnprocessableEntity to IntegrityWouldBreak.
+func (s *PublishPolicyUnprocessableEntity) SetIntegrityWouldBreak(v IntegrityWouldBreak) {
+	s.Type = IntegrityWouldBreakPublishPolicyUnprocessableEntity
+	s.IntegrityWouldBreak = v
+}
+
+// GetIntegrityWouldBreak returns IntegrityWouldBreak and true boolean if PublishPolicyUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishPolicyUnprocessableEntity) GetIntegrityWouldBreak() (v IntegrityWouldBreak, ok bool) {
+	if !s.IsIntegrityWouldBreak() {
+		return v, false
+	}
+	return s.IntegrityWouldBreak, true
+}
+
+// NewIntegrityWouldBreakPublishPolicyUnprocessableEntity returns new PublishPolicyUnprocessableEntity from IntegrityWouldBreak.
+func NewIntegrityWouldBreakPublishPolicyUnprocessableEntity(v IntegrityWouldBreak) PublishPolicyUnprocessableEntity {
+	var s PublishPolicyUnprocessableEntity
+	s.SetIntegrityWouldBreak(v)
+	return s
+}
+
+func (*PublishPolicyUnprocessableEntity) publishPlatformPolicyRes() {}
+func (*PublishPolicyUnprocessableEntity) publishPolicyRes()         {}
+
 // PublishSchemaBadRequest represents sum type.
 type PublishSchemaBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                     PublishSchemaBadRequestType
+	AppFieldImmutable        AppFieldImmutable
+	AppInvalid               AppInvalid
+	DepInvalid               DepInvalid
+	DepVariablesMissing      DepVariablesMissing
+	DepVariablesNotSecret    DepVariablesNotSecret
 	EvtInvalid               EvtInvalid
+	FlowdefInvalid           FlowdefInvalid
+	IdpFieldImmutable        IdpFieldImmutable
+	IntegrityModeInvalid     IntegrityModeInvalid
 	SchFetchDenied           SchFetchDenied
 	SchFetchDowngrade        SchFetchDowngrade
 	SchFetchTimeout          SchFetchTimeout
 	SchFetchTooLarge         SchFetchTooLarge
 	SchFetchTooManyRedirects SchFetchTooManyRedirects
 	SchInvalidRequest        SchInvalidRequest
+	PolInvalid               PolInvalid
+	RelInvalid               RelInvalid
+	RelRevisionNotFound      RelRevisionNotFound
+	RelRevisionUnpinnable    RelRevisionUnpinnable
+	RelUnresolvedReference   RelUnresolvedReference
 	ReqInvalid               ReqInvalid
+	VarDocumentTooDeep       VarDocumentTooDeep
 }
 
 // PublishSchemaBadRequestType is oneOf type of PublishSchemaBadRequest.
@@ -98887,19 +104428,73 @@ type PublishSchemaBadRequestType string
 
 // Possible values for PublishSchemaBadRequestType.
 const (
+	AppFieldImmutablePublishSchemaBadRequest        PublishSchemaBadRequestType = "app.field_immutable"
+	AppInvalidPublishSchemaBadRequest               PublishSchemaBadRequestType = "app.invalid"
+	DepInvalidPublishSchemaBadRequest               PublishSchemaBadRequestType = "dep.invalid"
+	DepVariablesMissingPublishSchemaBadRequest      PublishSchemaBadRequestType = "dep.variables_missing"
+	DepVariablesNotSecretPublishSchemaBadRequest    PublishSchemaBadRequestType = "dep.variables_not_secret"
 	EvtInvalidPublishSchemaBadRequest               PublishSchemaBadRequestType = "evt.invalid"
+	FlowdefInvalidPublishSchemaBadRequest           PublishSchemaBadRequestType = "flowdef.invalid"
+	IdpFieldImmutablePublishSchemaBadRequest        PublishSchemaBadRequestType = "idp.field_immutable"
+	IntegrityModeInvalidPublishSchemaBadRequest     PublishSchemaBadRequestType = "integrity.mode_invalid"
 	SchFetchDeniedPublishSchemaBadRequest           PublishSchemaBadRequestType = "sch.fetch_denied"
 	SchFetchDowngradePublishSchemaBadRequest        PublishSchemaBadRequestType = "sch.fetch_downgrade"
 	SchFetchTimeoutPublishSchemaBadRequest          PublishSchemaBadRequestType = "sch.fetch_timeout"
 	SchFetchTooLargePublishSchemaBadRequest         PublishSchemaBadRequestType = "sch.fetch_too_large"
 	SchFetchTooManyRedirectsPublishSchemaBadRequest PublishSchemaBadRequestType = "sch.fetch_too_many_redirects"
 	SchInvalidRequestPublishSchemaBadRequest        PublishSchemaBadRequestType = "sch.invalid_request"
+	PolInvalidPublishSchemaBadRequest               PublishSchemaBadRequestType = "pol.invalid"
+	RelInvalidPublishSchemaBadRequest               PublishSchemaBadRequestType = "rel.invalid"
+	RelRevisionNotFoundPublishSchemaBadRequest      PublishSchemaBadRequestType = "rel.revision_not_found"
+	RelRevisionUnpinnablePublishSchemaBadRequest    PublishSchemaBadRequestType = "rel.revision_unpinnable"
+	RelUnresolvedReferencePublishSchemaBadRequest   PublishSchemaBadRequestType = "rel.unresolved_reference"
 	ReqInvalidPublishSchemaBadRequest               PublishSchemaBadRequestType = "req.invalid"
+	VarDocumentTooDeepPublishSchemaBadRequest       PublishSchemaBadRequestType = "var.document_too_deep"
 )
+
+// IsAppFieldImmutable reports whether PublishSchemaBadRequest is AppFieldImmutable.
+func (s PublishSchemaBadRequest) IsAppFieldImmutable() bool {
+	return s.Type == AppFieldImmutablePublishSchemaBadRequest
+}
+
+// IsAppInvalid reports whether PublishSchemaBadRequest is AppInvalid.
+func (s PublishSchemaBadRequest) IsAppInvalid() bool {
+	return s.Type == AppInvalidPublishSchemaBadRequest
+}
+
+// IsDepInvalid reports whether PublishSchemaBadRequest is DepInvalid.
+func (s PublishSchemaBadRequest) IsDepInvalid() bool {
+	return s.Type == DepInvalidPublishSchemaBadRequest
+}
+
+// IsDepVariablesMissing reports whether PublishSchemaBadRequest is DepVariablesMissing.
+func (s PublishSchemaBadRequest) IsDepVariablesMissing() bool {
+	return s.Type == DepVariablesMissingPublishSchemaBadRequest
+}
+
+// IsDepVariablesNotSecret reports whether PublishSchemaBadRequest is DepVariablesNotSecret.
+func (s PublishSchemaBadRequest) IsDepVariablesNotSecret() bool {
+	return s.Type == DepVariablesNotSecretPublishSchemaBadRequest
+}
 
 // IsEvtInvalid reports whether PublishSchemaBadRequest is EvtInvalid.
 func (s PublishSchemaBadRequest) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidPublishSchemaBadRequest
+}
+
+// IsFlowdefInvalid reports whether PublishSchemaBadRequest is FlowdefInvalid.
+func (s PublishSchemaBadRequest) IsFlowdefInvalid() bool {
+	return s.Type == FlowdefInvalidPublishSchemaBadRequest
+}
+
+// IsIdpFieldImmutable reports whether PublishSchemaBadRequest is IdpFieldImmutable.
+func (s PublishSchemaBadRequest) IsIdpFieldImmutable() bool {
+	return s.Type == IdpFieldImmutablePublishSchemaBadRequest
+}
+
+// IsIntegrityModeInvalid reports whether PublishSchemaBadRequest is IntegrityModeInvalid.
+func (s PublishSchemaBadRequest) IsIntegrityModeInvalid() bool {
+	return s.Type == IntegrityModeInvalidPublishSchemaBadRequest
 }
 
 // IsSchFetchDenied reports whether PublishSchemaBadRequest is SchFetchDenied.
@@ -98932,9 +104527,144 @@ func (s PublishSchemaBadRequest) IsSchInvalidRequest() bool {
 	return s.Type == SchInvalidRequestPublishSchemaBadRequest
 }
 
+// IsPolInvalid reports whether PublishSchemaBadRequest is PolInvalid.
+func (s PublishSchemaBadRequest) IsPolInvalid() bool {
+	return s.Type == PolInvalidPublishSchemaBadRequest
+}
+
+// IsRelInvalid reports whether PublishSchemaBadRequest is RelInvalid.
+func (s PublishSchemaBadRequest) IsRelInvalid() bool {
+	return s.Type == RelInvalidPublishSchemaBadRequest
+}
+
+// IsRelRevisionNotFound reports whether PublishSchemaBadRequest is RelRevisionNotFound.
+func (s PublishSchemaBadRequest) IsRelRevisionNotFound() bool {
+	return s.Type == RelRevisionNotFoundPublishSchemaBadRequest
+}
+
+// IsRelRevisionUnpinnable reports whether PublishSchemaBadRequest is RelRevisionUnpinnable.
+func (s PublishSchemaBadRequest) IsRelRevisionUnpinnable() bool {
+	return s.Type == RelRevisionUnpinnablePublishSchemaBadRequest
+}
+
+// IsRelUnresolvedReference reports whether PublishSchemaBadRequest is RelUnresolvedReference.
+func (s PublishSchemaBadRequest) IsRelUnresolvedReference() bool {
+	return s.Type == RelUnresolvedReferencePublishSchemaBadRequest
+}
+
 // IsReqInvalid reports whether PublishSchemaBadRequest is ReqInvalid.
 func (s PublishSchemaBadRequest) IsReqInvalid() bool {
 	return s.Type == ReqInvalidPublishSchemaBadRequest
+}
+
+// IsVarDocumentTooDeep reports whether PublishSchemaBadRequest is VarDocumentTooDeep.
+func (s PublishSchemaBadRequest) IsVarDocumentTooDeep() bool {
+	return s.Type == VarDocumentTooDeepPublishSchemaBadRequest
+}
+
+// SetAppFieldImmutable sets PublishSchemaBadRequest to AppFieldImmutable.
+func (s *PublishSchemaBadRequest) SetAppFieldImmutable(v AppFieldImmutable) {
+	s.Type = AppFieldImmutablePublishSchemaBadRequest
+	s.AppFieldImmutable = v
+}
+
+// GetAppFieldImmutable returns AppFieldImmutable and true boolean if PublishSchemaBadRequest is AppFieldImmutable.
+func (s PublishSchemaBadRequest) GetAppFieldImmutable() (v AppFieldImmutable, ok bool) {
+	if !s.IsAppFieldImmutable() {
+		return v, false
+	}
+	return s.AppFieldImmutable, true
+}
+
+// NewAppFieldImmutablePublishSchemaBadRequest returns new PublishSchemaBadRequest from AppFieldImmutable.
+func NewAppFieldImmutablePublishSchemaBadRequest(v AppFieldImmutable) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetAppFieldImmutable(v)
+	return s
+}
+
+// SetAppInvalid sets PublishSchemaBadRequest to AppInvalid.
+func (s *PublishSchemaBadRequest) SetAppInvalid(v AppInvalid) {
+	s.Type = AppInvalidPublishSchemaBadRequest
+	s.AppInvalid = v
+}
+
+// GetAppInvalid returns AppInvalid and true boolean if PublishSchemaBadRequest is AppInvalid.
+func (s PublishSchemaBadRequest) GetAppInvalid() (v AppInvalid, ok bool) {
+	if !s.IsAppInvalid() {
+		return v, false
+	}
+	return s.AppInvalid, true
+}
+
+// NewAppInvalidPublishSchemaBadRequest returns new PublishSchemaBadRequest from AppInvalid.
+func NewAppInvalidPublishSchemaBadRequest(v AppInvalid) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetAppInvalid(v)
+	return s
+}
+
+// SetDepInvalid sets PublishSchemaBadRequest to DepInvalid.
+func (s *PublishSchemaBadRequest) SetDepInvalid(v DepInvalid) {
+	s.Type = DepInvalidPublishSchemaBadRequest
+	s.DepInvalid = v
+}
+
+// GetDepInvalid returns DepInvalid and true boolean if PublishSchemaBadRequest is DepInvalid.
+func (s PublishSchemaBadRequest) GetDepInvalid() (v DepInvalid, ok bool) {
+	if !s.IsDepInvalid() {
+		return v, false
+	}
+	return s.DepInvalid, true
+}
+
+// NewDepInvalidPublishSchemaBadRequest returns new PublishSchemaBadRequest from DepInvalid.
+func NewDepInvalidPublishSchemaBadRequest(v DepInvalid) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetDepInvalid(v)
+	return s
+}
+
+// SetDepVariablesMissing sets PublishSchemaBadRequest to DepVariablesMissing.
+func (s *PublishSchemaBadRequest) SetDepVariablesMissing(v DepVariablesMissing) {
+	s.Type = DepVariablesMissingPublishSchemaBadRequest
+	s.DepVariablesMissing = v
+}
+
+// GetDepVariablesMissing returns DepVariablesMissing and true boolean if PublishSchemaBadRequest is DepVariablesMissing.
+func (s PublishSchemaBadRequest) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
+	if !s.IsDepVariablesMissing() {
+		return v, false
+	}
+	return s.DepVariablesMissing, true
+}
+
+// NewDepVariablesMissingPublishSchemaBadRequest returns new PublishSchemaBadRequest from DepVariablesMissing.
+func NewDepVariablesMissingPublishSchemaBadRequest(v DepVariablesMissing) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetDepVariablesMissing(v)
+	return s
+}
+
+// SetDepVariablesNotSecret sets PublishSchemaBadRequest to DepVariablesNotSecret.
+func (s *PublishSchemaBadRequest) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
+	s.Type = DepVariablesNotSecretPublishSchemaBadRequest
+	s.DepVariablesNotSecret = v
+}
+
+// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if PublishSchemaBadRequest is DepVariablesNotSecret.
+func (s PublishSchemaBadRequest) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
+	if !s.IsDepVariablesNotSecret() {
+		return v, false
+	}
+	return s.DepVariablesNotSecret, true
+}
+
+// NewDepVariablesNotSecretPublishSchemaBadRequest returns new PublishSchemaBadRequest from DepVariablesNotSecret.
+func NewDepVariablesNotSecretPublishSchemaBadRequest(v DepVariablesNotSecret) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetDepVariablesNotSecret(v)
+	return s
 }
 
 // SetEvtInvalid sets PublishSchemaBadRequest to EvtInvalid.
@@ -98955,6 +104685,69 @@ func (s PublishSchemaBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidPublishSchemaBadRequest(v EvtInvalid) PublishSchemaBadRequest {
 	var s PublishSchemaBadRequest
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetFlowdefInvalid sets PublishSchemaBadRequest to FlowdefInvalid.
+func (s *PublishSchemaBadRequest) SetFlowdefInvalid(v FlowdefInvalid) {
+	s.Type = FlowdefInvalidPublishSchemaBadRequest
+	s.FlowdefInvalid = v
+}
+
+// GetFlowdefInvalid returns FlowdefInvalid and true boolean if PublishSchemaBadRequest is FlowdefInvalid.
+func (s PublishSchemaBadRequest) GetFlowdefInvalid() (v FlowdefInvalid, ok bool) {
+	if !s.IsFlowdefInvalid() {
+		return v, false
+	}
+	return s.FlowdefInvalid, true
+}
+
+// NewFlowdefInvalidPublishSchemaBadRequest returns new PublishSchemaBadRequest from FlowdefInvalid.
+func NewFlowdefInvalidPublishSchemaBadRequest(v FlowdefInvalid) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetFlowdefInvalid(v)
+	return s
+}
+
+// SetIdpFieldImmutable sets PublishSchemaBadRequest to IdpFieldImmutable.
+func (s *PublishSchemaBadRequest) SetIdpFieldImmutable(v IdpFieldImmutable) {
+	s.Type = IdpFieldImmutablePublishSchemaBadRequest
+	s.IdpFieldImmutable = v
+}
+
+// GetIdpFieldImmutable returns IdpFieldImmutable and true boolean if PublishSchemaBadRequest is IdpFieldImmutable.
+func (s PublishSchemaBadRequest) GetIdpFieldImmutable() (v IdpFieldImmutable, ok bool) {
+	if !s.IsIdpFieldImmutable() {
+		return v, false
+	}
+	return s.IdpFieldImmutable, true
+}
+
+// NewIdpFieldImmutablePublishSchemaBadRequest returns new PublishSchemaBadRequest from IdpFieldImmutable.
+func NewIdpFieldImmutablePublishSchemaBadRequest(v IdpFieldImmutable) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetIdpFieldImmutable(v)
+	return s
+}
+
+// SetIntegrityModeInvalid sets PublishSchemaBadRequest to IntegrityModeInvalid.
+func (s *PublishSchemaBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
+	s.Type = IntegrityModeInvalidPublishSchemaBadRequest
+	s.IntegrityModeInvalid = v
+}
+
+// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if PublishSchemaBadRequest is IntegrityModeInvalid.
+func (s PublishSchemaBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
+	if !s.IsIntegrityModeInvalid() {
+		return v, false
+	}
+	return s.IntegrityModeInvalid, true
+}
+
+// NewIntegrityModeInvalidPublishSchemaBadRequest returns new PublishSchemaBadRequest from IntegrityModeInvalid.
+func NewIntegrityModeInvalidPublishSchemaBadRequest(v IntegrityModeInvalid) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetIntegrityModeInvalid(v)
 	return s
 }
 
@@ -99084,6 +104877,111 @@ func NewSchInvalidRequestPublishSchemaBadRequest(v SchInvalidRequest) PublishSch
 	return s
 }
 
+// SetPolInvalid sets PublishSchemaBadRequest to PolInvalid.
+func (s *PublishSchemaBadRequest) SetPolInvalid(v PolInvalid) {
+	s.Type = PolInvalidPublishSchemaBadRequest
+	s.PolInvalid = v
+}
+
+// GetPolInvalid returns PolInvalid and true boolean if PublishSchemaBadRequest is PolInvalid.
+func (s PublishSchemaBadRequest) GetPolInvalid() (v PolInvalid, ok bool) {
+	if !s.IsPolInvalid() {
+		return v, false
+	}
+	return s.PolInvalid, true
+}
+
+// NewPolInvalidPublishSchemaBadRequest returns new PublishSchemaBadRequest from PolInvalid.
+func NewPolInvalidPublishSchemaBadRequest(v PolInvalid) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetPolInvalid(v)
+	return s
+}
+
+// SetRelInvalid sets PublishSchemaBadRequest to RelInvalid.
+func (s *PublishSchemaBadRequest) SetRelInvalid(v RelInvalid) {
+	s.Type = RelInvalidPublishSchemaBadRequest
+	s.RelInvalid = v
+}
+
+// GetRelInvalid returns RelInvalid and true boolean if PublishSchemaBadRequest is RelInvalid.
+func (s PublishSchemaBadRequest) GetRelInvalid() (v RelInvalid, ok bool) {
+	if !s.IsRelInvalid() {
+		return v, false
+	}
+	return s.RelInvalid, true
+}
+
+// NewRelInvalidPublishSchemaBadRequest returns new PublishSchemaBadRequest from RelInvalid.
+func NewRelInvalidPublishSchemaBadRequest(v RelInvalid) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetRelInvalid(v)
+	return s
+}
+
+// SetRelRevisionNotFound sets PublishSchemaBadRequest to RelRevisionNotFound.
+func (s *PublishSchemaBadRequest) SetRelRevisionNotFound(v RelRevisionNotFound) {
+	s.Type = RelRevisionNotFoundPublishSchemaBadRequest
+	s.RelRevisionNotFound = v
+}
+
+// GetRelRevisionNotFound returns RelRevisionNotFound and true boolean if PublishSchemaBadRequest is RelRevisionNotFound.
+func (s PublishSchemaBadRequest) GetRelRevisionNotFound() (v RelRevisionNotFound, ok bool) {
+	if !s.IsRelRevisionNotFound() {
+		return v, false
+	}
+	return s.RelRevisionNotFound, true
+}
+
+// NewRelRevisionNotFoundPublishSchemaBadRequest returns new PublishSchemaBadRequest from RelRevisionNotFound.
+func NewRelRevisionNotFoundPublishSchemaBadRequest(v RelRevisionNotFound) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetRelRevisionNotFound(v)
+	return s
+}
+
+// SetRelRevisionUnpinnable sets PublishSchemaBadRequest to RelRevisionUnpinnable.
+func (s *PublishSchemaBadRequest) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
+	s.Type = RelRevisionUnpinnablePublishSchemaBadRequest
+	s.RelRevisionUnpinnable = v
+}
+
+// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if PublishSchemaBadRequest is RelRevisionUnpinnable.
+func (s PublishSchemaBadRequest) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
+	if !s.IsRelRevisionUnpinnable() {
+		return v, false
+	}
+	return s.RelRevisionUnpinnable, true
+}
+
+// NewRelRevisionUnpinnablePublishSchemaBadRequest returns new PublishSchemaBadRequest from RelRevisionUnpinnable.
+func NewRelRevisionUnpinnablePublishSchemaBadRequest(v RelRevisionUnpinnable) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetRelRevisionUnpinnable(v)
+	return s
+}
+
+// SetRelUnresolvedReference sets PublishSchemaBadRequest to RelUnresolvedReference.
+func (s *PublishSchemaBadRequest) SetRelUnresolvedReference(v RelUnresolvedReference) {
+	s.Type = RelUnresolvedReferencePublishSchemaBadRequest
+	s.RelUnresolvedReference = v
+}
+
+// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if PublishSchemaBadRequest is RelUnresolvedReference.
+func (s PublishSchemaBadRequest) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
+	if !s.IsRelUnresolvedReference() {
+		return v, false
+	}
+	return s.RelUnresolvedReference, true
+}
+
+// NewRelUnresolvedReferencePublishSchemaBadRequest returns new PublishSchemaBadRequest from RelUnresolvedReference.
+func NewRelUnresolvedReferencePublishSchemaBadRequest(v RelUnresolvedReference) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetRelUnresolvedReference(v)
+	return s
+}
+
 // SetReqInvalid sets PublishSchemaBadRequest to ReqInvalid.
 func (s *PublishSchemaBadRequest) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidPublishSchemaBadRequest
@@ -99105,15 +105003,43 @@ func NewReqInvalidPublishSchemaBadRequest(v ReqInvalid) PublishSchemaBadRequest 
 	return s
 }
 
+// SetVarDocumentTooDeep sets PublishSchemaBadRequest to VarDocumentTooDeep.
+func (s *PublishSchemaBadRequest) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
+	s.Type = VarDocumentTooDeepPublishSchemaBadRequest
+	s.VarDocumentTooDeep = v
+}
+
+// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if PublishSchemaBadRequest is VarDocumentTooDeep.
+func (s PublishSchemaBadRequest) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
+	if !s.IsVarDocumentTooDeep() {
+		return v, false
+	}
+	return s.VarDocumentTooDeep, true
+}
+
+// NewVarDocumentTooDeepPublishSchemaBadRequest returns new PublishSchemaBadRequest from VarDocumentTooDeep.
+func NewVarDocumentTooDeepPublishSchemaBadRequest(v VarDocumentTooDeep) PublishSchemaBadRequest {
+	var s PublishSchemaBadRequest
+	s.SetVarDocumentTooDeep(v)
+	return s
+}
+
 func (*PublishSchemaBadRequest) publishPlatformSchemaRes() {}
 func (*PublishSchemaBadRequest) publishSchemaRes()         {}
 
 // PublishSchemaConflict represents sum type.
 type PublishSchemaConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                PublishSchemaConflictType
-	SchAlreadyExists    SchAlreadyExists
-	SchRevisionConflict SchRevisionConflict
+	Type                     PublishSchemaConflictType
+	AppRegistered            AppRegistered
+	AppRevisionConflict      AppRevisionConflict
+	DepConflict              DepConflict
+	IdpIssuerTaken           IdpIssuerTaken
+	IntegrityVersionConflict IntegrityVersionConflict
+	SchAlreadyExists         SchAlreadyExists
+	SchRevisionConflict      SchRevisionConflict
+	PolRevisionConflict      PolRevisionConflict
+	RelRevoked               RelRevoked
 }
 
 // PublishSchemaConflictType is oneOf type of PublishSchemaConflict.
@@ -99121,9 +105047,41 @@ type PublishSchemaConflictType string
 
 // Possible values for PublishSchemaConflictType.
 const (
-	SchAlreadyExistsPublishSchemaConflict    PublishSchemaConflictType = "sch.already_exists"
-	SchRevisionConflictPublishSchemaConflict PublishSchemaConflictType = "sch.revision_conflict"
+	AppRegisteredPublishSchemaConflict            PublishSchemaConflictType = "app.registered"
+	AppRevisionConflictPublishSchemaConflict      PublishSchemaConflictType = "app.revision_conflict"
+	DepConflictPublishSchemaConflict              PublishSchemaConflictType = "dep.conflict"
+	IdpIssuerTakenPublishSchemaConflict           PublishSchemaConflictType = "idp.issuer_taken"
+	IntegrityVersionConflictPublishSchemaConflict PublishSchemaConflictType = "integrity.version_conflict"
+	SchAlreadyExistsPublishSchemaConflict         PublishSchemaConflictType = "sch.already_exists"
+	SchRevisionConflictPublishSchemaConflict      PublishSchemaConflictType = "sch.revision_conflict"
+	PolRevisionConflictPublishSchemaConflict      PublishSchemaConflictType = "pol.revision_conflict"
+	RelRevokedPublishSchemaConflict               PublishSchemaConflictType = "rel.revoked"
 )
+
+// IsAppRegistered reports whether PublishSchemaConflict is AppRegistered.
+func (s PublishSchemaConflict) IsAppRegistered() bool {
+	return s.Type == AppRegisteredPublishSchemaConflict
+}
+
+// IsAppRevisionConflict reports whether PublishSchemaConflict is AppRevisionConflict.
+func (s PublishSchemaConflict) IsAppRevisionConflict() bool {
+	return s.Type == AppRevisionConflictPublishSchemaConflict
+}
+
+// IsDepConflict reports whether PublishSchemaConflict is DepConflict.
+func (s PublishSchemaConflict) IsDepConflict() bool {
+	return s.Type == DepConflictPublishSchemaConflict
+}
+
+// IsIdpIssuerTaken reports whether PublishSchemaConflict is IdpIssuerTaken.
+func (s PublishSchemaConflict) IsIdpIssuerTaken() bool {
+	return s.Type == IdpIssuerTakenPublishSchemaConflict
+}
+
+// IsIntegrityVersionConflict reports whether PublishSchemaConflict is IntegrityVersionConflict.
+func (s PublishSchemaConflict) IsIntegrityVersionConflict() bool {
+	return s.Type == IntegrityVersionConflictPublishSchemaConflict
+}
 
 // IsSchAlreadyExists reports whether PublishSchemaConflict is SchAlreadyExists.
 func (s PublishSchemaConflict) IsSchAlreadyExists() bool {
@@ -99133,6 +105091,119 @@ func (s PublishSchemaConflict) IsSchAlreadyExists() bool {
 // IsSchRevisionConflict reports whether PublishSchemaConflict is SchRevisionConflict.
 func (s PublishSchemaConflict) IsSchRevisionConflict() bool {
 	return s.Type == SchRevisionConflictPublishSchemaConflict
+}
+
+// IsPolRevisionConflict reports whether PublishSchemaConflict is PolRevisionConflict.
+func (s PublishSchemaConflict) IsPolRevisionConflict() bool {
+	return s.Type == PolRevisionConflictPublishSchemaConflict
+}
+
+// IsRelRevoked reports whether PublishSchemaConflict is RelRevoked.
+func (s PublishSchemaConflict) IsRelRevoked() bool { return s.Type == RelRevokedPublishSchemaConflict }
+
+// SetAppRegistered sets PublishSchemaConflict to AppRegistered.
+func (s *PublishSchemaConflict) SetAppRegistered(v AppRegistered) {
+	s.Type = AppRegisteredPublishSchemaConflict
+	s.AppRegistered = v
+}
+
+// GetAppRegistered returns AppRegistered and true boolean if PublishSchemaConflict is AppRegistered.
+func (s PublishSchemaConflict) GetAppRegistered() (v AppRegistered, ok bool) {
+	if !s.IsAppRegistered() {
+		return v, false
+	}
+	return s.AppRegistered, true
+}
+
+// NewAppRegisteredPublishSchemaConflict returns new PublishSchemaConflict from AppRegistered.
+func NewAppRegisteredPublishSchemaConflict(v AppRegistered) PublishSchemaConflict {
+	var s PublishSchemaConflict
+	s.SetAppRegistered(v)
+	return s
+}
+
+// SetAppRevisionConflict sets PublishSchemaConflict to AppRevisionConflict.
+func (s *PublishSchemaConflict) SetAppRevisionConflict(v AppRevisionConflict) {
+	s.Type = AppRevisionConflictPublishSchemaConflict
+	s.AppRevisionConflict = v
+}
+
+// GetAppRevisionConflict returns AppRevisionConflict and true boolean if PublishSchemaConflict is AppRevisionConflict.
+func (s PublishSchemaConflict) GetAppRevisionConflict() (v AppRevisionConflict, ok bool) {
+	if !s.IsAppRevisionConflict() {
+		return v, false
+	}
+	return s.AppRevisionConflict, true
+}
+
+// NewAppRevisionConflictPublishSchemaConflict returns new PublishSchemaConflict from AppRevisionConflict.
+func NewAppRevisionConflictPublishSchemaConflict(v AppRevisionConflict) PublishSchemaConflict {
+	var s PublishSchemaConflict
+	s.SetAppRevisionConflict(v)
+	return s
+}
+
+// SetDepConflict sets PublishSchemaConflict to DepConflict.
+func (s *PublishSchemaConflict) SetDepConflict(v DepConflict) {
+	s.Type = DepConflictPublishSchemaConflict
+	s.DepConflict = v
+}
+
+// GetDepConflict returns DepConflict and true boolean if PublishSchemaConflict is DepConflict.
+func (s PublishSchemaConflict) GetDepConflict() (v DepConflict, ok bool) {
+	if !s.IsDepConflict() {
+		return v, false
+	}
+	return s.DepConflict, true
+}
+
+// NewDepConflictPublishSchemaConflict returns new PublishSchemaConflict from DepConflict.
+func NewDepConflictPublishSchemaConflict(v DepConflict) PublishSchemaConflict {
+	var s PublishSchemaConflict
+	s.SetDepConflict(v)
+	return s
+}
+
+// SetIdpIssuerTaken sets PublishSchemaConflict to IdpIssuerTaken.
+func (s *PublishSchemaConflict) SetIdpIssuerTaken(v IdpIssuerTaken) {
+	s.Type = IdpIssuerTakenPublishSchemaConflict
+	s.IdpIssuerTaken = v
+}
+
+// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if PublishSchemaConflict is IdpIssuerTaken.
+func (s PublishSchemaConflict) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
+	if !s.IsIdpIssuerTaken() {
+		return v, false
+	}
+	return s.IdpIssuerTaken, true
+}
+
+// NewIdpIssuerTakenPublishSchemaConflict returns new PublishSchemaConflict from IdpIssuerTaken.
+func NewIdpIssuerTakenPublishSchemaConflict(v IdpIssuerTaken) PublishSchemaConflict {
+	var s PublishSchemaConflict
+	s.SetIdpIssuerTaken(v)
+	return s
+}
+
+// SetIntegrityVersionConflict sets PublishSchemaConflict to IntegrityVersionConflict.
+func (s *PublishSchemaConflict) SetIntegrityVersionConflict(v IntegrityVersionConflict) {
+	s.Type = IntegrityVersionConflictPublishSchemaConflict
+	s.IntegrityVersionConflict = v
+}
+
+// GetIntegrityVersionConflict returns IntegrityVersionConflict and true boolean if PublishSchemaConflict is IntegrityVersionConflict.
+func (s PublishSchemaConflict) GetIntegrityVersionConflict() (v IntegrityVersionConflict, ok bool) {
+	if !s.IsIntegrityVersionConflict() {
+		return v, false
+	}
+	return s.IntegrityVersionConflict, true
+}
+
+// NewIntegrityVersionConflictPublishSchemaConflict returns new PublishSchemaConflict from IntegrityVersionConflict.
+func NewIntegrityVersionConflictPublishSchemaConflict(v IntegrityVersionConflict) PublishSchemaConflict {
+	var s PublishSchemaConflict
+	s.SetIntegrityVersionConflict(v)
+	return s
 }
 
 // SetSchAlreadyExists sets PublishSchemaConflict to SchAlreadyExists.
@@ -99174,6 +105245,48 @@ func (s PublishSchemaConflict) GetSchRevisionConflict() (v SchRevisionConflict, 
 func NewSchRevisionConflictPublishSchemaConflict(v SchRevisionConflict) PublishSchemaConflict {
 	var s PublishSchemaConflict
 	s.SetSchRevisionConflict(v)
+	return s
+}
+
+// SetPolRevisionConflict sets PublishSchemaConflict to PolRevisionConflict.
+func (s *PublishSchemaConflict) SetPolRevisionConflict(v PolRevisionConflict) {
+	s.Type = PolRevisionConflictPublishSchemaConflict
+	s.PolRevisionConflict = v
+}
+
+// GetPolRevisionConflict returns PolRevisionConflict and true boolean if PublishSchemaConflict is PolRevisionConflict.
+func (s PublishSchemaConflict) GetPolRevisionConflict() (v PolRevisionConflict, ok bool) {
+	if !s.IsPolRevisionConflict() {
+		return v, false
+	}
+	return s.PolRevisionConflict, true
+}
+
+// NewPolRevisionConflictPublishSchemaConflict returns new PublishSchemaConflict from PolRevisionConflict.
+func NewPolRevisionConflictPublishSchemaConflict(v PolRevisionConflict) PublishSchemaConflict {
+	var s PublishSchemaConflict
+	s.SetPolRevisionConflict(v)
+	return s
+}
+
+// SetRelRevoked sets PublishSchemaConflict to RelRevoked.
+func (s *PublishSchemaConflict) SetRelRevoked(v RelRevoked) {
+	s.Type = RelRevokedPublishSchemaConflict
+	s.RelRevoked = v
+}
+
+// GetRelRevoked returns RelRevoked and true boolean if PublishSchemaConflict is RelRevoked.
+func (s PublishSchemaConflict) GetRelRevoked() (v RelRevoked, ok bool) {
+	if !s.IsRelRevoked() {
+		return v, false
+	}
+	return s.RelRevoked, true
+}
+
+// NewRelRevokedPublishSchemaConflict returns new PublishSchemaConflict from RelRevoked.
+func NewRelRevokedPublishSchemaConflict(v RelRevoked) PublishSchemaConflict {
+	var s PublishSchemaConflict
+	s.SetRelRevoked(v)
 	return s
 }
 
@@ -99280,11 +105393,116 @@ func NewSchPermissionDeniedPublishSchemaForbidden(v SchPermissionDenied) Publish
 func (*PublishSchemaForbidden) publishPlatformSchemaRes() {}
 func (*PublishSchemaForbidden) publishSchemaRes()         {}
 
+// PublishSchemaInternalServerError represents sum type.
+type PublishSchemaInternalServerError struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     PublishSchemaInternalServerErrorType
+	VarDecryptionFailed      VarDecryptionFailed
+	Internal                 Internal
+	FlowdefSchemaFetchFailed FlowdefSchemaFetchFailed
+}
+
+// PublishSchemaInternalServerErrorType is oneOf type of PublishSchemaInternalServerError.
+type PublishSchemaInternalServerErrorType string
+
+// Possible values for PublishSchemaInternalServerErrorType.
+const (
+	VarDecryptionFailedPublishSchemaInternalServerError      PublishSchemaInternalServerErrorType = "var.decryption_failed"
+	InternalPublishSchemaInternalServerError                 PublishSchemaInternalServerErrorType = "internal"
+	FlowdefSchemaFetchFailedPublishSchemaInternalServerError PublishSchemaInternalServerErrorType = "flowdef.schema_fetch_failed"
+)
+
+// IsVarDecryptionFailed reports whether PublishSchemaInternalServerError is VarDecryptionFailed.
+func (s PublishSchemaInternalServerError) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedPublishSchemaInternalServerError
+}
+
+// IsInternal reports whether PublishSchemaInternalServerError is Internal.
+func (s PublishSchemaInternalServerError) IsInternal() bool {
+	return s.Type == InternalPublishSchemaInternalServerError
+}
+
+// IsFlowdefSchemaFetchFailed reports whether PublishSchemaInternalServerError is FlowdefSchemaFetchFailed.
+func (s PublishSchemaInternalServerError) IsFlowdefSchemaFetchFailed() bool {
+	return s.Type == FlowdefSchemaFetchFailedPublishSchemaInternalServerError
+}
+
+// SetVarDecryptionFailed sets PublishSchemaInternalServerError to VarDecryptionFailed.
+func (s *PublishSchemaInternalServerError) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedPublishSchemaInternalServerError
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if PublishSchemaInternalServerError is VarDecryptionFailed.
+func (s PublishSchemaInternalServerError) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedPublishSchemaInternalServerError returns new PublishSchemaInternalServerError from VarDecryptionFailed.
+func NewVarDecryptionFailedPublishSchemaInternalServerError(v VarDecryptionFailed) PublishSchemaInternalServerError {
+	var s PublishSchemaInternalServerError
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetInternal sets PublishSchemaInternalServerError to Internal.
+func (s *PublishSchemaInternalServerError) SetInternal(v Internal) {
+	s.Type = InternalPublishSchemaInternalServerError
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if PublishSchemaInternalServerError is Internal.
+func (s PublishSchemaInternalServerError) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalPublishSchemaInternalServerError returns new PublishSchemaInternalServerError from Internal.
+func NewInternalPublishSchemaInternalServerError(v Internal) PublishSchemaInternalServerError {
+	var s PublishSchemaInternalServerError
+	s.SetInternal(v)
+	return s
+}
+
+// SetFlowdefSchemaFetchFailed sets PublishSchemaInternalServerError to FlowdefSchemaFetchFailed.
+func (s *PublishSchemaInternalServerError) SetFlowdefSchemaFetchFailed(v FlowdefSchemaFetchFailed) {
+	s.Type = FlowdefSchemaFetchFailedPublishSchemaInternalServerError
+	s.FlowdefSchemaFetchFailed = v
+}
+
+// GetFlowdefSchemaFetchFailed returns FlowdefSchemaFetchFailed and true boolean if PublishSchemaInternalServerError is FlowdefSchemaFetchFailed.
+func (s PublishSchemaInternalServerError) GetFlowdefSchemaFetchFailed() (v FlowdefSchemaFetchFailed, ok bool) {
+	if !s.IsFlowdefSchemaFetchFailed() {
+		return v, false
+	}
+	return s.FlowdefSchemaFetchFailed, true
+}
+
+// NewFlowdefSchemaFetchFailedPublishSchemaInternalServerError returns new PublishSchemaInternalServerError from FlowdefSchemaFetchFailed.
+func NewFlowdefSchemaFetchFailedPublishSchemaInternalServerError(v FlowdefSchemaFetchFailed) PublishSchemaInternalServerError {
+	var s PublishSchemaInternalServerError
+	s.SetFlowdefSchemaFetchFailed(v)
+	return s
+}
+
+func (*PublishSchemaInternalServerError) publishPlatformSchemaRes() {}
+func (*PublishSchemaInternalServerError) publishSchemaRes()         {}
+
 // PublishSchemaNotFound represents sum type.
 type PublishSchemaNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type        PublishSchemaNotFoundType
-	SchNotFound SchNotFound
+	Type               PublishSchemaNotFoundType
+	DepNotFound        DepNotFound
+	IdpNotFound        IdpNotFound
+	SchNotFound        SchNotFound
+	ProjNotFound       ProjNotFound
+	RelNotFound        RelNotFound
+	RelProjectNotFound RelProjectNotFound
 }
 
 // PublishSchemaNotFoundType is oneOf type of PublishSchemaNotFound.
@@ -99292,12 +105510,84 @@ type PublishSchemaNotFoundType string
 
 // Possible values for PublishSchemaNotFoundType.
 const (
-	SchNotFoundPublishSchemaNotFound PublishSchemaNotFoundType = "sch.not_found"
+	DepNotFoundPublishSchemaNotFound        PublishSchemaNotFoundType = "dep.not_found"
+	IdpNotFoundPublishSchemaNotFound        PublishSchemaNotFoundType = "idp.not_found"
+	SchNotFoundPublishSchemaNotFound        PublishSchemaNotFoundType = "sch.not_found"
+	ProjNotFoundPublishSchemaNotFound       PublishSchemaNotFoundType = "proj.not_found"
+	RelNotFoundPublishSchemaNotFound        PublishSchemaNotFoundType = "rel.not_found"
+	RelProjectNotFoundPublishSchemaNotFound PublishSchemaNotFoundType = "rel.project_not_found"
 )
+
+// IsDepNotFound reports whether PublishSchemaNotFound is DepNotFound.
+func (s PublishSchemaNotFound) IsDepNotFound() bool {
+	return s.Type == DepNotFoundPublishSchemaNotFound
+}
+
+// IsIdpNotFound reports whether PublishSchemaNotFound is IdpNotFound.
+func (s PublishSchemaNotFound) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundPublishSchemaNotFound
+}
 
 // IsSchNotFound reports whether PublishSchemaNotFound is SchNotFound.
 func (s PublishSchemaNotFound) IsSchNotFound() bool {
 	return s.Type == SchNotFoundPublishSchemaNotFound
+}
+
+// IsProjNotFound reports whether PublishSchemaNotFound is ProjNotFound.
+func (s PublishSchemaNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundPublishSchemaNotFound
+}
+
+// IsRelNotFound reports whether PublishSchemaNotFound is RelNotFound.
+func (s PublishSchemaNotFound) IsRelNotFound() bool {
+	return s.Type == RelNotFoundPublishSchemaNotFound
+}
+
+// IsRelProjectNotFound reports whether PublishSchemaNotFound is RelProjectNotFound.
+func (s PublishSchemaNotFound) IsRelProjectNotFound() bool {
+	return s.Type == RelProjectNotFoundPublishSchemaNotFound
+}
+
+// SetDepNotFound sets PublishSchemaNotFound to DepNotFound.
+func (s *PublishSchemaNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundPublishSchemaNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if PublishSchemaNotFound is DepNotFound.
+func (s PublishSchemaNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundPublishSchemaNotFound returns new PublishSchemaNotFound from DepNotFound.
+func NewDepNotFoundPublishSchemaNotFound(v DepNotFound) PublishSchemaNotFound {
+	var s PublishSchemaNotFound
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetIdpNotFound sets PublishSchemaNotFound to IdpNotFound.
+func (s *PublishSchemaNotFound) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundPublishSchemaNotFound
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if PublishSchemaNotFound is IdpNotFound.
+func (s PublishSchemaNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundPublishSchemaNotFound returns new PublishSchemaNotFound from IdpNotFound.
+func NewIdpNotFoundPublishSchemaNotFound(v IdpNotFound) PublishSchemaNotFound {
+	var s PublishSchemaNotFound
+	s.SetIdpNotFound(v)
+	return s
 }
 
 // SetSchNotFound sets PublishSchemaNotFound to SchNotFound.
@@ -99318,6 +105608,69 @@ func (s PublishSchemaNotFound) GetSchNotFound() (v SchNotFound, ok bool) {
 func NewSchNotFoundPublishSchemaNotFound(v SchNotFound) PublishSchemaNotFound {
 	var s PublishSchemaNotFound
 	s.SetSchNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets PublishSchemaNotFound to ProjNotFound.
+func (s *PublishSchemaNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundPublishSchemaNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if PublishSchemaNotFound is ProjNotFound.
+func (s PublishSchemaNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundPublishSchemaNotFound returns new PublishSchemaNotFound from ProjNotFound.
+func NewProjNotFoundPublishSchemaNotFound(v ProjNotFound) PublishSchemaNotFound {
+	var s PublishSchemaNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets PublishSchemaNotFound to RelNotFound.
+func (s *PublishSchemaNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundPublishSchemaNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if PublishSchemaNotFound is RelNotFound.
+func (s PublishSchemaNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundPublishSchemaNotFound returns new PublishSchemaNotFound from RelNotFound.
+func NewRelNotFoundPublishSchemaNotFound(v RelNotFound) PublishSchemaNotFound {
+	var s PublishSchemaNotFound
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelProjectNotFound sets PublishSchemaNotFound to RelProjectNotFound.
+func (s *PublishSchemaNotFound) SetRelProjectNotFound(v RelProjectNotFound) {
+	s.Type = RelProjectNotFoundPublishSchemaNotFound
+	s.RelProjectNotFound = v
+}
+
+// GetRelProjectNotFound returns RelProjectNotFound and true boolean if PublishSchemaNotFound is RelProjectNotFound.
+func (s PublishSchemaNotFound) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
+	if !s.IsRelProjectNotFound() {
+		return v, false
+	}
+	return s.RelProjectNotFound, true
+}
+
+// NewRelProjectNotFoundPublishSchemaNotFound returns new PublishSchemaNotFound from RelProjectNotFound.
+func NewRelProjectNotFoundPublishSchemaNotFound(v RelProjectNotFound) PublishSchemaNotFound {
+	var s PublishSchemaNotFound
+	s.SetRelProjectNotFound(v)
 	return s
 }
 
@@ -99388,6 +105741,50 @@ func NewSchemaURLPublishSchemaReq(v SchemaURL) PublishSchemaReq {
 	s.SetSchemaURL(v)
 	return s
 }
+
+// PublishSchemaUnprocessableEntity represents sum type.
+type PublishSchemaUnprocessableEntity struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                PublishSchemaUnprocessableEntityType
+	IntegrityWouldBreak IntegrityWouldBreak
+}
+
+// PublishSchemaUnprocessableEntityType is oneOf type of PublishSchemaUnprocessableEntity.
+type PublishSchemaUnprocessableEntityType string
+
+// Possible values for PublishSchemaUnprocessableEntityType.
+const (
+	IntegrityWouldBreakPublishSchemaUnprocessableEntity PublishSchemaUnprocessableEntityType = "integrity.would_break"
+)
+
+// IsIntegrityWouldBreak reports whether PublishSchemaUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishSchemaUnprocessableEntity) IsIntegrityWouldBreak() bool {
+	return s.Type == IntegrityWouldBreakPublishSchemaUnprocessableEntity
+}
+
+// SetIntegrityWouldBreak sets PublishSchemaUnprocessableEntity to IntegrityWouldBreak.
+func (s *PublishSchemaUnprocessableEntity) SetIntegrityWouldBreak(v IntegrityWouldBreak) {
+	s.Type = IntegrityWouldBreakPublishSchemaUnprocessableEntity
+	s.IntegrityWouldBreak = v
+}
+
+// GetIntegrityWouldBreak returns IntegrityWouldBreak and true boolean if PublishSchemaUnprocessableEntity is IntegrityWouldBreak.
+func (s PublishSchemaUnprocessableEntity) GetIntegrityWouldBreak() (v IntegrityWouldBreak, ok bool) {
+	if !s.IsIntegrityWouldBreak() {
+		return v, false
+	}
+	return s.IntegrityWouldBreak, true
+}
+
+// NewIntegrityWouldBreakPublishSchemaUnprocessableEntity returns new PublishSchemaUnprocessableEntity from IntegrityWouldBreak.
+func NewIntegrityWouldBreakPublishSchemaUnprocessableEntity(v IntegrityWouldBreak) PublishSchemaUnprocessableEntity {
+	var s PublishSchemaUnprocessableEntity
+	s.SetIntegrityWouldBreak(v)
+	return s
+}
+
+func (*PublishSchemaUnprocessableEntity) publishPlatformSchemaRes() {}
+func (*PublishSchemaUnprocessableEntity) publishSchemaRes()         {}
 
 // QueryApplicationsForbidden represents sum type.
 type QueryApplicationsForbidden struct {
@@ -112931,10 +119328,12 @@ func (*ServiceUnavailableResponse) listVariablesRes()                           
 func (*ServiceUnavailableResponse) lookupInvitationRes()                        {}
 func (*ServiceUnavailableResponse) publishApplicationRes()                      {}
 func (*ServiceUnavailableResponse) publishBrandingRes()                         {}
+func (*ServiceUnavailableResponse) publishConfigurationRes()                    {}
 func (*ServiceUnavailableResponse) publishFlowDefinitionRes()                   {}
 func (*ServiceUnavailableResponse) publishIdpRes()                              {}
 func (*ServiceUnavailableResponse) publishPlatformApplicationRes()              {}
 func (*ServiceUnavailableResponse) publishPlatformBrandingRes()                 {}
+func (*ServiceUnavailableResponse) publishPlatformConfigurationRes()            {}
 func (*ServiceUnavailableResponse) publishPlatformFlowDefinitionRes()           {}
 func (*ServiceUnavailableResponse) publishPlatformIdpRes()                      {}
 func (*ServiceUnavailableResponse) publishPlatformPolicyRes()                   {}
@@ -122302,10 +128701,12 @@ func (*UnauthorizedResponse) listVariablesRes()                           {}
 func (*UnauthorizedResponse) lookupInvitationRes()                        {}
 func (*UnauthorizedResponse) publishApplicationRes()                      {}
 func (*UnauthorizedResponse) publishBrandingRes()                         {}
+func (*UnauthorizedResponse) publishConfigurationRes()                    {}
 func (*UnauthorizedResponse) publishFlowDefinitionRes()                   {}
 func (*UnauthorizedResponse) publishIdpRes()                              {}
 func (*UnauthorizedResponse) publishPlatformApplicationRes()              {}
 func (*UnauthorizedResponse) publishPlatformBrandingRes()                 {}
+func (*UnauthorizedResponse) publishPlatformConfigurationRes()            {}
 func (*UnauthorizedResponse) publishPlatformFlowDefinitionRes()           {}
 func (*UnauthorizedResponse) publishPlatformIdpRes()                      {}
 func (*UnauthorizedResponse) publishPlatformPolicyRes()                   {}
@@ -122746,6 +129147,7 @@ type UpdateProjectBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    UpdateProjectBadRequestType
 	EvtInvalid              EvtInvalid
+	IntegrityModeInvalid    IntegrityModeInvalid
 	ProjMissingID           ProjMissingID
 	ProjNameInvalid         ProjNameInvalid
 	ProjPasswordHashInvalid ProjPasswordHashInvalid
@@ -122758,6 +129160,7 @@ type UpdateProjectBadRequestType string
 // Possible values for UpdateProjectBadRequestType.
 const (
 	EvtInvalidUpdateProjectBadRequest              UpdateProjectBadRequestType = "evt.invalid"
+	IntegrityModeInvalidUpdateProjectBadRequest    UpdateProjectBadRequestType = "integrity.mode_invalid"
 	ProjMissingIDUpdateProjectBadRequest           UpdateProjectBadRequestType = "proj.missing_id"
 	ProjNameInvalidUpdateProjectBadRequest         UpdateProjectBadRequestType = "proj.name_invalid"
 	ProjPasswordHashInvalidUpdateProjectBadRequest UpdateProjectBadRequestType = "proj.password_hash_invalid"
@@ -122767,6 +129170,11 @@ const (
 // IsEvtInvalid reports whether UpdateProjectBadRequest is EvtInvalid.
 func (s UpdateProjectBadRequest) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidUpdateProjectBadRequest
+}
+
+// IsIntegrityModeInvalid reports whether UpdateProjectBadRequest is IntegrityModeInvalid.
+func (s UpdateProjectBadRequest) IsIntegrityModeInvalid() bool {
+	return s.Type == IntegrityModeInvalidUpdateProjectBadRequest
 }
 
 // IsProjMissingID reports whether UpdateProjectBadRequest is ProjMissingID.
@@ -122807,6 +129215,27 @@ func (s UpdateProjectBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidUpdateProjectBadRequest(v EvtInvalid) UpdateProjectBadRequest {
 	var s UpdateProjectBadRequest
 	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetIntegrityModeInvalid sets UpdateProjectBadRequest to IntegrityModeInvalid.
+func (s *UpdateProjectBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
+	s.Type = IntegrityModeInvalidUpdateProjectBadRequest
+	s.IntegrityModeInvalid = v
+}
+
+// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if UpdateProjectBadRequest is IntegrityModeInvalid.
+func (s UpdateProjectBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
+	if !s.IsIntegrityModeInvalid() {
+		return v, false
+	}
+	return s.IntegrityModeInvalid, true
+}
+
+// NewIntegrityModeInvalidUpdateProjectBadRequest returns new UpdateProjectBadRequest from IntegrityModeInvalid.
+func NewIntegrityModeInvalidUpdateProjectBadRequest(v IntegrityModeInvalid) UpdateProjectBadRequest {
+	var s UpdateProjectBadRequest
+	s.SetIntegrityModeInvalid(v)
 	return s
 }
 

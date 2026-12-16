@@ -15,7 +15,7 @@ func (h *Handler) PublishBranding(ctx context.Context, req *api.Branding, params
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), brandingAccess, opWrite); err != nil {
 		return nil, err
 	}
-	branding, err := h.brandingService.Create(ctx, service.CreateBrandingInput{
+	input := service.CreateBrandingInput{
 		ProjectID:      string(params.ProjectID),
 		Layout:         string(req.Layout.Value),
 		LiquidTemplate: req.LiquidTemplate.Value,
@@ -24,7 +24,17 @@ func (h *Handler) PublishBranding(ctx context.Context, req *api.Branding, params
 		Theme:          brandingThemeFromAPI(req.Theme),
 		Typography:     brandingTypographyFromAPI(req.Typography),
 		Shape:          brandingShapeFromAPI(req.Shape),
-	})
+	}
+	if output, ok, err := h.integritySave(ctx, service.BuildReleaseInput{
+		ProjectID: input.ProjectID,
+		Branding:  &input,
+	}, params.ExpectedVersion); ok || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		return brandingRevisionResponse(output.Content.Branding), nil
+	}
+	branding, err := h.brandingService.Create(ctx, input)
 	if err != nil {
 		return nil, err
 	}

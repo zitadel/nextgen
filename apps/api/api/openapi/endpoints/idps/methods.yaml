@@ -62,6 +62,7 @@ post:
         - idp.write
   parameters:
     - $ref: ../../components/parameters/project-id-path.yaml
+    - $ref: ../../components/parameters/expected-version.yaml
   requestBody:
     required: true
     content:
@@ -266,10 +267,28 @@ post:
                       prompt: select_account
     '400':
       x-zitadel-error-codes:
+        - app.field_immutable
+        - app.invalid
+        - dep.invalid
+        - dep.variables_missing
+        - dep.variables_not_secret
         - evt.invalid
+        - flowdef.invalid
         - idp.endpoints_partial
         - idp.field_immutable
+        - integrity.mode_invalid
+        - pol.invalid
+        - rel.invalid
+        - rel.revision_not_found
+        - rel.revision_unpinnable
+        - rel.unresolved_reference
         - req.invalid
+        - sch.fetch_denied
+        - sch.fetch_downgrade
+        - sch.fetch_timeout
+        - sch.fetch_too_large
+        - sch.fetch_too_many_redirects
+        - var.document_too_deep
       x-zitadel-status-override: true
       description: |
         The document failed schema validation, the server could not start a
@@ -292,11 +311,13 @@ post:
     '409':
       $ref: errors/publishIdp-conflict.yaml
     '500':
-      $ref: ../../components/responses/internal-server-error-response.yaml
+      $ref: errors/publishIdp-internal-server-error.yaml
     '501':
       $ref: ../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../components/responses/service-unavailable-response.yaml
+    '422':
+      $ref: errors/publishIdp-unprocessable-entity.yaml
     default:
       description: Any other error, with the shared error body.
       content:

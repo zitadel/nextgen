@@ -104,6 +104,7 @@ post:
     - Policies
   parameters:
     - $ref: ../../components/parameters/project-id-path.yaml
+    - $ref: ../../components/parameters/expected-version.yaml
   security:
     - oauth2:
         - policy.write
@@ -164,11 +165,13 @@ post:
     '409':
       $ref: errors/publishPolicy-conflict.yaml
     '500':
-      $ref: ../../components/responses/internal-server-error-response.yaml
+      $ref: errors/publishPolicy-internal-server-error.yaml
     '501':
       $ref: ../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../components/responses/service-unavailable-response.yaml
+    '422':
+      $ref: errors/publishPolicy-unprocessable-entity.yaml
     default:
       description: Any other error, with the shared error body.
       content:

@@ -15,6 +15,7 @@ import PolicyTest from "./cli/commands/policy/test";
 import Claim from "./cli/commands/claim";
 import Console from "./cli/commands/server/console";
 import Deploy from "./cli/commands/deploy";
+import Apply from "@/cli/commands/apply";
 import DeploymentCreate from "./cli/commands/deployment/create";
 import DeploymentGet from "./cli/commands/deployment/get";
 import DeploymentList from "./cli/commands/deployment/list";
@@ -83,6 +84,7 @@ export const WORKFLOW_COMMANDS = {
   api: Api,
   claim: Claim,
   console: Console,
+  apply: Apply,
   deploy: Deploy,
   doctor: Doctor,
   env: Env,

@@ -23,6 +23,21 @@ func (h *Handler) PublishSchema(ctx context.Context, req api.PublishSchemaReq, p
 		if err != nil {
 			return nil, err
 		}
+		if output, ok, err := h.integritySave(ctx, service.BuildReleaseInput{
+			ProjectID: string(params.ProjectID),
+			Schemas:   []service.BuildSchema{{Document: schemabs}},
+		}, params.ExpectedVersion); ok || err != nil {
+			if err != nil {
+				return nil, err
+			}
+			handle, _ := domain.SchemaDocumentObjectType(schemabs)
+			for _, saved := range output.Content.Schemas {
+				if saved.ObjectType != nil && *saved.ObjectType == handle {
+					return domainSchemaToApiSchema(saved)
+				}
+			}
+			return nil, domain.ErrInternal(nil).WithMessage("the saved schema is not live")
+		}
 		schema, err = h.schemaService.CreateSchema(ctx,
 			service.CreateSchemaInput{
 				ProjectID: string(params.ProjectID),

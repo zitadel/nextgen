@@ -570,6 +570,20 @@ func encodePublishBrandingRequest(
 	return nil
 }
 
+func encodePublishConfigurationRequest(
+	req *ApplyRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodePublishFlowDefinitionRequest(
 	req *CreateFlowDefinitionRequest,
 	r *http.Request,
@@ -614,6 +628,20 @@ func encodePublishPlatformApplicationRequest(
 
 func encodePublishPlatformBrandingRequest(
 	req *Branding,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodePublishPlatformConfigurationRequest(
+	req *ApplyRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

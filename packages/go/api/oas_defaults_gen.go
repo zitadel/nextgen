@@ -3,6 +3,14 @@
 package api
 
 // setDefaults set default value of fields.
+func (s *ApplyRequest) setDefaults() {
+	{
+		val := bool(false)
+		s.DryRun.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *AuthenticationEvaluateFacts) setDefaults() {
 	{
 		var defaultVal0 []CompletedFactor

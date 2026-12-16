@@ -4106,7 +4106,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/getProject-bad-request"
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response",
@@ -5772,6 +5772,9 @@
             "$ref": "#/components/parameters/project-id-path"
           },
           {
+            "$ref": "#/components/parameters/expected-version"
+          },
+          {
             "$ref": "#/components/parameters/team-id"
           }
         ],
@@ -6001,8 +6004,11 @@
           "409": {
             "$ref": "#/components/responses/publishSchema-conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/publishSchema-unprocessable-entity"
+          },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/publishSchema-internal-server-error"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -6233,6 +6239,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/expected-version"
           }
         ],
         "security": [
@@ -6857,6 +6866,9 @@
           },
           "409": {
             "$ref": "#/components/responses/publishFlowDefinition-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/publishFlowDefinition-unprocessable-entity"
           },
           "500": {
             "$ref": "#/components/responses/publishFlowDefinition-internal-server-error"
@@ -7782,6 +7794,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/expected-version"
           }
         ],
         "security": [
@@ -7825,8 +7840,14 @@
           "404": {
             "$ref": "#/components/responses/publishBranding-not-found"
           },
+          "409": {
+            "$ref": "#/components/responses/publishBranding-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/publishBranding-unprocessable-entity"
+          },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/publishBranding-internal-server-error"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -8117,6 +8138,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/expected-version"
           }
         ],
         "requestBody": {
@@ -8372,10 +8396,28 @@
           },
           "400": {
             "x-zitadel-error-codes": [
+              "app.field_immutable",
+              "app.invalid",
+              "dep.invalid",
+              "dep.variables_missing",
+              "dep.variables_not_secret",
               "evt.invalid",
+              "flowdef.invalid",
               "idp.endpoints_partial",
               "idp.field_immutable",
-              "req.invalid"
+              "integrity.mode_invalid",
+              "pol.invalid",
+              "rel.invalid",
+              "rel.revision_not_found",
+              "rel.revision_unpinnable",
+              "rel.unresolved_reference",
+              "req.invalid",
+              "sch.fetch_denied",
+              "sch.fetch_downgrade",
+              "sch.fetch_timeout",
+              "sch.fetch_too_large",
+              "sch.fetch_too_many_redirects",
+              "var.document_too_deep"
             ],
             "x-zitadel-status-override": true,
             "description": "The document failed schema validation, the server could not start a\nsign-in with it, or it revises an existing identity provider and\nchanges a field that is fixed for its life. Fix the document and send\nit again.\n",
@@ -8402,8 +8444,11 @@
           "409": {
             "$ref": "#/components/responses/publishIdp-conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/publishIdp-unprocessable-entity"
+          },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/publishIdp-internal-server-error"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -9976,6 +10021,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/project-id-path"
+          },
+          {
+            "$ref": "#/components/parameters/expected-version"
           }
         ],
         "security": [
@@ -10071,8 +10119,11 @@
           "409": {
             "$ref": "#/components/responses/publishPolicy-conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/publishPolicy-unprocessable-entity"
+          },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/publishPolicy-internal-server-error"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -11247,6 +11298,89 @@
           },
           "500": {
             "$ref": "#/components/responses/buildRelease-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{project_id}/apply": {
+      "post": {
+        "operationId": "publishConfiguration",
+        "x-zitadel-cli": "apply",
+        "x-zitadel-availability": "both",
+        "summary": "Publish configuration and make it live",
+        "description": "Saves the resources of a bundle and makes them live, in one step. Only for\na project whose `integrity_mode` is `validate_on_save`; any other project\nanswers `409` with `integrity.mode_mismatch`.\n\nThe bundle may hold the whole `.zitadel/` folder or a single resource.\nEverything else that is live stays as it is. The change is checked against\nall of it: a schema against the flows that collect its fields, a flow\nagainst its schema and the authentication policy, a policy against the\nflows that have to meet it.\n\nAn accepted change answers `200` and is live for the next sign-in. A\nrefused change answers `422` with `integrity.would_break` and writes\nnothing. `details.details.failures` names each affected resource with the `rule`\nit breaks. A check that runs on the whole configuration reports the\nfirst resource it finds.\n\nSend `expected_version` to make the write conditional, and `dry_run` to\ncheck a change without writing it.\n",
+        "tags": [
+          "Projects"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/apply-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The change was accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apply-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/publishConfiguration-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/publishConfiguration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/publishConfiguration-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/publishConfiguration-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/publishConfiguration-unprocessable-entity"
+          },
+          "500": {
+            "$ref": "#/components/responses/publishConfiguration-internal-server-error"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -17227,7 +17361,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/bad-request-response"
+            "$ref": "#/components/responses/getProject-bad-request"
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response",
@@ -18306,6 +18440,9 @@
         ],
         "parameters": [
           {
+            "$ref": "#/components/parameters/expected-version"
+          },
+          {
             "$ref": "#/components/parameters/team-id"
           }
         ],
@@ -18535,8 +18672,11 @@
           "409": {
             "$ref": "#/components/responses/publishSchema-conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/publishSchema-unprocessable-entity"
+          },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/publishSchema-internal-server-error"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -18758,6 +18898,11 @@
         "description": "Publishes a new revision of a flow definition, creating the flow definition\non its first publish. It records a `flowdef.created` event.\n\nA [flow definition](/docs/concepts/flows-and-schemas) is a template that\ndefines the sequence of steps (capabilities) for one user journey, such as\nregistration, login or password reset. The body follows the flow\ndefinition schema, which includes the flow's purpose, audience and steps.\n\nEvery call allocates a new opaque ID. That `id` is the `revision_id` a\nrelease pins for `kind: flow_definition`.\n\nRevisions of one flow share its `name`. Posting a definition under an\nexisting `name` publishes a new revision of that flow, which is not a\nconflict. List with `name` to see a flow's revisions, newest by creation\ntime first.\n\nThe platform's own `publishFlowDefinition`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/expected-version"
+          }
         ],
         "security": [
           {
@@ -19381,6 +19526,9 @@
           },
           "409": {
             "$ref": "#/components/responses/publishFlowDefinition-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/publishFlowDefinition-unprocessable-entity"
           },
           "500": {
             "$ref": "#/components/responses/publishFlowDefinition-internal-server-error"
@@ -20186,6 +20334,11 @@
         "tags": [
           "Platform"
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/expected-version"
+          }
+        ],
         "security": [
           {
             "oauth2": [
@@ -20227,8 +20380,14 @@
           "404": {
             "$ref": "#/components/responses/publishBranding-not-found"
           },
+          "409": {
+            "$ref": "#/components/responses/publishBranding-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/publishBranding-unprocessable-entity"
+          },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/publishBranding-internal-server-error"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -20508,6 +20667,11 @@
             ]
           }
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/expected-version"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -20761,10 +20925,28 @@
           },
           "400": {
             "x-zitadel-error-codes": [
+              "app.field_immutable",
+              "app.invalid",
+              "dep.invalid",
+              "dep.variables_missing",
+              "dep.variables_not_secret",
               "evt.invalid",
+              "flowdef.invalid",
               "idp.endpoints_partial",
               "idp.field_immutable",
-              "req.invalid"
+              "integrity.mode_invalid",
+              "pol.invalid",
+              "rel.invalid",
+              "rel.revision_not_found",
+              "rel.revision_unpinnable",
+              "rel.unresolved_reference",
+              "req.invalid",
+              "sch.fetch_denied",
+              "sch.fetch_downgrade",
+              "sch.fetch_timeout",
+              "sch.fetch_too_large",
+              "sch.fetch_too_many_redirects",
+              "var.document_too_deep"
             ],
             "x-zitadel-status-override": true,
             "description": "The document failed schema validation, the server could not start a\nsign-in with it, or it revises an existing identity provider and\nchanges a field that is fixed for its life. Fix the document and send\nit again.\n",
@@ -20791,8 +20973,11 @@
           "409": {
             "$ref": "#/components/responses/publishIdp-conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/publishIdp-unprocessable-entity"
+          },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/publishIdp-internal-server-error"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -22334,6 +22519,11 @@
         "tags": [
           "Platform"
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/expected-version"
+          }
+        ],
         "security": [
           {
             "oauth2": [
@@ -22427,8 +22617,11 @@
           "409": {
             "$ref": "#/components/responses/publishPolicy-conflict"
           },
+          "422": {
+            "$ref": "#/components/responses/publishPolicy-unprocessable-entity"
+          },
           "500": {
-            "$ref": "#/components/responses/internal-server-error-response"
+            "$ref": "#/components/responses/publishPolicy-internal-server-error"
           },
           "501": {
             "$ref": "#/components/responses/not-implemented-response"
@@ -23599,6 +23792,84 @@
           }
         },
         "x-zitadel-platform-of": "buildRelease"
+      }
+    },
+    "/platform/apply": {
+      "post": {
+        "operationId": "publishPlatformConfiguration",
+        "x-zitadel-availability": "platform",
+        "summary": "Publish configuration and make it live on the platform",
+        "description": "Saves the resources of a bundle and makes them live, in one step. Only for\na project whose `integrity_mode` is `validate_on_save`; any other project\nanswers `409` with `integrity.mode_mismatch`.\n\nThe bundle may hold the whole `.zitadel/` folder or a single resource.\nEverything else that is live stays as it is. The change is checked against\nall of it: a schema against the flows that collect its fields, a flow\nagainst its schema and the authentication policy, a policy against the\nflows that have to meet it.\n\nAn accepted change answers `200` and is live for the next sign-in. A\nrefused change answers `422` with `integrity.would_break` and writes\nnothing. `details.details.failures` names each affected resource with the `rule`\nit breaks. A check that runs on the whole configuration reports the\nfirst resource it finds.\n\nSend `expected_version` to make the write conditional, and `dry_run` to\ncheck a change without writing it.\n\nThe platform's own `publishConfiguration`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/apply-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The change was accepted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/apply-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/publishConfiguration-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/publishConfiguration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/publishConfiguration-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/publishConfiguration-conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/publishConfiguration-unprocessable-entity"
+          },
+          "500": {
+            "$ref": "#/components/responses/publishConfiguration-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "publishConfiguration"
       }
     },
     "/platform/releases/{release_id}": {
@@ -33217,6 +33488,16 @@
           }
         ]
       },
+      "integrity-mode": {
+        "type": "string",
+        "description": "How the project keeps its sign-in configuration consistent. `off` unless set.\n\n- `off`: a save writes a revision, and nothing is served until it is released\n  and deployed.\n- `validate_on_save`: a save is checked against everything else that is\n  live. An accepted save is live at once, and a refused one writes nothing.\n- `pinned_logins`: a save never changes what a Login serves. A Login moves\n  to newer revisions only when it is updated.\n",
+        "enum": [
+          "off",
+          "validate_on_save",
+          "pinned_logins"
+        ],
+        "example": "validate_on_save"
+      },
       "project-detail-response": {
         "description": "The current state of one project. It adds the owning team to the fields\nevery project listing carries.\n",
         "allOf": [
@@ -33239,8 +33520,31 @@
                     "type": "null"
                   }
                 ]
+              },
+              "integrity_mode": {
+                "$ref": "#/components/schemas/integrity-mode"
               }
             }
+          }
+        ]
+      },
+      "integrity-mode_invalid": {
+        "description": "Integrity_mode is one of off, validate_on_save, pinned_logins\n\nError code: integrity.mode_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "integrity.mode_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
           }
         ]
       },
@@ -33268,6 +33572,9 @@
                 "type": "null"
               }
             ]
+          },
+          "integrity_mode": {
+            "$ref": "#/components/schemas/integrity-mode"
           }
         }
       },
@@ -34264,6 +34571,146 @@
           }
         }
       },
+      "app-field_immutable": {
+        "description": "Application: a revision may not change a client's client_id or remove a client\n\nError code: app.field_immutable\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.field_immutable"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "app-invalid": {
+        "description": "Application: invalid\n\nError code: app.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-invalid": {
+        "description": "Deployment: invalid\n\nError code: dep.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-variables_missing": {
+        "description": "Deployment: the release references variables its kind has no value for\n\nError code: dep.variables_missing\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.variables_missing"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-variables_not_secret": {
+        "description": "Deployment: the release names variables as client secrets that are not secret, non-empty strings\n\nError code: dep.variables_not_secret\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.variables_not_secret"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "flowdef-invalid": {
+        "description": "Flow definition: invalid\n\nError code: flowdef.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "flowdef.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "idp-field_immutable": {
+        "description": "Identity provider connection: the field is fixed for the life of the connection\n\nError code: idp.field_immutable\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "idp.field_immutable"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "sch-fetch_denied": {
         "description": "The schema URL resolves to an address blocked by the egress policy\n\nError code: sch.fetch_denied\n",
         "allOf": [
@@ -34364,6 +34811,266 @@
           }
         ]
       },
+      "pol-invalid": {
+        "description": "Policy: invalid\n\nError code: pol.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "pol.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-invalid": {
+        "description": "Release: invalid\n\nError code: rel.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-revision_not_found": {
+        "description": "Release: pinned revision does not exist\n\nError code: rel.revision_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.revision_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-revision_unpinnable": {
+        "description": "Release: pinned revision declares no handle\n\nError code: rel.revision_unpinnable\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.revision_unpinnable"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-unresolved_reference": {
+        "description": "Release: handle is not in the release\n\nError code: rel.unresolved_reference\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.unresolved_reference"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-document_too_deep": {
+        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.document_too_deep"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "idp-not_found": {
+        "description": "Identity provider connection: not found\n\nError code: idp.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "idp.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-project_not_found": {
+        "description": "Release: project not found\n\nError code: rel.project_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.project_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "app-registered": {
+        "description": "Application: registered through the API, so a release may not declare it\n\nError code: app.registered\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.registered"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "app-revision_conflict": {
+        "description": "Application: another revision of the same application was created at the same instant\n\nError code: app.revision_conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "app.revision_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "dep-conflict": {
+        "description": "Deployment: the deployment it replaces does not match expected_deployment_id\n\nError code: dep.conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "dep.conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "idp-issuer_taken": {
+        "description": "Identity provider connection: another connection of the project already trusts this issuer\n\nError code: idp.issuer_taken\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "idp.issuer_taken"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "integrity-version_conflict": {
+        "description": "The configuration changed since expected_version.\n\nError code: integrity.version_conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "integrity.version_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "sch-already_exists": {
         "description": "A schema with the given id already exists\n\nError code: sch.already_exists\n",
         "allOf": [
@@ -34396,6 +35103,86 @@
               "code": {
                 "type": "string",
                 "const": "sch.revision_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "pol-revision_conflict": {
+        "description": "Policy: another revision of the same policy was published at the same instant; retry\n\nError code: pol.revision_conflict\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "pol.revision_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "integrity-would_break": {
+        "description": "The change was not saved.\n\nError code: integrity.would_break\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "integrity.would_break"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "var-decryption_failed": {
+        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.decryption_failed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "flowdef-schema_fetch_failed": {
+        "description": "Flow definition: failed to fetch schema\n\nError code: flowdef.schema_fetch_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "flowdef.schema_fetch_failed"
               }
             },
             "required": [
@@ -35082,26 +35869,6 @@
           }
         }
       },
-      "flowdef-invalid": {
-        "description": "Flow definition: invalid\n\nError code: flowdef.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "flowdef.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "flowdef-missing_project_id": {
         "description": "Flow definition: missing project id\n\nError code: flowdef.missing_project_id\n",
         "allOf": [
@@ -35175,26 +35942,6 @@
               "code": {
                 "type": "string",
                 "const": "flowdef.revision_conflict"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "flowdef-schema_fetch_failed": {
-        "description": "Flow definition: failed to fetch schema\n\nError code: flowdef.schema_fetch_failed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "flowdef.schema_fetch_failed"
               }
             },
             "required": [
@@ -36186,26 +36933,6 @@
           }
         ]
       },
-      "idp-not_found": {
-        "description": "Identity provider connection: not found\n\nError code: idp.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "idp.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "idp-revision_conflict": {
         "description": "Identity provider connection: another revision of the same connection was created at the same instant\n\nError code: idp.revision_conflict\n",
         "allOf": [
@@ -36218,26 +36945,6 @@
               "code": {
                 "type": "string",
                 "const": "idp.revision_conflict"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "idp-issuer_taken": {
-        "description": "Identity provider connection: another connection of the project already trusts this issuer\n\nError code: idp.issuer_taken\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "idp.issuer_taken"
               }
             },
             "required": [
@@ -36612,46 +37319,6 @@
           }
         ]
       },
-      "app-field_immutable": {
-        "description": "Application: a revision may not change a client's client_id or remove a client\n\nError code: app.field_immutable\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "app.field_immutable"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "app-invalid": {
-        "description": "Application: invalid\n\nError code: app.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "app.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "app-permission_denied": {
         "description": "Application: the caller's project role does not allow this operation\n\nError code: app.permission_denied\n",
         "allOf": [
@@ -36724,26 +37391,6 @@
               "code": {
                 "type": "string",
                 "const": "app.declared"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "app-revision_conflict": {
-        "description": "Application: another revision of the same application was created at the same instant\n\nError code: app.revision_conflict\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "app.revision_conflict"
               }
             },
             "required": [
@@ -37575,46 +38222,6 @@
           }
         }
       },
-      "pol-invalid": {
-        "description": "Policy: invalid\n\nError code: pol.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "pol.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "pol-revision_conflict": {
-        "description": "Policy: another revision of the same policy was published at the same instant; retry\n\nError code: pol.revision_conflict\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "pol.revision_conflict"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "client-admit-evaluate-input": {
         "title": "ClientAdmitEvaluateInput",
         "type": "object",
@@ -38232,126 +38839,6 @@
           }
         }
       },
-      "rel-invalid": {
-        "description": "Release: invalid\n\nError code: rel.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-revision_not_found": {
-        "description": "Release: pinned revision does not exist\n\nError code: rel.revision_not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.revision_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-revision_unpinnable": {
-        "description": "Release: pinned revision declares no handle\n\nError code: rel.revision_unpinnable\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.revision_unpinnable"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-unresolved_reference": {
-        "description": "Release: handle is not in the release\n\nError code: rel.unresolved_reference\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.unresolved_reference"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-project_not_found": {
-        "description": "Release: project not found\n\nError code: rel.project_not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.project_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "app-registered": {
-        "description": "Application: registered through the API, so a release may not declare it\n\nError code: app.registered\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "app.registered"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "configuration-bundle": {
         "title": "ConfigurationBundle",
         "type": "object",
@@ -38506,6 +38993,81 @@
                 }
               }
             }
+          }
+        ]
+      },
+      "apply-request": {
+        "title": "ApplyConfigurationRequest",
+        "type": "object",
+        "description": "The resources to save, and how to save them.",
+        "required": [
+          "bundle"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "bundle": {
+            "$ref": "#/components/schemas/configuration-bundle"
+          },
+          "expected_version": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "The `version` the caller last saw. When the project's configuration has\nchanged since, the request answers `409` with\n`integrity.version_conflict` and writes nothing.\n",
+            "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C1"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "default": false,
+            "description": "Check the change and write nothing."
+          }
+        }
+      },
+      "apply-response": {
+        "title": "ApplyConfigurationResponse",
+        "type": "object",
+        "description": "The outcome of an accepted change.",
+        "required": [
+          "version",
+          "live",
+          "resources"
+        ],
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "Names the project's live configuration. Opaque. Send it as\n`expected_version` to refuse a later write made on top of something\nelse. Empty when nothing is live yet, which only a dry run answers.\n",
+            "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C2"
+          },
+          "live": {
+            "type": "boolean",
+            "description": "Whether the change is live. False for a dry run."
+          },
+          "resources": {
+            "type": "array",
+            "description": "Every resource of the live configuration, the saved ones included.",
+            "items": {
+              "type": "string",
+              "description": "The resource's kind and handle.",
+              "example": "flow_definition/default-login"
+            }
+          }
+        }
+      },
+      "integrity-mode_mismatch": {
+        "description": "The project's integrity_mode does not offer this operation.\n\nError code: integrity.mode_mismatch\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "integrity.mode_mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ]
           }
         ]
       },
@@ -44090,26 +44652,6 @@
           }
         }
       },
-      "dep-invalid": {
-        "description": "Deployment: invalid\n\nError code: dep.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "deployment-variables-missing": {
         "title": "DeploymentVariablesMissing",
         "type": "object",
@@ -44191,26 +44733,6 @@
             }
           }
         }
-      },
-      "var-document_too_deep": {
-        "description": "Variable: document nests too deeply\n\nError code: var.document_too_deep\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.document_too_deep"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "create-deployment-bad-request": {
         "title": "CreateDeploymentBadRequest",
@@ -44324,26 +44846,6 @@
           }
         }
       },
-      "var-decryption_failed": {
-        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.decryption_failed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "rollback-deployment-request": {
         "title": "RollbackDeploymentRequest",
         "type": "object",
@@ -44361,46 +44863,6 @@
             "$ref": "#/components/schemas/deployment-id"
           }
         }
-      },
-      "dep-variables_missing": {
-        "description": "Deployment: the release references variables its kind has no value for\n\nError code: dep.variables_missing\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.variables_missing"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "dep-variables_not_secret": {
-        "description": "Deployment: the release names variables as client secrets that are not secret, non-empty strings\n\nError code: dep.variables_not_secret\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "dep.variables_not_secret"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "variables": {
         "title": "Variables",
@@ -45045,6 +45507,13 @@
           "message": "the project management API requires the project secret"
         }
       },
+      "integrity-mode_invalid": {
+        "summary": "integrity.mode_invalid",
+        "value": {
+          "code": "integrity.mode_invalid",
+          "message": "integrity_mode is one of off, validate_on_save, pinned_logins"
+        }
+      },
       "proj-password_hash_invalid": {
         "summary": "proj.password_hash_invalid",
         "value": {
@@ -45150,6 +45619,55 @@
           "message": "schema not found"
         }
       },
+      "app-field_immutable": {
+        "summary": "app.field_immutable",
+        "value": {
+          "code": "app.field_immutable",
+          "message": "application: a revision may not change a client's client_id or remove a client"
+        }
+      },
+      "app-invalid": {
+        "summary": "app.invalid",
+        "value": {
+          "code": "app.invalid",
+          "message": "application: invalid"
+        }
+      },
+      "dep-invalid": {
+        "summary": "dep.invalid",
+        "value": {
+          "code": "dep.invalid",
+          "message": "deployment: invalid"
+        }
+      },
+      "dep-variables_missing": {
+        "summary": "dep.variables_missing",
+        "value": {
+          "code": "dep.variables_missing",
+          "message": "deployment: the release references variables its kind has no value for"
+        }
+      },
+      "dep-variables_not_secret": {
+        "summary": "dep.variables_not_secret",
+        "value": {
+          "code": "dep.variables_not_secret",
+          "message": "deployment: the release names variables as client secrets that are not secret, non-empty strings"
+        }
+      },
+      "flowdef-invalid": {
+        "summary": "flowdef.invalid",
+        "value": {
+          "code": "flowdef.invalid",
+          "message": "flow definition: invalid"
+        }
+      },
+      "idp-field_immutable": {
+        "summary": "idp.field_immutable",
+        "value": {
+          "code": "idp.field_immutable",
+          "message": "identity provider connection: the field is fixed for the life of the connection"
+        }
+      },
       "sch-fetch_denied": {
         "summary": "sch.fetch_denied",
         "value": {
@@ -45185,6 +45703,97 @@
           "message": "fetching the schema URL exceeded the redirect limit"
         }
       },
+      "pol-invalid": {
+        "summary": "pol.invalid",
+        "value": {
+          "code": "pol.invalid",
+          "message": "policy: invalid"
+        }
+      },
+      "rel-invalid": {
+        "summary": "rel.invalid",
+        "value": {
+          "code": "rel.invalid",
+          "message": "release: invalid"
+        }
+      },
+      "rel-revision_not_found": {
+        "summary": "rel.revision_not_found",
+        "value": {
+          "code": "rel.revision_not_found",
+          "message": "release: pinned revision does not exist"
+        }
+      },
+      "rel-revision_unpinnable": {
+        "summary": "rel.revision_unpinnable",
+        "value": {
+          "code": "rel.revision_unpinnable",
+          "message": "release: pinned revision declares no handle"
+        }
+      },
+      "rel-unresolved_reference": {
+        "summary": "rel.unresolved_reference",
+        "value": {
+          "code": "rel.unresolved_reference",
+          "message": "release: handle is not in the release"
+        }
+      },
+      "var-document_too_deep": {
+        "summary": "var.document_too_deep",
+        "value": {
+          "code": "var.document_too_deep",
+          "message": "variable: document nests too deeply"
+        }
+      },
+      "idp-not_found": {
+        "summary": "idp.not_found",
+        "value": {
+          "code": "idp.not_found",
+          "message": "identity provider connection: not found"
+        }
+      },
+      "rel-project_not_found": {
+        "summary": "rel.project_not_found",
+        "value": {
+          "code": "rel.project_not_found",
+          "message": "release: project not found"
+        }
+      },
+      "app-registered": {
+        "summary": "app.registered",
+        "value": {
+          "code": "app.registered",
+          "message": "application: registered through the API, so a release may not declare it"
+        }
+      },
+      "app-revision_conflict": {
+        "summary": "app.revision_conflict",
+        "value": {
+          "code": "app.revision_conflict",
+          "message": "application: another revision of the same application was created at the same instant"
+        }
+      },
+      "dep-conflict": {
+        "summary": "dep.conflict",
+        "value": {
+          "code": "dep.conflict",
+          "message": "deployment: the deployment it replaces does not match expected_deployment_id"
+        }
+      },
+      "idp-issuer_taken": {
+        "summary": "idp.issuer_taken",
+        "value": {
+          "code": "idp.issuer_taken",
+          "message": "identity provider connection: another connection of the project already trusts this issuer"
+        }
+      },
+      "integrity-version_conflict": {
+        "summary": "integrity.version_conflict",
+        "value": {
+          "code": "integrity.version_conflict",
+          "message": "The configuration changed since expected_version."
+        }
+      },
       "sch-already_exists": {
         "summary": "sch.already_exists",
         "value": {
@@ -45199,11 +45808,32 @@
           "message": "another revision of the same object type was created at the same instant"
         }
       },
-      "flowdef-invalid": {
-        "summary": "flowdef.invalid",
+      "pol-revision_conflict": {
+        "summary": "pol.revision_conflict",
         "value": {
-          "code": "flowdef.invalid",
-          "message": "flow definition: invalid"
+          "code": "pol.revision_conflict",
+          "message": "policy: another revision of the same policy was published at the same instant; retry"
+        }
+      },
+      "integrity-would_break": {
+        "summary": "integrity.would_break",
+        "value": {
+          "code": "integrity.would_break",
+          "message": "The change was not saved."
+        }
+      },
+      "var-decryption_failed": {
+        "summary": "var.decryption_failed",
+        "value": {
+          "code": "var.decryption_failed",
+          "message": "failed to decrypt variable"
+        }
+      },
+      "flowdef-schema_fetch_failed": {
+        "summary": "flowdef.schema_fetch_failed",
+        "value": {
+          "code": "flowdef.schema_fetch_failed",
+          "message": "flow definition: failed to fetch schema"
         }
       },
       "flowdef-missing_project_id": {
@@ -45225,13 +45855,6 @@
         "value": {
           "code": "flowdef.revision_conflict",
           "message": "flow definition: another revision of the same flow was created at the same instant"
-        }
-      },
-      "flowdef-schema_fetch_failed": {
-        "summary": "flowdef.schema_fetch_failed",
-        "value": {
-          "code": "flowdef.schema_fetch_failed",
-          "message": "flow definition: failed to fetch schema"
         }
       },
       "flowdef-missing_id": {
@@ -45325,39 +45948,11 @@
           "message": "identity provider connection: the caller's project role does not allow this operation"
         }
       },
-      "idp-not_found": {
-        "summary": "idp.not_found",
-        "value": {
-          "code": "idp.not_found",
-          "message": "identity provider connection: not found"
-        }
-      },
       "idp-revision_conflict": {
         "summary": "idp.revision_conflict",
         "value": {
           "code": "idp.revision_conflict",
           "message": "identity provider connection: another revision of the same connection was created at the same instant"
-        }
-      },
-      "idp-issuer_taken": {
-        "summary": "idp.issuer_taken",
-        "value": {
-          "code": "idp.issuer_taken",
-          "message": "identity provider connection: another connection of the project already trusts this issuer"
-        }
-      },
-      "app-field_immutable": {
-        "summary": "app.field_immutable",
-        "value": {
-          "code": "app.field_immutable",
-          "message": "application: a revision may not change a client's client_id or remove a client"
-        }
-      },
-      "app-invalid": {
-        "summary": "app.invalid",
-        "value": {
-          "code": "app.invalid",
-          "message": "application: invalid"
         }
       },
       "app-permission_denied": {
@@ -45388,13 +45983,6 @@
           "message": "application: declared in a release, so only a deploy revises it"
         }
       },
-      "app-revision_conflict": {
-        "summary": "app.revision_conflict",
-        "value": {
-          "code": "app.revision_conflict",
-          "message": "application: another revision of the same application was created at the same instant"
-        }
-      },
       "app-idempotency_key_reused": {
         "summary": "app.idempotency_key_reused",
         "value": {
@@ -45423,20 +46011,6 @@
           "message": "policy: not found"
         }
       },
-      "pol-invalid": {
-        "summary": "pol.invalid",
-        "value": {
-          "code": "pol.invalid",
-          "message": "policy: invalid"
-        }
-      },
-      "pol-revision_conflict": {
-        "summary": "pol.revision_conflict",
-        "value": {
-          "code": "pol.revision_conflict",
-          "message": "policy: another revision of the same policy was published at the same instant; retry"
-        }
-      },
       "rel-permission_denied": {
         "summary": "rel.permission_denied",
         "value": {
@@ -45444,46 +46018,11 @@
           "message": "release: requires an operator-grade token bound to the project (project.write or a release.* scope)"
         }
       },
-      "rel-invalid": {
-        "summary": "rel.invalid",
+      "integrity-mode_mismatch": {
+        "summary": "integrity.mode_mismatch",
         "value": {
-          "code": "rel.invalid",
-          "message": "release: invalid"
-        }
-      },
-      "rel-revision_not_found": {
-        "summary": "rel.revision_not_found",
-        "value": {
-          "code": "rel.revision_not_found",
-          "message": "release: pinned revision does not exist"
-        }
-      },
-      "rel-revision_unpinnable": {
-        "summary": "rel.revision_unpinnable",
-        "value": {
-          "code": "rel.revision_unpinnable",
-          "message": "release: pinned revision declares no handle"
-        }
-      },
-      "rel-unresolved_reference": {
-        "summary": "rel.unresolved_reference",
-        "value": {
-          "code": "rel.unresolved_reference",
-          "message": "release: handle is not in the release"
-        }
-      },
-      "rel-project_not_found": {
-        "summary": "rel.project_not_found",
-        "value": {
-          "code": "rel.project_not_found",
-          "message": "release: project not found"
-        }
-      },
-      "app-registered": {
-        "summary": "app.registered",
-        "value": {
-          "code": "app.registered",
-          "message": "application: registered through the API, so a release may not declare it"
+          "code": "integrity.mode_mismatch",
+          "message": "The project's integrity_mode does not offer this operation."
         }
       },
       "role_assignment-invalid": {
@@ -45666,41 +46205,6 @@
         "value": {
           "code": "var.limit_exceeded",
           "message": "the variables of this kind would not fit in one deployment"
-        }
-      },
-      "var-decryption_failed": {
-        "summary": "var.decryption_failed",
-        "value": {
-          "code": "var.decryption_failed",
-          "message": "failed to decrypt variable"
-        }
-      },
-      "dep-invalid": {
-        "summary": "dep.invalid",
-        "value": {
-          "code": "dep.invalid",
-          "message": "deployment: invalid"
-        }
-      },
-      "dep-variables_missing": {
-        "summary": "dep.variables_missing",
-        "value": {
-          "code": "dep.variables_missing",
-          "message": "deployment: the release references variables its kind has no value for"
-        }
-      },
-      "dep-variables_not_secret": {
-        "summary": "dep.variables_not_secret",
-        "value": {
-          "code": "dep.variables_not_secret",
-          "message": "deployment: the release names variables as client secrets that are not secret, non-empty strings"
-        }
-      },
-      "var-document_too_deep": {
-        "summary": "var.document_too_deep",
-        "value": {
-          "code": "var.document_too_deep",
-          "message": "variable: document nests too deeply"
         }
       }
     },
@@ -50779,6 +51283,38 @@
           }
         }
       },
+      "getProject-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
       "getProject-forbidden": {
         "description": "Forbidden",
         "content": {
@@ -50853,6 +51389,9 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/proj-missing_id"
                 },
                 {
@@ -50869,6 +51408,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "proj.missing_id": "#/components/schemas/proj-missing_id",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
                   "proj.password_hash_invalid": "#/components/schemas/proj-password_hash_invalid",
@@ -50879,6 +51419,9 @@
             "examples": {
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
               },
               "proj.missing_id": {
                 "$ref": "#/components/examples/proj-missing_id"
@@ -52451,7 +52994,31 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-field_immutable"
+                },
+                {
+                  "$ref": "#/components/schemas/app-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_not_secret"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flowdef-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-field_immutable"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
                 },
                 {
                   "$ref": "#/components/schemas/sch-fetch_denied"
@@ -52472,26 +53039,82 @@
                   "$ref": "#/components/schemas/sch-invalid_request"
                 },
                 {
+                  "$ref": "#/components/schemas/pol-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-document_too_deep"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.field_immutable": "#/components/schemas/app-field_immutable",
+                  "app.invalid": "#/components/schemas/app-invalid",
+                  "dep.invalid": "#/components/schemas/dep-invalid",
+                  "dep.variables_missing": "#/components/schemas/dep-variables_missing",
+                  "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "flowdef.invalid": "#/components/schemas/flowdef-invalid",
+                  "idp.field_immutable": "#/components/schemas/idp-field_immutable",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "sch.fetch_denied": "#/components/schemas/sch-fetch_denied",
                   "sch.fetch_downgrade": "#/components/schemas/sch-fetch_downgrade",
                   "sch.fetch_timeout": "#/components/schemas/sch-fetch_timeout",
                   "sch.fetch_too_large": "#/components/schemas/sch-fetch_too_large",
                   "sch.fetch_too_many_redirects": "#/components/schemas/sch-fetch_too_many_redirects",
                   "sch.invalid_request": "#/components/schemas/sch-invalid_request",
-                  "req.invalid": "#/components/schemas/req-invalid"
+                  "pol.invalid": "#/components/schemas/pol-invalid",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "var.document_too_deep": "#/components/schemas/var-document_too_deep"
                 }
               }
             },
             "examples": {
+              "app.field_immutable": {
+                "$ref": "#/components/examples/app-field_immutable"
+              },
+              "app.invalid": {
+                "$ref": "#/components/examples/app-invalid"
+              },
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
+              "dep.variables_missing": {
+                "$ref": "#/components/examples/dep-variables_missing"
+              },
+              "dep.variables_not_secret": {
+                "$ref": "#/components/examples/dep-variables_not_secret"
+              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "flowdef.invalid": {
+                "$ref": "#/components/examples/flowdef-invalid"
+              },
+              "idp.field_immutable": {
+                "$ref": "#/components/examples/idp-field_immutable"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
               },
               "sch.fetch_denied": {
                 "$ref": "#/components/examples/sch-fetch_denied"
@@ -52511,8 +53134,26 @@
               "sch.invalid_request": {
                 "$ref": "#/components/examples/sch-invalid_request"
               },
+              "pol.invalid": {
+                "$ref": "#/components/examples/pol-invalid"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
+              },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "var.document_too_deep": {
+                "$ref": "#/components/examples/var-document_too_deep"
               }
             }
           }
@@ -52564,19 +53205,54 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/sch-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-project_not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "sch.not_found": "#/components/schemas/sch-not_found"
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "sch.not_found": "#/components/schemas/sch-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "rel.project_not_found": "#/components/schemas/rel-project_not_found"
                 }
               }
             },
             "examples": {
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "idp.not_found": {
+                "$ref": "#/components/examples/idp-not_found"
+              },
               "sch.not_found": {
                 "$ref": "#/components/examples/sch-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "rel.project_not_found": {
+                "$ref": "#/components/examples/rel-project_not_found"
               }
             }
           }
@@ -52589,26 +53265,139 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
+                  "$ref": "#/components/schemas/app-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-issuer_taken"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-version_conflict"
+                },
+                {
                   "$ref": "#/components/schemas/sch-already_exists"
                 },
                 {
                   "$ref": "#/components/schemas/sch-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/pol-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.registered": "#/components/schemas/app-registered",
+                  "app.revision_conflict": "#/components/schemas/app-revision_conflict",
+                  "dep.conflict": "#/components/schemas/dep-conflict",
+                  "idp.issuer_taken": "#/components/schemas/idp-issuer_taken",
+                  "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
                   "sch.already_exists": "#/components/schemas/sch-already_exists",
-                  "sch.revision_conflict": "#/components/schemas/sch-revision_conflict"
+                  "sch.revision_conflict": "#/components/schemas/sch-revision_conflict",
+                  "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
+                  "rel.revoked": "#/components/schemas/rel-revoked"
                 }
               }
             },
             "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
+              "app.revision_conflict": {
+                "$ref": "#/components/examples/app-revision_conflict"
+              },
+              "dep.conflict": {
+                "$ref": "#/components/examples/dep-conflict"
+              },
+              "idp.issuer_taken": {
+                "$ref": "#/components/examples/idp-issuer_taken"
+              },
+              "integrity.version_conflict": {
+                "$ref": "#/components/examples/integrity-version_conflict"
+              },
               "sch.already_exists": {
                 "$ref": "#/components/examples/sch-already_exists"
               },
               "sch.revision_conflict": {
                 "$ref": "#/components/examples/sch-revision_conflict"
+              },
+              "pol.revision_conflict": {
+                "$ref": "#/components/examples/pol-revision_conflict"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              }
+            }
+          }
+        }
+      },
+      "publishSchema-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
+              }
+            }
+          }
+        }
+      },
+      "publishSchema-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/flowdef-schema_fetch_failed"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal",
+                  "flowdef.schema_fetch_failed": "#/components/schemas/flowdef-schema_fetch_failed"
+                }
+              }
+            },
+            "examples": {
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "flowdef.schema_fetch_failed": {
+                "$ref": "#/components/examples/flowdef-schema_fetch_failed"
               }
             }
           }
@@ -52802,33 +53591,159 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-field_immutable"
+                },
+                {
+                  "$ref": "#/components/schemas/app-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_not_secret"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/flowdef-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/idp-field_immutable"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_downgrade"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_timeout"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_too_large"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_too_many_redirects"
+                },
+                {
+                  "$ref": "#/components/schemas/pol-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-document_too_deep"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.field_immutable": "#/components/schemas/app-field_immutable",
+                  "app.invalid": "#/components/schemas/app-invalid",
+                  "dep.invalid": "#/components/schemas/dep-invalid",
+                  "dep.variables_missing": "#/components/schemas/dep-variables_missing",
+                  "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
-                  "req.invalid": "#/components/schemas/req-invalid"
+                  "idp.field_immutable": "#/components/schemas/idp-field_immutable",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "sch.fetch_denied": "#/components/schemas/sch-fetch_denied",
+                  "sch.fetch_downgrade": "#/components/schemas/sch-fetch_downgrade",
+                  "sch.fetch_timeout": "#/components/schemas/sch-fetch_timeout",
+                  "sch.fetch_too_large": "#/components/schemas/sch-fetch_too_large",
+                  "sch.fetch_too_many_redirects": "#/components/schemas/sch-fetch_too_many_redirects",
+                  "pol.invalid": "#/components/schemas/pol-invalid",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "var.document_too_deep": "#/components/schemas/var-document_too_deep"
                 }
               }
             },
             "examples": {
+              "app.field_immutable": {
+                "$ref": "#/components/examples/app-field_immutable"
+              },
+              "app.invalid": {
+                "$ref": "#/components/examples/app-invalid"
+              },
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
+              "dep.variables_missing": {
+                "$ref": "#/components/examples/dep-variables_missing"
+              },
+              "dep.variables_not_secret": {
+                "$ref": "#/components/examples/dep-variables_not_secret"
+              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
               },
               "flowdef.invalid": {
                 "$ref": "#/components/examples/flowdef-invalid"
               },
+              "idp.field_immutable": {
+                "$ref": "#/components/examples/idp-field_immutable"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "sch.fetch_denied": {
+                "$ref": "#/components/examples/sch-fetch_denied"
+              },
+              "sch.fetch_downgrade": {
+                "$ref": "#/components/examples/sch-fetch_downgrade"
+              },
+              "sch.fetch_timeout": {
+                "$ref": "#/components/examples/sch-fetch_timeout"
+              },
+              "sch.fetch_too_large": {
+                "$ref": "#/components/examples/sch-fetch_too_large"
+              },
+              "sch.fetch_too_many_redirects": {
+                "$ref": "#/components/examples/sch-fetch_too_many_redirects"
+              },
+              "pol.invalid": {
+                "$ref": "#/components/examples/pol-invalid"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
+              },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "var.document_too_deep": {
+                "$ref": "#/components/examples/var-document_too_deep"
               }
             }
           }
@@ -52880,26 +53795,61 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/flowdef-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/sch-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-project_not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "dep.not_found": "#/components/schemas/dep-not_found",
                   "flowdef.not_found": "#/components/schemas/flowdef-not_found",
-                  "sch.not_found": "#/components/schemas/sch-not_found"
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "sch.not_found": "#/components/schemas/sch-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "rel.project_not_found": "#/components/schemas/rel-project_not_found"
                 }
               }
             },
             "examples": {
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
               "flowdef.not_found": {
                 "$ref": "#/components/examples/flowdef-not_found"
               },
+              "idp.not_found": {
+                "$ref": "#/components/examples/idp-not_found"
+              },
               "sch.not_found": {
                 "$ref": "#/components/examples/sch-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "rel.project_not_found": {
+                "$ref": "#/components/examples/rel-project_not_found"
               }
             }
           }
@@ -52912,19 +53862,93 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
+                  "$ref": "#/components/schemas/app-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-conflict"
+                },
+                {
                   "$ref": "#/components/schemas/flowdef-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-issuer_taken"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-version_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/pol-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "flowdef.revision_conflict": "#/components/schemas/flowdef-revision_conflict"
+                  "app.registered": "#/components/schemas/app-registered",
+                  "app.revision_conflict": "#/components/schemas/app-revision_conflict",
+                  "dep.conflict": "#/components/schemas/dep-conflict",
+                  "flowdef.revision_conflict": "#/components/schemas/flowdef-revision_conflict",
+                  "idp.issuer_taken": "#/components/schemas/idp-issuer_taken",
+                  "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
+                  "rel.revoked": "#/components/schemas/rel-revoked"
                 }
               }
             },
             "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
+              "app.revision_conflict": {
+                "$ref": "#/components/examples/app-revision_conflict"
+              },
+              "dep.conflict": {
+                "$ref": "#/components/examples/dep-conflict"
+              },
               "flowdef.revision_conflict": {
                 "$ref": "#/components/examples/flowdef-revision_conflict"
+              },
+              "idp.issuer_taken": {
+                "$ref": "#/components/examples/idp-issuer_taken"
+              },
+              "integrity.version_conflict": {
+                "$ref": "#/components/examples/integrity-version_conflict"
+              },
+              "pol.revision_conflict": {
+                "$ref": "#/components/examples/pol-revision_conflict"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              }
+            }
+          }
+        }
+      },
+      "publishFlowDefinition-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
               }
             }
           }
@@ -52937,6 +53961,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
                   "$ref": "#/components/schemas/internal"
                 },
                 {
@@ -52946,12 +53973,16 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
                   "internal": "#/components/schemas/internal",
                   "flowdef.schema_fetch_failed": "#/components/schemas/flowdef-schema_fetch_failed"
                 }
               }
             },
             "examples": {
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
@@ -54123,40 +55154,173 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-field_immutable"
+                },
+                {
+                  "$ref": "#/components/schemas/app-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/brnd-invalid"
                 },
                 {
                   "$ref": "#/components/schemas/brnd-missing_project_id"
                 },
                 {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_not_secret"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/flowdef-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-field_immutable"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_downgrade"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_timeout"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_too_large"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_too_many_redirects"
+                },
+                {
+                  "$ref": "#/components/schemas/pol-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-document_too_deep"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.field_immutable": "#/components/schemas/app-field_immutable",
+                  "app.invalid": "#/components/schemas/app-invalid",
                   "brnd.invalid": "#/components/schemas/brnd-invalid",
                   "brnd.missing_project_id": "#/components/schemas/brnd-missing_project_id",
+                  "dep.invalid": "#/components/schemas/dep-invalid",
+                  "dep.variables_missing": "#/components/schemas/dep-variables_missing",
+                  "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
                   "evt.invalid": "#/components/schemas/evt-invalid",
-                  "req.invalid": "#/components/schemas/req-invalid"
+                  "flowdef.invalid": "#/components/schemas/flowdef-invalid",
+                  "idp.field_immutable": "#/components/schemas/idp-field_immutable",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "sch.fetch_denied": "#/components/schemas/sch-fetch_denied",
+                  "sch.fetch_downgrade": "#/components/schemas/sch-fetch_downgrade",
+                  "sch.fetch_timeout": "#/components/schemas/sch-fetch_timeout",
+                  "sch.fetch_too_large": "#/components/schemas/sch-fetch_too_large",
+                  "sch.fetch_too_many_redirects": "#/components/schemas/sch-fetch_too_many_redirects",
+                  "pol.invalid": "#/components/schemas/pol-invalid",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "var.document_too_deep": "#/components/schemas/var-document_too_deep"
                 }
               }
             },
             "examples": {
+              "app.field_immutable": {
+                "$ref": "#/components/examples/app-field_immutable"
+              },
+              "app.invalid": {
+                "$ref": "#/components/examples/app-invalid"
+              },
               "brnd.invalid": {
                 "$ref": "#/components/examples/brnd-invalid"
               },
               "brnd.missing_project_id": {
                 "$ref": "#/components/examples/brnd-missing_project_id"
               },
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
+              "dep.variables_missing": {
+                "$ref": "#/components/examples/dep-variables_missing"
+              },
+              "dep.variables_not_secret": {
+                "$ref": "#/components/examples/dep-variables_not_secret"
+              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
               },
+              "flowdef.invalid": {
+                "$ref": "#/components/examples/flowdef-invalid"
+              },
+              "idp.field_immutable": {
+                "$ref": "#/components/examples/idp-field_immutable"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "sch.fetch_denied": {
+                "$ref": "#/components/examples/sch-fetch_denied"
+              },
+              "sch.fetch_downgrade": {
+                "$ref": "#/components/examples/sch-fetch_downgrade"
+              },
+              "sch.fetch_timeout": {
+                "$ref": "#/components/examples/sch-fetch_timeout"
+              },
+              "sch.fetch_too_large": {
+                "$ref": "#/components/examples/sch-fetch_too_large"
+              },
+              "sch.fetch_too_many_redirects": {
+                "$ref": "#/components/examples/sch-fetch_too_many_redirects"
+              },
+              "pol.invalid": {
+                "$ref": "#/components/examples/pol-invalid"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
+              },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "var.document_too_deep": {
+                "$ref": "#/components/examples/var-document_too_deep"
               }
             }
           }
@@ -54209,18 +55373,191 @@
               "oneOf": [
                 {
                   "$ref": "#/components/schemas/brnd-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-project_not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "brnd.not_found": "#/components/schemas/brnd-not_found"
+                  "brnd.not_found": "#/components/schemas/brnd-not_found",
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "sch.not_found": "#/components/schemas/sch-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "rel.project_not_found": "#/components/schemas/rel-project_not_found"
                 }
               }
             },
             "examples": {
               "brnd.not_found": {
                 "$ref": "#/components/examples/brnd-not_found"
+              },
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "idp.not_found": {
+                "$ref": "#/components/examples/idp-not_found"
+              },
+              "sch.not_found": {
+                "$ref": "#/components/examples/sch-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "rel.project_not_found": {
+                "$ref": "#/components/examples/rel-project_not_found"
+              }
+            }
+          }
+        }
+      },
+      "publishBranding-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
+                  "$ref": "#/components/schemas/app-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-issuer_taken"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-version_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/pol-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.registered": "#/components/schemas/app-registered",
+                  "app.revision_conflict": "#/components/schemas/app-revision_conflict",
+                  "dep.conflict": "#/components/schemas/dep-conflict",
+                  "idp.issuer_taken": "#/components/schemas/idp-issuer_taken",
+                  "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
+                  "rel.revoked": "#/components/schemas/rel-revoked"
+                }
+              }
+            },
+            "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
+              "app.revision_conflict": {
+                "$ref": "#/components/examples/app-revision_conflict"
+              },
+              "dep.conflict": {
+                "$ref": "#/components/examples/dep-conflict"
+              },
+              "idp.issuer_taken": {
+                "$ref": "#/components/examples/idp-issuer_taken"
+              },
+              "integrity.version_conflict": {
+                "$ref": "#/components/examples/integrity-version_conflict"
+              },
+              "pol.revision_conflict": {
+                "$ref": "#/components/examples/pol-revision_conflict"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              }
+            }
+          }
+        }
+      },
+      "publishBranding-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
+              }
+            }
+          }
+        }
+      },
+      "publishBranding-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/flowdef-schema_fetch_failed"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal",
+                  "flowdef.schema_fetch_failed": "#/components/schemas/flowdef-schema_fetch_failed"
+                }
+              }
+            },
+            "examples": {
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "flowdef.schema_fetch_failed": {
+                "$ref": "#/components/examples/flowdef-schema_fetch_failed"
               }
             }
           }
@@ -54400,19 +55737,54 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-project_not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "idp.not_found": "#/components/schemas/idp-not_found"
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "sch.not_found": "#/components/schemas/sch-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "rel.project_not_found": "#/components/schemas/rel-project_not_found"
                 }
               }
             },
             "examples": {
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
               "idp.not_found": {
                 "$ref": "#/components/examples/idp-not_found"
+              },
+              "sch.not_found": {
+                "$ref": "#/components/examples/sch-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "rel.project_not_found": {
+                "$ref": "#/components/examples/rel-project_not_found"
               }
             }
           }
@@ -54425,26 +55797,132 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
+                  "$ref": "#/components/schemas/app-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-conflict"
+                },
+                {
                   "$ref": "#/components/schemas/idp-revision_conflict"
                 },
                 {
                   "$ref": "#/components/schemas/idp-issuer_taken"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-version_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/pol-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.registered": "#/components/schemas/app-registered",
+                  "app.revision_conflict": "#/components/schemas/app-revision_conflict",
+                  "dep.conflict": "#/components/schemas/dep-conflict",
                   "idp.revision_conflict": "#/components/schemas/idp-revision_conflict",
-                  "idp.issuer_taken": "#/components/schemas/idp-issuer_taken"
+                  "idp.issuer_taken": "#/components/schemas/idp-issuer_taken",
+                  "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
+                  "rel.revoked": "#/components/schemas/rel-revoked"
                 }
               }
             },
             "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
+              "app.revision_conflict": {
+                "$ref": "#/components/examples/app-revision_conflict"
+              },
+              "dep.conflict": {
+                "$ref": "#/components/examples/dep-conflict"
+              },
               "idp.revision_conflict": {
                 "$ref": "#/components/examples/idp-revision_conflict"
               },
               "idp.issuer_taken": {
                 "$ref": "#/components/examples/idp-issuer_taken"
+              },
+              "integrity.version_conflict": {
+                "$ref": "#/components/examples/integrity-version_conflict"
+              },
+              "pol.revision_conflict": {
+                "$ref": "#/components/examples/pol-revision_conflict"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              }
+            }
+          }
+        }
+      },
+      "publishIdp-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
+              }
+            }
+          }
+        }
+      },
+      "publishIdp-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/flowdef-schema_fetch_failed"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal",
+                  "flowdef.schema_fetch_failed": "#/components/schemas/flowdef-schema_fetch_failed"
+                }
+              }
+            },
+            "examples": {
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "flowdef.schema_fetch_failed": {
+                "$ref": "#/components/examples/flowdef-schema_fetch_failed"
               }
             }
           }
@@ -55292,33 +56770,159 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-field_immutable"
+                },
+                {
+                  "$ref": "#/components/schemas/app-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_not_secret"
+                },
+                {
                   "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flowdef-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-field_immutable"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_downgrade"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_timeout"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_too_large"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_too_many_redirects"
                 },
                 {
                   "$ref": "#/components/schemas/pol-invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-document_too_deep"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "app.field_immutable": "#/components/schemas/app-field_immutable",
+                  "app.invalid": "#/components/schemas/app-invalid",
+                  "dep.invalid": "#/components/schemas/dep-invalid",
+                  "dep.variables_missing": "#/components/schemas/dep-variables_missing",
+                  "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
                   "evt.invalid": "#/components/schemas/evt-invalid",
+                  "flowdef.invalid": "#/components/schemas/flowdef-invalid",
+                  "idp.field_immutable": "#/components/schemas/idp-field_immutable",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "sch.fetch_denied": "#/components/schemas/sch-fetch_denied",
+                  "sch.fetch_downgrade": "#/components/schemas/sch-fetch_downgrade",
+                  "sch.fetch_timeout": "#/components/schemas/sch-fetch_timeout",
+                  "sch.fetch_too_large": "#/components/schemas/sch-fetch_too_large",
+                  "sch.fetch_too_many_redirects": "#/components/schemas/sch-fetch_too_many_redirects",
                   "pol.invalid": "#/components/schemas/pol-invalid",
-                  "req.invalid": "#/components/schemas/req-invalid"
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "var.document_too_deep": "#/components/schemas/var-document_too_deep"
                 }
               }
             },
             "examples": {
+              "app.field_immutable": {
+                "$ref": "#/components/examples/app-field_immutable"
+              },
+              "app.invalid": {
+                "$ref": "#/components/examples/app-invalid"
+              },
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
+              "dep.variables_missing": {
+                "$ref": "#/components/examples/dep-variables_missing"
+              },
+              "dep.variables_not_secret": {
+                "$ref": "#/components/examples/dep-variables_not_secret"
+              },
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
+              },
+              "flowdef.invalid": {
+                "$ref": "#/components/examples/flowdef-invalid"
+              },
+              "idp.field_immutable": {
+                "$ref": "#/components/examples/idp-field_immutable"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "sch.fetch_denied": {
+                "$ref": "#/components/examples/sch-fetch_denied"
+              },
+              "sch.fetch_downgrade": {
+                "$ref": "#/components/examples/sch-fetch_downgrade"
+              },
+              "sch.fetch_timeout": {
+                "$ref": "#/components/examples/sch-fetch_timeout"
+              },
+              "sch.fetch_too_large": {
+                "$ref": "#/components/examples/sch-fetch_too_large"
+              },
+              "sch.fetch_too_many_redirects": {
+                "$ref": "#/components/examples/sch-fetch_too_many_redirects"
               },
               "pol.invalid": {
                 "$ref": "#/components/examples/pol-invalid"
               },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
+              },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
+              },
+              "var.document_too_deep": {
+                "$ref": "#/components/examples/var-document_too_deep"
               }
             }
           }
@@ -55370,19 +56974,61 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/pol-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-project_not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "pol.not_found": "#/components/schemas/pol-not_found"
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "sch.not_found": "#/components/schemas/sch-not_found",
+                  "pol.not_found": "#/components/schemas/pol-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "rel.project_not_found": "#/components/schemas/rel-project_not_found"
                 }
               }
             },
             "examples": {
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "idp.not_found": {
+                "$ref": "#/components/examples/idp-not_found"
+              },
+              "sch.not_found": {
+                "$ref": "#/components/examples/sch-not_found"
+              },
               "pol.not_found": {
                 "$ref": "#/components/examples/pol-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "rel.project_not_found": {
+                "$ref": "#/components/examples/rel-project_not_found"
               }
             }
           }
@@ -55395,19 +57041,125 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
+                  "$ref": "#/components/schemas/app-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-issuer_taken"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-version_conflict"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "pol.revision_conflict": "#/components/schemas/pol-revision_conflict"
+                  "app.registered": "#/components/schemas/app-registered",
+                  "app.revision_conflict": "#/components/schemas/app-revision_conflict",
+                  "dep.conflict": "#/components/schemas/dep-conflict",
+                  "idp.issuer_taken": "#/components/schemas/idp-issuer_taken",
+                  "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
+                  "rel.revoked": "#/components/schemas/rel-revoked"
                 }
               }
             },
             "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
+              "app.revision_conflict": {
+                "$ref": "#/components/examples/app-revision_conflict"
+              },
+              "dep.conflict": {
+                "$ref": "#/components/examples/dep-conflict"
+              },
+              "idp.issuer_taken": {
+                "$ref": "#/components/examples/idp-issuer_taken"
+              },
+              "integrity.version_conflict": {
+                "$ref": "#/components/examples/integrity-version_conflict"
+              },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              }
+            }
+          }
+        }
+      },
+      "publishPolicy-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
+              }
+            }
+          }
+        }
+      },
+      "publishPolicy-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/flowdef-schema_fetch_failed"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal",
+                  "flowdef.schema_fetch_failed": "#/components/schemas/flowdef-schema_fetch_failed"
+                }
+              }
+            },
+            "examples": {
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "flowdef.schema_fetch_failed": {
+                "$ref": "#/components/examples/flowdef-schema_fetch_failed"
               }
             }
           }
@@ -56081,6 +57833,408 @@
               }
             },
             "examples": {
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "flowdef.schema_fetch_failed": {
+                "$ref": "#/components/examples/flowdef-schema_fetch_failed"
+              }
+            }
+          }
+        }
+      },
+      "publishConfiguration-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-field_immutable"
+                },
+                {
+                  "$ref": "#/components/schemas/app-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_missing"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-variables_not_secret"
+                },
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flowdef-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-field_immutable"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_downgrade"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_timeout"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_too_large"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-fetch_too_many_redirects"
+                },
+                {
+                  "$ref": "#/components/schemas/pol-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revision_unpinnable"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-unresolved_reference"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/var-document_too_deep"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.field_immutable": "#/components/schemas/app-field_immutable",
+                  "app.invalid": "#/components/schemas/app-invalid",
+                  "dep.invalid": "#/components/schemas/dep-invalid",
+                  "dep.variables_missing": "#/components/schemas/dep-variables_missing",
+                  "dep.variables_not_secret": "#/components/schemas/dep-variables_not_secret",
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "flowdef.invalid": "#/components/schemas/flowdef-invalid",
+                  "idp.field_immutable": "#/components/schemas/idp-field_immutable",
+                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
+                  "sch.fetch_denied": "#/components/schemas/sch-fetch_denied",
+                  "sch.fetch_downgrade": "#/components/schemas/sch-fetch_downgrade",
+                  "sch.fetch_timeout": "#/components/schemas/sch-fetch_timeout",
+                  "sch.fetch_too_large": "#/components/schemas/sch-fetch_too_large",
+                  "sch.fetch_too_many_redirects": "#/components/schemas/sch-fetch_too_many_redirects",
+                  "pol.invalid": "#/components/schemas/pol-invalid",
+                  "rel.invalid": "#/components/schemas/rel-invalid",
+                  "rel.revision_not_found": "#/components/schemas/rel-revision_not_found",
+                  "rel.revision_unpinnable": "#/components/schemas/rel-revision_unpinnable",
+                  "rel.unresolved_reference": "#/components/schemas/rel-unresolved_reference",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "var.document_too_deep": "#/components/schemas/var-document_too_deep"
+                }
+              }
+            },
+            "examples": {
+              "app.field_immutable": {
+                "$ref": "#/components/examples/app-field_immutable"
+              },
+              "app.invalid": {
+                "$ref": "#/components/examples/app-invalid"
+              },
+              "dep.invalid": {
+                "$ref": "#/components/examples/dep-invalid"
+              },
+              "dep.variables_missing": {
+                "$ref": "#/components/examples/dep-variables_missing"
+              },
+              "dep.variables_not_secret": {
+                "$ref": "#/components/examples/dep-variables_not_secret"
+              },
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "flowdef.invalid": {
+                "$ref": "#/components/examples/flowdef-invalid"
+              },
+              "idp.field_immutable": {
+                "$ref": "#/components/examples/idp-field_immutable"
+              },
+              "integrity.mode_invalid": {
+                "$ref": "#/components/examples/integrity-mode_invalid"
+              },
+              "sch.fetch_denied": {
+                "$ref": "#/components/examples/sch-fetch_denied"
+              },
+              "sch.fetch_downgrade": {
+                "$ref": "#/components/examples/sch-fetch_downgrade"
+              },
+              "sch.fetch_timeout": {
+                "$ref": "#/components/examples/sch-fetch_timeout"
+              },
+              "sch.fetch_too_large": {
+                "$ref": "#/components/examples/sch-fetch_too_large"
+              },
+              "sch.fetch_too_many_redirects": {
+                "$ref": "#/components/examples/sch-fetch_too_many_redirects"
+              },
+              "pol.invalid": {
+                "$ref": "#/components/examples/pol-invalid"
+              },
+              "rel.invalid": {
+                "$ref": "#/components/examples/rel-invalid"
+              },
+              "rel.revision_not_found": {
+                "$ref": "#/components/examples/rel-revision_not_found"
+              },
+              "rel.revision_unpinnable": {
+                "$ref": "#/components/examples/rel-revision_unpinnable"
+              },
+              "rel.unresolved_reference": {
+                "$ref": "#/components/examples/rel-unresolved_reference"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "var.document_too_deep": {
+                "$ref": "#/components/examples/var-document_too_deep"
+              }
+            }
+          }
+        }
+      },
+      "publishConfiguration-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "rel.permission_denied": "#/components/schemas/rel-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "rel.permission_denied": {
+                "$ref": "#/components/examples/rel-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "publishConfiguration-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-project_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "sch.not_found": "#/components/schemas/sch-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "rel.project_not_found": "#/components/schemas/rel-project_not_found"
+                }
+              }
+            },
+            "examples": {
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "idp.not_found": {
+                "$ref": "#/components/examples/idp-not_found"
+              },
+              "sch.not_found": {
+                "$ref": "#/components/examples/sch-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "rel.project_not_found": {
+                "$ref": "#/components/examples/rel-project_not_found"
+              }
+            }
+          }
+        }
+      },
+      "publishConfiguration-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/app-registered"
+                },
+                {
+                  "$ref": "#/components/schemas/app-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-issuer_taken"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-mode_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/integrity-version_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/pol-revision_conflict"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "app.registered": "#/components/schemas/app-registered",
+                  "app.revision_conflict": "#/components/schemas/app-revision_conflict",
+                  "dep.conflict": "#/components/schemas/dep-conflict",
+                  "idp.issuer_taken": "#/components/schemas/idp-issuer_taken",
+                  "integrity.mode_mismatch": "#/components/schemas/integrity-mode_mismatch",
+                  "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
+                  "rel.revoked": "#/components/schemas/rel-revoked"
+                }
+              }
+            },
+            "examples": {
+              "app.registered": {
+                "$ref": "#/components/examples/app-registered"
+              },
+              "app.revision_conflict": {
+                "$ref": "#/components/examples/app-revision_conflict"
+              },
+              "dep.conflict": {
+                "$ref": "#/components/examples/dep-conflict"
+              },
+              "idp.issuer_taken": {
+                "$ref": "#/components/examples/idp-issuer_taken"
+              },
+              "integrity.mode_mismatch": {
+                "$ref": "#/components/examples/integrity-mode_mismatch"
+              },
+              "integrity.version_conflict": {
+                "$ref": "#/components/examples/integrity-version_conflict"
+              },
+              "pol.revision_conflict": {
+                "$ref": "#/components/examples/pol-revision_conflict"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              }
+            }
+          }
+        }
+      },
+      "publishConfiguration-unprocessable-entity": {
+        "description": "Unprocessable Entity",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/integrity-would_break"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "integrity.would_break": "#/components/schemas/integrity-would_break"
+                }
+              }
+            },
+            "examples": {
+              "integrity.would_break": {
+                "$ref": "#/components/examples/integrity-would_break"
+              }
+            }
+          }
+        }
+      },
+      "publishConfiguration-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/flowdef-schema_fetch_failed"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal",
+                  "flowdef.schema_fetch_failed": "#/components/schemas/flowdef-schema_fetch_failed"
+                }
+              }
+            },
+            "examples": {
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
               "internal": {
                 "$ref": "#/components/examples/internal"
               },
@@ -58948,6 +61102,17 @@
           "$ref": "#/components/schemas/session-id"
         },
         "example": "sess_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C"
+      },
+      "expected-version": {
+        "name": "expected_version",
+        "description": "The `version` the caller last saw. Only for a project whose\n`integrity_mode` is `validate_on_save`: when the project's configuration\nhas changed since, the save answers `409` with\n`integrity.version_conflict`, naming the current version, and writes\nnothing. Other projects ignore it.\n",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "maxLength": 128,
+          "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C1"
+        }
       },
       "team-id": {
         "name": "team_id",
