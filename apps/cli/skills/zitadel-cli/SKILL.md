@@ -55,7 +55,7 @@ passes. Each of `doctor`'s `data.checks` has a `category`: `versions`,
 The CLI requires Node.js 24+.
 
 The app's framework must be at or above a minimum version: Next.js 15.2.3,
-React 18, Vue 3.2, Nuxt 4, Angular 19, Solid 1.6, Svelte 5, Qwik 2.0.0-beta.45.
+React 18, Vue 3.2, Nuxt 4, Angular 19, Solid 1.6, Svelte 5, Qwik 2.0.0-rc.6.
 Newer major versions are not refused.
 
 The skills that add sign-in to an app's code (zitadel-add-login and one per

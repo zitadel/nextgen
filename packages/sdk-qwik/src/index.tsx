@@ -709,8 +709,8 @@ const SessionContent = (props: { gate: ReturnType<typeof sessionGate>; children?
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
  *
- * A `<Slot />` of your own component and styles from `useStylesScoped$` work inside it from Qwik
- * 2.0.0-rc.6. Qwik writes the content of such a `<Slot />` into the page source while it is not shown.
+ * Qwik writes the content of a `<Slot />` of your own component into the page source while it is not
+ * shown.
  *
  * @example
  * ```tsx
@@ -738,8 +738,8 @@ export const ZitadelSignedIn = (props: { children?: JSXOutput }) => {
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
  *
- * A `<Slot />` of your own component and styles from `useStylesScoped$` work inside it from Qwik
- * 2.0.0-rc.6. Qwik writes the content of such a `<Slot />` into the page source while it is not shown.
+ * Qwik writes the content of a `<Slot />` of your own component into the page source while it is not
+ * shown.
  *
  * @example
  * ```tsx

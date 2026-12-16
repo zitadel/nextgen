@@ -30,7 +30,7 @@ This package targets **Qwik 2**.
 pnpm add @zitadel/sdk-qwik@latest
 ```
 
-The package declares a peer dependency on `@qwik.dev/core` (`^2.0.0-beta.45`),
+The package declares a peer dependency on `@qwik.dev/core` (`^2.0.0-rc.6`),
 so the host app must be on **Qwik 2**. TypeScript ≥ 5.0 is required — the
 published types re-export with `export type *`, a 5.0 feature.
 
@@ -192,7 +192,7 @@ Confirm the current surface before wiring — do not rely on memory:
 ## Gotchas
 
 - **Server rendering.** If your app renders on the server, pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow. `ZitadelLogout` and `ZitadelSession` do the same, and the other string and boolean options (`purpose`, `flowName`, `postSignInUrl`, `forcePostSignInUrl`, `resumeFlowId`, `postSignOutUrl`, `variant`, `theme`, `heading`, `logoutLabel`, `lang`, `suppressHeader`, `suppressPasswordToggle`) are written as attributes too. A `project` handle contributes its `projectId`, `proxyPath`, `url` and `publishableKey` as attributes; the rest of the handle, and `locales`, are set as element properties after hydration, so a widget that needs `locales` still gets them only on the client.
-- **Qwik 2 only.** The peer dep is `@qwik.dev/core ^2.0.0-beta.45` and imports
+- **Qwik 2 only.** The peer dep is `@qwik.dev/core ^2.0.0-rc.6` and imports
   come from `@qwik.dev/core` (not `@builder.io/qwik`). A Qwik 1 app will not
   satisfy the peer range.
 - **Proxying is same-origin.** The widgets call `${proxyPath}/…` same-origin

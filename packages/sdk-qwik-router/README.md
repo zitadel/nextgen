@@ -21,7 +21,7 @@ both sections.
 
 ## Requirements
 
-Peer dependencies: `@qwik.dev/core` and `@qwik.dev/router`, both `^2.0.0-beta.45`.
+Peer dependencies: `@qwik.dev/core` and `@qwik.dev/router`, both `^2.0.0-rc.6`.
 
 TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes](https://github.com/zitadel/nextgen/blob/main/packages/AGENTS.md).
 
@@ -265,7 +265,7 @@ They read the same session as `useSession()`. Neither shows anything on the serv
 
 They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
 
-A `<Slot />` of your own component and styles from `useStylesScoped$` work inside them from Qwik 2.0.0-rc.6. Qwik writes the content of such a `<Slot />` into the page source while it is not shown.
+Qwik writes the content of a `<Slot />` of your own component into the page source while it is not shown.
 
 ## Reading the signed-in user in components
 

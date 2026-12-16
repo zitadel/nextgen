@@ -34,7 +34,7 @@ Install both as **dev dependencies**: Qwik bundles `devDependencies` into the
 server build and leaves `dependencies` external, and its optimizer compiles the
 widgets of `@zitadel/sdk-qwik` (which `/components` re-exports) only when the app
 lists the package itself. Peer deps: `@qwik.dev/core` and
-`@qwik.dev/router`, both `^2.0.0-beta.45`. A Qwik 1 app (`@builder.io/qwik-city`)
+`@qwik.dev/router`, both `^2.0.0-rc.6`. A Qwik 1 app (`@builder.io/qwik-city`)
 must migrate to `@qwik.dev/*` first.
 
 The project admits the app by its origin, so run the dev server on that port
