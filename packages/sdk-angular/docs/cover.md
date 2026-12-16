@@ -10,7 +10,8 @@ Angular components for the Zitadel sign-in UI, for client-side single-page apps.
 - {@link public-api!injectSession | injectSession} tells your own components whether a user is signed in and who, for header navigation and account menus. It returns signals.
 - {@link public-api!ZitadelSessionService | ZitadelSessionService} and {@link public-api!ZitadelUserService | ZitadelUserService} are the same read as injectable services, for resolvers and your own services.
 - `signedIn()` and `signedOut()`, from `@zitadel/sdk-angular/router`, are functional route guards.
-- {@link public-api!configureZitadel | configureZitadel} builds the frozen {@link public-api!ZitadelProject | ZitadelProject} handle you pass to each component through `[project]`. Call it once per app.
+- {@link public-api!provideZitadel | provideZitadel} registers the project once in `app.config.ts`, so every widget and hook reads it without a `project` input. Use it for setup.
+- {@link public-api!configureZitadel | configureZitadel} builds the frozen {@link public-api!ZitadelProject | ZitadelProject} handle you pass to each component through `[project]`. Call it once per app, or let `provideZitadel()` make the call for you.
 - {@link public-api!getApi | getApi} and {@link public-api!getZitadelConfig | getZitadelConfig} are the same functions every other SDK exports: the typed API client for a project handle, and the handle registered by {@link public-api!configureZitadel | configureZitadel}.
 - `businessLocales` is the business copy overlay of `@zitadel/components`, re-exported so a scaffolded app can pass it as `locales` without depending on that package directly.
 
@@ -32,4 +33,4 @@ The package loads without a DOM, because the edge build of `@zitadel/components`
 
 ## Where to go next
 
-Read the [README](https://github.com/zitadel/nextgen/tree/main/packages/sdk-angular#readme) for installation, the full props and events tables and deployment notes. Start from {@link public-api!configureZitadel | configureZitadel} and {@link public-api!ZitadelLogin | ZitadelLogin}, then {@link public-api!injectSession | injectSession} for your own UI.
+Read the [README](https://github.com/zitadel/nextgen/tree/main/packages/sdk-angular#readme) for installation, the full props and events tables and deployment notes. Start from {@link public-api!provideZitadel | provideZitadel} and {@link public-api!ZitadelLogin | ZitadelLogin}, then {@link public-api!injectSession | injectSession} for your own UI.
