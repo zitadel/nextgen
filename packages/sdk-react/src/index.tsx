@@ -613,7 +613,9 @@ export function ZitadelSignedIn({
   children?: React.ReactNode | (() => React.ReactNode);
 }): React.ReactElement {
   const shown = sessionGate(useSession()) === "signed-in";
-  return <>{shown ? (typeof children === "function" ? children() : children) : null}</>;
+  const visible = shown ? children : null;
+  const content = typeof visible === "function" ? visible() : visible;
+  return <>{content}</>;
 }
 
 /**
@@ -649,5 +651,7 @@ export function ZitadelSignedOut({
   children?: React.ReactNode | (() => React.ReactNode);
 }): React.ReactElement {
   const shown = sessionGate(useSession()) === "signed-out";
-  return <>{shown ? (typeof children === "function" ? children() : children) : null}</>;
+  const visible = shown ? children : null;
+  const content = typeof visible === "function" ? visible() : visible;
+  return <>{content}</>;
 }

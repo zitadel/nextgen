@@ -35,7 +35,8 @@ const ZitadelSignedIn = defineComponent({
   setup(_props, { slots }) {
     const { status } = useSession();
     return () => {
-      return sessionGate({ status: status.value }) === "signed-in" ? slots.default?.() : null;
+      const shown = sessionGate({ status: status.value }) === "signed-in";
+      return shown ? slots.default?.() : null;
     };
   },
 });

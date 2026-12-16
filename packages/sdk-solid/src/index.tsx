@@ -9,7 +9,7 @@ import type {
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
-import { type JSX, type ParentProps, Show } from "solid-js";
+import { type JSX, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { sessionGate } from "@zitadel/sdk-core/session";
 
@@ -655,9 +655,18 @@ export function ZitadelSession(props: ZitadelSessionProps): JSX.Element {
  * }
  * ```
  */
-export function ZitadelSignedIn(props: ParentProps): JSX.Element {
+export function ZitadelSignedIn(props: {
+  children?: JSX.Element | (() => JSX.Element);
+}): JSX.Element {
   const session = useSession();
-  return <Show when={sessionGate(session) === "signed-in"}>{props.children}</Show>;
+  const shown = () => {
+    return sessionGate(session) === "signed-in";
+  };
+  const content = () => {
+    const visible = props.children;
+    return typeof visible === "function" ? visible() : visible;
+  };
+  return <Show when={shown()}>{content()}</Show>;
 }
 
 /**
@@ -687,7 +696,16 @@ export function ZitadelSignedIn(props: ParentProps): JSX.Element {
  * }
  * ```
  */
-export function ZitadelSignedOut(props: ParentProps): JSX.Element {
+export function ZitadelSignedOut(props: {
+  children?: JSX.Element | (() => JSX.Element);
+}): JSX.Element {
   const session = useSession();
-  return <Show when={sessionGate(session) === "signed-out"}>{props.children}</Show>;
+  const shown = () => {
+    return sessionGate(session) === "signed-out";
+  };
+  const content = () => {
+    const visible = props.children;
+    return typeof visible === "function" ? visible() : visible;
+  };
+  return <Show when={shown()}>{content()}</Show>;
 }

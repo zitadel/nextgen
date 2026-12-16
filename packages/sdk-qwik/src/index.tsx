@@ -704,8 +704,9 @@ const SessionContent = (props: {
   const written = rendered.value;
   // In the browser the store answers, because the signal is stale while no session component is mounted.
   const gate = isServer ? written : sessionGate(sessionStore().getSnapshot());
-  const children = gate === props.gate ? props.children : null;
-  const content = typeof children === "function" ? children() : children;
+  const shown = gate === props.gate;
+  const visible = shown ? props.children : null;
+  const content = typeof visible === "function" ? visible() : visible;
   return (
     <>
       <SessionConnector rendered={rendered} shown={gate} />

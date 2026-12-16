@@ -7,9 +7,10 @@
   let { children }: { children?: Snippet } = $props();
 
   const session = useSession();
+  const shown = $derived(sessionGate($session) === 'signed-in');
 </script>
 
-{#if sessionGate($session) === 'signed-in'}
+{#if shown}
   {@render children?.()}
 {/if}
 
