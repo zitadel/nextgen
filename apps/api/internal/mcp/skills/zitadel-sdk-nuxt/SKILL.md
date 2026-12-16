@@ -167,6 +167,9 @@ component attributes against the installed version rather than assuming.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Project id is mandatory.** Without `NUXT_PUBLIC_ZITADEL_PROJECT_ID` (or
   `runtimeConfig.public.zitadelProjectId`) the plugin silently skips
   `configureZitadel()`, so `useZitadelProject()` is `null` and

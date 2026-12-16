@@ -12,6 +12,7 @@
 import type { ZitadelJwtPayload } from "./jwt.js";
 
 import { API_PREFIX, apiBaseUrl, DEFAULT_PROXY_PATH } from "@zitadel/api/runtime/base-url";
+import { RETURN_PATH_PARAM } from "@zitadel/api/runtime/return-path";
 import { joinURL } from "ufo";
 
 import { isJwtShaped, verifyJwt } from "./jwt.js";
@@ -135,13 +136,6 @@ export function matchesRoutes(pathname: string, routes: readonly string[]): bool
     });
   });
 }
-
-/**
- * The name of the query parameter that carries the path of a signed-out request to the login page.
- *
- * The `<zitadel-login>` widget reads it and returns there after sign-in.
- */
-const RETURN_PATH_PARAM = "next";
 
 /**
  * Builds the address that a signed-out request for a protected route is redirected to.

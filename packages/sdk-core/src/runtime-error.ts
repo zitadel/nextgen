@@ -14,6 +14,10 @@
  * - `E_ZITADEL_SESSION_READ_FAILED`: the proxy answered something other than a session or a
  *   signed-out answer.
  * - `E_ZITADEL_HOOK_OUTSIDE_COMPONENT`: a hook ran where its framework cannot clean up after it.
+ * - `E_ZITADEL_NO_BROWSER`: `signIn` or `signOut` ran on a server, where there is no page to act on.
+ * - `E_ZITADEL_NAVIGATION_REFUSED`: `signIn` or `signOut` was given a target it does not navigate to.
+ * - `E_ZITADEL_SIGN_OUT_NO_PROJECT`: `signOut` ran before `configureZitadel`.
+ * - `E_ZITADEL_SIGN_OUT_FAILED`: the session could not be revoked, so the user is still signed in.
  *
  * New codes may be added, so handle an unknown code with a default branch.
  *
@@ -41,9 +45,10 @@ export class ZitadelRuntimeError extends Error {
    *
    * @param code - The stable error code.
    * @param message - What is wrong and which variable fixes it.
+   * @param options - The standard error options, such as the `cause`.
    */
-  constructor(code: string, message: string) {
-    super(message);
+  constructor(code: string, message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = "ZitadelRuntimeError";
     this.code = code;
   }

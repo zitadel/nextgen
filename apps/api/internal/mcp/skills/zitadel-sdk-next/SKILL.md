@@ -182,6 +182,9 @@ Confirm names against those before writing code.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Never import the package root from a `"use client"` module.** The root
   re-exports the server-only `getAuth()`; pulling it into a client graph fails the
   build. Client code imports `useSession` and `sessionStore` from `/components`, `useAuth` and `AuthContextProvider` from `/react`, and client types from `/session`.

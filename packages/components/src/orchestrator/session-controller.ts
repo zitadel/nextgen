@@ -3,11 +3,11 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 import { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
 import { AuthUnauthorizedError, SessNotFoundError } from "@zitadel/api/generated/errors";
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
+import { endSession } from "@zitadel/api/runtime/session-end";
 
-import { getSession, revokeSession } from "./api-client.js";
+import { getSession } from "./api-client.js";
 import type { resolveApi } from "./resolve-api.js";
 import { emit } from "../internal/emit.js";
-import { SessionBroadcast } from "../session/broadcast.js";
 
 type Resolved = ReturnType<typeof resolveApi>;
 
@@ -204,10 +204,21 @@ export class SessionController implements ReactiveController {
     // Another tab's change can clear the identity while the revoke runs.
     const signedOut = { display: this.display, identifier: this.identifier };
 
-    let ended: boolean;
+    let attached = false;
     try {
       const { client, project } = this.resolve();
-      ended = await revokeSession(client, project);
+      await endSession({
+        client,
+        project,
+        target: this.host,
+        detail: signedOut,
+        onRevoked: () => {
+          // Stopped, not reset: no other read starts, and an earlier answer cannot show the user again.
+          this.currentRead?.abort();
+          attached = this.host.isConnected;
+          onRevoked?.();
+        },
+      });
     } catch (error) {
       const detail = sessionErrorDetail(error, "signout");
       this.errorMessage = detail.message;
@@ -217,14 +228,6 @@ export class SessionController implements ReactiveController {
       return false;
     }
 
-    // Stopped, not reset: no other read starts, and an earlier answer cannot show the user again.
-    this.currentRead?.abort();
-    const attached = this.host.isConnected;
-    onRevoked?.();
-    if (ended) {
-      SessionBroadcast.shared()?.announce("signed-out");
-    }
-    await emit(this.host, "zitadel-signout", signedOut, { waitForListeners: true });
     this.loading = false;
     this.host.requestUpdate();
     return attached;

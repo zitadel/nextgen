@@ -756,6 +756,10 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelClientSession",
   ];
   /**
+   * The session actions every UI SDK and every widget entry exports (ADR 090, "Signing in and out").
+   */
+  const ACTION_NAMES = ["signIn", "signOut", "ZitadelSignInOptions", "ZitadelSignOutOptions"];
+  /**
    * The user names every UI SDK exports (ADR 090, "Reading the session").
    */
   const USER_NAMES = ["userStore", "ZitadelUserResult", "ZitadelUserSnapshot", "ZitadelUserStore"];
@@ -808,9 +812,10 @@ describe("SDK public API ↔ the standard", () => {
           "businessLocales",
           ...SESSION_NAMES,
           ...USER_NAMES,
+          ...ACTION_NAMES,
         ];
       case "widgets":
-        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES, ...USER_NAMES];
+        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES, ...USER_NAMES, ...ACTION_NAMES];
       case "client":
         return [...SETUP, ...(entry.widgets ? ["businessLocales"] : [])];
       case "server":

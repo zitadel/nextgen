@@ -79,6 +79,13 @@ export type {
  */
 export { sessionStore, useSession } from "@zitadel/sdk-react";
 
+/*
+ * The session actions. Reading the session is a hook; signing in and signing out are plain
+ * functions that run in the browser only.
+ */
+export { signIn, signOut } from "@zitadel/sdk-react";
+export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-react";
+
 /**
  * Subscribes to nothing.
  *

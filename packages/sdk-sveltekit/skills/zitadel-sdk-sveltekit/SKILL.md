@@ -141,6 +141,9 @@ names and defaults against the installed version rather than assuming.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Import widgets from `/components`, not `/server` or `/client`.** Those two
   entries load on edge runtimes and export no widgets.
 - **Mount the widgets client-side only.** Their config is set as element

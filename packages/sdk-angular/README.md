@@ -162,6 +162,22 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 
 Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with a server-side read instead.
 
+## Signing in and signing out
+
+Reading the session is a hook, and doing something with it is a function. `signIn` and `signOut` are plain functions: call them from an event handler or any other code in the browser. They are not hooks and need no component. On a server they throw.
+
+```ts
+import { signIn, signOut } from "@zitadel/sdk-angular";
+
+signIn({ redirectTo: "/reports" });
+
+await signOut({ redirectTo: "/" });
+```
+
+`signIn({ redirectTo, loginPath })` sends the browser to `loginPath`, which is `/login` unless you pass another, with `?next=<redirectTo>` when you pass `redirectTo`. `ZitadelLogin` on that page returns to the path after sign-in. `redirectTo` must be a path on your app's own origin, such as `/reports?tab=open`; anything else throws and nothing is navigated.
+
+`signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, tells the other tabs of the site as `ZitadelLogout` does, updates every session and user hook, and then navigates to `redirectTo` when you pass one. A user who is already signed out counts as success. If the session cannot be revoked, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched. A `ZitadelSession` or `ZitadelLogout` that is mounted on the page does not update by itself, so pass `redirectTo` to leave the page.
+
 ## Reading the signed-in user
 
 `injectUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `injectSession()` so a page that uses both causes one request, and it never carries a token. It keeps its answer for the rest of the page's life, as the session hook does, and it reads again whenever the session hook does. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. Call it in an injection context; `status`, `user`, `error` and `isRefreshing` are read-only signals, read as `user.status()`. `loading` means unknown and `error` means no answer yet, and neither means signed out.

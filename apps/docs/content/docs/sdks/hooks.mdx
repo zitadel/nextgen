@@ -45,6 +45,15 @@ If the read after a sign-out fails, the store keeps the previous `authenticated`
 
 When `postSignInUrl` or `postSignOutUrl` is set, sign-in and sign-out navigate there, so the next page load reads the session again.
 
+## Signing in and signing out
+
+Reading the session is a hook, and doing something with it is a function. Every UI SDK and every framework SDK's `components` entry exports `signIn` and `signOut`, with the same options and behavior. They are plain functions that run in the browser.
+
+| Function | What it does |
+| --- | --- |
+| `signIn({ redirectTo, loginPath })` | Sends the browser to `loginPath`, which is `/login` by default, with `?next=<redirectTo>` when `redirectTo` is given. `redirectTo` must be a path on the app's own origin, otherwise the function throws and nothing is navigated. |
+| `signOut({ redirectTo })` | Revokes the session in the project of `configureZitadel()`, tells the other tabs of the site, updates the session and user hooks, then navigates to `redirectTo` when it is given. A user who is already signed out counts as success. If the session cannot be revoked, or `redirectTo` is not an http or https target, the promise rejects and nothing is navigated. |
+
 ## Server and hydration
 
 On a server, and during hydration, every hook reports `loading` and reads nothing, so the first client render matches the server markup. A failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure.

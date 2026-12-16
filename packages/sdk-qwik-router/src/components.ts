@@ -64,6 +64,13 @@ export type {
   ZitadelSessionErrorDetail,
 } from "@zitadel/sdk-qwik";
 
+/*
+ * The session actions. Reading the session is a hook; signing in and signing out are plain
+ * functions that run in the browser only.
+ */
+export { signIn, signOut } from "@zitadel/sdk-qwik";
+export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-qwik";
+
 /**
  * The signed-in user read of `@zitadel/sdk-qwik`, re-exported by name: the hook that returns the user for a component, and
  * the shared store it reads from. Browser only, like the session read.

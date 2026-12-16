@@ -1,4 +1,5 @@
 import { _resetConfigForTesting, configureZitadel } from "@zitadel/api/config";
+import { revokeSession } from "@zitadel/api/runtime/session-end";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -9,7 +10,6 @@ import {
   startFlow,
   submitStep,
   getCurrentStep,
-  revokeSession,
 } from "./api-client.js";
 import { resolveApi } from "./resolve-api.js";
 
