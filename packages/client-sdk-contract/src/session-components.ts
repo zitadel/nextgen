@@ -65,6 +65,9 @@ export function describeSessionComponents<Fixtures extends { mock: SessionReadMo
       const released = new Promise<void>((resolve) => {
         release = resolve;
       });
+      onTestFinished(() => {
+        release();
+      });
       mock.delayNextSessionReadUntil(released);
       mock.refuseNextSessionRead(502, failure);
 
@@ -160,6 +163,9 @@ export function describeSessionComponents<Fixtures extends { mock: SessionReadMo
       let release = (): void => {};
       const released = new Promise<void>((resolve) => {
         release = resolve;
+      });
+      onTestFinished(() => {
+        release();
       });
       mock.delayNextSessionReadUntil(released);
       const refreshed = store().refresh();
