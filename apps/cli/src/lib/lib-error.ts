@@ -59,8 +59,25 @@ const UNSPOKEN: ReadonlySet<string> = new Set([
   "raised",
 ]);
 
+/**
+ * What only the run that hit a failure can know, by the name a row's
+ * placeholder uses. The set is closed, so a misspelled name is a compile error.
+ */
+export type RunFacts = Readonly<{
+  /** The command that runs the same thing again. */
+  retry?: unknown;
+  /** The command that installs the packages by hand. */
+  install?: unknown;
+  /** What the underlying failure said. */
+  problem?: string;
+  /** The processes listening on the port that is taken. */
+  listeners?: unknown;
+  /** The command that starts on another port. */
+  alternate?: unknown;
+}>;
+
 /** What each failure's run added to it, kept off the error so no report shows it. */
-const runFacts = new WeakMap<ZitadelLibError, Readonly<Record<string, unknown>>>();
+const runFacts = new WeakMap<ZitadelLibError, RunFacts>();
 
 /** The facts each failure was made with, where it was made with any. */
 const stated = new WeakMap<ZitadelLibError, Readonly<Record<string, unknown>>>();
@@ -135,7 +152,7 @@ export abstract class ZitadelLibError extends Error {
    * @param facts - The facts, by the name a row's placeholder uses.
    * @returns This error, to throw again.
    */
-  given(facts: Readonly<Record<string, unknown>>): this {
+  given(facts: RunFacts): this {
     runFacts.set(this, facts);
 
     return this;
@@ -146,7 +163,7 @@ export abstract class ZitadelLibError extends Error {
    *
    * @returns The facts, by name; none when nothing was added.
    */
-  get runFacts(): Readonly<Record<string, unknown>> {
+  get runFacts(): RunFacts {
     return runFacts.get(this) ?? {};
   }
 
