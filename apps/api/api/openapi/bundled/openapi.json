@@ -31177,7 +31177,7 @@
           },
           "template": {
             "type": "string",
-            "description": "Template hint for rendering (logo, colors).",
+            "description": "Template hint for rendering (logo, colors). A client's `idp_hint` that\nnames it selects this provider when no other provider on the step\nshares the template.\n",
             "example": "google"
           }
         }
@@ -31362,6 +31362,11 @@
               "$ref": "#/components/schemas/sso-provider"
             },
             "default": []
+          },
+          "sso_hint": {
+            "type": "string",
+            "description": "The `id` of the provider in `sso_providers` the authorization request\nasked to sign in with, so the page can start that sign-in at once,\nwithout waiting for a click. Set when the request carries `idp_hint`\n(Claude sends `idp_hint=claude` when a person chooses Continue with\nClaude on a connector) or `target_flow=chatgpt_siwc` (ChatGPT's\nContinue with ChatGPT), and the step offers a provider whose `id` is\nthat value, or one provider whose `template` is. Present only on the\nresponse that starts the flow, so a page that returns to the flow\noffers the usual choice. The server repeats it on every `createFlow`\nfor the same authorization request, so a custom page follows it once\nitself. The hint proves nothing about the person: the provider's\nsign-in still runs, and the consent step runs whenever the client\nneeds it (always on first use for a client such as Claude or ChatGPT).\n",
+            "example": "claude"
           },
           "challenge": {
             "type": "object",
@@ -35893,7 +35898,7 @@
               "google",
               "okta"
             ],
-            "description": "A hint for rendering the provider (logo, colors). It carries no protocol behavior: behavior comes only from the protocol blocks."
+            "description": "A hint for rendering the provider (logo, colors). It also lets a client's `idp_hint` (such as `claude`) name the connection when one connection on the step has this template. It carries no protocol behavior: behavior comes only from the protocol blocks."
           },
           "display_name": {
             "type": "string",

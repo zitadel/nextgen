@@ -507,6 +507,95 @@ describe("<zitadel-login> with identity providers", () => {
     });
   });
 
+  describe("a flow that names the provider to start (Continue with Claude)", () => {
+    /** The mock's own start response, with the server's `sso_hint` added. */
+    async function hintedStart(hint: string): Promise<void> {
+      const res = await fetch(`${API_BASE}/api/v1/projects/demo-project/flows`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ purpose: "login" }),
+      });
+      const base = (await res.json()) as { step: Record<string, unknown> };
+      server.use(
+        http.post(
+          "*/flows",
+          () =>
+            HttpResponse.json({ ...base, step: { ...base.step, sso_hint: hint } }, { status: 201 }),
+          { once: true },
+        ),
+      );
+    }
+
+    /** Mount on `location`, with navigation stubbed, and wait a little for a submit. */
+    async function mountOn(
+      location: string,
+    ): Promise<{ submits: unknown[]; navigations: string[] }> {
+      const original = window.location.href;
+      window.history.replaceState({}, "", location);
+      try {
+        const navigations = await withStubbedNavigation(async () => {
+          const element = document.createElement("zitadel-login") as ZitadelLogin;
+          element.purpose = "login";
+          element.project = testProject;
+          host.appendChild(element);
+          // A started sign-in shows the loader, not the buttons.
+          await waitFor(
+            () =>
+              element.shadowRoot?.querySelector("zl-sso-providers") ??
+              mock.getCaptured().find((entry) => entry.kind === "submitFlowStep"),
+          );
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        });
+        const submits = mock.getCaptured().filter((entry) => entry.kind === "submitFlowStep");
+        return { submits, navigations };
+      } finally {
+        window.history.replaceState({}, "", original);
+      }
+    }
+
+    afterEach(() => {
+      window.sessionStorage.clear();
+    });
+
+    it("starts that provider's sign-in without a click", async () => {
+      await hintedStart(ACME.id);
+
+      const { submits, navigations } = await mountOn("/login?auth_request=authreq_hint");
+
+      expect(submits).toHaveLength(1);
+      expect(submits[0]).toMatchObject({ body: { action: "sso", sso_provider_id: ACME.id } });
+      expect(navigations).toEqual(["https://idp.mock.invalid/authorize"]);
+    });
+
+    it("starts it once per authorization request, so a person who comes back can choose", async () => {
+      await hintedStart(ACME.id);
+      await mountOn("/login?auth_request=authreq_once");
+      host.replaceChildren();
+      mock.reset();
+      await hintedStart(ACME.id);
+
+      const { submits } = await mountOn("/login?auth_request=authreq_once");
+
+      expect(submits).toHaveLength(0);
+    });
+
+    it("ignores a hint without an authorization request", async () => {
+      await hintedStart(ACME.id);
+
+      const { submits } = await mountOn("/login");
+
+      expect(submits).toHaveLength(0);
+    });
+
+    it("ignores a hint naming a provider the step does not offer", async () => {
+      await hintedStart("claude");
+
+      const { submits } = await mountOn("/login?auth_request=authreq_other");
+
+      expect(submits).toHaveLength(0);
+    });
+  });
+
   describe("when the server answers flow.sso_user_schema_mismatch", () => {
     it("starts a fresh flow whose notice does not ask the visitor to start again", async () => {
       server.use(

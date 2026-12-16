@@ -182,6 +182,27 @@ function authRequestFromLocation(): string {
 }
 
 /**
+ * The provider a new flow asks the page to start without a click
+ * (`step.sso_hint`), when Claude's or ChatGPT's connector sign-up sent the
+ * person here. Claimed once per authorization request in this tab: a person
+ * who comes back from the provider, or a flow that starts over, sees the
+ * usual choice instead of being sent away again. Without session storage
+ * (a sandboxed frame) the hint is not followed, since nothing would stop a
+ * second round trip.
+ */
+function claimSsoHint(authRequest: string, hint: string | undefined): string {
+  if (!authRequest || !hint || typeof window === "undefined") return "";
+  const key = `zitadel-login:sso-hint:${authRequest}`;
+  try {
+    if (window.sessionStorage.getItem(key) !== null) return "";
+    window.sessionStorage.setItem(key, hint);
+  } catch {
+    return "";
+  }
+  return hint;
+}
+
+/**
  * The page URL the callback sends the browser back to, with this flow's id
  * in the query so the reload resumes the flow (see {@link flowIdFromLocation}).
  * Set, not appended: a page already carrying `?flow=` from an earlier return
@@ -1096,6 +1117,7 @@ export class ZitadelLogin extends ZitadelSurface {
   private async startFlow(): Promise<void> {
     this.loading = true;
     this.startupError = null;
+    let hinted = "";
     try {
       // Resolve inside the try so a missing configuration surfaces through
       // `handleTransportError` (rendered as `startupError`) rather than as an
@@ -1139,6 +1161,10 @@ export class ZitadelLogin extends ZitadelSurface {
         wire = await apiStartFlow(client, cfg, request).catch((error: unknown) => {
           throw describeStartError(error, projectId, request);
         });
+        // A flow started over after a refusal shows why instead.
+        if (!this.restarting && !this.preview) {
+          hinted = claimSsoHint(authRequest, wire.step.sso_hint);
+        }
       }
       if (this.restarting) {
         wire = { ...wire, step: { ...wire.step, error: this.restartNotice } };
@@ -1157,6 +1183,11 @@ export class ZitadelLogin extends ZitadelSurface {
     }
     // After `loading` has settled: the `loading` preview holds it back up.
     if (this.preview) this.applyPreviewState();
+    // After `loading` has settled too, which `submit` waits for. The step
+    // must still offer the provider: the response may have been replaced.
+    if (hinted && this.response?.step.sso_providers?.some((p) => p.id === hinted)) {
+      void this.submit(SSO_ACTION, undefined, hinted);
+    }
   }
 
   /**
