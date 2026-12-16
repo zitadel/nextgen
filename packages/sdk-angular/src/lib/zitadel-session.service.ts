@@ -17,6 +17,9 @@ import { SharedResources } from "./hooks/shared-resources.js";
  * the answer before it decides anything awaits {@link ZitadelSessionService.settled}. To protect a
  * route, use the `signedIn()` guard of `@zitadel/sdk-angular/router`.
  *
+ * The name ends in `Service`, a suffix outside the usual ones of this SDK family: `ZitadelSession` is the widget, and
+ * Angular's auth libraries name their injectable `<X>Service`.
+ *
  * @example
  * ```ts
  * import { Component, inject } from "@angular/core";

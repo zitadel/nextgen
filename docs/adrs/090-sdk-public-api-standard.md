@@ -141,6 +141,9 @@ Rules that follow:
   (`ZitadelLoginSolidProps`, `ZitadelLoginReactProps`, `ZitadelLoginSvelteProps`)
   and the `Zitadel*Config`, `Zitadel*Handlers` and `ZitadelWidgetAttributes`
   layers are not exported.
+- **Angular's services keep the `Service` suffix.** `ZitadelSession` is the widget, so the
+  injectable cannot take the bare name, and Angular's auth libraries name theirs `<X>Service`
+  (`AuthService`, `MsalService`, `OidcSecurityService`). `ZitadelUserService` pairs with it.
 - **Angular's components have no `Component` suffix.** Angular's own style
   guide stopped asking for it in v20 and the CLI no longer generates it, so
   the classes are `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession`, as in

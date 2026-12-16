@@ -1,6 +1,10 @@
-import { Component, EnvironmentInjector, runInInjectionContext } from "@angular/core";
-import type { ActivatedRouteSnapshot, RouterStateSnapshot } from "@angular/router";
-import { provideRouter } from "@angular/router";
+import { Component } from "@angular/core";
+import {
+  provideRouter,
+  RouterOutlet,
+  withEnabledBlockingInitialNavigation,
+  withNavigationErrorHandler,
+} from "@angular/router";
 
 import { signedIn, signedOut } from "../router/public-api";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
@@ -56,36 +60,56 @@ export async function renderServer(
 }
 
 /**
- * Runs one of the route guards inside a real Angular server application.
+ * Server-renders `/profile` of a real Angular application whose route has one of the guards.
  *
- * @param guard - The guard to run, by name, with its default options.
- * @returns `"rendered"` when the guard lets the route through, and otherwise the message it threw.
+ * @param guard - The guard of the route, by name, with its default options.
+ * @returns `"rendered"` when the page rendered, and otherwise the message the navigation failed with.
  */
 export async function renderGuardedServer(guard: "signedIn" | "signedOut"): Promise<string> {
-  const outcome = { message: "" };
+  const failures: string[] = [];
 
-  @Component({ selector: "app-root", template: "" })
+  @Component({ template: "guarded page" })
+  class Guarded {}
+
+  @Component({ selector: "app-root", imports: [RouterOutlet], template: "<router-outlet />" })
   class Root {}
 
-  await renderApplication(
-    async (context) => {
-      const appRef = await bootstrapApplication(
+  const html = await renderApplication(
+    (context) =>
+      bootstrapApplication(
         Root,
-        { providers: [provideServerRendering(), provideRouter([])] },
+        {
+          providers: [
+            provideServerRendering(),
+            provideRouter(
+              [
+                {
+                  path: "profile",
+                  component: Guarded,
+                  canActivate: [guard === "signedIn" ? signedIn() : signedOut()],
+                },
+              ],
+              withEnabledBlockingInitialNavigation(),
+              withNavigationErrorHandler((event) => {
+                failures.push(
+                  event.error instanceof Error ? event.error.message : String(event.error),
+                );
+              }),
+            ),
+          ],
+        },
         context,
-      );
-      const run = guard === "signedIn" ? signedIn() : signedOut();
-      try {
-        const result = await runInInjectionContext(appRef.injector.get(EnvironmentInjector), () => {
-          return run({} as ActivatedRouteSnapshot, { url: "/profile" } as RouterStateSnapshot);
-        });
-        outcome.message = result === true ? "rendered" : String(result);
-      } catch (error) {
-        outcome.message = error instanceof Error ? error.message : String(error);
-      }
-      return appRef;
+      ),
+    {
+      document: "<!doctype html><html><head></head><body><app-root></app-root></body></html>",
+      url: "/profile",
     },
-    { document: "<!doctype html><html><head></head><body><app-root></app-root></body></html>" },
-  );
-  return outcome.message;
+  ).catch((error: unknown) => {
+    failures.push(error instanceof Error ? error.message : String(error));
+    return "";
+  });
+  if (html.includes("guarded page")) {
+    return "rendered";
+  }
+  return failures.join(" | ");
 }

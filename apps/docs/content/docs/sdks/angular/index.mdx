@@ -246,7 +246,7 @@ export const routes: Routes = [
 - If the visitor is signed in, `signedOut()` redirects to `redirectTo`, or to `/`.
 - If the session cannot be read, the guard reads it once more. If that fails too, `signedIn()` fails the navigation and does not redirect, and `signedOut()` opens the page.
 
-If your app renders on the server, set `renderMode: RenderMode.Client` for each protected route in `app.routes.server.ts`. The session is read in the browser, so `signedIn()` throws on a server.
+If your app renders on the server, set `renderMode: RenderMode.Client` for each protected route in `app.routes.server.ts`. The session is read in the browser, so `signedIn()` throws on a server with `signedIn() cannot protect "/profile" during server rendering`. A new SSR app prerenders every route by default, so without this setting `ng build` fails with that error.
 
 A guard decides what the router shows. Your API must still authorize each request.
 

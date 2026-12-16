@@ -46,6 +46,11 @@ async function answer(): Promise<ZitadelSessionSnapshot> {
 
 /**
  * The options of {@link signedIn}.
+ *
+ * @example
+ * ```ts
+ * const options: ZitadelSignedInOptions = { loginPath: "/sign-in" };
+ * ```
  */
 export interface ZitadelSignedInOptions {
   /**
@@ -53,18 +58,31 @@ export interface ZitadelSignedInOptions {
    * query of its own.
    *
    * @defaultValue `"/login"`
+   * @example
+   * ```ts
+   * signedIn({ loginPath: "/sign-in" });
+   * ```
    */
   readonly loginPath?: string;
 }
 
 /**
  * The options of {@link signedOut}.
+ *
+ * @example
+ * ```ts
+ * const options: ZitadelSignedOutOptions = { redirectTo: "/profile" };
+ * ```
  */
 export interface ZitadelSignedOutOptions {
   /**
    * Where a signed-in visitor goes instead, as a router URL: without the base href.
    *
    * @defaultValue `"/"`
+   * @example
+   * ```ts
+   * signedOut({ redirectTo: "/profile" });
+   * ```
    */
   readonly redirectTo?: string;
 }

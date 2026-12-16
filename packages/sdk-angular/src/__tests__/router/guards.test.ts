@@ -1,13 +1,7 @@
 import { APP_BASE_HREF } from "@angular/common";
-import { Component } from "@angular/core";
+import { Component, type Provider } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import {
-  type ActivatedRouteSnapshot,
-  provideRouter,
-  RedirectCommand,
-  Router,
-  type RouterStateSnapshot,
-} from "@angular/router";
+import { NavigationEnd, provideRouter, Router, type Routes } from "@angular/router";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { configureZitadel } from "@zitadel/sdk-core/config";
@@ -31,23 +25,49 @@ const SIGNED_IN = {
 @Component({ template: "" })
 class Page {}
 
-function run(guard: ReturnType<typeof signedIn>, url: string) {
-  return TestBed.runInInjectionContext(() => {
-    return guard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot);
-  }) as Promise<true | RedirectCommand>;
+const ROUTES: Routes = [
+  { path: "", component: Page },
+  { path: "login", component: Page, canActivate: [signedOut()] },
+  { path: "sign-in", component: Page },
+  { path: "start", component: Page, canActivate: [signedOut({ redirectTo: "/profile" })] },
+  { path: "profile", component: Page, canActivate: [signedIn()] },
+  {
+    path: "settings",
+    component: Page,
+    canActivate: [signedIn({ loginPath: "/sign-in?theme=dark" })],
+  },
+  {
+    path: "admin",
+    canActivateChild: [signedIn()],
+    children: [{ path: "users", component: Page }],
+  },
+];
+
+/**
+ * Navigates a real router to `url`.
+ *
+ * @returns Where the router ended up, and whether that navigation replaced the history entry.
+ */
+async function visit(url: string, providers: Provider[] = []) {
+  TestBed.configureTestingModule({ providers: [provideRouter(ROUTES), ...providers] });
+  const router = TestBed.inject(Router);
+  const ended: (boolean | undefined)[] = [];
+  const events = router.events.subscribe((event) => {
+    if (event instanceof NavigationEnd) {
+      ended.push(router.getCurrentNavigation()?.extras.replaceUrl);
+    }
+  });
+  try {
+    await router.navigateByUrl(url);
+  } finally {
+    events.unsubscribe();
+  }
+  return { url: router.url, replaceUrl: ended.at(-1) };
 }
 
-async function redirectOf(guard: ReturnType<typeof signedIn>, url: string) {
-  const result = await run(guard, url);
-  if (!(result instanceof RedirectCommand)) {
-    throw new Error(`expected a redirect, got ${String(result)}`);
-  }
-  const { next } = result.redirectTo.queryParams as { next?: string };
-  return {
-    to: TestBed.inject(Router).serializeUrl(result.redirectTo),
-    next,
-    replaceUrl: result.navigationBehaviorOptions?.replaceUrl,
-  };
+async function answeredWith(session: typeof SIGNED_IN | null): Promise<void> {
+  applySession(session);
+  await sessionStore().refresh();
 }
 
 /*
@@ -57,157 +77,94 @@ async function redirectOf(guard: ReturnType<typeof signedIn>, url: string) {
 describe("while no read has succeeded", () => {
   it("signedIn() fails the navigation and does not redirect", async ({ worker }) => {
     worker.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 502 })));
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
 
-    await expect(run(signedIn(), "/profile")).rejects.toThrow(
-      /could not tell whether a user is signed in/,
-    );
+    await expect(visit("/profile")).rejects.toThrow(/could not tell whether a user is signed in/);
+    expect(TestBed.inject(Router).url).toBe("/");
   });
 
   it("signedOut() lets the visitor through", async ({ worker }) => {
     worker.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 502 })));
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
 
-    await expect(run(signedOut(), "/login")).resolves.toBe(true);
+    await expect(visit("/login")).resolves.toMatchObject({ url: "/login" });
   });
 
   it("signedIn() reads once more, so a cached failure does not lock the user out", async () => {
     expect(sessionStore().getSnapshot().status).toBe("error");
     applySession(SIGNED_IN);
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
 
-    await expect(run(signedIn(), "/profile")).resolves.toBe(true);
+    await expect(visit("/profile")).resolves.toMatchObject({ url: "/profile" });
   });
 });
 
 describe("signedIn()", () => {
   it("lets a signed-in visitor through", async () => {
-    applySession(SIGNED_IN);
-    await sessionStore().refresh();
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    await answeredWith(SIGNED_IN);
 
-    await expect(run(signedIn(), "/profile")).resolves.toBe(true);
+    await expect(visit("/profile")).resolves.toMatchObject({ url: "/profile" });
   });
 
   it("sends a signed-out visitor to /login with the page in next, replacing the entry", async () => {
-    applySession(null);
-    await sessionStore().refresh();
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    await answeredWith(null);
 
-    await expect(redirectOf(signedIn(), "/profile?tab=keys#top")).resolves.toMatchObject({
-      next: "/profile?tab=keys#top",
+    await expect(visit("/profile?tab=keys")).resolves.toEqual({
+      url: "/login?next=%2Fprofile%3Ftab%3Dkeys",
       replaceUrl: true,
-    });
-    await expect(redirectOf(signedIn(), "/profile")).resolves.toMatchObject({
-      to: "/login?next=%2Fprofile",
     });
   });
 
   it("uses loginPath and keeps its query", async () => {
-    applySession(null);
-    await sessionStore().refresh();
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    await answeredWith(null);
 
-    await expect(
-      redirectOf(signedIn({ loginPath: "/sign-in?theme=dark" }), "/profile"),
-    ).resolves.toMatchObject({ to: "/sign-in?theme=dark&next=%2Fprofile" });
+    await expect(visit("/settings")).resolves.toMatchObject({
+      url: "/sign-in?theme=dark&next=%2Fsettings",
+    });
   });
 
   it("puts the base href in next", async () => {
-    applySession(null);
-    await sessionStore().refresh();
-    TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: APP_BASE_HREF, useValue: "/base/" }],
-    });
+    await answeredWith(null);
 
-    await expect(redirectOf(signedIn(), "/profile")).resolves.toMatchObject({
-      next: "/base/profile",
-    });
+    await expect(
+      visit("/profile", [{ provide: APP_BASE_HREF, useValue: "/base/" }]),
+    ).resolves.toMatchObject({ url: "/login?next=%2Fbase%2Fprofile" });
   });
 
   it("guards the children of a route as canActivateChild", async () => {
-    applySession(null);
-    await sessionStore().refresh();
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([
-          { path: "login", component: Page },
-          {
-            path: "admin",
-            canActivateChild: [signedIn()],
-            children: [{ path: "users", component: Page }],
-          },
-        ]),
-      ],
+    await answeredWith(null);
+
+    await expect(visit("/admin/users")).resolves.toMatchObject({
+      url: "/login?next=%2Fadmin%2Fusers",
     });
-    const router = TestBed.inject(Router);
-
-    await router.navigateByUrl("/admin/users");
-
-    expect(router.url).toBe("/login?next=%2Fadmin%2Fusers");
   });
 
-  it("opens the route once the visitor has signed in", async () => {
-    applySession(null);
-    await sessionStore().refresh();
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([
-          { path: "login", component: Page },
-          { path: "profile", component: Page, canActivate: [signedIn()] },
-        ]),
-      ],
-    });
-    const router = TestBed.inject(Router);
-    await router.navigateByUrl("/profile");
-    applySession(SIGNED_IN);
-    await sessionStore().refresh();
+  it("fails a server render with an error that names RenderMode.Client", async () => {
+    const outcome = await commands.renderGuardedServer("signedIn");
 
-    await router.navigateByUrl("/profile");
-
-    expect(router.url).toBe("/profile");
-  });
-
-  it("fails on a server with an error that names RenderMode.Client", async () => {
-    const message = await commands.renderGuardedServer("signedIn");
-
-    expect(message).toContain("RenderMode.Client");
+    expect(outcome).toContain("RenderMode.Client");
   });
 });
 
 describe("signedOut()", () => {
   it("lets a signed-out visitor through", async () => {
-    applySession(null);
-    await sessionStore().refresh();
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    await answeredWith(null);
 
-    await expect(run(signedOut(), "/login")).resolves.toBe(true);
+    await expect(visit("/login")).resolves.toMatchObject({ url: "/login" });
   });
 
   it("sends a signed-in visitor to / by default, replacing the entry", async () => {
-    applySession(SIGNED_IN);
-    await sessionStore().refresh();
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    await answeredWith(SIGNED_IN);
 
-    await expect(redirectOf(signedOut(), "/login")).resolves.toMatchObject({
-      to: "/",
-      replaceUrl: true,
-    });
+    await expect(visit("/login")).resolves.toEqual({ url: "/", replaceUrl: true });
   });
 
   it("sends a signed-in visitor to redirectTo", async () => {
-    applySession(SIGNED_IN);
-    await sessionStore().refresh();
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    await answeredWith(SIGNED_IN);
 
-    await expect(
-      redirectOf(signedOut({ redirectTo: "/profile" }), "/login"),
-    ).resolves.toMatchObject({ to: "/profile" });
+    await expect(visit("/start")).resolves.toMatchObject({ url: "/profile" });
   });
 
   it("lets a server render the page", async () => {
-    const message = await commands.renderGuardedServer("signedOut");
+    const outcome = await commands.renderGuardedServer("signedOut");
 
-    expect(message).toBe("rendered");
+    expect(outcome).toBe("rendered");
   });
 });

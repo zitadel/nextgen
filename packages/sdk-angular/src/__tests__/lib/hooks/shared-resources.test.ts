@@ -1,11 +1,15 @@
-import { TestBed } from "@angular/core/testing";
 import { applySession } from "@zitadel/api-mock";
 import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
+import { Component, inject, PendingTasks, provideEnvironmentInitializer } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore, userStore } from "@zitadel/sdk-core/session";
+import { commands } from "vitest/browser";
 import { describe, expect, vi } from "vitest";
 
 import { SharedResources } from "../../../lib/hooks/shared-resources";
+import { ServiceHarness } from "./bind-harness.component";
 
 const PROJECT_ID = "angular-shared";
 
@@ -17,19 +21,31 @@ const SIGNED_IN = {
   user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
 };
 
+@Component({
+  selector: "app-root",
+  imports: [ServiceHarness],
+  template: `<service-harness />`,
+})
+class Root {}
+
 /**
- * `it` with a root element that looks server-rendered, as Angular's server renderer marks it.
+ * `it` with the page holding what Angular's server renderer wrote, ready to hydrate.
  */
-const it = mockIt.extend<{ serverRendered: HTMLElement }>({
-  serverRendered: async ({ task }, use) => {
-    const root = document.createElement("div");
-    root.setAttribute("ng-server-context", "ssr");
-    root.setAttribute("data-test", task.id);
-    document.body.append(root);
-    await use(root);
-    root.remove();
+const it = mockIt.extend<{ serverRendered: Element | null }>({
+  serverRendered: async ({ task: _task }, use) => {
+    const rendered = new DOMParser().parseFromString(
+      await commands.renderServer("<service-harness />"),
+      "text/html",
+    );
+    document.body.replaceChildren(...rendered.body.childNodes);
+    await use(document.body.querySelector("service-harness span"));
+    document.body.replaceChildren();
   },
 });
+
+function status(): string | null | undefined {
+  return document.body.querySelector("service-harness span")?.textContent;
+}
 
 describe("SharedResources", () => {
   it("returns one binding per store", () => {
@@ -46,17 +62,54 @@ describe("SharedResources", () => {
     expect(TestBed.inject(SharedResources).bind(sessionStore()).status()).toBe("authenticated");
   });
 
-  it("shows loading until a server-rendered application is stable", async ({ serverRendered }) => {
-    expect(serverRendered.isConnected).toBe(true);
+  it("shows loading until a server-rendered application has rendered", async ({
+    serverRendered,
+  }) => {
+    expect(serverRendered?.textContent).toBe("loading");
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    const beforeRender: string[] = [];
+
+    const appRef = await bootstrapApplication(Root, {
+      providers: [
+        provideClientHydration(),
+        provideEnvironmentInitializer(() => {
+          beforeRender.push(inject(SharedResources).bind(sessionStore()).status());
+        }),
+      ],
+    });
+
+    expect(beforeRender).toEqual(["loading"]);
+    await vi.waitFor(() => {
+      expect(status()).toBe("authenticated");
+    });
+    expect(document.body.querySelector("service-harness span")).toBe(serverRendered);
+    appRef.destroy();
+  });
+
+  it("follows the store in a server-rendered application that never becomes stable", async ({
+    serverRendered,
+  }) => {
+    expect(serverRendered?.textContent).toBe("loading");
     applySession(SIGNED_IN);
     await sessionStore().refresh();
 
-    const bound = TestBed.inject(SharedResources).bind(sessionStore());
-
-    expect(bound.status()).toBe("loading");
-    await vi.waitFor(() => {
-      expect(bound.status()).toBe("authenticated");
+    const appRef = await bootstrapApplication(Root, {
+      providers: [
+        provideClientHydration(),
+        provideEnvironmentInitializer(() => {
+          inject(PendingTasks).add();
+        }),
+      ],
     });
+
+    await vi.waitFor(
+      () => {
+        expect(status()).toBe("authenticated");
+      },
+      { timeout: 5_000 },
+    );
+    appRef.destroy();
   });
 
   it("stops following the store when the application is destroyed", async () => {

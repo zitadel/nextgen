@@ -230,7 +230,7 @@ export const routes: Routes = [
 
 A guard reads once more when the kept answer is a failed read, so an outage does not lock the visitor out after it ends. To show your own message for a failed navigation, use the router's `withNavigationErrorHandler`.
 
-If the app renders on the server, give each protected route `renderMode: RenderMode.Client` in `app.routes.server.ts`. The session is read in the browser, so `signedIn()` throws on a server:
+If the app renders on the server, give each protected route `renderMode: RenderMode.Client` in `app.routes.server.ts`. The session is read in the browser, so `signedIn()` throws on a server with `signedIn() cannot protect "/profile" during server rendering`. A new SSR app prerenders every route by default, so without this setting `ng build` fails with that error:
 
 ```ts
 import { RenderMode, type ServerRoute } from '@angular/ssr';

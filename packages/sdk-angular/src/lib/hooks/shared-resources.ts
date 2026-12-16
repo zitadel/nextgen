@@ -1,10 +1,11 @@
 import { DOCUMENT, isPlatformBrowser } from "@angular/common";
 import {
-  ApplicationRef,
+  afterNextRender,
   computed,
   DestroyRef,
   inject,
   Injectable,
+  Injector,
   PLATFORM_ID,
   type Signal,
   signal,
@@ -57,7 +58,7 @@ export function boundResource<S extends object>(
 export class SharedResources {
   private readonly bound = new Map<object, unknown>();
   private readonly destroyRef = inject(DestroyRef);
-  private readonly appRef = inject(ApplicationRef);
+  private readonly injector = inject(Injector);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly document = inject(DOCUMENT);
 
@@ -65,8 +66,9 @@ export class SharedResources {
    * Returns the application's binding of a store, and makes it on the first call.
    *
    * A client-rendered application connects at once, so a signal read after `settled()` holds the
-   * answer. A server-rendered document connects once the application is stable, so the hydrating
-   * render shows `loading` as the server's markup does. A server never connects.
+   * answer. A server-rendered document connects after the next render, so the hydrating render shows
+   * `loading` as the server's markup does. It does not wait for the application to be stable, which
+   * an application with a running timer never is. A server never connects.
    *
    * @param store - The store to bind, such as `sessionStore()`.
    * @returns The same binding for the same store.
@@ -80,12 +82,11 @@ export class SharedResources {
     const state = signal<S>(binding.initial);
     if (this.browser) {
       const hydrating = this.document.querySelector("[ng-server-context]") !== null;
-      let start = (): void => {};
       binding.attach(
         {
           mounted: !hydrating,
-          afterMount: (connect) => {
-            start = connect;
+          afterMount: (start) => {
+            afterNextRender(start, { injector: this.injector });
           },
           onDispose: (stop) => {
             this.destroyRef.onDestroy(stop);
@@ -95,11 +96,6 @@ export class SharedResources {
           state.set(snapshot);
         },
       );
-      if (hydrating) {
-        void this.appRef.whenStable().then(() => {
-          start();
-        });
-      }
     }
     const result = boundResource(state.asReadonly(), binding.fields, binding.refresh);
     this.bound.set(store, result);

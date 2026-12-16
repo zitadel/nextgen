@@ -10,6 +10,9 @@ import { SharedResources } from "./hooks/shared-resources.js";
  * `user` in place of `session`, and the same status rules. It is provided in the root injector, so
  * it needs no registration.
  *
+ * The name ends in `Service`, a suffix outside the usual ones of this SDK family: it pairs with `ZitadelSessionService`, and
+ * Angular's auth libraries name their injectable `<X>Service`.
+ *
  * @example
  * ```ts
  * import { Component, inject } from "@angular/core";
