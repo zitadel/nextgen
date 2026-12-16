@@ -10180,7 +10180,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													switch method {
 													case "DELETE":
 														r.name = DeletePlatformUserPasskeyOperation
-														r.summary = "Remove a passkey of a user on the platform"
+														r.summary = "Delete a passkey of a user on the platform"
 														r.operationID = "deletePlatformUserPasskey"
 														r.operationGroup = ""
 														r.pathPattern = "/platform/users/{user_id}/passkeys/{passkey_id}"
@@ -13350,7 +13350,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 														switch method {
 														case "DELETE":
 															r.name = DeleteUserPasskeyOperation
-															r.summary = "Remove a passkey of a user"
+															r.summary = "Delete a passkey of a user"
 															r.operationID = "deleteUserPasskey"
 															r.operationGroup = ""
 															r.pathPattern = "/projects/{project_id}/users/{user_id}/passkeys/{passkey_id}"

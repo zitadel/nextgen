@@ -3,7 +3,7 @@ delete:
   operationId: deletePlatformUserPasskey
   x-zitadel-availability: platform
   x-zitadel-destructive: true
-  summary: Remove a passkey of a user on the platform
+  summary: Delete a passkey of a user on the platform
   description: |
     Removes one passkey of a user, so it no longer signs them in, for example
     after a lost device. The `passkey_id` is the one `listUserPasskeys`

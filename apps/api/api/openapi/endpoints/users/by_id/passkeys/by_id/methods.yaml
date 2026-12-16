@@ -2,7 +2,7 @@ delete:
   operationId: deleteUserPasskey
   x-zitadel-availability: both
   x-zitadel-destructive: true
-  summary: Remove a passkey of a user
+  summary: Delete a passkey of a user
   description: |
     Removes one passkey of a user, so it no longer signs them in, for example
     after a lost device. The `passkey_id` is the one `listUserPasskeys`

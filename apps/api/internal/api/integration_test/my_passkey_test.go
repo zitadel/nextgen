@@ -17,6 +17,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/events"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -346,14 +347,8 @@ func TestMyPasskeys(t *testing.T) {
 		_, err = stmts.GetSessionByID(t.Context(), project.ID, bystander.ID)
 		assert.NoError(t, err)
 
-		events, err := harness.EnsureEventService(t).List(t.Context(), service.ListEventsRequest{
-			ProjectID:  project.ID,
-			EventTypes: []string{string(domain.EventTypeSessionDeleted), string(domain.EventTypeAuthFactorPasskeyRemoved)},
-			UserID:     userID,
-		})
-		require.NoError(t, err)
 		var types []string
-		for _, event := range events.Events {
+		for _, event := range passkeyRemovalEvents(t, project.ID, userID) {
 			types = append(types, string(event.EventType))
 			if event.EventType == domain.EventTypeAuthFactorPasskeyRemoved {
 				require.NotNil(t, event.ActorID)
@@ -504,6 +499,25 @@ func TestMyPasskeys(t *testing.T) {
 	})
 }
 
+// passkeyRemovalEvents returns the session.deleted and
+// auth.factor.passkey.removed events of userID. It reads the store, because
+// the event service lists nothing of a project nobody has claimed.
+func passkeyRemovalEvents(t *testing.T, projectID, userID string) []*domain.Event {
+	t.Helper()
+	listed, err := harness.EnsureServiceDB(t).Statements().ListEvents(t.Context(), events.ListOptions(projectID, 100))
+	require.NoError(t, err)
+	var found []*domain.Event
+	for _, event := range listed.Items {
+		if event.UserID == nil || *event.UserID != userID {
+			continue
+		}
+		if event.EventType == domain.EventTypeSessionDeleted || event.EventType == domain.EventTypeAuthFactorPasskeyRemoved {
+			found = append(found, event)
+		}
+	}
+	return found
+}
+
 // An administrator removes any passkey of a user, the last one included, and
 // ends every session of the user. A caller without user.write does not.
 func TestDeleteUserPasskey(t *testing.T) {
@@ -584,14 +598,8 @@ func TestDeleteUserPasskey(t *testing.T) {
 			_, err := stmts.GetSessionByID(t.Context(), f.project.ID, id)
 			assert.ErrorIs(t, err, domain.ErrSessionNotFound(), id)
 		}
-		events, err := harness.EnsureEventService(t).List(t.Context(), service.ListEventsRequest{
-			ProjectID:  f.project.ID,
-			EventTypes: []string{string(domain.EventTypeSessionDeleted), string(domain.EventTypeAuthFactorPasskeyRemoved)},
-			UserID:     f.userID,
-		})
-		require.NoError(t, err)
 		counts := map[domain.EventType]int{}
-		for _, event := range events.Events {
+		for _, event := range passkeyRemovalEvents(t, f.project.ID, f.userID) {
 			counts[event.EventType]++
 			if event.EventType == domain.EventTypeAuthFactorPasskeyRemoved {
 				assert.NotNil(t, event.ActorType)

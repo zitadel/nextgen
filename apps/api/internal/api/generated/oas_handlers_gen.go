@@ -10260,7 +10260,7 @@ func (s *Server) handleDeletePlatformUserPasskeyRequest(args [2]string, argsEsca
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DeletePlatformUserPasskeyOperation,
-			OperationSummary: "Remove a passkey of a user on the platform",
+			OperationSummary: "Delete a passkey of a user on the platform",
 			OperationID:      "deletePlatformUserPasskey",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -11344,7 +11344,7 @@ func (s *Server) handleDeleteUserPasskeyRequest(args [3]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DeleteUserPasskeyOperation,
-			OperationSummary: "Remove a passkey of a user",
+			OperationSummary: "Delete a passkey of a user",
 			OperationID:      "deleteUserPasskey",
 			Body:             nil,
 			RawBody:          rawBody,
