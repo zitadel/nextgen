@@ -254,6 +254,8 @@ export const serverRoutes: ServerRoute[] = [
 
 A guard decides what the router shows. It does not protect data, so your API must still authorize each request.
 
+`signedIn()` needs path routing. With `withHashLocation()` it throws, because the sign-in widget cannot return to a page named in the URL fragment.
+
 ## Standard HTML attributes
 
 The Angular components are tags (`zitadel-auth-login`, `zitadel-auth-logout` and `zitadel-auth-session`), and a tag already carries the standard HTML attributes: put `class`, `style`, `id`, `data-*` or `aria-*` on it and Angular applies them to the tag, the host element, not to the widget inside it. A host `id` or `class` therefore never reaches the `<zitadel-login>`, `<zitadel-logout>` or `<zitadel-session>` element.

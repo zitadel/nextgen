@@ -252,6 +252,8 @@ If your app renders on the server, set `renderMode: RenderMode.Client` for each 
 
 A guard decides what the router shows. Your API must still authorize each request.
 
+`signedIn()` needs path routing. With `withHashLocation()` it throws, because the sign-in widget cannot return to a page named in the URL fragment.
+
 ## How requests reach Zitadel
 
 <Steps>

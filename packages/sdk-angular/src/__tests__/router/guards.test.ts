@@ -1,7 +1,13 @@
 import { APP_BASE_HREF } from "@angular/common";
 import { Component, type Provider } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
-import { NavigationEnd, provideRouter, Router, type Routes } from "@angular/router";
+import {
+  NavigationEnd,
+  provideRouter,
+  Router,
+  type Routes,
+  withHashLocation,
+} from "@angular/router";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { configureZitadel } from "@zitadel/sdk-core/config";
@@ -127,6 +133,17 @@ describe("signedIn()", () => {
     await expect(
       visit("/profile", [{ provide: APP_BASE_HREF, useValue: "/base/" }]),
     ).resolves.toMatchObject({ url: "/login?next=%2Fbase%2Fprofile" });
+  });
+
+  it("refuses hash routing, where the page to return to cannot reach the sign-in widget", async () => {
+    await answeredWith(SIGNED_IN);
+    TestBed.configureTestingModule({
+      providers: [provideRouter(ROUTES, withHashLocation())],
+    });
+
+    await expect(TestBed.inject(Router).navigateByUrl("/profile")).rejects.toThrow(
+      /does not support hash routing/,
+    );
   });
 
   it("guards the children of a route as canActivateChild", async () => {

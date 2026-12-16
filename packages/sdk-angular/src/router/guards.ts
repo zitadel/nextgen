@@ -1,4 +1,9 @@
-import { isPlatformBrowser, Location } from "@angular/common";
+import {
+  HashLocationStrategy,
+  isPlatformBrowser,
+  Location,
+  LocationStrategy,
+} from "@angular/common";
 import { inject, PLATFORM_ID } from "@angular/core";
 import {
   type CanActivateChildFn,
@@ -105,9 +110,13 @@ export interface ZitadelSignedOutOptions {
  * the guard throws an error that says so. The guard decides what the router shows and protects no
  * data: the API still authorizes every request.
  *
+ * It needs path routing. With `withHashLocation()` the page to return to cannot reach the sign-in
+ * widget, so the guard throws an error that says so.
+ *
  * @param options - Where the sign-in route is.
  * @returns A guard for `canActivate` or `canActivateChild`.
- * @throws {Error} When the session stays unknown after a second read, and on a server.
+ * @throws {Error} When the session stays unknown after a second read, on a server, and with hash
+ *   routing.
  * @example
  * ```ts
  * import type { Routes } from "@angular/router";
@@ -125,6 +134,11 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     if (!isPlatformBrowser(inject(PLATFORM_ID))) {
       throw new Error(
         `signedIn() cannot protect "${state.url}" during server rendering, because the session is read in the browser. Give this route renderMode: RenderMode.Client in app.routes.server.ts.`,
+      );
+    }
+    if (inject(LocationStrategy) instanceof HashLocationStrategy) {
+      throw new Error(
+        "signedIn() does not support hash routing, because <zitadel-auth-login> returns to a path and cannot read a next parameter from the fragment. Use path routing, or write a guard of your own on ZitadelSessionService.",
       );
     }
     const router = inject(Router);
