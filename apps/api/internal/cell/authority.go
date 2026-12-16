@@ -1,0 +1,92 @@
+package cell
+
+import (
+	"context"
+	"time"
+)
+
+// Endpoint is the surface a platform credential arrived through. A token
+// issued for a project's MCP endpoint is accepted only there (ADR 102 §3).
+type Endpoint string
+
+const (
+	// EndpointAPI is the REST API, /api/v1/….
+	EndpointAPI Endpoint = "api"
+	// EndpointMCP is a project's MCP endpoint, /api/v1/projects/{id}/mcp.
+	EndpointMCP Endpoint = "mcp"
+)
+
+// GrantPath says how a platform principal holds a relation on a project.
+// The values are those of the events' metadata.authorization.path.
+type GrantPath string
+
+const (
+	// GrantPathDirect: the principal holds the role on the project itself.
+	GrantPathDirect GrantPath = "direct"
+	// GrantPathTeam: a team the principal is a member of holds the role.
+	GrantPathTeam GrantPath = "team"
+	// GrantPathOwningTeam: the principal holds a role on the team that
+	// holds the project.
+	GrantPathOwningTeam GrantPath = "owning_team"
+	// GrantPathPlatformAdmin: the principal is a platform admin.
+	GrantPathPlatformAdmin GrantPath = "platform_admin"
+)
+
+// Grant is one row of a principal's grant set on a project, already reduced
+// to a relation on the project. The cell's catalog turns it into what it
+// allows on the project's resources.
+type Grant struct {
+	Relation  string     `json:"relation"`
+	Path      GrantPath  `json:"path"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+}
+
+// Principal is who a platform credential stands for.
+type Principal struct {
+	// UserID is the platform user or agent the credential belongs to.
+	UserID string `json:"user_id"`
+	// Active is false for a deactivated user; such a principal is refused.
+	Active bool `json:"active"`
+	// TokenID and TokenType name the credential for the event's actor.
+	TokenID   string `json:"token_id"`
+	TokenType string `json:"token_type"`
+	// SessionID is the session the credential belongs to, when it has one.
+	SessionID string `json:"session_id,omitempty"`
+	// Scopes and Ceiling are what the credential may do at most.
+	Scopes  []string `json:"scopes,omitempty"`
+	Ceiling string   `json:"ceiling,omitempty"`
+	// DefaultResidency is the residency of the principal's team, used when a
+	// signed-in create names none.
+	DefaultResidency string `json:"default_residency,omitempty"`
+}
+
+// AuthorizeRequest asks the platform about one platform credential. ProjectID
+// is empty for a question that names no project yet: a signed-in create.
+type AuthorizeRequest struct {
+	Credential    string   `json:"credential"`
+	ProjectID     string   `json:"project_id,omitempty"`
+	Endpoint      Endpoint `json:"endpoint"`
+	ClientAddress string   `json:"client_address,omitempty"`
+}
+
+// Answer is the platform's answer: the principal, its grant set on the
+// project (empty for a person with no role, or for a request without a
+// project), and how long the cell may keep it.
+type Answer struct {
+	Principal Principal `json:"principal"`
+	Grants    []Grant   `json:"grants"`
+	// ExpiresAt bounds the cache: the answer is never kept past it, nor past
+	// the credential's own expiry.
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+// PlatformAuthority answers who a platform credential is and what it holds
+// on a project. An `all` or `platform` server answers from its own database;
+// a cell asks the platform over /_cp/v1/authorize.
+//
+// Errors follow internal/AGENTS.md: a credential that is refused is a
+// domain error that means "no" (401/403); a platform that cannot be reached
+// is a server fault (503 platform.unavailable), never a refusal.
+type PlatformAuthority interface {
+	Authorize(ctx context.Context, req AuthorizeRequest) (*Answer, error)
+}
