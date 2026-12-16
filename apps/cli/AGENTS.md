@@ -322,6 +322,29 @@
   keeps its variables in the mixin's static `flagVariables`, which the reference reads
   from each command.
 
+## Errors
+
+- A library under `src/lib` states facts: it raises a class that extends `ZitadelLibError`,
+  with a `reason` of its package's closed set, the values it is about in `details`, and any fact only
+  a hint needs in `adviceFacts`, which stays out of `--json`. It never
+  builds a `ZitadelError`, and never sets a `hint` or `nextCommands`.
+- Word a lib failure in `advice.ts`. A command that knows more (a retry, a port) adds it with
+  `error.given({...})` and rethrows, or throws its own refusal; only the base command and doctor call `wordedError` (a command uses `this.worded`).
+- A row in `WORDINGS` is data with `{name}` placeholders, never a function: a message that
+  needs a condition is two reasons, chosen where the error is thrown.
+- What to do about a failure is written once, in the `WORDINGS` table of
+  `src/cli/core/advice.ts`: one row per `reason`, applied by `BaseCommand`
+  through `wordedError`. A reason with no row, or with two, fails typecheck.
+  A row is a plain `{ hint, next }` or the name of a function below the table, typed to its
+  package's error class; write no function inline.
+- Add a condition by adding its reason to the package's union, raising it with the facts the
+  hint needs, writing its row, and adding a row to `tests/unit/cli/core/advice.test.ts`.
+- Every error a library raises on purpose, `BackendError` included, extends `ZitadelLibError`; the
+  `no-plain-error-in-lib` Biome rule rejects a class under `src/lib` that extends `Error`.
+- The `no-hint-in-lib` Biome rule rejects `new ZitadelError(...)`, a `hint:` or `nextCommands:` object key and
+  an assignment to `this.hint` or `this.nextCommands` under `src/lib`; `lib/errors.ts`, `lib/ui`, `lib/consent`, `lib/suggestion` and
+  `zitadel/resources/branding/types.ts` (a design's label, not an error hint) are exempt.
+
 ## Telemetry
 
 Anonymous product analytics: a copy of each event to Vercel Web Analytics

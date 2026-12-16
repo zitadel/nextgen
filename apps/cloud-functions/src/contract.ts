@@ -19,18 +19,20 @@ import { apiBaseUrl } from "@zitadel/api/runtime/base-url";
 export const SIGN_IN_PREFIX = "/cloud/zitadel";
 
 /**
- * Where the server answers the flow operations: `/flows`, and until 1.0.0
- * `/flow`, the collection's name before it became plural (root ADR 077 §4).
- * A write on either is the same write, so BotID's client marks both and the
- * functions check both; the old one goes when the server stops answering it.
+ * Where the server answers the flow operations: the platform's own, which the
+ * console's sign-in widget calls, and each project's (root ADR 101; `*` is a
+ * project's id). The paths with no project in them (`/flows`, `/flow`) are
+ * gone. A write on a project's path is checked too, so no flow write reaches
+ * the server through the functions unchecked.
  */
-export const FLOW_COLLECTIONS = ["/flows", "/flow"] as const;
+export const FLOW_COLLECTIONS = ["/platform/flows", "/projects/*/flows"] as const;
 
 /**
  * The widget's two calls that start or advance a sign-in or sign-up, on each
  * of `FLOW_COLLECTIONS`, at the base its API client builds from
- * `SIGN_IN_PREFIX`; `*` is a flow's id. BotID's client marks exactly these,
- * so a write it misses reaches the functions' check unmarked and is refused.
+ * `SIGN_IN_PREFIX`; `*` is one path segment: a project's or a flow's id.
+ * BotID's client marks exactly these, so a write it misses reaches the
+ * functions' check unmarked and is refused.
  */
 export const FLOW_WRITES: readonly { method: "POST"; path: string }[] = FLOW_COLLECTIONS.flatMap(
   (collection) => [

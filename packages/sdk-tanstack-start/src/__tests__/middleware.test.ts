@@ -146,7 +146,7 @@ describe("an empty project secret", () => {
 
     try {
       await serve(
-        "http://localhost:3000/__nextgen/api/v1/sessions/exchange",
+        "http://localhost:3000/__nextgen/api/v1/projects/proj_test/sessions/exchange",
         { method: "POST" },
         { url: `http://127.0.0.1:${port}`, projectSecret: option },
       );
@@ -363,7 +363,7 @@ describe("a handoff exchange", () => {
 
     try {
       await serve(
-        "http://localhost:3000/__nextgen/sessions/exchange",
+        "http://localhost:3000/__nextgen/projects/proj_test/sessions/exchange",
         { method: "POST", headers },
         { url: `http://127.0.0.1:${port}`, projectId: "project", projectSecret: "secret" },
       );

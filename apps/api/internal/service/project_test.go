@@ -1192,7 +1192,7 @@ func TestProjectService_ListAuthorized(t *testing.T) {
 	}
 }
 
-// A platform operator can act on every project (ADR 075 §6): ListEveryProject
+// A platform admin can act on every project (ADR 075 §6): ListEveryProject
 // pages all of them, in the same order and with the same cursor as the grant
 // query, and never asks the grant query.
 func TestProjectService_ListEveryProject(t *testing.T) {
@@ -1306,7 +1306,11 @@ func TestProjectService_ListAuthorizedFailsClosed(t *testing.T) {
 
 // expectActiveSessionUser stubs the home-project read that vets the session user.
 func expectActiveSessionUser(s *servicemocks.MockAllStatements) {
-	s.EXPECT().UserActive(gomock.Any(), "proj_platform", "user_a").Return(true, nil)
+	s.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{
+		ProjectID: "proj_platform",
+		ID:        "user_a",
+		Metadata:  domain.UserMetadata{Status: domain.UserStatusActive},
+	}, nil)
 }
 
 // Deactivating a user does not revoke its live sessions (#553), so the session
@@ -1321,35 +1325,34 @@ func TestProjectService_ListAuthorizedRequiresActiveUser(t *testing.T) {
 		t.Parallel()
 
 		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
-		statements.EXPECT().UserActive(gomock.Any(), "proj_platform", "user_a").Return(true, nil)
+		var gotFilter database.Filter[domain.UserField]
+		statements.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(
+			func(_ context.Context, filter database.Filter[domain.UserField], _ service.UserQueryOptions) (*domain.User, error) {
+				gotFilter = filter
+				return &domain.User{ProjectID: "proj_platform", ID: "user_a"}, nil
+			})
 		statements.EXPECT().ListAuthorizedProjects(gomock.Any(), "proj_platform", "user_a", gomock.Any()).
 			Return(&database.ListResult[*domain.Project]{Items: []*domain.Project{{ID: "proj_a"}}}, nil)
 
 		resp, err := svc.ListAuthorized(context.Background(), req)
 		require.NoError(t, err)
 		require.Len(t, resp.Projects, 1)
+		// The status term is what makes this a liveness check rather than an
+		// existence check, so pin the whole filter.
+		assert.Equal(t, database.And(
+			database.Equal(database.Col(domain.UserFieldProjectID), "proj_platform"),
+			database.Equal(database.Col(domain.UserFieldID), "user_a"),
+			database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
+		), gotFilter)
 	})
 
-	t.Run("skips UserActive when caller already verified liveness", func(t *testing.T) {
-		t.Parallel()
-
-		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
-		statements.EXPECT().ListAuthorizedProjects(gomock.Any(), "proj_platform", "user_a", gomock.Any()).
-			Return(&database.ListResult[*domain.Project]{Items: []*domain.Project{{ID: "proj_a"}}}, nil)
-
-		verified := req
-		verified.UserActiveVerified = true
-		resp, err := svc.ListAuthorized(context.Background(), verified)
-		require.NoError(t, err)
-		require.Len(t, resp.Projects, 1)
-	})
-
-	// A deactivated user answers false from UserActive.
+	// A deactivated user reads back as no row, because the filter pins active.
 	t.Run("user that is not active is refused before any grant is read", func(t *testing.T) {
 		t.Parallel()
 
 		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
-		statements.EXPECT().UserActive(gomock.Any(), "proj_platform", "user_a").Return(false, nil)
+		statements.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).
+			Return(nil, database.NewNoRowFoundError(errors.New("no rows")))
 		statements.EXPECT().ListAuthorizedProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
 		resp, err := svc.ListAuthorized(context.Background(), req)
@@ -1361,7 +1364,7 @@ func TestProjectService_ListAuthorizedRequiresActiveUser(t *testing.T) {
 		t.Parallel()
 
 		svc, _, _, _, _, _, _, _, _, statements := createMockedProjectService(t)
-		statements.EXPECT().UserActive(gomock.Any(), "proj_platform", "user_a").Return(false, assert.AnError)
+		statements.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, assert.AnError)
 		statements.EXPECT().ListAuthorizedProjects(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
 
 		resp, err := svc.ListAuthorized(context.Background(), req)

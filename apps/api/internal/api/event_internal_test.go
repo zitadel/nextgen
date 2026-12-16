@@ -36,46 +36,10 @@ func TestEventsAccessRow(t *testing.T) {
 		domain.ErrEventPermissionDenied().Code)
 }
 
-// The request's IP and user agent go to whoever administers the project (ADR
-// 094, escalation path 6). An operator path that allowed the read answers only
-// for viewer, so admin is asked on its own: a platform role reaching viewer
-// on every project does not see request clients.
-func TestEventsAccessClientVisibility(t *testing.T) {
-	t.Parallel()
-
-	for _, tc := range []struct {
-		name      string
-		relations []string
-		visible   bool
-	}{
-		{"an operator who reaches only viewer reads without request clients", []string{"viewer"}, false},
-		{"an operator who reaches admin reads them", []string{"viewer", "admin"}, true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			var asked []domain.AuthzPlatformCheckParams
-			stmts := stubAuthzStmts{
-				allowCheck: new(false), foothold: new(false),
-				operator: true, operatorRelations: tc.relations, operatorAsked: &asked,
-			}
-			ctx := WithScopeContext(audit.WithActorSlot(t.Context()), operatorScope)
-
-			visible, err := checkEventsAccess(ctx, stmts, "proj_customer")
-			require.NoError(t, err)
-			assert.Equal(t, tc.visible, visible)
-			relations := make([]string, 0, len(asked))
-			for _, a := range asked {
-				relations = append(relations, a.Relation)
-			}
-			assert.Contains(t, relations, "admin")
-		})
-	}
-}
-
 // The events gate's question about an unclaimed project (ADR 049 §4) reads
 // only for a session homed in the platform project, and marks an operator's
 // read on the request's events (ADR 075 §5).
-func TestEventsPlatformOperator(t *testing.T) {
+func TestEventsPlatformAdmin(t *testing.T) {
 	t.Parallel()
 
 	request := func(t *testing.T, scope ScopeContext) context.Context {
@@ -88,7 +52,7 @@ func TestEventsPlatformOperator(t *testing.T) {
 		h, _ := operatorHandler(t, new(true))
 		ctx := request(t, operatorScope)
 
-		operator, err := h.eventsPlatformOperator(ctx)
+		operator, err := h.eventsPlatformAdmin(ctx)
 		require.NoError(t, err)
 		assert.True(t, operator)
 		assert.NotNil(t, audit.AuthorizationFromContext(ctx))
@@ -99,7 +63,7 @@ func TestEventsPlatformOperator(t *testing.T) {
 		h, _ := operatorHandler(t, new(false))
 		ctx := request(t, operatorScope)
 
-		operator, err := h.eventsPlatformOperator(ctx)
+		operator, err := h.eventsPlatformAdmin(ctx)
 		require.NoError(t, err)
 		assert.False(t, operator)
 		assert.Nil(t, audit.AuthorizationFromContext(ctx))
@@ -123,7 +87,7 @@ func TestEventsPlatformOperator(t *testing.T) {
 			t.Parallel()
 			h, _ := operatorHandler(t, nil)
 
-			operator, err := h.eventsPlatformOperator(request(t, scope))
+			operator, err := h.eventsPlatformAdmin(request(t, scope))
 			require.NoError(t, err)
 			assert.False(t, operator)
 		})

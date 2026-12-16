@@ -25,8 +25,7 @@ func DefaultLoginFlowDefinitions(serverURL string, projectID string) ([]*domain.
 func fromDocument(document []byte, serverURL string, projectID string) (*domain.FlowDefinition, error) {
 	content := strings.ReplaceAll(string(document), "${SERVER_URL}", serverURL)
 	content = fmt.Sprintf(
-		`{"project_id":%q,"schema_uri":%q,"flow_definition":%s}`,
-		projectID,
+		`{"schema_uri":%q,"flow_definition":%s}`,
 		configdefaults.DefaultFlowSchemaURI,
 		content,
 	)

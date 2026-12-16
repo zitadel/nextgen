@@ -7,7 +7,11 @@ describe("lib/wizard layering", () => {
     const imports = await importsUnder("lib/wizard");
 
     const leaving = imports.filter((entry) => {
-      return !entry.target.startsWith("lib/wizard/") && entry.target !== "lib/wizard";
+      return (
+        !entry.target.startsWith("lib/wizard/") &&
+        entry.target !== "lib/wizard" &&
+        entry.target !== "lib/lib-error"
+      );
     });
 
     expect(leaving).toEqual([]);

@@ -48,7 +48,7 @@ func DefaultExportConfig() ExportConfig {
 }
 
 // EventExportSource backs the shipper with the projects whose events ship and
-// sink cursors. Every sink is deployment-scoped, the platform operators', who
+// sink cursors. Every sink is deployment-scoped, the platform admins', who
 // see every project's events, claimed or not (ADR 049 §4), so every project
 // ships.
 type EventExportSource interface {

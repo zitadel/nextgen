@@ -1,4 +1,4 @@
-import { ZitadelError, type ZitadelErrorCode } from "@/lib/errors";
+import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/lib-error";
 
 /**
  * What went wrong with a local server, as a closed set a command can switch
@@ -16,6 +16,7 @@ export type LocalServerErrorKind =
   | "admin-not-found"
   | "env-unreadable"
   | "package-missing"
+  | "not-a-directory"
   | "cannot-launch"
   | "docker-failed"
   | "start-in-progress"
@@ -28,15 +29,22 @@ export type LocalServerErrorKind =
   | "docker-unavailable"
   | "no-free-port"
   | "port-in-use"
-  | "server-did-not-start";
+  | "server-exited"
+  | "server-unready"
+  | "server-start-left-running"
+  | "existing-server-did-not-stop";
 
 /**
  * A failure of the local server's own files, processes or sign-in.
  *
  * It carries a message and the facts behind it, and no advice: which command
- * to run next is the caller's to say, from the {@link kind}.
+ * to run next is the CLI's to say, from the {@link reason}, in
+ * `src/cli/core/advice.ts`.
  */
-export class LocalServerError extends ZitadelError {
+export class LocalServerError extends ZitadelLibError {
+  /** The error code the CLI reports it under. */
+  override readonly code: ZitadelErrorCode;
+
   /** Which failure this is. */
   readonly kind: LocalServerErrorKind;
 
@@ -52,8 +60,22 @@ export class LocalServerError extends ZitadelError {
     message: string,
     details?: unknown,
   ) {
-    super(code, message, { details });
-    this.name = "LocalServerError";
+    super(message);
+    this.code = code;
     this.kind = kind;
+    this.state(
+      typeof details === "object" && details !== null && !Array.isArray(details)
+        ? Object.fromEntries(Object.entries(details))
+        : {},
+    );
+  }
+
+  /**
+   * Which failure this is, as the CLI keys its wording.
+   *
+   * @returns The kind.
+   */
+  override get reason(): LocalServerErrorKind {
+    return this.kind;
   }
 }

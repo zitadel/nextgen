@@ -78,7 +78,7 @@ describe("Consent", () => {
       expect(await refusalOf(scripted)).toMatchObject({
         code: "E_CONFIRMATION_REQUIRED",
         message: "Cannot remove API_URL from the project without --force in non-interactive mode",
-        nextCommands: ["npx @zitadel/cli@0.1.0 variable rm API_URL --force"],
+        adviceFacts: { retry: "npx @zitadel/cli@0.1.0 variable rm API_URL --force" },
       });
     });
 

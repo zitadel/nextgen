@@ -30,7 +30,6 @@ export {
   injectMyPasswordState,
   injectMyAccessTokens,
   injectMyTeams,
-  injectMyProjects,
 } from "./lib/hooks/me.js";
 export type { ZitadelUserResult } from "./lib/hooks/types.js";
 export { userStore } from "@zitadel/sdk-core/session";
@@ -43,6 +42,7 @@ export type {
   ZitadelLogoutProps,
   ZitadelSessionProps,
 } from "./lib/types.js";
+export { provideZitadel } from "./lib/provide-zitadel.js";
 export { configureZitadel, getApi, getZitadelConfig } from "@zitadel/sdk-core/config";
 export type { ZitadelConfig, ZitadelProject } from "@zitadel/sdk-core/config";
 // The shared SPA widget types, named one by one so the public surface is a

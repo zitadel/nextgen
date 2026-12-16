@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { ZitadelError } from "@/lib/errors";
-import { Project } from "@/lib/project";
+import { Project, ProjectError } from "@/lib/project";
 import { scratchDir } from "@tests/fixtures/scratch";
 import { Folder } from "@/lib/folder";
 
@@ -36,12 +36,12 @@ describe("Project.config", () => {
       await Project.at(Folder.of(cwd)).config();
       expect.unreachable("expected ProjectConfig.read to throw");
     } catch (error) {
-      expect(error).toBeInstanceOf(ZitadelError);
-      const zerr = error as ZitadelError;
-      expect(zerr.code).toBe("E_VALIDATION");
-      expect(zerr.message).toContain("zitadel.json was not found");
-      expect(zerr.hint).toBe("Create the project first.");
-      expect(zerr.nextCommands).toEqual([{ id: "project:create", flags: { origin: "<url>" } }]);
+      expect(error).toBeInstanceOf(ProjectError);
+      expect(error).toMatchObject({
+        code: "E_VALIDATION",
+        reason: "project-config-missing",
+        message: "zitadel.json was not found",
+      });
     }
   });
 

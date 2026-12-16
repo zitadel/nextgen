@@ -1,3 +1,4 @@
+import { FolderError } from "./errors";
 import { randomUUID } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import {
@@ -550,7 +551,7 @@ export class Folder {
       return;
     }
     if (!existing.isDirectory()) {
-      throw new Error(`${path} exists and is not a folder`);
+      throw new FolderError("folder-not-a-folder", path, `${path} exists and is not a folder`);
     }
   }
 
@@ -639,7 +640,11 @@ export class Folder {
         } else if (entry.isFile()) {
           found.push({ path, isDirectory: false });
         } else {
-          throw new Error(`${path} is not a regular file or folder, so it is not copied`);
+          throw new FolderError(
+            "folder-entry-unsupported",
+            path,
+            `${path} is not a regular file or folder, so it is not copied`,
+          );
         }
       }
     }

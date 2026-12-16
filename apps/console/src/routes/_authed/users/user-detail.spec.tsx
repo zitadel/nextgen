@@ -7,6 +7,7 @@ import { formatDate, formatDateTime } from "@/lib/date";
 import { TEST_PROJECT_ID, scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -16,10 +17,10 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const USERS_URL = "http://localhost/api/v1/users";
+const USERS_URL = `http://localhost/api/v1/projects/:projectId/users`;
 const USERS_QUERY_URL = `${USERS_URL}/query`;
-const SCHEMAS_URL = "http://localhost/api/v1/schemas";
-const IDPS_QUERY_URL = "http://localhost/api/v1/idps/query";
+const SCHEMAS_URL = `http://localhost/api/v1/projects/:projectId/schemas`;
+const IDPS_QUERY_URL = `http://localhost/api/v1/projects/:projectId/idps/query`;
 const USER_ID = "user_1";
 
 const BUSINESS = {
@@ -715,7 +716,7 @@ describe("user detail", () => {
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
       http.get(`${SCHEMAS_URL}/sch_business`, ({ request }) => {
-        projects.push(new URL(request.url).searchParams.get("project_id"));
+        projects.push(projectOf(request.url));
         return HttpResponse.json({ id: "sch_business", schema: BUSINESS });
       }),
     );
@@ -1719,7 +1720,7 @@ describe("user detail", () => {
     const projects: (string | null)[] = [];
     server.use(
       http.post(IDPS_QUERY_URL, ({ request }) => {
-        projects.push(new URL(request.url).searchParams.get("project_id"));
+        projects.push(projectOf(request.url));
         return HttpResponse.json({
           idps: [
             { id: "idp_google", slug: "google", definition: { display_name: "Google" } },

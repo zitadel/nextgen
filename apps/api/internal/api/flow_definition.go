@@ -13,11 +13,11 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-func (h Handler) PublishFlowDefinition(ctx context.Context, req *api.CreateFlowDefinitionRequest) (api.PublishFlowDefinitionRes, error) {
-	if err := h.requireProjectAccess(ctx, string(req.GetProjectID()), flowDefinitionAccess, opWrite); err != nil {
+func (h Handler) PublishFlowDefinition(ctx context.Context, req *api.CreateFlowDefinitionRequest, params api.PublishFlowDefinitionParams) (api.PublishFlowDefinitionRes, error) {
+	if err := h.requireProjectAccess(ctx, string(params.ProjectID), flowDefinitionAccess, opWrite); err != nil {
 		return nil, err
 	}
-	svcReq, err := mapCreateRequestToService(req)
+	svcReq, err := mapCreateRequestToService(req, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -138,10 +138,10 @@ func (h Handler) expandUserSchemas(ctx context.Context, projectID string, defini
 /* ---------------- CONVERTERS ---------------- */
 
 /* API request to service/domain converters */
-func mapCreateRequestToService(req *api.CreateFlowDefinitionRequest) (service.FlowDefinitionRequest, error) {
+func mapCreateRequestToService(req *api.CreateFlowDefinitionRequest, projectID string) (service.FlowDefinitionRequest, error) {
 	definition := req.GetFlowDefinition()
 	svcReq := service.FlowDefinitionRequest{
-		ProjectID:     string(req.GetProjectID()),
+		ProjectID:     projectID,
 		Name:          definition.GetName(),
 		UserSchema:    definition.GetUserSchema(),
 		SchemaVersion: "1.0.0", // todo (grvijayan): find a way to set this based on the schema URI or the request (currently not set in the request)

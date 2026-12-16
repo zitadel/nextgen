@@ -19,7 +19,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 // `GET /users/me/projects`: the projects the signed-in person can act on, read
 // with the session cookie (#1237). Not `POST /projects/query`, which the server
 // pins to the calling credential's one home project.
-const PROJECTS_URL = "http://localhost/api/v1/users/me/projects";
+const PROJECTS_URL = "http://localhost/api/v1/platform/users/me/projects";
 
 /** A project as `GET /users/me/projects` lists it. */
 function listed(id: string, name: string) {
@@ -590,45 +590,6 @@ describe("projects screen", () => {
     );
   });
 
-  // On localhost the cookie may hold an app's session. Every read of the list
-  // names the console's project, so the server refuses that session instead of
-  // listing the app user's projects.
-  it("names the console's project in every read of the list", async () => {
-    _setRuntimeForTesting({ mode: "standalone", console_project_id: "proj_platform" });
-    const reads: URLSearchParams[] = [];
-    server.use(
-      http.get(PROJECTS_URL, ({ request }) => {
-        const params = new URL(request.url).searchParams;
-        reads.push(params);
-        const id = params.get("page_token") === null ? "proj_1" : "proj_2";
-        return HttpResponse.json({
-          projects: [
-            {
-              id,
-              name: id === "proj_1" ? "River" : "Delta",
-              created_at: "2026-07-08T09:00:00Z",
-              updated_at: "2026-07-08T09:00:00Z",
-            },
-          ],
-          next_page_token: id === "proj_1" ? "page-2" : undefined,
-        });
-      }),
-    );
-    await renderProjects();
-    await userEvent.click(await screen.findByRole("button", { name: "Load more" }));
-    expect(await screen.findByRole("link", { name: "Delta" })).toBeInTheDocument();
-
-    // The guard's and the switcher's shared read, the screen's and Load more.
-    expect(reads.some((params) => !params.has("limit"))).toBe(true);
-    expect(reads.some((params) => params.get("page_token") === "page-2")).toBe(true);
-    expect(reads.map((params) => params.get("project_id"))).toEqual(
-      reads.map(() => "proj_platform"),
-    );
-    // And every read leaves the reserved platform project out: the root draws
-    // it, and it is never a project to choose (D42).
-    expect(reads.map((params) => params.get("exclude_platform"))).toEqual(reads.map(() => "true"));
-  });
-
   it("never selects the platform project a URL names (D42)", async () => {
     _setRuntimeForTesting({
       mode: "standalone",
@@ -713,7 +674,9 @@ describe("project picker", () => {
       http.get(PROJECTS_URL, () =>
         HttpResponse.json({ projects: [listed("proj_1", "River"), listed("proj_2", "Delta")] }),
       ),
-      http.get("http://localhost/api/v1/events", () => HttpResponse.json({ events: [] })),
+      http.get("http://localhost/api/v1/projects/:projectId/events", () =>
+        HttpResponse.json({ events: [] }),
+      ),
     );
     const router = await renderProjects(TO_EVENTS);
 

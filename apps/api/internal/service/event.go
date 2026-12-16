@@ -38,16 +38,16 @@ type ListEventsRequest struct {
 	Order         string
 	Limit         int
 	PageToken     string
-	// PlatformOperator says whether the caller is a platform operator, who
+	// PlatformAdmin says whether the caller is a platform admin, who
 	// reads a project nobody has claimed yet; nil, the caller is not one.
-	PlatformOperator PlatformOperatorCheck
+	PlatformAdmin PlatformAdminCheck
 }
 
-// PlatformOperatorCheck answers whether the caller is a platform operator
+// PlatformAdminCheck answers whether the caller is a platform admin
 // (ADR 075), who reads every project's events, claimed or not (ADR 049 §4).
 // The events gate asks it only of a project that exists and is unclaimed, so
 // it may read; a failure is the request's, never a "no".
-type PlatformOperatorCheck func(context.Context) (bool, error)
+type PlatformAdminCheck func(context.Context) (bool, error)
 
 // ListEventsResponse is a cursor page of events.
 type ListEventsResponse struct {
@@ -76,7 +76,7 @@ func NewEventService(v2Pool *DB, platformProjectID string) *EventService {
 }
 
 // List returns events for a claimed project, the platform project, or, to a
-// platform operator, any project, with optional filters and keyset pagination
+// platform admin, any project, with optional filters and keyset pagination
 // on (created_at, id). Any other project yields an empty page.
 //
 // Every list is read as ranges of an index, each no further than the page or
@@ -91,7 +91,7 @@ func (s *EventService) List(ctx context.Context, req ListEventsRequest) (_ *List
 		return nil, domain.ErrEventInvalid("project_id is required", nil)
 	}
 
-	visible, err := s.projectEventsVisible(ctx, req.ProjectID, req.PlatformOperator)
+	visible, err := s.projectEventsVisible(ctx, req.ProjectID, req.PlatformAdmin)
 	if err != nil {
 		return nil, err
 	}
@@ -99,6 +99,9 @@ func (s *EventService) List(ctx context.Context, req ListEventsRequest) (_ *List
 		return &ListEventsResponse{Events: []*domain.Event{}}, nil
 	}
 
+	// A role assignment event may still be stored under its grant name
+	// (events.MarshalWire); a filter on the new name must find it too.
+	req.EventTypes = events.StoredEventTypes(req.EventTypes)
 	read := planEventRead(req)
 	opts, err := listEventsOptions(req, read)
 	if err != nil {
@@ -124,7 +127,7 @@ func (s *EventService) List(ctx context.Context, req ListEventsRequest) (_ *List
 		result, err = events.ScanEach(ctx, stmts.ScanEvents, s.fetchEvents(req.ProjectID), opts,
 			read.each, read.values, database.And(read.match...), s.scanBudget)
 	case len(read.values) > 0:
-		result, err = stmts.ListEventsByValues(ctx, opts, read.each, read.values)
+		result, err = events.ListEach(ctx, stmts.ListEvents, opts, read.each, read.values)
 	default:
 		result, err = stmts.ListEvents(ctx, opts)
 	}
@@ -140,7 +143,7 @@ func (s *EventService) List(ctx context.Context, req ListEventsRequest) (_ *List
 // Get loads one event by (project_id, id). A miss, and any event of a project
 // whose events List does not show (projectEventsVisible), is not found (no
 // existence leak).
-func (s *EventService) Get(ctx context.Context, projectID, id string, operator PlatformOperatorCheck) (_ *domain.Event, err error) {
+func (s *EventService) Get(ctx context.Context, projectID, id string, operator PlatformAdminCheck) (_ *domain.Event, err error) {
 	ctx, end := startSpan(ctx, "EventService.Get")
 	defer end(&err)
 
@@ -172,10 +175,10 @@ func (s *EventService) Get(ctx context.Context, projectID, id string, operator P
 // projectEventsVisible implements the ADR 049 §4 pre-claim gate: a project's
 // events are visible once it holds an active owning-team grant (ADR 046). The
 // platform project never does, but has its admins from the start, so its
-// events are always visible. A platform operator sees every project's, and is
+// events are always visible. A platform admin sees every project's, and is
 // asked only about a project that exists and is unclaimed, so no other read
 // pays for the question. A project that is gone shows nothing to anyone.
-func (s *EventService) projectEventsVisible(ctx context.Context, projectID string, operator PlatformOperatorCheck) (bool, error) {
+func (s *EventService) projectEventsVisible(ctx context.Context, projectID string, operator PlatformAdminCheck) (bool, error) {
 	if s.platformProjectID != "" && projectID == s.platformProjectID {
 		return true, nil
 	}

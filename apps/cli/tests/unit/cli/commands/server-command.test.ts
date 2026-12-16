@@ -1,3 +1,4 @@
+import { QuestionError } from "@/lib/ui/errors";
 import type { Callback, Mixpanel as MixpanelClient, Modifiers } from "mixpanel";
 import { describe, expect, expectTypeOf } from "vitest";
 
@@ -14,7 +15,6 @@ import { shellCommand } from "@/lib/suggestion";
 import { type Properties, Telemetry, type TelemetryDeps } from "@/lib/telemetry";
 import { CommandGroups } from "@/cli/commands/groups";
 import { Telemetered } from "@/cli/telemetry/telemetered";
-import { ZitadelError } from "@/lib/errors";
 import { it } from "@tests/fixtures";
 import { aConfigAt } from "@tests/helpers/suggestions";
 import { rejectionOf } from "@tests/helpers/thrown-value";
@@ -149,7 +149,7 @@ describe("ChoosingServerCommand", () => {
 
     const refusal = await rejectionOf(() => command.chooseWith({}));
 
-    expect(refusal).toBeInstanceOf(ZitadelError);
+    expect(refusal).toBeInstanceOf(QuestionError);
     expect(refusal).toMatchObject({ code: "E_VALIDATION" });
   });
 });

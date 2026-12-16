@@ -57,8 +57,7 @@
         "useMyConsents",
         "useMyPasswordState",
         "useMyAccessTokens",
-        "useMyTeams",
-        "useMyProjects"
+        "useMyTeams"
       ],
       "session": {
         "name": "useSession",

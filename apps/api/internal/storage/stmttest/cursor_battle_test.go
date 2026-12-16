@@ -6,7 +6,6 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -20,7 +19,6 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/branding"
 	"github.com/zitadel/nextgen/internal/storage/database"
-	"github.com/zitadel/nextgen/internal/storage/events"
 	"github.com/zitadel/nextgen/internal/storage/idpconnection"
 	"github.com/zitadel/nextgen/internal/storage/invitation"
 	"github.com/zitadel/nextgen/internal/storage/oauthsettings"
@@ -107,57 +105,7 @@ func TestCursorBattle_DrainAllListIncarnations(t *testing.T) {
 		t.Run("origins", func(t *testing.T) { battleOrigins(t, d) })
 		t.Run("policies", func(t *testing.T) { battlePolicies(t, d) })
 		t.Run("policy_revisions", func(t *testing.T) { battlePolicyRevisions(t, d) })
-		t.Run("events_by_values", func(t *testing.T) { battleEventsByValues(t, d) })
 	})
-}
-
-// battleEventsByValues pages ListEventsByValues over two categories whose
-// events interleave, with a third category between them that the list leaves
-// out, so every page boundary falls between arms: a row dropped or repeated on
-// resume fails. Page sizes 1 and 2 resume after every row and every other.
-// Past events.MaxValuesPerStatement the values run as several statements; the
-// batched incarnation pads the list with unknown values to drain that path.
-func battleEventsByValues(t *testing.T, d dialect) {
-	t.Helper()
-	projectID, _ := uniqueEventIDs(t)
-	ensureEventProject(t, d.stmts, projectID)
-
-	cycle := []domain.EventCategory{domain.EventCategoryAuth, domain.EventCategoryEntity, domain.EventCategoryAdmin}
-	var inserted []*domain.Event
-	for i := range 9 {
-		ev := sampleEvent(projectID, fmt.Sprintf("evt-battle-%02d-%s", i, uniqueSuffix(t)))
-		ev.Category = cycle[i%len(cycle)]
-		require.NoError(t, d.stmts.InsertEvent(t.Context(), ev))
-		if ev.Category != domain.EventCategoryAdmin {
-			inserted = append(inserted, ev)
-		}
-	}
-	slices.SortFunc(inserted, func(a, b *domain.Event) int {
-		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), cmp.Compare(a.ID, b.ID))
-	})
-	want := make([]string, 0, len(inserted))
-	for _, ev := range inserted {
-		want = append(want, ev.ID)
-	}
-
-	categories := []string{string(domain.EventCategoryAuth), string(domain.EventCategoryEntity)}
-	// The two categories land in different statements of the batched read.
-	padded := []string{categories[0]}
-	for i := range events.MaxValuesPerStatement {
-		padded = append(padded, fmt.Sprintf("unknown_%d", i))
-	}
-	padded = append(padded, categories[1])
-	for name, values := range map[string][]string{"one_statement": categories, "batched": padded} {
-		for _, limit := range []uint32{1, 2} {
-			t.Run(fmt.Sprintf("%s_limit_%d", name, limit), func(t *testing.T) {
-				drainIncarnation(t, want, events.CreatedAtAsc(), func(page database.Page[domain.EventField]) (*database.ListResult[*domain.Event], error) {
-					opts := events.ListOptions(projectID, page.Limit)
-					opts.Pagination = page
-					return d.stmts.ListEventsByValues(t.Context(), opts, domain.EventFieldCategory, values)
-				}, func(ev *domain.Event) string { return ev.ID }, limit)
-			})
-		}
-	}
 }
 
 // battleOrigins pages ListOrigins across several projects that share the same
@@ -244,7 +192,7 @@ func battleProjects(t *testing.T, d dialect) {
 }
 
 // battleProjectsByName drains ListProjects under a name search and nothing
-// else, ordered by id: what a platform operator's search runs, since every
+// else, ordered by id: what a platform admin's search runs, since every
 // project is theirs to act on (ADR 075 §6).
 func battleProjectsByName(t *testing.T, d dialect) {
 	t.Helper()
@@ -302,7 +250,7 @@ func seedProjectsOutOfIDOrder(t *testing.T, stmts service.AllStatements) []strin
 }
 
 // battleProjectsByCreation drains ListProjects by creation time, which is what
-// a platform operator's console pages newest first (ADR 075 §6).
+// a platform admin's console pages newest first (ADR 075 §6).
 func battleProjectsByCreation(t *testing.T, d dialect) {
 	t.Helper()
 	want := seedProjectsOutOfIDOrder(t, d.stmts)

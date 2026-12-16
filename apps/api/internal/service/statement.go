@@ -571,6 +571,24 @@ type TeamMembershipStatements interface {
 	Statements
 	CreateTeamMembership(ctx context.Context, membership *domain.TeamMembership) error
 	GetTeamMembership(ctx context.Context, projectID, teamID, userID string) (*domain.TeamMembership, error)
+	// LockActiveTeamMembership holds the user's active membership of the team
+	// until the transaction ends, so a role change and a removal of the
+	// membership take turns: a removal that overlaps waits for the commit and
+	// then revokes what it wrote. Postgres takes FOR UPDATE, so two role
+	// changes for the same member also wait for each other. SQLite already
+	// holds the write lock from BEGIN IMMEDIATE, so its statement is a plain
+	// read. Returns [database.NoRowFoundError] when the user is no active
+	// member of the team.
+	LockActiveTeamMembership(ctx context.Context, projectID, teamID, userID string) error
+	// LockActiveTeamAdmins returns, in user id order, the active users who
+	// hold an unexpired team.admin on the team through an active membership,
+	// and how many active memberships the team has. Postgres locks those
+	// admins' memberships FOR UPDATE in that order, then reads the list again,
+	// so two changes that could each take the team's last other admin take
+	// turns and the second sees what the first did; callers take it before
+	// [TeamMembershipStatements.LockActiveTeamMembership]. SQLite holds the
+	// write lock from BEGIN IMMEDIATE, so its statements are plain reads.
+	LockActiveTeamAdmins(ctx context.Context, projectID, teamID string) (adminIDs []string, activeMembers int, err error)
 	ListTeamMemberships(ctx context.Context, filter *database.ListOptions[domain.TeamMembershipField]) (*database.ListResult[*domain.TeamMembership], error)
 	ListUserTeams(ctx context.Context, filter *database.ListOptions[domain.UserTeamField]) (*database.ListResult[*domain.UserTeam], error)
 	// UpdateTeamMembershipStatus sets the membership's status. changed is false
@@ -586,14 +604,12 @@ type TeamMembershipStatements interface {
 // }
 
 // SessionTokenStatus is the live session header joined onto a session token
-// lookup so session-cookie endpoints (CSRF, logout, listMyProjects) can verify
-// liveness and user activity in the same round trip without running a second
-// query.
+// lookup so session-cookie endpoints (CSRF, logout) can verify liveness in the
+// same round trip without running a second GetSessionByID join.
 type SessionTokenStatus struct {
 	Exists         bool
 	CurrentTokenID string
 	ExpiresAt      time.Time
-	UserActive     bool
 }
 
 type TokenStatements interface {
@@ -869,6 +885,14 @@ type UserStatements interface {
 	// Returns [database.NoRowFoundError] when the project has no user of the
 	// id.
 	LockUserForDelete(ctx context.Context, projectID, userID string) error
+	// LockUserForTeamCreate holds the user row until the transaction ends so
+	// that the teams one person creates are created one after the other: a
+	// second caller waits for the commit and then counts the first's team.
+	// Postgres takes FOR NO KEY UPDATE, which conflicts with itself and with
+	// LockUser but not with the lock a foreign key check takes; SQLite's
+	// statement is a plain read, as for LockUser. Returns
+	// [database.NoRowFoundError] when the project has no user of the id.
+	LockUserForTeamCreate(ctx context.Context, projectID, userID string) error
 	// LockUserAccess reads what deleting the user removes with them, their
 	// sessions and active memberships, and holds the rows until the
 	// transaction ends where the dialect locks rows. The caller holds the
@@ -1161,19 +1185,31 @@ type ClaimStatements interface {
 	// MarkChallengeCompleted flips pending -> completed; a challenge that is
 	// absent, in another project, or already completed returns NoRowFoundError.
 	MarkChallengeCompleted(ctx context.Context, projectID, id string) error
-	// GetPersonalTeamForUser resolves the user's earliest membership as the
-	// personal team and returns NoRowFoundError when that membership or its team
-	// is not active. It never falls back to a later membership: a deactivated
-	// personal team is not silently replaced by another team the user belongs to.
+	// GetPersonalTeamForUser resolves the user's personal team: the team
+	// sign-in made for them ([domain.Team.PersonalOwnerUserID]). Roles do not
+	// decide it, so no team someone else adds the user to, or makes them admin
+	// of, can become it. It returns NoRowFoundError when that team or the
+	// user's membership of it is not active, and never falls back to another
+	// team: a deactivated personal team is not silently replaced.
 	GetPersonalTeamForUser(ctx context.Context, projectID, userID string) (*domain.Team, error)
-	// GetEarliestTeamMembership returns the same earliest membership
-	// GetPersonalTeamForUser resolves from, but regardless of its status and
-	// without joining the team. It exists to tell apart the two states
-	// GetPersonalTeamForUser deliberately collapses into NoRowFoundError:
-	// a user who holds no membership at all (NoRowFoundError here too) from one
-	// whose personal team is deactivated (a row with a non-active status).
+	// GetPersonalTeamMembership returns the user's membership of the team
+	// sign-in made for them, regardless of its status and without joining the
+	// team. It exists to tell apart the two states GetPersonalTeamForUser
+	// deliberately collapses into NoRowFoundError: a user with no personal
+	// team (NoRowFoundError here too) from one whose personal team or
+	// membership of it is not active (a row with a non-active status).
 	// Provisioning must create a team for the first and leave the second alone.
-	GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error)
+	// AdoptPersonalTeam records userID as the owner of the team named
+	// teamName, the name reserved for their personal team, when it has no
+	// owner yet and they hold a membership of it in any status: a personal
+	// team made before teams recorded their owner. It returns
+	// NoRowFoundError when there is no such team.
+	AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error
+	// ReleasePersonalTeam clears userID as the owner of their personal team,
+	// when they have one: the team becomes an ordinary one. Deleting a user
+	// calls it, so no team stays guarded for an owner who is gone.
+	ReleasePersonalTeam(ctx context.Context, projectID, userID string) error
 }
 
 // ResourceScopeStatements persists resource_scope_index rows (path.id → project/team).
@@ -1272,7 +1308,7 @@ type AuthzAssignmentStatements interface {
 	// ListProjectsOwnedThroughMember returns the projects, ordered by project
 	// id, whose active owning team has userID as an active member (a
 	// membership edge), limited to the projects teamID owns ("" for any
-	// team). Admin grants, platform operators and the project secret are not
+	// team). Admin grants, platform admins and the project secret are not
 	// owners.
 	ListProjectsOwnedThroughMember(ctx context.Context, userID, teamID string) ([]string, error)
 	// ListProjectsLosingLastOwner returns the projects from
@@ -1322,10 +1358,11 @@ type AuthzMembershipEdgeStatements interface {
 	UpsertAuthzMembershipEdge(ctx context.Context, edge *domain.AuthzMembershipEdge) error
 	GetAuthzMembershipEdge(ctx context.Context, key domain.AuthzMembershipEdgeKey) (*domain.AuthzMembershipEdge, error)
 	ListAuthzMembershipEdgesByMember(ctx context.Context, projectID string, memberType domain.AuthzMemberType, memberID string) ([]*domain.AuthzMembershipEdge, error)
-	// HasActiveTeamMember reports whether the team of projectID has a
-	// membership edge whose user is active in projectID: an owning team
-	// without one is ownerless (ADR 054 §8).
-	HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error)
+	// HasActiveTeamAdmin reports whether the team of projectID has an admin
+	// (an unrevoked, unexpired team.admin) who is an active user of
+	// projectID: a team that holds a project without one is ownerless
+	// (ADR 099 §2).
+	HasActiveTeamAdmin(ctx context.Context, projectID, teamID string) (bool, error)
 	DeleteAuthzMembershipEdges(ctx context.Context, filter database.Filter[domain.AuthzMembershipEdgeField]) error
 	DeleteAuthzMembershipEdgesForTeamDeactivate(ctx context.Context, projectID, teamID string) error
 }
@@ -1370,30 +1407,30 @@ type AuthzCatalogStatements interface {
 //   - HasAuthzProjectFoothold: any active assignment in project (team expand via
 //     homeProjectID) or a local membership edge in project. Empty homeProjectID
 //     falls back to projectID.
-//   - CheckAuthz: allowed + foothold + platformOperator in one round-trip
+//   - CheckAuthz: allowed + foothold + platformAdmin in one round-trip
 //     (assignments, closure, membership, TTU, plus the ADR 075 §3 operator path
-//     when params.PlatformOperatorEligible() and direct grants did not allow).
+//     when params.PlatformAdminEligible() and direct grants did not allow).
 //     allowed and foothold answer from the protected project's grants only;
-//     platformOperator is true only when grants did not allow and the platform
+//     platformAdmin is true only when grants did not allow and the platform
 //     operator path does.
 //     With a ResourceID the foothold covers that target only (an assignment scoped
 //     project-wide, to ResourceTeamID or to ResourceID, a membership in the target
 //     team or the target's team, or the user's own record; #2112); without one it
 //     is HasAuthzProjectFoothold.
-//   - CheckPlatformOperator: the deployment-wide operator path (ADR 075 §3), used
+//   - CheckPlatformAdmin: the deployment-wide operator path (ADR 075 §3), used
 //     when asking without a target project (e.g. listMyProjects, CheckProjects).
 //   - ListAuthzObjectIDs: L4/oracle helper materializing authorized RSI ids for one kind.
 //     List *endpoints* compose an injectable SQL predicate (ADR 033); that lands with HTTP wiring.
-//     Both include the operator path when params.PlatformOperatorEligible().
+//     Both include the operator path when params.PlatformAdminEligible().
 type AuthzResolverStatements interface {
 	Statements
 	ActiveSystemCatalogID(ctx context.Context) (string, error)
 	HasAuthzProjectFoothold(ctx context.Context, projectID, homeProjectID string, principalType domain.AuthzPrincipalType, principalID string) (bool, error)
-	CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (allowed bool, foothold bool, platformOperator bool, err error)
+	CheckAuthz(ctx context.Context, params domain.AuthzCheckParams) (allowed bool, foothold bool, platformAdmin bool, err error)
 	// CheckAuthzProjects is CheckAuthz for each of projectIDs in one round
 	// trip, params.ProjectID ignored; the results follow projectIDs' order.
 	CheckAuthzProjects(ctx context.Context, params domain.AuthzCheckParams, projectIDs []string) ([]domain.AuthzCheckResult, error)
-	CheckPlatformOperator(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error)
+	CheckPlatformAdmin(ctx context.Context, params domain.AuthzPlatformCheckParams) (bool, error)
 	// CheckSessionUser reports whether a user, active in a session's project,
 	// is that session's own user (ADR 094 §2's implied session.user).
 	CheckSessionUser(ctx context.Context, params domain.AuthzSessionUserParams) (bool, error)
@@ -1443,11 +1480,6 @@ type EventStatements interface {
 	InsertEvents(ctx context.Context, events []*domain.Event) error
 	GetEventByID(ctx context.Context, projectID, id string) (*domain.Event, error)
 	ListEvents(ctx context.Context, filter *database.ListOptions[domain.EventField]) (*database.ListResult[*domain.Event], error)
-	// ListEventsByValues serves one keyset page of the events whose field is
-	// any of values in a single statement, combining one ordered, limited
-	// index-range arm per distinct value via UNION ALL and applying the outer
-	// ORDER BY and LIMIT.
-	ListEventsByValues(ctx context.Context, opts *database.ListOptions[domain.EventField], field domain.EventField, values []string) (*database.ListResult[*domain.Event], error)
 	// ScanEvents reads the rows of one index range, within, in its order and
 	// no further than its limit, and says of each whether it satisfies match
 	// (events.ScanEach): how a filter no index holds is tried over a bounded

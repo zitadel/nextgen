@@ -1,6 +1,7 @@
 post:
   operationId: queryIdps
   x-zitadel-cli: idp list
+  x-zitadel-availability: both
   x-zitadel-read-only: true
   summary: Query identity providers
   description: |
@@ -14,7 +15,7 @@ post:
         - idp.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
     description: Request to query the identity providers of a project.
     required: true

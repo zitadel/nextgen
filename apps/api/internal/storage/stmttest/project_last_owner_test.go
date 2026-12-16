@@ -18,9 +18,10 @@ import (
 )
 
 // ProjectsLosingLastOwner reports a project only when the user is the last
-// active member of its owning team. Admin grants are not owners, and a member
-// of two owning teams is reported for the projects where they are alone. A
-// team id limits both queries to the projects that team owns.
+// active admin of its owning team (ADR 099 §2). Project admin grants and plain
+// members are not owners, and an admin of two owning teams is reported for the
+// projects where they are alone. A team id limits both queries to the projects
+// that team owns.
 func TestAuthzAssignmentStatements_ProjectsLosingLastOwner(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		home, schemaURL := ensureUserTestProject(t, d.stmts)
@@ -38,6 +39,7 @@ func TestAuthzAssignmentStatements_ProjectsLosingLastOwner(t *testing.T) {
 			require.NoError(t, d.stmts.CreateTeam(t.Context(), &domain.Team{ProjectID: home, ID: id, Name: name}))
 			for _, member := range members {
 				require.NoError(t, d.stmts.UpsertAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdge(home, id, member)))
+				require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), domain.NewTeamAdminAssignment(home, id, member)))
 			}
 			return id
 		}
@@ -83,6 +85,13 @@ func TestAuthzAssignmentStatements_ProjectsLosingLastOwner(t *testing.T) {
 		sharedProject := owned(team("shared", first, second))
 		assert.Empty(t, losing(first, ""), "another member remains")
 		assert.Equal(t, []string{sharedProject}, ownedThrough(first, ""))
+
+		plain := user("plain")
+		plainTeam := team("plain", first)
+		require.NoError(t, d.stmts.UpsertAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdge(home, plainTeam, plain)))
+		plainProject := owned(plainTeam)
+		assert.Empty(t, ownedThrough(plain, ""), "a plain member owns nothing")
+		assert.Equal(t, []string{plainProject}, losing(first, plainTeam), "a plain member does not keep the project owned")
 
 		admin := user("admin")
 		grantedProject := owned(team("granted", admin))
@@ -493,6 +502,29 @@ func TestUserStatements_LockUserForDeleteHoldsOffAnAdd(t *testing.T) {
 				lockUser(userID))
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		})
+	})
+}
+
+// A person's team creates take turns: the second LockUserForTeamCreate waits
+// until the first transaction commits, so the team limit counted after it
+// sees the first's team.
+func TestUserStatements_LockUserForTeamCreateTakesTurns(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		home, schemaURL := ensureUserTestProject(t, d.stmts)
+		suffix := uniqueSuffix(t)
+		assert.ErrorIs(t, d.stmts.LockUserForTeamCreate(t.Context(), home, "usr-missing-"+suffix), new(database.NoRowFoundError))
+
+		userID := "usr-team-create-" + suffix
+		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, home, schemaURL, userID, userID+"@example.com", "creator")))
+		lock := func(ctx context.Context, stmts service.AllStatements) error {
+			return stmts.LockUserForTeamCreate(ctx, home, userID)
+		}
+		err := waitsForCommit(t, d, lock, func(ctx context.Context) error {
+			return d.pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+				return lock(ctx, tx.Statements())
+			})
+		})
+		require.NoError(t, err)
 	})
 }
 

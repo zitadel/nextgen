@@ -8,7 +8,7 @@ import { named } from "@/lib/names";
 import { mergeDocuments, setAt, valueAt } from "./document";
 import { type BodyField, bodyFromFlags } from "./fields";
 import { findCredential, type References, refuseSecret } from "./secrets";
-import { parseOrThrow } from "./shared";
+import { parseOrThrow, spoken } from "./shared";
 import type { Json, Schema } from "./types";
 import { objectOf, type ZodLike } from "./zod";
 
@@ -155,7 +155,7 @@ export const resourceBody = async (source: ResourceBodySource, flags: Json): Pro
     throw refusalError(
       MISSING_FIELDS_REFUSAL,
       {
-        command: `${source.topic} ${source.verb}`,
+        command: `${spoken(source.topic)} ${source.verb}`,
         noun: plural ? "field" : "fields",
         pronoun: plural ? "it" : "them",
         spellings: flagNames.join(", "),

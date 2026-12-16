@@ -1,5 +1,6 @@
 get:
   operationId: getMyUserSchema
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Get my user schema
   description: |
@@ -18,7 +19,7 @@ get:
         - schema.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The user's schema.
