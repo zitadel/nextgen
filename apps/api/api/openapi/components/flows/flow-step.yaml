@@ -192,6 +192,20 @@ properties:
     items:
       $ref: sso-provider.yaml
     default: []
+  sso_hint:
+    type: string
+    description: |
+      The `id` of the provider in `sso_providers` the authorization request
+      asked to sign in with, so the page can start that sign-in at once,
+      without waiting for a click. Set when the request carries `idp_hint`
+      (Claude sends `idp_hint=claude` when a person chooses Continue with
+      Claude on a connector) or `target_flow=chatgpt_siwc` (ChatGPT's
+      Continue with ChatGPT), and the step offers a provider whose `id` is
+      that value, or one provider whose `template` is. Present only on the
+      response that starts the flow, so a page that returns to the flow
+      offers the usual choice. The hint proves nothing about the person:
+      the provider's sign-in and the consent step still run.
+    example: claude
   challenge:
     type: object
     description: |

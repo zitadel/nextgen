@@ -50,6 +50,13 @@ export abstract class OidcProvider implements IdpProvider {
   /** Parameters the vendor wants on every authorization request. */
   protected readonly staticAuthorizeParameters: Readonly<Record<string, string>> = {};
 
+  /**
+   * Protocol settings the vendor needs in the `oidc` block beyond the
+   * engine's defaults, such as `id_token_mapping` for a provider with no
+   * userinfo endpoint, or the token endpoint's client authentication.
+   */
+  protected readonly oidcSettings: Readonly<Record<string, string | boolean>> = {};
+
   claimMapping(schemaProperties: Iterable<string>): Record<string, string> {
     const defined = new Set(schemaProperties);
     return Object.fromEntries(
@@ -95,6 +102,7 @@ export abstract class OidcProvider implements IdpProvider {
       provisioning: { creation: "auto" },
       oidc: {
         issuer: issuer !== undefined && issuer !== "" ? issuer : this.issuer,
+        ...this.oidcSettings,
         scopes: [...this.scopes],
         ...(Object.keys(this.staticAuthorizeParameters).length > 0
           ? { static_authorize_parameters: { ...this.staticAuthorizeParameters } }
