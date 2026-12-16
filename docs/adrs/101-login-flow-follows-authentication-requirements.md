@@ -139,6 +139,21 @@ and defers the terminal step until the checks are satisfied. When required,
 the `consent` step continues to appear after `authentication_requirements`
 ([§6](#6-consent-and-events)).
 
+**Which purposes have the step.** The `authentication_requirements` step
+depends on the attempt, not on the purpose of the flow. The engine displays
+the `authentication_requirements` step in a flow of any purpose when an
+action would transition to a terminal step while the attempt is incomplete.
+A sign-up that ends without a passkey therefore displays the
+`authentication_requirements` step under `register`
+([#3992](https://github.com/zitadel/nextgen/issues/3992)).
+
+A flow of the `login` purpose starts on the `authentication_requirements`
+step in two cases ([§3](#3-a-flow-for-a-known-user)):
+
+- The flow is started from a passkey enrollment link.
+- The flow is started for a signed-in session whose proof does not meet the
+  policy or the authorization request.
+
 The diagrams below show the `login` purpose of `default-login`.
 Today the flow has only the steps of the flow definition:
 
@@ -211,8 +226,10 @@ The engine constructs the `authentication_requirements` step from two inputs:
 
 - **`required_factors`:** Lists the enrolled methods the user still needs to
   verify.
-- **The `auth.factor.enroll` decision:** Determines whether the user is
-  permitted to enroll a new method.
+- **The constraints of the `factor_enrollment` policy:** Hold the settings
+  `first_enrollment` and `factor_enrollment_link_seconds` of the release
+  ([Constraints](../design/policies/3-constraints.md)). The engine reads the
+  constraints to decide whether the step displays the enrollment action.
 
 As long as `required_factors` is non-empty, the step displays those
 verification methods. Once `required_factors` is empty and the attempt remains
@@ -259,22 +276,32 @@ this point, the step displays a single `passkey_register` action
 enrollment), ensuring verification checks always precede enrollment.
 
 The `passkey_register` action is displayed only when the enrollment can
-succeed: `auth.factor.enroll` (which evaluates the `factor_enrollment`
-policy) returns `allow`, and the attempt's checks meet the built-in
-enrollment rules of ADR 097
+succeed. The engine does not evaluate `auth.factor.enroll` to decide this,
+because no enrollment takes place when the step is displayed. The engine
+reads the constraints of the `factor_enrollment` policy and applies them to
+how the flow originated. The table shows whether the step displays
+`passkey_register`:
+
+| Flow origin | `first_enrollment` is `none` or unset | `first_enrollment` is `admin` |
+| --- | --- | --- |
+| Sign-in or existing signed-in session | Yes | No, when the passkey would be the user's first method of its factor type. Yes otherwise |
+| Sign-up | Yes | Yes |
+| Passkey enrollment link | Yes | Yes |
+
+In a passkey enrollment link flow, the action is displayed only while the
+link has not exceeded `factor_enrollment_link_seconds`.
+
+The attempt's checks must also meet the built-in enrollment rules of ADR 097
 ([§4.3](097-authentication-requirements.md#43-first-enrollment) rule 1,
 [§4.5](097-authentication-requirements.md#45-external-sign-in) rule 5).
 Otherwise, or when ADR 097 refuses the attempt
 ([§3](097-authentication-requirements.md#3-determining-required_factors)),
 the action is omitted, leaving the user with no method to complete
-([§5](#5-a-user-who-can-complete-no-method)). The decision of
-`auth.factor.enroll` depends on how the flow originated:
+([§5](#5-a-user-who-can-complete-no-method)).
 
-| Flow origin | `auth.factor.enroll` decision |
-| --- | --- |
-| Sign-in or existing signed-in session | `allow` if `first_enrollment` is `none` or unset on the release; `deny` for the first method of a factor type when `first_enrollment` is `admin` |
-| Passkey enrollment link | `allow` regardless of `first_enrollment` (as the attempt is admin-authorized), provided the link has not exceeded `factor_enrollment_link_seconds` |
-| Sign-up | `allow` (`first_enrollment` is not enforced during registration) |
+The `auth.factor.enroll` operation evaluates the `factor_enrollment` policy
+when the user submits `passkey_register`, and that evaluation decides the
+enrollment.
 
 **Action naming and text keys.** The step assigns the fixed action names
 `submit`, `passkey`, and `passkey_register` to match the conventions of
@@ -327,9 +354,9 @@ user's identifier in the `identifier` object for a password manager
 }
 ```
 
-Once `required_factors` is empty and `auth.factor.enroll` returns `allow`, the
-same step carries only the `passkey_register` action, which enrolls a
-passkey:
+When the user has no method left to verify and may enroll a passkey, the
+`authentication_requirements` step carries only the `passkey_register`
+action:
 
 ```json
 {
@@ -580,20 +607,15 @@ policy decision events
 ([ADR 097 §1](097-authentication-requirements.md#evaluation-triggers-and-timing),
 [ADR 093](093-policy-decision-events.md)).
 
-One evaluation requires a dedicated rule. Before rendering the step, the
-engine evaluates `auth.factor.enroll` to decide whether to include the
-`passkey_register` action ([§2](#2-what-the-step-displays)). Under ADR 093
-([§5](093-policy-decision-events.md#5-what-an-operation-does)),
-pre-operation evaluations are normally not logged because the operation
-re-evaluates upon execution and records that decision instead. However, when
-this pre-step evaluation returns `deny`, `passkey_register` is omitted from
-the step, which prevents the user from initiating enrollment and ensures no
-second evaluation ever occurs. Consequently, the server must record this
-denial directly; without that event, administrators would have no visibility
-into why the user had no available authentication methods
-([§5](#5-a-user-who-can-complete-no-method)).
+Reading the constraints of the `factor_enrollment` policy to display the step
+([§2](#2-what-the-step-displays)) records no event
+([ADR 093 §5](093-policy-decision-events.md#5-what-an-operation-does)). For a
+user who can complete no method
+([§5](#5-a-user-who-can-complete-no-method)), the events therefore hold the
+denied evaluation of `auth.attempt.hand_off` with the rule `mfa_enabled`, and
+no event names `first_enrollment`.
 
-Likewise, any flow terminating in a redirect with
+Any flow terminating in a redirect with
 `unmet_authentication_requirements`
 ([§5](#5-a-user-who-can-complete-no-method)) is emitted as
 `auth.request.refused`, matching all other refused authorization requests
