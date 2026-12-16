@@ -15,6 +15,8 @@ import { ROUTED, RoutedRoot } from "./lib/hooks/routed-harness.component";
 import { ZitadelLogin } from "../lib/zitadel-login.component";
 import { ZitadelLogout } from "../lib/zitadel-logout.component";
 import { ZitadelSession } from "../lib/zitadel-session.component";
+import { ZitadelSignedIn } from "../lib/zitadel-signed-in.directive";
+import { ZitadelSignedOut } from "../lib/zitadel-signed-out.directive";
 
 /**
  * Renders `template` to a document string with the real Angular server renderer.
@@ -41,6 +43,8 @@ export async function renderServer(
       ZitadelLogin,
       ZitadelLogout,
       ZitadelSession,
+      ZitadelSignedIn,
+      ZitadelSignedOut,
     ],
     template,
   })

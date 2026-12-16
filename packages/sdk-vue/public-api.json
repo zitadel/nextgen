@@ -21,7 +21,8 @@
         "useMyConsents",
         "useMyPasswordState",
         "useMyAccessTokens",
-        "useMyTeams"
+        "useMyTeams",
+        "zitadel"
       ]
     }
   }

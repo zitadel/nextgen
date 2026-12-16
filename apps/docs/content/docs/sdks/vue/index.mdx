@@ -8,7 +8,7 @@ import { File, Files } from "fumadocs-ui/components/files";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-The Vue SDK (`@zitadel/sdk-vue`) is the single-page-app wrapper for the shared Zitadel login and logout components, built for Vue 3. It exports `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` as Vue components.
+The Vue SDK (`@zitadel/sdk-vue`) is the single-page-app wrapper for the shared Zitadel login and logout components, built for Vue 3. It exports `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn` and `ZitadelSignedOut` as Vue components, and `zitadel()`, the app plugin that sets up the project.
 
 <Callout title="SPA proxy requirement" type="warn">
   A Vue single-page app has no server of its own. In development, the Vite dev server forwards `/__nextgen/*` ([Local development](#local-development)). Production needs a same-origin proxy for `/__nextgen/*` that forwards the request and adds no credential, as the dev proxy does. The browser sends the publishable key itself. See [SPAs in production](/docs/sdks/proxy#spas-in-production).
@@ -45,24 +45,35 @@ Add the SDK to your app:
 
 ## Wire the SDK into your app
 
-Configure Zitadel once, then render the components. `VITE_ZITADEL_PROJECT_ID` and `VITE_ZITADEL_PUBLISHABLE_KEY` are the project ID and publishable key that `project create` wrote to `.env.local`:
+Register Zitadel once in `main.ts`, then render the components without a project prop. `VITE_ZITADEL_PROJECT_ID` and `VITE_ZITADEL_PUBLISHABLE_KEY` are the project ID and publishable key that `project create` wrote to `.env.local`:
+
+```ts
+// main.ts
+import { createApp } from "vue";
+import { zitadel } from "@zitadel/sdk-vue";
+import App from "./App.vue";
+
+createApp(App)
+  .use(zitadel({
+    projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+    publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
+    proxyPath: "/__nextgen",
+  }))
+  .mount("#app");
+```
 
 ```vue
 <script setup lang="ts">
-import { ZitadelLogin, ZitadelLogout, configureZitadel } from "@zitadel/sdk-vue";
-
-const project = configureZitadel({
-  projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
-  publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
-  proxyPath: "/__nextgen",
-});
+import { ZitadelLogin, ZitadelLogout } from "@zitadel/sdk-vue";
 </script>
 
 <template>
-  <ZitadelLogin :project="project" purpose="login" postSignInUrl="/" />
-  <ZitadelLogout :project="project" postSignOutUrl="/login" />
+  <ZitadelLogin purpose="login" postSignInUrl="/" />
+  <ZitadelLogout postSignOutUrl="/login" />
 </template>
 ```
+
+Use one project per app. `configureZitadel` is write-once, so a second call with another project logs a warning and returns the first handle.
 
 ## Local development
 
@@ -112,8 +123,8 @@ export default defineConfig({
 
 | Prop | Type | Default | Components | Description |
 | --- | --- | --- | --- | --- |
-| `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle that `configureZitadel` returns. Wins over `projectId` and `proxyPath`. |
-| `projectId` | `string` | unset | Login, Logout, Session | The project ID. Read when you pass no `project` handle. |
+| `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle that `configureZitadel` returns. Wins over the project from `zitadel()` and over `projectId` and `proxyPath`. |
+| `projectId` | `string` | unset | Login, Logout, Session | The project ID. Read only when you pass no `project` handle and the app registers no project. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | The same-origin path the component calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | The purpose of the flow. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`. Unset runs the project's default flow for the `purpose`. |

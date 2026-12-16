@@ -1,7 +1,7 @@
 import { defineNuxtPlugin, useRequestEvent, useRuntimeConfig, useState } from "#imports";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 
-import { DEFAULT_URL, resolveUrl } from "./lib/settings";
+import { DEFAULT_URL, resolveProjectId, resolveUrl } from "./lib/settings";
 import type { ZitadelClientAuthResult } from "./types";
 
 /**
@@ -56,7 +56,7 @@ export default defineNuxtPlugin(() => {
     (publicConfig.zitadelProxyPath as string | undefined) ??
     (publicConfig.zitadelApiBase as string | undefined) ??
     "/__nextgen";
-  const projectId = (publicConfig.zitadelProjectId as string | undefined) ?? "";
+  const projectId = resolveProjectId(publicConfig.zitadelProjectId) ?? "";
   // `runtimeConfig.zitadel` is private, so it exists only on the server;
   // reading it in the browser makes Nuxt warn (NUXT_E1003). The browser keeps
   // the default, as it always did.

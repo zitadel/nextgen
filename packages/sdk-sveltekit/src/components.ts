@@ -37,6 +37,8 @@ export {
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
+  ZitadelSignedIn,
+  ZitadelSignedOut,
 } from "@zitadel/sdk-svelte";
 export type {
   ZitadelFlowPurpose,

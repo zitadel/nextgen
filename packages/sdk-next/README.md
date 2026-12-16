@@ -27,7 +27,7 @@ TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes]
 | `@zitadel/sdk-next/react`      | Client Components                | `useAuth()`, `AuthContextProvider`               |
 | `@zitadel/sdk-next/session`    | Client Components                | `ZitadelClientAuthResult` and the client-safe session types |
 | `@zitadel/sdk-next/client`     | Client boundary                  | Web-component registration, `configureZitadel()` |
-| `@zitadel/sdk-next/components` | Client Components                | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession` |
+| `@zitadel/sdk-next/components` | Client Components                | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn`, `ZitadelSignedOut` |
 
 The package root re-exports the server and client surfaces together for use
 in server modules. Do not import the root from a `"use client"` module: it
@@ -345,6 +345,39 @@ Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next 
 `useSession` takes no arguments and reads the project of `configureZitadel()`, so call `configureZitadel()` first.
 
 Outside components in the browser, `sessionStore()` returns the same shared read: `settled()` resolves with the newest answer once no read is running, for a guard that runs in the browser, and `refresh()` reads again. On a server it reads nothing: `settled()` and `refresh()` resolve with `loading` at once, so a guard or loader that runs on the server reads the session with `getAuth()` instead.
+
+## Showing content by session
+
+`ZitadelSignedIn` shows its content only while a user is signed in, and `ZitadelSignedOut` only while no user is signed in. They take no props.
+
+```tsx
+"use client";
+
+import { ZitadelSignedIn, ZitadelSignedOut } from '@zitadel/sdk-next/components';
+
+export function Header() {
+  return (
+    <>
+      <ZitadelSignedIn>
+        <a href="/profile">Profile</a>
+      </ZitadelSignedIn>
+      <ZitadelSignedOut>
+        <a href="/login">Sign in</a>
+      </ZitadelSignedOut>
+    </>
+  );
+}
+```
+
+They read the same session as `useSession()`. Neither shows anything on the server, while the session is loading or when the first read failed. To render those states, use `useSession()`. A session that is revoked elsewhere shows after `refresh()` or a reload.
+
+They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
+
+Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page.
+
+Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+
+The children of a Server Component that you pass to them are rendered on the server and sent to the browser even while they are not shown, so they are in the response.
 
 ## Reading the signed-in user in components
 

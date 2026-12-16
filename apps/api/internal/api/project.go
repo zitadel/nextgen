@@ -155,6 +155,25 @@ func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsP
 	if err != nil {
 		return nil, err
 	}
+	// HandleSessionCookie already joined the session and the token user's
+	// status onto the token lookup. The status is trusted only once the session
+	// is confirmed to be live and the cookie its current token: a superseded
+	// token is refused here, as on the other /me endpoints. Without a joined
+	// status the service checks the user itself.
+	userActiveVerified := false
+	if _, _, checked, err := verifyMySessionFromContext(ctx, h.platformProjectID); checked {
+		if err != nil {
+			if errors.Is(err, domain.ErrSessionNotFound()) {
+				return nil, invalidSessionCredential(err)
+			}
+			return nil, err
+		}
+		status, _ := sessionTokenStatusFromContext(ctx)
+		if !status.UserActive {
+			return nil, invalidSessionCredential(domain.ErrSessionTokenInvalid())
+		}
+		userActiveVerified = true
+	}
 	scope, _ := GetScopeContext(ctx)
 	operator, err := h.platformReader(ctx, resolver.New(), scope)
 	if err != nil {
@@ -165,12 +184,13 @@ func (h *Handler) ListMyProjects(ctx context.Context, params api.ListMyProjectsP
 	}
 
 	req := service.ListAuthorizedProjectsRequest{
-		HomeProjectID: self.ProjectID(),
-		UserID:        self.UserID(),
-		NameContains:  params.NameContains.Value,
-		Order:         string(params.Order.Value),
-		Limit:         int(params.Limit.Value),
-		PageToken:     string(params.PageToken.Value),
+		HomeProjectID:      self.ProjectID(),
+		UserID:             self.UserID(),
+		NameContains:       params.NameContains.Value,
+		Order:              string(params.Order.Value),
+		Limit:              int(params.Limit.Value),
+		PageToken:          string(params.PageToken.Value),
+		UserActiveVerified: userActiveVerified,
 		// The platform is no project a person acts on: it has its own tree,
 		// /platform, and is never listed (ADR 101).
 		ExcludeProjectID: domain.ReservedPlatformProjectID(h.platformProjectID),

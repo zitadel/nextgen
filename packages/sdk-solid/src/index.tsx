@@ -9,8 +9,9 @@ import type {
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
-import type { JSX } from "solid-js";
+import { type JSX, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
+import { sessionGate } from "@zitadel/sdk-core/session";
 
 import { withDetail, standardAttributes, widgetTags } from "@zitadel/sdk-core/types";
 import {
@@ -31,6 +32,7 @@ import type {
   ZitadelSessionErrorDetail,
   ZitadelWidgetAttributes,
 } from "./types.js";
+import { useSession } from "./hooks/session.js";
 import type {
   ZitadelLoginProps as CoreLoginProps,
   ZitadelLogoutProps as CoreLogoutProps,
@@ -624,4 +626,86 @@ export function ZitadelSession(props: ZitadelSessionProps): JSX.Element {
       on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
     />
   );
+}
+
+/**
+ * Shows its content only while a user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `useSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
+ * page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the
+ * content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelSignedIn } from "@zitadel/sdk-solid";
+ *
+ * export function Header() {
+ *   return (
+ *     <ZitadelSignedIn>
+ *       <a href="/profile">Profile</a>
+ *     </ZitadelSignedIn>
+ *   );
+ * }
+ * ```
+ */
+export function ZitadelSignedIn(props: {
+  children?: JSX.Element | (() => JSX.Element);
+}): JSX.Element {
+  const session = useSession();
+  const shown = () => {
+    return sessionGate(session) === "signed-in";
+  };
+  const content = () => {
+    const visible = props.children;
+    return typeof visible === "function" ? visible() : visible;
+  };
+  return <Show when={shown()}>{content()}</Show>;
+}
+
+/**
+ * Shows its content only while no user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `useSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
+ * page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the
+ * content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelSignedOut } from "@zitadel/sdk-solid";
+ *
+ * export function Header() {
+ *   return (
+ *     <ZitadelSignedOut>
+ *       <a href="/login">Sign in</a>
+ *     </ZitadelSignedOut>
+ *   );
+ * }
+ * ```
+ */
+export function ZitadelSignedOut(props: {
+  children?: JSX.Element | (() => JSX.Element);
+}): JSX.Element {
+  const session = useSession();
+  const shown = () => {
+    return sessionGate(session) === "signed-out";
+  };
+  const content = () => {
+    const visible = props.children;
+    return typeof visible === "function" ? visible() : visible;
+  };
+  return <Show when={shown()}>{content()}</Show>;
 }

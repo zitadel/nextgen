@@ -397,10 +397,7 @@ export class VariableService extends ApiService {
     const value = response[kind];
     if (value === undefined) {
       throw new NotFoundError(`Variable ${name} has no ${kind} value.`, {
-        hint:
-          kind === "preview"
-            ? "A name has a preview value only once one is set with `--preview`."
-            : "Set one with `variable set`.",
+        refused: kind === "preview" ? "backend-preview-unset" : "backend-variable-unset",
       });
     }
     return Variable.of(name, value);

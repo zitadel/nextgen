@@ -18,7 +18,6 @@ import { type FlowValidationIssue, validateFlowDefinition } from "@zitadel/confi
 
 import { BrokenFlowsError } from "@/lib/zitadel/errors";
 import { Flow } from "@/lib/zitadel/resources/flows/flow";
-import { PASSWORD_FIELD } from "@/lib/zitadel/resources/flows/types";
 import { AUTHENTICATION_POLICY_NAME } from "@/lib/zitadel/resources/policies/types";
 import type { SchemaEdit, ToggleableMethod } from "@/lib/zitadel/resources/schemas/types";
 import { defineRule, type Rule } from "@/lib/zitadel/rules/rule";
@@ -45,14 +44,6 @@ type FlowFinding = {
  * the schema, which is reported here by steps and with the schema's path.
  */
 const FLOW_ENABLES_SSO = "sso/flow-enables-sso";
-
-/**
- * What a step loses when each method is disabled, as the hint names it.
- */
-const REMOVED_PART = {
-  password: `${PASSWORD_FIELD} field`,
-  passkey: "passkey actions and their transitions",
-} as const satisfies Record<ToggleableMethod, string>;
 
 /**
  * The server's flow rules, as one rule that reports each under the server's
@@ -229,7 +220,6 @@ export function assertFlowsIntact(edit: SchemaEdit): void {
     kind: "broken",
     file: edit.edited.path,
     heading: "A login flow would stop validating after this change:",
-    hint: "Fix the steps named above, then run the command again.",
     issues: introduced,
   });
 }
@@ -277,9 +267,9 @@ export function assertMethodUnused(edit: SchemaEdit, method: ToggleableMethod): 
   });
   throw new BrokenFlowsError({
     kind: "method-in-use",
+    method,
     file: edit.edited.path,
     heading: `Disabling ${method} in ${edit.edited.path} would break a login flow that still uses it:`,
-    hint: disableHint(method, uses),
     issues: introduced,
     uses,
   });
@@ -317,9 +307,9 @@ function checkedIssues(edit: SchemaEdit): readonly FlowIssue[] {
   if (unchecked.length > 0) {
     throw new BrokenFlowsError({
       kind: "broken",
+      unchecked: true,
       file: edit.edited.path,
       heading: "A login flow has errors, so it cannot be checked against the changed schema:",
-      hint: "Fix those errors first (`zitadel deploy --dry-run` reports them too), then run the command again.",
       issues: unchecked,
     });
   }
@@ -329,50 +319,6 @@ function checkedIssues(edit: SchemaEdit): readonly FlowIssue[] {
     }
     return check.introduced;
   });
-}
-
-/**
- * What the developer edits before disabling.
- *
- * @remarks
- * Only the edits these steps need are named: a step left with nothing goes, so
- * what leads to it changes too.
- *
- * @param method - The method being disabled.
- * @param uses - The steps that use it.
- * @returns The hint.
- */
-function disableHint(method: ToggleableMethod, uses: readonly FlowMethodUse[]): string {
-  const removed = REMOVED_PART[method];
-  const emptied = uses.filter((use) => {
-    return use.keeps.length === 0;
-  });
-  const incoming = emptied.flatMap((use) => {
-    return use.staying;
-  });
-  const viaPurpose = incoming.some((item) => {
-    return item.purpose !== undefined;
-  });
-  const retarget = viaPurpose
-    ? "retarget the transitions listed for it (one marked via purposes.<key> follows that key instead)"
-    : "retarget the transitions listed for it";
-  const isEntry = emptied.some((use) => {
-    return use.entryFor.length > 0;
-  });
-  const repoint = "point the purposes key it is the entry step of at another step";
-  const retargets = incoming.length > 0 ? [retarget] : [];
-  const repoints = isEntry ? [repoint] : [];
-  const fixes = [...retargets, ...repoints];
-  const deletion =
-    fixes.length > 0
-      ? `Delete a step left with no field or sign-in method: ${fixes.join(", and ")}.`
-      : "Delete a step left with no field or sign-in method.";
-  const deletions = emptied.length > 0 ? [deletion] : [];
-  return [
-    `Edit those steps first; login flows are not edited for you. From each step, remove its ${removed}.`,
-    ...deletions,
-    "`zitadel deploy --dry-run` checks the edited flow; then run the command again.",
-  ].join(" ");
 }
 
 /**

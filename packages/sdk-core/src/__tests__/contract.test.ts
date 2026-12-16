@@ -624,6 +624,22 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
         "sdk-qwik/src/__tests__/index.ssr.test.tsx",
       ],
+      "describeSessionComponents(": [
+        "sdk-react/src/__tests__/index.test.tsx",
+        "sdk-vue/src/__tests__/components.test.ts",
+        "sdk-angular/src/__tests__/lib/components.test.ts",
+        "sdk-svelte/src/__tests__/index.test.ts",
+        "sdk-solid/src/__tests__/index.test.tsx",
+        "sdk-qwik/src/__tests__/index.test.tsx",
+      ],
+      "describeSessionComponentsServerRender(": [
+        "sdk-react/src/__tests__/index.ssr.test.tsx",
+        "sdk-vue/src/__tests__/components.ssr.test.ts",
+        "sdk-angular/src/__tests__/lib/components.test.ts",
+        "sdk-svelte/src/__tests__/index.ssr.test.ts",
+        "sdk-solid/src/__tests__/index.ssr.test.tsx",
+        "sdk-qwik/src/__tests__/index.ssr.test.tsx",
+      ],
       "describeSharedConfigHelpers(": [
         "sdk-react/src/__tests__/index.test.tsx",
         "sdk-vue/src/__tests__/components.test.ts",
@@ -719,7 +735,13 @@ describe("SDK public API ↔ the standard", () => {
     readonly entries: Readonly<Record<string, EntryDeclaration>>;
   }
 
-  const COMPONENTS = ["ZitadelLogin", "ZitadelLogout", "ZitadelSession"];
+  const COMPONENTS = [
+    "ZitadelLogin",
+    "ZitadelLogout",
+    "ZitadelSession",
+    "ZitadelSignedIn",
+    "ZitadelSignedOut",
+  ];
   const WIDGET_TYPES = [
     "ZitadelLoginProps",
     "ZitadelLogoutProps",

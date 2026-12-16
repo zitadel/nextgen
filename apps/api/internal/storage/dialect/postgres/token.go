@@ -47,10 +47,13 @@ WHERE t.project_id = $1 AND t.token_id = $2`
 const getTokenWithSessionStmt = `SELECT t.project_id, t.token_id, t.user_id, t.token_type,
 	t.session_id, t.oidc_session_id, t.saml_session_id,
 	t.scope, t.expires_at, t.created_at, t.name, t.secret_hash, t.client_id,
-	s.id, s.token_id, s.expires_at
+	s.id, s.token_id, s.expires_at,
+	COALESCE(u.status = 'active', FALSE)
 FROM zitadel_nextgen.tokens t
 LEFT JOIN zitadel_nextgen.sessions s
 	ON s.project_id = t.project_id AND s.id = t.session_id
+LEFT JOIN zitadel_nextgen.users u
+	ON u.project_id = t.project_id AND u.id = t.user_id
 WHERE t.project_id = $1 AND t.token_id = $2`
 
 type tokenStatements struct{ statement }
@@ -212,8 +215,9 @@ func (ts tokenStatements) GetTokenWithSession(ctx context.Context, projectID, to
 			sessionID        *string
 			sessionTokenID   *string
 			sessionExpiresAt *time.Time
+			userActive       bool
 		)
-		token, err := ts.scanTokenWith(row, &sessionID, &sessionTokenID, &sessionExpiresAt)
+		token, err := ts.scanTokenWith(row, &sessionID, &sessionTokenID, &sessionExpiresAt, &userActive)
 		if err != nil {
 			return result{}, err
 		}
@@ -226,6 +230,7 @@ func (ts tokenStatements) GetTokenWithSession(ctx context.Context, projectID, to
 			if sessionExpiresAt != nil {
 				status.ExpiresAt = *sessionExpiresAt
 			}
+			status.UserActive = userActive
 		}
 		return result{token: token, status: status}, nil
 	})

@@ -68,7 +68,7 @@ All three reviewers named the same central smell: about 35
 namespace over loose functions. They disagreed on order, and this is the call:
 
 1. **Typed failures, no CLI wording in the package.** The package throws
-   `ServerError` subclasses carrying a code and plain data, and optionally emits
+   `LocalServerError` subclasses carrying a code and plain data, and optionally emits
    progress events; a presenter in `src/cli` turns them into hints and
    suggested commands. Destructive `reset` takes a capability token, not
    `Consent`. A layering test (`tests/unit/lib/server/layering.test.ts`) forbids
@@ -95,7 +95,7 @@ name or an address.
 
 Every failure of the package is a `LocalServerError`: a `kind`, a code, a
 message and the facts behind it, never a hint or a next command. The commands
-say what to do about each kind (`src/lib/suggestion/local-server-advice.ts`,
+say what to do about each kind (`src/cli/core/advice.ts`,
 applied by `BaseCommand`), and `start` words its own refusals from the
 lifecycle's errors (`DockerUnavailableError`, `PortInUseError`,
 `NoFreePortError`, `ServerStartError`, `ServerStopError`, all subclasses) in

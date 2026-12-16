@@ -7,6 +7,7 @@ Angular components for the Zitadel sign-in UI, for client-side single-page apps.
 - {@link public-api!ZitadelLogin | ZitadelLogin} renders the sign-in, registration and other flows (`<zitadel-auth-login>`). Use it on your login page.
 - {@link public-api!ZitadelLogout | ZitadelLogout} renders the sign-out widget (`<zitadel-auth-logout>`). Use it where a user ends their session.
 - {@link public-api!ZitadelSession | ZitadelSession} renders the signed-in "signed in as" card with a sign-out action (`<zitadel-auth-session>`). Use it after sign-in.
+- {@link public-api!ZitadelSignedIn | ZitadelSignedIn} and {@link public-api!ZitadelSignedOut | ZitadelSignedOut} show their content only while a user is signed in, or only while no user is. They are for display only and are not access control.
 - {@link public-api!injectSession | injectSession} tells your own components whether a user is signed in and who, for header navigation and account menus. It returns signals.
 - {@link public-api!ZitadelSessionService | ZitadelSessionService} and {@link public-api!ZitadelUserService | ZitadelUserService} are the same read as injectable services, for resolvers and your own services.
 - `signedIn()` and `signedOut()`, from `@zitadel/sdk-angular/router`, are functional route guards.

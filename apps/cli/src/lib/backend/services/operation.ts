@@ -289,7 +289,8 @@ export class Operation {
         throw new InvalidError(
           `${operation.id} is ${operation.method} ${operation.path}, not ${wanted}`,
           {
-            hint: `Leave out -X, or pass -X ${operation.method}.`,
+            refused: "backend-operation-method",
+            details: { method: operation.method },
           },
         );
       }
@@ -383,10 +384,8 @@ export class Operation {
         return candidate.id;
       });
     throw new InvalidError(`No operation is called ${ref}`, {
-      hint:
-        near.length > 0
-          ? `Did you mean ${near.slice(0, 5).join(", ")}? List them all with \`zitadel api ls\`.`
-          : "List them with `zitadel api ls`, or give a path such as /users/query.",
+      refused: near.length > 0 ? "backend-operation-similar" : "backend-operation-unknown",
+      details: near.length > 0 ? { near: near.slice(0, 5) } : {},
     });
   }
 
@@ -424,7 +423,7 @@ export class Operation {
     });
     if (template?.match === undefined) {
       throw new InvalidError(`No operation has the path ${path}`, {
-        hint: "List the paths with `zitadel api ls`.",
+        refused: "backend-path-unknown",
       });
     }
     const methods = operations.filter((record) => {
@@ -442,7 +441,8 @@ export class Operation {
           ? `${template.record.path} takes ${offered}; say which with -X`
           : `${template.record.path} takes ${offered}, not ${method}`,
         {
-          hint: `Pass -X with one of ${offered}.`,
+          refused: "backend-method-not-offered",
+          details: { offered },
         },
       );
     }

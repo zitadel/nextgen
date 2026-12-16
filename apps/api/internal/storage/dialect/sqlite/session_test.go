@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/zitadel/nextgen/internal/domain"
+	v2session "github.com/zitadel/nextgen/internal/storage/session"
 )
 
 func uniqueSuffix(t *testing.T) string {
@@ -153,4 +154,47 @@ func TestSessionStatements_Exchange_concurrent(t *testing.T) {
 			_ = testPool.DeleteSessionByID(context.Background(), projectID, id)
 		})
 	}
+}
+
+// FinalizeExchange refuses an attempt that is already consumed and a session
+// whose token is not the one the exchange read, and mints nothing.
+func TestSessionStatements_FinalizeExchange_guards(t *testing.T) {
+	projectID := "proj-sess-fin-" + uniqueSuffix(t)
+	require.NoError(t, testPool.CreateProject(t.Context(), &domain.Project{ID: projectID, Name: "s"}))
+	t.Cleanup(func() { _, _ = testPool.DeleteProjectByID(context.Background(), projectID) })
+
+	anonymous, err := domain.NewSession(projectID, nil)
+	require.NoError(t, err)
+	require.NoError(t, testPool.CreateSession(t.Context(), anonymous))
+	t.Cleanup(func() { _ = testPool.DeleteSessionByID(context.Background(), projectID, anonymous.ID) })
+	_, attempt := handoffCompletedAttempt(t, projectID, func(a *domain.AuthAttempt) { a.SessionID = &anonymous.ID })
+
+	finalize := func(attemptID, previousTokenID string) error {
+		return withTransaction(t.Context(), testPool.sessionStatements.client, func(ctx context.Context, tx queryExecutor) error {
+			_, err := sessionStatements{client: tx}.FinalizeExchange(ctx, v2session.FinalizeExchangeInput{
+				ProjectID:       projectID,
+				SessionID:       anonymous.ID,
+				AttemptID:       attemptID,
+				TTL:             time.Hour,
+				PreviousTokenID: previousTokenID,
+			})
+			return err
+		})
+	}
+
+	t.Run("consumed attempt", func(t *testing.T) {
+		require.ErrorIs(t, finalize("missing-attempt", anonymous.TokenID), domain.ErrSessionExchangeConflict())
+	})
+	t.Run("token changed since the read", func(t *testing.T) {
+		require.ErrorIs(t, finalize(attempt.ID, "tok_other"), domain.ErrSessionExchangeConflict())
+		_, err := testPool.GetAuthAttemptByID(t.Context(), projectID, attempt.ID)
+		require.NoError(t, err, "the attempt delete rolls back")
+	})
+	t.Run("no token read but one is set", func(t *testing.T) {
+		require.ErrorIs(t, finalize(attempt.ID, ""), domain.ErrSessionExchangeConflict())
+	})
+
+	got, err := testPool.GetSessionByID(t.Context(), projectID, anonymous.ID)
+	require.NoError(t, err)
+	assert.Equal(t, anonymous.TokenID, got.TokenID)
 }
