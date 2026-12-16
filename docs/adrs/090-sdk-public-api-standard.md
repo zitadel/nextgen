@@ -34,7 +34,7 @@ There are two families.
 
 | Kind | Required exports |
 | --- | --- |
-| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelFlowStepDetail`, `ZitadelFlowInputDetail`, `ZitadelFlowCompleteDetail`, `ZitadelFlowRedirectDetail`, `ZitadelFlowErrorDetail`, `ZitadelSignoutDetail`, `ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
+| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn`, `ZitadelSignedOut`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelFlowStepDetail`, `ZitadelFlowInputDetail`, `ZitadelFlowCompleteDetail`, `ZitadelFlowRedirectDetail`, `ZitadelFlowErrorDetail`, `ZitadelSignoutDetail`, `ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
 | `widgets` | the components, the three props types, the six detail types and the three flow types of `ui` |
 | `client` | `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelProject`, `ZitadelConfig`, plus `businessLocales` when the SDK renders widgets |
 | `server` | the auth reader the entry declares, `ZitadelMiddlewareOptions`, `ZitadelAuthSession`, `ZitadelAuthResult`, `ZitadelAuthState`, `ZitadelUnauthState`, `ZitadelClientAuthResult`, plus the handler when the entry declares one |
@@ -245,6 +245,19 @@ re-export `useSession` from `sdk-react`, `sdk-nuxt` re-exports `useSession` from
 re-exports `useSession` from `sdk-svelte`, `sdk-solid-start` re-exports `useSession` from `sdk-solid`
 and `sdk-qwik-router` re-exports `useSession` from `sdk-qwik`.
 
+Every UI SDK also exports `ZitadelSignedIn` and `ZitadelSignedOut`, which show
+their content only while the status is `authenticated`, or only while it is
+`unauthenticated`. In Angular they are structural directives. They take no props
+and have no fallback: an app that renders `loading` or `error` uses the session
+hook. Each one renders with its framework's own conditional over the session
+hook, and asks `sessionGate` of `@zitadel/sdk-core/session` which of the two is
+shown, so no SDK compares the status itself. Qwik's read `sessionStore` directly
+instead of the hook: they are plain functions, which cannot call a hook, because
+a `component$` would serialize their children or move them into a `<Slot />`. They are for display only, because
+a framework may send content that is not shown to the browser. The
+meta-framework SDKs re-export them on `./components`; TanStack Start needs no
+client-only wrapper for them, because they render no custom element.
+
 Every hook takes no arguments: the project and proxy path come only from `configureZitadel()`, and the
 proxy path falls back to `/__nextgen`. It returns the snapshot's fields
 (`status`, `session`, `error` and `isRefreshing`) and `refresh` in its framework's reactive form. The
@@ -304,6 +317,17 @@ cannot capture a function.
 ## Reading the signed-in user
 
 Every UI SDK exports a user hook beside its session hook, for code that needs only the signed-in identity: `useUser` in every UI SDK except Angular, which has `injectUser`. `userStore` is the user view of the session store: the same atom's answer, with the user in place of the session, so a page that uses both makes one request. Its `refresh` and `settled` are the session store's, and it reads again whenever the session store does. Subscribing to the view starts the session store's read, and the answer is kept for the rest of the page's life, as the session store's is. Each user hook is one call of the same `bindResource` as the session hook, with `userStore` in place of `sessionStore`, and takes no arguments; every UI SDK and widget entry exports `userStore`, `ZitadelUserResult`, `ZitadelUserSnapshot` and `ZitadelUserStore`. Its status rules are those of the session hook, and its shared snapshot is frozen, so one component cannot change what another sees; the hook's result is typed read-only. `sdk-core` exports `userStore` for the same view outside components. The meta-framework SDKs re-export the hook and the store from their `components` entry.
+
+## Signing in and out
+
+Reading state is a hook; doing something is a function. Every UI SDK and every widget entry exports `signIn`, `signOut` and their options types `ZitadelSignInOptions` and `ZitadelSignOutOptions`, which the contract spec requires of all of them. There is no `useSignIn` or `useSignOut`: an action holds no state for a framework to bind.
+
+| Function | Options | Behavior |
+| --- | --- | --- |
+| `signIn` | `redirectTo`, `loginPath` (default `/login`) | navigates to `loginPath` with `?next=<redirectTo>`; `redirectTo` is a same-origin path, checked with the same rule `<zitadel-login>` uses to read `next` |
+| `signOut` | `redirectTo` | revokes the session of the project of `configureZitadel()`, tells the other tabs, fires `zitadel-signout` on `document`, on which the stores and widgets read the session again, then navigates to an http(s) `redirectTo` |
+
+Both live in `@zitadel/sdk-core/session` and are re-exported as they are; no SDK has an implementation of its own. `signOut` calls the generated endpoints itself and speaks the same `zitadel-signout` event and `zitadel-session` channel as `<zitadel-logout>`. `@zitadel/api` stays the HTTP client and holds none of it.
 
 ## Reading the signed-in person's own data
 

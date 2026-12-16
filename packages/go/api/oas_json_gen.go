@@ -77403,6 +77403,12 @@ func (s *FlowStep) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.SSOHint.Set {
+			e.FieldStart("sso_hint")
+			s.SSOHint.Encode(e)
+		}
+	}
+	{
 		if s.Challenge.Set {
 			e.FieldStart("challenge")
 			s.Challenge.Encode(e)
@@ -77416,7 +77422,7 @@ func (s *FlowStep) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFlowStep = [14]string{
+var jsonFieldsNameOfFlowStep = [15]string{
 	0:  "name",
 	1:  "texts",
 	2:  "purpose",
@@ -77429,8 +77435,9 @@ var jsonFieldsNameOfFlowStep = [14]string{
 	9:  "actions",
 	10: "gates",
 	11: "sso_providers",
-	12: "challenge",
-	13: "consent",
+	12: "sso_hint",
+	13: "challenge",
+	14: "consent",
 }
 
 // Decode decodes FlowStep from json.
@@ -77587,6 +77594,16 @@ func (s *FlowStep) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"sso_providers\"")
+			}
+		case "sso_hint":
+			if err := func() error {
+				s.SSOHint.Reset()
+				if err := s.SSOHint.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sso_hint\"")
 			}
 		case "challenge":
 			if err := func() error {

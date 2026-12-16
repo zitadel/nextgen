@@ -1108,7 +1108,7 @@ describe("auth-method sso enable", () => {
             command: "auth-method:sso:enable",
             source: MOCK_SERVER_URL,
             code: "E_VALIDATION",
-            message: "Expected --provider=gogle to be one of: google, custom",
+            message: "Expected --provider=gogle to be one of: google, claude, chatgpt, custom",
             next_commands: [expectedPublicCliCommand("auth-method sso enable --help")],
           });
         });

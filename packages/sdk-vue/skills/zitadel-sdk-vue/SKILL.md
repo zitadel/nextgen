@@ -97,6 +97,7 @@ Logout and the signed-in session card need no project prop either:
   that `configureZitadel()` set up in this browser page. A mounted hook also
   reads again when `configureZitadel()` stores a configuration for the first
   time. The README has the result fields and the statuses.
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-vue`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 - For an app's own UI that needs only who is signed in, read the user with the
   `useUser()` composable (it takes no arguments). It is the user view of the
   session: it shares the read of `useSession`, loads the same way and never
@@ -210,6 +211,9 @@ evolve.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Server rendering.** A plugin-only app resolves the project in the browser, so if your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
 - **Production SPA deployment is not yet supported.** The same-origin proxy path
   must come from your hosting platform (see ADR 036 and zitadel/nextgen#560).

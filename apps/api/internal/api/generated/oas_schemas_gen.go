@@ -42615,6 +42615,16 @@ type FlowStep struct {
 	Gates FlowStepGates `json:"gates"`
 	// Available SSO identity providers for this step.
 	SSOProviders []SSOProvider `json:"sso_providers"`
+	// The `id` of the provider in `sso_providers` the authorization request asked to sign in with, so the
+	// page can start that sign-in at once, without waiting for a click. Set when the request carries
+	// `idp_hint` (Claude sends `idp_hint=claude` when a person chooses Continue with Claude on a
+	// connector) or `target_flow=chatgpt_siwc` (ChatGPT's Continue with ChatGPT), and the step offers a
+	// provider whose `id` is that value, or one provider whose `template` is. Present only on the response
+	// that starts the flow, so a page that returns to the flow offers the usual choice. The server repeats
+	// it on every `createFlow` for the same authorization request, so a custom page follows it once
+	// itself. The hint proves nothing about the person: the provider's sign-in still runs, and the consent
+	// step runs whenever the client needs it (always on first use for a client such as Claude or ChatGPT).
+	SSOHint OptString `json:"sso_hint"`
 	// A pending authentication challenge issued by the server. Present when the server has issued a
 	// challenge through an authentication attempt (`auth_attempts`), for example after the user submits
 	// `action: "passkey"`. The `<zl-passkey>` component reads this and triggers the appropriate WebAuthn
@@ -42710,6 +42720,11 @@ func (s *FlowStep) GetSSOProviders() []SSOProvider {
 	return s.SSOProviders
 }
 
+// GetSSOHint returns the value of SSOHint.
+func (s *FlowStep) GetSSOHint() OptString {
+	return s.SSOHint
+}
+
 // GetChallenge returns the value of Challenge.
 func (s *FlowStep) GetChallenge() OptFlowStepChallenge {
 	return s.Challenge
@@ -42778,6 +42793,11 @@ func (s *FlowStep) SetGates(val FlowStepGates) {
 // SetSSOProviders sets the value of SSOProviders.
 func (s *FlowStep) SetSSOProviders(val []SSOProvider) {
 	s.SSOProviders = val
+}
+
+// SetSSOHint sets the value of SSOHint.
+func (s *FlowStep) SetSSOHint(val OptString) {
+	s.SSOHint = val
 }
 
 // SetChallenge sets the value of Challenge.
@@ -51056,8 +51076,9 @@ type IdpConnection struct {
 	// steps (`sso_providers`) reference it. Unique within the project.
 	Slug     string         `json:"slug"`
 	Protocol OptIdpProtocol `json:"protocol"`
-	// A hint for rendering the provider (logo, colors). It carries no protocol behavior: behavior comes
-	// only from the protocol blocks.
+	// A hint for rendering the provider (logo, colors). It also lets a client's `idp_hint` (such as
+	// `claude`) name the connection when one connection on the step has this template. It carries no
+	// protocol behavior: behavior comes only from the protocol blocks.
 	Template OptString `json:"template"`
 	// Shown to the user on the sign-in button.
 	DisplayName string `json:"display_name"`
@@ -113022,7 +113043,8 @@ type SSOProvider struct {
 	ID string `json:"id"`
 	// Display name for the provider.
 	Name string `json:"name"`
-	// Template hint for rendering (logo, colors).
+	// Template hint for rendering (logo, colors). A client's `idp_hint` that names it selects this
+	// provider when no other provider on the step shares the template.
 	Template string `json:"template"`
 }
 

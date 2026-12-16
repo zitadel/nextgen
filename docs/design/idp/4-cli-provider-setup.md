@@ -2,6 +2,8 @@
 
 > **Status:** Planning notes  
 > **Area:** 4 of 4 (see [`README.md`](README.md))
+>
+> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 102](../../adrs/102-team-connections.md) holds the decisions, and [Team connections](5-team-connections.md) explains the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
 
 This CLI journey turns a selected provider (e.g., "Google") into configuration
 files.
@@ -537,7 +539,7 @@ never presented as proof that sign-in works.
 * **Secret-free previews:** previews display only the reference
   (`${{ GOOGLE_CLIENT_SECRET }}`), never a value.
   Update previews show a field diff: the syncer reads the stored connection
-  through `GET /idps/{idp_id}`, and refuses a body whose `client_secret` comes
+  through `GET /projects/{project_id}/idps/{idp_id}`, and refuses a body whose `client_secret` comes
   back as a value rather than a reference, so a resolved secret stops the
   plan instead of being printed into it.
 * **Delete:** a local file delete schedules a platform delete; what the server

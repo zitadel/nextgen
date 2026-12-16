@@ -1,6 +1,16 @@
+import {
+  describeSessionComponentsServerRender,
+  RENDERED_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components-server-render";
+import {
+  NESTED_CONTENT,
+  SIGNED_IN_CONTENT,
+  SIGNED_OUT_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components";
+import { ZitadelSignedIn, ZitadelSignedOut } from "../index";
 import type * as React from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
 import {
@@ -41,6 +51,37 @@ async function renderAttributes(
   }
   return attributes;
 }
+
+const SignedInText = () => {
+  return <>{SIGNED_IN_CONTENT}</>;
+};
+
+const SignedOutText = () => {
+  return <>{SIGNED_OUT_CONTENT}</>;
+};
+
+describeSessionComponentsServerRender(async () => {
+  return renderToString(
+    <>
+      {RENDERED_CONTENT}
+      <ZitadelSignedIn>
+        <SignedInText />
+        <ZitadelSignedOut>{NESTED_CONTENT}</ZitadelSignedOut>
+      </ZitadelSignedIn>
+      <ZitadelSignedOut>
+        <SignedOutText />
+        <ZitadelSignedIn>{NESTED_CONTENT}</ZitadelSignedIn>
+      </ZitadelSignedOut>
+    </>,
+  );
+});
+
+it.each([ZitadelSignedIn, ZitadelSignedOut])(
+  "%o returns a type that TypeScript 5.0 and every @types/react 18 know",
+  (component) => {
+    expectTypeOf(component).returns.toEqualTypeOf<React.ReactElement>();
+  },
+);
 
 describeServerRenderCases(SDK, renderAttributes);
 
