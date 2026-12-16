@@ -26,6 +26,7 @@ const Name = defineComponent({
 
 describe("zitadel() plugin", () => {
   it("registers the project synchronously inside app.use", () => {
+    _resetConfigForTesting();
     createApp({ render: () => null }).use(zitadel({ projectId: PROJECT_ID }));
 
     expect(getZitadelConfig()?.projectId).toBe(PROJECT_ID);

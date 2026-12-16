@@ -73,7 +73,7 @@ import { ZitadelLogin, ZitadelLogout } from "@zitadel/sdk-vue";
 </template>
 ```
 
-`configureZitadel` still works for an app that needs a second project. Its handle, passed as `:project`, wins over the plugin's project.
+Use one project per app. `configureZitadel` is write-once, so a second call with another project logs a warning and returns the first handle.
 
 ## Local development
 
