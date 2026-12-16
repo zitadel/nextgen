@@ -112,6 +112,22 @@ describe("SharedResources", () => {
     appRef.destroy();
   });
 
+  it("shows a cached answer at once for a binding made after a server-rendered application rendered", async ({
+    serverRendered,
+  }) => {
+    expect(serverRendered?.textContent).toBe("loading");
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+
+    const appRef = await bootstrapApplication(Root, { providers: [provideClientHydration()] });
+    await vi.waitFor(() => {
+      expect(status()).toBe("authenticated");
+    });
+
+    expect(appRef.injector.get(SharedResources).bind(userStore()).status()).toBe("authenticated");
+    appRef.destroy();
+  });
+
   it("stops following the store when the application is destroyed", async () => {
     applySession(SIGNED_IN);
     await sessionStore().refresh();
