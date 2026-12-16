@@ -583,9 +583,9 @@ ZitadelSession.displayName = "ZitadelSession";
 /**
  * Shows its content only while a user is signed in, for an app's own UI.
  *
- * It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
- * the session is loading and when the first read failed; use `useSession` to render those states. A
- * session revoked elsewhere shows after `refresh()` or a reload.
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `useSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
  *
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
@@ -603,16 +603,16 @@ ZitadelSession.displayName = "ZitadelSession";
  * }
  * ```
  */
-export function ZitadelSignedIn({ children }: React.PropsWithChildren): React.JSX.Element {
+export function ZitadelSignedIn({ children }: React.PropsWithChildren): React.ReactElement {
   return <>{sessionGate(useSession()) === "signed-in" ? children : null}</>;
 }
 
 /**
  * Shows its content only while no user is signed in, for an app's own UI.
  *
- * It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
- * the session is loading and when the first read failed; use `useSession` to render those states. A
- * session revoked elsewhere shows after `refresh()` or a reload.
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `useSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
  *
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
@@ -630,6 +630,6 @@ export function ZitadelSignedIn({ children }: React.PropsWithChildren): React.JS
  * }
  * ```
  */
-export function ZitadelSignedOut({ children }: React.PropsWithChildren): React.JSX.Element {
+export function ZitadelSignedOut({ children }: React.PropsWithChildren): React.ReactElement {
   return <>{sessionGate(useSession()) === "signed-out" ? children : null}</>;
 }

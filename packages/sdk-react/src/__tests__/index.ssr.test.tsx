@@ -62,9 +62,9 @@ describeSessionComponentsServerRender(async () => {
 });
 
 it.each([ZitadelSignedIn, ZitadelSignedOut])(
-  "%o returns what TypeScript 5.0 accepts as a JSX component",
+  "%o returns a type that TypeScript 5.0 and every @types/react 18 know",
   (component) => {
-    expectTypeOf(component).returns.toEqualTypeOf<React.JSX.Element>();
+    expectTypeOf(component).returns.toEqualTypeOf<React.ReactElement>();
   },
 );
 
