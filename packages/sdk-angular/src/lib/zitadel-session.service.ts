@@ -14,7 +14,8 @@ import { ZITADEL_SESSION_STORE } from "./session-store.token.js";
  * that `configureZitadel()` set up.
  *
  * Every field is a read-only signal, so it works with zoneless change detection and `OnPush`. On a
- * server, and while a server-rendered page hydrates, the status is `loading` and nothing is read.
+ * server the status is `loading` and nothing is read. In a server-rendered page it starts as
+ * `loading`.
  * The signals are shared by the whole application, so they follow the store as soon as the root
  * component is bootstrapped. A page that the initial navigation hydrates can therefore show the
  * answer in its first render. When a server-rendered page must hydrate with the server's `loading`

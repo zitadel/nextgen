@@ -205,7 +205,7 @@ export const displayName: ResolveFn<string | null> = async () => {
 | `refresh()` | reads again and resolves with the session snapshot | reads again and resolves with the user snapshot |
 | `settled()` | resolves with the newest session snapshot, and reads first if there is none | the same, with the user snapshot |
 
-Code that cannot continue on `loading` awaits `settled()`. On a server, and while a server-rendered page hydrates, the signals are `loading`.
+Code that cannot continue on `loading` awaits `settled()`. On a server the signals are `loading`. In a server-rendered page they start as `loading`, but a routed page can already see the answer while it hydrates ([details](#server-rendering)).
 
 ### Providing another session store
 
@@ -234,11 +234,22 @@ export const routes: Routes = [
 
 | Session | `signedIn({ loginPath })` | `signedOut({ redirectTo })` |
 | --- | --- | --- |
-| Signed in | Opens the route. | Redirects to `redirectTo`, `/` by default. |
-| Signed out | Redirects to `loginPath`, `/login` by default, with the requested page in `?next=`. `<zitadel-auth-login>` returns there after the sign-in. | Opens the route. |
+| Signed in | Opens the route. | Redirects to `redirectTo`, `/` by default. Opens the route if the URL carries `auth_request` or `flow`. |
+| Signed out | Redirects to `loginPath`, `/login` by default, with the requested page in `?next=`. `<zitadel-auth-login>` returns there after the sign-in if it has a `postSignInUrl`. | Opens the route. |
 | Unknown, because the read failed twice | Fails the navigation with an error. It never redirects to the sign-in page. | Opens the route. |
 
-A guard reads once more when the kept answer is a failed read, so an outage does not lock the visitor out after it ends. To show your own message for a failed navigation, use the router's `withNavigationErrorHandler`.
+A guard reads once more when the kept answer is a failed read, so an outage does not lock the visitor out after it ends. After a failed navigation the router puts the last working URL back in the address bar. To show your own page and keep the requested URL, redirect from the router's error handler:
+
+```ts
+provideRouter(
+  routes,
+  withNavigationErrorHandler((error) => {
+    return new RedirectCommand(
+      inject(Router).createUrlTree(['/unavailable'], { queryParams: { next: error.url } }),
+    );
+  }),
+);
+```
 
 If the app renders on the server, give each protected route `renderMode: RenderMode.Client` in `app.routes.server.ts`. The session is read in the browser, so `signedIn()` throws on a server with `signedIn() cannot protect "/profile" during server rendering`. A new SSR app prerenders every route by default, so without this setting `ng build` fails with that error:
 

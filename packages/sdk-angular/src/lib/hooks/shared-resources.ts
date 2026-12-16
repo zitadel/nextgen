@@ -48,24 +48,23 @@ export function boundResource<S extends object>(
 }
 
 /**
- * The bindings that live as long as the application, one per store.
+ * The bindings of environment injectors, one per injector and store.
  *
  * A route guard, a resolver and a root service run in an environment injection context, whose
- * `DestroyRef` is destroyed only with the application. A binding made per call there would add a
- * subscription that nothing releases, one more on every navigation. All of them share the binding
- * this class holds instead, so a store has at most one such subscription.
+ * `DestroyRef` outlives the call, for the root injector as long as the application. A binding made
+ * per call there would add one more subscription on every navigation. All calls in one injector
+ * share a binding instead, which ends when that injector is destroyed.
  */
 @Injectable({ providedIn: "root" })
 export class SharedResources {
-  private readonly bound = new Map<object, unknown>();
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly bound = new Map<Injector, Map<object, unknown>>();
   private readonly injector = inject(Injector);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly document = inject(DOCUMENT);
   private readonly application = inject(ApplicationRef);
 
   /**
-   * Returns the application's binding of a store, and makes it on the first call.
+   * Returns an injector's binding of a store, and makes it on the first call.
    *
    * A client-rendered application connects at once, so a signal read after `settled()` holds the
    * answer. While a server-rendered application hydrates, which is until its root component is
@@ -76,10 +75,15 @@ export class SharedResources {
    * is. A server never connects.
    *
    * @param store - The store to bind, such as `sessionStore()`.
-   * @returns The same binding for the same store.
+   * @param owner - The environment injector that asks. The application's own, if left out.
+   * @returns The same binding for the same injector and store.
    */
-  bind<S extends object>(store: ZitadelBindableStore<S>): BoundResource<S> {
-    const known = this.bound.get(store);
+  bind<S extends object>(
+    store: ZitadelBindableStore<S>,
+    owner: Injector = this.injector,
+  ): BoundResource<S> {
+    const bindings = this.bindingsOf(owner);
+    const known = bindings.get(store);
     if (known) {
       return known as BoundResource<S>;
     }
@@ -96,7 +100,7 @@ export class SharedResources {
             afterNextRender(start, { injector: this.injector });
           },
           onDispose: (stop) => {
-            this.destroyRef.onDestroy(stop);
+            owner.get(DestroyRef).onDestroy(stop);
           },
         },
         (snapshot) => {
@@ -105,7 +109,26 @@ export class SharedResources {
       );
     }
     const result = boundResource(state.asReadonly(), binding.fields, binding.refresh);
-    this.bound.set(store, result);
+    bindings.set(store, result);
     return result;
+  }
+
+  /**
+   * Returns the bindings of an injector, and forgets them when that injector is destroyed.
+   *
+   * @param owner - The environment injector.
+   * @returns The injector's bindings, by store.
+   */
+  private bindingsOf(owner: Injector): Map<object, unknown> {
+    const known = this.bound.get(owner);
+    if (known) {
+      return known;
+    }
+    const created = new Map<object, unknown>();
+    this.bound.set(owner, created);
+    owner.get(DestroyRef).onDestroy(() => {
+      this.bound.delete(owner);
+    });
+    return created;
   }
 }

@@ -171,6 +171,23 @@ describe("bindResource() outside a component", () => {
     expect(second).toBe(first);
   });
 
+  it("stops following the store when the environment injector that asked is destroyed", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    const bound = runInInjectionContext(injector, () => bindResource("useThing", "session"));
+    await vi.waitFor(() => {
+      TestBed.inject(ApplicationRef).tick();
+      expect(bound.status()).toBe("authenticated");
+    });
+
+    injector.destroy();
+    applySession(null);
+    await sessionStore().refresh();
+
+    expect(bound.status()).toBe("authenticated");
+  });
+
   it.each(["session", "user", "mySessions"] as const)(
     "adds no subscription per navigation when a route guard reads %s",
     async (kind) => {

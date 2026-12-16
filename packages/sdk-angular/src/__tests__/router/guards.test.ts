@@ -135,6 +135,14 @@ describe("signedIn()", () => {
     ).resolves.toMatchObject({ url: "/login?next=%2Fbase%2Fprofile" });
   });
 
+  it("puts a path in next when the base href is an absolute URL", async () => {
+    await answeredWith(null);
+
+    await expect(
+      visit("/profile", [{ provide: APP_BASE_HREF, useValue: "https://app.example" }]),
+    ).resolves.toMatchObject({ url: "/login?next=%2Fprofile" });
+  });
+
   it("refuses hash routing, where the page to return to cannot reach the sign-in widget", async () => {
     await answeredWith(SIGNED_IN);
     TestBed.configureTestingModule({
@@ -161,7 +169,45 @@ describe("signedIn()", () => {
   });
 });
 
+describe("with an answer kept from before a failed read", () => {
+  it("signedIn() reads again instead of trusting a kept signed-out answer", async ({ worker }) => {
+    await answeredWith(null);
+    worker.use(
+      http.get("*/sessions/me", () => new HttpResponse(null, { status: 502 }), { once: true }),
+    );
+    await sessionStore().refresh();
+    applySession(SIGNED_IN);
+
+    await expect(visit("/profile")).resolves.toMatchObject({ url: "/profile" });
+  });
+
+  it("signedIn() does not redirect to sign-in while the reads keep failing", async ({ worker }) => {
+    await answeredWith(null);
+    worker.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 502 })));
+    await sessionStore().refresh();
+
+    await expect(visit("/profile")).rejects.toThrow(/could not tell whether a user is signed in/);
+  });
+
+  it("signedOut() keeps the page reachable while the reads keep failing", async ({ worker }) => {
+    await answeredWith(SIGNED_IN);
+    worker.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 502 })));
+    await sessionStore().refresh();
+
+    await expect(visit("/login")).resolves.toMatchObject({ url: "/login" });
+  });
+});
+
 describe("signedOut()", () => {
+  it.each(["auth_request=abc", "flow=abc"])(
+    "opens the page for a signed-in visitor when the URL carries %s",
+    async (query) => {
+      await answeredWith(SIGNED_IN);
+
+      await expect(visit(`/login?${query}`)).resolves.toMatchObject({ url: `/login?${query}` });
+    },
+  );
+
   it("lets a signed-out visitor through", async () => {
     await answeredWith(null);
 

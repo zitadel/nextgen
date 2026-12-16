@@ -37,19 +37,41 @@ function routeGuard(guard: Guard): CanActivateFn & CanActivateChildFn {
 }
 
 /**
- * Waits for the session's answer. A failed read is kept by the store, so a navigation that finds one
- * reads once more; otherwise one outage would block the route until a page load.
+ * Waits for the session's answer. The store keeps a failed read, beside the earlier answer if there
+ * was one, so a navigation that finds an error reads once more; otherwise one outage would decide
+ * every navigation until a page load.
  *
  * @param session - The application's session service.
- * @returns The answer, which is still `error` if the second read failed too.
+ * @returns The answer, which still carries its `error` if the second read failed too.
  */
 async function answer(session: ZitadelSessionService): Promise<ZitadelSessionSnapshot> {
   const snapshot = await session.settled();
-  if (snapshot.status === "error") {
+  if (snapshot.error) {
     return session.refresh();
   }
   return snapshot;
 }
+
+/**
+ * The path, query and fragment of a router URL as the browser sees it, base href included.
+ *
+ * `Location` answers with an absolute URL in an app that has no base href, and
+ * `<zitadel-auth-login>` returns only to a path.
+ *
+ * @param location - The application's location.
+ * @param url - The router URL.
+ * @returns The path to return to after the sign-in.
+ */
+function returnPath(location: Location, url: string): string {
+  const { pathname, search, hash } = new URL(location.prepareExternalUrl(url), "http://localhost");
+  return `${pathname}${search}${hash}`;
+}
+
+/**
+ * The query parameters that open the sign-in page with work to finish: an authorization request of
+ * another application, and a sign-in coming back from an identity provider.
+ */
+const PENDING_SIGN_IN_PARAMS = ["auth_request", "flow"];
 
 /**
  * The options of {@link signedIn}.
@@ -99,11 +121,13 @@ export interface ZitadelSignedOutOptions {
  *
  * It waits for the session's answer. A signed-out visitor is redirected to
  * {@link ZitadelSignedInOptions.loginPath} with the page they asked for in the `next` query
- * parameter, base href included, which is where `<zitadel-auth-login>` returns after the sign-in.
+ * parameter, base href included. `<zitadel-auth-login>` returns there after the sign-in if it has a
+ * `postSignInUrl`.
  * The redirect replaces the history entry, so Back does not bounce off the guard. When the read
  * fails, the guard reads once more and, if that fails too, the navigation fails with an error: an
  * unknown session is never treated as signed out. Handle it with the router's
- * `withNavigationErrorHandler` to show your own message.
+ * `withNavigationErrorHandler` to show your own message: without a handler that redirects, the
+ * router puts the last working URL back in the address bar.
  *
  * It runs in the browser only, because the session is read there. In an app with server rendering,
  * give every protected route `renderMode: RenderMode.Client` in `app.routes.server.ts`; on a server
@@ -147,11 +171,11 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     if (snapshot.status === "authenticated") {
       return true;
     }
-    if (snapshot.status === "unauthenticated") {
+    if (snapshot.status === "unauthenticated" && !snapshot.error) {
       const login = router.parseUrl(loginPath);
       const target = new UrlTree(
         login.root,
-        { ...login.queryParams, next: location.prepareExternalUrl(state.url) },
+        { ...login.queryParams, next: returnPath(location, state.url) },
         login.fragment,
       );
       return new RedirectCommand(target, { replaceUrl: true });
@@ -168,7 +192,8 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
  * It waits for the session's answer and sends a signed-in visitor to
  * {@link ZitadelSignedOutOptions.redirectTo}, replacing the history entry. Everyone else gets the
  * page, including when the read fails twice and during server rendering: a sign-in page must stay
- * reachable when nobody can tell who is signed in.
+ * reachable when nobody can tell who is signed in. A signed-in visitor also gets the page when its
+ * URL carries `auth_request` or `flow`, because the sign-in component has a request to answer.
  *
  * @param options - Where a signed-in visitor goes.
  * @returns A guard for `canActivate` or `canActivateChild`.
@@ -186,13 +211,17 @@ export function signedOut(
   options: ZitadelSignedOutOptions = {},
 ): CanActivateFn & CanActivateChildFn {
   const redirectTo = options.redirectTo ?? "/";
-  return routeGuard(async () => {
+  return routeGuard(async (state) => {
     if (!isPlatformBrowser(inject(PLATFORM_ID))) {
       return true;
     }
     const router = inject(Router);
+    const query = router.parseUrl(state.url).queryParamMap;
+    if (PENDING_SIGN_IN_PARAMS.some((param) => query.has(param))) {
+      return true;
+    }
     const snapshot = await answer(inject(ZitadelSessionService));
-    if (snapshot.status === "authenticated") {
+    if (snapshot.status === "authenticated" && !snapshot.error) {
       return new RedirectCommand(router.parseUrl(redirectTo), { replaceUrl: true });
     }
     return true;

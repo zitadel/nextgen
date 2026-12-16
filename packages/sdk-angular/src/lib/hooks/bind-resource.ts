@@ -18,7 +18,7 @@ import {
 } from "@zitadel/sdk-core/session";
 
 import { ZITADEL_SESSION_STORE } from "../session-store.token.js";
-import { USER_STORE } from "../user-store.token.js";
+import { injectUserStore } from "../user-store.token.js";
 import { type BoundResource, boundResource, SharedResources } from "./shared-resources.js";
 
 /**
@@ -31,7 +31,7 @@ const INJECTED_STORES: {
     return inject(ZITADEL_SESSION_STORE);
   },
   user: () => {
-    return inject(USER_STORE);
+    return injectUserStore();
   },
 };
 
@@ -56,16 +56,17 @@ function inInjectionContext(): boolean {
  * server's markup, and disconnects it when the injection context is destroyed. Angular renders again
  * after a late call too, so the binding always waits for that render.
  *
- * An environment injection context, such as a route guard, a resolver or a root service, lives as
- * long as the application or longer than the call. Every call there gets the application's one
- * binding of the store, so no call leaves a subscription behind.
+ * An environment injection context, such as a route guard, a resolver or a root service, outlives
+ * the call. Every call there gets that injector's one binding of the store, which is released when
+ * the injector is destroyed.
  *
  * @param store - The store to bind, such as `sessionStore()`.
  * @returns The snapshot's fields as signals, and `refresh`.
  */
 function bindStore<S extends object>(store: ZitadelBindableStore<S>): BoundResource<S> {
-  if (inject(Injector) instanceof EnvironmentInjector) {
-    return inject(SharedResources).bind(store);
+  const injector = inject(Injector);
+  if (injector instanceof EnvironmentInjector) {
+    return inject(SharedResources).bind(store, injector);
   }
   const destroyRef = inject(DestroyRef);
   const lifecycle: ZitadelHookLifecycle = {
