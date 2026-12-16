@@ -137,13 +137,32 @@ describe("signedIn()", () => {
     await expect(visit("/profile")).resolves.toMatchObject({ url: "/profile" });
   });
 
-  it("sends a signed-out visitor to /login with the page in next, replacing the entry", async () => {
+  it("sends a signed-out visitor to /login with the page in next", async () => {
     await answeredWith(null);
 
-    await expect(visit("/profile?tab=keys")).resolves.toEqual({
+    await expect(visit("/profile?tab=keys")).resolves.toMatchObject({
       url: "/login?next=%2Fprofile%3Ftab%3Dkeys",
-      replaceUrl: true,
     });
+  });
+
+  it("keeps the history entry of the page a link was clicked on", async () => {
+    await answeredWith(null);
+
+    const { replaceUrl } = await visit("/profile");
+
+    expect(replaceUrl).toBeFalsy();
+  });
+
+  it("does not read again on the sign-in page it just redirected to", async ({ worker }) => {
+    await answeredWith(SIGNED_IN);
+    applySession(null);
+    await sessionStore().refresh();
+    applySession(SIGNED_IN);
+    worker.use(
+      http.get("*/sessions/me", () => new HttpResponse(null, { status: 401 }), { once: true }),
+    );
+
+    await expect(visit("/profile")).resolves.toMatchObject({ url: "/login?next=%2Fprofile" });
   });
 
   it("uses loginPath and keeps its query", async () => {
@@ -262,36 +281,81 @@ describe("after a sign-in or sign-out that did not reload the page", () => {
   });
 });
 
-describe("a guard whose redirect target is the requested page", () => {
+describe("a guard whose redirect comes back to it", () => {
+  async function open(routes: Routes, url: string): Promise<string> {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl(url);
+    return router.url;
+  }
+
   it.each(["/login", "/login?next=%2Fprofile"])(
-    "signedIn() opens its own sign-in page at %s",
+    "signedIn() fails on a sign-in route behind it, at %s",
     async (url) => {
       await answeredWith(null);
-      TestBed.configureTestingModule({
-        providers: [provideRouter([{ path: "login", component: Page, canActivate: [signedIn()] }])],
-      });
-      const router = TestBed.inject(Router);
 
-      await router.navigateByUrl(url);
-
-      expect(router.url).toBe(url);
+      await expect(
+        open([{ path: "login", component: Page, canActivate: [signedIn()] }], url),
+      ).rejects.toThrow(/the sign-in route is behind this guard/);
     },
   );
 
+  it("signedIn() does not open a parameter route that also matches loginPath", async () => {
+    await answeredWith(null);
+
+    await expect(
+      open([{ path: ":workspace", component: Page, canActivate: [signedIn()] }], "/acme"),
+    ).rejects.toThrow(/the sign-in route is behind this guard/);
+  });
+
+  it("signedIn() does not open the guarded page when loginPath differs only in its query", async () => {
+    await answeredWith(null);
+
+    await expect(
+      open(
+        [{ path: "", component: Page, canActivate: [signedIn({ loginPath: "/?login=1" })] }],
+        "/",
+      ),
+    ).rejects.toThrow(/the sign-in route is behind this guard/);
+  });
+
+  it("signedIn() stops when a catch-all route sends loginPath back to a guarded page", async () => {
+    await answeredWith(null);
+
+    await expect(
+      open(
+        [
+          { path: "dashboard", component: Page, canActivate: [signedIn()] },
+          { path: "**", redirectTo: "dashboard" },
+        ],
+        "/dashboard",
+      ),
+    ).rejects.toThrow(/the sign-in route is behind this guard/);
+  });
+
+  it("signedOut() opens its page when a route redirects redirectTo back to it", async () => {
+    await answeredWith(SIGNED_IN);
+
+    await expect(
+      open(
+        [
+          { path: "", pathMatch: "full", redirectTo: "login" },
+          { path: "login", component: Page, canActivate: [signedOut()] },
+        ],
+        "/login",
+      ),
+    ).resolves.toBe("/login");
+  });
+
   it("signedOut() opens the page it would redirect to", async () => {
     await answeredWith(SIGNED_IN);
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([
-          { path: "home", component: Page, canActivate: [signedOut({ redirectTo: "/home" })] },
-        ]),
-      ],
-    });
-    const router = TestBed.inject(Router);
 
-    await router.navigateByUrl("/home?tab=1");
-
-    expect(router.url).toBe("/home?tab=1");
+    await expect(
+      open(
+        [{ path: "home", component: Page, canActivate: [signedOut({ redirectTo: "/home" })] }],
+        "/home?tab=1",
+      ),
+    ).resolves.toBe("/home");
   });
 });
 
@@ -311,11 +375,70 @@ describe("signedOut()", () => {
     await expect(visit("/login")).resolves.toMatchObject({ url: "/login" });
   });
 
-  it("sends a signed-in visitor to / by default, replacing the entry", async () => {
+  it("sends a signed-in visitor to / by default", async () => {
     await answeredWith(SIGNED_IN);
 
-    await expect(visit("/login")).resolves.toEqual({ url: "/", replaceUrl: true });
+    await expect(visit("/login")).resolves.toMatchObject({ url: "/" });
   });
+
+  it("keeps the history entry of the page a link was clicked on", async () => {
+    await answeredWith(SIGNED_IN);
+
+    const { replaceUrl } = await visit("/login");
+
+    expect(replaceUrl).toBeFalsy();
+  });
+
+  it("opens the page when the session ended since the held answer", async () => {
+    await answeredWith(SIGNED_IN);
+    applySession(null);
+
+    await expect(visit("/login")).resolves.toMatchObject({ url: "/login" });
+  });
+
+  it("sends a signed-in visitor to the page named in next", async () => {
+    await answeredWith(SIGNED_IN);
+
+    await expect(visit("/login?next=%2Fsign-in")).resolves.toMatchObject({ url: "/sign-in" });
+  });
+
+  it("takes the base href off next", async () => {
+    await answeredWith(SIGNED_IN);
+
+    await expect(
+      visit("/login?next=%2Fbase%2Fsign-in", [{ provide: APP_BASE_HREF, useValue: "/base/" }]),
+    ).resolves.toMatchObject({ url: "/sign-in" });
+  });
+
+  it.each(["https://evil.example/", "//evil.example", "/\\evil.example", "sign-in"])(
+    "ignores next when it is %s",
+    async (next) => {
+      await answeredWith(SIGNED_IN);
+
+      await expect(visit(`/login?next=${encodeURIComponent(next)}`)).resolves.toMatchObject({
+        url: "/",
+      });
+    },
+  );
+
+  it.each(["auth_request=abc", "flow=abc"])(
+    "opens the page under hash routing when the page URL carries %s",
+    async (query) => {
+      await answeredWith(SIGNED_IN);
+      const original = window.location.href;
+      history.replaceState(history.state, "", `?${query}`);
+      try {
+        TestBed.configureTestingModule({ providers: [provideRouter(ROUTES, withHashLocation())] });
+        const router = TestBed.inject(Router);
+
+        await router.navigateByUrl("/login");
+
+        expect(router.url).toBe("/login");
+      } finally {
+        history.replaceState(history.state, "", original);
+      }
+    },
+  );
 
   it("sends a signed-in visitor to redirectTo", async () => {
     await answeredWith(SIGNED_IN);

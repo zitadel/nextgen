@@ -211,7 +211,7 @@ The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlow
   `injectSession()` in a component (it takes no arguments). In a service or a
   resolver, inject `ZitadelSessionService` and await its `settled()`. The hook's
   `status`, `session`, `error` and `isRefreshing` are signals. It reads in the
-  browser only: on a server and during hydration it is `loading`, which is
+  browser only: on a server and while a component hydrates it is `loading`, which is
   unknown, not signed out, and its `error` status means no answer yet, so never
   redirect to sign-in on `error` and keep no auth state of your own. A sign-out
   in place updates every component by itself: the stock session and logout

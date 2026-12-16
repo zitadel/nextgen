@@ -38,17 +38,79 @@ function routeGuard(guard: Guard): CanActivateFn & CanActivateChildFn {
 }
 
 /**
- * Waits for the session's answer, and reads once more in the two cases where the store's kept answer
- * must not decide a navigation: a failed read, or one outage would last until a page load, and a
- * signed-out answer from before this navigation, because a visitor can sign in without a page load.
+ * What a navigation knows about the redirects of these guards that led to it. It travels in the
+ * navigation's `info`, which the router carries over every further redirect, route-level
+ * `redirectTo` included, so a guard can tell that it is being asked again because of its own answer.
+ */
+class GuardRedirects {
+  /**
+   * The guards that redirected, one token per guard.
+   */
+  readonly guards: ReadonlySet<object>;
+
+  /**
+   * Whether the last of them had just read a signed-out answer.
+   */
+  readonly signedOut: boolean;
+
+  /**
+   * @param guards - The guards that redirected, one token per guard.
+   * @param signedOut - Whether the last of them had just read a signed-out answer.
+   */
+  constructor(guards: ReadonlySet<object>, signedOut: boolean) {
+    this.guards = guards;
+    this.signedOut = signedOut;
+  }
+}
+
+/**
+ * The redirects of these guards that led to the navigation that is running.
+ *
+ * @param router - The application's router.
+ * @returns The redirects so far, none for a navigation that no guard here caused.
+ */
+function redirectsSoFar(router: Router): GuardRedirects {
+  const info = router.getCurrentNavigation()?.extras.info;
+  return info instanceof GuardRedirects ? info : new GuardRedirects(new Set(), false);
+}
+
+/**
+ * A redirect that leaves the history entry to the router, which replaces it for a page load and for
+ * Back or Forward, and adds one for a link, so the page the visitor came from stays.
+ *
+ * @param target - Where to go.
+ * @param before - The redirects that led here.
+ * @param guard - The token of the guard that redirects.
+ * @param signedOut - Whether that guard just read a signed-out answer.
+ * @returns What the guard returns to the router.
+ */
+function redirect(
+  target: UrlTree,
+  before: GuardRedirects,
+  guard: object,
+  signedOut: boolean,
+): RedirectCommand {
+  return new RedirectCommand(target, {
+    info: new GuardRedirects(new Set([...before.guards, guard]), signedOut),
+  });
+}
+
+/**
+ * Waits for the session's answer, and reads once more when the store's kept answer must not decide
+ * this navigation: after a failed read, and when the kept answer is the one that would turn the
+ * visitor away, because a session can begin or end without a page load.
  *
  * @param session - The application's session service.
+ * @param recheck - Whether a kept answer of this status is read again.
  * @returns The answer, which still carries its `error` if the second read failed too.
  */
-async function answer(session: ZitadelSessionService): Promise<ZitadelSessionSnapshot> {
+async function answer(
+  session: ZitadelSessionService,
+  recheck: (status: ZitadelSessionSnapshot["status"]) => boolean,
+): Promise<ZitadelSessionSnapshot> {
   const held = session.status() !== "loading";
   const snapshot = await session.settled();
-  if (snapshot.error || (held && snapshot.status === "unauthenticated")) {
+  if (snapshot.error || (held && recheck(snapshot.status))) {
     return session.refresh();
   }
   return snapshot;
@@ -75,20 +137,29 @@ function returnQuery(location: Location, document: Document, url: string): { nex
 }
 
 /**
- * Whether a redirect target is the page that was asked for, whatever their queries. Redirecting
- * there would run the same guard again, forever.
+ * The router URL a `next` query parameter names, the reverse of {@link returnQuery}.
  *
- * @param router - The application's router.
- * @param target - Where the guard would redirect to.
- * @param state - The router state the navigation is going to.
- * @returns `true` when both have the same path.
+ * The value comes from the address bar, so anyone can have written it. It counts only as a path on
+ * the app's own origin and under its base href.
+ *
+ * @param location - The application's location.
+ * @param document - The application's document.
+ * @param next - The parameter's value, or `null` when the URL has none.
+ * @returns The router URL to go to, or `null` when `next` names no page of this app.
  */
-function isRequested(router: Router, target: UrlTree, state: RouterStateSnapshot): boolean {
-  const requested = router.parseUrl(state.url);
-  return (
-    router.serializeUrl(new UrlTree(target.root)) ===
-    router.serializeUrl(new UrlTree(requested.root))
-  );
+function returnUrl(location: Location, document: Document, next: string | null): string | null {
+  if (!next?.startsWith("/")) {
+    return null;
+  }
+  const { origin } = document.location;
+  const target = new URL(next, origin);
+  if (target.origin !== origin || target.pathname.startsWith("//")) {
+    return null;
+  }
+  const external = `${target.pathname}${target.search}${target.hash}`;
+  const internal = location.normalize(external);
+  const rebuilt = new URL(location.prepareExternalUrl(internal), origin);
+  return rebuilt.href === target.href ? internal : null;
 }
 
 /**
@@ -148,15 +219,17 @@ export interface ZitadelSignedOutOptions {
  * parameter, base href included. `<zitadel-auth-login>` returns there when the sign-in finishes on
  * the page, which needs its `postSignInUrl`; a flow that ends in a redirect goes to the flow's own
  * URL instead.
- * The redirect replaces the history entry, so Back does not bounce off the guard. When the read
+ * The redirect leaves the history entry to the router, so Back returns to the page the visitor
+ * came from. A sign-in route that is itself behind this guard, directly or through a route's
+ * `redirectTo`, fails the navigation with an error instead of opening. When the read
  * fails, the guard reads once more and, if that fails too, the navigation fails with an error: an
  * unknown session is never treated as signed out, and a visitor who was signed in before the reads
  * started to fail keeps the route. Handle it with the router's
  * `withNavigationErrorHandler` to show your own message: without a handler that redirects, the
  * router puts the last working URL back in the address bar.
  *
- * It runs in the browser only, because the session is read there. In an app with server rendering,
- * give every protected route `renderMode: RenderMode.Client` in `app.routes.server.ts`; on a server
+ * It runs in the browser only, because the session is read there. An app with server rendering
+ * needs Angular's server routing to use it: give every protected route `renderMode: RenderMode.Client` in `app.routes.server.ts`; on a server
  * the guard throws an error that says so. The guard decides what the router shows and protects no
  * data: the API still authorizes every request.
  *
@@ -165,8 +238,8 @@ export interface ZitadelSignedOutOptions {
  *
  * @param options - Where the sign-in route is.
  * @returns A guard for `canActivate` or `canActivateChild`.
- * @throws {Error} When the session stays unknown after a second read, on a server, and with hash
- *   routing.
+ * @throws {Error} When the session stays unknown after a second read, when the sign-in route is
+ *   behind this guard, on a server, and with hash routing.
  * @example
  * ```ts
  * import type { Routes } from "@angular/router";
@@ -180,10 +253,11 @@ export interface ZitadelSignedOutOptions {
  */
 export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & CanActivateChildFn {
   const loginPath = options.loginPath ?? "/login";
+  const guard = {};
   return routeGuard(async (state) => {
     if (!isPlatformBrowser(inject(PLATFORM_ID))) {
       throw new Error(
-        `signedIn() cannot protect "${state.url}" during server rendering, because the session is read in the browser. Give this route renderMode: RenderMode.Client in app.routes.server.ts.`,
+        `signedIn() cannot protect "${state.url}" during server rendering, because the session is read in the browser. Give this route renderMode: RenderMode.Client in app.routes.server.ts. An app without Angular's server routing has to add it, or not server-render this route.`,
       );
     }
     if (inject(LocationStrategy) instanceof HashLocationStrategy) {
@@ -194,21 +268,26 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     const router = inject(Router);
     const location = inject(Location);
     const document = inject(DOCUMENT);
-    const snapshot = await answer(inject(ZitadelSessionService));
+    const before = redirectsSoFar(router);
+    const snapshot = await answer(inject(ZitadelSessionService), (status) => {
+      return status === "unauthenticated" && !before.signedOut;
+    });
     if (snapshot.status === "authenticated") {
       return true;
     }
     if (snapshot.status === "unauthenticated" && !snapshot.error) {
-      const login = router.parseUrl(loginPath);
-      if (isRequested(router, login, state)) {
-        return true;
+      if (before.guards.has(guard)) {
+        throw new Error(
+          `signedIn() sent a signed-out visitor to "${loginPath}" and was asked again for "${state.url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
+        );
       }
+      const login = router.parseUrl(loginPath);
       const target = new UrlTree(
         login.root,
         { ...login.queryParams, ...returnQuery(location, document, state.url) },
         login.fragment,
       );
-      return new RedirectCommand(target, { replaceUrl: true });
+      return redirect(target, before, guard, true);
     }
     throw new Error(
       `signedIn() could not tell whether a user is signed in, so it did not open "${state.url}"${snapshot.error ? `: ${snapshot.error.message}` : "."}`,
@@ -219,8 +298,10 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
 /**
  * A route guard for pages that only a signed-out visitor needs, such as the sign-in page.
  *
- * It waits for the session's answer and sends a signed-in visitor to
- * {@link ZitadelSignedOutOptions.redirectTo}, replacing the history entry. Everyone else gets the
+ * It waits for the session's answer and sends a signed-in visitor to the page named in the URL's
+ * `next` parameter, or to {@link ZitadelSignedOutOptions.redirectTo}. It reads again before it turns
+ * a visitor away, so an expired session gets the page. If the redirect leads back to the guarded
+ * page, for example through a route's `redirectTo`, the page opens. Everyone else gets the
  * page, including when the read fails twice and during server rendering: a sign-in page must stay
  * reachable when nobody can tell who is signed in. A signed-in visitor also gets the page when its
  * URL carries `auth_request` or `flow`, because the sign-in component has a request to answer.
@@ -241,22 +322,30 @@ export function signedOut(
   options: ZitadelSignedOutOptions = {},
 ): CanActivateFn & CanActivateChildFn {
   const redirectTo = options.redirectTo ?? "/";
+  const guard = {};
   return routeGuard(async (state) => {
     if (!isPlatformBrowser(inject(PLATFORM_ID))) {
       return true;
     }
     const router = inject(Router);
+    const location = inject(Location);
+    const document = inject(DOCUMENT);
+    const hash = inject(LocationStrategy) instanceof HashLocationStrategy;
     const query = state.root.queryParamMap;
-    if (PENDING_SIGN_IN_PARAMS.some((param) => query.has(param))) {
+    const pageQuery = new URLSearchParams(hash ? document.location.search : "");
+    if (PENDING_SIGN_IN_PARAMS.some((param) => query.has(param) || pageQuery.has(param))) {
       return true;
     }
-    const snapshot = await answer(inject(ZitadelSessionService));
+    const before = redirectsSoFar(router);
+    if (before.guards.has(guard)) {
+      return true;
+    }
+    const snapshot = await answer(inject(ZitadelSessionService), (status) => {
+      return status === "authenticated" || !before.signedOut;
+    });
     if (snapshot.status === "authenticated" && !snapshot.error) {
-      const target = router.parseUrl(redirectTo);
-      if (isRequested(router, target, state)) {
-        return true;
-      }
-      return new RedirectCommand(target, { replaceUrl: true });
+      const next = hash ? null : returnUrl(location, document, query.get("next"));
+      return redirect(router.parseUrl(next ?? redirectTo), before, guard, false);
     }
     return true;
   });

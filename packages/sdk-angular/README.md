@@ -156,7 +156,7 @@ The project and proxy path come from `provideZitadel()` or `configureZitadel()`,
 | `isRefreshing` | Whether a read is running while the last answer stays visible. |
 | `refresh()` | Reads the session again and updates every component that uses the hook. It resolves with the snapshot of the newest read, which can be a read that started after this call, and it never rejects. A failed read resolves with a snapshot whose `error` is set, and the earlier answer stays visible. |
 
-On a server, and during hydration, the hook reports the `loading` status and reads nothing, so the first client render matches the server markup. Treat `loading` as unknown, not as signed out. A failed read does not mean signed out either: the `error` status means no answer exists yet, and a later failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
+On a server, and in a component while it hydrates, the hook reports the `loading` status and reads nothing, so the first client render matches the server markup. Called in a root service, a guard or a resolver it has no render to wait for, so it can already show the answer while the page hydrates. Treat `loading` as unknown, not as signed out. A failed read does not mean signed out either: the `error` status means no answer exists yet, and a later failed refresh keeps the last answer and reports `error` beside it, so signed-in UI does not vanish on a transient failure. Do not redirect to the sign-in page on `error`.
 
 Sign-in and sign-out navigate (`postSignInUrl`, `postSignOutUrl`), and the next page load reads the session again. A sign-out in place updates every component by itself: the stock session and logout components fire their sign-out event after the server cleared the session, and the hook reads again on it. The hook does not read again on the flow-complete event, which fires before the sign-in is exchanged for the session cookie. An app that completes a sign-in in place and exchanges the handoff itself calls `refresh` once its exchange is done.
 
@@ -261,7 +261,7 @@ export const routes: Routes = [
 
 | Session | `signedIn({ loginPath })` | `signedOut({ redirectTo })` |
 | --- | --- | --- |
-| Signed in | Opens the route. | Redirects to `redirectTo`, `/` by default. Opens the route if the URL carries `auth_request` or `flow`. |
+| Signed in | Opens the route. | Reads the session again, then redirects to the page in `?next=`, or to `redirectTo`, `/` by default. Opens the route if the URL carries `auth_request` or `flow`, or if the redirect leads back to it. |
 | Signed out | Redirects to `loginPath`, `/login` by default, with the requested page in `?next=`. `<zitadel-auth-login>` returns there if it has a `postSignInUrl` and the flow finishes on the page. | Opens the route. |
 | Unknown, because the read failed twice | Fails the navigation with an error. It never redirects to the sign-in page. A visitor who was signed in before the reads started to fail keeps the route. | Opens the route. |
 
@@ -278,7 +278,9 @@ provideRouter(
 );
 ```
 
-If the app renders on the server, give each protected route `renderMode: RenderMode.Client` in `app.routes.server.ts`. The session is read in the browser, so `signedIn()` throws on a server with `signedIn() cannot protect "/profile" during server rendering`. A new SSR app prerenders every route by default, so without this setting `ng build` fails with that error:
+Keep the sign-in route outside the routes that `signedIn()` guards, or the navigation fails with an error that says so.
+
+If the app renders on the server, it needs Angular's server routing to use `signedIn()`. Give each protected route `renderMode: RenderMode.Client` in `app.routes.server.ts`. The session is read in the browser, so `signedIn()` throws on a server with `signedIn() cannot protect "/profile" during server rendering`. A new SSR app prerenders every route by default, so without this setting `ng build` fails with that error:
 
 ```ts
 import { RenderMode, type ServerRoute } from '@angular/ssr';
