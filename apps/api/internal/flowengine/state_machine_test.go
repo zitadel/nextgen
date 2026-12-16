@@ -117,14 +117,17 @@ type flowTestWorld struct {
 	passwords          *fakePasswordPolicy
 	deps               flowengine.Deps
 	sm                 *flowengine.Runtime
-	// enrollment answers the post-identifier credential probes. The zero
-	// value (nothing enrolled) leaves the authored step alone so existing
+	// enrollment answers the credential probes after a completed check. The
+	// zero value (nothing enrolled) leaves the authored step alone so existing
 	// tests keep their shape; adaptive-credential tests flip these.
 	enrollment struct {
 		password bool
 		passkey  bool
 		linked   []string
 	}
+	// completedCheck gates enrollment narrowing (ADR 097). Default false:
+	// identifier-only binding keeps a uniform step.
+	completedCheck bool
 }
 
 // fakePasswordPolicy answers the password length bounds; the zero value is a
@@ -211,6 +214,12 @@ func newFlowTestWorld(t *testing.T) *flowTestWorld {
 				Passkey:             w.enrollment.passkey,
 				LinkedConnectionIDs: w.enrollment.linked,
 			}, nil
+		}).
+		AnyTimes()
+	authAttemptService.EXPECT().
+		HasCompletedCheck(gomock.Any(), gomock.Any(), gomock.Any()).
+		DoAndReturn(func(context.Context, string, string) (bool, error) {
+			return w.completedCheck, nil
 		}).
 		AnyTimes()
 	return w

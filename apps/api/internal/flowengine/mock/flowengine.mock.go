@@ -183,6 +183,45 @@ func (c *MockAuthAttemptServiceHandoffCall) DoAndReturn(f func(context.Context, 
 	return c
 }
 
+// HasCompletedCheck mocks base method.
+func (m *MockAuthAttemptService) HasCompletedCheck(ctx context.Context, projectID, attemptID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "HasCompletedCheck", ctx, projectID, attemptID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// HasCompletedCheck indicates an expected call of HasCompletedCheck.
+func (mr *MockAuthAttemptServiceMockRecorder) HasCompletedCheck(ctx, projectID, attemptID any) *MockAuthAttemptServiceHasCompletedCheckCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "HasCompletedCheck", reflect.TypeOf((*MockAuthAttemptService)(nil).HasCompletedCheck), ctx, projectID, attemptID)
+	return &MockAuthAttemptServiceHasCompletedCheckCall{Call: call}
+}
+
+// MockAuthAttemptServiceHasCompletedCheckCall wrap *gomock.Call
+type MockAuthAttemptServiceHasCompletedCheckCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthAttemptServiceHasCompletedCheckCall) Return(arg0 bool, arg1 error) *MockAuthAttemptServiceHasCompletedCheckCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthAttemptServiceHasCompletedCheckCall) Do(f func(context.Context, string, string) (bool, error)) *MockAuthAttemptServiceHasCompletedCheckCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthAttemptServiceHasCompletedCheckCall) DoAndReturn(f func(context.Context, string, string) (bool, error)) *MockAuthAttemptServiceHasCompletedCheckCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // IssueChallenge mocks base method.
 func (m *MockAuthAttemptService) IssueChallenge(ctx context.Context, in flowengine.IssueChallengeInput) (flowengine.IssuedChallenge, error) {
 	m.ctrl.T.Helper()

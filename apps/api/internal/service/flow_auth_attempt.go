@@ -62,6 +62,14 @@ func (a *FlowAuthAttempts) Completed(ctx context.Context, projectID, attemptID s
 	return !attempt.IsExpired() && !attempt.IsHandedOff() && attempt.IsCompleted(), nil
 }
 
+func (a *FlowAuthAttempts) HasCompletedCheck(ctx context.Context, projectID, attemptID string) (bool, error) {
+	attempt, err := a.db.Statements().GetAuthAttemptByID(ctx, projectID, attemptID)
+	if err != nil {
+		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
+	}
+	return attempt.HasCompletedCheck(), nil
+}
+
 func (a *FlowAuthAttempts) SubmitIdentifier(ctx context.Context, in flowengine.SubmitIdentifierInput) (string, error) {
 	challengeID, err := a.issueChallengeID(ctx, in.ProjectID, in.AttemptID, UserChallenge{}, domain.AuthCheckTypeUser)
 	if err != nil {

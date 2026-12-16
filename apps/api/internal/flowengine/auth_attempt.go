@@ -27,6 +27,11 @@ type AuthAttemptService interface {
 	// Completed reports whether the attempt has proven who the person is: it
 	// is usable, and a handoff of it would succeed.
 	Completed(ctx context.Context, projectID, attemptID string) (bool, error)
+	// HasCompletedCheck reports whether the attempt verified anything beyond
+	// identifier binding (password, passkey, SSO, invitation). Enrollment
+	// narrowing waits for this so a caller with only an email cannot infer
+	// enrolled methods (ADR 097).
+	HasCompletedCheck(ctx context.Context, projectID, attemptID string) (bool, error)
 	SubmitIdentifier(ctx context.Context, in SubmitIdentifierInput) (userID string, err error)
 	SubmitPassword(ctx context.Context, in SubmitPasswordInput) error
 	// SubmitInvitation redeems a pending user_activation invitation token,

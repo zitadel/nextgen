@@ -14,7 +14,7 @@ import (
 
 // credentialChooserDefinition is identifier → password, with passkey and
 // google on the password step — the shape adaptive enrollment filtering
-// narrows after the email resolves.
+// narrows after a completed check (ADR 097), never after identifier alone.
 func credentialChooserDefinition() *domain.FlowDefinition {
 	show := domain.FlowStepCompleteShow
 	return &domain.FlowDefinition{
@@ -100,7 +100,22 @@ func startAtPassword(t *testing.T, w *flowTestWorld, def *domain.FlowDefinition,
 	return issued.State
 }
 
-func TestFlowStateMachine_Process_PasskeyOnlyHidesPasswordAndAutoIssuesChallenge(t *testing.T) {
+func assertAuthoredChooser(t *testing.T, step *flowengine.Step) {
+	t.Helper()
+	require.Len(t, step.Fields, 1)
+	assert.Equal(t, "x-auth-methods#password", step.Fields[0].Name)
+	_, hasPasskey := findAction(step.Actions, flowengine.ActionPasskey)
+	assert.True(t, hasPasskey)
+	_, hasSubmit := findAction(step.Actions, flowengine.ActionSubmit)
+	assert.True(t, hasSubmit)
+	require.Len(t, step.SSOProviders, 1)
+	assert.Equal(t, "google", step.SSOProviders[0].ID)
+	assert.Nil(t, step.Challenge)
+	assert.Nil(t, step.AutoAction)
+	assert.Equal(t, "password.description.sso", step.Texts.DescriptionKey)
+}
+
+func TestFlowStateMachine_Process_IdentifierAloneKeepsAuthoredChooser(t *testing.T) {
 	t.Parallel()
 	w := newFlowTestWorld(t)
 	def := credentialChooserDefinition()
@@ -113,10 +128,8 @@ func TestFlowStateMachine_Process_PasskeyOnlyHidesPasswordAndAutoIssuesChallenge
 		Resolve(gomock.Any(), testProjectID, []string{"google"}).
 		Return([]domain.FlowSSOProvider{{ID: "google", Name: "Google", ConnectionID: "idp-1"}}, nil).
 		AnyTimes()
+	// Passkey-only enrollment must not leak before a completed check (ADR 097).
 	expectEnrollment(w, false, true, nil)
-	w.authAttemptService.EXPECT().
-		IssueChallenge(gomock.Any(), gomock.Any()).
-		Return(flowengine.IssuedChallenge{ChallengeID: "ch-auto", Options: []byte(`{"publicKey":{}}`)}, nil)
 
 	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
 		Definition:    def,
@@ -133,22 +146,34 @@ func TestFlowStateMachine_Process_PasskeyOnlyHidesPasswordAndAutoIssuesChallenge
 	})
 	require.NoError(t, err)
 	require.Equal(t, "password", issued.Step.Name)
-	assert.Empty(t, issued.Step.Fields, "passkey-only accounts do not see a password field")
-	assert.Empty(t, issued.Step.SSOProviders)
-	_, hasPasskey := findAction(issued.Step.Actions, flowengine.ActionPasskey)
-	assert.True(t, hasPasskey)
-	_, hasSubmit := findAction(issued.Step.Actions, flowengine.ActionSubmit)
-	assert.False(t, hasSubmit)
-	require.NotNil(t, issued.Step.Challenge)
-	assert.Equal(t, "ch-auto", issued.Step.Challenge.ChallengeID)
-	assert.Equal(t, flowengine.ChallengeMethodPasskey, issued.Step.Challenge.Method)
-	assert.Equal(t, "password.description.passkey", issued.Step.Texts.DescriptionKey)
-	require.NotNil(t, issued.Step.AutoAction)
-	assert.Equal(t, flowengine.StepAutoActionPasskey, issued.Step.AutoAction.Kind)
-	assert.Empty(t, issued.Step.AutoAction.ProviderID)
+	assertAuthoredChooser(t, issued.Step)
 }
 
-func TestFlowStateMachine_Process_PasswordOnlyHidesPasskeyAndProviders(t *testing.T) {
+func TestFlowStateMachine_Process_PasskeyOnlyAfterCheckHidesPasswordAndAutoIssuesChallenge(t *testing.T) {
+	t.Parallel()
+	w := newFlowTestWorld(t)
+	def := credentialChooserDefinition()
+	expectEnrollment(w, false, true, nil)
+	w.ssoIdentities.EXPECT().LoadParked(gomock.Any(), gomock.Any()).Return(nil, nil)
+
+	state := startAtPassword(t, w, def, "user-passkey")
+	w.completedCheck = true
+	result, err := w.sm.Render(t.Context(), served(def), state)
+	require.NoError(t, err)
+	require.Equal(t, "password", result.Step.Name)
+	assert.Empty(t, result.Step.Fields, "passkey-only accounts do not see a password field")
+	assert.Empty(t, result.Step.SSOProviders)
+	_, hasPasskey := findAction(result.Step.Actions, flowengine.ActionPasskey)
+	assert.True(t, hasPasskey)
+	_, hasSubmit := findAction(result.Step.Actions, flowengine.ActionSubmit)
+	assert.False(t, hasSubmit)
+	assert.Equal(t, "password.description.passkey", result.Step.Texts.DescriptionKey)
+	require.NotNil(t, result.Step.AutoAction)
+	assert.Equal(t, flowengine.StepAutoActionPasskey, result.Step.AutoAction.Kind)
+	assert.Empty(t, result.Step.AutoAction.ProviderID)
+}
+
+func TestFlowStateMachine_Process_PasswordOnlyAfterCheckHidesPasskeyAndProviders(t *testing.T) {
 	t.Parallel()
 	w := newFlowTestWorld(t)
 	def := credentialChooserDefinition()
@@ -156,6 +181,7 @@ func TestFlowStateMachine_Process_PasswordOnlyHidesPasskeyAndProviders(t *testin
 	w.ssoIdentities.EXPECT().LoadParked(gomock.Any(), gomock.Any()).Return(nil, nil)
 
 	state := startAtPassword(t, w, def, "user-password")
+	w.completedCheck = true
 	result, err := w.sm.Render(t.Context(), served(def), state)
 	require.NoError(t, err)
 	require.Equal(t, "password", result.Step.Name)
@@ -168,7 +194,7 @@ func TestFlowStateMachine_Process_PasswordOnlyHidesPasskeyAndProviders(t *testin
 	assert.Nil(t, result.Step.AutoAction, "password-only is not auto-started")
 }
 
-func TestFlowStateMachine_Process_PasswordAndPasskeyKeepsBoth(t *testing.T) {
+func TestFlowStateMachine_Process_PasswordAndPasskeyAfterCheckKeepsBoth(t *testing.T) {
 	t.Parallel()
 	w := newFlowTestWorld(t)
 	def := credentialChooserDefinition()
@@ -176,6 +202,7 @@ func TestFlowStateMachine_Process_PasswordAndPasskeyKeepsBoth(t *testing.T) {
 	w.ssoIdentities.EXPECT().LoadParked(gomock.Any(), gomock.Any()).Return(nil, nil)
 
 	state := startAtPassword(t, w, def, "user-both")
+	w.completedCheck = true
 	result, err := w.sm.Render(t.Context(), served(def), state)
 	require.NoError(t, err)
 	require.Len(t, result.Step.Fields, 1)
@@ -188,7 +215,7 @@ func TestFlowStateMachine_Process_PasswordAndPasskeyKeepsBoth(t *testing.T) {
 	assert.Nil(t, result.Step.AutoAction)
 }
 
-func TestFlowStateMachine_Process_PasskeyAndLinkedIdPShowsChooser(t *testing.T) {
+func TestFlowStateMachine_Process_PasskeyAndLinkedIdPAfterCheckShowsChooser(t *testing.T) {
 	t.Parallel()
 	w := newFlowTestWorld(t)
 	def := credentialChooserDefinition()
@@ -196,6 +223,7 @@ func TestFlowStateMachine_Process_PasskeyAndLinkedIdPShowsChooser(t *testing.T) 
 	w.ssoIdentities.EXPECT().LoadParked(gomock.Any(), gomock.Any()).Return(nil, nil)
 
 	state := startAtPassword(t, w, def, "user-sso-pk")
+	w.completedCheck = true
 	result, err := w.sm.Render(t.Context(), served(def), state)
 	require.NoError(t, err)
 	assert.Empty(t, result.Step.Fields)
@@ -209,7 +237,7 @@ func TestFlowStateMachine_Process_PasskeyAndLinkedIdPShowsChooser(t *testing.T) 
 	assert.Nil(t, result.Step.AutoAction)
 }
 
-func TestFlowStateMachine_Process_IdPOnlyKeepsSingleProvider(t *testing.T) {
+func TestFlowStateMachine_Process_IdPOnlyAfterCheckKeepsSingleProvider(t *testing.T) {
 	t.Parallel()
 	w := newFlowTestWorld(t)
 	def := credentialChooserDefinition()
@@ -217,6 +245,7 @@ func TestFlowStateMachine_Process_IdPOnlyKeepsSingleProvider(t *testing.T) {
 	w.ssoIdentities.EXPECT().LoadParked(gomock.Any(), gomock.Any()).Return(nil, nil)
 
 	state := startAtPassword(t, w, def, "user-sso")
+	w.completedCheck = true
 	result, err := w.sm.Render(t.Context(), served(def), state)
 	require.NoError(t, err)
 	assert.Empty(t, result.Step.Fields)
@@ -240,15 +269,64 @@ func TestFlowStateMachine_Process_NothingEnrolledKeepsAuthoredChooser(t *testing
 	w.ssoIdentities.EXPECT().LoadParked(gomock.Any(), gomock.Any()).Return(nil, nil)
 
 	state := startAtPassword(t, w, def, "user-empty")
+	w.completedCheck = true
 	result, err := w.sm.Render(t.Context(), served(def), state)
+	require.NoError(t, err)
+	assertAuthoredChooser(t, result.Step)
+}
+
+func TestFlowStateMachine_Process_InvitePurposeDoesNotNarrowEnrollment(t *testing.T) {
+	t.Parallel()
+	show := domain.FlowStepCompleteShow
+	def := &domain.FlowDefinition{
+		ProjectID:  testProjectID,
+		ID:         "def-invite-chooser",
+		UserSchema: defaultSchemaURL,
+		Purposes: map[domain.FlowDefinitionPurpose]string{
+			domain.FlowDefinitionPurposeInvite: "invite-password",
+		},
+		Steps: []domain.FlowDefinitionStep{
+			{
+				Name:   "invite-password",
+				Fields: []domain.Field{"x-auth-methods#password"},
+				Actions: []domain.FlowStepAction{
+					{Name: flowengine.ActionSubmit, Kind: domain.FlowActionKindSubmit, Primary: true},
+					{Name: flowengine.ActionPasskey, Kind: domain.FlowActionKindPasskey},
+				},
+				SSOProviders: []string{"google"},
+				Transitions: map[string]domain.FlowStepTransition{
+					flowengine.ActionSubmit: {Target: "done"},
+				},
+			},
+			{Name: "done", Complete: &show},
+		},
+	}
+	w := newFlowTestWorld(t)
+	w.completedCheck = true
+	expectDefaultSchema(t, w)
+	// Bound invitee with IdP/passkey but no password yet must still set one.
+	expectEnrollment(w, false, true, []string{"idp-1"})
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.ssoProviders.EXPECT().
+		Resolve(gomock.Any(), testProjectID, []string{"google"}).
+		Return([]domain.FlowSSOProvider{{ID: "google", Name: "Google", ConnectionID: "idp-1"}}, nil).
+		AnyTimes()
+	w.ssoIdentities.EXPECT().LoadParked(gomock.Any(), gomock.Any()).Return(nil, nil)
+
+	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
+		Definition:    def,
+		Purpose:       domain.FlowDefinitionPurposeInvite,
+		Session:       flowengine.SessionRef{ID: "sess-1", Version: 1},
+		UserSchemaURL: defaultSchemaURL,
+	})
+	require.NoError(t, err)
+	start.State.CollectedData.UserID = "user-invited"
+
+	result, err := w.sm.Render(t.Context(), served(def), start.State)
 	require.NoError(t, err)
 	require.Len(t, result.Step.Fields, 1)
 	assert.Equal(t, "x-auth-methods#password", result.Step.Fields[0].Name)
-	_, hasPasskey := findAction(result.Step.Actions, flowengine.ActionPasskey)
-	assert.True(t, hasPasskey)
 	_, hasSubmit := findAction(result.Step.Actions, flowengine.ActionSubmit)
-	assert.True(t, hasSubmit)
-	require.Len(t, result.Step.SSOProviders, 1)
-	assert.Equal(t, "google", result.Step.SSOProviders[0].ID)
-	assert.Nil(t, result.Step.AutoAction, "authored chooser is not auto-started")
+	assert.True(t, hasSubmit, "invite must keep submit to set the password")
 }
+

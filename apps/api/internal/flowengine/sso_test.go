@@ -554,6 +554,7 @@ func TestFlowStateMachine_Render_SSOParkedErrorRendersStepError(t *testing.T) {
 	assert.Equal(t, "credentials", result.Step.Name)
 	require.NotNil(t, result.Step.Error)
 	assert.Equal(t, flowengine.StepErrorSSOCancelled, *result.Step.Error)
+	assert.Nil(t, result.Step.AutoAction, "a failed step must not auto-start SSO again")
 	assert.True(t, containsFieldName(result.Step.Fields, "email"), "the step keeps its inputs")
 	assert.Empty(t, result.HandoffToken)
 	assert.Equal(t, "ch-1", result.State.SSOResolvedCheckID)

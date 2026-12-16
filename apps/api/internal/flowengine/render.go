@@ -111,6 +111,15 @@ func (r *Runtime) buildStep(ctx context.Context, state *State, step *domain.Flow
 	if err != nil {
 		return nil, err
 	}
+	// ADR 097: narrowing reveals enrolled methods. Only do it on login after
+	// a completed check (not identifier alone), and never on invite/reset
+	// steps that exist to set a credential the account may not have yet.
+	if filterByEnrollment {
+		filterByEnrollment, err = r.shouldFilterByEnrollment(ctx, state)
+		if err != nil {
+			return nil, err
+		}
+	}
 	offerPasskey := true
 	if state.CollectedData.UserID != "" &&
 		conflict != "" &&
@@ -173,6 +182,12 @@ func (r *Runtime) buildStep(ctx context.Context, state *State, step *domain.Flow
 	}
 	paired := resolved
 	paired.Fields = fields
+	// A failed step (SSO cancel, bad password, …) must not auto-start again:
+	// the visitor needs a chance to pick Back or another method.
+	var auto *StepAutoAction
+	if failure == nil {
+		auto = stepAutoAction(fields, actions, providers)
+	}
 	return &Step{
 		Name:         step.Name,
 		Texts:        StepTexts{TitleKey: step.Name + ".title", DescriptionKey: descriptionKey},
@@ -185,8 +200,24 @@ func (r *Runtime) buildStep(ctx context.Context, state *State, step *domain.Flow
 		Actions:      actions,
 		SSOProviders: providers,
 		Identifier:   pairedIdentifier(paired, state.CollectedData.UserData),
-		AutoAction:   stepAutoAction(fields, actions, providers),
+		AutoAction:   auto,
 	}, nil
+}
+
+// shouldFilterByEnrollment is the ADR 097 / purpose gate on top of the
+// enrollment probe: login only, and only after a completed check.
+func (r *Runtime) shouldFilterByEnrollment(ctx context.Context, state *State) (bool, error) {
+	if state.CurrentPurpose != domain.FlowDefinitionPurposeLogin {
+		return false, nil
+	}
+	if state.AuthAttemptID == "" || r.authAttempts == nil {
+		return false, nil
+	}
+	completed, err := r.authAttempts.HasCompletedCheck(ctx, state.ProjectID, state.AuthAttemptID)
+	if err != nil {
+		return false, fmt.Errorf("flow state machine: read completed checks of the attempt: %w", err)
+	}
+	return completed, nil
 }
 
 // applyAutocomplete stamps each field's autofill token. The purpose is not

@@ -102,9 +102,10 @@ func applyEnrolledCredentials(
 		fields = slices.DeleteFunc(fields, func(f domain.FlowField) bool {
 			return f.Challenge == domain.FlowFieldChallengePassword
 		})
-		// A submit on a credential step collects the password. Without a
-		// password field there is nothing for it to send.
-		if hadPasswordField {
+		// Drop submit only when the password field was the last thing to send.
+		// A step that still collects other fields (invite token, profile) keeps
+		// submit so those values can still go through.
+		if hadPasswordField && !stepHasSubmittableFields(fields) {
 			actions = slices.DeleteFunc(actions, func(a StepAction) bool {
 				return a.Kind == domain.FlowActionKindSubmit
 			})
@@ -119,8 +120,14 @@ func applyEnrolledCredentials(
 	return fields, actions, providers
 }
 
-// ensurePrimaryAction marks the first non-back action primary when filtering
-// removed the authored primary (e.g. password-only → passkey-only).
+func stepHasSubmittableFields(fields []domain.FlowField) bool {
+	return len(fields) > 0
+}
+
+// ensurePrimaryAction marks a remaining credential method primary when
+// filtering removed the authored primary (e.g. password-only → passkey-only).
+// Prefer passkey/submit over navigate so "Forgot password" never becomes the
+// main button on a passkey-only card.
 func ensurePrimaryAction(actions []StepAction) {
 	hasPrimary := false
 	for _, a := range actions {
@@ -133,7 +140,14 @@ func ensurePrimaryAction(actions []StepAction) {
 		return
 	}
 	for i := range actions {
-		if actions[i].Kind == domain.FlowActionKindBack {
+		switch actions[i].Kind {
+		case domain.FlowActionKindPasskey, domain.FlowActionKindSubmit, domain.FlowActionKindPasskeyRegister:
+			actions[i].Primary = true
+			return
+		}
+	}
+	for i := range actions {
+		if actions[i].Kind == domain.FlowActionKindBack || actions[i].Kind == domain.FlowActionKindNavigate {
 			continue
 		}
 		actions[i].Primary = true
