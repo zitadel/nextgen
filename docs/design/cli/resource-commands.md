@@ -270,7 +270,7 @@ document.
 A resource whose request wraps its document declares a **root**. An identity
 provider connection travels as `{"idp": {…}}`, so its flags, `--set` paths,
 `--data` and `--file` address the connection itself — the document `setup` and
-`auth-method sso enable` write to `.zitadel/idps/<slug>.json` — and the factory
+`connection add` write to `.zitadel/idps/<slug>.json` — and the factory
 wraps it on the way out. A document still wrapped in `idp` is accepted too.
 
 ```sh

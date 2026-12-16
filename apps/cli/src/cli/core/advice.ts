@@ -562,13 +562,13 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "Point it at the provider if it is that connection. Otherwise change its slug, in the file and in the schemas and flows that name it, then run the command again.",
   },
   "sso-action-collision": {
-    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run auth-method sso enable again.',
+    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run connection add again.',
   },
   "sso-lossy-rename": {
-    hint: 'Remove purpose and action from the transition "{transition}" on step "{step}", then run auth-method sso enable again.',
+    hint: 'Remove purpose and action from the transition "{transition}" on step "{step}", then run connection add again.',
   },
   "sso-rename-to-action": {
-    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run auth-method sso enable again.',
+    hint: 'Rename the action "{action}" on step "{step}" (and its transition), then run connection add again.',
   },
   "start-in-progress": {
     hint: "Wait for it to finish, or delete {lock_file} if no start is running.",

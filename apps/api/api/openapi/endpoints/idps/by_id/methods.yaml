@@ -1,6 +1,6 @@
 get:
   operationId: getIdp
-  x-zitadel-cli: idp get
+  x-zitadel-cli: connection get
   x-zitadel-availability: both
   summary: Get an identity provider by ID
   description: |

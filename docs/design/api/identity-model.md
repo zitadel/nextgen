@@ -450,7 +450,7 @@ zitadel application create repricer --preset service --role catalog.write
 - A command writes every file its task needs. `application create` turns the
   project's issuer on in `.zitadel/oauth.json` when it is off
   ([ADR 081 §7](../../adrs/081-customer-hosted-login-and-oidc-provider.md#7-what-the-scaffold-reserves)),
-  and says so: no project step comes first. `auth-method sso enable` already
+  and says so: no project step comes first. `connection add` already
   writes a whole connection this way.
 - It generates each new client's `client_id` and writes it into the file, so
   it shows the id before any deploy.

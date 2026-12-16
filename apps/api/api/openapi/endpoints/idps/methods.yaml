@@ -1,6 +1,6 @@
 post:
   operationId: publishIdp
-  x-zitadel-cli: idp create
+  x-zitadel-cli: connection create
   x-zitadel-availability: both
   summary: Publish an identity provider
   description: |

@@ -3,7 +3,7 @@ import type { CallbackGuidance } from "./provider.js";
 import type { ConnectionSlug, DisplayName, Issuer, Scopes } from "./types.js";
 
 /**
- * Sign in with Claude, as `auth-method sso enable` scaffolds it.
+ * Sign in with Claude, as `connection add` scaffolds it.
  *
  * Taken from Anthropic's documentation and its discovery document. Claude
  * signs a person in with OpenID Connect; the endpoints live on

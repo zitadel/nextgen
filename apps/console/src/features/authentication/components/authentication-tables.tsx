@@ -153,7 +153,7 @@ export function IdentityProviders({
           {idps.length === 0 ? (
             <ResourceEmptyRow colSpan={4}>
               This project has no identity providers. Add one with{" "}
-              <InlineCode>zitadel auth-method sso enable</InlineCode>.
+              <InlineCode>zitadel connection add</InlineCode>.
             </ResourceEmptyRow>
           ) : (
             idps.map((idp) => <IdpRow key={idp.id} idp={idp} users={users.get(idp.slug) ?? []} />)

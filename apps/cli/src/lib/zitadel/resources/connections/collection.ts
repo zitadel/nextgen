@@ -621,7 +621,7 @@ export class Connections extends Collection<Connection> {
    * Whether a slug is the name of a provider the catalog offers.
    *
    * @remarks
-   * A catalog provider's slug is the provider's own name, which `--provider`
+   * A catalog provider's slug is the provider's own name, which `connection add`
    * names and no flag changes, so only a file in its way can move.
    *
    * @param slug - The slug.

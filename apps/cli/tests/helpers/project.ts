@@ -397,7 +397,7 @@ export type CustomConnection = {
   scopes?: string;
 };
 
-/** The flags describing a connection, under `prefix`: `--` for `auth-method sso enable`. */
+/** The flags describing a connection, under `prefix`: `--` for `connection add`. */
 function customFlags(connection: CustomConnection, prefix: string): string[] {
   return [
     `${prefix}slug`,
@@ -544,17 +544,15 @@ export class ScaffoldedApp {
   }
 
   /**
-   * `auth-method sso enable` without `--json`, for a spec asserting what the
+   * `connection add` without `--json`, for a spec asserting what the
    * developer reads.
    */
   enableSsoRendered(provider: string, credentials: Credentials): Promise<CliResult> {
     return this.pipingStdin(credentials.secret, () =>
       this.cli([
-        "auth-method",
-        "sso",
-        "enable",
+        "connection",
+        "add",
         "--non-interactive",
-        "--provider",
         provider,
         "--client-id",
         credentials.clientId,
@@ -562,16 +560,14 @@ export class ScaffoldedApp {
     );
   }
 
-  /** `auth-method sso enable --dry-run` without `--json`, for a spec asserting what the developer reads. */
+  /** `connection add --dry-run` without `--json`, for a spec asserting what the developer reads. */
   enableSsoDryRun(provider: string, credentials: Credentials): Promise<CliResult> {
     return this.pipingStdin(credentials.secret, () =>
       this.cli([
-        "auth-method",
-        "sso",
-        "enable",
+        "connection",
+        "add",
         "--non-interactive",
         "--dry-run",
-        "--provider",
         provider,
         "--client-id",
         credentials.clientId,
@@ -582,12 +578,10 @@ export class ScaffoldedApp {
   enableSso(provider: string, credentials: Credentials): Promise<CliResult> {
     return this.pipingSecret(credentials.secret, () =>
       this.cli([
-        "auth-method",
-        "sso",
-        "enable",
+        "connection",
+        "add",
         "--non-interactive",
         "--json",
-        "--provider",
         provider,
         "--client-id",
         credentials.clientId,
@@ -595,78 +589,63 @@ export class ScaffoldedApp {
     );
   }
 
-  /** `auth-method password|passkey enable`. */
+  /** `sign-in password|passkey enable`. */
   enableMethod(method: "password" | "passkey", extraArgs: string[] = []): Promise<CliResult> {
-    return this.cli(["auth-method", method, "enable", "--non-interactive", "--json", ...extraArgs]);
+    return this.cli(["sign-in", method, "enable", "--non-interactive", "--json", ...extraArgs]);
   }
 
-  /** `auth-method password|passkey disable`. */
+  /** `sign-in password|passkey disable`. */
   disableMethod(method: "password" | "passkey", extraArgs: string[] = []): Promise<CliResult> {
-    return this.cli([
-      "auth-method",
-      method,
-      "disable",
-      "--non-interactive",
-      "--json",
-      ...extraArgs,
-    ]);
+    return this.cli(["sign-in", method, "disable", "--non-interactive", "--json", ...extraArgs]);
   }
 
   /**
-   * `auth-method password|passkey enable` without `--json`, for what the
+   * `sign-in password|passkey enable` without `--json`, for what the
    * developer reads.
    */
   enableMethodRendered(method: "password" | "passkey"): Promise<CliResult> {
-    return this.cli(["auth-method", method, "enable", "--non-interactive"]);
+    return this.cli(["sign-in", method, "enable", "--non-interactive"]);
   }
 
   /**
-   * `auth-method password|passkey disable` without `--json`, for what the
+   * `sign-in password|passkey disable` without `--json`, for what the
    * developer reads.
    */
   disableMethodRendered(method: "password" | "passkey"): Promise<CliResult> {
-    return this.cli(["auth-method", method, "disable", "--non-interactive"]);
+    return this.cli(["sign-in", method, "disable", "--non-interactive"]);
   }
 
   /**
-   * `auth-method sso disable` without `--json`, for what the developer reads.
+   * `connection remove` without `--json`, for what the developer reads.
    */
   disableSsoRendered(provider: string): Promise<CliResult> {
-    return this.cli(["auth-method", "sso", "disable", "--non-interactive", "--provider", provider]);
+    return this.cli(["connection", "remove", "--non-interactive", provider]);
   }
 
-  /** `auth-method sso disable`. */
+  /** `connection remove`. */
   disableSso(provider: string, extraArgs: string[] = []): Promise<CliResult> {
     return this.cli([
-      "auth-method",
-      "sso",
-      "disable",
+      "connection",
+      "remove",
       "--non-interactive",
       "--json",
-      "--provider",
       provider,
       ...extraArgs,
     ]);
   }
 
-  /** `auth-method sso enable` for a connection the developer describes, secret piped as a script would. */
+  /** `connection add` for a connection the developer describes, secret piped as a script would. */
   enableCustomSso(connection: CustomConnection, credentials: Credentials): Promise<CliResult> {
     return this.enableSsoWith(
-      [
-        "--provider",
-        "custom",
-        ...customFlags(connection, "--"),
-        "--client-id",
-        credentials.clientId,
-      ],
+      ["oidc", ...customFlags(connection, "--"), "--client-id", credentials.clientId],
       credentials.secret,
     );
   }
 
-  /** `auth-method sso enable` with exactly these flags, for a spec asserting how it refuses. */
+  /** `connection add` with exactly these flags, for a spec asserting how it refuses. */
   enableSsoWith(args: string[], secret = "a-client-secret"): Promise<CliResult> {
     return this.pipingSecret(secret, () =>
-      this.cli(["auth-method", "sso", "enable", "--non-interactive", "--json", ...args]),
+      this.cli(["connection", "add", "--non-interactive", "--json", ...args]),
     );
   }
 
@@ -1719,7 +1698,7 @@ export class ScaffoldedApp {
 
   /** The providers the platform has registered. */
   registeredIdps(): Promise<RegisteredIdp[]> {
-    return this.listed<RegisteredIdp>("idp");
+    return this.listed<RegisteredIdp>("connection");
   }
 
   /** The policies the platform holds, each at its newest revision. */
@@ -1879,14 +1858,14 @@ export class ScaffoldedApp {
   }
 
   /**
-   * Runs `auth-method password|passkey disable`, failing the arrange if it
+   * Runs `sign-in password|passkey disable`, failing the arrange if it
    * does not succeed.
    *
    * @param method - The method to turn off.
    */
   async hasDisabledMethod(method: "password" | "passkey"): Promise<void> {
     const result = await this.disableMethod(method);
-    expect(result, `arranging auth-method ${method} disable should have succeeded`).toSucceed();
+    expect(result, `arranging sign-in ${method} disable should have succeeded`).toSucceed();
   }
 
   /**
@@ -1912,7 +1891,7 @@ export class ScaffoldedApp {
   }
 
   /**
-   * Runs `auth-method sso enable` with exactly these flags and this secret
+   * Runs `connection add` with exactly these flags and this secret
    * piped, failing the arrange if it does not succeed.
    *
    * @param args - The flags naming the provider and its client id.
@@ -1920,7 +1899,7 @@ export class ScaffoldedApp {
    */
   async hasEnabledSsoWith(args: string[], secret: string): Promise<void> {
     const result = await this.enableSsoWith(args, secret);
-    expect(result, "arranging auth-method sso enable should have succeeded").toSucceed();
+    expect(result, "arranging connection add should have succeeded").toSucceed();
   }
 
   /**
@@ -1931,7 +1910,7 @@ export class ScaffoldedApp {
    */
   async hasEnabledSso(provider: string, credentials: Credentials): Promise<void> {
     const result = await this.enableSso(provider, credentials);
-    expect(result, "arranging auth-method sso enable should have succeeded").toSucceed();
+    expect(result, "arranging connection add should have succeeded").toSucceed();
   }
 
   /**
@@ -1943,17 +1922,17 @@ export class ScaffoldedApp {
    */
   async hasEnabledCustomSso(connection: CustomConnection, credentials: Credentials): Promise<void> {
     const result = await this.enableCustomSso(connection, credentials);
-    expect(result, "arranging auth-method sso enable should have succeeded").toSucceed();
+    expect(result, "arranging connection add should have succeeded").toSucceed();
   }
 
   /**
-   * Runs `auth-method sso disable`, failing the arrange if it does not succeed.
+   * Runs `connection remove`, failing the arrange if it does not succeed.
    *
    * @param provider - The provider to remove.
    */
   async hasDisabledSso(provider: string): Promise<void> {
     const result = await this.disableSso(provider);
-    expect(result, "arranging auth-method sso disable should have succeeded").toSucceed();
+    expect(result, "arranging connection remove should have succeeded").toSucceed();
   }
 
   /** What the fake npm was asked to do, for the install leg of setup. */
@@ -2973,7 +2952,13 @@ function assertDataShape(where: string, envelope: ContractEnvelope): void {
       `${where}: a list envelope says whether more remain in \`truncated\`, true exactly when it has a cursor`,
     ).toBe(token !== null);
   }
-  if (verb === "rm" || verb === "delete" || verb === "remove") {
+  // `connection remove` takes a connection off the login and keeps its file and
+  // credentials, so it reports what changed rather than a deletion.
+  if (
+    verb === "rm" ||
+    verb === "delete" ||
+    (verb === "remove" && command !== "connection:remove")
+  ) {
     expect(
       "deleted" in data && data.deleted === true,
       `${where}: a \`${verb}\` command must confirm with \`deleted: true\` (use deletedData())`,

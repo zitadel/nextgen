@@ -48,7 +48,7 @@ function promptFor(overrides: Partial<PromptRun> = {}): CredentialPrompt {
         {},
         "1.0.0",
       )({
-        id: "auth-method:sso:enable",
+        id: "connection:add",
         flags: { provider: "google", clientId },
       });
 
@@ -80,7 +80,7 @@ describe("CredentialPrompt.ask for a new connection", () => {
     const asked = promptFor().ask(undefined);
 
     await expect(asked).rejects.toMatchObject({
-      adviceFacts: { retry: expect.stringContaining("auth-method sso enable --provider google") },
+      adviceFacts: { retry: expect.stringContaining("connection add google") },
     });
   });
 

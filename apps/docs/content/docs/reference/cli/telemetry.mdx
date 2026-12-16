@@ -84,8 +84,8 @@ A few journeys also send events of their own, to Mixpanel only. They carry the p
 
 | Event | When | What it adds |
 | --- | --- | --- |
-| `flow_started`, `flow_completed`, `flow_failed` | `auth-method sso enable` (the `oidc_provider_setup` flow) begins, succeeds or fails. | The flow, how long it took, the step a failure stopped at, an error code, and the choices made so far. |
-| `viewed_step`, `step_completed` | An `auth-method sso enable` prompt is shown, or a choice is settled. | The flow, the step, and the choice made at it. Never the port, a provider name, an issuer URL, a client ID or a secret. |
+| `flow_started`, `flow_completed`, `flow_failed` | `connection add` (the `oidc_provider_setup` flow) begins, succeeds or fails. | The flow, how long it took, the step a failure stopped at, an error code, and the choices made so far. |
+| `viewed_step`, `step_completed` | An `connection add` prompt is shown, or a choice is settled. | The flow, the step, and the choice made at it. Never the port, a provider name, an issuer URL, a client ID or a secret. |
 
 Mixpanel is told not to locate you by your IP address (`ip: 0`); the country comes from your timezone instead.
 

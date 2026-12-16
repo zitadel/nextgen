@@ -1689,7 +1689,7 @@ describe("nested bodies", () => {
     await makeProject(cwd);
     const seen = capturingIdps(server);
 
-    const res = await run(cwd, ["idp", "create", ...CONNECTION_FLAGS]);
+    const res = await run(cwd, ["connection", "create", ...CONNECTION_FLAGS]);
 
     expect(res.exitCode).toBe(0);
     expect(seen.at(-1)?.idp).toMatchObject(connection);
@@ -1702,7 +1702,7 @@ describe("nested bodies", () => {
     await makeProject(cwd);
     const seen = capturingIdps(server);
 
-    const res = await run(cwd, ["idp", "create", "--data", JSON.stringify(connection)]);
+    const res = await run(cwd, ["connection", "create", "--data", JSON.stringify(connection)]);
 
     expect(res.exitCode).toBe(0);
     expect(seen.at(-1)?.idp).toMatchObject(connection);
@@ -1716,7 +1716,7 @@ describe("nested bodies", () => {
       arg === "${{ ACME_SSO_CLIENT_SECRET }}" ? "hunter2" : arg,
     );
 
-    const res = await run(cwd, ["idp", "create", ...literal]);
+    const res = await run(cwd, ["connection", "create", ...literal]);
 
     expect(res.exitCode).toBe(3);
     const json = parseJson(res.stdout) as { message: string; hint: string };
@@ -1732,7 +1732,7 @@ describe("nested bodies", () => {
     const seen = capturingIdps(server);
 
     const res = await run(cwd, [
-      "idp",
+      "connection",
       "create",
       ...CONNECTION_FLAGS,
       "--set",
@@ -1749,7 +1749,7 @@ describe("nested bodies", () => {
     await makeProject(cwd);
 
     const res = await run(cwd, [
-      "idp",
+      "connection",
       "create",
       "--slug",
       "a",
@@ -1764,7 +1764,7 @@ describe("nested bodies", () => {
     expect(res.exitCode).toBe(3);
     const json = parseJson(res.stdout) as { message: string; details: { missing: string[] } };
     expect(json.message).toBe(
-      "idp create is missing required fields: --oidc-issuer, --oidc-client-secret",
+      "connection create is missing required fields: --oidc-issuer, --oidc-client-secret",
     );
     expect(json.details.missing).toEqual(["oidc.issuer", "oidc.client_secret"]);
   });
@@ -1772,7 +1772,13 @@ describe("nested bodies", () => {
   it("refuses a --set path the connection does not have", async ({ dir: cwd }) => {
     await makeProject(cwd);
 
-    const res = await run(cwd, ["idp", "create", ...CONNECTION_FLAGS, "--set", "oidc.isuer=x"]);
+    const res = await run(cwd, [
+      "connection",
+      "create",
+      ...CONNECTION_FLAGS,
+      "--set",
+      "oidc.isuer=x",
+    ]);
 
     expect(res.exitCode).toBe(3);
     expect((parseJson(res.stdout) as { message: string }).message).toContain(
@@ -1876,7 +1882,7 @@ describe("nested bodies", () => {
   }) => {
     await makeProject(cwd);
 
-    const res = await run(cwd, ["idp", "create", ...CONNECTION_FLAGS, "--dry-run"]);
+    const res = await run(cwd, ["connection", "create", ...CONNECTION_FLAGS, "--dry-run"]);
 
     expect(res.exitCode).toBe(0);
     expect(res.stdout).not.toContain("«redacted»");
@@ -2507,7 +2513,7 @@ describe("the query resources' filters", () => {
     ["team", QueryTeamsBodyFilterItemOperation],
     ["session", QuerySessionsBodyFilterItemOperation],
     ["role-assignment", QueryRoleAssignmentsBodyFilterItemOperation],
-    ["idp", QueryIdpsBodyFilterItemOperation],
+    ["connection", QueryIdpsBodyFilterItemOperation],
     ["application", QueryApplicationsBodyFilterItemOperation],
   ] as const)("offer the operations the %s query takes, and no other", (topic, operations) => {
     const offered = new Set<string>(
@@ -2953,7 +2959,7 @@ describe("the paged resources' lists", () => {
     ["session", pagedFunctions.querySessions],
     ["event", pagedFunctions.listEvents],
     ["role-assignment", pagedFunctions.queryRoleAssignments],
-    ["idp", pagedFunctions.queryIdps],
+    ["connection", pagedFunctions.queryIdps],
     ["application", pagedFunctions.queryApplications],
     ["project", pagedFunctions.listMyProjects],
     ["release", pagedFunctions.listReleases],
