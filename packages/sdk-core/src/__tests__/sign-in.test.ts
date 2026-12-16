@@ -76,8 +76,13 @@ describe("signIn()", () => {
     },
   );
 
+  onPage("sends no next parameter when redirectTo is empty", ({ location }) => {
+    signIn({ redirectTo: "" });
+
+    expect(location.href).toBe("https://app.example.com/login");
+  });
+
   onPage.for([
-    "",
     "reports",
     "//evil.example",
     "/\\evil.example",

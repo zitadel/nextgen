@@ -25,7 +25,7 @@ export interface ZitadelSignInOptions {
    *
    * It travels to the login page in the `next` query parameter, which `<zitadel-login>` follows. It
    * must be a path on the app's own origin, starting with a single `/`: a full URL, another origin
-   * and `//host` are refused, because the login page would not follow them. When unset, the login
+   * and `//host` are refused, because the login page would not follow them. When unset or empty, the login
    * page decides where the user goes.
    */
   redirectTo?: string;
@@ -90,7 +90,7 @@ export function signIn(options: ZitadelSignInOptions = {}): void {
   }
 
   const url = new URL(loginPath, page);
-  if (options.redirectTo !== undefined) {
+  if (options.redirectTo) {
     const path = safeReturnPath(options.redirectTo, page);
     if (path === undefined) {
       throw refused("redirectTo", "/reports");
