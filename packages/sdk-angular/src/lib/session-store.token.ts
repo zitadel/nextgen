@@ -11,7 +11,8 @@ import { sessionStore, type ZitadelSessionStore } from "@zitadel/sdk-core/sessio
  *
  * Provide it to put another store behind all of them at once, for example in a test or a Storybook
  * story. Provide it in the application's providers, because the services and the guards are
- * resolved from the root injector. The `<zitadel-auth-*>` widgets do not read it.
+ * resolved from the root injector. The `<zitadel-auth-*>` widgets and the `injectMy*` functions do not
+ * read it.
  *
  * @example
  * ```ts

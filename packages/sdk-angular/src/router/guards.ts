@@ -56,7 +56,8 @@ async function answer(session: ZitadelSessionService): Promise<ZitadelSessionSna
  * The path, query and fragment of a router URL as the browser sees it, base href included.
  *
  * `Location` answers with an absolute URL in an app that has no base href, and
- * `<zitadel-auth-login>` returns only to a path.
+ * `<zitadel-auth-login>` returns only to a path. Leading slashes collapse to one, because `//host`
+ * names another site.
  *
  * @param location - The application's location.
  * @param url - The router URL.
@@ -64,7 +65,7 @@ async function answer(session: ZitadelSessionService): Promise<ZitadelSessionSna
  */
 function returnPath(location: Location, url: string): string {
   const { pathname, search, hash } = new URL(location.prepareExternalUrl(url), "http://localhost");
-  return `${pathname}${search}${hash}`;
+  return `${pathname.replace(/^\/+/, "/")}${search}${hash}`;
 }
 
 /**
@@ -125,7 +126,8 @@ export interface ZitadelSignedOutOptions {
  * `postSignInUrl`.
  * The redirect replaces the history entry, so Back does not bounce off the guard. When the read
  * fails, the guard reads once more and, if that fails too, the navigation fails with an error: an
- * unknown session is never treated as signed out. Handle it with the router's
+ * unknown session is never treated as signed out, and a visitor who was signed in before the reads
+ * started to fail keeps the route. Handle it with the router's
  * `withNavigationErrorHandler` to show your own message: without a handler that redirects, the
  * router puts the last working URL back in the address bar.
  *

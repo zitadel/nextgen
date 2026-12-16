@@ -144,7 +144,7 @@ export class AccountMenu {
 }
 ```
 
-Call it in an injection context. In a component, the subscription ends when the component is destroyed, through `DestroyRef`. In a route guard, a resolver or a root service, every call shares one subscription that lives as long as the app. `status`, `session`, `error` and `isRefreshing` are read-only signals.
+Call it in an injection context. In a component, the subscription ends when the component is destroyed, through `DestroyRef`. In a route guard, a resolver or a service, calls with the same options share one subscription per environment injector, which ends when that injector is destroyed (for the root injector, with the app). `status`, `session`, `error` and `isRefreshing` are read-only signals.
 
 The project and proxy path come from `provideZitadel()` or `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
 
@@ -209,7 +209,7 @@ Code that cannot continue on `loading` awaits `settled()`. On a server the signa
 
 ### Providing another session store
 
-The services, the guards, `injectSession()` and `injectUser()` take their store from the `ZITADEL_SESSION_STORE` injection token. Without a provider it is the store that `sessionStore()` returns. To put another store behind all of them, for example in a test or a Storybook story, provide the token in the application's providers. The widgets do not read it.
+The services, the guards, `injectSession()` and `injectUser()` (not the `injectMy*` functions) take their store from the `ZITADEL_SESSION_STORE` injection token. Without a provider it is the store that `sessionStore()` returns. To put another store behind all of them, for example in a test or a Storybook story, provide the token in the application's providers. The widgets do not read it.
 
 ```ts
 import { ZITADEL_SESSION_STORE } from '@zitadel/sdk-angular';
@@ -236,7 +236,7 @@ export const routes: Routes = [
 | --- | --- | --- |
 | Signed in | Opens the route. | Redirects to `redirectTo`, `/` by default. Opens the route if the URL carries `auth_request` or `flow`. |
 | Signed out | Redirects to `loginPath`, `/login` by default, with the requested page in `?next=`. `<zitadel-auth-login>` returns there after the sign-in if it has a `postSignInUrl`. | Opens the route. |
-| Unknown, because the read failed twice | Fails the navigation with an error. It never redirects to the sign-in page. | Opens the route. |
+| Unknown, because the read failed twice | Fails the navigation with an error. It never redirects to the sign-in page. A visitor who was signed in before the reads started to fail keeps the route. | Opens the route. |
 
 A guard reads once more when the kept answer is a failed read, so an outage does not lock the visitor out after it ends. After a failed navigation the router puts the last working URL back in the address bar. To show your own page and keep the requested URL, redirect from the router's error handler:
 

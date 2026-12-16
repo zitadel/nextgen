@@ -170,6 +170,16 @@ describe("signedIn()", () => {
     ).resolves.toMatchObject({ url: "/login?next=%2Fprofile" });
   });
 
+  it("never puts a protocol-relative URL in next", async () => {
+    await answeredWith(null);
+
+    await expect(
+      visit("/profile", [
+        { provide: APP_BASE_HREF, useValue: "https://app.example//evil.example" },
+      ]),
+    ).resolves.toMatchObject({ url: "/login?next=%2Fevil.example%2Fprofile" });
+  });
+
   it("refuses hash routing, where the page to return to cannot reach the sign-in widget", async () => {
     await answeredWith(SIGNED_IN);
     TestBed.configureTestingModule({

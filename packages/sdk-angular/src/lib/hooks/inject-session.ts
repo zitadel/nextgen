@@ -7,7 +7,7 @@ import type { ZitadelSessionResult } from "./types.js";
  *
  * In a service or a resolver, inject {@link ZitadelSessionService}, which has the same fields and
  * `settled()`. To protect a route, use the guards of `@zitadel/sdk-angular/router`. Called in an
- * environment injection context anyway, such as a guard, every call returns the application's one
+ * environment injection context anyway, such as a guard, every call returns that injector's one
  * shared binding, so calls do not add up.
  *
  * @example
