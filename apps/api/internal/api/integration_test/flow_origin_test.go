@@ -36,7 +36,7 @@ func TestFlowOrigins(t *testing.T) {
 	created, err := unauth.CreateProject(t.Context(), &api.CreateProjectRequest{
 		Name:    helpers.ProjectName(),
 		Origins: []api.ProjectOrigin{{Pattern: appOrigin, Kind: api.ProjectOriginKindPrimary}},
-	})
+	}, api.CreateProjectParams{})
 	require.NoError(t, err)
 	project, ok := created.(*api.CreateProjectResponse)
 	require.True(t, ok, helpers.MustMarshal(t, created))

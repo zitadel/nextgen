@@ -148,7 +148,7 @@ func TestCreateProject(t *testing.T) {
 			client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 			require.NoError(t, err)
 
-			resp, err := client.CreateProject(t.Context(), tc.req)
+			resp, err := client.CreateProject(t.Context(), tc.req, api.CreateProjectParams{})
 			require.NoError(t, err)
 
 			require.IsType(t, &api.CreateProjectResponse{}, resp, helpers.MustMarshal(t, resp))
@@ -236,7 +236,7 @@ func TestCreateProjectSkipsDefaultLoginFlow(t *testing.T) {
 		Name:         helpers.ProjectName(),
 		Origins:      make([]api.ProjectOrigin, 0),
 		SeedDefaults: api.NewOptBool(false),
-	})
+	}, api.CreateProjectParams{})
 	require.NoError(t, err)
 	require.IsType(t, &api.CreateProjectResponse{}, resp, helpers.MustMarshal(t, resp))
 	projectID := resp.(*api.CreateProjectResponse).ID

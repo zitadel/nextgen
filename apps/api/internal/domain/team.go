@@ -92,6 +92,11 @@ type Team struct {
 	// made for its user, whatever roles anyone holds on it. Team reads carry
 	// it.
 	PersonalOwnerUserID string
+	// DefaultResidency is the cell a project the team comes to hold on
+	// create goes to when the create names no residency (ADR 103 §11):
+	// empty for the platform's built-in cell. Only a team of the platform
+	// project has one.
+	DefaultResidency string
 }
 
 func NewTeam(projectID, name string) (*Team, error) {

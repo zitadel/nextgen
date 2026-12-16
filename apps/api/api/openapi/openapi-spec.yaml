@@ -237,6 +237,8 @@ paths:
     $ref: endpoints/platform_admins/by_id/methods.yaml
   /platform/cells:
     $ref: endpoints/platform_cells/methods.yaml
+  /platform/residencies:
+    $ref: endpoints/platform_residencies/methods.yaml
   /platform/teams/{team_id}/memberships/{user_id}/role:
     $ref: endpoints/platform_team_roles/methods.yaml
   /projects/{project_id}/users/me/schema:

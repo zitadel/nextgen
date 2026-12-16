@@ -6512,9 +6512,20 @@ func (s *Server) handleCreatePlatformUserPasskeyRegistrationRequest(args [1]stri
 // without an active personal team is refused, with `claim.no_personal_team` or
 // `claim.personal_team_not_active`.
 //
+// In a deployment with cells, the project is created in a cell and claimed on the platform. A person
+// names the cell with `residency`, or their personal team's default residency is used, or the
+// platform's built-in cell when it names none. A cell that is not that one answers
+// `421 cell.misdirected` naming the right cell. A residency that names no cell a project can be
+// created in is `400 proj.residency_unknown`, and one on a server without cells is
+// `400 proj.residency_unsupported`. When the platform refuses the person's credential, the project is
+// not kept and the answer is `401`. When the platform refuses the claim for another reason, or cannot
+// be reached, the project is kept unclaimed and `claimed` is `false`: claim it later with its project
+// secret.
+//
 // Without a credential, the project has no owning team until someone claims it; see
 // `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
-// credential here: a secret names no person whose team could own the project.
+// credential here: a secret names no person whose team could own the project. Such a create names no
+// residency (`400 proj.residency_anonymous`): it is created in the cell it reaches, the nearest one.
 //
 // The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 // project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
@@ -6637,6 +6648,16 @@ func (s *Server) handleCreateProjectRequest(args [0]string, argsEscaped bool, w 
 			return
 		}
 	}
+	params, err := decodeCreateProjectParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodeCreateProjectRequest(r)
@@ -6664,13 +6685,18 @@ func (s *Server) handleCreateProjectRequest(args [0]string, argsEscaped bool, w 
 			OperationID:      "createProject",
 			Body:             request,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "residency",
+					In:   "query",
+				}: params.Residency,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = *CreateProjectRequest
-			Params   = struct{}
+			Params   = CreateProjectParams
 			Response = CreateProjectRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -6680,14 +6706,14 @@ func (s *Server) handleCreateProjectRequest(args [0]string, argsEscaped bool, w 
 		](
 			m,
 			mreq,
-			nil,
+			unpackCreateProjectParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.CreateProject(ctx, request)
+				response, err = s.h.CreateProject(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.CreateProject(ctx, request)
+		response, err = s.h.CreateProject(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -33529,6 +33555,140 @@ func (s *Server) handleListReleasesRequest(args [1]string, argsEscaped bool, w h
 	}
 
 	if err := encodeListReleasesResponse(response, w, span); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListResidenciesRequest handles listResidencies operation.
+//
+// Lists the residencies a project can be created in: the deployment's active cells, each with its id
+// and jurisdiction, ordered by id ([ADR 103] §11).
+//
+// A person who is signed in names one as `residency` on `createProject` (`POST /projects`), or keeps
+// one as their team's `default_residency`. The residency marked `default` is the platform's built-in
+// cell, where a project goes when neither names one. A server without cells lists none.
+//
+// The request needs no credential, so the console and the CLI can offer the choice before anyone has
+// signed in.
+//
+// GET /platform/residencies
+//
+// [ADR 103]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md
+func (s *Server) handleListResidenciesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listResidencies"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.HTTPRouteKey.String("/platform/residencies"),
+	}
+	// Add attributes from config.
+	otelAttrs = append(otelAttrs, s.cfg.Attributes...)
+
+	// Start a span for this request.
+	ctx, span := s.cfg.Tracer.Start(r.Context(), ListResidenciesOperation,
+		trace.WithAttributes(otelAttrs...),
+		serverSpanKind,
+	)
+	defer span.End()
+
+	// Add Labeler to context.
+	labeler := &Labeler{attrs: otelAttrs}
+	ctx = contextWithLabeler(ctx, labeler)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		elapsedDuration := time.Since(startTime)
+
+		attrSet := labeler.AttributeSet()
+		attrs := attrSet.ToSlice()
+		code := statusWriter.status
+		if code != 0 {
+			codeAttr := semconv.HTTPResponseStatusCode(code)
+			attrs = append(attrs, codeAttr)
+			span.SetAttributes(attrs...)
+		}
+		attrOpt := metric.WithAttributes(attrs...)
+
+		// Increment request counter.
+		s.requests.Add(ctx, 1, attrOpt)
+
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		s.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), attrOpt)
+	}()
+
+	var (
+		recordError = func(stage string, err error) {
+			span.RecordError(err)
+
+			// https://opentelemetry.io/docs/specs/semconv/http/http-spans/#status
+			// Span Status MUST be left unset if HTTP status code was in the 1xx, 2xx or 3xx ranges,
+			// unless there was another error (e.g., network error receiving the response body; or 3xx codes with
+			// max redirects exceeded), in which case status MUST be set to Error.
+			code := statusWriter.status
+			if code < 100 || code >= 500 {
+				span.SetStatus(codes.Error, stage)
+			}
+
+			attrSet := labeler.AttributeSet()
+			attrs := attrSet.ToSlice()
+			if code != 0 {
+				attrs = append(attrs, semconv.HTTPResponseStatusCode(code))
+			}
+
+			s.errors.Add(ctx, 1, metric.WithAttributes(attrs...))
+		}
+		err error
+	)
+
+	var rawBody []byte
+
+	var response ListResidenciesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListResidenciesOperation,
+			OperationSummary: "List the residencies",
+			OperationID:      "listResidencies",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = ListResidenciesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListResidencies(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListResidencies(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListResidenciesResponse(response, w, span); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

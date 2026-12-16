@@ -5,3 +5,12 @@ properties:
     type: string
     minLength: 1
     maxLength: 200
+  default_residency:
+    description: |
+      The team's new default residency: a cell `listResidencies` lists, or
+      `null` for the platform's built-in cell. Only a team of the platform
+      project has one (`400 proj.residency_unsupported`), and an unknown cell
+      is `400 proj.residency_unknown`.
+    oneOf:
+      - $ref: ../../components/schemas/residency-id.yaml
+      - type: 'null'

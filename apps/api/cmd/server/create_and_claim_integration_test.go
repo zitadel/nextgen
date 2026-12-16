@@ -1,0 +1,311 @@
+//go:build sqlite_integration
+
+package server
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
+	"github.com/zitadel/nextgen/internal/api"
+	"github.com/zitadel/nextgen/internal/cell"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/database"
+	configdefaults "github.com/zitadel/nextgen/packages/config/defaults"
+)
+
+// person is someone who signs in to the platform: their personal team, and
+// the cookie of a session of theirs.
+type person struct {
+	userID, teamID string
+	session        *domain.Session
+	cookie         string
+}
+
+// signUp creates a person on the platform as sign-in leaves them, with their
+// personal team, and signs them in.
+func signUp(t *testing.T, platform *app) person {
+	t.Helper()
+	ctx := t.Context()
+	userID := "user_" + strings.ToLower(time.Now().Format("150405.000000000"))
+	userID = strings.ReplaceAll(userID, ".", "")
+	email, err := domain.NewCreateAttribute("email", userID+"@example.com", domain.AttributeUniquenessProject)
+	require.NoError(t, err)
+	require.NoError(t, platform.db.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
+		return tx.Statements().CreateUser(ctx, &domain.CreateUser{
+			ProjectID:  domain.PlatformProjectID,
+			SchemaURL:  apischemas.DefaultHumanUserSchemaURL(configdefaults.DefaultBuiltinSchemaBase),
+			ID:         userID,
+			Attributes: domain.CreateAttributes{*email},
+		})
+	}))
+	require.NoError(t, service.NewPersonalTeamService(platform.db, domain.PlatformProjectID).
+		EnsurePersonalTeam(ctx, domain.PlatformProjectID, userID))
+	membership, err := platform.db.Statements().GetPersonalTeamMembership(ctx, domain.PlatformProjectID, userID)
+	require.NoError(t, err)
+
+	// A handed-off sign-in with a verified factor, exchanged for a session,
+	// as the harness's CreateActiveSession does.
+	stmts := platform.db.Statements()
+	attempt := &domain.AuthAttempt{
+		ProjectID:      domain.PlatformProjectID,
+		RequiredChecks: []domain.AuthCheckType{domain.AuthCheckTypeUser, domain.AuthCheckTypePassword},
+		Checks:         []domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}},
+	}
+	require.NoError(t, stmts.CreateAuthAttempt(ctx, attempt))
+	handoff := "handoff_" + userID
+	sum := sha256.Sum256([]byte(handoff))
+	attempt.HandoffToken = &domain.HandoffToken{TokenHash: sum[:]}
+	require.NoError(t, stmts.HandoffAuthAttempt(ctx, attempt))
+	sessions := service.NewSessionService(platform.db, service.StatementsUserRefResolver{Pool: platform.db},
+		service.SessionConfig{DefaultTTL: time.Hour, MaxTTL: 24 * time.Hour})
+	session, err := sessions.Exchange(ctx, service.ExchangeInput{ProjectID: domain.PlatformProjectID, HandoffToken: handoff})
+	require.NoError(t, err)
+	crypter, err := platform.keys.GetProjectCrypter(ctx, domain.PlatformProjectID, domain.EncryptionKeyPurposeToken)
+	require.NoError(t, err)
+	cookie, err := session.Token(crypter)
+	require.NoError(t, err)
+	return person{userID: userID, teamID: membership.TeamID, session: session, cookie: cookie}
+}
+
+// pat is a new personal access token of p, with project.write and
+// team.write. Each is a credential a cell has not asked the platform about,
+// so none of its answers is cached yet.
+func (p person) pat(t *testing.T, platform *app) (token, tokenID string) {
+	t.Helper()
+	created, token, err := service.NewPersonalAccessTokenService(platform.db, domain.PlatformProjectID, api.PersonScopes).
+		Create(t.Context(), service.CreatePersonalAccessTokenInput{
+			ProjectID: domain.PlatformProjectID,
+			UserID:    p.userID,
+			Name:      "CI " + time.Now().Format(time.RFC3339Nano),
+			Scopes:    []string{"project.write", "team.write"},
+			ExpiresAt: time.Now().Add(time.Hour),
+			SessionID: p.session.ID,
+		})
+	require.NoError(t, err)
+	return token, created.TokenID
+}
+
+// withCookie sends a request with the person's session cookie, and the CSRF
+// token on a write, as the console does.
+func withCookie(t *testing.T, server *httptest.Server, method, path, cookie, body string) answer {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), method, server.URL+path, strings.NewReader(body))
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	req.AddCookie(&http.Cookie{Name: "__Host-zitadel_session", Value: cookie})
+	req.Header.Set(api.CSRFHeader, api.CSRFToken(cookie))
+	resp, err := server.Client().Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	got := answer{status: resp.StatusCode}
+	_ = json.Unmarshal(raw, &got.body)
+	return got
+}
+
+// unique is a project name no other create of the test uses.
+func unique(prefix string) string {
+	return prefix + " " + time.Now().Format("150405.000000000")
+}
+
+// ADR 103 §11: a project is created in a cell and held on the platform. An
+// anonymous create stays in the cell the client reached, unclaimed, and is
+// claimed later; a person's create goes to the residency they name, or their
+// team's default, and the cell completes the claim on the platform at once.
+func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
+	ctx := t.Context()
+	// claimsDown has the platform answer every claim a cell completes 502,
+	// as an unreachable platform does.
+	var claimsDown atomic.Bool
+	platform, platformServer := startRoleWith(t, map[string]string{
+		"NEXTGEN_ROLE":                           "platform",
+		"NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT":     "true",
+		"NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED": "true",
+	}, func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if claimsDown.Load() && r.URL.Path == "/_cp/v1/claims/complete" {
+				http.Error(w, "bad gateway", http.StatusBadGateway)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	})
+	_, joinToken, err := service.NewCellService(platform.db, domain.PlatformProjectID).Create(ctx, "us1", "us", "https://us1.example.com")
+	require.NoError(t, err)
+	us1, us1Server := startRole(t, map[string]string{
+		"NEXTGEN_ROLE":                           "cell",
+		"NEXTGEN_CELL_ID":                        "us1",
+		"NEXTGEN_CELL_PLATFORM_URL":              platformServer.URL,
+		"NEXTGEN_CELL_JOIN_TOKEN":                joinToken,
+		"NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED": "true",
+	})
+	ada := signUp(t, platform)
+
+	create := func(t *testing.T, server *httptest.Server, bearer, query string) answer {
+		t.Helper()
+		return call(t, server, http.MethodPost, "/api/v1/projects"+query, bearer,
+			`{"name":"`+unique("a project")+`","seed_defaults":false}`)
+	}
+
+	t.Run("the platform lists the residencies, its built-in cell the default", func(t *testing.T) {
+		got := call(t, platformServer, http.MethodGet, "/api/v1/platform/residencies", "", "")
+		require.Equal(t, http.StatusOK, got.status, got.body)
+		assert.Equal(t, []any{
+			map[string]any{"id": "eu1", "jurisdiction": "eu", "default": true},
+			map[string]any{"id": "us1", "jurisdiction": "us", "default": false},
+		}, got.body["residencies"])
+	})
+
+	t.Run("an anonymous create stays in the cell it reached, unclaimed, and is claimed later", func(t *testing.T) {
+		got := create(t, us1Server, "", "")
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+		assert.Equal(t, false, got.body["claimed"])
+		assert.Nil(t, got.body["team_id"])
+		id, secret := got.body["id"].(string), got.body["project_secret"].(string)
+		require.True(t, strings.HasPrefix(id, "proj_us1_"), id)
+
+		init := call(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/claim/init", secret, `{}`)
+		require.Equal(t, http.StatusCreated, init.status, init.body)
+		completed := withCookie(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/claim/complete", ada.cookie,
+			`{"challenge_id":"`+init.body["challenge_id"].(string)+`"}`)
+		require.Equal(t, http.StatusOK, completed.status, completed.body)
+		assert.Equal(t, ada.teamID, completed.body["team_id"])
+
+		held, err := platform.db.Statements().GetProjectRegistryEntry(ctx, id)
+		require.NoError(t, err)
+		assert.Equal(t, ada.teamID, held.HoldingTeamID, "the platform holds it for the team")
+		here, err := us1.db.Statements().GetProjectRegistryEntry(ctx, id)
+		require.NoError(t, err)
+		assert.Equal(t, ada.teamID, here.HoldingTeamID, "the cell knows it is claimed")
+
+		again := withCookie(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/claim/complete", ada.cookie,
+			`{"challenge_id":"`+init.body["challenge_id"].(string)+`"}`)
+		assert.Equal(t, http.StatusConflict, again.status, again.body)
+	})
+
+	t.Run("an anonymous create names no residency", func(t *testing.T) {
+		got := create(t, us1Server, "", "?residency=us1")
+		assert.Equal(t, http.StatusBadRequest, got.status, got.body)
+		assert.Equal(t, domain.ErrProjectResidencyAnonymous().Code, got.body["code"])
+	})
+
+	t.Run("a person's create in the residency they name is claimed at once", func(t *testing.T) {
+		token, _ := ada.pat(t, platform)
+		got := create(t, us1Server, token, "?residency=us1")
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+		assert.Equal(t, true, got.body["claimed"])
+		assert.Equal(t, ada.teamID, got.body["team_id"])
+		id := got.body["id"].(string)
+		require.True(t, strings.HasPrefix(id, "proj_us1_"), id)
+		held, err := platform.db.Statements().GetProjectRegistryEntry(ctx, id)
+		require.NoError(t, err)
+		assert.Equal(t, ada.teamID, held.HoldingTeamID)
+	})
+
+	t.Run("another cell's residency is misdirected, naming it; an unknown one is refused", func(t *testing.T) {
+		token, _ := ada.pat(t, platform)
+		got := create(t, us1Server, token, "?residency=eu1")
+		assert.Equal(t, http.StatusMisdirectedRequest, got.status, got.body)
+		assert.Equal(t, cell.ErrCodeMisdirected, got.body["code"])
+		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "eu1"}, got.misdirectedTo())
+
+		got = create(t, platformServer, token, "?residency=us1")
+		assert.Equal(t, http.StatusMisdirectedRequest, got.status, got.body)
+		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "us1"}, got.misdirectedTo())
+
+		got = create(t, us1Server, token, "?residency=ap1")
+		assert.Equal(t, http.StatusBadRequest, got.status, got.body)
+		assert.Equal(t, domain.ErrProjectResidencyUnknown().Code, got.body["code"])
+	})
+
+	t.Run("a person's create without a residency goes to their team's default", func(t *testing.T) {
+		token, _ := ada.pat(t, platform)
+		got := create(t, us1Server, token, "")
+		assert.Equal(t, http.StatusMisdirectedRequest, got.status, got.body)
+		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "eu1"}, got.misdirectedTo(),
+			"a team that names none has the built-in cell")
+		got = create(t, platformServer, token, "")
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+		assert.Equal(t, true, got.body["claimed"])
+		assert.Equal(t, ada.teamID, got.body["team_id"])
+		assert.True(t, strings.HasPrefix(got.body["id"].(string), "proj_eu1_"), got.body["id"])
+
+		set := call(t, platformServer, http.MethodPatch, "/api/v1/platform/teams/"+ada.teamID, token, `{"default_residency":"ap1"}`)
+		assert.Equal(t, http.StatusBadRequest, set.status, set.body)
+		assert.Equal(t, domain.ErrProjectResidencyUnknown().Code, set.body["code"])
+		set = call(t, platformServer, http.MethodPatch, "/api/v1/platform/teams/"+ada.teamID, token, `{"default_residency":"us1"}`)
+		require.Equal(t, http.StatusOK, set.status, set.body)
+		assert.Equal(t, "us1", set.body["default_residency"])
+
+		// The cells cache the platform's answer about a credential for a
+		// while; a new token is asked about afresh.
+		token, _ = ada.pat(t, platform)
+		got = create(t, platformServer, token, "")
+		assert.Equal(t, http.StatusMisdirectedRequest, got.status, got.body)
+		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "us1"}, got.misdirectedTo())
+		got = create(t, us1Server, token, "")
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+		assert.Equal(t, true, got.body["claimed"])
+		assert.True(t, strings.HasPrefix(got.body["id"].(string), "proj_us1_"), got.body["id"])
+
+		set = call(t, platformServer, http.MethodPatch, "/api/v1/platform/teams/"+ada.teamID, token, `{"default_residency":null}`)
+		require.Equal(t, http.StatusOK, set.status, set.body)
+		assert.Nil(t, set.body["default_residency"])
+	})
+
+	t.Run("a credential the platform refuses drops the project", func(t *testing.T) {
+		token, tokenID := ada.pat(t, platform)
+		// us1 asks about the token, and keeps the answer for a while.
+		got := create(t, us1Server, token, "?residency=us1")
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+		require.NoError(t, service.NewPersonalAccessTokenService(platform.db, domain.PlatformProjectID, api.PersonScopes).
+			Revoke(ctx, domain.PlatformProjectID, ada.userID, tokenID))
+
+		name := unique("refused")
+		got = call(t, us1Server, http.MethodPost, "/api/v1/projects?residency=us1", token, `{"name":"`+name+`","seed_defaults":false}`)
+		assert.Equal(t, http.StatusUnauthorized, got.status, got.body)
+		projects, err := us1.db.Statements().ListProjects(ctx, &database.ListOptions[domain.ProjectField]{
+			Filter: database.Equal(database.Col(domain.ProjectFieldName), name),
+			Pagination: database.Page[domain.ProjectField]{
+				OrderBy: database.OrderBy[domain.ProjectField]{
+					Columns: []database.Column[domain.ProjectField]{database.Col(domain.ProjectFieldID)},
+				},
+			},
+		})
+		require.NoError(t, err)
+		assert.Empty(t, projects.Items, "the project was not kept")
+	})
+
+	t.Run("a platform that cannot be reached leaves the project unclaimed, and kept", func(t *testing.T) {
+		token, _ := ada.pat(t, platform)
+		got := create(t, us1Server, token, "?residency=us1")
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+
+		claimsDown.Store(true)
+		defer claimsDown.Store(false)
+		got = create(t, us1Server, token, "?residency=us1")
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+		assert.Equal(t, false, got.body["claimed"])
+		assert.Nil(t, got.body["team_id"])
+		id, secret := got.body["id"].(string), got.body["project_secret"].(string)
+		kept := call(t, us1Server, http.MethodGet, "/api/v1/projects/"+id, secret, "")
+		assert.Equal(t, http.StatusOK, kept.status, kept.body)
+		_, err := platform.db.Statements().GetProjectRegistryEntry(ctx, id)
+		var notFound *database.NoRowFoundError
+		assert.ErrorAs(t, err, &notFound, "the platform holds it for nobody")
+	})
+}

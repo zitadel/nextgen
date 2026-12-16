@@ -638,6 +638,11 @@ type TeamStatements interface {
 	// team of the id, or the project does not exist.
 	LockActiveTeam(ctx context.Context, projectID, id string) error
 	UpdateTeam(ctx context.Context, entity *domain.Team) error
+	// SetTeamDefaultResidency sets the active team's default residency to
+	// entity.DefaultResidency, clearing it for "", and reads the whole team
+	// back into entity (ADR 103 §11). Returns [database.NoRowFoundError] for
+	// a team that is not active or does not exist.
+	SetTeamDefaultResidency(ctx context.Context, entity *domain.Team) error
 	ListTeams(ctx context.Context, filter *database.ListOptions[domain.TeamField]) (*database.ListResult[*domain.Team], error)
 	// DeactivateTeam tombs the team and cascades membership/user lifecycle
 	// updates. It wraps the multi-write steps in withTransaction (opens a tx

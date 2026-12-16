@@ -43,6 +43,9 @@ const codeRefused = "auth.unauthenticated"
 type errorBody struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Details are the refusal's details, for a refusal that has some the
+	// cell passes on (a claim's 409 names the team that holds the project).
+	Details json.RawMessage `json:"details,omitempty"`
 }
 
 // Handler serves POST /_cp/v1/authorize with authority's answers.

@@ -192,7 +192,10 @@ func TestTheCellsCalls(t *testing.T) {
 
 				otherCredential, _, otherTeam := p.teamAdmin()
 				_, err = home.client.CompleteClaim(ctx, cell.ClaimCompleteRequest{Credential: otherCredential, TeamID: otherTeam, Project: summary})
-				assert.Equal(t, http.StatusConflict, callError(t, err).Status, "another team's claim")
+				require.ErrorIs(t, err, domain.ErrProjectAlreadyClaimed(), "another team's claim")
+				conflict, ok := errors.AsType[domain.Error](err)
+				require.True(t, ok)
+				assert.Equal(t, domain.ClaimConflictDetails{TeamID: teamID}, conflict.Details, "the 409 names the team that holds it")
 
 				_, err = other.client.CompleteClaim(ctx, claim)
 				e := callError(t, err)

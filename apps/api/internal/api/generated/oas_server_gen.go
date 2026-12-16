@@ -863,16 +863,27 @@ type Handler interface {
 	// without an active personal team is refused, with `claim.no_personal_team` or
 	// `claim.personal_team_not_active`.
 	//
+	// In a deployment with cells, the project is created in a cell and claimed on the platform. A person
+	// names the cell with `residency`, or their personal team's default residency is used, or the
+	// platform's built-in cell when it names none. A cell that is not that one answers
+	// `421 cell.misdirected` naming the right cell. A residency that names no cell a project can be
+	// created in is `400 proj.residency_unknown`, and one on a server without cells is
+	// `400 proj.residency_unsupported`. When the platform refuses the person's credential, the project is
+	// not kept and the answer is `401`. When the platform refuses the claim for another reason, or cannot
+	// be reached, the project is kept unclaimed and `claimed` is `false`: claim it later with its project
+	// secret.
+	//
 	// Without a credential, the project has no owning team until someone claims it; see
 	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
-	// credential here: a secret names no person whose team could own the project.
+	// credential here: a secret names no person whose team could own the project. Such a create names no
+	// residency (`400 proj.residency_anonymous`): it is created in the cell it reaches, the nearest one.
 	//
 	// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 	// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
 	// from `.zitadel/`.
 	//
 	// POST /projects
-	CreateProject(ctx context.Context, req *CreateProjectRequest) (CreateProjectRes, error)
+	CreateProject(ctx context.Context, req *CreateProjectRequest, params CreateProjectParams) (CreateProjectRes, error)
 	// CreateProjectClaim implements createProjectClaim operation.
 	//
 	// Starts a claim, which attaches a project created before sign-in to a team, and returns the
@@ -2957,6 +2968,22 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/releases
 	ListReleases(ctx context.Context, params ListReleasesParams) (ListReleasesRes, error)
+	// ListResidencies implements listResidencies operation.
+	//
+	// Lists the residencies a project can be created in: the deployment's active cells, each with its id
+	// and jurisdiction, ordered by id ([ADR 103] §11).
+	//
+	// A person who is signed in names one as `residency` on `createProject` (`POST /projects`), or keeps
+	// one as their team's `default_residency`. The residency marked `default` is the platform's built-in
+	// cell, where a project goes when neither names one. A server without cells lists none.
+	//
+	// The request needs no credential, so the console and the CLI can offer the choice before anyone has
+	// signed in.
+	//
+	// [ADR 103]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md
+	//
+	// GET /platform/residencies
+	ListResidencies(ctx context.Context) (ListResidenciesRes, error)
 	// ListSchemas implements listSchemas operation.
 	//
 	// Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or

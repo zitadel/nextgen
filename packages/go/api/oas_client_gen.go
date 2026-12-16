@@ -884,16 +884,27 @@ type Invoker interface {
 	// without an active personal team is refused, with `claim.no_personal_team` or
 	// `claim.personal_team_not_active`.
 	//
+	// In a deployment with cells, the project is created in a cell and claimed on the platform. A person
+	// names the cell with `residency`, or their personal team's default residency is used, or the
+	// platform's built-in cell when it names none. A cell that is not that one answers
+	// `421 cell.misdirected` naming the right cell. A residency that names no cell a project can be
+	// created in is `400 proj.residency_unknown`, and one on a server without cells is
+	// `400 proj.residency_unsupported`. When the platform refuses the person's credential, the project is
+	// not kept and the answer is `401`. When the platform refuses the claim for another reason, or cannot
+	// be reached, the project is kept unclaimed and `claimed` is `false`: claim it later with its project
+	// secret.
+	//
 	// Without a credential, the project has no owning team until someone claims it; see
 	// `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
-	// credential here: a secret names no person whose team could own the project.
+	// credential here: a secret names no person whose team could own the project. Such a create names no
+	// residency (`400 proj.residency_anonymous`): it is created in the cell it reaches, the nearest one.
 	//
 	// The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 	// project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
 	// from `.zitadel/`.
 	//
 	// POST /projects
-	CreateProject(ctx context.Context, request *CreateProjectRequest) (CreateProjectRes, error)
+	CreateProject(ctx context.Context, request *CreateProjectRequest, params CreateProjectParams) (CreateProjectRes, error)
 	// CreateProjectClaim invokes createProjectClaim operation.
 	//
 	// Starts a claim, which attaches a project created before sign-in to a team, and returns the
@@ -2978,6 +2989,22 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/releases
 	ListReleases(ctx context.Context, params ListReleasesParams) (ListReleasesRes, error)
+	// ListResidencies invokes listResidencies operation.
+	//
+	// Lists the residencies a project can be created in: the deployment's active cells, each with its id
+	// and jurisdiction, ordered by id ([ADR 103] §11).
+	//
+	// A person who is signed in names one as `residency` on `createProject` (`POST /projects`), or keeps
+	// one as their team's `default_residency`. The residency marked `default` is the platform's built-in
+	// cell, where a project goes when neither names one. A server without cells lists none.
+	//
+	// The request needs no credential, so the console and the CLI can offer the choice before anyone has
+	// signed in.
+	//
+	// [ADR 103]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md
+	//
+	// GET /platform/residencies
+	ListResidencies(ctx context.Context) (ListResidenciesRes, error)
 	// ListSchemas invokes listSchemas operation.
 	//
 	// Lists the schemas of a project, newest first, paginated with a cursor. Filter by `object_type` or
@@ -9536,21 +9563,32 @@ func (c *Client) sendCreatePlatformUserPasskeyRegistration(ctx context.Context, 
 // without an active personal team is refused, with `claim.no_personal_team` or
 // `claim.personal_team_not_active`.
 //
+// In a deployment with cells, the project is created in a cell and claimed on the platform. A person
+// names the cell with `residency`, or their personal team's default residency is used, or the
+// platform's built-in cell when it names none. A cell that is not that one answers
+// `421 cell.misdirected` naming the right cell. A residency that names no cell a project can be
+// created in is `400 proj.residency_unknown`, and one on a server without cells is
+// `400 proj.residency_unsupported`. When the platform refuses the person's credential, the project is
+// not kept and the answer is `401`. When the platform refuses the claim for another reason, or cannot
+// be reached, the project is kept unclaimed and `claimed` is `false`: claim it later with its project
+// secret.
+//
 // Without a credential, the project has no owning team until someone claims it; see
 // `createProjectClaim` (`POST /projects/{project_id}/claim/init`). A project secret counts as no
-// credential here: a secret names no person whose team could own the project.
+// credential here: a secret names no person whose team could own the project. Such a create names no
+// residency (`400 proj.residency_anonymous`): it is created in the cell it reaches, the nearest one.
 //
 // The request is rate-limited. On `429`, wait and retry. Unless `seed_defaults` is `false`, the
 // project starts with a default user schema and flow. The CLI sets it to `false` and uploads its own
 // from `.zitadel/`.
 //
 // POST /projects
-func (c *Client) CreateProject(ctx context.Context, request *CreateProjectRequest) (CreateProjectRes, error) {
-	res, err := c.sendCreateProject(ctx, request)
+func (c *Client) CreateProject(ctx context.Context, request *CreateProjectRequest, params CreateProjectParams) (CreateProjectRes, error) {
+	res, err := c.sendCreateProject(ctx, request, params)
 	return res, err
 }
 
-func (c *Client) sendCreateProject(ctx context.Context, request *CreateProjectRequest) (res CreateProjectRes, err error) {
+func (c *Client) sendCreateProject(ctx context.Context, request *CreateProjectRequest, params CreateProjectParams) (res CreateProjectRes, err error) {
 	// Validate request before sending.
 	if err := func() error {
 		if err := request.Validate(); err != nil {
@@ -9599,6 +9637,30 @@ func (c *Client) sendCreateProject(ctx context.Context, request *CreateProjectRe
 	var pathParts [1]string
 	pathParts[0] = "/projects"
 	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "residency" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "residency",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Residency.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
 	r, err := ht.NewRequest(ctx, "POST", u)
@@ -32201,6 +32263,96 @@ func (c *Client) sendListReleases(ctx context.Context, params ListReleasesParams
 
 	stage = "DecodeResponse"
 	result, err := decodeListReleasesResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListResidencies invokes listResidencies operation.
+//
+// Lists the residencies a project can be created in: the deployment's active cells, each with its id
+// and jurisdiction, ordered by id ([ADR 103] §11).
+//
+// A person who is signed in names one as `residency` on `createProject` (`POST /projects`), or keeps
+// one as their team's `default_residency`. The residency marked `default` is the platform's built-in
+// cell, where a project goes when neither names one. A server without cells lists none.
+//
+// The request needs no credential, so the console and the CLI can offer the choice before anyone has
+// signed in.
+//
+// GET /platform/residencies
+//
+// [ADR 103]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md
+func (c *Client) ListResidencies(ctx context.Context) (ListResidenciesRes, error) {
+	res, err := c.sendListResidencies(ctx)
+	return res, err
+}
+
+func (c *Client) sendListResidencies(ctx context.Context) (res ListResidenciesRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listResidencies"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/residencies"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListResidenciesOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/residencies"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListResidenciesResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

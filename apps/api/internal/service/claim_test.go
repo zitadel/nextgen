@@ -257,7 +257,7 @@ func TestClaimService_CompleteRecordsTheClaim(t *testing.T) {
 	)
 
 	got, err := service.NewClaimService(service.NewPool(pool), claimConsoleBase, claimPlatformProjID).
-		Complete(t.Context(), "proj_1", claimToken, "usr_1")
+		Complete(t.Context(), service.ClaimCompleteInput{ProjectID: "proj_1", ChallengeID: claimToken, UserID: "usr_1"})
 	require.NoError(t, err)
 	require.Equal(t, "team_1", got.TeamID)
 
@@ -681,7 +681,7 @@ func TestClaimService_Complete(t *testing.T) {
 				tc.setupStmt(t, s)
 			})
 
-			got, err := svc.Complete(t.Context(), "proj_1", claimToken, "usr_1")
+			got, err := svc.Complete(t.Context(), service.ClaimCompleteInput{ProjectID: "proj_1", ChallengeID: claimToken, UserID: "usr_1"})
 			if tc.wantErr != nil {
 				require.ErrorIs(t, err, tc.wantErr)
 				assert.Nil(t, got)
