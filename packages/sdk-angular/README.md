@@ -16,11 +16,39 @@ Edge support follows Angular's own: its server rendering targets Node, and the a
 
 TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes](https://github.com/zitadel/nextgen/blob/main/packages/AGENTS.md).
 
-## Reading the configuration and the API client
+## Setup
 
-`configureZitadel`, `getApi` and `getZitadelConfig` are the same functions the other SDKs export: `configureZitadel` registers the project handle, `getZitadelConfig` reads it back, and `getApi(project)` returns a typed API client for it.
+Register the project once, in the application's providers. Every widget and hook then reads it without a `project` input or any option:
 
-## Usage
+```ts
+// app.config.ts
+import type { ApplicationConfig } from '@angular/core';
+import { provideZitadel } from '@zitadel/sdk-angular';
+
+export const appConfig: ApplicationConfig = {
+  providers: [provideZitadel({ projectId: '…', proxyPath: '/__nextgen' })],
+};
+```
+
+`provideZitadel()` registers the project when the application injector is created, before the first component renders, so `injectSession()`, `injectUser()` and the widgets all see it from the first render, including in lazy-loaded routes. It takes the same options as `configureZitadel()` with the same defaults. The `proxyPath` defaults to `/__nextgen`.
+
+```ts
+import { Component } from '@angular/core';
+import { ZitadelLogin } from '@zitadel/sdk-angular';
+
+@Component({
+  standalone: true,
+  imports: [ZitadelLogin],
+  template: `<zitadel-auth-login purpose="login" postSignInUrl="/" />`,
+})
+export class LoginPage {}
+```
+
+`<zitadel-auth-logout postSignOutUrl="/login" />` needs no project input either.
+
+## Passing the project explicitly
+
+`configureZitadel`, `getApi` and `getZitadelConfig` are the same functions the other SDKs export. `configureZitadel({ ... })` returns the frozen project handle, and passing it as `[project]` still works and wins over the registered project. Use it when a component needs a different project than the app's own.
 
 ```ts
 import { Component } from '@angular/core';
@@ -31,13 +59,9 @@ const project = configureZitadel({ projectId: '…', proxyPath: '/__nextgen' });
 @Component({
   standalone: true,
   imports: [ZitadelLogin],
-  template: `<zitadel-auth-login
-    [project]="project"
-    purpose="login"
-    postSignInUrl="/"
-  />`,
+  template: `<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/" />`,
 })
-export class LoginPage {
+export class OtherLoginPage {
   project = project;
 }
 ```

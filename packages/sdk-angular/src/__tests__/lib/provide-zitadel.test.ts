@@ -1,0 +1,60 @@
+import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
+import { getZitadelConfig } from "@zitadel/sdk-core/config";
+import { sessionStore } from "@zitadel/sdk-core/session";
+import { Component, Injector } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
+import { render, screen, waitFor } from "@testing-library/angular";
+import { applySession } from "@zitadel/api-mock";
+import { describe, expect } from "vitest";
+
+import { injectSession, type ZitadelSessionResult, provideZitadel } from "../../public-api";
+
+const PROJECT_ID = "angular-provide-zitadel";
+
+const SIGNED_IN = {
+  project_id: PROJECT_ID,
+  user_id: "user-1",
+  user: { user_id: "user-1", identifier: "bob@example.com", display: "Bob" },
+};
+
+@Component({
+  selector: "test-provided-name",
+  template: `<span data-testid="name">{{ session.session()?.display ?? "none" }}</span>`,
+})
+class ProvidedName {
+  protected readonly session: ZitadelSessionResult = injectSession();
+}
+
+/**
+ * `it` that resets the TestBed module and the mock session once a test ends, so no test sees another's.
+ */
+const it = mockIt.extend<{ resetTestBed: undefined }>({
+  resetTestBed: [
+    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+    async ({}, use) => {
+      await use(undefined);
+      TestBed.resetTestingModule();
+    },
+    { auto: true },
+  ],
+});
+
+describe("provideZitadel()", () => {
+  it("registers the project when the application injector is created", async () => {
+    TestBed.configureTestingModule({ providers: [provideZitadel({ projectId: PROJECT_ID })] });
+    TestBed.inject(Injector);
+
+    expect(getZitadelConfig()?.projectId).toBe(PROJECT_ID);
+  });
+
+  it("lets injectSession read the project without an option", async () => {
+    TestBed.configureTestingModule({ providers: [provideZitadel({ projectId: PROJECT_ID })] });
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    await render(ProvidedName);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("name").textContent).toBe("Bob");
+    });
+  });
+});

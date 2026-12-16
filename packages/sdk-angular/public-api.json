@@ -21,7 +21,8 @@
         "injectMySessionDetails",
         "injectMySessions",
         "injectMyTeams",
-        "injectMyUserSchema"
+        "injectMyUserSchema",
+        "provideZitadel"
       ]
     }
   }

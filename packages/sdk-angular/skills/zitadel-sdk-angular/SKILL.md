@@ -29,41 +29,53 @@ Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `i
 
 ## Integrate
 
-The components are **standalone** — import them directly into a component's
-`imports`. There is no NgModule, provider, or route guard to register.
+The components are **standalone**: import them directly into a component's
+`imports`. Register the project once in the application's providers. Every widget
+and hook then reads it without a `project` input.
 
-1. Build a project handle once with `configureZitadel(...)` and pass it to the
-   components via the `[project]` input:
+1. Add `provideZitadel(...)` to `app.config.ts`:
+
+   ```ts
+   import type { ApplicationConfig } from '@angular/core';
+   import { provideZitadel } from '@zitadel/sdk-angular';
+   import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from './zitadel-project';
+
+   export const appConfig: ApplicationConfig = {
+     providers: [
+       provideZitadel({
+         projectId: ZITADEL_PROJECT_ID,
+         publishableKey: ZITADEL_PUBLISHABLE_KEY,
+         proxyPath: '/__nextgen',
+       }),
+     ],
+   };
+   ```
+
+   The project is registered before the first component renders, so `injectSession()`
+   and the widgets see it on the first render, including in lazy-loaded routes.
 
    ```ts
    import { Component } from '@angular/core';
-   import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-angular';
-   import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from './zitadel-project';
-
-   const project = configureZitadel({
-     projectId: ZITADEL_PROJECT_ID,
-     publishableKey: ZITADEL_PUBLISHABLE_KEY,
-     proxyPath: '/__nextgen',
-   });
+   import { ZitadelLogin } from '@zitadel/sdk-angular';
 
    @Component({
      standalone: true,
      imports: [ZitadelLogin],
      template: `<zitadel-auth-login
-       [project]="project"
        purpose="login"
        postSignInUrl="/"
      />`,
    })
-   export class LoginPage {
-     project = project;
-   }
+   export class LoginPage {}
    ```
 
-2. Logout and the signed-in session card follow the same shape:
+   `configureZitadel(...)` and the `[project]` input still work. Use them when a
+   component needs a different project than the app's own.
+
+2. Logout and the signed-in session card need no project input either:
 
    ```html
-   <zitadel-auth-logout [project]="project" postSignOutUrl="/login" />
+   <zitadel-auth-logout postSignOutUrl="/login" />
    <zitadel-auth-session [project]="project" postSignOutUrl="/login" />
    ```
 
