@@ -18,8 +18,8 @@ import { configureZitadel, type ZitadelConfig } from "@zitadel/sdk-core/config";
  * write-once, as it is for `configureZitadel`: a second call with the same values returns the
  * original handle, and different values log a warning and keep the first one.
  *
- * Precedence: a `project` input wins, then a `projectId` input, then the project registered here.
- * A `projectId` or `proxyPath` attribute is read only when no project is registered.
+ * Precedence: a `project` input wins, then the project registered here, then a `projectId`
+ * attribute. A `projectId` or `proxyPath` attribute is read only when no project is registered.
  *
  * It adds no behavior beyond the setup. It guards no route, adds no directive and renders no
  * button. Server rendering runs it once per request with the same options, so the page-global

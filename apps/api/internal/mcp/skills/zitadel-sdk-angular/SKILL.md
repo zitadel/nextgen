@@ -168,7 +168,7 @@ default).
 | Prop | Type | Default | Widgets | Description |
 | --- | --- | --- | --- | --- |
 | `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle from `configureZitadel(...)`. Wins over `projectId` and `proxyPath`. |
-| `projectId` | `string` | unset | Login, Logout, Session | Project id, read when no `project` handle is passed. |
+| `projectId` | `string` | unset | Login, Logout, Session | Project id, read only when neither a `project` handle nor a registered project is set. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Flow purpose. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
@@ -215,8 +215,8 @@ The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlow
   which fires before the sign-in is exchanged for the session cookie; an app
   that completes a sign-in in place and exchanges the handoff itself calls
   `refresh` once its exchange is done. It reads the project that
-  `configureZitadel()` set up in this browser page. A mounted hook also reads
-  again when `configureZitadel()` stores a configuration for the first time. The
+  the project registered in this browser page, by `provideZitadel()` or `configureZitadel()`. A mounted hook also reads
+  again when the registration stores a configuration for the first time. The
   README has the result fields and the statuses.
 
 - For an app's own UI that needs only who is signed in, read the user with the

@@ -3,7 +3,7 @@ import type { ZitadelSessionResult } from "./types.js";
 
 /**
  * Reads whether a user is signed in, and who, for an app's own UI. The store reads the project that
- * `configureZitadel()` set up, so the function takes no options.
+ * `provideZitadel()` or `configureZitadel()` set up, so the function takes no options.
  *
  * @example
  * ```ts
