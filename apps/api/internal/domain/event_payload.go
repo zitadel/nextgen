@@ -245,6 +245,23 @@ type AuthConsentGrantedPayload struct {
 	Declined []string `json:"declined,omitempty"`
 }
 
+// CellCreatedPayload is the cell.created payload: the cell a platform admin
+// added. Never its join token.
+type CellCreatedPayload struct {
+	CellID       string `json:"cell_id"`
+	Jurisdiction string `json:"jurisdiction"`
+	URL          string `json:"url"`
+}
+
+// CellKeyPayload is the payload of cell.joined and cell.key_added: the key
+// the cell signs with from now, and, for a newer key, when the older ones
+// retire.
+type CellKeyPayload struct {
+	CellID      string     `json:"cell_id"`
+	KeyID       string     `json:"key_id"`
+	RetireAfter *time.Time `json:"retire_after,omitempty"`
+}
+
 type ClaimCompletedPayload struct {
 	TeamID string `json:"team_id,omitempty"`
 }

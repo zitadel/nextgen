@@ -8,6 +8,7 @@ import (
 	"github.com/go-jose/go-jose/v4"
 
 	"github.com/zitadel/nextgen/internal/authz/compiler"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/events"
@@ -32,6 +33,8 @@ type AllStatements interface {
 	SignupProtectionStatements
 	ProjectStatements
 	ProjectRegistryStatements
+	CellStatements
+	CellSigningKeyStatements
 	OriginStatements
 	FlowDefinitionStatements
 	CryptoKeyStatements
@@ -74,6 +77,52 @@ type AllStatements interface {
 	EventStatements
 	JobStatements
 	Statements
+}
+
+// CellStatements keep the platform's cells (ADR 103 §7): each cell, its
+// one-time join token, the public keys it signs with, and the jti of every
+// assertion it sent until the assertion expires.
+type CellStatements interface {
+	Statements
+	// CreateCell records cell and its join token. A cell whose id exists is a
+	// [database.UniqueError].
+	CreateCell(ctx context.Context, cell *domain.Cell, token *domain.CellJoinToken) error
+	// GetCell returns the cell, or a [database.NoRowFoundError].
+	GetCell(ctx context.Context, cellID string) (*domain.Cell, error)
+	// ListCells returns every cell, oldest first.
+	ListCells(ctx context.Context) ([]*domain.Cell, error)
+	// GetCellJoinToken returns the cell's join token, or a
+	// [database.NoRowFoundError].
+	GetCellJoinToken(ctx context.Context, cellID string) (*domain.CellJoinToken, error)
+	// UseCellJoinToken burns the cell's join token when its hash is tokenHash,
+	// it is unused and it expires after now, and reports whether it did.
+	UseCellJoinToken(ctx context.Context, cellID, tokenHash string, now time.Time) (bool, error)
+	// SetCellState moves the cell from one state to another at now, and
+	// reports whether the cell was in from.
+	SetCellState(ctx context.Context, cellID string, from, to cell.CellState, now time.Time) (bool, error)
+	// AddCellKey records key. A key the cell has is a [database.UniqueError].
+	AddCellKey(ctx context.Context, key *domain.CellKey) error
+	// GetCellKey returns the cell's key, or a [database.NoRowFoundError].
+	GetCellKey(ctx context.Context, cellID, keyID string) (*domain.CellKey, error)
+	// RetireCellKeys has every key of the cell but exceptKeyID retire at
+	// retireAfter, unless it retires earlier.
+	RetireCellKeys(ctx context.Context, cellID, exceptKeyID string, retireAfter time.Time) error
+	// UseCellAssertionJTI records the hash of an assertion's jti for the cell
+	// until expiresAt, deleting the cell's records that expired before now,
+	// and reports whether it was new: false is a replay.
+	UseCellAssertionJTI(ctx context.Context, cellID, jtiHash string, expiresAt, now time.Time) (bool, error)
+}
+
+// CellSigningKeyStatements keep a cell's own signing keys, encrypted, on the
+// cell (ADR 103 §7).
+type CellSigningKeyStatements interface {
+	Statements
+	// CreateCellSigningKey stores key.
+	CreateCellSigningKey(ctx context.Context, key *domain.CellSigningKey) error
+	// ListCellSigningKeys returns the cell's keys, oldest first.
+	ListCellSigningKeys(ctx context.Context, cellID string) ([]*domain.CellSigningKey, error)
+	// SetCellSigningKeyState moves the key to state.
+	SetCellSigningKeyState(ctx context.Context, cellID, keyID string, state domain.CellSigningKeyState) error
 }
 
 // AssertionJTIStatements remember the identity assertions (ID-JAG) used:

@@ -25,6 +25,9 @@ oneOf:
   - $ref: types/authz-delegation-created-event.yaml
   - $ref: types/authz-delegation-revoked-event.yaml
   - $ref: types/branding-created-event.yaml
+  - $ref: types/cell-created-event.yaml
+  - $ref: types/cell-joined-event.yaml
+  - $ref: types/cell-key_added-event.yaml
   - $ref: types/claim-challenge_created-event.yaml
   - $ref: types/claim-completed-event.yaml
   - $ref: types/deployment-created-event.yaml
@@ -95,6 +98,9 @@ discriminator:
     authz.delegation.created: types/authz-delegation-created-event.yaml
     authz.delegation.revoked: types/authz-delegation-revoked-event.yaml
     branding.created: types/branding-created-event.yaml
+    cell.created: types/cell-created-event.yaml
+    cell.joined: types/cell-joined-event.yaml
+    cell.key_added: types/cell-key_added-event.yaml
     claim.challenge_created: types/claim-challenge_created-event.yaml
     claim.completed: types/claim-completed-event.yaml
     deployment.created: types/deployment-created-event.yaml

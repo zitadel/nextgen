@@ -14086,6 +14086,7 @@ func (*BadRequestResponse) getUserPasswordStateRes()            {}
 func (*BadRequestResponse) getUserRes()                         {}
 func (*BadRequestResponse) getVariableRes()                     {}
 func (*BadRequestResponse) listBrandingRes()                    {}
+func (*BadRequestResponse) listCellsRes()                       {}
 func (*BadRequestResponse) listDeploymentVariablesRes()         {}
 func (*BadRequestResponse) listDeploymentsRes()                 {}
 func (*BadRequestResponse) listIdpRevisionsRes()                {}
@@ -16706,6 +16707,1805 @@ func NewInvNotFoundCancelInvitationNotFound(v InvNotFound) CancelInvitationNotFo
 }
 
 func (*CancelInvitationNotFound) cancelInvitationRes() {}
+
+// A cell of the deployment: a server that holds projects in one jurisdiction, and asks the platform
+// about platform credentials ([ADR 103] §7).
+//
+// [ADR 103]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md
+// Ref: #
+type Cell struct {
+	// The cell's id, which every project id it mints names (`proj_us1_…`).
+	ID string `json:"id"`
+	// Where the cell keeps its projects' data.
+	Jurisdiction string `json:"jurisdiction"`
+	// Where the cell is served.
+	URL url.URL `json:"url"`
+	// `pending`: added, and not joined yet. `active`: joined; new projects go to it. `draining`: serves
+	// its projects, and takes no new ones. `retired`: the platform refuses its calls.
+	State CellState `json:"state"`
+	// When a platform admin added the cell.
+	CreatedAt time.Time `json:"created_at"`
+	// When the cell last changed state.
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// GetID returns the value of ID.
+func (s *Cell) GetID() string {
+	return s.ID
+}
+
+// GetJurisdiction returns the value of Jurisdiction.
+func (s *Cell) GetJurisdiction() string {
+	return s.Jurisdiction
+}
+
+// GetURL returns the value of URL.
+func (s *Cell) GetURL() url.URL {
+	return s.URL
+}
+
+// GetState returns the value of State.
+func (s *Cell) GetState() CellState {
+	return s.State
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Cell) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *Cell) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetID sets the value of ID.
+func (s *Cell) SetID(val string) {
+	s.ID = val
+}
+
+// SetJurisdiction sets the value of Jurisdiction.
+func (s *Cell) SetJurisdiction(val string) {
+	s.Jurisdiction = val
+}
+
+// SetURL sets the value of URL.
+func (s *Cell) SetURL(val url.URL) {
+	s.URL = val
+}
+
+// SetState sets the value of State.
+func (s *Cell) SetState(val CellState) {
+	s.State = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Cell) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *Cell) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// Merged schema.
+// Ref: #
+type CellAlreadyExists struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptCellAlreadyExistsDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *CellAlreadyExists) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *CellAlreadyExists) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *CellAlreadyExists) GetDetails() OptCellAlreadyExistsDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *CellAlreadyExists) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *CellAlreadyExists) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *CellAlreadyExists) SetDetails(val OptCellAlreadyExistsDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type CellAlreadyExistsDetails map[string]jx.Raw
+
+func (s *CellAlreadyExistsDetails) init() CellAlreadyExistsDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type CellCreatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category CellCreatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilCellCreatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptCellCreatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                         `json:"delegation_id"`
+	Grantor        OptString                         `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString       `json:"correlation_id"`
+	Metadata      OptEventMetadata   `json:"metadata"`
+	Payload       CellCreatedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *CellCreatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *CellCreatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *CellCreatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *CellCreatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *CellCreatedEvent) GetCategory() CellCreatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *CellCreatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *CellCreatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *CellCreatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *CellCreatedEvent) GetActorType() OptNilCellCreatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *CellCreatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *CellCreatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *CellCreatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *CellCreatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *CellCreatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *CellCreatedEvent) GetDelegationType() OptCellCreatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *CellCreatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *CellCreatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *CellCreatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *CellCreatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *CellCreatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *CellCreatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *CellCreatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *CellCreatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *CellCreatedEvent) GetPayload() CellCreatedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *CellCreatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *CellCreatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *CellCreatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *CellCreatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *CellCreatedEvent) SetCategory(val CellCreatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *CellCreatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *CellCreatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *CellCreatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *CellCreatedEvent) SetActorType(val OptNilCellCreatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *CellCreatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *CellCreatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *CellCreatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *CellCreatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *CellCreatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *CellCreatedEvent) SetDelegationType(val OptCellCreatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *CellCreatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *CellCreatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *CellCreatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *CellCreatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *CellCreatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *CellCreatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *CellCreatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *CellCreatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *CellCreatedEvent) SetPayload(val CellCreatedPayload) {
+	s.Payload = val
+}
+
+type CellCreatedEventActorType string
+
+const (
+	CellCreatedEventActorTypeHuman   CellCreatedEventActorType = "human"
+	CellCreatedEventActorTypeService CellCreatedEventActorType = "service"
+	CellCreatedEventActorTypeSystem  CellCreatedEventActorType = "system"
+	CellCreatedEventActorTypeAgent   CellCreatedEventActorType = "agent"
+)
+
+// AllValues returns all CellCreatedEventActorType values.
+func (CellCreatedEventActorType) AllValues() []CellCreatedEventActorType {
+	return []CellCreatedEventActorType{
+		CellCreatedEventActorTypeHuman,
+		CellCreatedEventActorTypeService,
+		CellCreatedEventActorTypeSystem,
+		CellCreatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CellCreatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case CellCreatedEventActorTypeHuman:
+		return []byte(s), nil
+	case CellCreatedEventActorTypeService:
+		return []byte(s), nil
+	case CellCreatedEventActorTypeSystem:
+		return []byte(s), nil
+	case CellCreatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CellCreatedEventActorType) UnmarshalText(data []byte) error {
+	switch CellCreatedEventActorType(data) {
+	case CellCreatedEventActorTypeHuman:
+		*s = CellCreatedEventActorTypeHuman
+		return nil
+	case CellCreatedEventActorTypeService:
+		*s = CellCreatedEventActorTypeService
+		return nil
+	case CellCreatedEventActorTypeSystem:
+		*s = CellCreatedEventActorTypeSystem
+		return nil
+	case CellCreatedEventActorTypeAgent:
+		*s = CellCreatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type CellCreatedEventCategory string
+
+const (
+	CellCreatedEventCategoryRequest CellCreatedEventCategory = "request"
+	CellCreatedEventCategoryAuth    CellCreatedEventCategory = "auth"
+	CellCreatedEventCategorySession CellCreatedEventCategory = "session"
+	CellCreatedEventCategoryAdmin   CellCreatedEventCategory = "admin"
+	CellCreatedEventCategoryEntity  CellCreatedEventCategory = "entity"
+	CellCreatedEventCategorySignal  CellCreatedEventCategory = "signal"
+	CellCreatedEventCategoryPolicy  CellCreatedEventCategory = "policy"
+	CellCreatedEventCategoryAuthz   CellCreatedEventCategory = "authz"
+)
+
+// AllValues returns all CellCreatedEventCategory values.
+func (CellCreatedEventCategory) AllValues() []CellCreatedEventCategory {
+	return []CellCreatedEventCategory{
+		CellCreatedEventCategoryRequest,
+		CellCreatedEventCategoryAuth,
+		CellCreatedEventCategorySession,
+		CellCreatedEventCategoryAdmin,
+		CellCreatedEventCategoryEntity,
+		CellCreatedEventCategorySignal,
+		CellCreatedEventCategoryPolicy,
+		CellCreatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CellCreatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case CellCreatedEventCategoryRequest:
+		return []byte(s), nil
+	case CellCreatedEventCategoryAuth:
+		return []byte(s), nil
+	case CellCreatedEventCategorySession:
+		return []byte(s), nil
+	case CellCreatedEventCategoryAdmin:
+		return []byte(s), nil
+	case CellCreatedEventCategoryEntity:
+		return []byte(s), nil
+	case CellCreatedEventCategorySignal:
+		return []byte(s), nil
+	case CellCreatedEventCategoryPolicy:
+		return []byte(s), nil
+	case CellCreatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CellCreatedEventCategory) UnmarshalText(data []byte) error {
+	switch CellCreatedEventCategory(data) {
+	case CellCreatedEventCategoryRequest:
+		*s = CellCreatedEventCategoryRequest
+		return nil
+	case CellCreatedEventCategoryAuth:
+		*s = CellCreatedEventCategoryAuth
+		return nil
+	case CellCreatedEventCategorySession:
+		*s = CellCreatedEventCategorySession
+		return nil
+	case CellCreatedEventCategoryAdmin:
+		*s = CellCreatedEventCategoryAdmin
+		return nil
+	case CellCreatedEventCategoryEntity:
+		*s = CellCreatedEventCategoryEntity
+		return nil
+	case CellCreatedEventCategorySignal:
+		*s = CellCreatedEventCategorySignal
+		return nil
+	case CellCreatedEventCategoryPolicy:
+		*s = CellCreatedEventCategoryPolicy
+		return nil
+	case CellCreatedEventCategoryAuthz:
+		*s = CellCreatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type CellCreatedEventDelegationType string
+
+const (
+	CellCreatedEventDelegationTypeDirect    CellCreatedEventDelegationType = "direct"
+	CellCreatedEventDelegationTypeDelegated CellCreatedEventDelegationType = "delegated"
+	CellCreatedEventDelegationTypePatShared CellCreatedEventDelegationType = "pat_shared"
+	CellCreatedEventDelegationTypeExchanged CellCreatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all CellCreatedEventDelegationType values.
+func (CellCreatedEventDelegationType) AllValues() []CellCreatedEventDelegationType {
+	return []CellCreatedEventDelegationType{
+		CellCreatedEventDelegationTypeDirect,
+		CellCreatedEventDelegationTypeDelegated,
+		CellCreatedEventDelegationTypePatShared,
+		CellCreatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CellCreatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case CellCreatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case CellCreatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case CellCreatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case CellCreatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CellCreatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch CellCreatedEventDelegationType(data) {
+	case CellCreatedEventDelegationTypeDirect:
+		*s = CellCreatedEventDelegationTypeDirect
+		return nil
+	case CellCreatedEventDelegationTypeDelegated:
+		*s = CellCreatedEventDelegationTypeDelegated
+		return nil
+	case CellCreatedEventDelegationTypePatShared:
+		*s = CellCreatedEventDelegationTypePatShared
+		return nil
+	case CellCreatedEventDelegationTypeExchanged:
+		*s = CellCreatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `cell.created` events. The join token never appears.
+// Ref: #
+type CellCreatedPayload struct {
+	// The cell's id, such as `us1`.
+	CellID OptString `json:"cell_id"`
+	// Where the cell keeps its projects' data, such as `us`.
+	Jurisdiction OptString `json:"jurisdiction"`
+	// Where the cell is served.
+	URL OptString `json:"url"`
+}
+
+// GetCellID returns the value of CellID.
+func (s *CellCreatedPayload) GetCellID() OptString {
+	return s.CellID
+}
+
+// GetJurisdiction returns the value of Jurisdiction.
+func (s *CellCreatedPayload) GetJurisdiction() OptString {
+	return s.Jurisdiction
+}
+
+// GetURL returns the value of URL.
+func (s *CellCreatedPayload) GetURL() OptString {
+	return s.URL
+}
+
+// SetCellID sets the value of CellID.
+func (s *CellCreatedPayload) SetCellID(val OptString) {
+	s.CellID = val
+}
+
+// SetJurisdiction sets the value of Jurisdiction.
+func (s *CellCreatedPayload) SetJurisdiction(val OptString) {
+	s.Jurisdiction = val
+}
+
+// SetURL sets the value of URL.
+func (s *CellCreatedPayload) SetURL(val OptString) {
+	s.URL = val
+}
+
+// Merged schema.
+// Ref: #
+type CellInvalid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptCellInvalidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *CellInvalid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *CellInvalid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *CellInvalid) GetDetails() OptCellInvalidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *CellInvalid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *CellInvalid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *CellInvalid) SetDetails(val OptCellInvalidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type CellInvalidDetails map[string]jx.Raw
+
+func (s *CellInvalidDetails) init() CellInvalidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type CellJoinedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category CellJoinedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilCellJoinedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptCellJoinedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                        `json:"delegation_id"`
+	Grantor        OptString                        `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString     `json:"correlation_id"`
+	Metadata      OptEventMetadata `json:"metadata"`
+	Payload       CellKeyPayload   `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *CellJoinedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *CellJoinedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *CellJoinedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *CellJoinedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *CellJoinedEvent) GetCategory() CellJoinedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *CellJoinedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *CellJoinedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *CellJoinedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *CellJoinedEvent) GetActorType() OptNilCellJoinedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *CellJoinedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *CellJoinedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *CellJoinedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *CellJoinedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *CellJoinedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *CellJoinedEvent) GetDelegationType() OptCellJoinedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *CellJoinedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *CellJoinedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *CellJoinedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *CellJoinedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *CellJoinedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *CellJoinedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *CellJoinedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *CellJoinedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *CellJoinedEvent) GetPayload() CellKeyPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *CellJoinedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *CellJoinedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *CellJoinedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *CellJoinedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *CellJoinedEvent) SetCategory(val CellJoinedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *CellJoinedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *CellJoinedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *CellJoinedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *CellJoinedEvent) SetActorType(val OptNilCellJoinedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *CellJoinedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *CellJoinedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *CellJoinedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *CellJoinedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *CellJoinedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *CellJoinedEvent) SetDelegationType(val OptCellJoinedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *CellJoinedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *CellJoinedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *CellJoinedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *CellJoinedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *CellJoinedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *CellJoinedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *CellJoinedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *CellJoinedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *CellJoinedEvent) SetPayload(val CellKeyPayload) {
+	s.Payload = val
+}
+
+type CellJoinedEventActorType string
+
+const (
+	CellJoinedEventActorTypeHuman   CellJoinedEventActorType = "human"
+	CellJoinedEventActorTypeService CellJoinedEventActorType = "service"
+	CellJoinedEventActorTypeSystem  CellJoinedEventActorType = "system"
+	CellJoinedEventActorTypeAgent   CellJoinedEventActorType = "agent"
+)
+
+// AllValues returns all CellJoinedEventActorType values.
+func (CellJoinedEventActorType) AllValues() []CellJoinedEventActorType {
+	return []CellJoinedEventActorType{
+		CellJoinedEventActorTypeHuman,
+		CellJoinedEventActorTypeService,
+		CellJoinedEventActorTypeSystem,
+		CellJoinedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CellJoinedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case CellJoinedEventActorTypeHuman:
+		return []byte(s), nil
+	case CellJoinedEventActorTypeService:
+		return []byte(s), nil
+	case CellJoinedEventActorTypeSystem:
+		return []byte(s), nil
+	case CellJoinedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CellJoinedEventActorType) UnmarshalText(data []byte) error {
+	switch CellJoinedEventActorType(data) {
+	case CellJoinedEventActorTypeHuman:
+		*s = CellJoinedEventActorTypeHuman
+		return nil
+	case CellJoinedEventActorTypeService:
+		*s = CellJoinedEventActorTypeService
+		return nil
+	case CellJoinedEventActorTypeSystem:
+		*s = CellJoinedEventActorTypeSystem
+		return nil
+	case CellJoinedEventActorTypeAgent:
+		*s = CellJoinedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type CellJoinedEventCategory string
+
+const (
+	CellJoinedEventCategoryRequest CellJoinedEventCategory = "request"
+	CellJoinedEventCategoryAuth    CellJoinedEventCategory = "auth"
+	CellJoinedEventCategorySession CellJoinedEventCategory = "session"
+	CellJoinedEventCategoryAdmin   CellJoinedEventCategory = "admin"
+	CellJoinedEventCategoryEntity  CellJoinedEventCategory = "entity"
+	CellJoinedEventCategorySignal  CellJoinedEventCategory = "signal"
+	CellJoinedEventCategoryPolicy  CellJoinedEventCategory = "policy"
+	CellJoinedEventCategoryAuthz   CellJoinedEventCategory = "authz"
+)
+
+// AllValues returns all CellJoinedEventCategory values.
+func (CellJoinedEventCategory) AllValues() []CellJoinedEventCategory {
+	return []CellJoinedEventCategory{
+		CellJoinedEventCategoryRequest,
+		CellJoinedEventCategoryAuth,
+		CellJoinedEventCategorySession,
+		CellJoinedEventCategoryAdmin,
+		CellJoinedEventCategoryEntity,
+		CellJoinedEventCategorySignal,
+		CellJoinedEventCategoryPolicy,
+		CellJoinedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CellJoinedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case CellJoinedEventCategoryRequest:
+		return []byte(s), nil
+	case CellJoinedEventCategoryAuth:
+		return []byte(s), nil
+	case CellJoinedEventCategorySession:
+		return []byte(s), nil
+	case CellJoinedEventCategoryAdmin:
+		return []byte(s), nil
+	case CellJoinedEventCategoryEntity:
+		return []byte(s), nil
+	case CellJoinedEventCategorySignal:
+		return []byte(s), nil
+	case CellJoinedEventCategoryPolicy:
+		return []byte(s), nil
+	case CellJoinedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CellJoinedEventCategory) UnmarshalText(data []byte) error {
+	switch CellJoinedEventCategory(data) {
+	case CellJoinedEventCategoryRequest:
+		*s = CellJoinedEventCategoryRequest
+		return nil
+	case CellJoinedEventCategoryAuth:
+		*s = CellJoinedEventCategoryAuth
+		return nil
+	case CellJoinedEventCategorySession:
+		*s = CellJoinedEventCategorySession
+		return nil
+	case CellJoinedEventCategoryAdmin:
+		*s = CellJoinedEventCategoryAdmin
+		return nil
+	case CellJoinedEventCategoryEntity:
+		*s = CellJoinedEventCategoryEntity
+		return nil
+	case CellJoinedEventCategorySignal:
+		*s = CellJoinedEventCategorySignal
+		return nil
+	case CellJoinedEventCategoryPolicy:
+		*s = CellJoinedEventCategoryPolicy
+		return nil
+	case CellJoinedEventCategoryAuthz:
+		*s = CellJoinedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type CellJoinedEventDelegationType string
+
+const (
+	CellJoinedEventDelegationTypeDirect    CellJoinedEventDelegationType = "direct"
+	CellJoinedEventDelegationTypeDelegated CellJoinedEventDelegationType = "delegated"
+	CellJoinedEventDelegationTypePatShared CellJoinedEventDelegationType = "pat_shared"
+	CellJoinedEventDelegationTypeExchanged CellJoinedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all CellJoinedEventDelegationType values.
+func (CellJoinedEventDelegationType) AllValues() []CellJoinedEventDelegationType {
+	return []CellJoinedEventDelegationType{
+		CellJoinedEventDelegationTypeDirect,
+		CellJoinedEventDelegationTypeDelegated,
+		CellJoinedEventDelegationTypePatShared,
+		CellJoinedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CellJoinedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case CellJoinedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case CellJoinedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case CellJoinedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case CellJoinedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CellJoinedEventDelegationType) UnmarshalText(data []byte) error {
+	switch CellJoinedEventDelegationType(data) {
+	case CellJoinedEventDelegationTypeDirect:
+		*s = CellJoinedEventDelegationTypeDirect
+		return nil
+	case CellJoinedEventDelegationTypeDelegated:
+		*s = CellJoinedEventDelegationTypeDelegated
+		return nil
+	case CellJoinedEventDelegationTypePatShared:
+		*s = CellJoinedEventDelegationTypePatShared
+		return nil
+	case CellJoinedEventDelegationTypeExchanged:
+		*s = CellJoinedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type CellKeyAddedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category CellKeyAddedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilCellKeyAddedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptCellKeyAddedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                          `json:"delegation_id"`
+	Grantor        OptString                          `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString     `json:"correlation_id"`
+	Metadata      OptEventMetadata `json:"metadata"`
+	Payload       CellKeyPayload   `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *CellKeyAddedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *CellKeyAddedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *CellKeyAddedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *CellKeyAddedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *CellKeyAddedEvent) GetCategory() CellKeyAddedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *CellKeyAddedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *CellKeyAddedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *CellKeyAddedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *CellKeyAddedEvent) GetActorType() OptNilCellKeyAddedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *CellKeyAddedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *CellKeyAddedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *CellKeyAddedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *CellKeyAddedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *CellKeyAddedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *CellKeyAddedEvent) GetDelegationType() OptCellKeyAddedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *CellKeyAddedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *CellKeyAddedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *CellKeyAddedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *CellKeyAddedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *CellKeyAddedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *CellKeyAddedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *CellKeyAddedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *CellKeyAddedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *CellKeyAddedEvent) GetPayload() CellKeyPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *CellKeyAddedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *CellKeyAddedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *CellKeyAddedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *CellKeyAddedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *CellKeyAddedEvent) SetCategory(val CellKeyAddedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *CellKeyAddedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *CellKeyAddedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *CellKeyAddedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *CellKeyAddedEvent) SetActorType(val OptNilCellKeyAddedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *CellKeyAddedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *CellKeyAddedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *CellKeyAddedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *CellKeyAddedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *CellKeyAddedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *CellKeyAddedEvent) SetDelegationType(val OptCellKeyAddedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *CellKeyAddedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *CellKeyAddedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *CellKeyAddedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *CellKeyAddedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *CellKeyAddedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *CellKeyAddedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *CellKeyAddedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *CellKeyAddedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *CellKeyAddedEvent) SetPayload(val CellKeyPayload) {
+	s.Payload = val
+}
+
+type CellKeyAddedEventActorType string
+
+const (
+	CellKeyAddedEventActorTypeHuman   CellKeyAddedEventActorType = "human"
+	CellKeyAddedEventActorTypeService CellKeyAddedEventActorType = "service"
+	CellKeyAddedEventActorTypeSystem  CellKeyAddedEventActorType = "system"
+	CellKeyAddedEventActorTypeAgent   CellKeyAddedEventActorType = "agent"
+)
+
+// AllValues returns all CellKeyAddedEventActorType values.
+func (CellKeyAddedEventActorType) AllValues() []CellKeyAddedEventActorType {
+	return []CellKeyAddedEventActorType{
+		CellKeyAddedEventActorTypeHuman,
+		CellKeyAddedEventActorTypeService,
+		CellKeyAddedEventActorTypeSystem,
+		CellKeyAddedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CellKeyAddedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case CellKeyAddedEventActorTypeHuman:
+		return []byte(s), nil
+	case CellKeyAddedEventActorTypeService:
+		return []byte(s), nil
+	case CellKeyAddedEventActorTypeSystem:
+		return []byte(s), nil
+	case CellKeyAddedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CellKeyAddedEventActorType) UnmarshalText(data []byte) error {
+	switch CellKeyAddedEventActorType(data) {
+	case CellKeyAddedEventActorTypeHuman:
+		*s = CellKeyAddedEventActorTypeHuman
+		return nil
+	case CellKeyAddedEventActorTypeService:
+		*s = CellKeyAddedEventActorTypeService
+		return nil
+	case CellKeyAddedEventActorTypeSystem:
+		*s = CellKeyAddedEventActorTypeSystem
+		return nil
+	case CellKeyAddedEventActorTypeAgent:
+		*s = CellKeyAddedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type CellKeyAddedEventCategory string
+
+const (
+	CellKeyAddedEventCategoryRequest CellKeyAddedEventCategory = "request"
+	CellKeyAddedEventCategoryAuth    CellKeyAddedEventCategory = "auth"
+	CellKeyAddedEventCategorySession CellKeyAddedEventCategory = "session"
+	CellKeyAddedEventCategoryAdmin   CellKeyAddedEventCategory = "admin"
+	CellKeyAddedEventCategoryEntity  CellKeyAddedEventCategory = "entity"
+	CellKeyAddedEventCategorySignal  CellKeyAddedEventCategory = "signal"
+	CellKeyAddedEventCategoryPolicy  CellKeyAddedEventCategory = "policy"
+	CellKeyAddedEventCategoryAuthz   CellKeyAddedEventCategory = "authz"
+)
+
+// AllValues returns all CellKeyAddedEventCategory values.
+func (CellKeyAddedEventCategory) AllValues() []CellKeyAddedEventCategory {
+	return []CellKeyAddedEventCategory{
+		CellKeyAddedEventCategoryRequest,
+		CellKeyAddedEventCategoryAuth,
+		CellKeyAddedEventCategorySession,
+		CellKeyAddedEventCategoryAdmin,
+		CellKeyAddedEventCategoryEntity,
+		CellKeyAddedEventCategorySignal,
+		CellKeyAddedEventCategoryPolicy,
+		CellKeyAddedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CellKeyAddedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case CellKeyAddedEventCategoryRequest:
+		return []byte(s), nil
+	case CellKeyAddedEventCategoryAuth:
+		return []byte(s), nil
+	case CellKeyAddedEventCategorySession:
+		return []byte(s), nil
+	case CellKeyAddedEventCategoryAdmin:
+		return []byte(s), nil
+	case CellKeyAddedEventCategoryEntity:
+		return []byte(s), nil
+	case CellKeyAddedEventCategorySignal:
+		return []byte(s), nil
+	case CellKeyAddedEventCategoryPolicy:
+		return []byte(s), nil
+	case CellKeyAddedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CellKeyAddedEventCategory) UnmarshalText(data []byte) error {
+	switch CellKeyAddedEventCategory(data) {
+	case CellKeyAddedEventCategoryRequest:
+		*s = CellKeyAddedEventCategoryRequest
+		return nil
+	case CellKeyAddedEventCategoryAuth:
+		*s = CellKeyAddedEventCategoryAuth
+		return nil
+	case CellKeyAddedEventCategorySession:
+		*s = CellKeyAddedEventCategorySession
+		return nil
+	case CellKeyAddedEventCategoryAdmin:
+		*s = CellKeyAddedEventCategoryAdmin
+		return nil
+	case CellKeyAddedEventCategoryEntity:
+		*s = CellKeyAddedEventCategoryEntity
+		return nil
+	case CellKeyAddedEventCategorySignal:
+		*s = CellKeyAddedEventCategorySignal
+		return nil
+	case CellKeyAddedEventCategoryPolicy:
+		*s = CellKeyAddedEventCategoryPolicy
+		return nil
+	case CellKeyAddedEventCategoryAuthz:
+		*s = CellKeyAddedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type CellKeyAddedEventDelegationType string
+
+const (
+	CellKeyAddedEventDelegationTypeDirect    CellKeyAddedEventDelegationType = "direct"
+	CellKeyAddedEventDelegationTypeDelegated CellKeyAddedEventDelegationType = "delegated"
+	CellKeyAddedEventDelegationTypePatShared CellKeyAddedEventDelegationType = "pat_shared"
+	CellKeyAddedEventDelegationTypeExchanged CellKeyAddedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all CellKeyAddedEventDelegationType values.
+func (CellKeyAddedEventDelegationType) AllValues() []CellKeyAddedEventDelegationType {
+	return []CellKeyAddedEventDelegationType{
+		CellKeyAddedEventDelegationTypeDirect,
+		CellKeyAddedEventDelegationTypeDelegated,
+		CellKeyAddedEventDelegationTypePatShared,
+		CellKeyAddedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CellKeyAddedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case CellKeyAddedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case CellKeyAddedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case CellKeyAddedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case CellKeyAddedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CellKeyAddedEventDelegationType) UnmarshalText(data []byte) error {
+	switch CellKeyAddedEventDelegationType(data) {
+	case CellKeyAddedEventDelegationTypeDirect:
+		*s = CellKeyAddedEventDelegationTypeDirect
+		return nil
+	case CellKeyAddedEventDelegationTypeDelegated:
+		*s = CellKeyAddedEventDelegationTypeDelegated
+		return nil
+	case CellKeyAddedEventDelegationTypePatShared:
+		*s = CellKeyAddedEventDelegationTypePatShared
+		return nil
+	case CellKeyAddedEventDelegationTypeExchanged:
+		*s = CellKeyAddedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `cell.joined` and `cell.key_added` events.
+// Ref: #
+type CellKeyPayload struct {
+	// The cell's id.
+	CellID OptString `json:"cell_id"`
+	// The RFC 7638 thumbprint of the public key the cell signs with from now.
+	KeyID OptString `json:"key_id"`
+	// For `cell.key_added`, when the cell's older keys stop being accepted.
+	RetireAfter OptDateTime `json:"retire_after"`
+}
+
+// GetCellID returns the value of CellID.
+func (s *CellKeyPayload) GetCellID() OptString {
+	return s.CellID
+}
+
+// GetKeyID returns the value of KeyID.
+func (s *CellKeyPayload) GetKeyID() OptString {
+	return s.KeyID
+}
+
+// GetRetireAfter returns the value of RetireAfter.
+func (s *CellKeyPayload) GetRetireAfter() OptDateTime {
+	return s.RetireAfter
+}
+
+// SetCellID sets the value of CellID.
+func (s *CellKeyPayload) SetCellID(val OptString) {
+	s.CellID = val
+}
+
+// SetKeyID sets the value of KeyID.
+func (s *CellKeyPayload) SetKeyID(val OptString) {
+	s.KeyID = val
+}
+
+// SetRetireAfter sets the value of RetireAfter.
+func (s *CellKeyPayload) SetRetireAfter(val OptDateTime) {
+	s.RetireAfter = val
+}
+
+// `pending`: added, and not joined yet. `active`: joined; new projects go to it. `draining`: serves
+// its projects, and takes no new ones. `retired`: the platform refuses its calls.
+type CellState string
+
+const (
+	CellStatePending  CellState = "pending"
+	CellStateActive   CellState = "active"
+	CellStateDraining CellState = "draining"
+	CellStateRetired  CellState = "retired"
+)
+
+// AllValues returns all CellState values.
+func (CellState) AllValues() []CellState {
+	return []CellState{
+		CellStatePending,
+		CellStateActive,
+		CellStateDraining,
+		CellStateRetired,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CellState) MarshalText() ([]byte, error) {
+	switch s {
+	case CellStatePending:
+		return []byte(s), nil
+	case CellStateActive:
+		return []byte(s), nil
+	case CellStateDraining:
+		return []byte(s), nil
+	case CellStateRetired:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CellState) UnmarshalText(data []byte) error {
+	switch CellState(data) {
+	case CellStatePending:
+		*s = CellStatePending
+		return nil
+	case CellStateActive:
+		*s = CellStateActive
+		return nil
+	case CellStateDraining:
+		*s = CellStateDraining
+		return nil
+	case CellStateRetired:
+		*s = CellStateRetired
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 type ChallengeID string
 
@@ -21387,6 +23187,364 @@ func (s *CreateAuthAttemptRequest) SetSessionID(val OptNilSessionID) {
 func (s *CreateAuthAttemptRequest) SetSessionToken(val OptSessionProofToken) {
 	s.SessionToken = val
 }
+
+// CreateCellBadRequest represents sum type.
+type CreateCellBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        CreateCellBadRequestType
+	CellInvalid CellInvalid
+	EvtInvalid  EvtInvalid
+	ReqInvalid  ReqInvalid
+}
+
+// CreateCellBadRequestType is oneOf type of CreateCellBadRequest.
+type CreateCellBadRequestType string
+
+// Possible values for CreateCellBadRequestType.
+const (
+	CellInvalidCreateCellBadRequest CreateCellBadRequestType = "cell.invalid"
+	EvtInvalidCreateCellBadRequest  CreateCellBadRequestType = "evt.invalid"
+	ReqInvalidCreateCellBadRequest  CreateCellBadRequestType = "req.invalid"
+)
+
+// IsCellInvalid reports whether CreateCellBadRequest is CellInvalid.
+func (s CreateCellBadRequest) IsCellInvalid() bool { return s.Type == CellInvalidCreateCellBadRequest }
+
+// IsEvtInvalid reports whether CreateCellBadRequest is EvtInvalid.
+func (s CreateCellBadRequest) IsEvtInvalid() bool { return s.Type == EvtInvalidCreateCellBadRequest }
+
+// IsReqInvalid reports whether CreateCellBadRequest is ReqInvalid.
+func (s CreateCellBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidCreateCellBadRequest }
+
+// SetCellInvalid sets CreateCellBadRequest to CellInvalid.
+func (s *CreateCellBadRequest) SetCellInvalid(v CellInvalid) {
+	s.Type = CellInvalidCreateCellBadRequest
+	s.CellInvalid = v
+}
+
+// GetCellInvalid returns CellInvalid and true boolean if CreateCellBadRequest is CellInvalid.
+func (s CreateCellBadRequest) GetCellInvalid() (v CellInvalid, ok bool) {
+	if !s.IsCellInvalid() {
+		return v, false
+	}
+	return s.CellInvalid, true
+}
+
+// NewCellInvalidCreateCellBadRequest returns new CreateCellBadRequest from CellInvalid.
+func NewCellInvalidCreateCellBadRequest(v CellInvalid) CreateCellBadRequest {
+	var s CreateCellBadRequest
+	s.SetCellInvalid(v)
+	return s
+}
+
+// SetEvtInvalid sets CreateCellBadRequest to EvtInvalid.
+func (s *CreateCellBadRequest) SetEvtInvalid(v EvtInvalid) {
+	s.Type = EvtInvalidCreateCellBadRequest
+	s.EvtInvalid = v
+}
+
+// GetEvtInvalid returns EvtInvalid and true boolean if CreateCellBadRequest is EvtInvalid.
+func (s CreateCellBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
+	if !s.IsEvtInvalid() {
+		return v, false
+	}
+	return s.EvtInvalid, true
+}
+
+// NewEvtInvalidCreateCellBadRequest returns new CreateCellBadRequest from EvtInvalid.
+func NewEvtInvalidCreateCellBadRequest(v EvtInvalid) CreateCellBadRequest {
+	var s CreateCellBadRequest
+	s.SetEvtInvalid(v)
+	return s
+}
+
+// SetReqInvalid sets CreateCellBadRequest to ReqInvalid.
+func (s *CreateCellBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidCreateCellBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if CreateCellBadRequest is ReqInvalid.
+func (s CreateCellBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidCreateCellBadRequest returns new CreateCellBadRequest from ReqInvalid.
+func NewReqInvalidCreateCellBadRequest(v ReqInvalid) CreateCellBadRequest {
+	var s CreateCellBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*CreateCellBadRequest) createCellRes() {}
+
+// CreateCellConflict represents sum type.
+type CreateCellConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type              CreateCellConflictType
+	CellAlreadyExists CellAlreadyExists
+}
+
+// CreateCellConflictType is oneOf type of CreateCellConflict.
+type CreateCellConflictType string
+
+// Possible values for CreateCellConflictType.
+const (
+	CellAlreadyExistsCreateCellConflict CreateCellConflictType = "cell.already_exists"
+)
+
+// IsCellAlreadyExists reports whether CreateCellConflict is CellAlreadyExists.
+func (s CreateCellConflict) IsCellAlreadyExists() bool {
+	return s.Type == CellAlreadyExistsCreateCellConflict
+}
+
+// SetCellAlreadyExists sets CreateCellConflict to CellAlreadyExists.
+func (s *CreateCellConflict) SetCellAlreadyExists(v CellAlreadyExists) {
+	s.Type = CellAlreadyExistsCreateCellConflict
+	s.CellAlreadyExists = v
+}
+
+// GetCellAlreadyExists returns CellAlreadyExists and true boolean if CreateCellConflict is CellAlreadyExists.
+func (s CreateCellConflict) GetCellAlreadyExists() (v CellAlreadyExists, ok bool) {
+	if !s.IsCellAlreadyExists() {
+		return v, false
+	}
+	return s.CellAlreadyExists, true
+}
+
+// NewCellAlreadyExistsCreateCellConflict returns new CreateCellConflict from CellAlreadyExists.
+func NewCellAlreadyExistsCreateCellConflict(v CellAlreadyExists) CreateCellConflict {
+	var s CreateCellConflict
+	s.SetCellAlreadyExists(v)
+	return s
+}
+
+func (*CreateCellConflict) createCellRes() {}
+
+// CreateCellForbidden represents sum type.
+type CreateCellForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     CreateCellForbiddenType
+	AuthCsrfInvalid          AuthCsrfInvalid
+	PlatformPermissionDenied PlatformPermissionDenied
+	AuthSignInRequired       AuthSignInRequired
+}
+
+// CreateCellForbiddenType is oneOf type of CreateCellForbidden.
+type CreateCellForbiddenType string
+
+// Possible values for CreateCellForbiddenType.
+const (
+	AuthCsrfInvalidCreateCellForbidden          CreateCellForbiddenType = "auth.csrf_invalid"
+	PlatformPermissionDeniedCreateCellForbidden CreateCellForbiddenType = "platform.permission_denied"
+	AuthSignInRequiredCreateCellForbidden       CreateCellForbiddenType = "auth.sign_in_required"
+)
+
+// IsAuthCsrfInvalid reports whether CreateCellForbidden is AuthCsrfInvalid.
+func (s CreateCellForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidCreateCellForbidden
+}
+
+// IsPlatformPermissionDenied reports whether CreateCellForbidden is PlatformPermissionDenied.
+func (s CreateCellForbidden) IsPlatformPermissionDenied() bool {
+	return s.Type == PlatformPermissionDeniedCreateCellForbidden
+}
+
+// IsAuthSignInRequired reports whether CreateCellForbidden is AuthSignInRequired.
+func (s CreateCellForbidden) IsAuthSignInRequired() bool {
+	return s.Type == AuthSignInRequiredCreateCellForbidden
+}
+
+// SetAuthCsrfInvalid sets CreateCellForbidden to AuthCsrfInvalid.
+func (s *CreateCellForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidCreateCellForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateCellForbidden is AuthCsrfInvalid.
+func (s CreateCellForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidCreateCellForbidden returns new CreateCellForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidCreateCellForbidden(v AuthCsrfInvalid) CreateCellForbidden {
+	var s CreateCellForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetPlatformPermissionDenied sets CreateCellForbidden to PlatformPermissionDenied.
+func (s *CreateCellForbidden) SetPlatformPermissionDenied(v PlatformPermissionDenied) {
+	s.Type = PlatformPermissionDeniedCreateCellForbidden
+	s.PlatformPermissionDenied = v
+}
+
+// GetPlatformPermissionDenied returns PlatformPermissionDenied and true boolean if CreateCellForbidden is PlatformPermissionDenied.
+func (s CreateCellForbidden) GetPlatformPermissionDenied() (v PlatformPermissionDenied, ok bool) {
+	if !s.IsPlatformPermissionDenied() {
+		return v, false
+	}
+	return s.PlatformPermissionDenied, true
+}
+
+// NewPlatformPermissionDeniedCreateCellForbidden returns new CreateCellForbidden from PlatformPermissionDenied.
+func NewPlatformPermissionDeniedCreateCellForbidden(v PlatformPermissionDenied) CreateCellForbidden {
+	var s CreateCellForbidden
+	s.SetPlatformPermissionDenied(v)
+	return s
+}
+
+// SetAuthSignInRequired sets CreateCellForbidden to AuthSignInRequired.
+func (s *CreateCellForbidden) SetAuthSignInRequired(v AuthSignInRequired) {
+	s.Type = AuthSignInRequiredCreateCellForbidden
+	s.AuthSignInRequired = v
+}
+
+// GetAuthSignInRequired returns AuthSignInRequired and true boolean if CreateCellForbidden is AuthSignInRequired.
+func (s CreateCellForbidden) GetAuthSignInRequired() (v AuthSignInRequired, ok bool) {
+	if !s.IsAuthSignInRequired() {
+		return v, false
+	}
+	return s.AuthSignInRequired, true
+}
+
+// NewAuthSignInRequiredCreateCellForbidden returns new CreateCellForbidden from AuthSignInRequired.
+func NewAuthSignInRequiredCreateCellForbidden(v AuthSignInRequired) CreateCellForbidden {
+	var s CreateCellForbidden
+	s.SetAuthSignInRequired(v)
+	return s
+}
+
+func (*CreateCellForbidden) createCellRes() {}
+
+// CreateCellNotFound represents sum type.
+type CreateCellNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        CreateCellNotFoundType
+	ReqNotFound ReqNotFound
+}
+
+// CreateCellNotFoundType is oneOf type of CreateCellNotFound.
+type CreateCellNotFoundType string
+
+// Possible values for CreateCellNotFoundType.
+const (
+	ReqNotFoundCreateCellNotFound CreateCellNotFoundType = "req.not_found"
+)
+
+// IsReqNotFound reports whether CreateCellNotFound is ReqNotFound.
+func (s CreateCellNotFound) IsReqNotFound() bool { return s.Type == ReqNotFoundCreateCellNotFound }
+
+// SetReqNotFound sets CreateCellNotFound to ReqNotFound.
+func (s *CreateCellNotFound) SetReqNotFound(v ReqNotFound) {
+	s.Type = ReqNotFoundCreateCellNotFound
+	s.ReqNotFound = v
+}
+
+// GetReqNotFound returns ReqNotFound and true boolean if CreateCellNotFound is ReqNotFound.
+func (s CreateCellNotFound) GetReqNotFound() (v ReqNotFound, ok bool) {
+	if !s.IsReqNotFound() {
+		return v, false
+	}
+	return s.ReqNotFound, true
+}
+
+// NewReqNotFoundCreateCellNotFound returns new CreateCellNotFound from ReqNotFound.
+func NewReqNotFoundCreateCellNotFound(v ReqNotFound) CreateCellNotFound {
+	var s CreateCellNotFound
+	s.SetReqNotFound(v)
+	return s
+}
+
+func (*CreateCellNotFound) createCellRes() {}
+
+// Ref: #
+type CreateCellRequest struct {
+	// The cell's id, 2 to 16 lowercase letters or digits, starting with a letter. Used once.
+	ID string `json:"id"`
+	// Where the cell keeps its projects' data, 2 to 8 lowercase letters.
+	Jurisdiction string `json:"jurisdiction"`
+	// Where the cell is served, an absolute http or https URL with no path.
+	URL url.URL `json:"url"`
+}
+
+// GetID returns the value of ID.
+func (s *CreateCellRequest) GetID() string {
+	return s.ID
+}
+
+// GetJurisdiction returns the value of Jurisdiction.
+func (s *CreateCellRequest) GetJurisdiction() string {
+	return s.Jurisdiction
+}
+
+// GetURL returns the value of URL.
+func (s *CreateCellRequest) GetURL() url.URL {
+	return s.URL
+}
+
+// SetID sets the value of ID.
+func (s *CreateCellRequest) SetID(val string) {
+	s.ID = val
+}
+
+// SetJurisdiction sets the value of Jurisdiction.
+func (s *CreateCellRequest) SetJurisdiction(val string) {
+	s.Jurisdiction = val
+}
+
+// SetURL sets the value of URL.
+func (s *CreateCellRequest) SetURL(val url.URL) {
+	s.URL = val
+}
+
+// Ref: #
+type CreateCellResponse struct {
+	Cell Cell `json:"cell"`
+	// The one-time token the cell joins with. Shown this once: the platform keeps only its hash. Give it
+	// to the cell's server, which joins with it at start.
+	JoinToken string `json:"join_token"`
+	// When the join token stops working, 15 minutes after it was made.
+	JoinTokenExpiresAt time.Time `json:"join_token_expires_at"`
+}
+
+// GetCell returns the value of Cell.
+func (s *CreateCellResponse) GetCell() Cell {
+	return s.Cell
+}
+
+// GetJoinToken returns the value of JoinToken.
+func (s *CreateCellResponse) GetJoinToken() string {
+	return s.JoinToken
+}
+
+// GetJoinTokenExpiresAt returns the value of JoinTokenExpiresAt.
+func (s *CreateCellResponse) GetJoinTokenExpiresAt() time.Time {
+	return s.JoinTokenExpiresAt
+}
+
+// SetCell sets the value of Cell.
+func (s *CreateCellResponse) SetCell(val Cell) {
+	s.Cell = val
+}
+
+// SetJoinToken sets the value of JoinToken.
+func (s *CreateCellResponse) SetJoinToken(val string) {
+	s.JoinToken = val
+}
+
+// SetJoinTokenExpiresAt sets the value of JoinTokenExpiresAt.
+func (s *CreateCellResponse) SetJoinTokenExpiresAt(val time.Time) {
+	s.JoinTokenExpiresAt = val
+}
+
+func (*CreateCellResponse) createCellRes() {}
 
 // The deployment cannot be made, told apart by `code`; `req.invalid` is a request the schema rejects.
 // Ref: #
@@ -34166,6 +36324,9 @@ type Event struct {
 	AuthzDelegationCreatedEvent         AuthzDelegationCreatedEvent
 	AuthzDelegationRevokedEvent         AuthzDelegationRevokedEvent
 	BrandingCreatedEvent                BrandingCreatedEvent
+	CellCreatedEvent                    CellCreatedEvent
+	CellJoinedEvent                     CellJoinedEvent
+	CellKeyAddedEvent                   CellKeyAddedEvent
 	ClaimChallengeCreatedEvent          ClaimChallengeCreatedEvent
 	ClaimCompletedEvent                 ClaimCompletedEvent
 	DeploymentCreatedEvent              DeploymentCreatedEvent
@@ -34240,6 +36401,9 @@ const (
 	AuthzDelegationCreatedEventEvent         EventType = "authz.delegation.created"
 	AuthzDelegationRevokedEventEvent         EventType = "authz.delegation.revoked"
 	BrandingCreatedEventEvent                EventType = "branding.created"
+	CellCreatedEventEvent                    EventType = "cell.created"
+	CellJoinedEventEvent                     EventType = "cell.joined"
+	CellKeyAddedEventEvent                   EventType = "cell.key_added"
 	ClaimChallengeCreatedEventEvent          EventType = "claim.challenge_created"
 	ClaimCompletedEventEvent                 EventType = "claim.completed"
 	DeploymentCreatedEventEvent              EventType = "deployment.created"
@@ -34364,6 +36528,15 @@ func (s Event) IsAuthzDelegationRevokedEvent() bool {
 
 // IsBrandingCreatedEvent reports whether Event is BrandingCreatedEvent.
 func (s Event) IsBrandingCreatedEvent() bool { return s.Type == BrandingCreatedEventEvent }
+
+// IsCellCreatedEvent reports whether Event is CellCreatedEvent.
+func (s Event) IsCellCreatedEvent() bool { return s.Type == CellCreatedEventEvent }
+
+// IsCellJoinedEvent reports whether Event is CellJoinedEvent.
+func (s Event) IsCellJoinedEvent() bool { return s.Type == CellJoinedEventEvent }
+
+// IsCellKeyAddedEvent reports whether Event is CellKeyAddedEvent.
+func (s Event) IsCellKeyAddedEvent() bool { return s.Type == CellKeyAddedEventEvent }
 
 // IsClaimChallengeCreatedEvent reports whether Event is ClaimChallengeCreatedEvent.
 func (s Event) IsClaimChallengeCreatedEvent() bool { return s.Type == ClaimChallengeCreatedEventEvent }
@@ -34947,6 +37120,69 @@ func (s Event) GetBrandingCreatedEvent() (v BrandingCreatedEvent, ok bool) {
 func NewBrandingCreatedEventEvent(v BrandingCreatedEvent) Event {
 	var s Event
 	s.SetBrandingCreatedEvent(v)
+	return s
+}
+
+// SetCellCreatedEvent sets Event to CellCreatedEvent.
+func (s *Event) SetCellCreatedEvent(v CellCreatedEvent) {
+	s.Type = CellCreatedEventEvent
+	s.CellCreatedEvent = v
+}
+
+// GetCellCreatedEvent returns CellCreatedEvent and true boolean if Event is CellCreatedEvent.
+func (s Event) GetCellCreatedEvent() (v CellCreatedEvent, ok bool) {
+	if !s.IsCellCreatedEvent() {
+		return v, false
+	}
+	return s.CellCreatedEvent, true
+}
+
+// NewCellCreatedEventEvent returns new Event from CellCreatedEvent.
+func NewCellCreatedEventEvent(v CellCreatedEvent) Event {
+	var s Event
+	s.SetCellCreatedEvent(v)
+	return s
+}
+
+// SetCellJoinedEvent sets Event to CellJoinedEvent.
+func (s *Event) SetCellJoinedEvent(v CellJoinedEvent) {
+	s.Type = CellJoinedEventEvent
+	s.CellJoinedEvent = v
+}
+
+// GetCellJoinedEvent returns CellJoinedEvent and true boolean if Event is CellJoinedEvent.
+func (s Event) GetCellJoinedEvent() (v CellJoinedEvent, ok bool) {
+	if !s.IsCellJoinedEvent() {
+		return v, false
+	}
+	return s.CellJoinedEvent, true
+}
+
+// NewCellJoinedEventEvent returns new Event from CellJoinedEvent.
+func NewCellJoinedEventEvent(v CellJoinedEvent) Event {
+	var s Event
+	s.SetCellJoinedEvent(v)
+	return s
+}
+
+// SetCellKeyAddedEvent sets Event to CellKeyAddedEvent.
+func (s *Event) SetCellKeyAddedEvent(v CellKeyAddedEvent) {
+	s.Type = CellKeyAddedEventEvent
+	s.CellKeyAddedEvent = v
+}
+
+// GetCellKeyAddedEvent returns CellKeyAddedEvent and true boolean if Event is CellKeyAddedEvent.
+func (s Event) GetCellKeyAddedEvent() (v CellKeyAddedEvent, ok bool) {
+	if !s.IsCellKeyAddedEvent() {
+		return v, false
+	}
+	return s.CellKeyAddedEvent, true
+}
+
+// NewCellKeyAddedEventEvent returns new Event from CellKeyAddedEvent.
+func NewCellKeyAddedEventEvent(v CellKeyAddedEvent) Event {
+	var s Event
+	s.SetCellKeyAddedEvent(v)
 	return s
 }
 
@@ -52091,6 +54327,7 @@ func (*InternalServerErrorResponse) completeProjectClaimRes()                   
 func (*InternalServerErrorResponse) completeUserPasskeyRegistrationRes()         {}
 func (*InternalServerErrorResponse) createAuthAttemptChallengeRes()              {}
 func (*InternalServerErrorResponse) createAuthAttemptHandoffRes()                {}
+func (*InternalServerErrorResponse) createCellRes()                              {}
 func (*InternalServerErrorResponse) createPlatformAdminRes()                     {}
 func (*InternalServerErrorResponse) createPlatformAuthAttemptChallengeRes()      {}
 func (*InternalServerErrorResponse) createPlatformAuthAttemptHandoffRes()        {}
@@ -52179,6 +54416,7 @@ func (*InternalServerErrorResponse) getUserPasswordStateRes()                   
 func (*InternalServerErrorResponse) getUserRes()                                 {}
 func (*InternalServerErrorResponse) getVariableRes()                             {}
 func (*InternalServerErrorResponse) listBrandingRes()                            {}
+func (*InternalServerErrorResponse) listCellsRes()                               {}
 func (*InternalServerErrorResponse) listDeploymentVariablesRes()                 {}
 func (*InternalServerErrorResponse) listDeploymentsRes()                         {}
 func (*InternalServerErrorResponse) listEventsRes()                              {}
@@ -57256,6 +59494,136 @@ func (s *ListBrandingResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*ListBrandingResponse) listBrandingRes()         {}
 func (*ListBrandingResponse) listPlatformBrandingRes() {}
+
+// ListCellsForbidden represents sum type.
+type ListCellsForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     ListCellsForbiddenType
+	AuthScopeInsufficient    AuthScopeInsufficient
+	PlatformPermissionDenied PlatformPermissionDenied
+}
+
+// ListCellsForbiddenType is oneOf type of ListCellsForbidden.
+type ListCellsForbiddenType string
+
+// Possible values for ListCellsForbiddenType.
+const (
+	AuthScopeInsufficientListCellsForbidden    ListCellsForbiddenType = "auth.scope_insufficient"
+	PlatformPermissionDeniedListCellsForbidden ListCellsForbiddenType = "platform.permission_denied"
+)
+
+// IsAuthScopeInsufficient reports whether ListCellsForbidden is AuthScopeInsufficient.
+func (s ListCellsForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListCellsForbidden
+}
+
+// IsPlatformPermissionDenied reports whether ListCellsForbidden is PlatformPermissionDenied.
+func (s ListCellsForbidden) IsPlatformPermissionDenied() bool {
+	return s.Type == PlatformPermissionDeniedListCellsForbidden
+}
+
+// SetAuthScopeInsufficient sets ListCellsForbidden to AuthScopeInsufficient.
+func (s *ListCellsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListCellsForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListCellsForbidden is AuthScopeInsufficient.
+func (s ListCellsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListCellsForbidden returns new ListCellsForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListCellsForbidden(v AuthScopeInsufficient) ListCellsForbidden {
+	var s ListCellsForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetPlatformPermissionDenied sets ListCellsForbidden to PlatformPermissionDenied.
+func (s *ListCellsForbidden) SetPlatformPermissionDenied(v PlatformPermissionDenied) {
+	s.Type = PlatformPermissionDeniedListCellsForbidden
+	s.PlatformPermissionDenied = v
+}
+
+// GetPlatformPermissionDenied returns PlatformPermissionDenied and true boolean if ListCellsForbidden is PlatformPermissionDenied.
+func (s ListCellsForbidden) GetPlatformPermissionDenied() (v PlatformPermissionDenied, ok bool) {
+	if !s.IsPlatformPermissionDenied() {
+		return v, false
+	}
+	return s.PlatformPermissionDenied, true
+}
+
+// NewPlatformPermissionDeniedListCellsForbidden returns new ListCellsForbidden from PlatformPermissionDenied.
+func NewPlatformPermissionDeniedListCellsForbidden(v PlatformPermissionDenied) ListCellsForbidden {
+	var s ListCellsForbidden
+	s.SetPlatformPermissionDenied(v)
+	return s
+}
+
+func (*ListCellsForbidden) listCellsRes() {}
+
+// ListCellsNotFound represents sum type.
+type ListCellsNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        ListCellsNotFoundType
+	ReqNotFound ReqNotFound
+}
+
+// ListCellsNotFoundType is oneOf type of ListCellsNotFound.
+type ListCellsNotFoundType string
+
+// Possible values for ListCellsNotFoundType.
+const (
+	ReqNotFoundListCellsNotFound ListCellsNotFoundType = "req.not_found"
+)
+
+// IsReqNotFound reports whether ListCellsNotFound is ReqNotFound.
+func (s ListCellsNotFound) IsReqNotFound() bool { return s.Type == ReqNotFoundListCellsNotFound }
+
+// SetReqNotFound sets ListCellsNotFound to ReqNotFound.
+func (s *ListCellsNotFound) SetReqNotFound(v ReqNotFound) {
+	s.Type = ReqNotFoundListCellsNotFound
+	s.ReqNotFound = v
+}
+
+// GetReqNotFound returns ReqNotFound and true boolean if ListCellsNotFound is ReqNotFound.
+func (s ListCellsNotFound) GetReqNotFound() (v ReqNotFound, ok bool) {
+	if !s.IsReqNotFound() {
+		return v, false
+	}
+	return s.ReqNotFound, true
+}
+
+// NewReqNotFoundListCellsNotFound returns new ListCellsNotFound from ReqNotFound.
+func NewReqNotFoundListCellsNotFound(v ReqNotFound) ListCellsNotFound {
+	var s ListCellsNotFound
+	s.SetReqNotFound(v)
+	return s
+}
+
+func (*ListCellsNotFound) listCellsRes() {}
+
+// Ref: #
+type ListCellsResponse struct {
+	// Every cell of the deployment, oldest first.
+	Cells []Cell `json:"cells"`
+}
+
+// GetCells returns the value of Cells.
+func (s *ListCellsResponse) GetCells() []Cell {
+	return s.Cells
+}
+
+// SetCells sets the value of Cells.
+func (s *ListCellsResponse) SetCells(val []Cell) {
+	s.Cells = val
+}
+
+func (*ListCellsResponse) listCellsRes() {}
 
 // ListDeploymentVariablesForbidden represents sum type.
 type ListDeploymentVariablesForbidden struct {
@@ -62887,6 +65255,7 @@ func (*NotImplementedResponse) completeUserPasskeyRegistrationRes()         {}
 func (*NotImplementedResponse) createAuthAttemptChallengeRes()              {}
 func (*NotImplementedResponse) createAuthAttemptHandoffRes()                {}
 func (*NotImplementedResponse) createAuthAttemptRes()                       {}
+func (*NotImplementedResponse) createCellRes()                              {}
 func (*NotImplementedResponse) createDeploymentRes()                        {}
 func (*NotImplementedResponse) createFlowRes()                              {}
 func (*NotImplementedResponse) createMyPersonalAccessTokenRes()             {}
@@ -62985,6 +65354,7 @@ func (*NotImplementedResponse) getUserPasswordStateRes()                    {}
 func (*NotImplementedResponse) getUserRes()                                 {}
 func (*NotImplementedResponse) getVariableRes()                             {}
 func (*NotImplementedResponse) listBrandingRes()                            {}
+func (*NotImplementedResponse) listCellsRes()                               {}
 func (*NotImplementedResponse) listDeploymentVariablesRes()                 {}
 func (*NotImplementedResponse) listDeploymentsRes()                         {}
 func (*NotImplementedResponse) listEventsRes()                              {}
@@ -66944,6 +69314,236 @@ func (o OptBundleResourceErrorDetails) Get() (v BundleResourceErrorDetails, ok b
 
 // Or returns value if set, or given parameter if does not.
 func (o OptBundleResourceErrorDetails) Or(d BundleResourceErrorDetails) BundleResourceErrorDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCellAlreadyExistsDetails returns new OptCellAlreadyExistsDetails with value set to v.
+func NewOptCellAlreadyExistsDetails(v CellAlreadyExistsDetails) OptCellAlreadyExistsDetails {
+	return OptCellAlreadyExistsDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCellAlreadyExistsDetails is optional CellAlreadyExistsDetails.
+type OptCellAlreadyExistsDetails struct {
+	Value CellAlreadyExistsDetails
+	Set   bool
+}
+
+// IsSet returns true if OptCellAlreadyExistsDetails was set.
+func (o OptCellAlreadyExistsDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCellAlreadyExistsDetails) Reset() {
+	var v CellAlreadyExistsDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCellAlreadyExistsDetails) SetTo(v CellAlreadyExistsDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCellAlreadyExistsDetails) Get() (v CellAlreadyExistsDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCellAlreadyExistsDetails) Or(d CellAlreadyExistsDetails) CellAlreadyExistsDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCellCreatedEventDelegationType returns new OptCellCreatedEventDelegationType with value set to v.
+func NewOptCellCreatedEventDelegationType(v CellCreatedEventDelegationType) OptCellCreatedEventDelegationType {
+	return OptCellCreatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCellCreatedEventDelegationType is optional CellCreatedEventDelegationType.
+type OptCellCreatedEventDelegationType struct {
+	Value CellCreatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptCellCreatedEventDelegationType was set.
+func (o OptCellCreatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCellCreatedEventDelegationType) Reset() {
+	var v CellCreatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCellCreatedEventDelegationType) SetTo(v CellCreatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCellCreatedEventDelegationType) Get() (v CellCreatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCellCreatedEventDelegationType) Or(d CellCreatedEventDelegationType) CellCreatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCellInvalidDetails returns new OptCellInvalidDetails with value set to v.
+func NewOptCellInvalidDetails(v CellInvalidDetails) OptCellInvalidDetails {
+	return OptCellInvalidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCellInvalidDetails is optional CellInvalidDetails.
+type OptCellInvalidDetails struct {
+	Value CellInvalidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptCellInvalidDetails was set.
+func (o OptCellInvalidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCellInvalidDetails) Reset() {
+	var v CellInvalidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCellInvalidDetails) SetTo(v CellInvalidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCellInvalidDetails) Get() (v CellInvalidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCellInvalidDetails) Or(d CellInvalidDetails) CellInvalidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCellJoinedEventDelegationType returns new OptCellJoinedEventDelegationType with value set to v.
+func NewOptCellJoinedEventDelegationType(v CellJoinedEventDelegationType) OptCellJoinedEventDelegationType {
+	return OptCellJoinedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCellJoinedEventDelegationType is optional CellJoinedEventDelegationType.
+type OptCellJoinedEventDelegationType struct {
+	Value CellJoinedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptCellJoinedEventDelegationType was set.
+func (o OptCellJoinedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCellJoinedEventDelegationType) Reset() {
+	var v CellJoinedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCellJoinedEventDelegationType) SetTo(v CellJoinedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCellJoinedEventDelegationType) Get() (v CellJoinedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCellJoinedEventDelegationType) Or(d CellJoinedEventDelegationType) CellJoinedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCellKeyAddedEventDelegationType returns new OptCellKeyAddedEventDelegationType with value set to v.
+func NewOptCellKeyAddedEventDelegationType(v CellKeyAddedEventDelegationType) OptCellKeyAddedEventDelegationType {
+	return OptCellKeyAddedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCellKeyAddedEventDelegationType is optional CellKeyAddedEventDelegationType.
+type OptCellKeyAddedEventDelegationType struct {
+	Value CellKeyAddedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptCellKeyAddedEventDelegationType was set.
+func (o OptCellKeyAddedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCellKeyAddedEventDelegationType) Reset() {
+	var v CellKeyAddedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCellKeyAddedEventDelegationType) SetTo(v CellKeyAddedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCellKeyAddedEventDelegationType) Get() (v CellKeyAddedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCellKeyAddedEventDelegationType) Or(d CellKeyAddedEventDelegationType) CellKeyAddedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -74950,6 +77550,210 @@ func (o OptNilBrandingCreatedEventActorType) Get() (v BrandingCreatedEventActorT
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilBrandingCreatedEventActorType) Or(d BrandingCreatedEventActorType) BrandingCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilCellCreatedEventActorType returns new OptNilCellCreatedEventActorType with value set to v.
+func NewOptNilCellCreatedEventActorType(v CellCreatedEventActorType) OptNilCellCreatedEventActorType {
+	return OptNilCellCreatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilCellCreatedEventActorType is optional nullable CellCreatedEventActorType.
+type OptNilCellCreatedEventActorType struct {
+	Value CellCreatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilCellCreatedEventActorType was set.
+func (o OptNilCellCreatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilCellCreatedEventActorType) Reset() {
+	var v CellCreatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilCellCreatedEventActorType) SetTo(v CellCreatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilCellCreatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilCellCreatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v CellCreatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilCellCreatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilCellCreatedEventActorType) Get() (v CellCreatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilCellCreatedEventActorType) Or(d CellCreatedEventActorType) CellCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilCellJoinedEventActorType returns new OptNilCellJoinedEventActorType with value set to v.
+func NewOptNilCellJoinedEventActorType(v CellJoinedEventActorType) OptNilCellJoinedEventActorType {
+	return OptNilCellJoinedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilCellJoinedEventActorType is optional nullable CellJoinedEventActorType.
+type OptNilCellJoinedEventActorType struct {
+	Value CellJoinedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilCellJoinedEventActorType was set.
+func (o OptNilCellJoinedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilCellJoinedEventActorType) Reset() {
+	var v CellJoinedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilCellJoinedEventActorType) SetTo(v CellJoinedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilCellJoinedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilCellJoinedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v CellJoinedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilCellJoinedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilCellJoinedEventActorType) Get() (v CellJoinedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilCellJoinedEventActorType) Or(d CellJoinedEventActorType) CellJoinedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilCellKeyAddedEventActorType returns new OptNilCellKeyAddedEventActorType with value set to v.
+func NewOptNilCellKeyAddedEventActorType(v CellKeyAddedEventActorType) OptNilCellKeyAddedEventActorType {
+	return OptNilCellKeyAddedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilCellKeyAddedEventActorType is optional nullable CellKeyAddedEventActorType.
+type OptNilCellKeyAddedEventActorType struct {
+	Value CellKeyAddedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilCellKeyAddedEventActorType was set.
+func (o OptNilCellKeyAddedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilCellKeyAddedEventActorType) Reset() {
+	var v CellKeyAddedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilCellKeyAddedEventActorType) SetTo(v CellKeyAddedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilCellKeyAddedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilCellKeyAddedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v CellKeyAddedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilCellKeyAddedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilCellKeyAddedEventActorType) Get() (v CellKeyAddedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilCellKeyAddedEventActorType) Or(d CellKeyAddedEventActorType) CellKeyAddedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -112850,6 +115654,7 @@ func (*ServiceUnavailableResponse) completeUserPasskeyRegistrationRes()         
 func (*ServiceUnavailableResponse) createAuthAttemptChallengeRes()              {}
 func (*ServiceUnavailableResponse) createAuthAttemptHandoffRes()                {}
 func (*ServiceUnavailableResponse) createAuthAttemptRes()                       {}
+func (*ServiceUnavailableResponse) createCellRes()                              {}
 func (*ServiceUnavailableResponse) createDeploymentRes()                        {}
 func (*ServiceUnavailableResponse) createFlowRes()                              {}
 func (*ServiceUnavailableResponse) createInvitationRes()                        {}
@@ -112949,6 +115754,7 @@ func (*ServiceUnavailableResponse) getUserPasswordStateRes()                    
 func (*ServiceUnavailableResponse) getUserRes()                                 {}
 func (*ServiceUnavailableResponse) getVariableRes()                             {}
 func (*ServiceUnavailableResponse) listBrandingRes()                            {}
+func (*ServiceUnavailableResponse) listCellsRes()                               {}
 func (*ServiceUnavailableResponse) listDeploymentVariablesRes()                 {}
 func (*ServiceUnavailableResponse) listDeploymentsRes()                         {}
 func (*ServiceUnavailableResponse) listEventsRes()                              {}
@@ -122244,6 +125050,7 @@ func (*UnauthorizedResponse) completeUserPasskeyRegistrationRes()         {}
 func (*UnauthorizedResponse) createAuthAttemptChallengeRes()              {}
 func (*UnauthorizedResponse) createAuthAttemptHandoffRes()                {}
 func (*UnauthorizedResponse) createAuthAttemptRes()                       {}
+func (*UnauthorizedResponse) createCellRes()                              {}
 func (*UnauthorizedResponse) createDeploymentRes()                        {}
 func (*UnauthorizedResponse) createInvitationRes()                        {}
 func (*UnauthorizedResponse) createMyPersonalAccessTokenRes()             {}
@@ -122331,6 +125138,7 @@ func (*UnauthorizedResponse) getUserPasswordStateRes()                    {}
 func (*UnauthorizedResponse) getUserRes()                                 {}
 func (*UnauthorizedResponse) getVariableRes()                             {}
 func (*UnauthorizedResponse) listBrandingRes()                            {}
+func (*UnauthorizedResponse) listCellsRes()                               {}
 func (*UnauthorizedResponse) listDeploymentVariablesRes()                 {}
 func (*UnauthorizedResponse) listDeploymentsRes()                         {}
 func (*UnauthorizedResponse) listEventsRes()                              {}
@@ -131117,6 +133925,9 @@ func (*WebhookDelivered) authTokenRevokedRes()               {}
 func (*WebhookDelivered) authzDelegationCreatedRes()         {}
 func (*WebhookDelivered) authzDelegationRevokedRes()         {}
 func (*WebhookDelivered) brandingCreatedRes()                {}
+func (*WebhookDelivered) cellCreatedRes()                    {}
+func (*WebhookDelivered) cellJoinedRes()                     {}
+func (*WebhookDelivered) cellKeyAddedRes()                   {}
 func (*WebhookDelivered) claimChallengeCreatedRes()          {}
 func (*WebhookDelivered) claimCompletedRes()                 {}
 func (*WebhookDelivered) deploymentCreatedRes()              {}
@@ -131200,6 +134011,9 @@ func (*WebhookNotDelivered) authTokenRevokedRes()               {}
 func (*WebhookNotDelivered) authzDelegationCreatedRes()         {}
 func (*WebhookNotDelivered) authzDelegationRevokedRes()         {}
 func (*WebhookNotDelivered) brandingCreatedRes()                {}
+func (*WebhookNotDelivered) cellCreatedRes()                    {}
+func (*WebhookNotDelivered) cellJoinedRes()                     {}
+func (*WebhookNotDelivered) cellKeyAddedRes()                   {}
 func (*WebhookNotDelivered) claimChallengeCreatedRes()          {}
 func (*WebhookNotDelivered) claimCompletedRes()                 {}
 func (*WebhookNotDelivered) deploymentCreatedRes()              {}

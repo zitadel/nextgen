@@ -1,0 +1,21 @@
+type: object
+title: CreateCellResponse
+additionalProperties: false
+required:
+  - cell
+  - join_token
+  - join_token_expires_at
+properties:
+  cell:
+    $ref: cell.yaml
+  join_token:
+    type: string
+    description: |
+      The one-time token the cell joins with. Shown this once: the platform
+      keeps only its hash. Give it to the cell's server, which joins with it
+      at start.
+    example: zcjt_4Hq8Zx2LmN7pR1sT5vW9yB3cD6fG0jK2mP4rS8uV1xY
+  join_token_expires_at:
+    type: string
+    format: date-time
+    description: When the join token stops working, 15 minutes after it was made.

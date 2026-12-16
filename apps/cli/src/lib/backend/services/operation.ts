@@ -12,7 +12,7 @@ import { request as fetchWithPolicy } from "@/lib/backend/transport";
  * The platform's own operations that take a bearer and read its people,
  * which only a platform admin, never a project secret, may call (ADR 098).
  */
-const PLATFORM_PEOPLE: ReadonlySet<string> = new Set(["listPlatformAdmins"]);
+const PLATFORM_PEOPLE: ReadonlySet<string> = new Set(["listPlatformAdmins", "listCells"]);
 
 export type { ApiOperation };
 

@@ -210,6 +210,13 @@ const (
 	// A project's claim finished: the challenge completed and the owning team
 	// grant was written (ADR 046).
 	EventTypeClaimCompleted EventType = "claim.completed"
+
+	// A platform admin added a cell, pending until it joins (ADR 103 §7).
+	EventTypeCellCreated EventType = "cell.created"
+	// A cell joined with its join token and its first public key.
+	EventTypeCellJoined EventType = "cell.joined"
+	// A cell added a newer public key; its older keys retire.
+	EventTypeCellKeyAdded EventType = "cell.key_added"
 )
 
 // Event is one append-only wide-event row (ADR 048).

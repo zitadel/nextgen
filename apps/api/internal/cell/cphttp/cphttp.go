@@ -1,11 +1,16 @@
-// Package cphttp carries ADR 103 §3's question over HTTP: the handler the
-// platform serves at /_cp/v1/authorize, and the client a cell asks it with,
-// a [cell.PlatformAuthority].
+// Package cphttp carries the calls a cell makes to the platform over HTTP
+// (ADR 103 §3, §7): on the platform, [PlatformHandler] serves /_cp/v1, the
+// join unsigned and every other call behind [Verified], which checks the
+// call's signed assertion; on a cell, [Client] asks /_cp/v1/authorize as a
+// [cell.PlatformAuthority], [Join] enrolls the cell, [RotateKey] adds a newer
+// key and [NewSignedClient] signs what it sends.
 //
 // The wire is JSON of the internal/cell types. A refusal is 401 with the
 // error envelope's code; any other failure is the platform's fault, which the
-// client never turns into a refusal (internal/AGENTS.md, Errors). Signing,
-// caching and outage behaviour (ADR 103 §6, §7) come later, in this package.
+// client never turns into a refusal (internal/AGENTS.md, Errors). [Handler]
+// alone serves /_cp/v1/authorize unsigned, for tests and the in-memory
+// transport. Caching and outage behaviour (ADR 103 §6) come later, in this
+// package.
 package cphttp
 
 import (

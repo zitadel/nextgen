@@ -296,6 +296,25 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff
 	CreateAuthAttemptHandoff(ctx context.Context, params CreateAuthAttemptHandoffParams) (CreateAuthAttemptHandoffRes, error)
+	// CreateCell implements createCell operation.
+	//
+	// Adds a cell to the deployment, `pending` until it joins, and answers its one-time join token, shown
+	// this once ([ADR 103] §7). The cell's server starts with its id, the platform's URL and the token,
+	// and joins within 15 minutes; the token works once. Writes a `cell.created` event in the platform
+	// project with the caller as actor. A token that expired before the cell joined cannot be renewed: add
+	// the cell again under a new id.
+	//
+	// Only a platform admin calls it, and only from their own console session, signed in within the last
+	// 15 minutes and after their password was last set, as `createPlatformAdmin` (`POST /platform/admins`)
+	// asks. The operation takes the session cookie alone, so a token answers `401`; an older sign-in
+	// answers `403 auth.sign_in_required`. Cookie requests follow that scheme's CSRF rules.
+	//
+	// A cell id the deployment has answers `409 cell.already_exists`.
+	//
+	// [ADR 103]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md
+	//
+	// POST /platform/cells
+	CreateCell(ctx context.Context, req *CreateCellRequest) (CreateCellRes, error)
 	// CreateDeployment implements createDeployment operation.
 	//
 	// Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
@@ -2282,6 +2301,18 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/branding
 	ListBranding(ctx context.Context, params ListBrandingParams) (ListBrandingRes, error)
+	// ListCells implements listCells operation.
+	//
+	// Lists the deployment's cells, oldest first: each cell's id, jurisdiction, URL and state ([ADR 103]
+	// §7). No join token is ever listed.
+	//
+	// Only a platform admin lists them (`403 platform.permission_denied`). A token issued on an identity
+	// assertion never holds `platform.read`.
+	//
+	// [ADR 103]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/103-cells-ask-the-platform-who-is-calling.md
+	//
+	// GET /platform/cells
+	ListCells(ctx context.Context) (ListCellsRes, error)
 	// ListDeploymentVariables implements listDeploymentVariables operation.
 	//
 	// Returns the variable values the deployment froze when it was made. Later changes to the project's

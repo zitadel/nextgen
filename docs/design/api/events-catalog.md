@@ -279,6 +279,9 @@ tracked below.
 | JSON schema create, and each schema a create by URL fetches with it (one event per schema stored, the referenced ones included) | `schema.created` | `admin` | `json_schema` | `kind`, `object_type` |
 | `claim/init` (`CreateChallenge`) | `claim.challenge_created` | `admin` | `claim_challenge` | `expires_at`; `entity_id` is the challenge's stored hash, never the token |
 | `claim/complete` (marks the challenge completed and writes the owning-team grant; also emits `role_assignment.created`) | `claim.completed` | `admin` | `claim_challenge` | `team_id`; `entity_id` is the challenge's stored hash, never the token |
+| `POST /platform/cells` (`CellService.Create`; a platform admin adds a cell, in the platform project) | `cell.created` | `admin` | `cell` | `cell_id`, `jurisdiction`, `url`; never the join token |
+| `POST /_cp/v1/cells/join` (`CellService.Join`; the cell is active, system actor) | `cell.joined` | `admin` | `cell` | `cell_id`, `key_id` |
+| `POST /_cp/v1/cells/{cell_id}/keys` (`CellService.AddKey`; a newer key, system actor) | `cell.key_added` | `admin` | `cell` | `cell_id`, `key_id`, `retire_after` |
 | Branding create | `branding.created` | `admin` | `branding` | `layout`, `logo_url`, `font_url`, `hero_url` |
 | ReleaseService build (new OAuth settings revision) | `oauth_settings.created` | `admin` | `oauth_settings` | `enabled` |
 | PolicyService publish (first revision of a policy) | `policy.created` | `admin` | `policy` | `policy`, `revision_id`, `config` |
