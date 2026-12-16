@@ -1,3 +1,8 @@
+import {
+  describeSessionComponentsServerRender,
+  RENDERED_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components-server-render";
+import { SessionComponentsHarness } from "./session-components-harness";
 import { $ } from "@qwik.dev/core";
 import { renderToString } from "@qwik.dev/core/server";
 import { describe, expect, it } from "vitest";
@@ -38,6 +43,13 @@ async function serverAttributes(
 }
 
 const SDK = "qwik";
+
+describeSessionComponentsServerRender(async () => {
+  const { html } = await renderToString(<SessionComponentsHarness beside={RENDERED_CONTENT} />, {
+    containerTagName: "div",
+  });
+  return html.replace(/<q:template[^>]*>[\s\S]*?<\/q:template>/g, "");
+});
 
 describeServerRenderCases(SDK, renderAttributes);
 

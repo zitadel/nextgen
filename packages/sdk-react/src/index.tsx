@@ -30,7 +30,6 @@ import {
 import { sessionGate } from "@zitadel/sdk-core/session";
 import * as React from "react";
 
-import { useSession } from "./hooks/session.js";
 /*
  * Registers <zitadel-login>, <zitadel-logout> and <zitadel-session> in the browser.
  * The edge build of the components package has no elements, so this does nothing there.
@@ -38,6 +37,7 @@ import { useSession } from "./hooks/session.js";
 import "@zitadel/components";
 
 import type { ZitadelWidgetAttributes } from "./types.js";
+import { useSession } from "./hooks/session.js";
 
 export { configureZitadel, getApi, getZitadelConfig };
 export type { ZitadelConfig, ZitadelProject };

@@ -167,8 +167,8 @@ Outside components in the browser, `sessionStore()` returns the same shared read
 `*zitadelSignedIn` shows its element only while a user is signed in, and `*zitadelSignedOut` only while no user is signed in. They are the structural directives `ZitadelSignedIn` and `ZitadelSignedOut`, and they take no inputs.
 
 ```ts
-import { Component } from "@angular/core";
-import { ZitadelSignedIn, ZitadelSignedOut } from "@zitadel/sdk-angular";
+import { Component } from '@angular/core';
+import { ZitadelSignedIn, ZitadelSignedOut } from '@zitadel/sdk-angular';
 
 @Component({
   selector: "app-header",

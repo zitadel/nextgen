@@ -27,7 +27,6 @@ import {
 } from "@qwik.dev/core";
 import { sessionGate } from "@zitadel/sdk-core/session";
 
-import { useSession } from "./hooks/session.js";
 import { standardAttributes, withDetail } from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
@@ -38,6 +37,7 @@ import {
 } from "@zitadel/sdk-core/config";
 
 import type { ZitadelWidgetAttributes } from "./types.js";
+import { useSession } from "./hooks/session.js";
 
 /**
  * Re-exports {@link configureZitadel}, {@link getApi} and {@link getZitadelConfig} from

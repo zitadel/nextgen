@@ -1,3 +1,11 @@
+import {
+  describeSessionComponents,
+  SIGNED_IN_CONTENT,
+  SIGNED_OUT_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components";
+import { sessionStore } from "@zitadel/sdk-core/session";
+import { applySession } from "@zitadel/api-mock";
+import { ZitadelSignedIn, ZitadelSignedOut } from "../index";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
@@ -73,6 +81,27 @@ function titleOf(root: ParentNode): string {
       ?.textContent?.trim() ?? ""
   );
 }
+
+describeSessionComponents({
+  it,
+  applySession,
+  store: sessionStore,
+  mount: async () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const { container, unmount } = render(() => (
+      <>
+        <ZitadelSignedIn>{SIGNED_IN_CONTENT}</ZitadelSignedIn>
+        <ZitadelSignedOut>{SIGNED_OUT_CONTENT}</ZitadelSignedOut>
+      </>
+    ));
+    return {
+      text: () => {
+        return container.textContent ?? "";
+      },
+      unmount,
+    };
+  },
+});
 
 describeSharedConfigHelpers(sdk);
 

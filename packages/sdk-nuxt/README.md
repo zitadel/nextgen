@@ -110,7 +110,7 @@ The module loads the widget elements in the browser for you, through a
 client-only plugin, and provides the business copy overlay as
 `useNuxtApp().$zitadelBusinessLocales`. There is nothing to install or register
 beyond `@zitadel/sdk-nuxt`; do not import `@zitadel/components` yourself.
-The typed Vue wrappers `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` come from
+The typed Vue wrappers `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn` and `ZitadelSignedOut` come from
 `@zitadel/sdk-nuxt/components`, so the same one package covers them too.
 
 Render `<zitadel-login>` inside `<ClientOnly>`, binding the project
@@ -267,7 +267,7 @@ Outside components in the browser, `sessionStore()` returns the same shared read
 
 ```vue
 <script setup lang="ts">
-import { ZitadelSignedIn, ZitadelSignedOut } from "@zitadel/sdk-nuxt/components";
+import { ZitadelSignedIn, ZitadelSignedOut } from '@zitadel/sdk-nuxt/components';
 </script>
 
 <template>

@@ -1,3 +1,12 @@
+import {
+  describeSessionComponentsServerRender,
+  RENDERED_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components-server-render";
+import {
+  SIGNED_IN_CONTENT,
+  SIGNED_OUT_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components";
+import { ZitadelSignedIn, ZitadelSignedOut } from "../index";
 import type * as React from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -41,6 +50,16 @@ async function renderAttributes(
   }
   return attributes;
 }
+
+describeSessionComponentsServerRender(async () => {
+  return renderToString(
+    <>
+      {RENDERED_CONTENT}
+      <ZitadelSignedIn>{SIGNED_IN_CONTENT}</ZitadelSignedIn>
+      <ZitadelSignedOut>{SIGNED_OUT_CONTENT}</ZitadelSignedOut>
+    </>,
+  );
+});
 
 describeServerRenderCases(SDK, renderAttributes);
 

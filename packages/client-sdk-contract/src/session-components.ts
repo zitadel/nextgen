@@ -39,16 +39,33 @@ export interface SessionComponentsGlue {
  * Checks what `ZitadelSignedIn` and `ZitadelSignedOut` show for every state of the session, in the
  * browser.
  *
- * The file that calls this must hold nothing else and must have configured a project: the first
- * case needs a page on which the session was never read.
+ * Call it before anything else in the file that reads the session: the first case needs a page on
+ * which the session was never read.
  */
 export function describeSessionComponents(glue: SessionComponentsGlue): void {
-  const { it: test, applySession, store, mount } = glue;
+  const { applySession, store } = glue;
+  const test = glue.it.extend<{ mount: SessionComponentsGlue["mount"] }>({
+    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
+    mount: async ({}, use) => {
+      const pages: MountedSessionComponents[] = [];
+      await use(async () => {
+        const page = await glue.mount();
+        pages.push(page);
+        return page;
+      });
+      for (const page of pages) {
+        page.unmount();
+      }
+    },
+  });
   const session = { project_id: "session-components", user_id: "user-1" };
   const failure = { error: "boom" };
 
   describe("ZitadelSignedIn and ZitadelSignedOut", () => {
-    test("show neither while the first read runs, and neither once it failed", async ({ mock }) => {
+    test("show neither while the first read runs, and neither once it failed", async ({
+      mock,
+      mount,
+    }) => {
       const gate = Promise.withResolvers<void>();
       mock.delayNextSessionReadUntil(gate.promise);
       mock.refuseNextSessionRead(502, failure);
@@ -62,10 +79,9 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
         expect(store().getSnapshot().status).toBe("error");
       });
       expect(page.text()).toBe("");
-      page.unmount();
     });
 
-    test("show only the signed-in content while a user is signed in", async () => {
+    test("show only the signed-in content while a user is signed in", async ({ mount }) => {
       applySession(session);
       await store().refresh();
 
@@ -74,10 +90,9 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
       await vi.waitFor(() => {
         expect(page.text()).toBe(SIGNED_IN_CONTENT);
       });
-      page.unmount();
     });
 
-    test("show only the signed-out content while no user is signed in", async () => {
+    test("show only the signed-out content while no user is signed in", async ({ mount }) => {
       applySession(null);
       await store().refresh();
 
@@ -86,10 +101,9 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
       await vi.waitFor(() => {
         expect(page.text()).toBe(SIGNED_OUT_CONTENT);
       });
-      page.unmount();
     });
 
-    test("keep the signed-in content when a refresh fails", async ({ mock }) => {
+    test("keep the signed-in content when a refresh fails", async ({ mock, mount }) => {
       applySession(session);
       await store().refresh();
       const page = await mount();
@@ -102,10 +116,9 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
 
       expect(snapshot.error).not.toBeNull();
       expect(page.text()).toBe(SIGNED_IN_CONTENT);
-      page.unmount();
     });
 
-    test("keep the signed-out content when a refresh fails", async ({ mock }) => {
+    test("keep the signed-out content when a refresh fails", async ({ mock, mount }) => {
       applySession(null);
       await store().refresh();
       const page = await mount();
@@ -118,10 +131,9 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
 
       expect(snapshot.error).not.toBeNull();
       expect(page.text()).toBe(SIGNED_OUT_CONTENT);
-      page.unmount();
     });
 
-    test("keep the signed-in content while a refresh runs", async ({ mock }) => {
+    test("keep the signed-in content while a refresh runs", async ({ mock, mount }) => {
       applySession(session);
       await store().refresh();
       const page = await mount();
@@ -139,12 +151,11 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
       expect(page.text()).toBe(SIGNED_IN_CONTENT);
       gate.resolve();
       await refreshed;
-      page.unmount();
     });
 
     test.for(["zitadel-signout", "zitadel-session-changed"])(
       "switch to the signed-out content on %s",
-      async (event) => {
+      async (event, { mount }) => {
         applySession(session);
         await store().refresh();
         const page = await mount();
@@ -158,11 +169,10 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
         await vi.waitFor(() => {
           expect(page.text()).toBe(SIGNED_OUT_CONTENT);
         });
-        page.unmount();
       },
     );
 
-    test("switch to the signed-in content on zitadel-session-changed", async () => {
+    test("switch to the signed-in content on zitadel-session-changed", async ({ mount }) => {
       applySession(null);
       await store().refresh();
       const page = await mount();
@@ -176,7 +186,6 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
       await vi.waitFor(() => {
         expect(page.text()).toBe(SIGNED_IN_CONTENT);
       });
-      page.unmount();
     });
   });
 }

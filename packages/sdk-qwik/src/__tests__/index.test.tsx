@@ -1,3 +1,7 @@
+import { describeSessionComponents } from "@zitadel/client-sdk-contract/session-components";
+import { sessionStore } from "@zitadel/sdk-core/session";
+import { applySession } from "@zitadel/api-mock";
+import { SessionComponentsHarness } from "./session-components-harness";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
@@ -114,6 +118,31 @@ function widgetIn<Tag extends ZitadelWidgetTag>(
   }
   return element;
 }
+
+describeSessionComponents({
+  it,
+  applySession,
+  store: sessionStore,
+  mount: async () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const page = await render(host, <SessionComponentsHarness />);
+    return {
+      text: () => {
+        const shown = host.cloneNode(true) as HTMLElement;
+        for (const inert of shown.getElementsByTagName("q:template")) {
+          inert.textContent = "";
+        }
+        return shown.textContent ?? "";
+      },
+      unmount: () => {
+        page.cleanup();
+        host.remove();
+      },
+    };
+  },
+});
 
 describeSharedConfigHelpers(sdk);
 

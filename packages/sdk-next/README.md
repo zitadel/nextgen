@@ -27,7 +27,7 @@ TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes]
 | `@zitadel/sdk-next/react`      | Client Components                | `useAuth()`, `AuthContextProvider`               |
 | `@zitadel/sdk-next/session`    | Client Components                | `ZitadelClientAuthResult` and the client-safe session types |
 | `@zitadel/sdk-next/client`     | Client boundary                  | Web-component registration, `configureZitadel()` |
-| `@zitadel/sdk-next/components` | Client Components                | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession` |
+| `@zitadel/sdk-next/components` | Client Components                | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn`, `ZitadelSignedOut` |
 
 The package root re-exports the server and client surfaces together for use
 in server modules. Do not import the root from a `"use client"` module: it
@@ -353,7 +353,7 @@ Outside components in the browser, `sessionStore()` returns the same shared read
 ```tsx
 "use client";
 
-import { ZitadelSignedIn, ZitadelSignedOut } from "@zitadel/sdk-next/components";
+import { ZitadelSignedIn, ZitadelSignedOut } from '@zitadel/sdk-next/components';
 
 export function Header() {
   return (

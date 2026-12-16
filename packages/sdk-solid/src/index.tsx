@@ -13,8 +13,6 @@ import { type JSX, type ParentProps, Show } from "solid-js";
 import { Dynamic } from "solid-js/web";
 import { sessionGate } from "@zitadel/sdk-core/session";
 
-import { useSession } from "./hooks/session.js";
-
 import { withDetail, standardAttributes, widgetTags } from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
@@ -34,6 +32,7 @@ import type {
   ZitadelSessionErrorDetail,
   ZitadelWidgetAttributes,
 } from "./types.js";
+import { useSession } from "./hooks/session.js";
 import type {
   ZitadelLoginProps as CoreLoginProps,
   ZitadelLogoutProps as CoreLogoutProps,

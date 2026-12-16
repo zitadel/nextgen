@@ -1,3 +1,16 @@
+import { TestBed } from "@angular/core/testing";
+import {
+  describeSessionComponents,
+  SIGNED_IN_CONTENT,
+  SIGNED_OUT_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components";
+import { sessionStore } from "@zitadel/sdk-core/session";
+import { applySession } from "@zitadel/api-mock";
+import {
+  describeSessionComponentsServerRender,
+  RENDERED_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components-server-render";
+import { ZitadelSignedIn, ZitadelSignedOut } from "../../public-api";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
@@ -39,6 +52,45 @@ import {
 } from "../config-parity";
 
 const project = { projectId: "proj-test", proxyPath: "/__nextgen" };
+
+/**
+ * Both session directives side by side, each around the content the shared cases look for.
+ */
+@Component({
+  selector: "test-session-components",
+  imports: [ZitadelSignedIn, ZitadelSignedOut],
+  template: `<span *zitadelSignedIn>{{ signedIn }}</span><span *zitadelSignedOut>{{ signedOut }}</span>`,
+})
+class SessionComponents {
+  protected readonly signedIn = SIGNED_IN_CONTENT;
+  protected readonly signedOut = SIGNED_OUT_CONTENT;
+}
+
+describeSessionComponents({
+  it,
+  applySession,
+  store: sessionStore,
+  mount: async () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const { fixture } = await render(SessionComponents);
+    return {
+      text: () => {
+        fixture.detectChanges();
+        return fixture.nativeElement.textContent ?? "";
+      },
+      unmount: () => {
+        fixture.destroy();
+        TestBed.resetTestingModule();
+      },
+    };
+  },
+});
+
+describeSessionComponentsServerRender(async () => {
+  return commands.renderServer(
+    `${RENDERED_CONTENT}<span *zitadelSignedIn>${SIGNED_IN_CONTENT}</span><span *zitadelSignedOut>${SIGNED_OUT_CONTENT}</span>`,
+  );
+});
 
 describeSharedConfigHelpers(sdk);
 

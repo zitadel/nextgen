@@ -156,7 +156,7 @@ Outside components in the browser, `sessionStore()` returns the same shared read
 
 ```vue
 <script setup lang="ts">
-import { ZitadelSignedIn, ZitadelSignedOut } from "@zitadel/sdk-vue";
+import { ZitadelSignedIn, ZitadelSignedOut } from '@zitadel/sdk-vue';
 </script>
 
 <template>

@@ -84,7 +84,7 @@ Outside components in the browser, `sessionStore()` returns the same shared read
 `ZitadelSignedIn` shows its content only while a user is signed in, and `ZitadelSignedOut` only while no user is signed in. They take no props.
 
 ```tsx
-import { ZitadelSignedIn, ZitadelSignedOut } from "@zitadel/sdk-react";
+import { ZitadelSignedIn, ZitadelSignedOut } from '@zitadel/sdk-react';
 
 export function Header() {
   return (

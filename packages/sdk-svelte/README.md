@@ -124,7 +124,7 @@ Outside components in the browser, `sessionStore()` returns the same shared read
 
 ```svelte
 <script lang="ts">
-  import { ZitadelSignedIn, ZitadelSignedOut } from "@zitadel/sdk-svelte";
+  import { ZitadelSignedIn, ZitadelSignedOut } from '@zitadel/sdk-svelte';
 </script>
 
 <ZitadelSignedIn>
