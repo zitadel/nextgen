@@ -15,6 +15,8 @@ const DEFAULT_LOGIN_PATH = "/login";
  *
  * @example
  * ```ts
+ * import type { ZitadelSignInOptions } from "@zitadel/sdk-core/session";
+ *
  * const options: ZitadelSignInOptions = { redirectTo: "/reports?tab=open", loginPath: "/login" };
  * ```
  */
@@ -57,6 +59,8 @@ export interface ZitadelSignInOptions {
  *
  * @example
  * ```ts
+ * import { signIn } from "@zitadel/sdk-core/session";
+ *
  * signIn({ redirectTo: "/reports?tab=open" });
  * // the browser goes to /login?next=%2Freports%3Ftab%3Dopen
  * ```

@@ -10,6 +10,8 @@ import { ZitadelRuntimeError } from "./runtime-error.js";
  *
  * @example
  * ```ts
+ * import type { ZitadelSignOutOptions } from "@zitadel/sdk-core/session";
+ *
  * const options: ZitadelSignOutOptions = { redirectTo: "/" };
  * ```
  */
@@ -49,6 +51,8 @@ export interface ZitadelSignOutOptions {
  *
  * @example
  * ```ts
+ * import { signOut } from "@zitadel/sdk-core/session";
+ *
  * try {
  *   await signOut({ redirectTo: "/" });
  * } catch (error) {
