@@ -105,48 +105,24 @@ export function isHttpUrl(target: string, base: string): boolean {
 }
 
 /**
- * What {@link endSession} works with.
- */
-export type EndSessionOptions = Readonly<{
-  /**
-   * The API client to send the calls with.
-   */
-  client: ZitadelClient;
-  /**
-   * The project whose session to revoke.
-   */
-  project: SessionProject;
-  /**
-   * Where `zitadel-signout` fires: the element that signs out, or the `document`.
-   */
-  target: EventTarget;
-  /**
-   * The display and identifier of the user signing out, carried by `zitadel-signout`.
-   */
-  detail: Readonly<{ display: string; identifier: string }>;
-  /**
-   * Called once the revoke call has resolved, before the other tabs and the listeners hear of it.
-   */
-  onRevoked?: () => void;
-}>;
-
-/**
- * Ends the session: revokes it with {@link revokeSession}, tells the other tabs when this call
- * revoked a session, then fires `zitadel-signout` on the target and waits for the work its
- * listeners pass to `detail.waitUntil()`, for a bounded time.
+ * Tells the other tabs and the page that the user signed out. Call it once {@link revokeSession}
+ * has resolved.
  *
- * A session that is already gone ends too, so `zitadel-signout` fires, but no tab is told. A failed
- * revoke rejects before anyone is told anything.
+ * The other tabs are told only when a session was revoked. `zitadel-signout` fires either way, since
+ * nobody is signed in here any more.
  *
- * @param options - The session to end and whom to tell.
- * @returns Once the listeners' work has settled or their time is up.
- * @throws When the revoke fails.
+ * @param target - Where `zitadel-signout` fires: the element that signs out, or the `document`.
+ * @param revoked - What {@link revokeSession} resolved with.
+ * @param detail - The display and identifier carried by `zitadel-signout`.
+ * @returns Once the work the listeners passed to `detail.waitUntil()` has settled or its time is up.
  */
-export async function endSession(options: EndSessionOptions): Promise<void> {
-  const ended = await revokeSession(options.client, options.project);
-  options.onRevoked?.();
-  if (ended) {
+export async function announceSignOut(
+  target: EventTarget,
+  revoked: boolean,
+  detail: Readonly<{ display: string; identifier: string }>,
+): Promise<void> {
+  if (revoked) {
     SessionBroadcast.shared()?.announce("signed-out");
   }
-  await emit(options.target, "zitadel-signout", options.detail, { waitForListeners: true });
+  await emit(target, "zitadel-signout", detail, { waitForListeners: true });
 }

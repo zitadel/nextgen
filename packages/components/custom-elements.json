@@ -9470,7 +9470,7 @@
               "name": "onSignedOut",
               "privacy": "private",
               "readonly": true,
-              "description": "Reads the identity again after an SDK's `signOut()`, which fires `zitadel-signout` on the\ndocument itself. A sign-out from an element fires on that element and is not handled here.",
+              "description": "Reads the identity again once something else on the page has signed the user out. The host's\nown sign-out is handled by SessionController.signOut.",
               "parameters": [
                 {
                   "description": "The `zitadel-signout` event.",

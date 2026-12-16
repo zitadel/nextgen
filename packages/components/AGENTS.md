@@ -18,7 +18,7 @@ The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
 - `src/orchestrator/branding.ts` aliases the generated branding model;
   `attribution` is its one client extension. A new appearance key goes into
   `apps/api/api/openapi/` first.
-- The orchestrator calls the API through `src/orchestrator/api-client.ts`,
+- The orchestrator calls the API through `src/orchestrator/api-client.ts` (sign-out: see Session),
   configured with `configureZitadel(...)` from `@zitadel/api/config`. There is
   no `api-base` attribute.
 
@@ -26,8 +26,8 @@ The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
 
 - Reach the page's one [`SessionBroadcast`](src/session/broadcast.ts) with `SessionBroadcast.shared()`;
   in a unit test, construct your own with a real channel and target.
-- End a session only through `endSession` in `@zitadel/api/runtime/session-end`; the SDKs' `signOut()`
-  shares it, and the broadcast, `emit` and the return-path rule live beside it.
+- End a session only with `revokeSession` then `announceSignOut` from `@zitadel/api/runtime/session-end`;
+  the SDKs' `signOut()` shares them, and the broadcast, `emit` and the return-path rule live beside it.
 - Without `BroadcastChannel` a tab hears no other tab. This is intentional: add no fallback and no polyfill.
 
 ## Source conventions

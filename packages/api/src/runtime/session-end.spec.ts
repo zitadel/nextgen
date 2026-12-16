@@ -3,7 +3,7 @@ import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { ZitadelClient } from "./client";
-import { endSession, isHttpUrl, projectIdOf, revokeSession } from "./session-end";
+import { announceSignOut, isHttpUrl, projectIdOf, revokeSession } from "./session-end";
 
 const API_BASE = "https://session-end.test.invalid";
 const PROJECT_ID = "proj_demo";
@@ -76,41 +76,19 @@ describe("isHttpUrl", () => {
   );
 });
 
-describe("endSession", () => {
-  const options = (target: EventTarget, heard: string[]) => {
-    target.addEventListener("zitadel-signout", () => {
-      heard.push("event");
+describe("announceSignOut", () => {
+  it.each([true, false])("fires zitadel-signout when revoked is %s", async (revoked) => {
+    const target = new EventTarget();
+    const heard: unknown[] = [];
+    target.addEventListener("zitadel-signout", (event) => {
+      heard.push((event as CustomEvent<unknown>).detail);
     });
-    return {
-      client: new ZitadelClient({ baseUrl: `${API_BASE}/api/v1` }),
-      project: { projectId: PROJECT_ID },
-      target,
-      detail: { display: "", identifier: "" },
-      onRevoked: () => {
-        heard.push("revoked");
-      },
-    };
-  };
 
-  it("revokes, calls onRevoked, then fires zitadel-signout", async () => {
-    const heard: string[] = [];
+    await announceSignOut(target, revoked, { display: "Ada", identifier: "ada@example.com" });
 
-    await endSession(options(new EventTarget(), heard));
-
-    expect(heard).toEqual(["revoked", "event"]);
-  });
-
-  it("tells nobody when the revoke fails", async () => {
-    server.use(
-      http.delete(`${API_BASE}/api/v1/projects/:project_id/sessions/me`, () => {
-        return HttpResponse.error();
-      }),
-    );
-    const heard: string[] = [];
-
-    await expect(endSession(options(new EventTarget(), heard))).rejects.toThrow();
-
-    expect(heard).toEqual([]);
+    expect(heard).toEqual([
+      { display: "Ada", identifier: "ada@example.com", waitUntil: expect.any(Function) },
+    ]);
   });
 });
 

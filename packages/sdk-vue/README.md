@@ -164,7 +164,7 @@ await signOut({ redirectTo: "/" });
 
 `signIn({ redirectTo, loginPath })` sends the browser to `loginPath`, which is `/login` unless you pass another, with `?next=<redirectTo>` when you pass `redirectTo`. `ZitadelLogin` on that page returns to the path after sign-in, if it has a `postSignInUrl`. `loginPath` must be on your app's own origin, and includes your base path if the app has one, as in `/app/login`. `redirectTo` must be a path on your app's own origin, such as `/reports?tab=open`; anything else throws and nothing is navigated.
 
-`signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, tells the other tabs of the site as `ZitadelLogout` does, and then navigates to `redirectTo` when you pass one. The session hooks and a mounted `ZitadelSession` or `ZitadelLogout` read the session again. A user who is already signed out counts as success. If the session cannot be revoked, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched.
+`signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, tells the other tabs of the site as `ZitadelLogout` does, and then navigates to `redirectTo` when you pass one. The session hooks and a mounted `ZitadelSession` or `ZitadelLogout` read the session again. `configureZitadel()` must have run on the page that calls `signOut`, not only on the login page, otherwise the promise rejects. A user who is already signed out counts as success. If the session cannot be revoked, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched.
 
 ## Showing content by session
 

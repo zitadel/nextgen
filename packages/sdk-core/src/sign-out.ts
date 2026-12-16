@@ -1,7 +1,6 @@
 import { getClient, getZitadelConfig } from "@zitadel/api/config";
-import { endSession, isHttpUrl } from "@zitadel/api/runtime/session-end";
+import { announceSignOut, isHttpUrl, revokeSession } from "@zitadel/api/runtime/session-end";
 
-import { sessionStore } from "./hooks/session-store.js";
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
 
@@ -31,9 +30,8 @@ export interface ZitadelSignOutOptions {
  *
  * It does what `<zitadel-logout>` does: it revokes the session, tells the other tabs of the site and
  * fires `zitadel-signout`, here on `document`, waiting a bounded time for work that listeners pass
- * to `detail.waitUntil()`. {@link sessionStore} and the widgets on the page read the session again
- * on that event. The `display` and `identifier` of the event come from {@link sessionStore}, and are
- * empty if the page has not read the session.
+ * to `detail.waitUntil()`. The session hooks and the widgets on the page read the session again on
+ * that event. The `display` and `identifier` of the event are empty.
  *
  * A user who is already signed out counts as success. It runs in the browser only.
  *
@@ -76,14 +74,9 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
     );
   }
 
-  const { session } = sessionStore().getSnapshot();
+  let revoked: boolean;
   try {
-    await endSession({
-      client: getClient(project),
-      project,
-      target: document,
-      detail: { display: session?.display ?? "", identifier: session?.identifier ?? "" },
-    });
+    revoked = await revokeSession(getClient(project), project);
   } catch (error) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_SIGN_OUT_FAILED",
@@ -91,6 +84,8 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
       { cause: error },
     );
   }
+
+  await announceSignOut(document, revoked, { display: "", identifier: "" });
 
   if (redirectTo) {
     window.location.href = redirectTo;

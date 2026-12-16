@@ -145,7 +145,7 @@ describe("signOut()", () => {
     expect((await sessionStore().refresh()).status).toBe("authenticated");
   });
 
-  signedIn("fires zitadel-signout on the document with who signed out", async () => {
+  signedIn("fires zitadel-signout on the document", async () => {
     const details: unknown[] = [];
     const listener = (event: Event): void => {
       details.push((event as CustomEvent<unknown>).detail);
@@ -158,9 +158,7 @@ describe("signOut()", () => {
       page.removeEventListener("zitadel-signout", listener);
     }
 
-    expect(details).toEqual([
-      { display: "Bob", identifier: "bob@example.com", waitUntil: expect.any(Function) },
-    ]);
+    expect(details).toEqual([{ display: "", identifier: "", waitUntil: expect.any(Function) }]);
   });
 
   signedIn("waits for a listener's waitUntil work before navigating", async ({ location }) => {
