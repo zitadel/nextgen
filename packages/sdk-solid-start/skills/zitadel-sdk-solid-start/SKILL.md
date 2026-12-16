@@ -141,6 +141,9 @@ names and defaults against the installed version rather than assuming.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Wrap the config in `createMiddleware`.** SolidStart 2 registers the default
   export as an array of h3 middleware; exporting the bare
   `createZitadelMiddleware(...)` object registers nothing and `/__nextgen/*`

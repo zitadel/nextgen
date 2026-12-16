@@ -423,6 +423,30 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
+  it("drops the identity in place once signOut() ends the session on this page", async () => {
+    const element = mount();
+    await flush(element);
+
+    sessionStatus = 401;
+    document.dispatchEvent(new CustomEvent("zitadel-signout"));
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
+  it("drops the identity in place once another element on the page signs out", async () => {
+    const element = mount();
+    await flush(element);
+    const other = document.body.appendChild(document.createElement("div"));
+
+    sessionStatus = 401;
+    other.dispatchEvent(new CustomEvent("zitadel-signout", { bubbles: true, composed: true }));
+    other.remove();
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
   it("drops the heading once another tab signs out", async () => {
     const element = mount();
     await flush(element);
