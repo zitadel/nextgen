@@ -124,7 +124,7 @@ export default defineConfig({
 | Prop | Type | Default | Components | Description |
 | --- | --- | --- | --- | --- |
 | `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle that `configureZitadel` returns. Wins over the project from `zitadel()` and over `projectId` and `proxyPath`. |
-| `projectId` | `string` | unset | Login, Logout, Session | The project ID. Read when you pass no `project` handle. |
+| `projectId` | `string` | unset | Login, Logout, Session | The project ID. Read only when you pass no `project` handle and the app registers no project. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | The same-origin path the component calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | The purpose of the flow. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`. Unset runs the project's default flow for the `purpose`. |
