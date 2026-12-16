@@ -68,7 +68,7 @@ sk_team_… MUST NEVER:
   idp.*
   application.*
   app_group.*
-  grant.*
+  role_assignment.*
   schema.*
   flow_definition.*
   session.*

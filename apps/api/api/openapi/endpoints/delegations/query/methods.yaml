@@ -1,6 +1,7 @@
 post:
   operationId: queryDelegations
   x-zitadel-cli: delegation list
+  x-zitadel-availability: both
   x-zitadel-read-only: true
   summary: Query delegations
   description: |
@@ -23,7 +24,7 @@ post:
     - oauth2:
         - delegation.read
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
     description: Request to query the delegations of a project.
     required: true

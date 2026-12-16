@@ -444,7 +444,6 @@ export {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "./hooks/me.js";
 export { useUser } from "./hooks/user.js";
 export type { ZitadelUserResult } from "./hooks/types.js";

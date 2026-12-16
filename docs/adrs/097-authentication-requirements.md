@@ -1253,7 +1253,7 @@ result for the user.
    the session is always empty (`internal/api/session.go`).
 7. **A user can remove a passkey, and the shipped checks differ from §4.6.** A
    signed-in user removes one of their passkeys with `deleteMyPasskey`
-   (`DELETE /users/me/passkeys/{passkey_id}`, `DeletePasskeyUserAction` in
+   (`DELETE /projects/{project_id}/users/me/passkeys/{passkey_id}`, `DeletePasskeyUserAction` in
    `internal/service/user_passkey_delete.go`). `setUserPassword` still
    requires `user.write`. The removal needs a sign-in within the last 15
    minutes (`requireRecentSignIn`), not a fresh passkey check in the same

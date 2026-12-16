@@ -1,5 +1,5 @@
 title: ProjectMemberOwningTeamSource
-description: Admin access as an active member of the team that owns the project.
+description: Access through a role on the team the project belongs to.
 type: object
 required:
   - type

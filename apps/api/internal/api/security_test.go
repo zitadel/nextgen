@@ -299,10 +299,10 @@ func TestHandleSessionCookie(t *testing.T) {
 		t.Parallel()
 
 		for _, op := range []api.OperationName{
-			api.CreateGrantOperation,
-			api.GetGrantOperation,
-			api.DeleteGrantOperation,
-			api.QueryGrantsOperation,
+			api.CreateRoleAssignmentOperation,
+			api.GetRoleAssignmentOperation,
+			api.DeleteRoleAssignmentOperation,
+			api.QueryRoleAssignmentsOperation,
 			api.QueryUsersOperation,
 			api.ListMyProjectsOperation,
 			api.GetProjectOperation,

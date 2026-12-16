@@ -112,7 +112,7 @@ policy later.
     outdated hash at sign-in (the password is the same).
   - It ends the PATs that have not expired; expired records stay for the
     purge. It records one `auth.token.revoked` for all of them (§6).
-  - A person removing a passkey (`DELETE /users/me/passkeys/{passkey_id}`)
+  - A person removing a passkey (`DELETE /projects/{project_id}/users/me/passkeys/{passkey_id}`)
     ends them the same way, with the reason `passkey_removed`. The removal
     needs the recent sign-in of §5. It does not get the second half below:
     a session that is still signed in, also one opened with the removed

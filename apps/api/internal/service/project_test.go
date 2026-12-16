@@ -1192,7 +1192,7 @@ func TestProjectService_ListAuthorized(t *testing.T) {
 	}
 }
 
-// A platform operator can act on every project (ADR 075 §6): ListEveryProject
+// A platform admin can act on every project (ADR 075 §6): ListEveryProject
 // pages all of them, in the same order and with the same cursor as the grant
 // query, and never asks the grant query.
 func TestProjectService_ListEveryProject(t *testing.T) {

@@ -1,5 +1,6 @@
 delete:
   operationId: deleteMyPasskey
+  x-zitadel-availability: both
   x-zitadel-self: true
   x-zitadel-destructive: true
   summary: Remove one of my passkeys
@@ -39,7 +40,7 @@ delete:
     - Users
   parameters:
     - $ref: ../../../../../components/parameters/passkey-id.yaml
-    - $ref: ../../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
   security:
     - sessionCookie: []
   responses:
@@ -81,6 +82,7 @@ delete:
             $ref: ../../../../../components/error-details.yaml
 patch:
   operationId: updateMyPasskey
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Rename one of my passkeys
   description: |
@@ -104,7 +106,7 @@ patch:
     - Users
   parameters:
     - $ref: ../../../../../components/parameters/passkey-id.yaml
-    - $ref: ../../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
   requestBody:
     required: true
     content:

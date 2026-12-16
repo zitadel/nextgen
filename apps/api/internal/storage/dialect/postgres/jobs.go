@@ -43,84 +43,120 @@ const (
 		` period = EXCLUDED.period` +
 		` RETURNING ` + jobScheduleColumns
 
-	expireJobsStmt = `
-WITH picked AS (
+	// Single-statement Take: reads DB clock, expires past-not_after pending/unleased
+	// jobs, picks up to $2 remaining due jobs/schedules in shared (run_at, kind, id)
+	// order with FOR UPDATE SKIP LOCKED, and leases them atomically in 1 RTT.
+	// Always returns at least 1 row (from clock) so dbNow is populated even when idle.
+	//
+	// locked_jobs and locked_scheds each lock up to $2 rows, because FOR UPDATE
+	// cannot apply to the UNION that orders them; chosen claims only $2 of the
+	// up to 2×$2. The rows it does not claim stay locked until the statement
+	// ends, and a Take running at that moment skips them and may return less
+	// work than is due; its next poll finds them. Accepted: Take runs outside
+	// any transaction, so the window is one statement long, and locking only
+	// the claimed rows would need a second round trip.
+	takeWorkStmt = `
+WITH clock AS (
+    SELECT NOW() AS now
+),
+expired_picked AS (
     SELECT id FROM zitadel_nextgen.jobs
     WHERE status IN ('pending', 'leased')
-      AND not_after IS NOT NULL AND not_after <= NOW()
-      AND (status = 'pending' OR lease_until IS NULL OR lease_until <= NOW())
+      AND not_after IS NOT NULL AND not_after <= (SELECT now FROM clock)
+      AND (status = 'pending' OR lease_until IS NULL OR lease_until <= (SELECT now FROM clock))
     ORDER BY run_at, id
     FOR UPDATE SKIP LOCKED
-    LIMIT $1
-)
-UPDATE zitadel_nextgen.jobs j SET
-    status = 'dead',
-    completed_at = NOW(),
-    lease_until = NULL,
-    lease_by = NULL,
-    lease_token = NULL,
-    last_error = COALESCE(j.last_error, 'not_after')
-FROM picked
-WHERE j.id = picked.id
-RETURNING ` + jobColumnsJ
-
-	// Merged due candidates across jobs + schedules (ADR shared run_at order).
-	// $3 excludes ids already skipped (SKIP LOCKED / raced) so Take advances.
-	takeCandidatesStmt = `
-(
+    LIMIT $2
+),
+expired AS (
+    UPDATE zitadel_nextgen.jobs j SET
+        status = 'dead',
+        completed_at = (SELECT now FROM clock),
+        lease_until = NULL,
+        lease_by = NULL,
+        lease_token = NULL,
+        last_error = COALESCE(j.last_error, 'not_after')
+    FROM expired_picked p
+    WHERE j.id = p.id
+    RETURNING ` + jobColumnsJ + `
+),
+expired_count AS (
+    SELECT count(*)::int AS n FROM expired
+),
+locked_jobs AS (
     SELECT id, run_at, 'job'::text AS kind FROM zitadel_nextgen.jobs
-    WHERE name = ANY($1)
-      AND NOT (id = ANY($3))
+    WHERE cardinality($1::text[]) > 0
+      AND name = ANY($1)
       AND status IN ('pending', 'leased')
-      AND run_at <= NOW()
-      AND (not_after IS NULL OR not_after > NOW())
-      AND (status = 'pending' OR lease_until IS NULL OR lease_until <= NOW())
-)
-UNION ALL
-(
+      AND run_at <= (SELECT now FROM clock)
+      AND (not_after IS NULL OR not_after > (SELECT now FROM clock))
+      AND (status = 'pending' OR lease_until IS NULL OR lease_until <= (SELECT now FROM clock))
+      AND (SELECT n FROM expired_count) < $2
+    ORDER BY run_at, id
+    FOR UPDATE SKIP LOCKED
+    LIMIT $2
+),
+locked_scheds AS (
     SELECT id, run_at, 'sched'::text AS kind FROM zitadel_nextgen.job_schedules
-    WHERE name = ANY($1)
-      AND NOT (id = ANY($3))
-      AND run_at <= NOW()
-      AND (lease_until IS NULL OR lease_until <= NOW())
-)
-ORDER BY run_at, kind, id
-LIMIT $2`
-
-	claimJobsByIDsStmt = `
-WITH picked AS (
-    SELECT id FROM zitadel_nextgen.jobs
-    WHERE id = ANY($1)
-      AND status IN ('pending', 'leased')
-      AND run_at <= NOW()
-      AND (not_after IS NULL OR not_after > NOW())
-      AND (status = 'pending' OR lease_until IS NULL OR lease_until <= NOW())
+    WHERE cardinality($1::text[]) > 0
+      AND name = ANY($1)
+      AND run_at <= (SELECT now FROM clock)
+      AND (lease_until IS NULL OR lease_until <= (SELECT now FROM clock))
+      AND (SELECT n FROM expired_count) < $2
+    ORDER BY run_at, id
     FOR UPDATE SKIP LOCKED
+    LIMIT $2
+),
+chosen AS (
+    SELECT id, kind FROM (
+        SELECT id, run_at, kind FROM locked_jobs
+        UNION ALL
+        SELECT id, run_at, kind FROM locked_scheds
+    ) u
+    ORDER BY run_at, kind, id
+    LIMIT GREATEST(0, $2 - (SELECT n FROM expired_count))
+),
+claimed_jobs AS (
+    UPDATE zitadel_nextgen.jobs j SET
+        status = 'leased',
+        lease_until = (SELECT now FROM clock) + $3::INTERVAL,
+        lease_by = $4,
+        lease_token = encode(gen_random_bytes(16), 'hex')
+    FROM chosen c
+    WHERE c.kind = 'job' AND j.id = c.id
+    RETURNING ` + jobColumnsJ + `
+),
+claimed_scheds AS (
+    UPDATE zitadel_nextgen.job_schedules s SET
+        lease_until = (SELECT now FROM clock) + $3::INTERVAL,
+        lease_by = $4,
+        lease_token = encode(gen_random_bytes(16), 'hex')
+    FROM chosen c
+    WHERE c.kind = 'sched' AND s.id = c.id
+    RETURNING ` + jobScheduleColumnsS + `
+),
+results AS (
+    SELECT 0 AS sort_ord, 'dead'::text AS row_kind,
+           id, name, payload, unique_key, run_at, not_after, lease_until, lease_by, lease_token,
+           attempt, max_attempts, last_error, status, completed_at, NULL::interval AS period
+    FROM expired
+    UNION ALL
+    SELECT 1 AS sort_ord, 'job'::text AS row_kind,
+           id, name, payload, unique_key, run_at, not_after, lease_until, lease_by, lease_token,
+           attempt, max_attempts, last_error, status, completed_at, NULL::interval AS period
+    FROM claimed_jobs
+    UNION ALL
+    SELECT 1 AS sort_ord, 'sched'::text AS row_kind,
+           id, name, NULL::bytea, NULL::text, run_at, NULL::timestamptz, lease_until, lease_by, lease_token,
+           attempt, NULL::int, last_error, NULL::text, NULL::timestamptz, period
+    FROM claimed_scheds
 )
-UPDATE zitadel_nextgen.jobs j SET
-    status = 'leased',
-    lease_until = NOW() + $2::INTERVAL,
-    lease_by = $3,
-    lease_token = encode(gen_random_bytes(16), 'hex')
-FROM picked
-WHERE j.id = picked.id
-RETURNING ` + jobColumnsJ
-
-	claimSchedulesByIDsStmt = `
-WITH picked AS (
-    SELECT id FROM zitadel_nextgen.job_schedules
-    WHERE id = ANY($1)
-      AND run_at <= NOW()
-      AND (lease_until IS NULL OR lease_until <= NOW())
-    FOR UPDATE SKIP LOCKED
-)
-UPDATE zitadel_nextgen.job_schedules s SET
-    lease_until = NOW() + $2::INTERVAL,
-    lease_by = $3,
-    lease_token = encode(gen_random_bytes(16), 'hex')
-FROM picked
-WHERE s.id = picked.id
-RETURNING ` + jobScheduleColumnsS
+SELECT c.now, r.row_kind, r.id, r.name, r.payload, r.unique_key, r.run_at, r.not_after,
+       r.lease_until, r.lease_by, r.lease_token, r.attempt, r.max_attempts, r.last_error,
+       r.status, r.completed_at, r.period
+FROM clock c
+LEFT JOIN results r ON TRUE
+ORDER BY r.sort_ord, r.run_at, r.row_kind, r.id`
 
 	// Live lease required (lease_until > now) so late Heartbeat/Complete/Fail
 	// after expiry are no-ops until Take rotates the token (ADR 065).
@@ -146,25 +182,24 @@ RETURNING ` + jobScheduleColumnsS
 		` WHERE id = $1 AND lease_token = $2` +
 		` AND lease_until IS NOT NULL AND lease_until > NOW()`
 
-	failJobRetryStmt = `UPDATE zitadel_nextgen.jobs SET` +
-		` status = 'pending', attempt = attempt + 1,` +
-		` run_at = NOW() + $3::INTERVAL, last_error = $4,` +
+	failJobStmt = `UPDATE zitadel_nextgen.jobs SET` +
+		` status = CASE` +
+		`   WHEN (max_attempts > 0 AND attempt + 1 >= max_attempts)` +
+		`     OR (not_after IS NOT NULL AND NOW() + $3::INTERVAL >= not_after)` +
+		`   THEN 'dead' ELSE 'pending' END,` +
+		` completed_at = CASE` +
+		`   WHEN (max_attempts > 0 AND attempt + 1 >= max_attempts)` +
+		`     OR (not_after IS NOT NULL AND NOW() + $3::INTERVAL >= not_after)` +
+		`   THEN NOW() ELSE completed_at END,` +
+		` run_at = CASE` +
+		`   WHEN (max_attempts > 0 AND attempt + 1 >= max_attempts)` +
+		`     OR (not_after IS NOT NULL AND NOW() + $3::INTERVAL >= not_after)` +
+		`   THEN run_at ELSE NOW() + $3::INTERVAL END,` +
+		` attempt = attempt + 1,` +
+		` last_error = $4,` +
 		` lease_until = NULL, lease_by = NULL, lease_token = NULL` +
 		` WHERE id = $1 AND lease_token = $2 AND status = 'leased'` +
-		` AND lease_until IS NOT NULL AND lease_until > NOW()` +
-		` AND (max_attempts <= 0 OR attempt + 1 < max_attempts)` +
-		` AND (not_after IS NULL OR NOW() + $3::INTERVAL < not_after)`
-
-	failJobDeadStmt = `UPDATE zitadel_nextgen.jobs SET` +
-		` status = 'dead', completed_at = NOW(), attempt = attempt + 1,` +
-		` last_error = $3,` +
-		` lease_until = NULL, lease_by = NULL, lease_token = NULL` +
-		` WHERE id = $1 AND lease_token = $2 AND status = 'leased'` +
-		` AND lease_until IS NOT NULL AND lease_until > NOW()` +
-		` AND (` +
-		`   (max_attempts > 0 AND attempt + 1 >= max_attempts)` +
-		`   OR (not_after IS NOT NULL AND NOW() + $4::INTERVAL >= not_after)` +
-		` )`
+		` AND lease_until IS NOT NULL AND lease_until > NOW()`
 
 	failScheduleStmt = `UPDATE zitadel_nextgen.job_schedules SET` +
 		` run_at = NOW() + period, attempt = attempt + 1, last_error = $3,` +
@@ -261,160 +296,100 @@ func (s jobStatements) Take(ctx context.Context, limit int, leaseBy string, leas
 	if limit <= 0 {
 		return nil, time.Time{}, nil
 	}
-	var out []domain.TakeResult
-	var dbNow time.Time
-	err := withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
-		if err := tx.QueryRow(ctx, `SELECT NOW()`).Scan(&dbNow); err != nil {
-			return wrapError(err)
-		}
-		js := jobStatements{client: tx}
-		expired, err := js.expireJobs(ctx, limit)
-		if err != nil {
-			return err
-		}
-		out = append(out, expired...)
-		remaining := limit - len(out)
-		if remaining <= 0 || len(names) == 0 {
-			return nil
-		}
-		// Fill by shared run_at order across jobs + schedules. SKIP LOCKED or a
-		// race may drop a candidate; exclude it and advance rather than stopping
-		// while unlocked later work remains.
-		var skip []string
-		for remaining > 0 {
-			cands, err := js.takeCandidates(ctx, names, remaining, skip)
-			if err != nil {
-				return err
-			}
-			if len(cands) == 0 {
-				return nil
-			}
-			before := len(out)
-			for _, c := range cands {
-				var claimed []domain.TakeResult
-				switch c.kind {
-				case "job":
-					claimed, err = js.claimJobsByIDs(ctx, []string{c.id}, leaseBy, leaseFor)
-				case "sched":
-					claimed, err = js.claimSchedulesByIDs(ctx, []string{c.id}, leaseBy, leaseFor)
-				default:
-					continue
-				}
-				if err != nil {
-					return err
-				}
-				if len(claimed) == 0 {
-					skip = append(skip, c.id)
-					continue
-				}
-				out = append(out, claimed...)
-				if len(out) >= limit {
-					return nil
-				}
-			}
-			if len(out) == before {
-				// Entire window was locked/raced; loop with skip to fetch the next ids.
-				continue
-			}
-			remaining = limit - len(out)
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, time.Time{}, err
+	if names == nil {
+		names = []string{}
 	}
-	return out, dbNow.UTC(), nil
-}
-
-type takeCandidate struct {
-	id   string
-	kind string
-}
-
-func (s jobStatements) takeCandidates(ctx context.Context, names []string, limit int, skip []string) ([]takeCandidate, error) {
-	if skip == nil {
-		skip = []string{}
-	}
-	rows, err := s.client.Query(ctx, takeCandidatesStmt, names, limit, skip)
+	rows, err := s.client.Query(ctx, takeWorkStmt, names, limit, leaseFor, leaseBy)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, time.Time{}, wrapError(err)
 	}
 	defer rows.Close()
-	var ordered []takeCandidate
+
+	var out []domain.TakeResult
+	var dbNow time.Time
 	for rows.Next() {
-		var id, kind string
-		var runAt time.Time
-		if err := rows.Scan(&id, &runAt, &kind); err != nil {
-			return nil, wrapError(err)
+		var (
+			now                                                   time.Time
+			rowKind, id, name, uniqueKey, leaseByCol, leaseTokCol sql.NullString
+			lastError, st                                         sql.NullString
+			payload                                               []byte
+			runAt, notAfter, leaseUntil, completedAt              sql.NullTime
+			attempt, maxAttempts                                  sql.NullInt32
+			period                                                *time.Duration
+		)
+		if err := rows.Scan(
+			&now, &rowKind, &id, &name, &payload, &uniqueKey, &runAt, &notAfter,
+			&leaseUntil, &leaseByCol, &leaseTokCol, &attempt, &maxAttempts, &lastError,
+			&st, &completedAt, &period,
+		); err != nil {
+			return nil, time.Time{}, wrapError(err)
 		}
-		ordered = append(ordered, takeCandidate{id: id, kind: kind})
+		dbNow = now
+		if !rowKind.Valid {
+			continue
+		}
+		switch rowKind.String {
+		case "dead", "job":
+			j := &domain.Job{
+				ID:          id.String,
+				Name:        name.String,
+				Payload:     payload,
+				UniqueKey:   nullStringPtr(uniqueKey),
+				RunAt:       runAt.Time,
+				LeaseBy:     nullStringPtr(leaseByCol),
+				LeaseToken:  nullStringPtr(leaseTokCol),
+				Attempt:     int(attempt.Int32),
+				MaxAttempts: int(maxAttempts.Int32),
+				LastError:   nullStringPtr(lastError),
+				Status:      domain.JobStatus(st.String),
+			}
+			if j.Payload == nil {
+				j.Payload = []byte{}
+			}
+			if notAfter.Valid {
+				t := notAfter.Time
+				j.NotAfter = &t
+			}
+			if leaseUntil.Valid {
+				t := leaseUntil.Time
+				j.LeaseUntil = &t
+			}
+			if completedAt.Valid {
+				t := completedAt.Time
+				j.CompletedAt = &t
+			}
+			res := domain.TakeResult{Job: j, DeadOnTake: rowKind.String == "dead"}
+			if !res.DeadOnTake && j.LeaseToken != nil {
+				res.LeaseToken = *j.LeaseToken
+			}
+			out = append(out, res)
+		case "sched":
+			sch := &domain.JobSchedule{
+				ID:         id.String,
+				Name:       name.String,
+				RunAt:      runAt.Time,
+				LeaseBy:    nullStringPtr(leaseByCol),
+				LeaseToken: nullStringPtr(leaseTokCol),
+				LastError:  nullStringPtr(lastError),
+				Attempt:    int(attempt.Int32),
+			}
+			if period != nil {
+				sch.Period = *period
+			}
+			if leaseUntil.Valid {
+				t := leaseUntil.Time
+				sch.LeaseUntil = &t
+			}
+			out = append(out, domain.TakeResult{
+				Schedule:   sch,
+				LeaseToken: leaseTokCol.String,
+			})
+		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, wrapError(err)
+		return nil, time.Time{}, wrapError(err)
 	}
-	return ordered, nil
-}
-
-func (s jobStatements) expireJobs(ctx context.Context, limit int) ([]domain.TakeResult, error) {
-	rows, err := s.client.Query(ctx, expireJobsStmt, limit)
-	if err != nil {
-		return nil, wrapError(err)
-	}
-	jobs, err := pgx.CollectRows(rows, scanJob)
-	if err != nil {
-		return nil, wrapError(err)
-	}
-	out := make([]domain.TakeResult, 0, len(jobs))
-	for _, j := range jobs {
-		out = append(out, domain.TakeResult{Job: j, DeadOnTake: true})
-	}
-	return out, nil
-}
-
-func (s jobStatements) claimJobsByIDs(ctx context.Context, ids []string, leaseBy string, leaseFor time.Duration) ([]domain.TakeResult, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	rows, err := s.client.Query(ctx, claimJobsByIDsStmt, ids, leaseFor, leaseBy)
-	if err != nil {
-		return nil, wrapError(err)
-	}
-	jobs, err := pgx.CollectRows(rows, scanJob)
-	if err != nil {
-		return nil, wrapError(err)
-	}
-	out := make([]domain.TakeResult, 0, len(jobs))
-	for _, j := range jobs {
-		tok := ""
-		if j.LeaseToken != nil {
-			tok = *j.LeaseToken
-		}
-		out = append(out, domain.TakeResult{Job: j, LeaseToken: tok})
-	}
-	return out, nil
-}
-
-func (s jobStatements) claimSchedulesByIDs(ctx context.Context, ids []string, leaseBy string, leaseFor time.Duration) ([]domain.TakeResult, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	rows, err := s.client.Query(ctx, claimSchedulesByIDsStmt, ids, leaseFor, leaseBy)
-	if err != nil {
-		return nil, wrapError(err)
-	}
-	schedules, err := pgx.CollectRows(rows, scanJobSchedule)
-	if err != nil {
-		return nil, wrapError(err)
-	}
-	out := make([]domain.TakeResult, 0, len(schedules))
-	for _, sch := range schedules {
-		tok := ""
-		if sch.LeaseToken != nil {
-			tok = *sch.LeaseToken
-		}
-		out = append(out, domain.TakeResult{Schedule: sch, LeaseToken: tok})
-	}
-	return out, nil
+	return out, dbNow.UTC(), nil
 }
 
 // Heartbeat implements [service.JobStatements].
@@ -456,24 +431,11 @@ func (s jobStatements) Fail(ctx context.Context, id, leaseToken string, cause er
 		}
 		return tag.RowsAffected() > 0, nil
 	}
-	var applied bool
-	err := withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
-		tag, err := tx.Exec(ctx, failJobRetryStmt, id, leaseToken, backoff, msg)
-		if err != nil {
-			return wrapError(err)
-		}
-		if tag.RowsAffected() > 0 {
-			applied = true
-			return nil
-		}
-		tag, err = tx.Exec(ctx, failJobDeadStmt, id, leaseToken, msg, backoff)
-		if err != nil {
-			return wrapError(err)
-		}
-		applied = tag.RowsAffected() > 0
-		return nil
-	})
-	return applied, err
+	tag, err := s.client.Exec(ctx, failJobStmt, id, leaseToken, backoff, msg)
+	if err != nil {
+		return false, wrapError(err)
+	}
+	return tag.RowsAffected() > 0, nil
 }
 
 // DeleteCompleted implements [service.JobStatements].

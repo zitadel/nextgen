@@ -83,10 +83,10 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 		PrincipalID:   "user_alice",
 	})
 
-	t.Run("lists credential home", func(t *testing.T) {
+	t.Run("lists the home project", func(t *testing.T) {
 		users := &stubQueryUsersService{}
 		h := queryUsersHandler(t, true, true, users)
-		resp, err := h.QueryUsers(userCtx, &api.QueryUsersRequest{}, api.QueryUsersParams{})
+		resp, err := h.QueryUsers(userCtx, &api.QueryUsersRequest{}, api.QueryUsersParams{ProjectID: "proj_home"})
 		if err != nil {
 			t.Fatalf("session list: %v", err)
 		}
@@ -102,7 +102,7 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 		users := &stubQueryUsersService{}
 		h := queryUsersHandler(t, true, true, users)
 		_, err := h.QueryUsers(userCtx, &api.QueryUsersRequest{}, api.QueryUsersParams{
-			ProjectID: api.NewOptProjectID("proj_target"),
+			ProjectID: "proj_target",
 		})
 		if err != nil {
 			t.Fatalf("session list: %v", err)
@@ -115,7 +115,7 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 	t.Run("no foothold is not found", func(t *testing.T) {
 		users := &stubQueryUsersService{}
 		h := queryUsersHandler(t, false, false, users)
-		_, err := h.QueryUsers(userCtx, &api.QueryUsersRequest{}, api.QueryUsersParams{})
+		_, err := h.QueryUsers(userCtx, &api.QueryUsersRequest{}, api.QueryUsersParams{ProjectID: "proj_home"})
 		assertDomainCode(t, err, domain.ErrUserNotFound().Code)
 		if len(users.listProjectIDs) != 0 {
 			t.Fatalf("ListUsers must not run before Check, got %v", users.listProjectIDs)
@@ -139,7 +139,7 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				users := &stubQueryUsersService{}
 				h := queryUsersHandler(t, true, true, users)
-				if _, err := h.QueryUsers(userCtx, tt.req, api.QueryUsersParams{}); err != nil {
+				if _, err := h.QueryUsers(userCtx, tt.req, api.QueryUsersParams{ProjectID: "proj_home"}); err != nil {
 					t.Fatalf("QueryUsers: %v", err)
 				}
 				if len(users.listProjectIDs) != 1 {
@@ -167,7 +167,7 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				users := &stubQueryUsersService{}
 				h := queryUsersHandler(t, false, true, users)
-				_, err := h.QueryUsers(userCtx, tt.req, api.QueryUsersParams{})
+				_, err := h.QueryUsers(userCtx, tt.req, api.QueryUsersParams{ProjectID: "proj_home"})
 				assertDomainCode(t, err, domain.ErrUserPermissionDenied().Code)
 				if len(users.listProjectIDs) != 0 {
 					t.Fatalf("ListUsers must not run on a refused expansion, got %v", users.listProjectIDs)

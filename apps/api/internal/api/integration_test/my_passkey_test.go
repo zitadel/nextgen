@@ -80,7 +80,7 @@ func TestMyPasskeys(t *testing.T) {
 	}
 	remaining := func(t *testing.T, client *helpers.ApiClient) []string {
 		t.Helper()
-		resp, err := client.ListMyPasskeys(t.Context(), api.ListMyPasskeysParams{})
+		resp, err := client.ListMyPasskeys(t.Context(), api.ListMyPasskeysParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserPasskeysResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 		var ids []string
@@ -89,16 +89,20 @@ func TestMyPasskeys(t *testing.T) {
 		}
 		return ids
 	}
-	remove := func(t *testing.T, client *helpers.ApiClient, id string) api.DeleteMyPasskeyRes {
+	removeIn := func(t *testing.T, client *helpers.ApiClient, projectID, id string) api.DeleteMyPasskeyRes {
 		t.Helper()
-		resp, err := client.DeleteMyPasskey(t.Context(), api.DeleteMyPasskeyParams{PasskeyID: api.PasskeyID(id)})
+		resp, err := client.DeleteMyPasskey(t.Context(), api.DeleteMyPasskeyParams{ProjectID: api.ProjectID(projectID), PasskeyID: api.PasskeyID(id)})
 		require.NoError(t, err)
 		return resp
+	}
+	remove := func(t *testing.T, client *helpers.ApiClient, id string) api.DeleteMyPasskeyRes {
+		t.Helper()
+		return removeIn(t, client, project.ID, id)
 	}
 
 	listed := func(t *testing.T, client *helpers.ApiClient) map[string]api.UserPasskey {
 		t.Helper()
-		resp, err := client.ListMyPasskeys(t.Context(), api.ListMyPasskeysParams{})
+		resp, err := client.ListMyPasskeys(t.Context(), api.ListMyPasskeysParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ListUserPasskeysResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 		byID := make(map[string]api.UserPasskey)
@@ -109,7 +113,7 @@ func TestMyPasskeys(t *testing.T) {
 	}
 	rename := func(t *testing.T, client *helpers.ApiClient, id, name string) api.UpdateMyPasskeyRes {
 		t.Helper()
-		resp, err := client.UpdateMyPasskey(t.Context(), &api.UpdateMyPasskeyRequest{Name: name}, api.UpdateMyPasskeyParams{PasskeyID: api.PasskeyID(id)})
+		resp, err := client.UpdateMyPasskey(t.Context(), &api.UpdateMyPasskeyRequest{Name: name}, api.UpdateMyPasskeyParams{ProjectID: api.ProjectID(project.ID), PasskeyID: api.PasskeyID(id)})
 		require.NoError(t, err)
 		return resp
 	}
@@ -154,7 +158,7 @@ func TestMyPasskeys(t *testing.T) {
 		}))
 		client := clientOf(t, harness.CreateActiveSession(t, deployed.ID, user.ID))
 
-		refused := remove(t, client, id)
+		refused := removeIn(t, client, deployed.ID, id)
 
 		require.IsType(t, &api.DeleteMyPasskeyConflict{}, refused, helpers.MustMarshal(t, refused))
 		assert.Equal(t, api.ErrorCode(domain.ErrUserLastSignInMethod().Code), api.ErrorCode(refused.(*api.DeleteMyPasskeyConflict).Type))
@@ -239,7 +243,7 @@ func TestMyPasskeys(t *testing.T) {
 		before := listed(t, client)[id].Name
 
 		status, body := cookieRequest(t, &http.Cookie{Name: "__Host-zitadel_session", Value: token},
-			http.MethodPatch, "/users/me/passkeys/"+id, `{"name":""}`,
+			http.MethodPatch, "/projects/"+project.ID+"/users/me/passkeys/"+id, `{"name":""}`,
 			map[string]string{internalapi.CSRFHeader: internalapi.CSRFToken(token)})
 
 		assert.Equal(t, http.StatusBadRequest, status, body)
@@ -278,7 +282,7 @@ func TestMyPasskeys(t *testing.T) {
 		t.Parallel()
 		elsewhere, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
-		other := api.NewOptProjectID(api.ProjectID(elsewhere.ID))
+		other := api.ProjectID(elsewhere.ID)
 		userID := newUser(t)
 		client := signedIn(t, userID)
 		id := register(t, userID)

@@ -223,9 +223,11 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 		// access token names the grant it belongs to and outlives the
 		// session as the grant does.
 		var grantID string
+		specs := make([]audit.EmitSpec, 0, 2)
 		issued.Scopes = request.Scopes
 		if slices.Contains(request.Scopes, oidc.ScopeOfflineAccess) {
-			issued.RefreshToken, grantID, err = startRefreshGrant(ctx, stmts, crypter, domain.RefreshToken{
+			var refreshSpec *audit.EmitSpec
+			issued.RefreshToken, grantID, refreshSpec, err = startRefreshGrant(ctx, stmts, crypter, domain.RefreshToken{
 				ProjectID: request.ProjectID,
 				ClientID:  request.ClientID,
 				UserID:    request.UserID,
@@ -237,6 +239,7 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 			if err != nil {
 				return err
 			}
+			specs = append(specs, *refreshSpec)
 		}
 		var tokenID string
 		issued.AccessToken, tokenID, issued.ExpiresIn, err = signAccessToken(stmts, signer, accessTokenGrant{
@@ -251,7 +254,8 @@ func (s *authRequestService) RedeemCode(ctx context.Context, input RedeemCodeInp
 		if err != nil {
 			return err
 		}
-		return emitAuthTokenIssued(ctx, stmts, request.ProjectID, tokenID, &request.SessionID, &request.UserID, scopes, request.ClientID)
+		specs = append(specs, authTokenIssuedSpec(request.ProjectID, tokenID, &request.SessionID, &request.UserID, scopes, request.ClientID))
+		return audit.EmitBatch(ctx, stmts, specs...)
 	}); err != nil {
 		if _, ok := errors.AsType[*database.UnavailableError](err); ok {
 			return IssuedTokens{}, domain.ErrUnavailable().WithParent(err)

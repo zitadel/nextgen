@@ -15,9 +15,9 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const USERS_URL = "http://localhost/api/v1/users";
+const USERS_URL = `http://localhost/api/v1/projects/:projectId/users`;
 const USERS_QUERY_URL = `${USERS_URL}/query`;
-const SCHEMAS_URL = "http://localhost/api/v1/schemas";
+const SCHEMAS_URL = `http://localhost/api/v1/projects/:projectId/schemas`;
 
 /** The `business` shape from the design: one required email plus three optional strings. */
 const BUSINESS = {

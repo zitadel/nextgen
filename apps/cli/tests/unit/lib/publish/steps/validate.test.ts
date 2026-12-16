@@ -16,7 +16,7 @@ import {
   PASSWORD_POLICY,
 } from "@tests/helpers/config";
 import { answering, refusal, type Sent, answeringVariables } from "@tests/helpers/api-answers";
-import { PROJECT_ID, SECRET_VARIABLE } from "@tests/helpers/records";
+import { SECRET_VARIABLE } from "@tests/helpers/records";
 import { aSchemaListing } from "@tests/helpers/schemas";
 import { aStepContext } from "@tests/helpers/step-context";
 import { rejectionOf } from "@tests/helpers/thrown-value";
@@ -484,7 +484,6 @@ describe("validateStep", () => {
         }),
       ).toEqual([
         {
-          project_id: PROJECT_ID,
           object_type: "server-schema",
           revisions: "latest",
           limit: "1",

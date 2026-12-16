@@ -398,8 +398,7 @@ func TestSearchConfiguration(t *testing.T) {
 	}`)
 
 	flowSchema := harness.CreateUserSchema(t, f.project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
-	flowResp, err := f.client.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(
-		f.projectID(), newFlowDefinitionFixture("partner-sign-in", flowSchema)))
+	flowResp, err := f.client.PublishFlowDefinition(t.Context(), newCreateFlowDefinitionRequest(newFlowDefinitionFixture("partner-sign-in", flowSchema)), api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, flowResp, helpers.MustMarshal(t, flowResp))
 	flowID := flowResp.(*api.FlowDefinitionResponse).ID
@@ -637,10 +636,10 @@ func TestSearchAcrossProjects(t *testing.T) {
 		assert.Equal(t, teams, got.IncompleteTypes)
 	})
 
-	t.Run("a platform operator reads every project, bounded the same way", func(t *testing.T) {
+	t.Run("a platform admin reads every project, bounded the same way", func(t *testing.T) {
 		t.Parallel()
 		operator := platformUser(t)
-		grantPlatformOperator(t, operator)
+		grantPlatformAdmin(t, operator)
 		// More projects than one search reads exist whatever ran before.
 		for range 11 {
 			newProject(t, false)

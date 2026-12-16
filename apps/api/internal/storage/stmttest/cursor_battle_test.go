@@ -192,7 +192,7 @@ func battleProjects(t *testing.T, d dialect) {
 }
 
 // battleProjectsByName drains ListProjects under a name search and nothing
-// else, ordered by id: what a platform operator's search runs, since every
+// else, ordered by id: what a platform admin's search runs, since every
 // project is theirs to act on (ADR 075 §6).
 func battleProjectsByName(t *testing.T, d dialect) {
 	t.Helper()
@@ -250,7 +250,7 @@ func seedProjectsOutOfIDOrder(t *testing.T, stmts service.AllStatements) []strin
 }
 
 // battleProjectsByCreation drains ListProjects by creation time, which is what
-// a platform operator's console pages newest first (ADR 075 §6).
+// a platform admin's console pages newest first (ADR 075 §6).
 func battleProjectsByCreation(t *testing.T, d dialect) {
 	t.Helper()
 	want := seedProjectsOutOfIDOrder(t, d.stmts)

@@ -1,5 +1,6 @@
 get:
   operationId: getPolicyRevision
+  x-zitadel-availability: both
   summary: Get a policy revision by ID
   description: |
     Returns one revision of a policy, the newest or an older one.
@@ -16,7 +17,7 @@ get:
         - policy.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/policy-revision-id.yaml
   responses:
     '200':
