@@ -98,6 +98,12 @@ describe("signOut()", () => {
     expect(location.href).toBe(PAGE);
   });
 
+  signedIn("stays on the page when redirectTo is empty", async ({ location }) => {
+    await signOut({ redirectTo: "" });
+
+    expect(location.href).toBe(PAGE);
+  });
+
   signedIn.for(["/", "/bye?from=settings", "https://www.example.com/"])(
     "navigates to %j once signed out",
     async (redirectTo, { location }) => {

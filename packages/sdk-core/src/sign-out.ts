@@ -19,7 +19,7 @@ export interface ZitadelSignOutOptions {
    *
    * It must resolve to an `http:` or `https:` URL; anything else is refused before the session is
    * touched. It is chosen by the app, so another origin is allowed: never pass a value read from
-   * the page URL without checking it. When unset, the page stays where it is.
+   * the page URL without checking it. When unset or empty, the page stays where it is.
    */
   redirectTo?: string;
 }
@@ -102,7 +102,7 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
 
   // The store read again on `zitadel-signout`; waiting for it means the hooks already show the answer.
   await store.settled();
-  if (redirectTo !== undefined) {
+  if (redirectTo) {
     window.location.href = redirectTo;
   }
 }
