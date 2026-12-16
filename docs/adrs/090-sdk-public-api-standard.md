@@ -311,7 +311,7 @@ Reading state is a hook; doing something is a function. Every UI SDK and every w
 
 | Function | Options | Behavior |
 | --- | --- | --- |
-| `signIn` | `redirectTo`, `loginPath` (default `/login`) | navigates to `loginPath` with `?next=<redirectTo>`; `redirectTo` is a same-origin path, checked with the rule `<zitadel-login>` reads `next` by |
+| `signIn` | `redirectTo`, `loginPath` (default `/login`) | navigates to `loginPath` with `?next=<redirectTo>`; `redirectTo` is a same-origin path, checked with the same rule `<zitadel-login>` uses to read `next` |
 | `signOut` | `redirectTo` | revokes the session of the project of `configureZitadel()`, tells the other tabs, fires `zitadel-signout` on `document`, on which the stores and widgets read the session again, then navigates to an http(s) `redirectTo` |
 
 Both live in `@zitadel/sdk-core/session` and are re-exported as they are; no SDK has an implementation of its own. The revoke and what it tells the page and the other tabs are one implementation in `@zitadel/api`, which `<zitadel-logout>` uses too.

@@ -81,7 +81,7 @@ Outside components in the browser, `sessionStore()` returns the same shared read
 
 ## Signing in and signing out
 
-Reading the session is a hook, and doing something with it is a function. `signIn` and `signOut` are plain functions: call them from an event handler or any other code in the browser. They are not hooks and need no component. On a server they throw.
+Reading the session is a hook, and doing something with it is a function. `signIn` and `signOut` are plain functions: call them from an event handler or any other code in the browser. They are not hooks and need no component. On a server `signIn` throws and `signOut` rejects.
 
 ```ts
 import { signIn, signOut } from "@zitadel/sdk-react";

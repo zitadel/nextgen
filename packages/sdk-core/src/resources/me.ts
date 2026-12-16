@@ -267,8 +267,7 @@ function settledUser(snapshot: ZitadelSessionSnapshot): string | null | undefine
  * or one user to another, every store that `stores` returns reads again. A first settled answer that
  * names a user only records it, because an account store already reads on its own first subscribe. A
  * first answer of signed out reads again: it can be a sign-out after a session read that failed.
- * Likewise
- * and an answer that changes only `isRefreshing` or the error names the same user and reads nothing.
+ * An answer that changes only `isRefreshing` or the error names the same user and reads nothing.
  *
  * @param session - The session store to follow.
  * @param stores - Returns the account stores to read again.
