@@ -24,7 +24,7 @@ const Name = defineComponent({
 });
 
 describe("zitadel() plugin", () => {
-  it("registers the project when the app installs it", async () => {
+  it("registers the project synchronously inside app.use, so a router started after it sees it", () => {
     createApp({ render: () => null }).use(zitadel({ projectId: PROJECT_ID }));
 
     expect(getZitadelConfig()?.projectId).toBe(PROJECT_ID);
