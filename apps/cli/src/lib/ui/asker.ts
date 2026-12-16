@@ -4,6 +4,34 @@ import { Stdin } from "@/lib/stdin";
 
 import { QuestionError, type QuestionReason } from "./errors";
 
+/** How a script could have answered a question. */
+type Way = "none" | "flag" | "stdin" | "flag-or-stdin";
+
+/**
+ * The reason for a question nobody answered, by how it could have been
+ * answered: first without an example of doing so, then with one. A secret is
+ * never a flag, so its flag rows are those without one.
+ */
+const UNANSWERED: Readonly<
+  Record<"question" | "secret", Readonly<Record<Way, readonly [QuestionReason, QuestionReason]>>>
+> = {
+  question: {
+    none: ["question-unanswered", "question-unanswered-example"],
+    flag: ["question-unanswered-flag", "question-unanswered-flag-example"],
+    stdin: ["question-unanswered-stdin", "question-unanswered-stdin-example"],
+    "flag-or-stdin": [
+      "question-unanswered-flag-or-stdin",
+      "question-unanswered-flag-or-stdin-example",
+    ],
+  },
+  secret: {
+    none: ["secret-unanswered", "secret-unanswered-example"],
+    flag: ["secret-unanswered", "secret-unanswered-example"],
+    stdin: ["secret-unanswered-stdin", "secret-unanswered-stdin-example"],
+    "flag-or-stdin": ["secret-unanswered-stdin", "secret-unanswered-stdin-example"],
+  },
+};
+
 import { type AnyQuestion, DrawnPrompter, type Kind, type Prompter } from "./prompter";
 import type {
   Confirmer,
@@ -296,19 +324,18 @@ export class Asker implements Questions, Confirmer {
     const isText = kind === "text" || kind === "secret";
     const flag = kind === "secret" ? undefined : q.flag;
     const stdin = isText && q.stdin === true;
-    const way =
+    const way: Way =
       flag !== undefined && stdin
-        ? "-flag-or-stdin"
+        ? "flag-or-stdin"
         : flag !== undefined
-          ? "-flag"
+          ? "flag"
           : stdin
-            ? "-stdin"
-            : "";
-    const example = isText && q.retry !== undefined ? "-example" : "";
-    const subject = kind === "secret" ? "secret" : "question";
+            ? "stdin"
+            : "none";
+    const [plain, withExample] = UNANSWERED[kind === "secret" ? "secret" : "question"][way];
 
     return new QuestionError(`No ${q.name} supplied`, {
-      reason: `${subject}-unanswered${way}${example}` as QuestionReason,
+      reason: isText && q.retry !== undefined ? withExample : plain,
       advice: {
         flag,
         retry: q.retry,
