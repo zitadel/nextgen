@@ -77,6 +77,24 @@ async function visit(url: string, providers: Provider[] = []) {
   return { url: router.url, replaceUrl: ended.at(-1) };
 }
 
+/**
+ * A promise and the function that settles it, for a test that decides when something answers.
+ *
+ * @returns The promise, and its `resolve`.
+ */
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+  let settle: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((resolve) => {
+    settle = resolve;
+  });
+  return {
+    promise,
+    resolve: (value: T) => {
+      settle(value);
+    },
+  };
+}
+
 async function answeredWith(session: typeof SIGNED_IN | null): Promise<void> {
   applySession(session);
   await sessionStore().refresh();
@@ -477,6 +495,70 @@ describe("a guard whose redirect comes back to it", () => {
     const opened = await TestBed.inject(Router).navigateByUrl("/login");
 
     expect({ opened, reported }).toEqual(behindTheGuard);
+  });
+
+  it("signedIn() records nothing for a navigation that another one replaced", async ({
+    worker,
+  }) => {
+    applySession(null);
+    const session = deferred<undefined>();
+    const slow = deferred<boolean>();
+    const asked = deferred<undefined>();
+    const entered = deferred<undefined>();
+    worker.use(
+      http.get(
+        "*/sessions/me",
+        async () => {
+          asked.resolve(undefined);
+          await session.promise;
+          return HttpResponse.json(
+            { code: "auth.unauthorized", message: "no session cookie" },
+            { status: 401 },
+          );
+        },
+        { once: true },
+      ),
+    );
+    const store = createSessionStore({
+      config: () => {
+        return { projectId: PROJECT_ID, proxyPath: "/__nextgen" };
+      },
+      events: new EventTarget(),
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          ...ROUTES,
+          {
+            path: "slow",
+            component: Page,
+            canActivate: [
+              () => {
+                entered.resolve(undefined);
+                return slow.promise;
+              },
+            ],
+          },
+        ]),
+        { provide: ZITADEL_SESSION_STORE, useValue: store },
+      ],
+    });
+    const router = TestBed.inject(Router);
+
+    const replaced = router.navigateByUrl("/profile");
+    await asked.promise;
+    const other = router.navigateByUrl("/slow");
+    await entered.promise;
+    session.resolve(undefined);
+    await store.settled();
+    await new Promise((resolve) => {
+      setTimeout(resolve);
+    });
+    slow.resolve(true);
+    await Promise.all([replaced, other]);
+    await router.navigateByUrl("/profile");
+
+    expect(router.url).toBe("/login?next=%2Fprofile");
   });
 
   it("signedOut() opens its page when a route redirects redirectTo back to it", async () => {

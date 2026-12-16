@@ -86,7 +86,9 @@ function redirectsSoFar(router: Router): GuardRedirects {
  * The target always reaches the address bar, also when the navigation it replaces asked for
  * `skipLocationChange` or another `browserUrl`: the sign-in widget reads `next` from there.
  *
- * @param router - The application's router, inside the navigation that is redirected.
+ * @param router - The application's router.
+ * @param asked - The id of the navigation that asked the guard, read before the guard waited.
+ *   Nothing is recorded once another navigation has taken over, because the router drops the answer.
  * @param target - Where to go.
  * @param before - The redirects that led here.
  * @param guard - The key of the guard that redirects.
@@ -95,15 +97,15 @@ function redirectsSoFar(router: Router): GuardRedirects {
  */
 function redirect(
   router: Router,
+  asked: number | undefined,
   target: UrlTree,
   before: GuardRedirects,
   guard: string,
   signedOut: boolean,
 ): RedirectCommand {
-  const navigation = router.getCurrentNavigation();
-  if (navigation) {
+  if (asked !== undefined && router.getCurrentNavigation()?.id === asked) {
     redirects.set(router, {
-      navigation: navigation.id + 1,
+      navigation: asked + 1,
       guards: new Set([...before.guards, guard]),
       signedOut,
     });
@@ -261,6 +263,7 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     const location = inject(Location);
     const document = inject(DOCUMENT);
     const errors = inject(ErrorHandler);
+    const asked = router.getCurrentNavigation()?.id;
     const before = redirectsSoFar(router);
     const snapshot = await answer(inject(ZitadelSessionService), (status) => {
       return status === "unauthenticated" && !before.signedOut;
@@ -283,7 +286,7 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
         { ...login.queryParams, ...returnQuery(location, document, state.url) },
         login.fragment,
       );
-      return redirect(router, target, before, guard, true);
+      return redirect(router, asked, target, before, guard, true);
     }
     throw new Error(
       `signedIn() could not tell whether a user is signed in, so it did not open "${state.url}"${snapshot.error ? `: ${snapshot.error.message}` : "."}`,
@@ -334,6 +337,7 @@ export function signedOut(
     if (PENDING_SIGN_IN_PARAMS.some((param) => query.has(param) || pageQuery.has(param))) {
       return true;
     }
+    const asked = router.getCurrentNavigation()?.id;
     const before = redirectsSoFar(router);
     if (before.guards.has(guard)) {
       return true;
@@ -342,7 +346,7 @@ export function signedOut(
       return status === "authenticated" || !before.signedOut;
     });
     if (snapshot.status === "authenticated" && !snapshot.error) {
-      return redirect(router, router.parseUrl(redirectTo), before, guard, false);
+      return redirect(router, asked, router.parseUrl(redirectTo), before, guard, false);
     }
     return true;
   });
