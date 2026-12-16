@@ -92,7 +92,7 @@ type Invoker interface {
 	// transaction.
 	//
 	// A release is a snapshot of the project's configuration. A failure anywhere leaves no revision and no
-	// release. The caller records nothing. The CLI's `deploy` command builds its release with this
+	// release. The caller records nothing. The CLI's `release create` command builds its release with this
 	// operation.
 	//
 	// If the project already holds a release with the same content, the same `content_hash`, the request
@@ -134,7 +134,7 @@ type Invoker interface {
 	// transaction.
 	//
 	// A release is a snapshot of the project's configuration. A failure anywhere leaves no revision and no
-	// release. The caller records nothing. The CLI's `deploy` command builds its release with this
+	// release. The caller records nothing. The CLI's `release create` command builds its release with this
 	// operation.
 	//
 	// If the project already holds a release with the same content, the same `content_hash`, the request
@@ -1497,6 +1497,21 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/branding/{branding_id}
 	GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error)
+	// GetConfiguration invokes getConfiguration operation.
+	//
+	// Returns what the project's primary origins serve: the revision last applied, when it went live, and
+	// each resource with its revision.
+	//
+	// `revision` names what the project serves. It changes whenever an apply changes that, so two reads
+	// with the same revision saw the same configuration.
+	//
+	// A project nothing has been applied to answers `200` with `revision` null and no resources.
+	//
+	// Read `revision` before checking a change, and pass it as `expected_revision` to `setConfiguration`:
+	// the apply is then refused if someone else changed the project in between.
+	//
+	// GET /projects/{project_id}/configuration
+	GetConfiguration(ctx context.Context, params GetConfigurationParams) (GetConfigurationRes, error)
 	// GetDelegation invokes getDelegation operation.
 	//
 	// Returns a delegation, revoked, expired or not.
@@ -1823,6 +1838,24 @@ type Invoker interface {
 	//
 	// GET /platform/branding/{branding_id}
 	GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (GetPlatformBrandingRes, error)
+	// GetPlatformConfiguration invokes getPlatformConfiguration operation.
+	//
+	// Returns what the project's primary origins serve: the revision last applied, when it went live, and
+	// each resource with its revision.
+	//
+	// `revision` names what the project serves. It changes whenever an apply changes that, so two reads
+	// with the same revision saw the same configuration.
+	//
+	// A project nothing has been applied to answers `200` with `revision` null and no resources.
+	//
+	// Read `revision` before checking a change, and pass it as `expected_revision` to `setConfiguration`:
+	// the apply is then refused if someone else changed the project in between.
+	//
+	// The platform's own `getConfiguration`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/configuration
+	GetPlatformConfiguration(ctx context.Context) (GetPlatformConfigurationRes, error)
 	// GetPlatformDelegation invokes getPlatformDelegation operation.
 	//
 	// Returns a delegation, revoked, expired or not.
@@ -4054,6 +4087,83 @@ type Invoker interface {
 	//
 	// POST /platform/search
 	Search(ctx context.Context, request *SearchRequest, params SearchParams) (SearchRes, error)
+	// SetConfiguration invokes setConfiguration operation.
+	//
+	// Makes the bundle the whole configuration the project's primary origins serve, in one step: every
+	// resource in `.zitadel/` as authored on disk, grouped by kind.
+	//
+	// The apply is atomic. Either the project serves the whole bundle when the request answers, or nothing
+	// changed: a failure anywhere leaves no revision behind and the project keeps serving what it served.
+	// The bundle is the whole truth, so a resource it leaves out is no longer served. The CLI's `deploy`
+	// command applies with this operation.
+	//
+	// Every resource is checked as its kind's create endpoint checks it, and every failure is reported at
+	// once: the request answers `400` with `rel.invalid`, and `details.resources` lists each resource that
+	// failed. A handle that resolves neither in the bundle nor in the project answers
+	// `rel.unresolved_reference`. A variable the bundle references and the project holds no value for
+	// answers `dep.variables_missing`, naming the variables. The apply freezes the values of the variables
+	// it references, as a deployment does.
+	//
+	// The request answers `200` with the `revision` the project now serves and the resources the apply
+	// added, changed or removed. Applying the bundle a project already serves answers `200` with
+	// `changed: false` and writes nothing.
+	//
+	// Send `expected_revision` to apply only if the project still serves the revision the change was
+	// checked against. Applies to one project run one at a time, so the check holds until the apply is
+	// live. A project that serves another revision answers `409 cfg.conflict` with that revision.
+	//
+	// Send `dry_run: true` to run every check and learn what would change without changing it. A dry run
+	// of a bundle the project has not held before answers `revision: null`.
+	//
+	// Applying writes revisions and replaces what the project serves, so it needs `release.write` and
+	// `deployment.write`, and the write scope of every kind the bundle carries a resource of:
+	// `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`, `application.write`,
+	// `policy.write` and `oauth_settings.write`. A missing scope answers `403` with
+	// `rel.permission_denied`, naming the kind. An empty kind needs no scope. A dry run needs the same
+	// scopes.
+	//
+	// PUT /projects/{project_id}/configuration
+	SetConfiguration(ctx context.Context, request *SetConfigurationRequest, params SetConfigurationParams) (SetConfigurationRes, error)
+	// SetPlatformConfiguration invokes setPlatformConfiguration operation.
+	//
+	// Makes the bundle the whole configuration the project's primary origins serve, in one step: every
+	// resource in `.zitadel/` as authored on disk, grouped by kind.
+	//
+	// The apply is atomic. Either the project serves the whole bundle when the request answers, or nothing
+	// changed: a failure anywhere leaves no revision behind and the project keeps serving what it served.
+	// The bundle is the whole truth, so a resource it leaves out is no longer served. The CLI's `deploy`
+	// command applies with this operation.
+	//
+	// Every resource is checked as its kind's create endpoint checks it, and every failure is reported at
+	// once: the request answers `400` with `rel.invalid`, and `details.resources` lists each resource that
+	// failed. A handle that resolves neither in the bundle nor in the project answers
+	// `rel.unresolved_reference`. A variable the bundle references and the project holds no value for
+	// answers `dep.variables_missing`, naming the variables. The apply freezes the values of the variables
+	// it references, as a deployment does.
+	//
+	// The request answers `200` with the `revision` the project now serves and the resources the apply
+	// added, changed or removed. Applying the bundle a project already serves answers `200` with
+	// `changed: false` and writes nothing.
+	//
+	// Send `expected_revision` to apply only if the project still serves the revision the change was
+	// checked against. Applies to one project run one at a time, so the check holds until the apply is
+	// live. A project that serves another revision answers `409 cfg.conflict` with that revision.
+	//
+	// Send `dry_run: true` to run every check and learn what would change without changing it. A dry run
+	// of a bundle the project has not held before answers `revision: null`.
+	//
+	// Applying writes revisions and replaces what the project serves, so it needs `release.write` and
+	// `deployment.write`, and the write scope of every kind the bundle carries a resource of:
+	// `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`, `application.write`,
+	// `policy.write` and `oauth_settings.write`. A missing scope answers `403` with
+	// `rel.permission_denied`, naming the kind. An empty kind needs no scope. A dry run needs the same
+	// scopes.
+	//
+	// The platform's own `setConfiguration`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// PUT /platform/configuration
+	SetPlatformConfiguration(ctx context.Context, request *SetConfigurationRequest) (SetPlatformConfigurationRes, error)
 	// SetPlatformTeamRole invokes setPlatformTeamRole operation.
 	//
 	// Gives an active member of a team `admin`, `editor` or `viewer` on the team, in place of the role
@@ -5084,7 +5194,7 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 // transaction.
 //
 // A release is a snapshot of the project's configuration. A failure anywhere leaves no revision and no
-// release. The caller records nothing. The CLI's `deploy` command builds its release with this
+// release. The caller records nothing. The CLI's `release create` command builds its release with this
 // operation.
 //
 // If the project already holds a release with the same content, the same `content_hash`, the request
@@ -5245,7 +5355,7 @@ func (c *Client) sendBuildPlatformRelease(ctx context.Context, request *BuildRel
 // transaction.
 //
 // A release is a snapshot of the project's configuration. A failure anywhere leaves no revision and no
-// release. The caller records nothing. The CLI's `deploy` command builds its release with this
+// release. The caller records nothing. The CLI's `release create` command builds its release with this
 // operation.
 //
 // If the project already holds a release with the same content, the same `content_hash`, the request
@@ -14236,6 +14346,150 @@ func (c *Client) sendGetBranding(ctx context.Context, params GetBrandingParams) 
 	return result, nil
 }
 
+// GetConfiguration invokes getConfiguration operation.
+//
+// Returns what the project's primary origins serve: the revision last applied, when it went live, and
+// each resource with its revision.
+//
+// `revision` names what the project serves. It changes whenever an apply changes that, so two reads
+// with the same revision saw the same configuration.
+//
+// A project nothing has been applied to answers `200` with `revision` null and no resources.
+//
+// Read `revision` before checking a change, and pass it as `expected_revision` to `setConfiguration`:
+// the apply is then refused if someone else changed the project in between.
+//
+// GET /projects/{project_id}/configuration
+func (c *Client) GetConfiguration(ctx context.Context, params GetConfigurationParams) (GetConfigurationRes, error) {
+	res, err := c.sendGetConfiguration(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetConfiguration(ctx context.Context, params GetConfigurationParams) (res GetConfigurationRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getConfiguration"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/configuration"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetConfigurationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/configuration"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetConfigurationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetConfigurationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetDelegation invokes getDelegation operation.
 //
 // Returns a delegation, revoked, expired or not.
@@ -17925,6 +18179,131 @@ func (c *Client) sendGetPlatformBranding(ctx context.Context, params GetPlatform
 
 	stage = "DecodeResponse"
 	result, err := decodeGetPlatformBrandingResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetPlatformConfiguration invokes getPlatformConfiguration operation.
+//
+// Returns what the project's primary origins serve: the revision last applied, when it went live, and
+// each resource with its revision.
+//
+// `revision` names what the project serves. It changes whenever an apply changes that, so two reads
+// with the same revision saw the same configuration.
+//
+// A project nothing has been applied to answers `200` with `revision` null and no resources.
+//
+// Read `revision` before checking a change, and pass it as `expected_revision` to `setConfiguration`:
+// the apply is then refused if someone else changed the project in between.
+//
+// The platform's own `getConfiguration`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/configuration
+func (c *Client) GetPlatformConfiguration(ctx context.Context) (GetPlatformConfigurationRes, error) {
+	res, err := c.sendGetPlatformConfiguration(ctx)
+	return res, err
+}
+
+func (c *Client) sendGetPlatformConfiguration(ctx context.Context) (res GetPlatformConfigurationRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getPlatformConfiguration"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/configuration"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformConfigurationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/configuration"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetPlatformConfigurationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetPlatformConfigurationResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -41226,6 +41605,343 @@ func (c *Client) sendSearch(ctx context.Context, request *SearchRequest, params 
 
 	stage = "DecodeResponse"
 	result, err := decodeSearchResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// SetConfiguration invokes setConfiguration operation.
+//
+// Makes the bundle the whole configuration the project's primary origins serve, in one step: every
+// resource in `.zitadel/` as authored on disk, grouped by kind.
+//
+// The apply is atomic. Either the project serves the whole bundle when the request answers, or nothing
+// changed: a failure anywhere leaves no revision behind and the project keeps serving what it served.
+// The bundle is the whole truth, so a resource it leaves out is no longer served. The CLI's `deploy`
+// command applies with this operation.
+//
+// Every resource is checked as its kind's create endpoint checks it, and every failure is reported at
+// once: the request answers `400` with `rel.invalid`, and `details.resources` lists each resource that
+// failed. A handle that resolves neither in the bundle nor in the project answers
+// `rel.unresolved_reference`. A variable the bundle references and the project holds no value for
+// answers `dep.variables_missing`, naming the variables. The apply freezes the values of the variables
+// it references, as a deployment does.
+//
+// The request answers `200` with the `revision` the project now serves and the resources the apply
+// added, changed or removed. Applying the bundle a project already serves answers `200` with
+// `changed: false` and writes nothing.
+//
+// Send `expected_revision` to apply only if the project still serves the revision the change was
+// checked against. Applies to one project run one at a time, so the check holds until the apply is
+// live. A project that serves another revision answers `409 cfg.conflict` with that revision.
+//
+// Send `dry_run: true` to run every check and learn what would change without changing it. A dry run
+// of a bundle the project has not held before answers `revision: null`.
+//
+// Applying writes revisions and replaces what the project serves, so it needs `release.write` and
+// `deployment.write`, and the write scope of every kind the bundle carries a resource of:
+// `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`, `application.write`,
+// `policy.write` and `oauth_settings.write`. A missing scope answers `403` with
+// `rel.permission_denied`, naming the kind. An empty kind needs no scope. A dry run needs the same
+// scopes.
+//
+// PUT /projects/{project_id}/configuration
+func (c *Client) SetConfiguration(ctx context.Context, request *SetConfigurationRequest, params SetConfigurationParams) (SetConfigurationRes, error) {
+	res, err := c.sendSetConfiguration(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendSetConfiguration(ctx context.Context, request *SetConfigurationRequest, params SetConfigurationParams) (res SetConfigurationRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("setConfiguration"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/configuration"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, SetConfigurationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/configuration"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeSetConfigurationRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, SetConfigurationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeSetConfigurationResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// SetPlatformConfiguration invokes setPlatformConfiguration operation.
+//
+// Makes the bundle the whole configuration the project's primary origins serve, in one step: every
+// resource in `.zitadel/` as authored on disk, grouped by kind.
+//
+// The apply is atomic. Either the project serves the whole bundle when the request answers, or nothing
+// changed: a failure anywhere leaves no revision behind and the project keeps serving what it served.
+// The bundle is the whole truth, so a resource it leaves out is no longer served. The CLI's `deploy`
+// command applies with this operation.
+//
+// Every resource is checked as its kind's create endpoint checks it, and every failure is reported at
+// once: the request answers `400` with `rel.invalid`, and `details.resources` lists each resource that
+// failed. A handle that resolves neither in the bundle nor in the project answers
+// `rel.unresolved_reference`. A variable the bundle references and the project holds no value for
+// answers `dep.variables_missing`, naming the variables. The apply freezes the values of the variables
+// it references, as a deployment does.
+//
+// The request answers `200` with the `revision` the project now serves and the resources the apply
+// added, changed or removed. Applying the bundle a project already serves answers `200` with
+// `changed: false` and writes nothing.
+//
+// Send `expected_revision` to apply only if the project still serves the revision the change was
+// checked against. Applies to one project run one at a time, so the check holds until the apply is
+// live. A project that serves another revision answers `409 cfg.conflict` with that revision.
+//
+// Send `dry_run: true` to run every check and learn what would change without changing it. A dry run
+// of a bundle the project has not held before answers `revision: null`.
+//
+// Applying writes revisions and replaces what the project serves, so it needs `release.write` and
+// `deployment.write`, and the write scope of every kind the bundle carries a resource of:
+// `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`, `application.write`,
+// `policy.write` and `oauth_settings.write`. A missing scope answers `403` with
+// `rel.permission_denied`, naming the kind. An empty kind needs no scope. A dry run needs the same
+// scopes.
+//
+// The platform's own `setConfiguration`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// PUT /platform/configuration
+func (c *Client) SetPlatformConfiguration(ctx context.Context, request *SetConfigurationRequest) (SetPlatformConfigurationRes, error) {
+	res, err := c.sendSetPlatformConfiguration(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendSetPlatformConfiguration(ctx context.Context, request *SetConfigurationRequest) (res SetPlatformConfigurationRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("setPlatformConfiguration"),
+		semconv.HTTPRequestMethodKey.String("PUT"),
+		semconv.URLTemplateKey.String("/platform/configuration"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, SetPlatformConfigurationOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/configuration"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "PUT", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeSetPlatformConfigurationRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, SetPlatformConfigurationOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeSetPlatformConfigurationResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

@@ -102,6 +102,16 @@ tags:
       A policy holds the settings an operation is checked against, such as a
       password policy's minimum length. A project publishes them per guarded
       operation, and every publish is an immutable revision.
+  - name: Configuration
+    description: |
+      A project's configuration is everything its sign-in serves: schemas,
+      flow definitions, branding, identity providers, applications, policies
+      and OAuth settings.
+
+      Apply the files in your `.zitadel/` directory in one step. The project
+      serves the whole bundle afterwards, or nothing changed. Read the
+      revision a project serves to tell whether it still is the one a change
+      was checked against.
   - name: Releases
     description: |
       A release is a snapshot of a project's configuration: one revision of
@@ -351,6 +361,8 @@ paths:
     $ref: endpoints/policies/by_id/revisions/methods.yaml
   /projects/{project_id}/policies/revisions/{revision_id}:
     $ref: endpoints/policies/revisions/by_id/methods.yaml
+  /projects/{project_id}/configuration:
+    $ref: endpoints/configuration/methods.yaml
   /projects/{project_id}/releases:
     $ref: endpoints/releases/methods.yaml
   /projects/{project_id}/releases/build:

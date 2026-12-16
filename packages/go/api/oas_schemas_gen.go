@@ -14034,6 +14034,7 @@ func (*BadRequestResponse) getApplicationRes()                  {}
 func (*BadRequestResponse) getApplicationRevisionRes()          {}
 func (*BadRequestResponse) getAuthAttemptRes()                  {}
 func (*BadRequestResponse) getBrandingRes()                     {}
+func (*BadRequestResponse) getConfigurationRes()                {}
 func (*BadRequestResponse) getDelegationRes()                   {}
 func (*BadRequestResponse) getDeploymentRes()                   {}
 func (*BadRequestResponse) getIdpRes()                          {}
@@ -14055,6 +14056,7 @@ func (*BadRequestResponse) getPlatformApplicationRes()          {}
 func (*BadRequestResponse) getPlatformApplicationRevisionRes()  {}
 func (*BadRequestResponse) getPlatformAuthAttemptRes()          {}
 func (*BadRequestResponse) getPlatformBrandingRes()             {}
+func (*BadRequestResponse) getPlatformConfigurationRes()        {}
 func (*BadRequestResponse) getPlatformDelegationRes()           {}
 func (*BadRequestResponse) getPlatformDeploymentRes()           {}
 func (*BadRequestResponse) getPlatformIdpRes()                  {}
@@ -19812,6 +19814,64 @@ func NewPasskeyFactorPayloadCompletedFactorPayload(v PasskeyFactorPayload) Compl
 	return s
 }
 
+// What the project's primary origins serve. Every field is null or empty for a project nothing has
+// been applied to.
+// Ref: #
+type Configuration struct {
+	// The revision the project serves. It changes whenever an apply changes what the project serves, and
+	// applying the same bundle again keeps it. Null when nothing has been applied.
+	Revision NilReleaseContentHash `json:"revision"`
+	// When that revision went live. Null when nothing has been applied.
+	AppliedAt NilDateTime `json:"applied_at"`
+	// The message the apply recorded. Null when it recorded none.
+	Message NilString `json:"message"`
+	// Every resource the project serves and the revision of it, sorted by kind and then by handle.
+	Resources []ReleasePointer `json:"resources"`
+}
+
+// GetRevision returns the value of Revision.
+func (s *Configuration) GetRevision() NilReleaseContentHash {
+	return s.Revision
+}
+
+// GetAppliedAt returns the value of AppliedAt.
+func (s *Configuration) GetAppliedAt() NilDateTime {
+	return s.AppliedAt
+}
+
+// GetMessage returns the value of Message.
+func (s *Configuration) GetMessage() NilString {
+	return s.Message
+}
+
+// GetResources returns the value of Resources.
+func (s *Configuration) GetResources() []ReleasePointer {
+	return s.Resources
+}
+
+// SetRevision sets the value of Revision.
+func (s *Configuration) SetRevision(val NilReleaseContentHash) {
+	s.Revision = val
+}
+
+// SetAppliedAt sets the value of AppliedAt.
+func (s *Configuration) SetAppliedAt(val NilDateTime) {
+	s.AppliedAt = val
+}
+
+// SetMessage sets the value of Message.
+func (s *Configuration) SetMessage(val NilString) {
+	s.Message = val
+}
+
+// SetResources sets the value of Resources.
+func (s *Configuration) SetResources(val []ReleasePointer) {
+	s.Resources = val
+}
+
+func (*Configuration) getConfigurationRes()         {}
+func (*Configuration) getPlatformConfigurationRes() {}
+
 // The resources of a project's `.zitadel/` directory as authored on disk, grouped by kind.
 //
 // Resources reference each other by handle. A flow definition's `user_schema` names a schema by its
@@ -20036,6 +20096,187 @@ func NewSchemaURLConfigurationBundleSchemasItem(v SchemaURL) ConfigurationBundle
 	var s ConfigurationBundleSchemasItem
 	s.SetSchemaURL(v)
 	return s
+}
+
+// One resource an apply adds, changes or removes.
+// Ref: #
+type ConfigurationChange struct {
+	Kind ReleasePointerKind `json:"kind"`
+	// Which resource of that kind: a schema's `objectType`, a flow definition's `name`, an IdP
+	// connection's or application's `slug`, a policy's name, and `default` for branding and OAuth
+	// settings.
+	Handle string `json:"handle"`
+	// What the apply does to the resource.
+	//
+	//  - `added` — the bundle serves it and the project did not
+	//  - `changed` — both serve it, with other content
+	//  - `removed` — the project served it and the bundle leaves it out
+	Change ConfigurationChangeChange `json:"change"`
+}
+
+// GetKind returns the value of Kind.
+func (s *ConfigurationChange) GetKind() ReleasePointerKind {
+	return s.Kind
+}
+
+// GetHandle returns the value of Handle.
+func (s *ConfigurationChange) GetHandle() string {
+	return s.Handle
+}
+
+// GetChange returns the value of Change.
+func (s *ConfigurationChange) GetChange() ConfigurationChangeChange {
+	return s.Change
+}
+
+// SetKind sets the value of Kind.
+func (s *ConfigurationChange) SetKind(val ReleasePointerKind) {
+	s.Kind = val
+}
+
+// SetHandle sets the value of Handle.
+func (s *ConfigurationChange) SetHandle(val string) {
+	s.Handle = val
+}
+
+// SetChange sets the value of Change.
+func (s *ConfigurationChange) SetChange(val ConfigurationChangeChange) {
+	s.Change = val
+}
+
+// What the apply does to the resource.
+//
+//   - `added` — the bundle serves it and the project did not
+//   - `changed` — both serve it, with other content
+//   - `removed` — the project served it and the bundle leaves it out
+type ConfigurationChangeChange string
+
+const (
+	ConfigurationChangeChangeAdded   ConfigurationChangeChange = "added"
+	ConfigurationChangeChangeChanged ConfigurationChangeChange = "changed"
+	ConfigurationChangeChangeRemoved ConfigurationChangeChange = "removed"
+)
+
+// AllValues returns all ConfigurationChangeChange values.
+func (ConfigurationChangeChange) AllValues() []ConfigurationChangeChange {
+	return []ConfigurationChangeChange{
+		ConfigurationChangeChangeAdded,
+		ConfigurationChangeChangeChanged,
+		ConfigurationChangeChangeRemoved,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConfigurationChangeChange) MarshalText() ([]byte, error) {
+	switch s {
+	case ConfigurationChangeChangeAdded:
+		return []byte(s), nil
+	case ConfigurationChangeChangeChanged:
+		return []byte(s), nil
+	case ConfigurationChangeChangeRemoved:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConfigurationChangeChange) UnmarshalText(data []byte) error {
+	switch ConfigurationChangeChange(data) {
+	case ConfigurationChangeChangeAdded:
+		*s = ConfigurationChangeChangeAdded
+		return nil
+	case ConfigurationChangeChangeChanged:
+		*s = ConfigurationChangeChangeChanged
+		return nil
+	case ConfigurationChangeChangeRemoved:
+		*s = ConfigurationChangeChangeRemoved
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Merged schema.
+// Ref: #
+type ConfigurationConflict struct {
+	Code ErrorCode `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Merged property.
+	Details OptConfigurationConflictDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ConfigurationConflict) GetCode() ErrorCode {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ConfigurationConflict) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ConfigurationConflict) GetDetails() OptConfigurationConflictDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ConfigurationConflict) SetCode(val ErrorCode) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ConfigurationConflict) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ConfigurationConflict) SetDetails(val OptConfigurationConflictDetails) {
+	s.Details = val
+}
+
+func (*ConfigurationConflict) setConfigurationRes()         {}
+func (*ConfigurationConflict) setPlatformConfigurationRes() {}
+
+// Merged schema.
+type ConfigurationConflictDetails struct {
+	// The revision the project serves, null when nothing has been applied to it. Check the change against
+	// it, then apply with it as `expected_revision`.
+	Revision        OptNilReleaseContentHash `json:"revision"`
+	AdditionalProps ConfigurationConflictDetailsAdditional
+}
+
+// GetRevision returns the value of Revision.
+func (s *ConfigurationConflictDetails) GetRevision() OptNilReleaseContentHash {
+	return s.Revision
+}
+
+// GetAdditionalProps returns the value of AdditionalProps.
+func (s *ConfigurationConflictDetails) GetAdditionalProps() ConfigurationConflictDetailsAdditional {
+	return s.AdditionalProps
+}
+
+// SetRevision sets the value of Revision.
+func (s *ConfigurationConflictDetails) SetRevision(val OptNilReleaseContentHash) {
+	s.Revision = val
+}
+
+// SetAdditionalProps sets the value of AdditionalProps.
+func (s *ConfigurationConflictDetails) SetAdditionalProps(val ConfigurationConflictDetailsAdditional) {
+	s.AdditionalProps = val
+}
+
+type ConfigurationConflictDetailsAdditional map[string]jx.Raw
+
+func (s *ConfigurationConflictDetailsAdditional) init() ConfigurationConflictDetailsAdditional {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
 }
 
 // What the signed-in user consented to a client doing with an API: their answer for each scope the
@@ -44507,6 +44748,234 @@ func NewBrndNotFoundGetBrandingNotFound(v BrndNotFound) GetBrandingNotFound {
 func (*GetBrandingNotFound) getBrandingRes()         {}
 func (*GetBrandingNotFound) getPlatformBrandingRes() {}
 
+// GetConfigurationForbidden represents sum type.
+type GetConfigurationForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  GetConfigurationForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	DepPermissionDenied   DepPermissionDenied
+	RelPermissionDenied   RelPermissionDenied
+}
+
+// GetConfigurationForbiddenType is oneOf type of GetConfigurationForbidden.
+type GetConfigurationForbiddenType string
+
+// Possible values for GetConfigurationForbiddenType.
+const (
+	AuthProjectMismatchGetConfigurationForbidden   GetConfigurationForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientGetConfigurationForbidden GetConfigurationForbiddenType = "auth.scope_insufficient"
+	DepPermissionDeniedGetConfigurationForbidden   GetConfigurationForbiddenType = "dep.permission_denied"
+	RelPermissionDeniedGetConfigurationForbidden   GetConfigurationForbiddenType = "rel.permission_denied"
+)
+
+// IsAuthProjectMismatch reports whether GetConfigurationForbidden is AuthProjectMismatch.
+func (s GetConfigurationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetConfigurationForbidden
+}
+
+// IsAuthScopeInsufficient reports whether GetConfigurationForbidden is AuthScopeInsufficient.
+func (s GetConfigurationForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetConfigurationForbidden
+}
+
+// IsDepPermissionDenied reports whether GetConfigurationForbidden is DepPermissionDenied.
+func (s GetConfigurationForbidden) IsDepPermissionDenied() bool {
+	return s.Type == DepPermissionDeniedGetConfigurationForbidden
+}
+
+// IsRelPermissionDenied reports whether GetConfigurationForbidden is RelPermissionDenied.
+func (s GetConfigurationForbidden) IsRelPermissionDenied() bool {
+	return s.Type == RelPermissionDeniedGetConfigurationForbidden
+}
+
+// SetAuthProjectMismatch sets GetConfigurationForbidden to AuthProjectMismatch.
+func (s *GetConfigurationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetConfigurationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetConfigurationForbidden is AuthProjectMismatch.
+func (s GetConfigurationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetConfigurationForbidden returns new GetConfigurationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetConfigurationForbidden(v AuthProjectMismatch) GetConfigurationForbidden {
+	var s GetConfigurationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets GetConfigurationForbidden to AuthScopeInsufficient.
+func (s *GetConfigurationForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetConfigurationForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetConfigurationForbidden is AuthScopeInsufficient.
+func (s GetConfigurationForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetConfigurationForbidden returns new GetConfigurationForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetConfigurationForbidden(v AuthScopeInsufficient) GetConfigurationForbidden {
+	var s GetConfigurationForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetDepPermissionDenied sets GetConfigurationForbidden to DepPermissionDenied.
+func (s *GetConfigurationForbidden) SetDepPermissionDenied(v DepPermissionDenied) {
+	s.Type = DepPermissionDeniedGetConfigurationForbidden
+	s.DepPermissionDenied = v
+}
+
+// GetDepPermissionDenied returns DepPermissionDenied and true boolean if GetConfigurationForbidden is DepPermissionDenied.
+func (s GetConfigurationForbidden) GetDepPermissionDenied() (v DepPermissionDenied, ok bool) {
+	if !s.IsDepPermissionDenied() {
+		return v, false
+	}
+	return s.DepPermissionDenied, true
+}
+
+// NewDepPermissionDeniedGetConfigurationForbidden returns new GetConfigurationForbidden from DepPermissionDenied.
+func NewDepPermissionDeniedGetConfigurationForbidden(v DepPermissionDenied) GetConfigurationForbidden {
+	var s GetConfigurationForbidden
+	s.SetDepPermissionDenied(v)
+	return s
+}
+
+// SetRelPermissionDenied sets GetConfigurationForbidden to RelPermissionDenied.
+func (s *GetConfigurationForbidden) SetRelPermissionDenied(v RelPermissionDenied) {
+	s.Type = RelPermissionDeniedGetConfigurationForbidden
+	s.RelPermissionDenied = v
+}
+
+// GetRelPermissionDenied returns RelPermissionDenied and true boolean if GetConfigurationForbidden is RelPermissionDenied.
+func (s GetConfigurationForbidden) GetRelPermissionDenied() (v RelPermissionDenied, ok bool) {
+	if !s.IsRelPermissionDenied() {
+		return v, false
+	}
+	return s.RelPermissionDenied, true
+}
+
+// NewRelPermissionDeniedGetConfigurationForbidden returns new GetConfigurationForbidden from RelPermissionDenied.
+func NewRelPermissionDeniedGetConfigurationForbidden(v RelPermissionDenied) GetConfigurationForbidden {
+	var s GetConfigurationForbidden
+	s.SetRelPermissionDenied(v)
+	return s
+}
+
+func (*GetConfigurationForbidden) getConfigurationRes()         {}
+func (*GetConfigurationForbidden) getPlatformConfigurationRes() {}
+
+// GetConfigurationNotFound represents sum type.
+type GetConfigurationNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         GetConfigurationNotFoundType
+	DepNotFound  DepNotFound
+	ProjNotFound ProjNotFound
+	RelNotFound  RelNotFound
+}
+
+// GetConfigurationNotFoundType is oneOf type of GetConfigurationNotFound.
+type GetConfigurationNotFoundType string
+
+// Possible values for GetConfigurationNotFoundType.
+const (
+	DepNotFoundGetConfigurationNotFound  GetConfigurationNotFoundType = "dep.not_found"
+	ProjNotFoundGetConfigurationNotFound GetConfigurationNotFoundType = "proj.not_found"
+	RelNotFoundGetConfigurationNotFound  GetConfigurationNotFoundType = "rel.not_found"
+)
+
+// IsDepNotFound reports whether GetConfigurationNotFound is DepNotFound.
+func (s GetConfigurationNotFound) IsDepNotFound() bool {
+	return s.Type == DepNotFoundGetConfigurationNotFound
+}
+
+// IsProjNotFound reports whether GetConfigurationNotFound is ProjNotFound.
+func (s GetConfigurationNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundGetConfigurationNotFound
+}
+
+// IsRelNotFound reports whether GetConfigurationNotFound is RelNotFound.
+func (s GetConfigurationNotFound) IsRelNotFound() bool {
+	return s.Type == RelNotFoundGetConfigurationNotFound
+}
+
+// SetDepNotFound sets GetConfigurationNotFound to DepNotFound.
+func (s *GetConfigurationNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundGetConfigurationNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if GetConfigurationNotFound is DepNotFound.
+func (s GetConfigurationNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundGetConfigurationNotFound returns new GetConfigurationNotFound from DepNotFound.
+func NewDepNotFoundGetConfigurationNotFound(v DepNotFound) GetConfigurationNotFound {
+	var s GetConfigurationNotFound
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets GetConfigurationNotFound to ProjNotFound.
+func (s *GetConfigurationNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundGetConfigurationNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if GetConfigurationNotFound is ProjNotFound.
+func (s GetConfigurationNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundGetConfigurationNotFound returns new GetConfigurationNotFound from ProjNotFound.
+func NewProjNotFoundGetConfigurationNotFound(v ProjNotFound) GetConfigurationNotFound {
+	var s GetConfigurationNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets GetConfigurationNotFound to RelNotFound.
+func (s *GetConfigurationNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundGetConfigurationNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if GetConfigurationNotFound is RelNotFound.
+func (s GetConfigurationNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundGetConfigurationNotFound returns new GetConfigurationNotFound from RelNotFound.
+func NewRelNotFoundGetConfigurationNotFound(v RelNotFound) GetConfigurationNotFound {
+	var s GetConfigurationNotFound
+	s.SetRelNotFound(v)
+	return s
+}
+
+func (*GetConfigurationNotFound) getConfigurationRes()         {}
+func (*GetConfigurationNotFound) getPlatformConfigurationRes() {}
+
 // GetDelegationForbidden represents sum type.
 type GetDelegationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -52058,6 +52527,7 @@ func (*InternalServerErrorResponse) getApplicationRes()                         
 func (*InternalServerErrorResponse) getApplicationRevisionRes()                  {}
 func (*InternalServerErrorResponse) getAuthAttemptRes()                          {}
 func (*InternalServerErrorResponse) getBrandingRes()                             {}
+func (*InternalServerErrorResponse) getConfigurationRes()                        {}
 func (*InternalServerErrorResponse) getDelegationRes()                           {}
 func (*InternalServerErrorResponse) getDeploymentRes()                           {}
 func (*InternalServerErrorResponse) getEventRes()                                {}
@@ -52081,6 +52551,7 @@ func (*InternalServerErrorResponse) getPlatformApplicationRes()                 
 func (*InternalServerErrorResponse) getPlatformApplicationRevisionRes()          {}
 func (*InternalServerErrorResponse) getPlatformAuthAttemptRes()                  {}
 func (*InternalServerErrorResponse) getPlatformBrandingRes()                     {}
+func (*InternalServerErrorResponse) getPlatformConfigurationRes()                {}
 func (*InternalServerErrorResponse) getPlatformDelegationRes()                   {}
 func (*InternalServerErrorResponse) getPlatformDeploymentRes()                   {}
 func (*InternalServerErrorResponse) getPlatformEventRes()                        {}
@@ -62589,6 +63060,186 @@ func (o NilDeployment) Or(d Deployment) Deployment {
 	return d
 }
 
+// NewNilDeploymentID returns new NilDeploymentID with value set to v.
+func NewNilDeploymentID(v DeploymentID) NilDeploymentID {
+	return NilDeploymentID{
+		Value: v,
+	}
+}
+
+// NilDeploymentID is nullable DeploymentID.
+type NilDeploymentID struct {
+	Value DeploymentID
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilDeploymentID) SetTo(v DeploymentID) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilDeploymentID) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilDeploymentID) SetToNull() {
+	o.Null = true
+	var v DeploymentID
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilDeploymentID) Get() (v DeploymentID, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilDeploymentID) Or(d DeploymentID) DeploymentID {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilReleaseContentHash returns new NilReleaseContentHash with value set to v.
+func NewNilReleaseContentHash(v ReleaseContentHash) NilReleaseContentHash {
+	return NilReleaseContentHash{
+		Value: v,
+	}
+}
+
+// NilReleaseContentHash is nullable ReleaseContentHash.
+type NilReleaseContentHash struct {
+	Value ReleaseContentHash
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilReleaseContentHash) SetTo(v ReleaseContentHash) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilReleaseContentHash) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilReleaseContentHash) SetToNull() {
+	o.Null = true
+	var v ReleaseContentHash
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilReleaseContentHash) Get() (v ReleaseContentHash, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilReleaseContentHash) Or(d ReleaseContentHash) ReleaseContentHash {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilReleaseID returns new NilReleaseID with value set to v.
+func NewNilReleaseID(v ReleaseID) NilReleaseID {
+	return NilReleaseID{
+		Value: v,
+	}
+}
+
+// NilReleaseID is nullable ReleaseID.
+type NilReleaseID struct {
+	Value ReleaseID
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilReleaseID) SetTo(v ReleaseID) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilReleaseID) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilReleaseID) SetToNull() {
+	o.Null = true
+	var v ReleaseID
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilReleaseID) Get() (v ReleaseID, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilReleaseID) Or(d ReleaseID) ReleaseID {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilString returns new NilString with value set to v.
+func NewNilString(v string) NilString {
+	return NilString{
+		Value: v,
+	}
+}
+
+// NilString is nullable string.
+type NilString struct {
+	Value string
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilString) SetTo(v string) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilString) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilString) SetToNull() {
+	o.Null = true
+	var v string
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilString) Get() (v string, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilTeamID returns new NilTeamID with value set to v.
 func NewNilTeamID(v TeamID) NilTeamID {
 	return NilTeamID{
@@ -62785,6 +63436,7 @@ func (*NotImplementedResponse) getApplicationRes()                          {}
 func (*NotImplementedResponse) getApplicationRevisionRes()                  {}
 func (*NotImplementedResponse) getAuthAttemptRes()                          {}
 func (*NotImplementedResponse) getBrandingRes()                             {}
+func (*NotImplementedResponse) getConfigurationRes()                        {}
 func (*NotImplementedResponse) getDelegationRes()                           {}
 func (*NotImplementedResponse) getDeploymentRes()                           {}
 func (*NotImplementedResponse) getEventRes()                                {}
@@ -62808,6 +63460,7 @@ func (*NotImplementedResponse) getPlatformApplicationRes()                  {}
 func (*NotImplementedResponse) getPlatformApplicationRevisionRes()          {}
 func (*NotImplementedResponse) getPlatformAuthAttemptRes()                  {}
 func (*NotImplementedResponse) getPlatformBrandingRes()                     {}
+func (*NotImplementedResponse) getPlatformConfigurationRes()                {}
 func (*NotImplementedResponse) getPlatformDelegationRes()                   {}
 func (*NotImplementedResponse) getPlatformDeploymentRes()                   {}
 func (*NotImplementedResponse) getPlatformEventRes()                        {}
@@ -62936,6 +63589,8 @@ func (*NotImplementedResponse) rollbackPlatformDeploymentRes()              {}
 func (*NotImplementedResponse) rotateApplicationClientSecretRes()           {}
 func (*NotImplementedResponse) rotatePlatformApplicationClientSecretRes()   {}
 func (*NotImplementedResponse) searchRes()                                  {}
+func (*NotImplementedResponse) setConfigurationRes()                        {}
+func (*NotImplementedResponse) setPlatformConfigurationRes()                {}
 func (*NotImplementedResponse) setPlatformTeamRoleRes()                     {}
 func (*NotImplementedResponse) setPlatformUserPasswordRes()                 {}
 func (*NotImplementedResponse) setPlatformVariablesRes()                    {}
@@ -67219,6 +67874,52 @@ func (o OptCompletedFactorPayload) Or(d CompletedFactorPayload) CompletedFactorP
 	return d
 }
 
+// NewOptConfigurationConflictDetails returns new OptConfigurationConflictDetails with value set to v.
+func NewOptConfigurationConflictDetails(v ConfigurationConflictDetails) OptConfigurationConflictDetails {
+	return OptConfigurationConflictDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConfigurationConflictDetails is optional ConfigurationConflictDetails.
+type OptConfigurationConflictDetails struct {
+	Value ConfigurationConflictDetails
+	Set   bool
+}
+
+// IsSet returns true if OptConfigurationConflictDetails was set.
+func (o OptConfigurationConflictDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConfigurationConflictDetails) Reset() {
+	var v ConfigurationConflictDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConfigurationConflictDetails) SetTo(v ConfigurationConflictDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConfigurationConflictDetails) Get() (v ConfigurationConflictDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConfigurationConflictDetails) Or(d ConfigurationConflictDetails) ConfigurationConflictDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptConsentNotFoundDetails returns new OptConsentNotFoundDetails with value set to v.
 func NewOptConsentNotFoundDetails(v ConsentNotFoundDetails) OptConsentNotFoundDetails {
 	return OptConsentNotFoundDetails{
@@ -67673,6 +68374,52 @@ func (o OptDeploymentID) Get() (v DeploymentID, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptDeploymentID) Or(d DeploymentID) DeploymentID {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptDeploymentKind returns new OptDeploymentKind with value set to v.
+func NewOptDeploymentKind(v DeploymentKind) OptDeploymentKind {
+	return OptDeploymentKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDeploymentKind is optional DeploymentKind.
+type OptDeploymentKind struct {
+	Value DeploymentKind
+	Set   bool
+}
+
+// IsSet returns true if OptDeploymentKind was set.
+func (o OptDeploymentKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDeploymentKind) Reset() {
+	var v DeploymentKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDeploymentKind) SetTo(v DeploymentKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDeploymentKind) Get() (v DeploymentKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDeploymentKind) Or(d DeploymentKind) DeploymentKind {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -77599,6 +78346,74 @@ func (o OptNilProjectUpdatedEventActorType) Or(d ProjectUpdatedEventActorType) P
 	return d
 }
 
+// NewOptNilReleaseContentHash returns new OptNilReleaseContentHash with value set to v.
+func NewOptNilReleaseContentHash(v ReleaseContentHash) OptNilReleaseContentHash {
+	return OptNilReleaseContentHash{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilReleaseContentHash is optional nullable ReleaseContentHash.
+type OptNilReleaseContentHash struct {
+	Value ReleaseContentHash
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilReleaseContentHash was set.
+func (o OptNilReleaseContentHash) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilReleaseContentHash) Reset() {
+	var v ReleaseContentHash
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilReleaseContentHash) SetTo(v ReleaseContentHash) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilReleaseContentHash) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilReleaseContentHash) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v ReleaseContentHash
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilReleaseContentHash) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilReleaseContentHash) Get() (v ReleaseContentHash, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilReleaseContentHash) Or(d ReleaseContentHash) ReleaseContentHash {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilReleaseCreatedEventActorType returns new OptNilReleaseCreatedEventActorType with value set to v.
 func NewOptNilReleaseCreatedEventActorType(v ReleaseCreatedEventActorType) OptNilReleaseCreatedEventActorType {
 	return OptNilReleaseCreatedEventActorType{
@@ -85015,6 +85830,52 @@ func (o OptSessionProofToken) Get() (v SessionProofToken, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptSessionProofToken) Or(d SessionProofToken) SessionProofToken {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSetConfigurationBadRequestDetails returns new OptSetConfigurationBadRequestDetails with value set to v.
+func NewOptSetConfigurationBadRequestDetails(v SetConfigurationBadRequestDetails) OptSetConfigurationBadRequestDetails {
+	return OptSetConfigurationBadRequestDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSetConfigurationBadRequestDetails is optional SetConfigurationBadRequestDetails.
+type OptSetConfigurationBadRequestDetails struct {
+	Value SetConfigurationBadRequestDetails
+	Set   bool
+}
+
+// IsSet returns true if OptSetConfigurationBadRequestDetails was set.
+func (o OptSetConfigurationBadRequestDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSetConfigurationBadRequestDetails) Reset() {
+	var v SetConfigurationBadRequestDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSetConfigurationBadRequestDetails) SetTo(v SetConfigurationBadRequestDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSetConfigurationBadRequestDetails) Get() (v SetConfigurationBadRequestDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSetConfigurationBadRequestDetails) Or(d SetConfigurationBadRequestDetails) SetConfigurationBadRequestDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -112829,6 +113690,7 @@ func (*ServiceUnavailableResponse) getApplicationRes()                          
 func (*ServiceUnavailableResponse) getApplicationRevisionRes()                  {}
 func (*ServiceUnavailableResponse) getAuthAttemptRes()                          {}
 func (*ServiceUnavailableResponse) getBrandingRes()                             {}
+func (*ServiceUnavailableResponse) getConfigurationRes()                        {}
 func (*ServiceUnavailableResponse) getDelegationRes()                           {}
 func (*ServiceUnavailableResponse) getDeploymentRes()                           {}
 func (*ServiceUnavailableResponse) getEventRes()                                {}
@@ -112852,6 +113714,7 @@ func (*ServiceUnavailableResponse) getPlatformApplicationRes()                  
 func (*ServiceUnavailableResponse) getPlatformApplicationRevisionRes()          {}
 func (*ServiceUnavailableResponse) getPlatformAuthAttemptRes()                  {}
 func (*ServiceUnavailableResponse) getPlatformBrandingRes()                     {}
+func (*ServiceUnavailableResponse) getPlatformConfigurationRes()                {}
 func (*ServiceUnavailableResponse) getPlatformDelegationRes()                   {}
 func (*ServiceUnavailableResponse) getPlatformDeploymentRes()                   {}
 func (*ServiceUnavailableResponse) getPlatformEventRes()                        {}
@@ -112980,6 +113843,8 @@ func (*ServiceUnavailableResponse) rollbackPlatformDeploymentRes()              
 func (*ServiceUnavailableResponse) rotateApplicationClientSecretRes()           {}
 func (*ServiceUnavailableResponse) rotatePlatformApplicationClientSecretRes()   {}
 func (*ServiceUnavailableResponse) searchRes()                                  {}
+func (*ServiceUnavailableResponse) setConfigurationRes()                        {}
+func (*ServiceUnavailableResponse) setPlatformConfigurationRes()                {}
 func (*ServiceUnavailableResponse) setPlatformTeamRoleRes()                     {}
 func (*ServiceUnavailableResponse) setPlatformUserPasswordRes()                 {}
 func (*ServiceUnavailableResponse) setPlatformVariablesRes()                    {}
@@ -115534,6 +116399,752 @@ func (*SessionWithTokenResponseHeaders) createPlatformSessionRes()   {}
 func (*SessionWithTokenResponseHeaders) createSessionRes()           {}
 func (*SessionWithTokenResponseHeaders) exchangeHandoffRes()         {}
 func (*SessionWithTokenResponseHeaders) exchangePlatformHandoffRes() {}
+
+// Merged schema.
+// Ref: #
+type SetConfigurationBadRequest struct {
+	Code ErrorCode `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Merged property.
+	Details OptSetConfigurationBadRequestDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *SetConfigurationBadRequest) GetCode() ErrorCode {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *SetConfigurationBadRequest) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *SetConfigurationBadRequest) GetDetails() OptSetConfigurationBadRequestDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *SetConfigurationBadRequest) SetCode(val ErrorCode) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SetConfigurationBadRequest) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *SetConfigurationBadRequest) SetDetails(val OptSetConfigurationBadRequestDetails) {
+	s.Details = val
+}
+
+func (*SetConfigurationBadRequest) setConfigurationRes()         {}
+func (*SetConfigurationBadRequest) setPlatformConfigurationRes() {}
+
+// Merged schema.
+type SetConfigurationBadRequestDetails struct {
+	// Every bundle resource that failed validation.
+	Resources []BundleResourceError `json:"resources"`
+	// The kind whose variable values the apply would freeze, always `primary`.
+	Kind OptDeploymentKind `json:"kind"`
+	// Every variable the bundle references that the project holds no usable value for, sorted.
+	Names           []string `json:"names"`
+	AdditionalProps SetConfigurationBadRequestDetailsAdditional
+}
+
+// GetResources returns the value of Resources.
+func (s *SetConfigurationBadRequestDetails) GetResources() []BundleResourceError {
+	return s.Resources
+}
+
+// GetKind returns the value of Kind.
+func (s *SetConfigurationBadRequestDetails) GetKind() OptDeploymentKind {
+	return s.Kind
+}
+
+// GetNames returns the value of Names.
+func (s *SetConfigurationBadRequestDetails) GetNames() []string {
+	return s.Names
+}
+
+// GetAdditionalProps returns the value of AdditionalProps.
+func (s *SetConfigurationBadRequestDetails) GetAdditionalProps() SetConfigurationBadRequestDetailsAdditional {
+	return s.AdditionalProps
+}
+
+// SetResources sets the value of Resources.
+func (s *SetConfigurationBadRequestDetails) SetResources(val []BundleResourceError) {
+	s.Resources = val
+}
+
+// SetKind sets the value of Kind.
+func (s *SetConfigurationBadRequestDetails) SetKind(val OptDeploymentKind) {
+	s.Kind = val
+}
+
+// SetNames sets the value of Names.
+func (s *SetConfigurationBadRequestDetails) SetNames(val []string) {
+	s.Names = val
+}
+
+// SetAdditionalProps sets the value of AdditionalProps.
+func (s *SetConfigurationBadRequestDetails) SetAdditionalProps(val SetConfigurationBadRequestDetailsAdditional) {
+	s.AdditionalProps = val
+}
+
+type SetConfigurationBadRequestDetailsAdditional map[string]jx.Raw
+
+func (s *SetConfigurationBadRequestDetailsAdditional) init() SetConfigurationBadRequestDetailsAdditional {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// SetConfigurationForbidden represents sum type.
+type SetConfigurationForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  SetConfigurationForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	DepPermissionDenied   DepPermissionDenied
+	RelPermissionDenied   RelPermissionDenied
+}
+
+// SetConfigurationForbiddenType is oneOf type of SetConfigurationForbidden.
+type SetConfigurationForbiddenType string
+
+// Possible values for SetConfigurationForbiddenType.
+const (
+	AuthProjectMismatchSetConfigurationForbidden   SetConfigurationForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientSetConfigurationForbidden SetConfigurationForbiddenType = "auth.scope_insufficient"
+	DepPermissionDeniedSetConfigurationForbidden   SetConfigurationForbiddenType = "dep.permission_denied"
+	RelPermissionDeniedSetConfigurationForbidden   SetConfigurationForbiddenType = "rel.permission_denied"
+)
+
+// IsAuthProjectMismatch reports whether SetConfigurationForbidden is AuthProjectMismatch.
+func (s SetConfigurationForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchSetConfigurationForbidden
+}
+
+// IsAuthScopeInsufficient reports whether SetConfigurationForbidden is AuthScopeInsufficient.
+func (s SetConfigurationForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientSetConfigurationForbidden
+}
+
+// IsDepPermissionDenied reports whether SetConfigurationForbidden is DepPermissionDenied.
+func (s SetConfigurationForbidden) IsDepPermissionDenied() bool {
+	return s.Type == DepPermissionDeniedSetConfigurationForbidden
+}
+
+// IsRelPermissionDenied reports whether SetConfigurationForbidden is RelPermissionDenied.
+func (s SetConfigurationForbidden) IsRelPermissionDenied() bool {
+	return s.Type == RelPermissionDeniedSetConfigurationForbidden
+}
+
+// SetAuthProjectMismatch sets SetConfigurationForbidden to AuthProjectMismatch.
+func (s *SetConfigurationForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchSetConfigurationForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if SetConfigurationForbidden is AuthProjectMismatch.
+func (s SetConfigurationForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchSetConfigurationForbidden returns new SetConfigurationForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchSetConfigurationForbidden(v AuthProjectMismatch) SetConfigurationForbidden {
+	var s SetConfigurationForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets SetConfigurationForbidden to AuthScopeInsufficient.
+func (s *SetConfigurationForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientSetConfigurationForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if SetConfigurationForbidden is AuthScopeInsufficient.
+func (s SetConfigurationForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientSetConfigurationForbidden returns new SetConfigurationForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientSetConfigurationForbidden(v AuthScopeInsufficient) SetConfigurationForbidden {
+	var s SetConfigurationForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetDepPermissionDenied sets SetConfigurationForbidden to DepPermissionDenied.
+func (s *SetConfigurationForbidden) SetDepPermissionDenied(v DepPermissionDenied) {
+	s.Type = DepPermissionDeniedSetConfigurationForbidden
+	s.DepPermissionDenied = v
+}
+
+// GetDepPermissionDenied returns DepPermissionDenied and true boolean if SetConfigurationForbidden is DepPermissionDenied.
+func (s SetConfigurationForbidden) GetDepPermissionDenied() (v DepPermissionDenied, ok bool) {
+	if !s.IsDepPermissionDenied() {
+		return v, false
+	}
+	return s.DepPermissionDenied, true
+}
+
+// NewDepPermissionDeniedSetConfigurationForbidden returns new SetConfigurationForbidden from DepPermissionDenied.
+func NewDepPermissionDeniedSetConfigurationForbidden(v DepPermissionDenied) SetConfigurationForbidden {
+	var s SetConfigurationForbidden
+	s.SetDepPermissionDenied(v)
+	return s
+}
+
+// SetRelPermissionDenied sets SetConfigurationForbidden to RelPermissionDenied.
+func (s *SetConfigurationForbidden) SetRelPermissionDenied(v RelPermissionDenied) {
+	s.Type = RelPermissionDeniedSetConfigurationForbidden
+	s.RelPermissionDenied = v
+}
+
+// GetRelPermissionDenied returns RelPermissionDenied and true boolean if SetConfigurationForbidden is RelPermissionDenied.
+func (s SetConfigurationForbidden) GetRelPermissionDenied() (v RelPermissionDenied, ok bool) {
+	if !s.IsRelPermissionDenied() {
+		return v, false
+	}
+	return s.RelPermissionDenied, true
+}
+
+// NewRelPermissionDeniedSetConfigurationForbidden returns new SetConfigurationForbidden from RelPermissionDenied.
+func NewRelPermissionDeniedSetConfigurationForbidden(v RelPermissionDenied) SetConfigurationForbidden {
+	var s SetConfigurationForbidden
+	s.SetRelPermissionDenied(v)
+	return s
+}
+
+func (*SetConfigurationForbidden) setConfigurationRes()         {}
+func (*SetConfigurationForbidden) setPlatformConfigurationRes() {}
+
+// SetConfigurationInternalServerError represents sum type.
+type SetConfigurationInternalServerError struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                     SetConfigurationInternalServerErrorType
+	VarDecryptionFailed      VarDecryptionFailed
+	Internal                 Internal
+	FlowdefSchemaFetchFailed FlowdefSchemaFetchFailed
+}
+
+// SetConfigurationInternalServerErrorType is oneOf type of SetConfigurationInternalServerError.
+type SetConfigurationInternalServerErrorType string
+
+// Possible values for SetConfigurationInternalServerErrorType.
+const (
+	VarDecryptionFailedSetConfigurationInternalServerError      SetConfigurationInternalServerErrorType = "var.decryption_failed"
+	InternalSetConfigurationInternalServerError                 SetConfigurationInternalServerErrorType = "internal"
+	FlowdefSchemaFetchFailedSetConfigurationInternalServerError SetConfigurationInternalServerErrorType = "flowdef.schema_fetch_failed"
+)
+
+// IsVarDecryptionFailed reports whether SetConfigurationInternalServerError is VarDecryptionFailed.
+func (s SetConfigurationInternalServerError) IsVarDecryptionFailed() bool {
+	return s.Type == VarDecryptionFailedSetConfigurationInternalServerError
+}
+
+// IsInternal reports whether SetConfigurationInternalServerError is Internal.
+func (s SetConfigurationInternalServerError) IsInternal() bool {
+	return s.Type == InternalSetConfigurationInternalServerError
+}
+
+// IsFlowdefSchemaFetchFailed reports whether SetConfigurationInternalServerError is FlowdefSchemaFetchFailed.
+func (s SetConfigurationInternalServerError) IsFlowdefSchemaFetchFailed() bool {
+	return s.Type == FlowdefSchemaFetchFailedSetConfigurationInternalServerError
+}
+
+// SetVarDecryptionFailed sets SetConfigurationInternalServerError to VarDecryptionFailed.
+func (s *SetConfigurationInternalServerError) SetVarDecryptionFailed(v VarDecryptionFailed) {
+	s.Type = VarDecryptionFailedSetConfigurationInternalServerError
+	s.VarDecryptionFailed = v
+}
+
+// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if SetConfigurationInternalServerError is VarDecryptionFailed.
+func (s SetConfigurationInternalServerError) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
+	if !s.IsVarDecryptionFailed() {
+		return v, false
+	}
+	return s.VarDecryptionFailed, true
+}
+
+// NewVarDecryptionFailedSetConfigurationInternalServerError returns new SetConfigurationInternalServerError from VarDecryptionFailed.
+func NewVarDecryptionFailedSetConfigurationInternalServerError(v VarDecryptionFailed) SetConfigurationInternalServerError {
+	var s SetConfigurationInternalServerError
+	s.SetVarDecryptionFailed(v)
+	return s
+}
+
+// SetInternal sets SetConfigurationInternalServerError to Internal.
+func (s *SetConfigurationInternalServerError) SetInternal(v Internal) {
+	s.Type = InternalSetConfigurationInternalServerError
+	s.Internal = v
+}
+
+// GetInternal returns Internal and true boolean if SetConfigurationInternalServerError is Internal.
+func (s SetConfigurationInternalServerError) GetInternal() (v Internal, ok bool) {
+	if !s.IsInternal() {
+		return v, false
+	}
+	return s.Internal, true
+}
+
+// NewInternalSetConfigurationInternalServerError returns new SetConfigurationInternalServerError from Internal.
+func NewInternalSetConfigurationInternalServerError(v Internal) SetConfigurationInternalServerError {
+	var s SetConfigurationInternalServerError
+	s.SetInternal(v)
+	return s
+}
+
+// SetFlowdefSchemaFetchFailed sets SetConfigurationInternalServerError to FlowdefSchemaFetchFailed.
+func (s *SetConfigurationInternalServerError) SetFlowdefSchemaFetchFailed(v FlowdefSchemaFetchFailed) {
+	s.Type = FlowdefSchemaFetchFailedSetConfigurationInternalServerError
+	s.FlowdefSchemaFetchFailed = v
+}
+
+// GetFlowdefSchemaFetchFailed returns FlowdefSchemaFetchFailed and true boolean if SetConfigurationInternalServerError is FlowdefSchemaFetchFailed.
+func (s SetConfigurationInternalServerError) GetFlowdefSchemaFetchFailed() (v FlowdefSchemaFetchFailed, ok bool) {
+	if !s.IsFlowdefSchemaFetchFailed() {
+		return v, false
+	}
+	return s.FlowdefSchemaFetchFailed, true
+}
+
+// NewFlowdefSchemaFetchFailedSetConfigurationInternalServerError returns new SetConfigurationInternalServerError from FlowdefSchemaFetchFailed.
+func NewFlowdefSchemaFetchFailedSetConfigurationInternalServerError(v FlowdefSchemaFetchFailed) SetConfigurationInternalServerError {
+	var s SetConfigurationInternalServerError
+	s.SetFlowdefSchemaFetchFailed(v)
+	return s
+}
+
+func (*SetConfigurationInternalServerError) setConfigurationRes()         {}
+func (*SetConfigurationInternalServerError) setPlatformConfigurationRes() {}
+
+// SetConfigurationNotFound represents sum type.
+type SetConfigurationNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type               SetConfigurationNotFoundType
+	DepNotFound        DepNotFound
+	EnvProjectNotFound EnvProjectNotFound
+	IdpNotFound        IdpNotFound
+	SchNotFound        SchNotFound
+	ProjNotFound       ProjNotFound
+	RelNotFound        RelNotFound
+	RelProjectNotFound RelProjectNotFound
+}
+
+// SetConfigurationNotFoundType is oneOf type of SetConfigurationNotFound.
+type SetConfigurationNotFoundType string
+
+// Possible values for SetConfigurationNotFoundType.
+const (
+	DepNotFoundSetConfigurationNotFound        SetConfigurationNotFoundType = "dep.not_found"
+	EnvProjectNotFoundSetConfigurationNotFound SetConfigurationNotFoundType = "env.project_not_found"
+	IdpNotFoundSetConfigurationNotFound        SetConfigurationNotFoundType = "idp.not_found"
+	SchNotFoundSetConfigurationNotFound        SetConfigurationNotFoundType = "sch.not_found"
+	ProjNotFoundSetConfigurationNotFound       SetConfigurationNotFoundType = "proj.not_found"
+	RelNotFoundSetConfigurationNotFound        SetConfigurationNotFoundType = "rel.not_found"
+	RelProjectNotFoundSetConfigurationNotFound SetConfigurationNotFoundType = "rel.project_not_found"
+)
+
+// IsDepNotFound reports whether SetConfigurationNotFound is DepNotFound.
+func (s SetConfigurationNotFound) IsDepNotFound() bool {
+	return s.Type == DepNotFoundSetConfigurationNotFound
+}
+
+// IsEnvProjectNotFound reports whether SetConfigurationNotFound is EnvProjectNotFound.
+func (s SetConfigurationNotFound) IsEnvProjectNotFound() bool {
+	return s.Type == EnvProjectNotFoundSetConfigurationNotFound
+}
+
+// IsIdpNotFound reports whether SetConfigurationNotFound is IdpNotFound.
+func (s SetConfigurationNotFound) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundSetConfigurationNotFound
+}
+
+// IsSchNotFound reports whether SetConfigurationNotFound is SchNotFound.
+func (s SetConfigurationNotFound) IsSchNotFound() bool {
+	return s.Type == SchNotFoundSetConfigurationNotFound
+}
+
+// IsProjNotFound reports whether SetConfigurationNotFound is ProjNotFound.
+func (s SetConfigurationNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundSetConfigurationNotFound
+}
+
+// IsRelNotFound reports whether SetConfigurationNotFound is RelNotFound.
+func (s SetConfigurationNotFound) IsRelNotFound() bool {
+	return s.Type == RelNotFoundSetConfigurationNotFound
+}
+
+// IsRelProjectNotFound reports whether SetConfigurationNotFound is RelProjectNotFound.
+func (s SetConfigurationNotFound) IsRelProjectNotFound() bool {
+	return s.Type == RelProjectNotFoundSetConfigurationNotFound
+}
+
+// SetDepNotFound sets SetConfigurationNotFound to DepNotFound.
+func (s *SetConfigurationNotFound) SetDepNotFound(v DepNotFound) {
+	s.Type = DepNotFoundSetConfigurationNotFound
+	s.DepNotFound = v
+}
+
+// GetDepNotFound returns DepNotFound and true boolean if SetConfigurationNotFound is DepNotFound.
+func (s SetConfigurationNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
+	if !s.IsDepNotFound() {
+		return v, false
+	}
+	return s.DepNotFound, true
+}
+
+// NewDepNotFoundSetConfigurationNotFound returns new SetConfigurationNotFound from DepNotFound.
+func NewDepNotFoundSetConfigurationNotFound(v DepNotFound) SetConfigurationNotFound {
+	var s SetConfigurationNotFound
+	s.SetDepNotFound(v)
+	return s
+}
+
+// SetEnvProjectNotFound sets SetConfigurationNotFound to EnvProjectNotFound.
+func (s *SetConfigurationNotFound) SetEnvProjectNotFound(v EnvProjectNotFound) {
+	s.Type = EnvProjectNotFoundSetConfigurationNotFound
+	s.EnvProjectNotFound = v
+}
+
+// GetEnvProjectNotFound returns EnvProjectNotFound and true boolean if SetConfigurationNotFound is EnvProjectNotFound.
+func (s SetConfigurationNotFound) GetEnvProjectNotFound() (v EnvProjectNotFound, ok bool) {
+	if !s.IsEnvProjectNotFound() {
+		return v, false
+	}
+	return s.EnvProjectNotFound, true
+}
+
+// NewEnvProjectNotFoundSetConfigurationNotFound returns new SetConfigurationNotFound from EnvProjectNotFound.
+func NewEnvProjectNotFoundSetConfigurationNotFound(v EnvProjectNotFound) SetConfigurationNotFound {
+	var s SetConfigurationNotFound
+	s.SetEnvProjectNotFound(v)
+	return s
+}
+
+// SetIdpNotFound sets SetConfigurationNotFound to IdpNotFound.
+func (s *SetConfigurationNotFound) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundSetConfigurationNotFound
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if SetConfigurationNotFound is IdpNotFound.
+func (s SetConfigurationNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundSetConfigurationNotFound returns new SetConfigurationNotFound from IdpNotFound.
+func NewIdpNotFoundSetConfigurationNotFound(v IdpNotFound) SetConfigurationNotFound {
+	var s SetConfigurationNotFound
+	s.SetIdpNotFound(v)
+	return s
+}
+
+// SetSchNotFound sets SetConfigurationNotFound to SchNotFound.
+func (s *SetConfigurationNotFound) SetSchNotFound(v SchNotFound) {
+	s.Type = SchNotFoundSetConfigurationNotFound
+	s.SchNotFound = v
+}
+
+// GetSchNotFound returns SchNotFound and true boolean if SetConfigurationNotFound is SchNotFound.
+func (s SetConfigurationNotFound) GetSchNotFound() (v SchNotFound, ok bool) {
+	if !s.IsSchNotFound() {
+		return v, false
+	}
+	return s.SchNotFound, true
+}
+
+// NewSchNotFoundSetConfigurationNotFound returns new SetConfigurationNotFound from SchNotFound.
+func NewSchNotFoundSetConfigurationNotFound(v SchNotFound) SetConfigurationNotFound {
+	var s SetConfigurationNotFound
+	s.SetSchNotFound(v)
+	return s
+}
+
+// SetProjNotFound sets SetConfigurationNotFound to ProjNotFound.
+func (s *SetConfigurationNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundSetConfigurationNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if SetConfigurationNotFound is ProjNotFound.
+func (s SetConfigurationNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundSetConfigurationNotFound returns new SetConfigurationNotFound from ProjNotFound.
+func NewProjNotFoundSetConfigurationNotFound(v ProjNotFound) SetConfigurationNotFound {
+	var s SetConfigurationNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetRelNotFound sets SetConfigurationNotFound to RelNotFound.
+func (s *SetConfigurationNotFound) SetRelNotFound(v RelNotFound) {
+	s.Type = RelNotFoundSetConfigurationNotFound
+	s.RelNotFound = v
+}
+
+// GetRelNotFound returns RelNotFound and true boolean if SetConfigurationNotFound is RelNotFound.
+func (s SetConfigurationNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
+	if !s.IsRelNotFound() {
+		return v, false
+	}
+	return s.RelNotFound, true
+}
+
+// NewRelNotFoundSetConfigurationNotFound returns new SetConfigurationNotFound from RelNotFound.
+func NewRelNotFoundSetConfigurationNotFound(v RelNotFound) SetConfigurationNotFound {
+	var s SetConfigurationNotFound
+	s.SetRelNotFound(v)
+	return s
+}
+
+// SetRelProjectNotFound sets SetConfigurationNotFound to RelProjectNotFound.
+func (s *SetConfigurationNotFound) SetRelProjectNotFound(v RelProjectNotFound) {
+	s.Type = RelProjectNotFoundSetConfigurationNotFound
+	s.RelProjectNotFound = v
+}
+
+// GetRelProjectNotFound returns RelProjectNotFound and true boolean if SetConfigurationNotFound is RelProjectNotFound.
+func (s SetConfigurationNotFound) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
+	if !s.IsRelProjectNotFound() {
+		return v, false
+	}
+	return s.RelProjectNotFound, true
+}
+
+// NewRelProjectNotFoundSetConfigurationNotFound returns new SetConfigurationNotFound from RelProjectNotFound.
+func NewRelProjectNotFoundSetConfigurationNotFound(v RelProjectNotFound) SetConfigurationNotFound {
+	var s SetConfigurationNotFound
+	s.SetRelProjectNotFound(v)
+	return s
+}
+
+func (*SetConfigurationNotFound) setConfigurationRes()         {}
+func (*SetConfigurationNotFound) setPlatformConfigurationRes() {}
+
+// The whole configuration to serve on the project's primary origins, plus what to record about the
+// apply.
+//
+// Who applied it and when are derived server-side from the caller's authentication context and are not
+// accepted here.
+// Ref: #
+type SetConfigurationRequest struct {
+	Bundle ConfigurationBundle `json:"bundle"`
+	// A short summary of what the apply changes, analogous to a git commit message. Recorded with the
+	// apply.
+	Message OptString `json:"message"`
+	// The source commit the caller was operating from.
+	GitSha OptString `json:"git_sha"`
+	// Set when the working tree had uncommitted changes, so the bundle does not correspond exactly to
+	// `git_sha`.
+	GitDirty OptBool `json:"git_dirty"`
+	// Applies only if the project still serves this revision: the `revision` the caller last read from
+	// `getConfiguration`, or checked a change against. Send `null` to apply only to a project nothing was
+	// applied to. Left out, the apply replaces whatever the project serves.
+	//
+	// A project that serves another revision answers `409 cfg.conflict`, which carries the revision it
+	// serves.
+	ExpectedRevision OptNilReleaseContentHash `json:"expected_revision"`
+	// Runs every check of the apply, `expected_revision` included, and answers what it would change.
+	// Nothing is written and nothing the project serves changes.
+	DryRun OptBool `json:"dry_run"`
+}
+
+// GetBundle returns the value of Bundle.
+func (s *SetConfigurationRequest) GetBundle() ConfigurationBundle {
+	return s.Bundle
+}
+
+// GetMessage returns the value of Message.
+func (s *SetConfigurationRequest) GetMessage() OptString {
+	return s.Message
+}
+
+// GetGitSha returns the value of GitSha.
+func (s *SetConfigurationRequest) GetGitSha() OptString {
+	return s.GitSha
+}
+
+// GetGitDirty returns the value of GitDirty.
+func (s *SetConfigurationRequest) GetGitDirty() OptBool {
+	return s.GitDirty
+}
+
+// GetExpectedRevision returns the value of ExpectedRevision.
+func (s *SetConfigurationRequest) GetExpectedRevision() OptNilReleaseContentHash {
+	return s.ExpectedRevision
+}
+
+// GetDryRun returns the value of DryRun.
+func (s *SetConfigurationRequest) GetDryRun() OptBool {
+	return s.DryRun
+}
+
+// SetBundle sets the value of Bundle.
+func (s *SetConfigurationRequest) SetBundle(val ConfigurationBundle) {
+	s.Bundle = val
+}
+
+// SetMessage sets the value of Message.
+func (s *SetConfigurationRequest) SetMessage(val OptString) {
+	s.Message = val
+}
+
+// SetGitSha sets the value of GitSha.
+func (s *SetConfigurationRequest) SetGitSha(val OptString) {
+	s.GitSha = val
+}
+
+// SetGitDirty sets the value of GitDirty.
+func (s *SetConfigurationRequest) SetGitDirty(val OptBool) {
+	s.GitDirty = val
+}
+
+// SetExpectedRevision sets the value of ExpectedRevision.
+func (s *SetConfigurationRequest) SetExpectedRevision(val OptNilReleaseContentHash) {
+	s.ExpectedRevision = val
+}
+
+// SetDryRun sets the value of DryRun.
+func (s *SetConfigurationRequest) SetDryRun(val OptBool) {
+	s.DryRun = val
+}
+
+// What an apply made the project serve, or on a dry run what it would make it serve.
+// Ref: #
+type SetConfigurationResult struct {
+	// The revision the project serves after the apply. Pass it as `expected_revision` on the next apply.
+	// Applying the same bundle again answers the same revision.
+	//
+	// Null on a dry run of a bundle the project has not held before: its revision is fixed only when an
+	// apply writes it.
+	Revision NilReleaseContentHash `json:"revision"`
+	// The revision the project served before the apply, null when nothing had been applied to it.
+	PreviousRevision NilReleaseContentHash `json:"previous_revision"`
+	// Whether the apply replaced what the project serves. False when it already served this bundle on the
+	// same origins with the same variable values, and then nothing was written.
+	Changed bool `json:"changed"`
+	// Whether this was a dry run, which writes nothing.
+	DryRun bool `json:"dry_run"`
+	// Every resource the apply adds, changes or removes, sorted by kind and then by handle. Empty when the
+	// bundle's content is what the project served.
+	Changes []ConfigurationChange `json:"changes"`
+	// The project's primary origins, sorted, which serve the bundle after the apply. On a dry run, the
+	// origins that would serve it.
+	Origins []Origin `json:"origins"`
+	// The release that holds the bundle, which the release operations take. Null on a dry run.
+	ReleaseID NilReleaseID `json:"release_id"`
+	// The deployment that makes the bundle live: the one this apply created, or when `changed` is false
+	// the one that already served it. The deployment operations take it, for example to roll back to it.
+	// Null on a dry run.
+	DeploymentID NilDeploymentID `json:"deployment_id"`
+}
+
+// GetRevision returns the value of Revision.
+func (s *SetConfigurationResult) GetRevision() NilReleaseContentHash {
+	return s.Revision
+}
+
+// GetPreviousRevision returns the value of PreviousRevision.
+func (s *SetConfigurationResult) GetPreviousRevision() NilReleaseContentHash {
+	return s.PreviousRevision
+}
+
+// GetChanged returns the value of Changed.
+func (s *SetConfigurationResult) GetChanged() bool {
+	return s.Changed
+}
+
+// GetDryRun returns the value of DryRun.
+func (s *SetConfigurationResult) GetDryRun() bool {
+	return s.DryRun
+}
+
+// GetChanges returns the value of Changes.
+func (s *SetConfigurationResult) GetChanges() []ConfigurationChange {
+	return s.Changes
+}
+
+// GetOrigins returns the value of Origins.
+func (s *SetConfigurationResult) GetOrigins() []Origin {
+	return s.Origins
+}
+
+// GetReleaseID returns the value of ReleaseID.
+func (s *SetConfigurationResult) GetReleaseID() NilReleaseID {
+	return s.ReleaseID
+}
+
+// GetDeploymentID returns the value of DeploymentID.
+func (s *SetConfigurationResult) GetDeploymentID() NilDeploymentID {
+	return s.DeploymentID
+}
+
+// SetRevision sets the value of Revision.
+func (s *SetConfigurationResult) SetRevision(val NilReleaseContentHash) {
+	s.Revision = val
+}
+
+// SetPreviousRevision sets the value of PreviousRevision.
+func (s *SetConfigurationResult) SetPreviousRevision(val NilReleaseContentHash) {
+	s.PreviousRevision = val
+}
+
+// SetChanged sets the value of Changed.
+func (s *SetConfigurationResult) SetChanged(val bool) {
+	s.Changed = val
+}
+
+// SetDryRun sets the value of DryRun.
+func (s *SetConfigurationResult) SetDryRun(val bool) {
+	s.DryRun = val
+}
+
+// SetChanges sets the value of Changes.
+func (s *SetConfigurationResult) SetChanges(val []ConfigurationChange) {
+	s.Changes = val
+}
+
+// SetOrigins sets the value of Origins.
+func (s *SetConfigurationResult) SetOrigins(val []Origin) {
+	s.Origins = val
+}
+
+// SetReleaseID sets the value of ReleaseID.
+func (s *SetConfigurationResult) SetReleaseID(val NilReleaseID) {
+	s.ReleaseID = val
+}
+
+// SetDeploymentID sets the value of DeploymentID.
+func (s *SetConfigurationResult) SetDeploymentID(val NilDeploymentID) {
+	s.DeploymentID = val
+}
+
+func (*SetConfigurationResult) setConfigurationRes()         {}
+func (*SetConfigurationResult) setPlatformConfigurationRes() {}
 
 // SetPlatformTeamRoleBadRequest represents sum type.
 type SetPlatformTeamRoleBadRequest struct {
@@ -122221,6 +123832,7 @@ func (*UnauthorizedResponse) getApplicationRes()                          {}
 func (*UnauthorizedResponse) getApplicationRevisionRes()                  {}
 func (*UnauthorizedResponse) getAuthAttemptRes()                          {}
 func (*UnauthorizedResponse) getBrandingRes()                             {}
+func (*UnauthorizedResponse) getConfigurationRes()                        {}
 func (*UnauthorizedResponse) getDelegationRes()                           {}
 func (*UnauthorizedResponse) getDeploymentRes()                           {}
 func (*UnauthorizedResponse) getEventRes()                                {}
@@ -122235,6 +123847,7 @@ func (*UnauthorizedResponse) getPlatformApplicationRes()                  {}
 func (*UnauthorizedResponse) getPlatformApplicationRevisionRes()          {}
 func (*UnauthorizedResponse) getPlatformAuthAttemptRes()                  {}
 func (*UnauthorizedResponse) getPlatformBrandingRes()                     {}
+func (*UnauthorizedResponse) getPlatformConfigurationRes()                {}
 func (*UnauthorizedResponse) getPlatformDelegationRes()                   {}
 func (*UnauthorizedResponse) getPlatformDeploymentRes()                   {}
 func (*UnauthorizedResponse) getPlatformEventRes()                        {}
@@ -122344,6 +123957,8 @@ func (*UnauthorizedResponse) rollbackDeploymentRes()                      {}
 func (*UnauthorizedResponse) rollbackPlatformDeploymentRes()              {}
 func (*UnauthorizedResponse) rotateApplicationClientSecretRes()           {}
 func (*UnauthorizedResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*UnauthorizedResponse) setConfigurationRes()                        {}
+func (*UnauthorizedResponse) setPlatformConfigurationRes()                {}
 func (*UnauthorizedResponse) setPlatformTeamRoleRes()                     {}
 func (*UnauthorizedResponse) setPlatformUserPasswordRes()                 {}
 func (*UnauthorizedResponse) setPlatformVariablesRes()                    {}

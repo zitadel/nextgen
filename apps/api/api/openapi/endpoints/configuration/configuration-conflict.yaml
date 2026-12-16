@@ -1,0 +1,24 @@
+title: ConfigurationConflict
+# The handler returns cfg.conflict directly instead of through the shared
+# error path, which would nest its payload under details.details.
+description: |
+  The apply conflicts with the project. `cfg.conflict` means the project
+  does not serve `expected_revision`, and `details.revision` is the
+  revision it serves.
+
+  `revision` sits at the top of `details`, not under `details.details`.
+allOf:
+  - $ref: ../../components/error-details.yaml
+  - type: object
+    properties:
+      details:
+        type: object
+        properties:
+          revision:
+            description: |
+              The revision the project serves, null when nothing has been
+              applied to it. Check the change against it, then apply with
+              it as `expected_revision`.
+            oneOf:
+              - $ref: ../../components/schemas/release-content-hash.yaml
+              - type: 'null'

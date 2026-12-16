@@ -90,10 +90,66 @@ type preparedSchema struct {
 // unchanged resources reuse a matching revision (any age; for policies only
 // the newest, see resolveOrPublish), changed ones allocate, and the release is
 // created or the existing content-hash match is returned.
+// preparedBundle is a bundle whose resources passed the checks that need no
+// transaction, with the failures those checks found.
+type preparedBundle struct {
+	schemas        []preparedSchema
+	schemaByHandle map[string]*domain.JSONSchema
+	idps           []preparedIDP
+	applications   []preparedApplication
+	policies       []preparedPolicy
+	branding       *domain.Branding
+	oauth          *domain.OAuthSettings
+	failures       *BundleValidationError
+	// preparedFailures counts the failures found before the transaction. The
+	// in-tx checks append to failures, and Spanner replays an aborted
+	// transaction's callback, so each attempt starts from that many.
+	preparedFailures int
+}
+
 func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ *CreateReleaseOutput, err error) {
 	ctx, end := startSpan(ctx, "ReleaseService.Build")
 	defer end(&err)
 
+	prepared, err := s.prepareBundle(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+
+	var (
+		out         *CreateReleaseOutput
+		contentHash string
+	)
+	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		entity, err := s.buildOn(ctx, tx.Statements(), input, prepared)
+		if err != nil {
+			return err
+		}
+		contentHash = entity.ContentHash
+		out, err = finalizeReleaseOn(ctx, tx.Statements(), entity)
+		return err
+	})
+	if err != nil {
+		if bundleErr, ok := errors.AsType[*BundleValidationError](err); ok {
+			return nil, bundleErr
+		}
+		if recovered, mapped, mapErr := s.mapReleasePersistError(ctx, input.ProjectID, contentHash, err); mapErr != nil {
+			return nil, mapErr
+		} else if mapped {
+			return recovered, nil
+		}
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return nil, de
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to build release")
+	}
+	return out, nil
+}
+
+// prepareBundle runs the checks of a bundle that need no transaction. It
+// fails with the failures found when nothing in a transaction could add to
+// them.
+func (s *releaseService) prepareBundle(ctx context.Context, input BuildReleaseInput) (*preparedBundle, error) {
 	shapeInput := bundleShapeInput(input)
 	if domain.BundleEmpty(shapeInput) {
 		return nil, domain.ErrReleaseInvalid("the bundle is empty", nil)
@@ -138,149 +194,139 @@ func (s *releaseService) Build(ctx context.Context, input BuildReleaseInput) (_ 
 		return nil, failures
 	}
 
-	var (
-		out         *CreateReleaseOutput
-		contentHash string
-	)
-	// The in-tx checks append to failures, and Spanner replays an aborted
-	// transaction's callback, so each attempt starts from the failures found
-	// before it.
-	preparedFailures := len(failures.Resources)
-	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		failures.Resources = failures.Resources[:preparedFailures]
-		stmts := tx.Statements()
+	return &preparedBundle{
+		schemas:          preparedSchemas,
+		schemaByHandle:   schemaByHandle,
+		idps:             preparedIDPs,
+		applications:     preparedApplications,
+		policies:         preparedPolicies,
+		branding:         preparedBranding,
+		oauth:            preparedOAuth,
+		failures:         failures,
+		preparedFailures: len(failures.Resources),
+	}, nil
+}
 
-		// Resolve schema-URL entries before flows so their objectTypes enter
-		// schemaByHandle and Pointers() cannot panic on a nil ObjectType.
-		if err := s.resolveBundleSchemaURLs(ctx, stmts, input.ProjectID, preparedSchemas, schemaByHandle, failures); err != nil {
-			return err
+// buildOn runs a prepared bundle's in-transaction checks on stmts, writes the
+// revisions that changed, and answers the release that pins the result. It
+// does not store the release: [finalizeReleaseOn] does.
+func (s *releaseService) buildOn(ctx context.Context, stmts AllStatements, input BuildReleaseInput, p *preparedBundle) (*domain.Release, error) {
+	failures := p.failures
+	failures.Resources = failures.Resources[:p.preparedFailures]
+
+	// Resolve schema-URL entries before flows so their objectTypes enter
+	// p.schemaByHandle and Pointers() cannot panic on a nil ObjectType.
+	if err := s.resolveBundleSchemaURLs(ctx, stmts, input.ProjectID, p.schemas, p.schemaByHandle, failures); err != nil {
+		return nil, err
+	}
+
+	preparedFlows, err := s.prepareBundleFlows(ctx, stmts, input, p.schemaByHandle, failures)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkBundleIDPImmutables(ctx, stmts, input.ProjectID, p.idps, failures); err != nil {
+		return nil, err
+	}
+	if err := s.checkBundleApplications(ctx, stmts, input.ProjectID, p.applications, failures); err != nil {
+		return nil, err
+	}
+	if len(failures.Resources) > 0 {
+		return nil, failures
+	}
+
+	content := domain.ReleaseContent{}
+	for i, prepared := range p.schemas {
+		var schema *domain.JSONSchema
+		var err error
+		if prepared.url != "" {
+			// Already resolved into prepared.model above.
+			schema = prepared.model
+		} else {
+			schema, err = s.schemas.resolveOrCreateSchema(
+				ctx, stmts, input.ProjectID,
+				input.Schemas[i].Document, prepared.model, "",
+			)
 		}
-
-		preparedFlows, err := s.prepareBundleFlows(ctx, stmts, input, schemaByHandle, failures)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if err := s.checkBundleIDPImmutables(ctx, stmts, input.ProjectID, preparedIDPs, failures); err != nil {
-			return err
-		}
-		if err := s.checkBundleApplications(ctx, stmts, input.ProjectID, preparedApplications, failures); err != nil {
-			return err
-		}
-		if len(failures.Resources) > 0 {
-			return failures
-		}
-
-		content := domain.ReleaseContent{}
-		for i, prepared := range preparedSchemas {
-			var schema *domain.JSONSchema
-			var err error
-			if prepared.url != "" {
-				// Already resolved into prepared.model above.
-				schema = prepared.model
-			} else {
-				schema, err = s.schemas.resolveOrCreateSchema(
-					ctx, stmts, input.ProjectID,
-					input.Schemas[i].Document, prepared.model, "",
-				)
-			}
-			if err != nil {
-				return err
-			}
-			content.Schemas = append(content.Schemas, schema)
-		}
-		for _, flow := range preparedFlows {
-			definition, err := s.flows.resolveOrCreateFlow(ctx, stmts, input.ProjectID, flow)
-			if err != nil {
-				return err
-			}
-			content.FlowDefinitions = append(content.FlowDefinitions, definition)
-		}
-		for _, idp := range preparedIDPs {
-			connection, err := s.idps.resolveOrCreate(ctx, stmts, input.ProjectID, idp.slug, idp.document)
-			if err != nil {
-				return err
-			}
-			content.IDPConnections = append(content.IDPConnections, connection.Connection)
-		}
-		for _, prepared := range preparedApplications {
-			application, err := s.applications.resolveOrCreateDeclared(ctx, stmts, input.ProjectID, prepared.doc, prepared.document)
-			if err != nil {
-				// A refusal here is a concurrent writer's: report it like one
-				// the checks above found.
-				if errors.Is(err, domain.ErrApplicationRevisionConflict()) || !isBundleResourceFailure(err) {
-					return err
-				}
-				failures.add(domain.ReleasePointerKindApplication, prepared.index, prepared.doc.Slug, err)
-				return failures
-			}
-			content.Applications = append(content.Applications, application)
-		}
-		for _, prepared := range preparedPolicies {
-			revision, err := s.policies.resolveOrPublish(ctx, stmts, input.ProjectID, prepared.name, prepared.config)
-			if err != nil {
-				return err
-			}
-			content.Policies = append(content.Policies, revision)
-		}
-		if preparedBranding != nil {
-			brandingEntity, err := s.branding.resolveOrCreateBranding(ctx, stmts, input.ProjectID, preparedBranding)
-			if err != nil {
-				return err
-			}
-			content.Branding = brandingEntity
-		}
-		if preparedOAuth != nil {
-			settings, err := s.oauth.resolveOrCreateOAuthSettings(ctx, stmts, input.ProjectID, preparedOAuth)
-			if err != nil {
-				return err
-			}
-			content.OAuth = settings
-		}
-
-		if err := s.autoPinReferences(ctx, stmts, input.ProjectID, &content); err != nil {
-			return err
-		}
-		pointers, err := content.Pointers()
+		content.Schemas = append(content.Schemas, schema)
+	}
+	for _, flow := range preparedFlows {
+		definition, err := s.flows.resolveOrCreateFlow(ctx, stmts, input.ProjectID, flow)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if len(pointers) > maxReleasePointers {
-			capErr := &BundleValidationError{}
-			capErr.add(domain.ReleasePointerKindSchema, 0, "",
-				domain.ErrReleaseInvalid(fmt.Sprintf("a release may pin at most %d resources", maxReleasePointers), nil))
-			return capErr
-		}
-		if err := domain.ValidateRelease(content); err != nil {
-			return err
-		}
-
-		entity, err := s.newReleaseEntity(ctx, input.ProjectID, content, domain.ReleaseMetadata{
-			Message:  input.Message,
-			GitSHA:   input.GitSHA,
-			GitDirty: input.GitDirty,
-		})
+		content.FlowDefinitions = append(content.FlowDefinitions, definition)
+	}
+	for _, idp := range p.idps {
+		connection, err := s.idps.resolveOrCreate(ctx, stmts, input.ProjectID, idp.slug, idp.document)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		contentHash = entity.ContentHash
-		out, err = finalizeReleaseOn(ctx, stmts, entity)
-		return err
+		content.IDPConnections = append(content.IDPConnections, connection.Connection)
+	}
+	for _, prepared := range p.applications {
+		application, err := s.applications.resolveOrCreateDeclared(ctx, stmts, input.ProjectID, prepared.doc, prepared.document)
+		if err != nil {
+			// A refusal here is a concurrent writer's: report it like one
+			// the checks above found.
+			if errors.Is(err, domain.ErrApplicationRevisionConflict()) || !isBundleResourceFailure(err) {
+				return nil, err
+			}
+			failures.add(domain.ReleasePointerKindApplication, prepared.index, prepared.doc.Slug, err)
+			return nil, failures
+		}
+		content.Applications = append(content.Applications, application)
+	}
+	for _, prepared := range p.policies {
+		revision, err := s.policies.resolveOrPublish(ctx, stmts, input.ProjectID, prepared.name, prepared.config)
+		if err != nil {
+			return nil, err
+		}
+		content.Policies = append(content.Policies, revision)
+	}
+	if p.branding != nil {
+		brandingEntity, err := s.branding.resolveOrCreateBranding(ctx, stmts, input.ProjectID, p.branding)
+		if err != nil {
+			return nil, err
+		}
+		content.Branding = brandingEntity
+	}
+	if p.oauth != nil {
+		settings, err := s.oauth.resolveOrCreateOAuthSettings(ctx, stmts, input.ProjectID, p.oauth)
+		if err != nil {
+			return nil, err
+		}
+		content.OAuth = settings
+	}
+
+	if err := s.autoPinReferences(ctx, stmts, input.ProjectID, &content); err != nil {
+		return nil, err
+	}
+	pointers, err := content.Pointers()
+	if err != nil {
+		return nil, err
+	}
+	if len(pointers) > maxReleasePointers {
+		capErr := &BundleValidationError{}
+		capErr.add(domain.ReleasePointerKindSchema, 0, "",
+			domain.ErrReleaseInvalid(fmt.Sprintf("a release may pin at most %d resources", maxReleasePointers), nil))
+		return nil, capErr
+	}
+	if err := domain.ValidateRelease(content); err != nil {
+		return nil, err
+	}
+
+	entity, err := s.newReleaseEntity(ctx, input.ProjectID, content, domain.ReleaseMetadata{
+		Message:  input.Message,
+		GitSHA:   input.GitSHA,
+		GitDirty: input.GitDirty,
 	})
 	if err != nil {
-		if bundleErr, ok := errors.AsType[*BundleValidationError](err); ok {
-			return nil, bundleErr
-		}
-		if recovered, mapped, mapErr := s.mapReleasePersistError(ctx, input.ProjectID, contentHash, err); mapErr != nil {
-			return nil, mapErr
-		} else if mapped {
-			return recovered, nil
-		}
-		if de, ok := errors.AsType[domain.Error](err); ok {
-			return nil, de
-		}
-		return nil, domain.ErrInternal(err).WithMessage("failed to build release")
+		return nil, err
 	}
-	return out, nil
+	return entity, nil
 }
 
 func bundleShapeInput(input BuildReleaseInput) domain.BundleShapeInput {

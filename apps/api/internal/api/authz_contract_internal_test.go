@@ -283,6 +283,10 @@ var gateRows = []gateRow{
 	{op: "CreateRelease", relation: editor, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss},
 	{op: "BuildRelease", relation: editor, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss},
 	{op: "GetRelease", cookie: true, relation: viewer, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.readMiss},
+	// The apply builds a release and deploys it, so its gate is the build's;
+	// the deployment's check comes after it.
+	{op: "GetConfiguration", relation: viewer, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.readMiss},
+	{op: "SetConfiguration", relation: editor, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss},
 	{op: "RevokeRelease", cookie: true, relation: editor, why: whyReleaseRevoke, target: onProject, denied: releaseCodes.denied, miss: releaseCodes.writeMiss, open: openWriteIsNotDelete},
 
 	// User schemas.

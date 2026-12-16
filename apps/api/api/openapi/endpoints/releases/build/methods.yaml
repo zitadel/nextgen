@@ -1,6 +1,6 @@
 post:
   operationId: buildRelease
-  x-zitadel-cli: deploy
+  x-zitadel-cli: release create
   x-zitadel-availability: both
   summary: Build a release from files
   description: |
@@ -9,7 +9,7 @@ post:
 
     A release is a snapshot of the project's configuration. A failure anywhere
     leaves no revision and no release. The caller records nothing. The CLI's
-    `deploy` command builds its release with this operation.
+    `release create` command builds its release with this operation.
 
     If the project already holds a release with the same content, the same
     `content_hash`, the request answers `200` with that release and allocates

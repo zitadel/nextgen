@@ -143,6 +143,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return applicationErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixDeployment.ErrorCodePrefix("")):
 		return deploymentErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixConfiguration.ErrorCodePrefix("")):
+		return configurationErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixOrigin.ErrorCodePrefix("")):
 		return originErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixEvent.ErrorCodePrefix("")):

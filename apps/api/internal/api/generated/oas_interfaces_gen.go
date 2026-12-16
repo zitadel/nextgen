@@ -341,6 +341,10 @@ type GetBrandingRes interface {
 	getBrandingRes()
 }
 
+type GetConfigurationRes interface {
+	getConfigurationRes()
+}
+
 type GetDelegationRes interface {
 	getDelegationRes()
 }
@@ -435,6 +439,10 @@ type GetPlatformAuthAttemptRes interface {
 
 type GetPlatformBrandingRes interface {
 	getPlatformBrandingRes()
+}
+
+type GetPlatformConfigurationRes interface {
+	getPlatformConfigurationRes()
 }
 
 type GetPlatformDelegationRes interface {
@@ -1063,6 +1071,14 @@ type SessionEstablishedRes interface {
 
 type SessionExpiredRes interface {
 	sessionExpiredRes()
+}
+
+type SetConfigurationRes interface {
+	setConfigurationRes()
+}
+
+type SetPlatformConfigurationRes interface {
+	setPlatformConfigurationRes()
 }
 
 type SetPlatformTeamRoleRes interface {

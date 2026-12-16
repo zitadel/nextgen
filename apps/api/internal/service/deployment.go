@@ -245,105 +245,111 @@ func (s *DeploymentService) create(ctx context.Context, input CreateDeploymentIn
 	var output *CreateDeploymentOutput
 	var entity *domain.Deployment
 	err := s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		output, entity = nil, nil
-		stmts := tx.Statements()
-		// Two primary deploys can name disjoint origins, so no origin row
-		// collides. They still replace one deployment. Origin writes take the
-		// lock too, so the primary origins read under it hold until commit.
-		primary := input.OriginKind == domain.DeploymentOriginKindPrimary
-		origins := input.Origins
-		switch {
-		case input.CurrentPrimaryOrigins:
-			// One round trip: locked (for a primary deploy) and read together.
-			read := stmts.GetProjectByID
-			if primary {
-				read = stmts.LockAndGetProject
-			}
-			project, err := read(ctx, input.ProjectID)
-			if err != nil {
-				if isNoRowFound(err) {
-					return domain.ErrProjectNotFound()
-				}
-				return err
-			}
-			if origins, err = domain.PrimaryOrigins(project.Origins); err != nil {
-				return err
-			}
-		case primary:
-			if err := stmts.LockProject(ctx, input.ProjectID); err != nil {
-				if isNoRowFound(err) {
-					return domain.ErrProjectNotFound()
-				}
-				return err
-			}
-		}
-		built, err := domain.NewDeployment(input.ProjectID, input.ReleaseID, input.OriginKind, origins, metadata)
-		if err != nil {
-			return err
-		}
-		entity = built
-		release, err := stmts.GetReleaseByID(ctx, entity.ProjectID, entity.ReleaseID)
-		if err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return domain.ErrReleaseNotFound()
-			}
-			return err
-		}
-		// TODO(#2206): a concurrent revoke of this release can land after this check.
-		if release.Revoked() {
-			return domain.ErrReleaseRevoked()
-		}
-		set, err := resolveDeploymentVariableSet(ctx, s.variables, stmts, entity, release)
-		if err != nil {
-			return err
-		}
-		read, current, err := servedBy(ctx, stmts, entity)
-		if err != nil {
-			return err
-		}
-		// The hash can change the answer only when the kind, release, and
-		// origins already match. Anything else is a new deployment.
-		var currentHash string
-		if domain.SamePrimaryRelease(entity, current) {
-			currentHash, err = deploymentSetHash(ctx, s.variables, stmts, current)
-			if err != nil {
-				return err
-			}
-		}
-		if err := domain.CheckExpectedDeployment(current, input.ExpectedDeploymentID); err != nil {
-			return err
-		}
-		if domain.DeploymentsEqual(entity, current, set.Hash, currentHash) {
-			output = &CreateDeploymentOutput{Deployment: current}
-			return nil
-		}
-
-		// A copy per attempt: each one mints its own id and stamp.
-		written := *entity
-		if err := stmts.CreateDeployment(ctx, &written, read); err != nil {
-			// The release was read above, so the only reference left to
-			// trip is the project.
-			if _, ok := errors.AsType[*database.ForeignKeyError](err); ok {
-				return domain.ErrProjectNotFound()
-			}
-			return err
-		}
-		if err := s.variables.StoreDeploymentVariableSet(ctx, stmts, written.ProjectID, written.ID, set); err != nil {
-			return err
-		}
-		if written.OriginKind == domain.DeploymentOriginKindPreview {
-			if err := stmts.UpsertPreviews(ctx, written.ProjectID, written.Origins(),
-				written.DeployedAt.Add(input.PreviewTTL), written.DeployedAt); err != nil {
-				return err
-			}
-		}
-		if err := emitDeploymentCreated(ctx, stmts, &written); err != nil {
-			return err
-		}
-		output = &CreateDeploymentOutput{Deployment: &written, Created: true}
-		return nil
+		var err error
+		output, entity, err = s.createOn(ctx, tx.Statements(), input, metadata)
+		return err
 	})
 	return output, entity, err
+}
+
+// createOn writes the deployment on stmts, the body of create's transaction.
+// The deployment it answers beside its output is the one it built, nil when
+// it failed before building one.
+func (s *DeploymentService) createOn(ctx context.Context, stmts AllStatements, input CreateDeploymentInput, metadata domain.DeploymentMetadata) (*CreateDeploymentOutput, *domain.Deployment, error) {
+	var entity *domain.Deployment
+	// Two primary deploys can name disjoint origins, so no origin row
+	// collides. They still replace one deployment. Origin writes take the
+	// lock too, so the primary origins read under it hold until commit.
+	primary := input.OriginKind == domain.DeploymentOriginKindPrimary
+	origins := input.Origins
+	switch {
+	case input.CurrentPrimaryOrigins:
+		// One round trip: locked (for a primary deploy) and read together.
+		read := stmts.GetProjectByID
+		if primary {
+			read = stmts.LockAndGetProject
+		}
+		project, err := read(ctx, input.ProjectID)
+		if err != nil {
+			if isNoRowFound(err) {
+				return nil, entity, domain.ErrProjectNotFound()
+			}
+			return nil, entity, err
+		}
+		if origins, err = domain.PrimaryOrigins(project.Origins); err != nil {
+			return nil, entity, err
+		}
+	case primary:
+		if err := stmts.LockProject(ctx, input.ProjectID); err != nil {
+			if isNoRowFound(err) {
+				return nil, entity, domain.ErrProjectNotFound()
+			}
+			return nil, entity, err
+		}
+	}
+	built, err := domain.NewDeployment(input.ProjectID, input.ReleaseID, input.OriginKind, origins, metadata)
+	if err != nil {
+		return nil, entity, err
+	}
+	entity = built
+	release, err := stmts.GetReleaseByID(ctx, entity.ProjectID, entity.ReleaseID)
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return nil, entity, domain.ErrReleaseNotFound()
+		}
+		return nil, entity, err
+	}
+	// TODO(#2206): a concurrent revoke of this release can land after this check.
+	if release.Revoked() {
+		return nil, entity, domain.ErrReleaseRevoked()
+	}
+	set, err := resolveDeploymentVariableSet(ctx, s.variables, stmts, entity, release)
+	if err != nil {
+		return nil, entity, err
+	}
+	read, current, err := servedBy(ctx, stmts, entity)
+	if err != nil {
+		return nil, entity, err
+	}
+	// The hash can change the answer only when the kind, release, and
+	// origins already match. Anything else is a new deployment.
+	var currentHash string
+	if domain.SamePrimaryRelease(entity, current) {
+		currentHash, err = deploymentSetHash(ctx, s.variables, stmts, current)
+		if err != nil {
+			return nil, entity, err
+		}
+	}
+	if err := domain.CheckExpectedDeployment(current, input.ExpectedDeploymentID); err != nil {
+		return nil, entity, err
+	}
+	if domain.DeploymentsEqual(entity, current, set.Hash, currentHash) {
+		return &CreateDeploymentOutput{Deployment: current}, entity, nil
+	}
+
+	// A copy per attempt: each one mints its own id and stamp.
+	written := *entity
+	if err := stmts.CreateDeployment(ctx, &written, read); err != nil {
+		// The release was read above, so the only reference left to
+		// trip is the project.
+		if _, ok := errors.AsType[*database.ForeignKeyError](err); ok {
+			return nil, entity, domain.ErrProjectNotFound()
+		}
+		return nil, entity, err
+	}
+	if err := s.variables.StoreDeploymentVariableSet(ctx, stmts, written.ProjectID, written.ID, set); err != nil {
+		return nil, entity, err
+	}
+	if written.OriginKind == domain.DeploymentOriginKindPreview {
+		if err := stmts.UpsertPreviews(ctx, written.ProjectID, written.Origins(),
+			written.DeployedAt.Add(input.PreviewTTL), written.DeployedAt); err != nil {
+			return nil, entity, err
+		}
+	}
+	if err := emitDeploymentCreated(ctx, stmts, &written); err != nil {
+		return nil, entity, err
+	}
+	return &CreateDeploymentOutput{Deployment: &written, Created: true}, entity, nil
 }
 
 func emitDeploymentCreated(ctx context.Context, stmts EventStatements, entity *domain.Deployment) error {

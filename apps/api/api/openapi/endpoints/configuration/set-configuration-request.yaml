@@ -1,0 +1,51 @@
+title: SetConfigurationRequest
+type: object
+description: |
+  The whole configuration to serve on the project's primary origins, plus
+  what to record about the apply.
+
+  Who applied it and when are derived server-side from the caller's
+  authentication context and are not accepted here.
+required:
+  - bundle
+additionalProperties: false
+properties:
+  bundle:
+    $ref: ../releases/build/configuration-bundle.yaml
+  message:
+    type: string
+    maxLength: 1024
+    description: |
+      A short summary of what the apply changes, analogous to a git commit
+      message. Recorded with the apply.
+    example: add phone_number to human-user
+  git_sha:
+    type: string
+    maxLength: 64
+    description: The source commit the caller was operating from.
+    example: 4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7
+  git_dirty:
+    type: boolean
+    default: false
+    description: |
+      Set when the working tree had uncommitted changes, so the bundle does
+      not correspond exactly to `git_sha`.
+  expected_revision:
+    description: |
+      Applies only if the project still serves this revision: the `revision`
+      the caller last read from `getConfiguration`, or checked a change
+      against. Send `null` to apply only to a project nothing was applied
+      to. Left out, the apply replaces whatever the project serves.
+
+      A project that serves another revision answers `409 cfg.conflict`,
+      which carries the revision it serves.
+    oneOf:
+      - $ref: ../../components/schemas/release-content-hash.yaml
+      - type: 'null'
+  dry_run:
+    type: boolean
+    default: false
+    description: |
+      Runs every check of the apply, `expected_revision` included, and
+      answers what it would change. Nothing is written and nothing the
+      project serves changes.

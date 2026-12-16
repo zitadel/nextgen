@@ -205,6 +205,10 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetBrandingOperation: []string{
 		"branding.read",
 	},
+	GetConfigurationOperation: []string{
+		"release.read",
+		"deployment.read",
+	},
 	GetDelegationOperation: []string{
 		"delegation.read",
 	},
@@ -261,6 +265,10 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetPlatformBrandingOperation: []string{
 		"branding.read",
+	},
+	GetPlatformConfigurationOperation: []string{
+		"release.read",
+		"deployment.read",
 	},
 	GetPlatformDelegationOperation: []string{
 		"delegation.read",
@@ -625,6 +633,14 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	SearchOperation: []string{
 		"project.write",
+	},
+	SetConfigurationOperation: []string{
+		"release.write",
+		"deployment.write",
+	},
+	SetPlatformConfigurationOperation: []string{
+		"release.write",
+		"deployment.write",
 	},
 	SetPlatformTeamRoleOperation: []string{
 		"team_membership.write",

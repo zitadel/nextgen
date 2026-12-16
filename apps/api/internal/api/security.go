@@ -755,6 +755,8 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.RotateApplicationClientSecretOperation: true,
 	api.CreateReleaseOperation:                 true,
 	api.BuildReleaseOperation:                  true,
+	api.GetConfigurationOperation:              true,
+	api.SetConfigurationOperation:              true,
 	api.SetUserPasswordOperation:               true,
 	api.DeactivateTeamOperation:                true,
 	// A project admin reads and revokes the project's delegations, which

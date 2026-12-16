@@ -78,6 +78,10 @@
       "description": "A policy holds the settings an operation is checked against, such as a\npassword policy's minimum length. A project publishes them per guarded\noperation, and every publish is an immutable revision.\n"
     },
     {
+      "name": "Configuration",
+      "description": "A project's configuration is everything its sign-in serves: schemas,\nflow definitions, branding, identity providers, applications, policies\nand OAuth settings.\n\nApply the files in your `.zitadel/` directory in one step. The project\nserves the whole bundle afterwards, or nothing changed. Read the\nrevision a project serves to tell whether it still is the one a change\nwas checked against.\n"
+    },
+    {
       "name": "Releases",
       "description": "A release is a snapshot of a project's configuration: one revision of\neach resource, plus who made it, when, and from which commit. It points\nat those revisions and never copies their content, which stays with\neach resource's own endpoints.\n\nCreate a release from the files in your `.zitadel/` directory, or from\nrevision ids you already have. Creating a release doesn't deploy it,\nand you can deploy the same release to any number of origins.\n\nEvery release carries a digest of its content, so you can check\nwhether the files you have are already released.\n\nA release's content never changes. If it must never be served again,\nrevoke it. A release can't be revoked while any origin still serves\nit.\n"
     },
@@ -10514,6 +10518,433 @@
         }
       }
     },
+    "/projects/{project_id}/configuration": {
+      "get": {
+        "operationId": "getConfiguration",
+        "x-zitadel-availability": "both",
+        "summary": "Get the configuration a project serves",
+        "description": "Returns what the project's primary origins serve: the revision last\napplied, when it went live, and each resource with its revision.\n\n`revision` names what the project serves. It changes whenever an apply\nchanges that, so two reads with the same revision saw the same\nconfiguration.\n\nA project nothing has been applied to answers `200` with `revision`\nnull and no resources.\n\nRead `revision` before checking a change, and pass it as\n`expected_revision` to `setConfiguration`: the apply is then refused if\nsomeone else changed the project in between.\n",
+        "tags": [
+          "Configuration"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "release.read",
+              "deployment.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the project serves.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/configuration"
+                },
+                "examples": {
+                  "live": {
+                    "summary": "A project that serves a configuration",
+                    "value": {
+                      "revision": "sha256:9f2c1a7b4e83d05f6c2b19ae7d430f821c6b5de90a4f73829f2c1a7b4e83d05f",
+                      "applied_at": "2026-10-02T15:03:00Z",
+                      "message": "add phone_number to human-user",
+                      "resources": [
+                        {
+                          "kind": "branding",
+                          "handle": "default",
+                          "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                        },
+                        {
+                          "kind": "flow_definition",
+                          "handle": "default-login",
+                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                        },
+                        {
+                          "kind": "schema",
+                          "handle": "human-user",
+                          "revision_id": "sch_01KWHF18816ZQE7F0N9WD3P2E4"
+                        }
+                      ]
+                    }
+                  },
+                  "empty": {
+                    "summary": "A project nothing has been applied to",
+                    "value": {
+                      "revision": null,
+                      "applied_at": null,
+                      "message": null,
+                      "resources": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/getConfiguration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/getConfiguration-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setConfiguration",
+        "x-zitadel-cli": "deploy",
+        "x-zitadel-availability": "both",
+        "x-zitadel-destructive": true,
+        "summary": "Set the configuration a project serves",
+        "description": "Makes the bundle the whole configuration the project's primary origins\nserve, in one step: every resource in `.zitadel/` as authored on disk,\ngrouped by kind.\n\nThe apply is atomic. Either the project serves the whole bundle when the\nrequest answers, or nothing changed: a failure anywhere leaves no\nrevision behind and the project keeps serving what it served. The\nbundle is the whole truth, so a resource it leaves out is no longer\nserved. The CLI's `deploy` command applies with this operation.\n\nEvery resource is checked as its kind's create endpoint checks it, and\nevery failure is reported at once: the request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nA handle that resolves neither in the bundle nor in the project answers\n`rel.unresolved_reference`. A variable the bundle references and the\nproject holds no value for answers `dep.variables_missing`, naming the\nvariables. The apply freezes the values of the variables it references,\nas a deployment does.\n\nThe request answers `200` with the `revision` the project now serves\nand the resources the apply added, changed or removed. Applying the\nbundle a project already serves answers `200` with `changed: false` and\nwrites nothing.\n\nSend `expected_revision` to apply only if the project still serves the\nrevision the change was checked against. Applies to one project run one\nat a time, so the check holds until the apply is live. A project that\nserves another revision answers `409 cfg.conflict` with that revision.\n\nSend `dry_run: true` to run every check and learn what would change\nwithout changing it. A dry run of a bundle the project has not held\nbefore answers `revision: null`.\n\nApplying writes revisions and replaces what the project serves, so it\nneeds `release.write` and `deployment.write`, and the write scope of\nevery kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`. A\nmissing scope answers `403` with `rel.permission_denied`, naming the\nkind. An empty kind needs no scope. A dry run needs the same scopes.\n",
+        "tags": [
+          "Configuration"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "release.write",
+              "deployment.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/set-configuration-request"
+              },
+              "examples": {
+                "guarded": {
+                  "summary": "Applied only if the project still serves what was checked",
+                  "description": "A small bundle, applied only if the project still serves the\nrevision the caller checked its change against.\n",
+                  "value": {
+                    "bundle": {
+                      "schemas": [
+                        {
+                          "$schema": "https://json-schema.org/draft/2020-12/schema",
+                          "kind": "user-schema",
+                          "metaSchema": "https://auth.acme.com/user-schema.json",
+                          "objectType": "human-user",
+                          "x-auth-methods": {
+                            "password": {
+                              "enabled": true
+                            }
+                          },
+                          "x-identifier": "email",
+                          "properties": {
+                            "email": {
+                              "type": "string",
+                              "format": "email",
+                              "x-unique": "project"
+                            },
+                            "phone_number": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      ],
+                      "flow_definitions": [
+                        {
+                          "name": "default-login",
+                          "user_schema": "human-user",
+                          "purposes": {
+                            "login": "identify"
+                          },
+                          "steps": [
+                            {
+                              "name": "identify",
+                              "fields": [
+                                "email"
+                              ],
+                              "actions": [
+                                {
+                                  "name": "submit",
+                                  "kind": "submit",
+                                  "primary": true
+                                }
+                              ],
+                              "transitions": {
+                                "submit": {
+                                  "target": "authenticate"
+                                }
+                              }
+                            },
+                            {
+                              "name": "authenticate",
+                              "fields": [
+                                "x-auth-methods#password"
+                              ],
+                              "actions": [
+                                {
+                                  "name": "submit",
+                                  "kind": "submit",
+                                  "primary": true
+                                }
+                              ],
+                              "transitions": {
+                                "submit": {
+                                  "target": "done"
+                                }
+                              }
+                            },
+                            {
+                              "name": "done",
+                              "complete": "redirect"
+                            }
+                          ]
+                        }
+                      ],
+                      "branding": {
+                        "layout": "centered",
+                        "liquid_template": "<main>{{ step.name }}</main>"
+                      }
+                    },
+                    "message": "add phone_number to human-user",
+                    "git_sha": "4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7",
+                    "git_dirty": false,
+                    "expected_revision": "sha256:1b7d3c9e5f20a4861c3e7b9d5f2a48601b7d3c9e5f20a4861c3e7b9d5f2a4860"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The project serves the bundle, or on a dry run would serve it.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/set-configuration-result"
+                },
+                "examples": {
+                  "applied": {
+                    "summary": "One schema changed",
+                    "value": {
+                      "revision": "sha256:9f2c1a7b4e83d05f6c2b19ae7d430f821c6b5de90a4f73829f2c1a7b4e83d05f",
+                      "previous_revision": "sha256:1b7d3c9e5f20a4861c3e7b9d5f2a48601b7d3c9e5f20a4861c3e7b9d5f2a4860",
+                      "changed": true,
+                      "dry_run": false,
+                      "changes": [
+                        {
+                          "kind": "schema",
+                          "handle": "human-user",
+                          "change": "changed"
+                        }
+                      ],
+                      "origins": [
+                        "https://app.acme.com"
+                      ],
+                      "release_id": "rel_01KX4SB9C8E1F0N9WD3P2E4YM5",
+                      "deployment_id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5"
+                    }
+                  },
+                  "unchanged": {
+                    "summary": "The project already served this bundle",
+                    "value": {
+                      "revision": "sha256:9f2c1a7b4e83d05f6c2b19ae7d430f821c6b5de90a4f73829f2c1a7b4e83d05f",
+                      "previous_revision": "sha256:9f2c1a7b4e83d05f6c2b19ae7d430f821c6b5de90a4f73829f2c1a7b4e83d05f",
+                      "changed": false,
+                      "dry_run": false,
+                      "changes": [],
+                      "origins": [
+                        "https://app.acme.com"
+                      ],
+                      "release_id": "rel_01KX4SB9C8E1F0N9WD3P2E4YM5",
+                      "deployment_id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5"
+                    }
+                  },
+                  "dry_run": {
+                    "summary": "A dry run of a bundle the project has not held",
+                    "value": {
+                      "revision": null,
+                      "previous_revision": "sha256:9f2c1a7b4e83d05f6c2b19ae7d430f821c6b5de90a4f73829f2c1a7b4e83d05f",
+                      "changed": true,
+                      "dry_run": true,
+                      "changes": [
+                        {
+                          "kind": "flow_definition",
+                          "handle": "default-login",
+                          "change": "changed"
+                        }
+                      ],
+                      "origins": [
+                        "https://app.acme.com"
+                      ],
+                      "release_id": null,
+                      "deployment_id": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "x-zitadel-error-codes": [
+              "app.field_immutable",
+              "app.invalid",
+              "dep.invalid",
+              "dep.variables_missing",
+              "dep.variables_not_secret",
+              "evt.invalid",
+              "flowdef.invalid",
+              "idp.field_immutable",
+              "pol.invalid",
+              "rel.invalid",
+              "rel.revision_unpinnable",
+              "rel.unresolved_reference",
+              "req.invalid",
+              "sch.fetch_denied",
+              "sch.fetch_downgrade",
+              "sch.fetch_timeout",
+              "sch.fetch_too_large",
+              "sch.fetch_too_many_redirects",
+              "var.document_too_deep"
+            ],
+            "description": "The bundle cannot be applied. A bundle whose resources fail\nvalidation answers `rel.invalid` with every failing resource in\n`details.resources`.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/set-configuration-bad-request"
+                },
+                "examples": {
+                  "invalidBundle": {
+                    "summary": "A bundle resource fails validation",
+                    "description": "Each entry names the resource by kind, position and handle,\nand carries the error its own create endpoint would have\nanswered, details included.\n",
+                    "value": {
+                      "code": "rel.invalid",
+                      "message": "release: invalid",
+                      "details": {
+                        "resources": [
+                          {
+                            "kind": "schema",
+                            "index": 0,
+                            "handle": "human-user",
+                            "code": "sch.invalid_request",
+                            "message": "schema designation invalid: \"x-identifier\" property \"email\" must carry \"x-unique\" \"project\", has \"none\""
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "missingVariable": {
+                    "summary": "The bundle references a variable with no value",
+                    "description": "Set the variable, then apply again.",
+                    "value": {
+                      "code": "dep.variables_missing",
+                      "message": "deployment: the release references variables its kind has no value for",
+                      "details": {
+                        "kind": "primary",
+                        "names": [
+                          "GOOGLE_CLIENT_SECRET"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/setConfiguration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/setConfiguration-not-found"
+          },
+          "409": {
+            "x-zitadel-error-codes": [
+              "app.registered",
+              "app.revision_conflict",
+              "cfg.conflict",
+              "dep.conflict",
+              "idp.issuer_taken",
+              "pol.revision_conflict",
+              "rel.revoked"
+            ],
+            "description": "The apply conflicts with the project. `cfg.conflict` means it does\nnot serve `expected_revision`.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/configuration-conflict"
+                },
+                "examples": {
+                  "moved": {
+                    "summary": "Someone else applied in between",
+                    "description": "Check the change against the revision in the details, then\napply with it as `expected_revision`, or stop.\n",
+                    "value": {
+                      "code": "cfg.conflict",
+                      "message": "configuration: the live configuration does not match expected_revision",
+                      "details": {
+                        "revision": "sha256:4c8e2a6f0b1d3957e4c8a2f60b1d3957e4c8a2f60b1d3957e4c8a2f60b1d3957"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/setConfiguration-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{project_id}/releases": {
       "post": {
         "operationId": "createRelease",
@@ -10892,10 +11323,10 @@
     "/projects/{project_id}/releases/build": {
       "post": {
         "operationId": "buildRelease",
-        "x-zitadel-cli": "deploy",
+        "x-zitadel-cli": "release create",
         "x-zitadel-availability": "both",
         "summary": "Build a release from files",
-        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enabled` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n",
+        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`release create` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enabled` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n",
         "tags": [
           "Releases"
         ],
@@ -22860,6 +23291,424 @@
         "x-zitadel-platform-of": "getPolicyRevision"
       }
     },
+    "/platform/configuration": {
+      "get": {
+        "operationId": "getPlatformConfiguration",
+        "x-zitadel-availability": "platform",
+        "summary": "Get the configuration a project serves on the platform",
+        "description": "Returns what the project's primary origins serve: the revision last\napplied, when it went live, and each resource with its revision.\n\n`revision` names what the project serves. It changes whenever an apply\nchanges that, so two reads with the same revision saw the same\nconfiguration.\n\nA project nothing has been applied to answers `200` with `revision`\nnull and no resources.\n\nRead `revision` before checking a change, and pass it as\n`expected_revision` to `setConfiguration`: the apply is then refused if\nsomeone else changed the project in between.\n\nThe platform's own `getConfiguration`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "release.read",
+              "deployment.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the project serves.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/configuration"
+                },
+                "examples": {
+                  "live": {
+                    "summary": "A project that serves a configuration",
+                    "value": {
+                      "revision": "sha256:9f2c1a7b4e83d05f6c2b19ae7d430f821c6b5de90a4f73829f2c1a7b4e83d05f",
+                      "applied_at": "2026-10-02T15:03:00Z",
+                      "message": "add phone_number to human-user",
+                      "resources": [
+                        {
+                          "kind": "branding",
+                          "handle": "default",
+                          "revision_id": "brnd_01KWH1P4MYS7F0N9WD3P2E4YM5"
+                        },
+                        {
+                          "kind": "flow_definition",
+                          "handle": "default-login",
+                          "revision_id": "flowdef_01KWHG09JXA7F0N9WD3P2E4YM5"
+                        },
+                        {
+                          "kind": "schema",
+                          "handle": "human-user",
+                          "revision_id": "sch_01KWHF18816ZQE7F0N9WD3P2E4"
+                        }
+                      ]
+                    }
+                  },
+                  "empty": {
+                    "summary": "A project nothing has been applied to",
+                    "value": {
+                      "revision": null,
+                      "applied_at": null,
+                      "message": null,
+                      "resources": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/bad-request-response"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/getConfiguration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/getConfiguration-not-found"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "getConfiguration"
+      },
+      "put": {
+        "operationId": "setPlatformConfiguration",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-destructive": true,
+        "summary": "Set the configuration a project serves on the platform",
+        "description": "Makes the bundle the whole configuration the project's primary origins\nserve, in one step: every resource in `.zitadel/` as authored on disk,\ngrouped by kind.\n\nThe apply is atomic. Either the project serves the whole bundle when the\nrequest answers, or nothing changed: a failure anywhere leaves no\nrevision behind and the project keeps serving what it served. The\nbundle is the whole truth, so a resource it leaves out is no longer\nserved. The CLI's `deploy` command applies with this operation.\n\nEvery resource is checked as its kind's create endpoint checks it, and\nevery failure is reported at once: the request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nA handle that resolves neither in the bundle nor in the project answers\n`rel.unresolved_reference`. A variable the bundle references and the\nproject holds no value for answers `dep.variables_missing`, naming the\nvariables. The apply freezes the values of the variables it references,\nas a deployment does.\n\nThe request answers `200` with the `revision` the project now serves\nand the resources the apply added, changed or removed. Applying the\nbundle a project already serves answers `200` with `changed: false` and\nwrites nothing.\n\nSend `expected_revision` to apply only if the project still serves the\nrevision the change was checked against. Applies to one project run one\nat a time, so the check holds until the apply is live. A project that\nserves another revision answers `409 cfg.conflict` with that revision.\n\nSend `dry_run: true` to run every check and learn what would change\nwithout changing it. A dry run of a bundle the project has not held\nbefore answers `revision: null`.\n\nApplying writes revisions and replaces what the project serves, so it\nneeds `release.write` and `deployment.write`, and the write scope of\nevery kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`. A\nmissing scope answers `403` with `rel.permission_denied`, naming the\nkind. An empty kind needs no scope. A dry run needs the same scopes.\n\nThe platform's own `setConfiguration`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "tags": [
+          "Platform"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "release.write",
+              "deployment.write"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/set-configuration-request"
+              },
+              "examples": {
+                "guarded": {
+                  "summary": "Applied only if the project still serves what was checked",
+                  "description": "A small bundle, applied only if the project still serves the\nrevision the caller checked its change against.\n",
+                  "value": {
+                    "bundle": {
+                      "schemas": [
+                        {
+                          "$schema": "https://json-schema.org/draft/2020-12/schema",
+                          "kind": "user-schema",
+                          "metaSchema": "https://auth.acme.com/user-schema.json",
+                          "objectType": "human-user",
+                          "x-auth-methods": {
+                            "password": {
+                              "enabled": true
+                            }
+                          },
+                          "x-identifier": "email",
+                          "properties": {
+                            "email": {
+                              "type": "string",
+                              "format": "email",
+                              "x-unique": "project"
+                            },
+                            "phone_number": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      ],
+                      "flow_definitions": [
+                        {
+                          "name": "default-login",
+                          "user_schema": "human-user",
+                          "purposes": {
+                            "login": "identify"
+                          },
+                          "steps": [
+                            {
+                              "name": "identify",
+                              "fields": [
+                                "email"
+                              ],
+                              "actions": [
+                                {
+                                  "name": "submit",
+                                  "kind": "submit",
+                                  "primary": true
+                                }
+                              ],
+                              "transitions": {
+                                "submit": {
+                                  "target": "authenticate"
+                                }
+                              }
+                            },
+                            {
+                              "name": "authenticate",
+                              "fields": [
+                                "x-auth-methods#password"
+                              ],
+                              "actions": [
+                                {
+                                  "name": "submit",
+                                  "kind": "submit",
+                                  "primary": true
+                                }
+                              ],
+                              "transitions": {
+                                "submit": {
+                                  "target": "done"
+                                }
+                              }
+                            },
+                            {
+                              "name": "done",
+                              "complete": "redirect"
+                            }
+                          ]
+                        }
+                      ],
+                      "branding": {
+                        "layout": "centered",
+                        "liquid_template": "<main>{{ step.name }}</main>"
+                      }
+                    },
+                    "message": "add phone_number to human-user",
+                    "git_sha": "4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7",
+                    "git_dirty": false,
+                    "expected_revision": "sha256:1b7d3c9e5f20a4861c3e7b9d5f2a48601b7d3c9e5f20a4861c3e7b9d5f2a4860"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The project serves the bundle, or on a dry run would serve it.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/set-configuration-result"
+                },
+                "examples": {
+                  "applied": {
+                    "summary": "One schema changed",
+                    "value": {
+                      "revision": "sha256:9f2c1a7b4e83d05f6c2b19ae7d430f821c6b5de90a4f73829f2c1a7b4e83d05f",
+                      "previous_revision": "sha256:1b7d3c9e5f20a4861c3e7b9d5f2a48601b7d3c9e5f20a4861c3e7b9d5f2a4860",
+                      "changed": true,
+                      "dry_run": false,
+                      "changes": [
+                        {
+                          "kind": "schema",
+                          "handle": "human-user",
+                          "change": "changed"
+                        }
+                      ],
+                      "origins": [
+                        "https://app.acme.com"
+                      ],
+                      "release_id": "rel_01KX4SB9C8E1F0N9WD3P2E4YM5",
+                      "deployment_id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5"
+                    }
+                  },
+                  "unchanged": {
+                    "summary": "The project already served this bundle",
+                    "value": {
+                      "revision": "sha256:9f2c1a7b4e83d05f6c2b19ae7d430f821c6b5de90a4f73829f2c1a7b4e83d05f",
+                      "previous_revision": "sha256:9f2c1a7b4e83d05f6c2b19ae7d430f821c6b5de90a4f73829f2c1a7b4e83d05f",
+                      "changed": false,
+                      "dry_run": false,
+                      "changes": [],
+                      "origins": [
+                        "https://app.acme.com"
+                      ],
+                      "release_id": "rel_01KX4SB9C8E1F0N9WD3P2E4YM5",
+                      "deployment_id": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5"
+                    }
+                  },
+                  "dry_run": {
+                    "summary": "A dry run of a bundle the project has not held",
+                    "value": {
+                      "revision": null,
+                      "previous_revision": "sha256:9f2c1a7b4e83d05f6c2b19ae7d430f821c6b5de90a4f73829f2c1a7b4e83d05f",
+                      "changed": true,
+                      "dry_run": true,
+                      "changes": [
+                        {
+                          "kind": "flow_definition",
+                          "handle": "default-login",
+                          "change": "changed"
+                        }
+                      ],
+                      "origins": [
+                        "https://app.acme.com"
+                      ],
+                      "release_id": null,
+                      "deployment_id": null
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "x-zitadel-error-codes": [
+              "app.field_immutable",
+              "app.invalid",
+              "dep.invalid",
+              "dep.variables_missing",
+              "dep.variables_not_secret",
+              "evt.invalid",
+              "flowdef.invalid",
+              "idp.field_immutable",
+              "pol.invalid",
+              "rel.invalid",
+              "rel.revision_unpinnable",
+              "rel.unresolved_reference",
+              "req.invalid",
+              "sch.fetch_denied",
+              "sch.fetch_downgrade",
+              "sch.fetch_timeout",
+              "sch.fetch_too_large",
+              "sch.fetch_too_many_redirects",
+              "var.document_too_deep"
+            ],
+            "description": "The bundle cannot be applied. A bundle whose resources fail\nvalidation answers `rel.invalid` with every failing resource in\n`details.resources`.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/set-configuration-bad-request"
+                },
+                "examples": {
+                  "invalidBundle": {
+                    "summary": "A bundle resource fails validation",
+                    "description": "Each entry names the resource by kind, position and handle,\nand carries the error its own create endpoint would have\nanswered, details included.\n",
+                    "value": {
+                      "code": "rel.invalid",
+                      "message": "release: invalid",
+                      "details": {
+                        "resources": [
+                          {
+                            "kind": "schema",
+                            "index": 0,
+                            "handle": "human-user",
+                            "code": "sch.invalid_request",
+                            "message": "schema designation invalid: \"x-identifier\" property \"email\" must carry \"x-unique\" \"project\", has \"none\""
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "missingVariable": {
+                    "summary": "The bundle references a variable with no value",
+                    "description": "Set the variable, then apply again.",
+                    "value": {
+                      "code": "dep.variables_missing",
+                      "message": "deployment: the release references variables its kind has no value for",
+                      "details": {
+                        "kind": "primary",
+                        "names": [
+                          "GOOGLE_CLIENT_SECRET"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response"
+          },
+          "403": {
+            "$ref": "#/components/responses/setConfiguration-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/setConfiguration-not-found"
+          },
+          "409": {
+            "x-zitadel-error-codes": [
+              "app.registered",
+              "app.revision_conflict",
+              "cfg.conflict",
+              "dep.conflict",
+              "idp.issuer_taken",
+              "pol.revision_conflict",
+              "rel.revoked"
+            ],
+            "description": "The apply conflicts with the project. `cfg.conflict` means it does\nnot serve `expected_revision`.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/configuration-conflict"
+                },
+                "examples": {
+                  "moved": {
+                    "summary": "Someone else applied in between",
+                    "description": "Check the change against the revision in the details, then\napply with it as `expected_revision`, or stop.\n",
+                    "value": {
+                      "code": "cfg.conflict",
+                      "message": "configuration: the live configuration does not match expected_revision",
+                      "details": {
+                        "revision": "sha256:4c8e2a6f0b1d3957e4c8a2f60b1d3957e4c8a2f60b1d3957e4c8a2f60b1d3957"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/setConfiguration-internal-server-error"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "setConfiguration"
+      }
+    },
     "/platform/releases": {
       "post": {
         "operationId": "createPlatformRelease",
@@ -23233,7 +24082,7 @@
         "operationId": "buildPlatformRelease",
         "x-zitadel-availability": "platform",
         "summary": "Build a release from files on the platform",
-        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enabled` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n\nThe platform's own `buildRelease`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`release create` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enabled` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n\nThe platform's own `buildRelease`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -37898,12 +38747,516 @@
         "maxLength": 71,
         "example": "sha256:9f2c1a7b4e83d05f6c2b19ae7d430f821c6b5de90a4f73829f2c1a7b4e83d05f"
       },
+      "release-pointer-kind": {
+        "title": "ReleasePointerKind",
+        "type": "string",
+        "description": "The kind of resource a release pointer pins.\n\nThe kind is explicit, not inferred from `revision_id`, because a revision ID\ndoes not always identify its kind: a schema's is its `$id`, which may be any\nURL.\n\n`flow_definition` rather than `flow`: a release pins the definitions served\nat `/flow_definitions`, not the runtime flows at `/flows`.\n",
+        "enum": [
+          "schema",
+          "flow_definition",
+          "branding",
+          "idp",
+          "policy",
+          "oauth",
+          "application"
+        ],
+        "example": "schema"
+      },
+      "release-pointer": {
+        "type": "object",
+        "description": "One entry of the set a release pins: the revision of a single resource that\nthis release includes.\n",
+        "required": [
+          "kind",
+          "handle",
+          "revision_id"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/release-pointer-kind"
+          },
+          "handle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Which resource this pointer pins, independent of which revision of it.\n`revision_id` chooses the revision, and `handle` says what the revision\nis a revision *of*. The server determines it when the release is\nassembled; the caller does not supply it:\n\n- `schema` — the document's `objectType`, so `human-user` and\n  `machine-user` are separate resources a release pins separately\n- `flow_definition` — the definition's `name`, likewise for\n  `default-login` and `b2b-login`\n- `branding` — always `default`. A project has one branding, so there is\n  nothing to distinguish. It is revisioned like everything else, and\n  `revision_id` is what varies between releases.\n- `oauth` — always `default`, likewise: a project has one set of OAuth\n  settings, and `revision_id` is what varies between releases.\n- `idp` — the connection's `slug`, so `google` and `github` are\n  separate resources a release pins separately\n- `policy` — the policy's name (`policy`), so a project's password policy\n  is one resource however often it is revised\n- `application` — the application's `slug`, so `shop` and `blog` are\n  separate resources a release pins separately\n\nResources inside a release reference each other by handle, not by\nrevision ID. The same handle therefore names the same resource in every\nrelease.\n",
+            "example": "human-user"
+          },
+          "revision_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "The revision of that resource this release pins.\n\nNot constrained to a prefixed ID. For `kind: schema` this is the schema's\n`$id`, a URL whenever the document supplied one and otherwise a\ngenerated `sch_*` value.\n",
+            "example": "https://example.com/schemas/default-human-user.json"
+          }
+        }
+      },
+      "configuration": {
+        "title": "Configuration",
+        "type": "object",
+        "description": "What the project's primary origins serve. Every field is null or empty\nfor a project nothing has been applied to.\n",
+        "required": [
+          "revision",
+          "applied_at",
+          "message",
+          "resources"
+        ],
+        "properties": {
+          "revision": {
+            "description": "The revision the project serves. It changes whenever an apply\nchanges what the project serves, and applying the same bundle again\nkeeps it. Null when nothing has been applied.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/release-content-hash"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "applied_at": {
+            "description": "When that revision went live. Null when nothing has been applied.",
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "description": "The message the apply recorded. Null when it recorded none.",
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resources": {
+            "type": "array",
+            "description": "Every resource the project serves and the revision of it, sorted by\nkind and then by handle.\n",
+            "items": {
+              "$ref": "#/components/schemas/release-pointer"
+            }
+          }
+        }
+      },
+      "rel-permission_denied": {
+        "description": "Release: requires an operator-grade token bound to the project (project.write or a release.* scope)\n\nError code: rel.permission_denied\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.permission_denied"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "configuration-bundle": {
+        "title": "ConfigurationBundle",
+        "type": "object",
+        "description": "The resources of a project's `.zitadel/` directory as authored on disk,\ngrouped by kind.\n\nResources reference each other by handle. A flow definition's\n`user_schema` names a schema by its `objectType`. A flow step's\n`sso_providers`, like a schema's `x-auth-methods.sso.providers`, name\nidentity provider (IdP) connections by `slug`. A reference resolves to the\nresource with that handle in this bundle. Failing that, it resolves to the\nproject's newest revision of it, which the release then pins as well. A\nhandle that neither holds refuses the release, naming the pointer and the\nhandle. A bundle that references only resources it carries builds the same\nrelease on any project.\n\nA handle names one resource of its kind in a bundle. The server refuses the\nrelease with `rel.invalid`, with an entry for each such resource, when the\nbundle holds:\n- two schemas with the same `objectType`;\n- two flow definitions with the same `name`;\n- two IdP connections with the same `slug`;\n- two applications with the same `slug`;\n- two policies with the same `policy`;\n- a schema without an `objectType`.\n\nEach kind is optional, and the arrays may be empty: a project that never\nejected its branding omits `branding`, and one that never turned on its\nOAuth authorization server omits `oauth`. `branding` and `oauth` are\nsingle objects, because a project has one of each. The bundle carries at\nleast one resource. The release it builds pins at most 50 resources, which\ncounts the resources the bundle carries plus those resolved from the\nproject. The server refuses anything outside that with `rel.invalid`.\nUnknown keys are refused.\n",
+        "additionalProperties": false,
+        "properties": {
+          "schemas": {
+            "type": "array",
+            "maxItems": 50,
+            "description": "User schemas, one per `.zitadel/schemas/*.json`, in either form\n`POST /schemas` takes.\n\nAn inline `user-schema` must not declare `$id`: a schema's `$id` is\nits revision's identity, so a changed schema under the same `$id`\ncould never become a new revision. Such a schema gets a `rel.invalid`\nentry.\n\nA `schema-url` entry's handle is the `objectType` of the document the\nURL serves. Its revision is identified by the URL, so the release\nreuses the project's revision for a URL the project already holds and\nfetches the document only for a URL it does not.\n",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-schema"
+                },
+                {
+                  "$ref": "#/components/schemas/schema-url"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "user-schema": "#/components/schemas/user-schema",
+                  "schema-url": "#/components/schemas/schema-url"
+                }
+              }
+            }
+          },
+          "flow_definitions": {
+            "type": "array",
+            "maxItems": 50,
+            "description": "Flow definitions, one per `.zitadel/flows/*.json`.",
+            "items": {
+              "$ref": "#/components/schemas/flow-definition"
+            }
+          },
+          "idps": {
+            "type": "array",
+            "maxItems": 50,
+            "description": "IdP connections, one per `.zitadel/idps/<slug>.json`, each the\nconnection document `POST /idps` takes as `idp`. Secrets appear only\nas `${{ NAME }}` references to variables, never as values, so a bundle\ncarries no credentials.\n",
+            "items": {
+              "$ref": "#/components/schemas/idp-connection"
+            }
+          },
+          "applications": {
+            "type": "array",
+            "maxItems": 50,
+            "description": "Declared applications, one per `.zitadel/applications/<slug>.json`,\neach the document `POST /applications` takes as `application`. The\nhandle is `slug`. A release is the only writer of a declared\napplication: the build refuses a slug an application registered\nthrough `POST /applications` holds, with an `app.registered` entry.\n\nA declared application differs from a registered one in three ways,\neach refused with an `app.invalid` entry naming the setting:\n- every client sets its `client_id`, so the id is known before any\n  deploy;\n- every confidential client names its secret as a `${{ NAME }}`\n  reference to a variable in `secret`, and no two clients in the\n  bundle name the same variable;\n- no two clients in the bundle share a `client_id`.\nEvery client on either side of such a clash is refused.\n\nA `client_id` another client of the project holds, or once held, gets\nan `app.client_id_taken` entry, and a variable another client of the\nproject names, or once named, an `app.invalid` entry: a variable stays\nthe client's that first named it, so no other client is handed its\nsecret. A revision may not change a client's `client_id`\n(`app.field_immutable`), even for a client an earlier release dropped.\nUnlike on `POST /applications`, a revision may drop a client: the\ndeployments of that release stop serving it. A deploy is refused while\na variable a client names has no value for the target\n(`dep.variables_missing`), or holds a plain value instead of a secret\n(`dep.variables_not_secret`).\n\nA declared application's clients are first-party unless their\n`first_party` says otherwise.\n",
+            "items": {
+              "$ref": "#/components/schemas/application"
+            }
+          },
+          "policies": {
+            "type": "array",
+            "maxItems": 50,
+            "description": "Operation policies, one per `.zitadel/policies/<policy>.json`, each\nthe body `POST /policies` takes. The handle is `policy`: a project\nhas one policy per policy name. An unknown setting or a value outside a\nsetting's bounds is refused while the request is decoded, with\n`req.invalid` and no `details.resources`. A config the policy template\nrefuses beyond that, such as settings that contradict each\nother, gets a `rel.invalid` entry.\n\nA request served this release reads the policy revision it pins for\nthe operation, as it reads the user schema, branding and identity\nproviders. That holds once the release pins a flow. A release that pins\na flow and no policy for an operation means no policy for it.\n",
+            "items": {
+              "$ref": "#/components/schemas/publish-policy-request"
+            }
+          },
+          "branding": {
+            "$ref": "#/components/schemas/branding",
+            "description": "The descriptor from `.zitadel/branding/branding.json` with its template\ninlined, exactly as `POST /branding` takes it. A project has one\nbranding, so this is a single object.\n"
+          },
+          "oauth": {
+            "$ref": "#/components/schemas/oauth-settings",
+            "description": "The project's OAuth settings. A project has one set of them, so this is\na single object, and the release is its only writer: there is no\nper-kind create endpoint. Omit it to leave the project's OAuth\nauthorization server off.\n"
+          }
+        }
+      },
+      "set-configuration-request": {
+        "title": "SetConfigurationRequest",
+        "type": "object",
+        "description": "The whole configuration to serve on the project's primary origins, plus\nwhat to record about the apply.\n\nWho applied it and when are derived server-side from the caller's\nauthentication context and are not accepted here.\n",
+        "required": [
+          "bundle"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "bundle": {
+            "$ref": "#/components/schemas/configuration-bundle"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "A short summary of what the apply changes, analogous to a git commit\nmessage. Recorded with the apply.\n",
+            "example": "add phone_number to human-user"
+          },
+          "git_sha": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The source commit the caller was operating from.",
+            "example": "4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7"
+          },
+          "git_dirty": {
+            "type": "boolean",
+            "default": false,
+            "description": "Set when the working tree had uncommitted changes, so the bundle does\nnot correspond exactly to `git_sha`.\n"
+          },
+          "expected_revision": {
+            "description": "Applies only if the project still serves this revision: the `revision`\nthe caller last read from `getConfiguration`, or checked a change\nagainst. Send `null` to apply only to a project nothing was applied\nto. Left out, the apply replaces whatever the project serves.\n\nA project that serves another revision answers `409 cfg.conflict`,\nwhich carries the revision it serves.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/release-content-hash"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dry_run": {
+            "type": "boolean",
+            "default": false,
+            "description": "Runs every check of the apply, `expected_revision` included, and\nanswers what it would change. Nothing is written and nothing the\nproject serves changes.\n"
+          }
+        }
+      },
+      "configuration-change": {
+        "title": "ConfigurationChange",
+        "type": "object",
+        "description": "One resource an apply adds, changes or removes.",
+        "required": [
+          "kind",
+          "handle",
+          "change"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/release-pointer-kind"
+          },
+          "handle": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Which resource of that kind: a schema's `objectType`, a flow\ndefinition's `name`, an IdP connection's or application's `slug`, a\npolicy's name, and `default` for branding and OAuth settings.\n",
+            "example": "human-user"
+          },
+          "change": {
+            "type": "string",
+            "description": "What the apply does to the resource.\n\n- `added` — the bundle serves it and the project did not\n- `changed` — both serve it, with other content\n- `removed` — the project served it and the bundle leaves it out\n",
+            "enum": [
+              "added",
+              "changed",
+              "removed"
+            ],
+            "example": "changed"
+          }
+        }
+      },
       "release-id": {
         "type": "string",
         "description": "The opaque, immutable identifier of a release.",
         "pattern": "^rel_[a-zA-Z0-9_-]+$",
         "x-zitadel-pattern-message": "must be a release ID: rel_ followed by letters, digits, _ or -",
         "example": "rel_01KX3RG8A7F0N9WD3P2E4YM5C1"
+      },
+      "deployment-id": {
+        "type": "string",
+        "description": "The opaque, immutable identifier of a deployment.",
+        "pattern": "^dep_[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be a deployment ID: dep_ followed by letters, digits, _ or -",
+        "example": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5"
+      },
+      "set-configuration-result": {
+        "title": "SetConfigurationResult",
+        "type": "object",
+        "description": "What an apply made the project serve, or on a dry run what it would make\nit serve.\n",
+        "required": [
+          "revision",
+          "previous_revision",
+          "changed",
+          "dry_run",
+          "changes",
+          "origins",
+          "release_id",
+          "deployment_id"
+        ],
+        "properties": {
+          "revision": {
+            "description": "The revision the project serves after the apply. Pass it as\n`expected_revision` on the next apply. Applying the same bundle again\nanswers the same revision.\n\nNull on a dry run of a bundle the project has not held before: its\nrevision is fixed only when an apply writes it.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/release-content-hash"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previous_revision": {
+            "description": "The revision the project served before the apply, null when nothing\nhad been applied to it.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/release-content-hash"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "Whether the apply replaced what the project serves. False when it\nalready served this bundle on the same origins with the same variable\nvalues, and then nothing was written.\n"
+          },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Whether this was a dry run, which writes nothing."
+          },
+          "changes": {
+            "type": "array",
+            "description": "Every resource the apply adds, changes or removes, sorted by kind and\nthen by handle. Empty when the bundle's content is what the project\nserved.\n",
+            "items": {
+              "$ref": "#/components/schemas/configuration-change"
+            }
+          },
+          "origins": {
+            "type": "array",
+            "description": "The project's primary origins, sorted, which serve the bundle after the\napply. On a dry run, the origins that would serve it.\n",
+            "items": {
+              "$ref": "#/components/schemas/origin"
+            }
+          },
+          "release_id": {
+            "description": "The release that holds the bundle, which the release operations take.\nNull on a dry run.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/release-id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deployment_id": {
+            "description": "The deployment that makes the bundle live: the one this apply created,\nor when `changed` is false the one that already served it. The\ndeployment operations take it, for example to roll back to it. Null on\na dry run.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/deployment-id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "bundle-resource-error": {
+        "title": "BundleResourceError",
+        "description": "One bundle resource that failed validation: the error its kind's create\nendpoint would have answered, `code`, `message` and `details` unchanged,\nwith the resource it belongs to.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "index"
+            ],
+            "properties": {
+              "kind": {
+                "$ref": "#/components/schemas/release-pointer-kind"
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "The resource's position in its kind's array in the bundle; `0` for the branding and for the OAuth settings, which are single objects."
+              },
+              "handle": {
+                "type": "string",
+                "description": "The resource's handle, when it declares one."
+              }
+            }
+          }
+        ]
+      },
+      "deployment-kind": {
+        "title": "DeploymentKind",
+        "type": "string",
+        "description": "`primary` for the project's primary origins, `preview` for preview URLs.\n",
+        "enum": [
+          "primary",
+          "preview"
+        ],
+        "example": "primary"
+      },
+      "set-configuration-bad-request": {
+        "title": "SetConfigurationBadRequest",
+        "description": "The bundle cannot be applied. `code` says why. A structurally malformed\nrequest is refused while decoding with `req.invalid`, naming the\noffending fields. A well-formed bundle whose resources fail the checks\ntheir kinds' create endpoints run answers `rel.invalid`, and\n`details.resources` lists every resource that failed. A bundle that\nreferences a variable the project holds no usable value for answers\n`dep.variables_missing` or `dep.variables_not_secret`, and\n`details.names` lists the variables.\n\n`resources`, `kind` and `names` sit at the top of `details`, not under\n`details.details`.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "details": {
+                "type": "object",
+                "properties": {
+                  "resources": {
+                    "type": "array",
+                    "description": "Every bundle resource that failed validation.",
+                    "items": {
+                      "$ref": "#/components/schemas/bundle-resource-error"
+                    }
+                  },
+                  "kind": {
+                    "$ref": "#/components/schemas/deployment-kind",
+                    "description": "The kind whose variable values the apply would freeze, always `primary`."
+                  },
+                  "names": {
+                    "type": "array",
+                    "description": "Every variable the bundle references that the project holds no\nusable value for, sorted.\n",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "rel-project_not_found": {
+        "description": "Release: project not found\n\nError code: rel.project_not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.project_not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "configuration-conflict": {
+        "title": "ConfigurationConflict",
+        "description": "The apply conflicts with the project. `cfg.conflict` means the project\ndoes not serve `expected_revision`, and `details.revision` is the\nrevision it serves.\n\n`revision` sits at the top of `details`, not under `details.details`.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "details": {
+                "type": "object",
+                "properties": {
+                  "revision": {
+                    "description": "The revision the project serves, null when nothing has been\napplied to it. Check the change against it, then apply with\nit as `expected_revision`.\n",
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/release-content-hash"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "var-decryption_failed": {
+        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "var.decryption_failed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "release-metadata": {
         "title": "ReleaseMetadata",
@@ -38056,41 +39409,6 @@
           }
         }
       },
-      "rel-permission_denied": {
-        "description": "Release: requires an operator-grade token bound to the project (project.write or a release.* scope)\n\nError code: rel.permission_denied\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.permission_denied"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "release-pointer-kind": {
-        "title": "ReleasePointerKind",
-        "type": "string",
-        "description": "The kind of resource a release pointer pins.\n\nThe kind is explicit, not inferred from `revision_id`, because a revision ID\ndoes not always identify its kind: a schema's is its `$id`, which may be any\nURL.\n\n`flow_definition` rather than `flow`: a release pins the definitions served\nat `/flow_definitions`, not the runtime flows at `/flows`.\n",
-        "enum": [
-          "schema",
-          "flow_definition",
-          "branding",
-          "idp",
-          "policy",
-          "oauth",
-          "application"
-        ],
-        "example": "schema"
-      },
       "create-release-pointer": {
         "type": "object",
         "description": "One revision to pin. The handle is not supplied: it is the resource's own\nidentifying field, so the server reads it from the revision being pinned and\nrecords it on the release.\n",
@@ -38143,34 +39461,6 @@
             "type": "boolean",
             "default": false,
             "description": "Set when the working tree had uncommitted changes, so the release content\ndoes not correspond exactly to `git_sha`.\n"
-          }
-        }
-      },
-      "release-pointer": {
-        "type": "object",
-        "description": "One entry of the set a release pins: the revision of a single resource that\nthis release includes.\n",
-        "required": [
-          "kind",
-          "handle",
-          "revision_id"
-        ],
-        "properties": {
-          "kind": {
-            "$ref": "#/components/schemas/release-pointer-kind"
-          },
-          "handle": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 256,
-            "description": "Which resource this pointer pins, independent of which revision of it.\n`revision_id` chooses the revision, and `handle` says what the revision\nis a revision *of*. The server determines it when the release is\nassembled; the caller does not supply it:\n\n- `schema` — the document's `objectType`, so `human-user` and\n  `machine-user` are separate resources a release pins separately\n- `flow_definition` — the definition's `name`, likewise for\n  `default-login` and `b2b-login`\n- `branding` — always `default`. A project has one branding, so there is\n  nothing to distinguish. It is revisioned like everything else, and\n  `revision_id` is what varies between releases.\n- `oauth` — always `default`, likewise: a project has one set of OAuth\n  settings, and `revision_id` is what varies between releases.\n- `idp` — the connection's `slug`, so `google` and `github` are\n  separate resources a release pins separately\n- `policy` — the policy's name (`policy`), so a project's password policy\n  is one resource however often it is revised\n- `application` — the application's `slug`, so `shop` and `blog` are\n  separate resources a release pins separately\n\nResources inside a release reference each other by handle, not by\nrevision ID. The same handle therefore names the same resource in every\nrelease.\n",
-            "example": "human-user"
-          },
-          "revision_id": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512,
-            "description": "The revision of that resource this release pins.\n\nNot constrained to a prefixed ID. For `kind: schema` this is the schema's\n`$id`, a URL whenever the document supplied one and otherwise a\ngenerated `sch_*` value.\n",
-            "example": "https://example.com/schemas/default-human-user.json"
           }
         }
       },
@@ -38312,26 +39602,6 @@
           }
         ]
       },
-      "rel-project_not_found": {
-        "description": "Release: project not found\n\nError code: rel.project_not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.project_not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "app-registered": {
         "description": "Application: registered through the API, so a release may not declare it\n\nError code: app.registered\n",
         "allOf": [
@@ -38351,76 +39621,6 @@
             ]
           }
         ]
-      },
-      "configuration-bundle": {
-        "title": "ConfigurationBundle",
-        "type": "object",
-        "description": "The resources of a project's `.zitadel/` directory as authored on disk,\ngrouped by kind.\n\nResources reference each other by handle. A flow definition's\n`user_schema` names a schema by its `objectType`. A flow step's\n`sso_providers`, like a schema's `x-auth-methods.sso.providers`, name\nidentity provider (IdP) connections by `slug`. A reference resolves to the\nresource with that handle in this bundle. Failing that, it resolves to the\nproject's newest revision of it, which the release then pins as well. A\nhandle that neither holds refuses the release, naming the pointer and the\nhandle. A bundle that references only resources it carries builds the same\nrelease on any project.\n\nA handle names one resource of its kind in a bundle. The server refuses the\nrelease with `rel.invalid`, with an entry for each such resource, when the\nbundle holds:\n- two schemas with the same `objectType`;\n- two flow definitions with the same `name`;\n- two IdP connections with the same `slug`;\n- two applications with the same `slug`;\n- two policies with the same `policy`;\n- a schema without an `objectType`.\n\nEach kind is optional, and the arrays may be empty: a project that never\nejected its branding omits `branding`, and one that never turned on its\nOAuth authorization server omits `oauth`. `branding` and `oauth` are\nsingle objects, because a project has one of each. The bundle carries at\nleast one resource. The release it builds pins at most 50 resources, which\ncounts the resources the bundle carries plus those resolved from the\nproject. The server refuses anything outside that with `rel.invalid`.\nUnknown keys are refused.\n",
-        "additionalProperties": false,
-        "properties": {
-          "schemas": {
-            "type": "array",
-            "maxItems": 50,
-            "description": "User schemas, one per `.zitadel/schemas/*.json`, in either form\n`POST /schemas` takes.\n\nAn inline `user-schema` must not declare `$id`: a schema's `$id` is\nits revision's identity, so a changed schema under the same `$id`\ncould never become a new revision. Such a schema gets a `rel.invalid`\nentry.\n\nA `schema-url` entry's handle is the `objectType` of the document the\nURL serves. Its revision is identified by the URL, so the release\nreuses the project's revision for a URL the project already holds and\nfetches the document only for a URL it does not.\n",
-            "items": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/user-schema"
-                },
-                {
-                  "$ref": "#/components/schemas/schema-url"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "kind",
-                "mapping": {
-                  "user-schema": "#/components/schemas/user-schema",
-                  "schema-url": "#/components/schemas/schema-url"
-                }
-              }
-            }
-          },
-          "flow_definitions": {
-            "type": "array",
-            "maxItems": 50,
-            "description": "Flow definitions, one per `.zitadel/flows/*.json`.",
-            "items": {
-              "$ref": "#/components/schemas/flow-definition"
-            }
-          },
-          "idps": {
-            "type": "array",
-            "maxItems": 50,
-            "description": "IdP connections, one per `.zitadel/idps/<slug>.json`, each the\nconnection document `POST /idps` takes as `idp`. Secrets appear only\nas `${{ NAME }}` references to variables, never as values, so a bundle\ncarries no credentials.\n",
-            "items": {
-              "$ref": "#/components/schemas/idp-connection"
-            }
-          },
-          "applications": {
-            "type": "array",
-            "maxItems": 50,
-            "description": "Declared applications, one per `.zitadel/applications/<slug>.json`,\neach the document `POST /applications` takes as `application`. The\nhandle is `slug`. A release is the only writer of a declared\napplication: the build refuses a slug an application registered\nthrough `POST /applications` holds, with an `app.registered` entry.\n\nA declared application differs from a registered one in three ways,\neach refused with an `app.invalid` entry naming the setting:\n- every client sets its `client_id`, so the id is known before any\n  deploy;\n- every confidential client names its secret as a `${{ NAME }}`\n  reference to a variable in `secret`, and no two clients in the\n  bundle name the same variable;\n- no two clients in the bundle share a `client_id`.\nEvery client on either side of such a clash is refused.\n\nA `client_id` another client of the project holds, or once held, gets\nan `app.client_id_taken` entry, and a variable another client of the\nproject names, or once named, an `app.invalid` entry: a variable stays\nthe client's that first named it, so no other client is handed its\nsecret. A revision may not change a client's `client_id`\n(`app.field_immutable`), even for a client an earlier release dropped.\nUnlike on `POST /applications`, a revision may drop a client: the\ndeployments of that release stop serving it. A deploy is refused while\na variable a client names has no value for the target\n(`dep.variables_missing`), or holds a plain value instead of a secret\n(`dep.variables_not_secret`).\n\nA declared application's clients are first-party unless their\n`first_party` says otherwise.\n",
-            "items": {
-              "$ref": "#/components/schemas/application"
-            }
-          },
-          "policies": {
-            "type": "array",
-            "maxItems": 50,
-            "description": "Operation policies, one per `.zitadel/policies/<policy>.json`, each\nthe body `POST /policies` takes. The handle is `policy`: a project\nhas one policy per policy name. An unknown setting or a value outside a\nsetting's bounds is refused while the request is decoded, with\n`req.invalid` and no `details.resources`. A config the policy template\nrefuses beyond that, such as settings that contradict each\nother, gets a `rel.invalid` entry.\n\nA request served this release reads the policy revision it pins for\nthe operation, as it reads the user schema, branding and identity\nproviders. That holds once the release pins a flow. A release that pins\na flow and no policy for an operation means no policy for it.\n",
-            "items": {
-              "$ref": "#/components/schemas/publish-policy-request"
-            }
-          },
-          "branding": {
-            "$ref": "#/components/schemas/branding",
-            "description": "The descriptor from `.zitadel/branding/branding.json` with its template\ninlined, exactly as `POST /branding` takes it. A project has one\nbranding, so this is a single object.\n"
-          },
-          "oauth": {
-            "$ref": "#/components/schemas/oauth-settings",
-            "description": "The project's OAuth settings. A project has one set of them, so this is\na single object, and the release is its only writer: there is no\nper-kind create endpoint. Omit it to leave the project's OAuth\nauthorization server off.\n"
-          }
-        }
       },
       "build-release-request": {
         "title": "BuildReleaseRequest",
@@ -38453,36 +39653,6 @@
           }
         }
       },
-      "bundle-resource-error": {
-        "title": "BundleResourceError",
-        "description": "One bundle resource that failed validation: the error its kind's create\nendpoint would have answered, `code`, `message` and `details` unchanged,\nwith the resource it belongs to.\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "required": [
-              "kind",
-              "index"
-            ],
-            "properties": {
-              "kind": {
-                "$ref": "#/components/schemas/release-pointer-kind"
-              },
-              "index": {
-                "type": "integer",
-                "minimum": 0,
-                "description": "The resource's position in its kind's array in the bundle; `0` for the branding and for the OAuth settings, which are single objects."
-              },
-              "handle": {
-                "type": "string",
-                "description": "The resource's handle, when it declares one."
-              }
-            }
-          }
-        ]
-      },
       "build-release-bad-request": {
         "title": "BuildReleaseBadRequest",
         "description": "The bundle cannot build a release. `code` says why. A structurally\nmalformed request, such as a wrong type, a missing required field, an\nunknown key or a kind over its cap, is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle whose\nresources fail the checks their kinds' create endpoints run answers\n`rel.invalid`, and `details.resources` lists every resource that failed.\n\n`resources` sits at the top of `details`, not under `details.details`.\n",
@@ -38508,23 +39678,6 @@
             }
           }
         ]
-      },
-      "deployment-id": {
-        "type": "string",
-        "description": "The opaque, immutable identifier of a deployment.",
-        "pattern": "^dep_[a-zA-Z0-9_-]+$",
-        "x-zitadel-pattern-message": "must be a deployment ID: dep_ followed by letters, digits, _ or -",
-        "example": "dep_01KX4SB9C8E1F0N9WD3P2E4YM5"
-      },
-      "deployment-kind": {
-        "title": "DeploymentKind",
-        "type": "string",
-        "description": "`primary` for the project's primary origins, `preview` for preview URLs.\n",
-        "enum": [
-          "primary",
-          "preview"
-        ],
-        "example": "primary"
       },
       "revoke-release-conflict": {
         "title": "RevokeReleaseConflict",
@@ -44324,26 +45477,6 @@
           }
         }
       },
-      "var-decryption_failed": {
-        "description": "Failed to decrypt variable\n\nError code: var.decryption_failed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "var.decryption_failed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "rollback-deployment-request": {
         "title": "RollbackDeploymentRequest",
         "type": "object",
@@ -45444,6 +46577,20 @@
           "message": "release: requires an operator-grade token bound to the project (project.write or a release.* scope)"
         }
       },
+      "rel-project_not_found": {
+        "summary": "rel.project_not_found",
+        "value": {
+          "code": "rel.project_not_found",
+          "message": "release: project not found"
+        }
+      },
+      "var-decryption_failed": {
+        "summary": "var.decryption_failed",
+        "value": {
+          "code": "var.decryption_failed",
+          "message": "failed to decrypt variable"
+        }
+      },
       "rel-invalid": {
         "summary": "rel.invalid",
         "value": {
@@ -45470,13 +46617,6 @@
         "value": {
           "code": "rel.unresolved_reference",
           "message": "release: handle is not in the release"
-        }
-      },
-      "rel-project_not_found": {
-        "summary": "rel.project_not_found",
-        "value": {
-          "code": "rel.project_not_found",
-          "message": "release: project not found"
         }
       },
       "app-registered": {
@@ -45666,13 +46806,6 @@
         "value": {
           "code": "var.limit_exceeded",
           "message": "the variables of this kind would not fit in one deployment"
-        }
-      },
-      "var-decryption_failed": {
-        "summary": "var.decryption_failed",
-        "value": {
-          "code": "var.decryption_failed",
-          "message": "failed to decrypt variable"
         }
       },
       "dep-invalid": {
@@ -55703,6 +56836,243 @@
             "examples": {
               "pol.not_found": {
                 "$ref": "#/components/examples/pol-not_found"
+              }
+            }
+          }
+        }
+      },
+      "getConfiguration-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "dep.permission_denied": "#/components/schemas/dep-permission_denied",
+                  "rel.permission_denied": "#/components/schemas/rel-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "dep.permission_denied": {
+                "$ref": "#/components/examples/dep-permission_denied"
+              },
+              "rel.permission_denied": {
+                "$ref": "#/components/examples/rel-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "getConfiguration-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found"
+                }
+              }
+            },
+            "examples": {
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              }
+            }
+          }
+        }
+      },
+      "setConfiguration-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/dep-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-permission_denied"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "dep.permission_denied": "#/components/schemas/dep-permission_denied",
+                  "rel.permission_denied": "#/components/schemas/rel-permission_denied"
+                }
+              }
+            },
+            "examples": {
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "dep.permission_denied": {
+                "$ref": "#/components/examples/dep-permission_denied"
+              },
+              "rel.permission_denied": {
+                "$ref": "#/components/examples/rel-permission_denied"
+              }
+            }
+          }
+        }
+      },
+      "setConfiguration-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/dep-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/env-project_not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/idp-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-project_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "dep.not_found": "#/components/schemas/dep-not_found",
+                  "env.project_not_found": "#/components/schemas/env-project_not_found",
+                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "sch.not_found": "#/components/schemas/sch-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "rel.project_not_found": "#/components/schemas/rel-project_not_found"
+                }
+              }
+            },
+            "examples": {
+              "dep.not_found": {
+                "$ref": "#/components/examples/dep-not_found"
+              },
+              "env.project_not_found": {
+                "$ref": "#/components/examples/env-project_not_found"
+              },
+              "idp.not_found": {
+                "$ref": "#/components/examples/idp-not_found"
+              },
+              "sch.not_found": {
+                "$ref": "#/components/examples/sch-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "rel.project_not_found": {
+                "$ref": "#/components/examples/rel-project_not_found"
+              }
+            }
+          }
+        }
+      },
+      "setConfiguration-internal-server-error": {
+        "description": "Internal Server Error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/var-decryption_failed"
+                },
+                {
+                  "$ref": "#/components/schemas/internal"
+                },
+                {
+                  "$ref": "#/components/schemas/flowdef-schema_fetch_failed"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "var.decryption_failed": "#/components/schemas/var-decryption_failed",
+                  "internal": "#/components/schemas/internal",
+                  "flowdef.schema_fetch_failed": "#/components/schemas/flowdef-schema_fetch_failed"
+                }
+              }
+            },
+            "examples": {
+              "var.decryption_failed": {
+                "$ref": "#/components/examples/var-decryption_failed"
+              },
+              "internal": {
+                "$ref": "#/components/examples/internal"
+              },
+              "flowdef.schema_fetch_failed": {
+                "$ref": "#/components/examples/flowdef-schema_fetch_failed"
               }
             }
           }

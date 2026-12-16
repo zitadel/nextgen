@@ -1,0 +1,73 @@
+title: SetConfigurationResult
+type: object
+description: |
+  What an apply made the project serve, or on a dry run what it would make
+  it serve.
+required:
+  - revision
+  - previous_revision
+  - changed
+  - dry_run
+  - changes
+  - origins
+  - release_id
+  - deployment_id
+properties:
+  revision:
+    description: |
+      The revision the project serves after the apply. Pass it as
+      `expected_revision` on the next apply. Applying the same bundle again
+      answers the same revision.
+
+      Null on a dry run of a bundle the project has not held before: its
+      revision is fixed only when an apply writes it.
+    oneOf:
+      - $ref: ../../components/schemas/release-content-hash.yaml
+      - type: 'null'
+  previous_revision:
+    description: |
+      The revision the project served before the apply, null when nothing
+      had been applied to it.
+    oneOf:
+      - $ref: ../../components/schemas/release-content-hash.yaml
+      - type: 'null'
+  changed:
+    type: boolean
+    description: |
+      Whether the apply replaced what the project serves. False when it
+      already served this bundle on the same origins with the same variable
+      values, and then nothing was written.
+  dry_run:
+    type: boolean
+    description: Whether this was a dry run, which writes nothing.
+  changes:
+    type: array
+    description: |
+      Every resource the apply adds, changes or removes, sorted by kind and
+      then by handle. Empty when the bundle's content is what the project
+      served.
+    items:
+      $ref: configuration-change.yaml
+  origins:
+    type: array
+    description: |
+      The project's primary origins, sorted, which serve the bundle after the
+      apply. On a dry run, the origins that would serve it.
+    items:
+      $ref: ../../components/schemas/origin.yaml
+  release_id:
+    description: |
+      The release that holds the bundle, which the release operations take.
+      Null on a dry run.
+    oneOf:
+      - $ref: ../../components/schemas/release-id.yaml
+      - type: 'null'
+  deployment_id:
+    description: |
+      The deployment that makes the bundle live: the one this apply created,
+      or when `changed` is false the one that already served it. The
+      deployment operations take it, for example to roll back to it. Null on
+      a dry run.
+    oneOf:
+      - $ref: ../../components/schemas/deployment-id.yaml
+      - type: 'null'

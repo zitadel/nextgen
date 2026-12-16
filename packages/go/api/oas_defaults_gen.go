@@ -252,6 +252,18 @@ func (s *SearchRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *SetConfigurationRequest) setDefaults() {
+	{
+		val := bool(false)
+		s.GitDirty.SetTo(val)
+	}
+	{
+		val := bool(false)
+		s.DryRun.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *StepAction) setDefaults() {
 	{
 		val := bool(false)

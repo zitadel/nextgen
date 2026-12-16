@@ -85,7 +85,7 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 // transaction.
 //
 // A release is a snapshot of the project's configuration. A failure anywhere leaves no revision and no
-// release. The caller records nothing. The CLI's `deploy` command builds its release with this
+// release. The caller records nothing. The CLI's `release create` command builds its release with this
 // operation.
 //
 // If the project already holds a release with the same content, the same `content_hash`, the request
@@ -130,7 +130,7 @@ func (UnimplementedHandler) BuildPlatformRelease(ctx context.Context, req *Build
 // transaction.
 //
 // A release is a snapshot of the project's configuration. A failure anywhere leaves no revision and no
-// release. The caller records nothing. The CLI's `deploy` command builds its release with this
+// release. The caller records nothing. The CLI's `release create` command builds its release with this
 // operation.
 //
 // If the project already holds a release with the same content, the same `content_hash`, the request
@@ -1649,6 +1649,24 @@ func (UnimplementedHandler) GetBranding(ctx context.Context, params GetBrandingP
 	return r, ht.ErrNotImplemented
 }
 
+// GetConfiguration implements getConfiguration operation.
+//
+// Returns what the project's primary origins serve: the revision last applied, when it went live, and
+// each resource with its revision.
+//
+// `revision` names what the project serves. It changes whenever an apply changes that, so two reads
+// with the same revision saw the same configuration.
+//
+// A project nothing has been applied to answers `200` with `revision` null and no resources.
+//
+// Read `revision` before checking a change, and pass it as `expected_revision` to `setConfiguration`:
+// the apply is then refused if someone else changed the project in between.
+//
+// GET /projects/{project_id}/configuration
+func (UnimplementedHandler) GetConfiguration(ctx context.Context, params GetConfigurationParams) (r GetConfigurationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetDelegation implements getDelegation operation.
 //
 // Returns a delegation, revoked, expired or not.
@@ -2047,6 +2065,27 @@ func (UnimplementedHandler) GetPlatformAuthAttempt(ctx context.Context, params G
 //
 // GET /platform/branding/{branding_id}
 func (UnimplementedHandler) GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (r GetPlatformBrandingRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPlatformConfiguration implements getPlatformConfiguration operation.
+//
+// Returns what the project's primary origins serve: the revision last applied, when it went live, and
+// each resource with its revision.
+//
+// `revision` names what the project serves. It changes whenever an apply changes that, so two reads
+// with the same revision saw the same configuration.
+//
+// A project nothing has been applied to answers `200` with `revision` null and no resources.
+//
+// Read `revision` before checking a change, and pass it as `expected_revision` to `setConfiguration`:
+// the apply is then refused if someone else changed the project in between.
+//
+// The platform's own `getConfiguration`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/configuration
+func (UnimplementedHandler) GetPlatformConfiguration(ctx context.Context) (r GetPlatformConfigurationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4665,6 +4704,89 @@ func (UnimplementedHandler) RotatePlatformApplicationClientSecret(ctx context.Co
 //
 // POST /platform/search
 func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, params SearchParams) (r SearchRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetConfiguration implements setConfiguration operation.
+//
+// Makes the bundle the whole configuration the project's primary origins serve, in one step: every
+// resource in `.zitadel/` as authored on disk, grouped by kind.
+//
+// The apply is atomic. Either the project serves the whole bundle when the request answers, or nothing
+// changed: a failure anywhere leaves no revision behind and the project keeps serving what it served.
+// The bundle is the whole truth, so a resource it leaves out is no longer served. The CLI's `deploy`
+// command applies with this operation.
+//
+// Every resource is checked as its kind's create endpoint checks it, and every failure is reported at
+// once: the request answers `400` with `rel.invalid`, and `details.resources` lists each resource that
+// failed. A handle that resolves neither in the bundle nor in the project answers
+// `rel.unresolved_reference`. A variable the bundle references and the project holds no value for
+// answers `dep.variables_missing`, naming the variables. The apply freezes the values of the variables
+// it references, as a deployment does.
+//
+// The request answers `200` with the `revision` the project now serves and the resources the apply
+// added, changed or removed. Applying the bundle a project already serves answers `200` with
+// `changed: false` and writes nothing.
+//
+// Send `expected_revision` to apply only if the project still serves the revision the change was
+// checked against. Applies to one project run one at a time, so the check holds until the apply is
+// live. A project that serves another revision answers `409 cfg.conflict` with that revision.
+//
+// Send `dry_run: true` to run every check and learn what would change without changing it. A dry run
+// of a bundle the project has not held before answers `revision: null`.
+//
+// Applying writes revisions and replaces what the project serves, so it needs `release.write` and
+// `deployment.write`, and the write scope of every kind the bundle carries a resource of:
+// `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`, `application.write`,
+// `policy.write` and `oauth_settings.write`. A missing scope answers `403` with
+// `rel.permission_denied`, naming the kind. An empty kind needs no scope. A dry run needs the same
+// scopes.
+//
+// PUT /projects/{project_id}/configuration
+func (UnimplementedHandler) SetConfiguration(ctx context.Context, req *SetConfigurationRequest, params SetConfigurationParams) (r SetConfigurationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetPlatformConfiguration implements setPlatformConfiguration operation.
+//
+// Makes the bundle the whole configuration the project's primary origins serve, in one step: every
+// resource in `.zitadel/` as authored on disk, grouped by kind.
+//
+// The apply is atomic. Either the project serves the whole bundle when the request answers, or nothing
+// changed: a failure anywhere leaves no revision behind and the project keeps serving what it served.
+// The bundle is the whole truth, so a resource it leaves out is no longer served. The CLI's `deploy`
+// command applies with this operation.
+//
+// Every resource is checked as its kind's create endpoint checks it, and every failure is reported at
+// once: the request answers `400` with `rel.invalid`, and `details.resources` lists each resource that
+// failed. A handle that resolves neither in the bundle nor in the project answers
+// `rel.unresolved_reference`. A variable the bundle references and the project holds no value for
+// answers `dep.variables_missing`, naming the variables. The apply freezes the values of the variables
+// it references, as a deployment does.
+//
+// The request answers `200` with the `revision` the project now serves and the resources the apply
+// added, changed or removed. Applying the bundle a project already serves answers `200` with
+// `changed: false` and writes nothing.
+//
+// Send `expected_revision` to apply only if the project still serves the revision the change was
+// checked against. Applies to one project run one at a time, so the check holds until the apply is
+// live. A project that serves another revision answers `409 cfg.conflict` with that revision.
+//
+// Send `dry_run: true` to run every check and learn what would change without changing it. A dry run
+// of a bundle the project has not held before answers `revision: null`.
+//
+// Applying writes revisions and replaces what the project serves, so it needs `release.write` and
+// `deployment.write`, and the write scope of every kind the bundle carries a resource of:
+// `schema.write`, `flow_definition.write`, `branding.write`, `idp.write`, `application.write`,
+// `policy.write` and `oauth_settings.write`. A missing scope answers `403` with
+// `rel.permission_denied`, naming the kind. An empty kind needs no scope. A dry run needs the same
+// scopes.
+//
+// The platform's own `setConfiguration`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// PUT /platform/configuration
+func (UnimplementedHandler) SetPlatformConfiguration(ctx context.Context, req *SetConfigurationRequest) (r SetPlatformConfigurationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -1,0 +1,38 @@
+title: Configuration
+type: object
+description: |
+  What the project's primary origins serve. Every field is null or empty
+  for a project nothing has been applied to.
+required:
+  - revision
+  - applied_at
+  - message
+  - resources
+properties:
+  revision:
+    description: |
+      The revision the project serves. It changes whenever an apply
+      changes what the project serves, and applying the same bundle again
+      keeps it. Null when nothing has been applied.
+    oneOf:
+      - $ref: ../../components/schemas/release-content-hash.yaml
+      - type: 'null'
+  applied_at:
+    description: When that revision went live. Null when nothing has been applied.
+    oneOf:
+      - type: string
+        format: date-time
+      - type: 'null'
+  message:
+    description: The message the apply recorded. Null when it recorded none.
+    oneOf:
+      - type: string
+        maxLength: 1024
+      - type: 'null'
+  resources:
+    type: array
+    description: |
+      Every resource the project serves and the revision of it, sorted by
+      kind and then by handle.
+    items:
+      $ref: ../releases/release-pointer.yaml

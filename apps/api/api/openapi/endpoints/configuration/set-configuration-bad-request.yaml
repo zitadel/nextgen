@@ -1,0 +1,37 @@
+title: SetConfigurationBadRequest
+# The handler returns this response directly instead of through the shared
+# error path, which would nest a producer's payload under details.details.
+description: |
+  The bundle cannot be applied. `code` says why. A structurally malformed
+  request is refused while decoding with `req.invalid`, naming the
+  offending fields. A well-formed bundle whose resources fail the checks
+  their kinds' create endpoints run answers `rel.invalid`, and
+  `details.resources` lists every resource that failed. A bundle that
+  references a variable the project holds no usable value for answers
+  `dep.variables_missing` or `dep.variables_not_secret`, and
+  `details.names` lists the variables.
+
+  `resources`, `kind` and `names` sit at the top of `details`, not under
+  `details.details`.
+allOf:
+  - $ref: ../../components/error-details.yaml
+  - type: object
+    properties:
+      details:
+        type: object
+        properties:
+          resources:
+            type: array
+            description: Every bundle resource that failed validation.
+            items:
+              $ref: ../releases/build/bundle-resource-error.yaml
+          kind:
+            $ref: ../deployments/deployment-kind.yaml
+            description: The kind whose variable values the apply would freeze, always `primary`.
+          names:
+            type: array
+            description: |
+              Every variable the bundle references that the project holds no
+              usable value for, sorted.
+            items:
+              type: string

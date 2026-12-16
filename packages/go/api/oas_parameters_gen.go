@@ -429,6 +429,13 @@ type GetBrandingParams struct {
 	BrandingID string
 }
 
+// GetConfigurationParams is parameters of getConfiguration operation.
+type GetConfigurationParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // GetDelegationParams is parameters of getDelegation operation.
 type GetDelegationParams struct {
 	// The delegation ID (`dlg_<opaque>`): the `id` that `queryDelegations` (`POST /delegations/query`)
@@ -1889,6 +1896,13 @@ type SearchParams struct {
 	// search the credential's own project with a project secret, or the projects the person can act on
 	// with a session.
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
+// SetConfigurationParams is parameters of setConfiguration operation.
+type SetConfigurationParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
 }
 
 // SetPlatformTeamRoleParams is parameters of setPlatformTeamRole operation.
