@@ -12,11 +12,17 @@ import (
 
 const (
 	createTeamStmt = `INSERT INTO teams (project_id, id, name, created_at, updated_at, personal_owner_user_id)
-VALUES (?, ?, ?, ?, ?, NULLIF(?, '')) RETURNING project_id, id, name, status, created_at, updated_at, COALESCE(personal_owner_user_id, '')`
+VALUES (?, ?, ?, ?, ?, NULLIF(?, '')) RETURNING project_id, id, name, status, created_at, updated_at, COALESCE(personal_owner_user_id, ''), COALESCE(default_residency, '')`
 
 	updateTeamStmt = `UPDATE teams SET name = ?, updated_at = ?
 WHERE project_id = ? AND id = ? AND status = ?
-RETURNING project_id, id, name, status, created_at, updated_at, COALESCE(personal_owner_user_id, '')`
+RETURNING project_id, id, name, status, created_at, updated_at, COALESCE(personal_owner_user_id, ''), COALESCE(default_residency, '')`
+
+	// setTeamDefaultResidencyStmt sets or, with '', clears the cell a
+	// project the active team comes to hold on create goes to (ADR 102 §11).
+	setTeamDefaultResidencyStmt = `UPDATE teams SET default_residency = NULLIF(?, ''), updated_at = ?
+WHERE project_id = ? AND id = ? AND status = ?
+RETURNING project_id, id, name, status, created_at, updated_at, COALESCE(personal_owner_user_id, ''), COALESCE(default_residency, '')`
 
 	// No FOR SHARE: the write lock is held from BEGIN IMMEDIATE (see
 	// lockProjectStmt). The select only reports a team that is not active.
@@ -66,7 +72,7 @@ WHERE project_id = ? AND status <> ?
   AND user_id IN (SELECT id FROM users WHERE project_id = ? AND lifecycle_owner_team_id = ?)
 RETURNING team_id, user_id`
 
-	getTeamQuery = `SELECT project_id, id, name, status, created_at, updated_at, COALESCE(personal_owner_user_id, '') FROM teams`
+	getTeamQuery = `SELECT project_id, id, name, status, created_at, updated_at, COALESCE(personal_owner_user_id, ''), COALESCE(default_residency, '') FROM teams`
 )
 
 type teamStatements struct{ statement }
@@ -149,6 +155,13 @@ func (ts teamStatements) UpdateTeam(ctx context.Context, team *domain.Team) erro
 		}
 		return writeSearchEntry(ctx, tx, domain.TeamSearchEntry(team))
 	})
+}
+
+// SetTeamDefaultResidency implements [service.TeamStatements].
+func (ts teamStatements) SetTeamDefaultResidency(ctx context.Context, team *domain.Team) error {
+	row := ts.client.QueryRow(ctx, setTeamDefaultResidencyStmt,
+		team.DefaultResidency, nowUnixNano(), team.ProjectID, team.ID, domain.TeamStatusActive.String())
+	return wrapError(scanTeamRow(row, team))
 }
 
 // ListTeams implements [service.TeamStatements].
@@ -280,7 +293,7 @@ func scanTeamRow(row *sql.Row, team *domain.Team) error {
 		statusStr            string
 		createdNano, updNano int64
 	)
-	if err := row.Scan(&team.ProjectID, &team.ID, &team.Name, &statusStr, &createdNano, &updNano, &team.PersonalOwnerUserID); err != nil {
+	if err := row.Scan(&team.ProjectID, &team.ID, &team.Name, &statusStr, &createdNano, &updNano, &team.PersonalOwnerUserID, &team.DefaultResidency); err != nil {
 		return err
 	}
 	team.Status = domain.TeamStatus(statusStr)
@@ -295,7 +308,7 @@ func scanTeam(rows *sql.Rows) (*domain.Team, error) {
 		statusStr            string
 		createdNano, updNano int64
 	)
-	if err := rows.Scan(&team.ProjectID, &team.ID, &team.Name, &statusStr, &createdNano, &updNano, &team.PersonalOwnerUserID); err != nil {
+	if err := rows.Scan(&team.ProjectID, &team.ID, &team.Name, &statusStr, &createdNano, &updNano, &team.PersonalOwnerUserID, &team.DefaultResidency); err != nil {
 		return nil, err
 	}
 	team.Status = domain.TeamStatus(statusStr)

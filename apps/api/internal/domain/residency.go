@@ -1,0 +1,56 @@
+package domain
+
+import "strings"
+
+// A residency is the cell a person's project is created in (ADR 102 §11):
+// `?residency=` on createProject names one by its cell id, a team of the
+// platform keeps a default one, and the platform lists the active cells
+// as the residencies a person chooses from.
+
+// Residency is a cell a project can be created in, as the platform lists it.
+type Residency struct {
+	// CellID is the cell's id, which createProject's residency names.
+	CellID string
+	// Jurisdiction is the legal area the cell keeps its data in.
+	Jurisdiction string
+	// Default is the platform's built-in cell: where a person's project goes
+	// when their team names no residency.
+	Default bool
+}
+
+// ErrProjectResidencyUnknown refuses a residency that names no active cell
+// of the platform.
+func ErrProjectResidencyUnknown() Error {
+	return newError(PrefixProject.ErrorCodePrefix("residency_unknown"), "The residency names no cell a project can be created in.", nil, nil)
+}
+
+// ErrProjectResidencyNotOneOf is [ErrProjectResidencyUnknown] naming known,
+// the residencies the platform offers.
+func ErrProjectResidencyNotOneOf(known []string) Error {
+	if len(known) == 0 {
+		return ErrProjectResidencyUnknown()
+	}
+	return ErrProjectResidencyUnknown().WithMessage("The residency names no cell a project can be created in. Choose one of: " + strings.Join(known, ", ") + ".")
+}
+
+// ErrProjectResidencyUnsupported refuses a residency where none can be
+// chosen: on a server that keeps every project where it runs (`all`), or on
+// a team of a project other than the platform's.
+func ErrProjectResidencyUnsupported() Error {
+	return newError(PrefixProject.ErrorCodePrefix("residency_unsupported"), "This server keeps every project where it runs and takes no residency.", nil, nil)
+}
+
+// ErrProjectResidencyAnonymous refuses a residency on a create without a
+// person: only a person who is signed in chooses one, and an anonymous
+// project is created in the cell nearest the client.
+func ErrProjectResidencyAnonymous() Error {
+	return newError(PrefixProject.ErrorCodePrefix("residency_anonymous"), "Only a person who is signed in chooses a residency: leave it out to create the project in the nearest cell, or sign in.", nil, nil)
+}
+
+// ErrResidencyOfAnotherCell is [ErrCellMisdirected] for a create whose
+// residency, named or the team's default, is cellID: that cell creates it.
+func ErrResidencyOfAnotherCell(cellID string) Error {
+	return ErrCellMisdirected().
+		WithMessage("The project is created in the cell " + cellID + ", its residency: send the request there.").
+		WithDetails(MisdirectedDetails{ServedBy: ServedByCell, CellID: cellID})
+}

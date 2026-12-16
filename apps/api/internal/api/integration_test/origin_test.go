@@ -39,7 +39,7 @@ func TestOriginsAddRemove(t *testing.T) {
 				{Pattern: "https://*-acme.vercel.app", Kind: api.ProjectOriginKindPreview},
 			},
 			SeedDefaults: api.NewOptBool(false),
-		})
+		}, api.CreateProjectParams{})
 		require.NoError(t, err)
 		resp, ok := created.(*api.CreateProjectResponse)
 		require.True(t, ok, helpers.MustMarshal(t, created))

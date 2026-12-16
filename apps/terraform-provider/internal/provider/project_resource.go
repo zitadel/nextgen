@@ -212,7 +212,7 @@ func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest
 		Name:         plan.Name.ValueString(),
 		Origins:      []api.ProjectOrigin{},
 		SeedDefaults: api.NewOptBool(plan.SeedDefaults.ValueBool()),
-	}))
+	}, api.CreateProjectParams{}))
 	if err != nil {
 		resp.Diagnostics.AddError("Cannot create the project", err.Error())
 		return

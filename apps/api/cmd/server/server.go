@@ -519,7 +519,14 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	// The same origins are the ones whose X-Forwarded-Host the server believes
 	// without a project's say: past a load balancer any caller sends one.
 	httputil.SetKnownOrigins(consoleHosts)
-	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
+	// A cell completes claims on the platform, through the client it asks
+	// the platform with, built once the cell has joined (ADR 102 §11).
+	platformClaims := &platformClaimer{}
+	var claimOpts []service.ClaimServiceOption
+	if cfg.Role != RoleAll {
+		claimOpts = append(claimOpts, service.WithPlatformClaims(platformClaims))
+	}
+	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID(), claimOpts...)
 	roleAssignmentService := service.NewRoleAssignmentService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
 	invitationService := service.NewInvitationService(serviceDBPool, keyService, roleAssignmentService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
 	brandingRevisionCache, err := cache.NewMeteredLRU[service.BrandingRevisionKey, *domain.Branding](cache.NameBrandingRevision, brandingRevisionCacheSize, cacheMeter)
@@ -878,6 +885,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		WithInvitationService(invitationService).
 		WithRootAccount(cfg.Platform.RootAccount()).
 		WithPersonalAccessTokenService(personalAccessTokens).
+		WithCellPlacement(cellPlacement(cfg)).
 		WithReadinessCheck(pool)
 	newServers := func(security *api.SecurityHandler, placement api.ProjectPlacement) (api.Servers, error) {
 		servers, err := api.NewServers(apiHandler, security,
@@ -1003,7 +1011,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	cells := service.NewCellService(serviceDBPool, platformProjectID)
 	if cfg.Role == RolePlatform {
 		mounts = append(mounts, mountCellCalls(cphttp.PlatformConfig{
-			Authority: api.NewLocalPlatformAuthority(securityHandler, serviceDBPool),
+			Authority: api.NewLocalPlatformAuthority(securityHandler, serviceDBPool).WithPlacement(cfg.Cell.ID),
 			Enroller:  cells,
 			Verifier:  &assertion.Verifier{Store: cells},
 			Cells:     service.NewCellCallService(serviceDBPool, platformProjectID, cfg.Cell.ID),
@@ -1055,6 +1063,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 			return nil, err
 		}
 		cellSecurity.WithPlatformAuthority(client)
+		platformClaims.set(client)
 		cellServers, err := newServers(cellSecurity, api.ProjectPlacement{Cell: cfg.Cell.ID, Misdirect: true})
 		if err != nil {
 			return nil, err
@@ -1076,6 +1085,7 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 			return nil, err
 		}
 		securityHandler.WithPlatformAuthority(client)
+		platformClaims.set(client)
 		if served, err = buildSide(api.SideCell, apiServers, cellEventBuf); err != nil {
 			return nil, err
 		}

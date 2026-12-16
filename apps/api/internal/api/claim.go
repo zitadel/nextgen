@@ -9,7 +9,9 @@ import (
 
 	"github.com/muhlemmer/gu"
 	api "github.com/zitadel/nextgen/internal/api/generated"
+	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
 )
@@ -75,10 +77,20 @@ func (h *Handler) CompleteProjectClaim(ctx context.Context, req *api.CompleteCla
 	if err != nil {
 		return nil, err
 	}
-	res, err := h.claimService.Complete(ctx, string(params.ProjectID), string(req.ChallengeID), userID)
+	input := service.ClaimCompleteInput{ProjectID: string(params.ProjectID), ChallengeID: string(req.ChallengeID), UserID: userID}
+	// A cell completes the claim on the platform with the session itself,
+	// which the platform checks again (ADR 102 §11).
+	input.Credential, _ = sessionCookieFromContext(ctx)
+	if ua, ok := middleware.UserAgentFromContext(ctx); ok {
+		input.ClientAddress = ua.IP
+	}
+	res, err := h.claimService.Complete(ctx, input)
 	if err != nil {
 		if resp, ok := alreadyClaimedResponse(err); ok {
 			return resp, nil
+		}
+		if errors.Is(err, cell.ErrRefused) {
+			return nil, invalidSessionCredential(err)
 		}
 		return nil, err
 	}
@@ -121,6 +133,15 @@ func (h Handler) verifyClaimSession(ctx context.Context) (string, error) {
 	// rejected before it is even loaded and its caller learns nothing about it.
 	if h.platformProjectID == "" || sessionToken.ProjectID != h.platformProjectID {
 		return "", invalidSessionCredential(domain.ErrClaimSessionWrongProject())
+	}
+	if h.placement.Self != "" {
+		// A cell holds no session of the platform: the platform answered
+		// for this one (handlePlatformSessionCookie), and checks it again,
+		// with the person's state, when it completes the claim (ADR 102 §11).
+		if sessionToken.UserID == "" {
+			return "", invalidSessionCredential(domain.ErrClaimSessionNotActive())
+		}
+		return sessionToken.UserID, nil
 	}
 
 	session, err := h.sessionService.Get(ctx, service.GetSessionInput{

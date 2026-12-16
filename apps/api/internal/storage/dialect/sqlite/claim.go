@@ -24,7 +24,7 @@ WHERE id = ? AND project_id = ? AND status = 'pending'`
 	// sign-in made for them (teams.personal_owner_user_id), only while both
 	// the team and their membership of it are active. No other team stands
 	// in, whatever roles the user holds; zero rows flow to NoRowFoundError.
-	personalTeamForUserStmt = `SELECT t.project_id, t.id, t.name, t.status, t.created_at, t.updated_at, COALESCE(t.personal_owner_user_id, '')
+	personalTeamForUserStmt = `SELECT t.project_id, t.id, t.name, t.status, t.created_at, t.updated_at, COALESCE(t.personal_owner_user_id, ''), COALESCE(t.default_residency, '')
 FROM teams t
 JOIN team_memberships m ON m.project_id = t.project_id AND m.team_id = t.id AND m.user_id = t.personal_owner_user_id
 WHERE t.project_id = ? AND t.personal_owner_user_id = ? AND t.status = 'active' AND m.status = 'active'`

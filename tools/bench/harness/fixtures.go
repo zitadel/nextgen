@@ -147,7 +147,7 @@ func Bootstrap(ctx context.Context, base, lane string, fx Fixture) (Target, erro
 		Name:         fx.Project.Name,
 		Origins:      originsToAPI(fx.Project.Origins),
 		SeedDefaults: api.NewOptBool(fx.Project.SeedDefaults),
-	})
+	}, api.CreateProjectParams{})
 	if err != nil {
 		return Target{}, fmt.Errorf("create project: %w", err)
 	}

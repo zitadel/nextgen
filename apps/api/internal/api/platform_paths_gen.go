@@ -97,6 +97,7 @@ var platformOwnPaths = []string{
 	"/platform/invitations/accept",
 	"/platform/invitations/lookup",
 	"/platform/invitations/reject",
+	"/platform/residencies",
 	"/platform/search",
 	"/platform/teams/{team_id}/memberships/{user_id}/role",
 	"/platform/users/me/personal_access_tokens",

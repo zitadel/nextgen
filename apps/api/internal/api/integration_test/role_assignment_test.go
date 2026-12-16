@@ -1072,7 +1072,7 @@ func TestRoleAssignmentAnonymousProjectCannotReadPlatformUser(t *testing.T) {
 
 	anonymous, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
-	created, err := anonymous.CreateProject(t.Context(), &api.CreateProjectRequest{Name: helpers.ProjectName()})
+	created, err := anonymous.CreateProject(t.Context(), &api.CreateProjectRequest{Name: helpers.ProjectName()}, api.CreateProjectParams{})
 	require.NoError(t, err)
 	project, ok := created.(*api.CreateProjectResponse)
 	require.True(t, ok, helpers.MustMarshal(t, created))

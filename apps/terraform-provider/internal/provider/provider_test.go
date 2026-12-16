@@ -49,7 +49,7 @@ func newTestAccProject(t *testing.T, seedDefaults bool) testAccProject {
 		Name:         "terraform-acceptance-" + t.Name(),
 		Origins:      []api.ProjectOrigin{},
 		SeedDefaults: api.NewOptBool(seedDefaults),
-	}))
+	}, api.CreateProjectParams{}))
 	if err != nil {
 		t.Fatalf("cannot create the test project: %v", err)
 	}
