@@ -34,7 +34,7 @@ Call it in an injection context. In a component, the subscription ends when the 
 
 ## Options
 
-The hook takes optional `limit` and `page_token`. To read the next page, pass the `next_page_token` of `data` as `page_token`. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
+The hook takes optional `limit` and `page_token`. To read the next page, pass the `next_page_token` of `data` as `page_token`. Page through a list in a component. In a route guard, a resolver or a root service, each new `page_token` adds a subscription that stays for the life of the app and reads again on every sign-out. [Account hook options](/docs/sdks/hooks#account-hook-options) describes how options share reads.
 
 ## Setup
 

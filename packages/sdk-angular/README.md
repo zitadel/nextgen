@@ -146,6 +146,8 @@ export class AccountMenu {
 
 Call it in an injection context. In a component, the subscription ends when the component is destroyed, through `DestroyRef`. In a route guard, a resolver, or a service provided in the root or a route, calls share one subscription per environment injector, which ends when that injector is destroyed (for the root injector, with the app). `status`, `session`, `error` and `isRefreshing` are read-only signals.
 
+An `injectMy*` function with options has one subscription for each set of options. If the options change, as a `page_token` does, call the function in a component. In a route guard, a resolver or a root service, every new value adds a subscription that stays for the life of the app and reads again on every sign-out.
+
 The project and proxy path come from `provideZitadel()` or `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
