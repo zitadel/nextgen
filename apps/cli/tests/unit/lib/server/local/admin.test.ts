@@ -138,8 +138,6 @@ describe("local admin", () => {
     expect(error).toMatchObject({
       code: "E_VALIDATION",
       kind: "admin-malformed",
-      hint: undefined,
-      nextCommands: undefined,
     });
   });
 

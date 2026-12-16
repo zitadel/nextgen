@@ -452,12 +452,17 @@ func expectProjectOrigins(statements *servicemocks.MockAllStatements, origins ..
 	statements.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1", Origins: origins}, nil)
 }
 
+// expectLockedProjectOrigins expects a primary deploy that freezes the
+// project's primary origins to lock and read the project in one statement.
+func expectLockedProjectOrigins(statements *servicemocks.MockAllStatements, origins ...domain.Origin) {
+	statements.EXPECT().LockAndGetProject(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1", Origins: origins}, nil)
+}
+
 var appPrimary = domain.Origin{Pattern: appOrigin, Kind: domain.OriginKindPrimary}
 
 func TestDeploymentServiceDeployExpandsPrimary(t *testing.T) {
 	svc, statements := newMockedDeploymentService(t)
-	expectPrimaryLock(statements)
-	expectProjectOrigins(statements, appPrimary)
+	expectLockedProjectOrigins(statements, appPrimary)
 	expectInsert(statements, expectServing(statements, nil), emptyVariableSet())
 
 	result, err := svc.Deploy(t.Context(), service.DeployInput{ProjectID: "proj_1", ReleaseID: "rel_1", To: domain.DeployToPrimary()})
@@ -466,8 +471,8 @@ func TestDeploymentServiceDeployExpandsPrimary(t *testing.T) {
 	assert.Equal(t, []string{appOrigin}, result.Deployment.Origins())
 }
 
-// A primary deploy reads the origins it freezes inside its transaction, after
-// the project lock that origin writes take too.
+// A primary deploy reads the origins it freezes inside its transaction, under
+// the project lock that origin writes take too, in the same statement.
 func TestDeploymentServiceDeployReadsPrimaryOriginsUnderTheLock(t *testing.T) {
 	ctrl := gomock.NewController(t)
 	pool := servicemocks.NewMockPool(ctrl)
@@ -481,11 +486,8 @@ func TestDeploymentServiceDeployReadsPrimaryOriginsUnderTheLock(t *testing.T) {
 		DoAndReturn(func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
 			return fn(ctx, statementer)
 		})
-	gomock.InOrder(
-		statements.EXPECT().LockProject(gomock.Any(), "proj_1").Return(nil),
-		statements.EXPECT().GetProjectByID(gomock.Any(), "proj_1").
-			Return(&domain.Project{ID: "proj_1", Origins: []domain.Origin{appPrimary}}, nil),
-	)
+	statements.EXPECT().LockAndGetProject(gomock.Any(), "proj_1").
+		Return(&domain.Project{ID: "proj_1", Origins: []domain.Origin{appPrimary}}, nil)
 	statements.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
 	expectInsert(statements, expectServing(statements, nil), emptyVariableSet())
 
@@ -533,8 +535,7 @@ func TestDeploymentServiceDeployRejects(t *testing.T) {
 
 	t.Run("a missing project", func(t *testing.T) {
 		svc, statements := newMockedDeploymentService(t)
-		expectPrimaryLock(statements)
-		statements.EXPECT().GetProjectByID(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
+		statements.EXPECT().LockAndGetProject(gomock.Any(), "proj_1").Return(nil, database.NewNoRowFoundError(nil))
 		_, err := svc.Deploy(t.Context(), service.DeployInput{ProjectID: "proj_1", ReleaseID: "rel_1", To: domain.DeployToPrimary()})
 		assertServiceDomainCode(t, err, domain.ErrProjectNotFound().Code)
 	})

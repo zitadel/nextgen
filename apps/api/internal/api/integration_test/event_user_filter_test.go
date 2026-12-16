@@ -57,9 +57,8 @@ func TestListEventsByUser(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
 		FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 	deployPrimary(t, project.ID)
@@ -70,9 +69,8 @@ func TestListEventsByUser(t *testing.T) {
 	signIn := func(t *testing.T, email string, passwords ...string) (sessionID api.SessionID) {
 		t.Helper()
 		createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-			ProjectID: api.ProjectID(project.ID),
-			Purpose:   api.CreateFlowRequestPurposeLogin,
-		}, api.CreateFlowParams{})
+			Purpose: api.CreateFlowRequestPurposeLogin,
+		}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 		flow := createResp.(*api.FlowResponseHeaders)
@@ -86,7 +84,7 @@ func TestListEventsByUser(t *testing.T) {
 			resp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 				Action: "submit",
 				Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{field: jx.Raw(`"` + value + `"`)}),
-			}, api.SubmitFlowStepParams{FlowID: flowID})
+			}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID})
 			require.NoError(t, err)
 			var answer api.FlowResponseHeaders
 			switch r := resp.(type) {
@@ -165,7 +163,7 @@ func TestListEventsByUser(t *testing.T) {
 	}
 
 	t.Run("a user's sign-in, the rejected password included", func(t *testing.T) {
-		events := list(t, api.ListEventsParams{UserID: api.NewOptString(ada)})
+		events := list(t, api.ListEventsParams{ProjectID: api.ProjectID(project.ID), UserID: api.NewOptString(ada)})
 		// The order of two events of one transaction is the dialect's.
 		assert.ElementsMatch(t, []string{
 			"auth.check.succeeded", // the identifier resolved to the user
@@ -189,14 +187,15 @@ func TestListEventsByUser(t *testing.T) {
 
 	t.Run("in one category", func(t *testing.T) {
 		events := list(t, api.ListEventsParams{
-			UserID:   api.NewOptString(ada),
-			Category: []api.ListEventsCategoryItem{api.ListEventsCategoryItemSession},
+			ProjectID: api.ProjectID(project.ID),
+			UserID:    api.NewOptString(ada),
+			Category:  []api.ListEventsCategoryItem{api.ListEventsCategoryItemSession},
 		})
 		assert.Equal(t, []string{"session.established"}, types(events))
 	})
 
 	t.Run("another user's sign-in is their own", func(t *testing.T) {
-		events := list(t, api.ListEventsParams{UserID: api.NewOptString(bob)})
+		events := list(t, api.ListEventsParams{ProjectID: api.ProjectID(project.ID), UserID: api.NewOptString(bob)})
 		assert.ElementsMatch(t, []string{
 			"auth.check.succeeded",
 			"auth.check.succeeded",
@@ -213,11 +212,11 @@ func TestListEventsByUser(t *testing.T) {
 	// Last, since it adds to what happened to the user: the project's key
 	// revokes the session, and the user's account is still what it concerns.
 	t.Run("what someone else did to the user's session", func(t *testing.T) {
-		revoked, err := client.RevokeSession(t.Context(), api.RevokeSessionParams{SessionID: bobSession})
+		revoked, err := client.RevokeSession(t.Context(), api.RevokeSessionParams{ProjectID: api.ProjectID(project.ID), SessionID: bobSession})
 		require.NoError(t, err)
 		require.IsType(t, &api.RevokeSessionNoContent{}, revoked, helpers.MustMarshal(t, revoked))
 
-		events := list(t, api.ListEventsParams{UserID: api.NewOptString(bob)})
+		events := list(t, api.ListEventsParams{ProjectID: api.ProjectID(project.ID), UserID: api.NewOptString(bob)})
 		assert.Subset(t, types(events), []string{"session.deleted", "auth.token.revoked"})
 		for _, event := range events {
 			require.NotNil(t, event.UserID, "%s names no user", event.EventType)
@@ -226,6 +225,6 @@ func TestListEventsByUser(t *testing.T) {
 	})
 
 	t.Run("a user nothing happened to", func(t *testing.T) {
-		assert.Empty(t, list(t, api.ListEventsParams{UserID: api.NewOptString("user_nobody")}))
+		assert.Empty(t, list(t, api.ListEventsParams{ProjectID: api.ProjectID(project.ID), UserID: api.NewOptString("user_nobody")}))
 	})
 }

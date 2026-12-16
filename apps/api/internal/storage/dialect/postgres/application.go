@@ -102,7 +102,9 @@ func (s applicationStatements) CreateApplication(ctx context.Context, entity *do
 	if err != nil {
 		return err
 	}
-	return withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+	// A savepoint, not a join: ReleaseService.Build recovers from a lost slug
+	// race on the same outer transaction, which a failed statement would abort.
+	return withSavepoint(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
 		if err := tx.QueryRow(ctx, createApplicationStmt,
 			entity.ProjectID,
 			entity.ID,

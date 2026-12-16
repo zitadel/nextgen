@@ -7,8 +7,7 @@ import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
-import { ZitadelError } from "@/lib/errors";
-import { cliClientId, SignIn } from "@/lib/sign-in";
+import { cliClientId, SignIn, SignInError } from "@/lib/sign-in";
 
 /** The server the CLI signs in to. */
 const SERVER = "https://api.zitadel.example";
@@ -199,7 +198,7 @@ describe("SignIn.start", () => {
 
     const failed = SignIn.at(SERVER, run).start(aBrowser().present, 5_000);
 
-    await expect(failed).rejects.toBeInstanceOf(ZitadelError);
+    await expect(failed).rejects.toBeInstanceOf(SignInError);
     expect(tokenRequests).toEqual([]);
   });
 

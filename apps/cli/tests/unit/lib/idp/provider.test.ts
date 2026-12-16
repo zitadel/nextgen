@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { ZitadelError } from "@/lib/errors";
-import { ProviderChoice } from "@/lib/idp";
-import { ConfigError, ConflictError, Connection } from "@/lib/zitadel";
+import { IdpError, ProviderChoice } from "@/lib/idp";
+import { Connection, NotOidcConnectionError, UnusableSettingError } from "@/lib/zitadel";
 import { aFile, anOidcConnection } from "@tests/helpers/config";
 import { thrownBy } from "@tests/helpers/thrown-value";
 
@@ -39,8 +38,12 @@ describe("ProviderChoice.fromFlags", () => {
       return ProviderChoice.fromFlags({ provider: "nope" }, SCRIPTED);
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
-    expect(error).toMatchObject({ code: "E_VALIDATION", message: "Unknown provider nope" });
+    expect(error).toBeInstanceOf(IdpError);
+    expect(error).toMatchObject({
+      code: "E_VALIDATION",
+      reason: "idp-provider-unknown",
+      message: "Unknown provider nope",
+    });
   });
 
   it("refuses a custom setting beside a catalog provider", () => {
@@ -48,8 +51,8 @@ describe("ProviderChoice.fromFlags", () => {
       return ProviderChoice.fromFlags({ provider: "google", slug: "acme" }, SCRIPTED);
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
-    expect(error).toMatchObject({ code: "E_VALIDATION" });
+    expect(error).toBeInstanceOf(IdpError);
+    expect(error).toMatchObject({ code: "E_VALIDATION", reason: "idp-setting-needs-custom" });
   });
 
   it("holds a script to the flags and names the ones a custom connection lacks", () => {
@@ -57,9 +60,10 @@ describe("ProviderChoice.fromFlags", () => {
       return ProviderChoice.fromFlags({ provider: "custom", slug: "acme" }, SCRIPTED);
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
+    expect(error).toBeInstanceOf(IdpError);
     expect(error).toMatchObject({
       code: "E_VALIDATION",
+      reason: "idp-custom-incomplete",
       details: { missing: ["--display-name", "--issuer"] },
     });
   });
@@ -116,12 +120,13 @@ describe("ProviderChoice.readStoredSettings", () => {
         return UNDESCRIBED.readStoredSettings(acme);
       });
 
-      expect(error).toBeInstanceOf(ConfigError);
+      expect(error).toBeInstanceOf(UnusableSettingError);
       expect(error).toMatchObject({
+        code: "E_VALIDATION",
+        reason: "unusable-setting",
         message: expect.stringContaining(
           `${ACME_SSO_FILE} holds a display name that cannot be used: `,
         ),
-        hint: "Fix it in that file, or choose another slug.",
         details: { file: ACME_SSO_FILE, slug: "acme-sso" },
       });
     });
@@ -145,10 +150,11 @@ describe("ProviderChoice.readStoredSettings", () => {
         return choice.readStoredSettings(acme);
       });
 
-      expect(error).toBeInstanceOf(ConflictError);
+      expect(error).toBeInstanceOf(NotOidcConnectionError);
       expect(error).toMatchObject({
+        code: "E_CONFLICT",
+        reason: "not-oidc-connection",
         message: `${ACME_SSO_FILE} is already named acme-sso and is not an OIDC connection`,
-        hint: "Fix the file, or choose another slug, then run the command again.",
       });
     });
   });

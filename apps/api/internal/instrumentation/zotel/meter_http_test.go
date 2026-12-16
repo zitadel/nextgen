@@ -41,7 +41,7 @@ func TestMeterViews_SeriesDoNotGrowWithUsers(t *testing.T) {
 	require.NoError(t, err)
 
 	for i := range users {
-		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/users/usr_%d", i), nil)
+		req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/projects/proj_%d/users/usr_%d", i, i), nil)
 		req.Header.Set("Authorization", "Bearer token")
 		server.ServeHTTP(httptest.NewRecorder(), req)
 	}
@@ -62,6 +62,7 @@ func TestMeterViews_SeriesDoNotGrowWithUsers(t *testing.T) {
 					}
 					for _, kv := range p.Attributes.ToSlice() {
 						assert.NotContains(t, kv.Value.Emit(), "usr_", "%s carries a user id as %s", m.Name, kv.Key)
+						assert.NotContains(t, kv.Value.Emit(), "proj_", "%s carries a project id as %s", m.Name, kv.Key)
 					}
 				}
 			case metricdata.Histogram[float64]:
@@ -69,6 +70,7 @@ func TestMeterViews_SeriesDoNotGrowWithUsers(t *testing.T) {
 					series[m.Name]++
 					for _, kv := range p.Attributes.ToSlice() {
 						assert.NotContains(t, kv.Value.Emit(), "usr_", "%s carries a user id as %s", m.Name, kv.Key)
+						assert.NotContains(t, kv.Value.Emit(), "proj_", "%s carries a project id as %s", m.Name, kv.Key)
 					}
 				}
 			}

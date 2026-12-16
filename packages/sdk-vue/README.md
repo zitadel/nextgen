@@ -14,7 +14,38 @@ Peer dependencies: `vue >=3.2`.
 
 TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes](https://github.com/zitadel/nextgen/blob/main/packages/AGENTS.md).
 
-## Usage
+## Setup
+
+Register the project once, in `main.ts`. Every component and composable then reads it without a `project` prop or any option:
+
+```ts
+// main.ts
+import { createApp } from 'vue';
+import { zitadel } from '@zitadel/sdk-vue';
+import App from './App.vue';
+
+createApp(App)
+  .use(zitadel({ projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, proxyPath: '/__nextgen' }))
+  .mount('#app');
+```
+
+The plugin registers the project in `app.use`, which runs before the app mounts, so `useSession()`, `useUser()` and the widgets see it from the first render. It takes the same options as `configureZitadel()` with the same defaults. The `proxyPath` defaults to `/__nextgen`.
+
+```vue
+<script setup lang="ts">
+import { ZitadelLogin } from '@zitadel/sdk-vue';
+</script>
+
+<template>
+  <ZitadelLogin purpose="login" postSignInUrl="/" />
+</template>
+```
+
+`<ZitadelLogout postSignOutUrl="/login" />` needs no project prop either.
+
+## Passing the project explicitly
+
+`configureZitadel()` returns the frozen project handle. Use one project per app. `configureZitadel` is write-once, so a second call with another project logs a warning and returns the first handle.
 
 ```vue
 <script setup lang="ts">
@@ -82,7 +113,7 @@ A template listener such as `@flowComplete="track"` reaches the component as the
 
 ## Reading the session in your own UI
 
-`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out, when another tab of the site signs in or out with the components, when the Back button restores the page and once `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
+`useSession()` reads whether a user is signed in, and who, for an app's own UI. Use it for header navigation, account menus and other UI, where the stock `ZitadelSession` card is not enough. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser. It binds the framework's reactivity to `sessionStore`. The first component that uses it asks the server, with the same `GET /projects/{project_id}/sessions/me` read that the `ZitadelSession` card performs, and every component that uses the hook shares that one read, so a header, a menu and a profile link cause one request. The answer is kept for the rest of the page's life, so a component that mounts later reuses it instead of asking again; the store reads again on `refresh`, on sign-out, when another tab of the site signs in or out with the components, when the Back button restores the page and once the plugin or `configureZitadel()` supplies a missing project. A failed read is kept until one of these reads again. A mounted hook also reads again by itself when the plugin or `configureZitadel()` stores a configuration for the first time, so a hook that showed `session.no_project` moves to its real answer, and after a sign-out by the stock components.
 
 ```vue
 <script setup lang="ts">
@@ -103,7 +134,7 @@ const { status, session } = useSession();
 
 `status`, `session`, `error` and `isRefreshing` are refs typed as read-only, so destructuring the result keeps them reactive. `refresh` is a plain function.
 
-The project and proxy path come from `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
+The project and proxy path come from the plugin or `configureZitadel()`, and the proxy path falls back to `/__nextgen`. Without any project id the snapshot is an `error` with the code `session.no_project`, which is a misconfiguration and not a signed-out visitor. The result holds the snapshot's fields and `refresh`:
 
 | Field | Meaning |
 | --- | --- |
@@ -121,7 +152,7 @@ Outside components in the browser, `sessionStore()` returns the same shared read
 
 ## Reading the signed-in user
 
-`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()`, so a page that uses both causes one request, and it never carries a token. It takes no options and reads the project that `configureZitadel()` set up. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. `status`, `user`, `error` and `isRefreshing` are read-only refs, so destructuring the result keeps them reactive. `loading` means unknown and `error` means no answer yet, and neither means signed out.
+`useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()`, so a page that uses both causes one request, and it never carries a token. It takes no options and reads the project that the plugin or `configureZitadel()` set up. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. `status`, `user`, `error` and `isRefreshing` are read-only refs, so destructuring the result keeps them reactive. `loading` means unknown and `error` means no answer yet, and neither means signed out.
 
 ```vue
 <script setup lang="ts">

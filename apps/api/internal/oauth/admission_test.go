@@ -128,3 +128,16 @@ func TestProjectAdmissionProjectErrors(t *testing.T) {
 		assert.True(t, domain.IsServerFault(err))
 	})
 }
+
+func TestProjectAdmissionAttachesProjectToContext(t *testing.T) {
+	t.Parallel()
+	proj := appProject()
+	reader := &projects{project: proj}
+	ctx, err := NewProjectAdmission(reader, ownOrigins).AdmitContext(t.Context(), proj.ID, "https://app.example.com")
+	require.NoError(t, err)
+	assert.Equal(t, 1, reader.calls)
+
+	res := service.RuntimeResolutionFromContext(ctx)
+	require.NotNil(t, res)
+	assert.Same(t, proj, res.Project)
+}

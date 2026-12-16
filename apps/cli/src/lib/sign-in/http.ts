@@ -1,4 +1,4 @@
-import { ZitadelError } from "@/lib/errors";
+import { SignInError } from "./errors";
 import { Runtime } from "@/lib/runtime";
 
 /** How long one sign-in request may take. */
@@ -13,7 +13,7 @@ const SIGN_IN_TIMEOUT_MS = 10_000;
  * @param init - The method, headers and body.
  * @param signal - The run's signal.
  * @returns The response.
- * @throws {ZitadelError} When the server cannot be reached.
+ * @throws {SignInError} When the server cannot be reached.
  */
 export function signInRequest(
   url: string,
@@ -25,7 +25,9 @@ export function signInRequest(
     headers: { "User-Agent": Runtime.current().userAgent(), ...init.headers },
     signal: AbortSignal.any([signal, AbortSignal.timeout(SIGN_IN_TIMEOUT_MS)]),
   }).catch((error: unknown) => {
-    throw new ZitadelError("E_NETWORK", `Could not reach ${new URL(url).origin}`, {
+    throw new SignInError(`Could not reach ${new URL(url).origin}`, {
+      code: "E_NETWORK",
+      reason: "sign-in-unreachable",
       details: { cause: error instanceof Error ? error.message : String(error) },
     });
   });

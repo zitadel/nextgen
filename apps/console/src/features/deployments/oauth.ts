@@ -32,11 +32,14 @@ export const OAUTH_LABEL: Record<OAuthState, string> = {
 const PROXY_PREFIX = "/__nextgen";
 
 /** The OAuth state the pointers pin. */
-async function pointersOAuth(pointers: readonly ReleasePointer[]): Promise<OAuthState> {
+async function pointersOAuth(
+  projectId: string,
+  pointers: readonly ReleasePointer[],
+): Promise<OAuthState> {
   const pointer = pointers.find((candidate) => candidate.kind === "oauth");
   if (pointer === undefined) return "off";
   try {
-    const body = await api.getOAuthSettings(pointer.revision_id);
+    const body = await api.getOAuthSettings(projectId, pointer.revision_id);
     return body.oauth.enabled ? "on" : "off";
   } catch {
     return "unknown";
@@ -55,8 +58,8 @@ export function pointersOAuthState(pointers: readonly ResolvedPointer[]): OAuthS
 /** The OAuth state of the release, read by id. */
 export async function releaseOAuth(projectId: string, releaseId: string): Promise<OAuthState> {
   try {
-    const release = await api.getRelease(releaseId, { project_id: projectId });
-    return await pointersOAuth(release.pointers);
+    const release = await api.getRelease(projectId, releaseId);
+    return await pointersOAuth(projectId, release.pointers);
   } catch {
     return "unknown";
   }
@@ -67,7 +70,9 @@ export async function releaseOAuth(projectId: string, releaseId: string): Promis
  * its release embedded; one without it reads as unknown.
  */
 export async function deploymentOAuth(deployment: Deployment): Promise<OAuthState> {
-  return deployment.release ? pointersOAuth(deployment.release.pointers) : "unknown";
+  return deployment.release
+    ? pointersOAuth(deployment.project_id, deployment.release.pointers)
+    : "unknown";
 }
 
 /**

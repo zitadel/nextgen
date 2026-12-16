@@ -1238,6 +1238,59 @@ func TestCreateUserAction_TeamThatIsNotActive(t *testing.T) {
 	assert.Equal(t, "team_id names no active team of this project. Use the id of an active team of the project the user is created in.", de.Message)
 }
 
+// Deleting a user keeps an admin on every team they administer that other
+// active members stay on, as removing them from it would.
+func TestDeleteUserAction_KeepsAnAdminOnEveryTeam(t *testing.T) {
+	t.Parallel()
+
+	teamAdmin := func(teamID string) *domain.AuthzAssignment {
+		return domain.NewTeamRoleAssignment("proj_1", teamID, "user_1", domain.ProjectRoleAdmin)
+	}
+	tests := []struct {
+		name    string
+		admins  []string
+		members int
+		wantErr bool
+	}{
+		{name: "the last admin while members stay is refused", admins: []string{"user_1"}, members: 2, wantErr: true},
+		{name: "the last admin who is the last member is deleted", admins: []string{"user_1"}, members: 1},
+		{name: "one of two admins is deleted", admins: []string{"user_1", "user_2"}, members: 3},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			ctrl := gomock.NewController(t)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).AnyTimes()
+			calls := []any{
+				stmts.EXPECT().LockUserForDelete(gomock.Any(), "proj_1", "user_1").Return(nil),
+				stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", ""),
+				stmts.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false).
+					Return([]*domain.AuthzAssignment{teamAdmin("team_b"), teamAdmin("team_a"), teamAdmin("team_a")}, nil),
+				stmts.EXPECT().LockActiveTeamAdmins(gomock.Any(), "proj_1", "team_a").Return([]string{"user_1", "user_3"}, 2, nil),
+				stmts.EXPECT().LockActiveTeamAdmins(gomock.Any(), "proj_1", "team_b").Return(tc.admins, tc.members, nil),
+			}
+			if !tc.wantErr {
+				calls = append(calls,
+					stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_1", "user_1").Return(&domain.UserAccess{}, nil),
+					stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1"),
+					stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_1", "user_1"),
+					stmts.EXPECT().ReleasePersonalTeam(gomock.Any(), "proj_1", "user_1"),
+					stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1"),
+				)
+			}
+			gomock.InOrder(calls...)
+
+			err := service.NewDeleteUserAction(service.DeleteUserInput{ProjectID: "proj_1", UserID: "user_1"}).Apply(t.Context(), stmts)
+			if tc.wantErr {
+				require.ErrorIs(t, err, domain.ErrTeamLastAdmin())
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}
+
 func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 	t.Parallel()
 
@@ -1255,10 +1308,13 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 		gomock.InOrder(
 			stmts.EXPECT().LockUserForDelete(gomock.Any(), "proj_platform", "user_1").Return(nil),
 			stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", ""),
+			stmts.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_platform", domain.AuthzPrincipalTypeUser, "user_1", false),
 			stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_platform", "user_1").Return(&domain.UserAccess{}, nil),
 			stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_platform", "user_1"),
 			stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_platform", "user_1", gomock.Any()),
 			stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_platform", "user_1"),
+			// A deleted user's personal team becomes an ordinary one.
+			stmts.EXPECT().ReleasePersonalTeam(gomock.Any(), "proj_platform", "user_1"),
 			stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1").
 				Return([]*domain.AuthzAssignment{
 					{ID: "asgn_a", ProjectID: "proj_a", PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_1", Relation: "admin"},
@@ -1276,13 +1332,13 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 			{"proj_a", "asgn_a", "admin"},
 			{"proj_b", "asgn_b", "viewer"},
 		} {
-			assert.Equal(t, domain.EventTypeAuthzRevoked, events[i].EventType)
+			assert.Equal(t, domain.EventTypeRoleAssignmentDeleted, events[i].EventType)
 			assert.Equal(t, want.project, events[i].ProjectID)
 			require.NotNil(t, events[i].EntityID)
 			assert.Equal(t, want.entity, *events[i].EntityID)
-			var payload domain.AuthzRevokedPayload
+			var payload domain.RoleAssignmentDeletedPayload
 			require.NoError(t, json.Unmarshal(events[i].Payload, &payload))
-			assert.Equal(t, domain.AuthzRevokedPayload{PrincipalType: "user", PrincipalID: "user_1", Relation: want.relation}, payload)
+			assert.Equal(t, domain.RoleAssignmentDeletedPayload{PrincipalType: "user", PrincipalID: "user_1", Role: want.relation}, payload)
 		}
 		assert.Equal(t, domain.EventTypeUserDeleted, events[2].EventType)
 	})
@@ -1305,6 +1361,7 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 		gomock.InOrder(
 			stmts.EXPECT().LockUserForDelete(gomock.Any(), "proj_1", "user_1").Return(nil),
 			stmts.EXPECT().ListProjectsOwnedThroughMember(gomock.Any(), "user_1", ""),
+			stmts.EXPECT().ListAuthzAssignments(gomock.Any(), "proj_1", domain.AuthzPrincipalTypeUser, "user_1", false),
 			stmts.EXPECT().LockUserAccess(gomock.Any(), "proj_1", "user_1").Return(&domain.UserAccess{
 				SessionIDs: []string{"sess_1"},
 				TeamIDs:    []string{"team_1"},
@@ -1313,6 +1370,7 @@ func TestDeleteUserAction_RevokesTheUsersGrants(t *testing.T) {
 		stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Return(int64(2), nil)
 		stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(1), nil)
 		stmts.EXPECT().DeleteUserByID(gomock.Any(), "proj_1", "user_1")
+		stmts.EXPECT().ReleasePersonalTeam(gomock.Any(), "proj_1", "user_1")
 		stmts.EXPECT().RevokeAuthzAssignmentsByPrincipal(gomock.Any(), domain.AuthzPrincipalTypeUser, "user_1")
 
 		action := service.NewDeleteUserAction(service.DeleteUserInput{ProjectID: "proj_1", UserID: "user_1"})
@@ -1440,4 +1498,37 @@ func TestUserService_SearchUsers(t *testing.T) {
 		assert.Empty(t, out.Items)
 		assert.False(t, out.More)
 	})
+}
+
+func TestUserService_SubResourceReadsSkipUserExistsWhenVerified(t *testing.T) {
+	t.Parallel()
+
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	svc := service.NewUserService(service.NewPool(pool), nil, nil, nil, nil, domain.BuiltinSchemaBases{})
+
+	// UserExists must NEVER be called when UserVerified is true.
+	stmts.EXPECT().UserExists(gomock.Any(), gomock.Any(), gomock.Any()).Times(0)
+	stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserPasskey]{}, nil)
+	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
+	stmts.EXPECT().ListUserTeams(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserTeam]{}, nil)
+	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
+
+	passkeys, _, err := svc.ListPasskeys(t.Context(), service.ListPasskeysInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.NoError(t, err)
+	assert.Empty(t, passkeys)
+
+	links, _, err := svc.ListIdentityLinks(t.Context(), service.ListIdentityLinksInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.NoError(t, err)
+	assert.Empty(t, links)
+
+	teams, err := svc.ListUserTeams(t.Context(), service.ListUserTeamsInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.NoError(t, err)
+	assert.Empty(t, teams.Items)
+
+	setAt, err := svc.GetPasswordSetAt(t.Context(), service.GetPasswordInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.NoError(t, err)
+	assert.Nil(t, setAt)
 }

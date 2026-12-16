@@ -80,10 +80,7 @@ test("adds an existing user to a team, then removes them", async ({ page, zitade
   const operator = await seed.user();
   const colleague = await seed.user();
   const team = await withErrorBody(
-    zitadel.api.createTeam(
-      { name: uniqueName("members") },
-      { project_id: zitadel.handle.projectId },
-    ),
+    zitadel.api.createTeam(zitadel.handle.projectId, { name: uniqueName("members") }),
   );
   await signIn(page, zitadel, operator);
   await page.goto(`/teams/${team.id}/users`);

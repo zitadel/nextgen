@@ -1,0 +1,11 @@
+type: object
+title: ListPlatformAdminsResponse
+additionalProperties: false
+required:
+  - platform_admins
+properties:
+  platform_admins:
+    type: array
+    description: Every platform admin, the root account first, then by when they became one.
+    items:
+      $ref: platform-admin.yaml

@@ -8,7 +8,12 @@ import { it } from "@tests/fixtures";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
 import { createZitadelClient, responseFailure } from "@/lib/backend";
-import { connectionOf, REQUEST_TIMEOUT_MS, translateFailure } from "@/lib/backend/client";
+import {
+  connectionOf,
+  onThePlatform,
+  REQUEST_TIMEOUT_MS,
+  translateFailure,
+} from "@/lib/backend/client";
 import { InvalidError } from "@/lib/backend";
 
 const signal = new AbortController().signal;
@@ -198,7 +203,7 @@ describe("translateFailure", () => {
     (reason) => {
       expect(
         translateFailure(new NetworkError("http://localhost:8080", reason, "no answer")),
-      ).toMatchObject({ name: "UnavailableError", reason });
+      ).toMatchObject({ name: "UnavailableError", why: reason });
     },
   );
 
@@ -271,4 +276,67 @@ describe("connectionOf", () => {
       expect(recorded).toBe(expected);
     },
   );
+});
+
+describe("onThePlatform", () => {
+  const aClient = () =>
+    createZitadelClient({ signal, baseUrl: "http://localhost:8080", token: "t" });
+
+  /** A client function's name, as the generated client names it. */
+  const functionName = (id: string) => id.charAt(0).toLowerCase() + id.slice(1);
+
+  it("runs the platform's own operation, dropping the project argument", async ({ server }) => {
+    const arrived = answering(server, 200, { id: "idp_1" });
+
+    await onThePlatform(aClient()).getIdp("proj_ignored", "idp_1");
+
+    expect(arrived.map(({ url }) => url)).toEqual([
+      "http://localhost:8080/api/v1/platform/idps/idp_1",
+    ]);
+  });
+
+  it("keeps the paging of the platform's operation", () => {
+    const paged = onThePlatform(aClient()).listUserIdentityLinks as unknown as Record<
+      string,
+      unknown
+    >;
+
+    for (const verb of ["pages", "items", "all"]) {
+      expect(typeof paged[verb]).toBe("function");
+    }
+  });
+
+  it("finds every platform operation the spec pairs with a project's on the client", () => {
+    const client = aClient() as unknown as Record<string, unknown>;
+    const twins = operations.filter(({ platformOf }) => {
+      return typeof platformOf === "string";
+    });
+
+    expect(twins.length).toBeGreaterThan(0);
+    for (const { id } of twins) {
+      expect(typeof client[functionName(id)], id).toBe("function");
+    }
+  });
+
+  it("refuses a project operation the platform has none for, sending nothing", async ({
+    server,
+  }) => {
+    const arrived = answering(server, 200, {});
+
+    const error = await rejectionOf(() => {
+      return onThePlatform(aClient()).listProjectMembers("proj_ignored");
+    });
+
+    expect(error).toBeInstanceOf(InvalidError);
+    expect(error).toMatchObject({
+      message: "listProjectMembers acts on a project, and the platform has no operation for it",
+    });
+    expect(arrived).toEqual([]);
+  });
+
+  it("leaves what is no project operation as the client has it", () => {
+    const client = aClient();
+
+    expect(onThePlatform(client).client).toBe(client.client);
+  });
 });

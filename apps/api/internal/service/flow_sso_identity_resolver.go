@@ -246,6 +246,7 @@ func bindSSOIdentity(ctx context.Context, stmts AllStatements, in flowengine.SSO
 		// a refusal means exactly that race, so the flow restarts. No read
 		// follows the refusal: on Spanner it poisons the transaction.
 		userFactor := &domain.AuthFactorUser{UserID: in.UserID}
+		invalidateRequestAttemptCache(ctx)
 		checkID, err := stmts.AddAuthAttemptFactor(ctx, in.ProjectID, in.AttemptID, userFactor)
 		if _, taken := errors.AsType[*database.UniqueError](err); taken {
 			return domain.ErrFlowRestartRequired().WithParent(err)
@@ -261,7 +262,12 @@ func bindSSOIdentity(ctx context.Context, stmts AllStatements, in flowengine.SSO
 		return nil
 	}
 	ssoFactor := &domain.AuthFactorSSO{ConnectionID: in.ConnectionID, LinkID: in.LinkID, AttemptID: in.AttemptID}
-	if _, err := recordDirectAuthFactor(ctx, stmts, attempt, ssoFactor); err != nil {
+	// The add above, or the bound user it skipped for, is in.UserID unless a
+	// concurrent request changed the user since: then the write is refused
+	// and the flow restarts, as for a lost add.
+	if _, err := recordDirectAuthFactor(ctx, stmts, attempt, ssoFactor, in.UserID); errors.Is(err, &database.GuardError{Guard: database.GuardAuthAttemptUser}) {
+		return domain.ErrFlowRestartRequired().WithParent(err)
+	} else if err != nil {
 		return fmt.Errorf("bind sso identity: %w", err)
 	}
 	return nil

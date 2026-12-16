@@ -34,25 +34,23 @@ func TestQueryTeams_ProjectScope(t *testing.T) {
 		t.Run(string(caller.PrincipalType), func(t *testing.T) {
 			for _, tt := range []struct {
 				name        string
-				projectID   api.OptProjectID
+				projectID   api.ProjectID
 				wantProject string
 				allowed     bool
 			}{
-				{"defaults to credential home", api.OptProjectID{}, "proj_home", true},
-				{"names the home project", api.NewOptProjectID("proj_home"), "proj_home", true},
-				{"names another project", api.NewOptProjectID("proj_target"), "proj_target", true},
-				{"home without access", api.OptProjectID{}, "proj_home", false},
+				{"names the home project", "proj_home", "proj_home", true},
+				{"names another project", "proj_target", "proj_target", true},
+				{"home without access", "proj_home", "proj_home", false},
 			} {
 				t.Run(tt.name, func(t *testing.T) {
 					ctrl := gomock.NewController(t)
 					pool := servicemocks.NewMockPool(ctrl)
 					stmts := servicemocks.NewMockAllStatements(ctrl)
 					pool.EXPECT().Statements().Return(stmts).AnyTimes()
-					stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
 					check := stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).DoAndReturn(
-						func(_ context.Context, params domain.AuthzCheckParams) (bool, bool, error) {
+						func(_ context.Context, params domain.AuthzCheckParams) (bool, bool, bool, error) {
 							assert.Equal(t, tt.wantProject, params.ProjectID)
-							return tt.allowed, tt.allowed, nil
+							return tt.allowed, tt.allowed, false, nil
 						},
 					)
 					if tt.allowed {

@@ -44,6 +44,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -114,6 +115,10 @@ type endpointOperation struct {
 	// operation, so it takes a token issued for a person, which the security
 	// handler refuses when it lacks a scope the operation names (ADR 094 §5).
 	personToken bool
+	// projectOnPath: the operation takes a bearer and names its project in
+	// the path, so the security handler refuses a project secret of another
+	// project before dispatch (auth.project_mismatch).
+	projectOnPath bool
 }
 
 // sharedResponsesDir is where the shared error responses are written, relative
@@ -360,10 +365,7 @@ func writeErrorResponses(
 	writeSharedResponses(tmpl, errorMapping, openapiBasePath)
 	faults := map[string][]string{}
 	unlisted := map[string][]string{}
-	if !placeholder {
-		defer reportFaults(faults)
-		defer reportUnlisted(unlisted)
-	}
+	overridden := map[string]bool{}
 
 	for _, endpoint := range endpoints {
 		operationErrFuncs := errorFuncsFor(endpoint)
@@ -379,6 +381,9 @@ func writeErrorResponses(
 		}
 		if endpoint.personToken {
 			errFuncs = append(errFuncs, personTokenErrors...)
+		}
+		if endpoint.projectOnPath {
+			errFuncs = append(errFuncs, projectOnPathErrors...)
 		}
 		errFuncs = slices.DeleteFunc(errFuncs, func(errFunc string) bool {
 			return slices.Contains(remappedErrors, errFunc)
@@ -434,7 +439,10 @@ func writeErrorResponses(
 		byStatus := map[int][]ErrorCode{}
 		handWrittenCodes := map[int][]string{}
 		for _, errorCode := range errorCodes {
-			status := errorstatus.For(statuses, errorCode.Code)
+			status := responseStatus(statuses, endpoint.operationID, errorCode.Code)
+			if _, ok := operationStatuses[endpoint.operationID][errorCode.Code]; ok {
+				overridden[endpoint.operationID+" "+errorCode.Code] = true
+			}
 			if handWritten, ok := customized[status]; ok {
 				if !handWritten.admits(errorCode.Code) {
 					unlisted[fmt.Sprintf("%s %d", endpoint.operationID, status)] = append(
@@ -499,6 +507,19 @@ func writeErrorResponses(
 
 		fmt.Printf("✅ Generated %d error responses for %s (%d errors)\n", len(written), endpoint.operationID, len(errorCodes))
 	}
+
+	if placeholder {
+		return
+	}
+	reportFaults(faults)
+	if err := unlistedError(unlisted); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "❌ %v\n", err)
+		fail()
+	}
+	if err := unusedStatusError(overridden); err != nil {
+		_, _ = fmt.Fprintf(os.Stderr, "❌ %v\n", err)
+		fail()
+	}
 }
 
 // writeSharedResponses renders components/responses/<status>-response.yaml for every
@@ -555,19 +576,21 @@ func reportFaults(faults map[string][]string) {
 	}
 }
 
-// reportUnlisted warns about each operation whose hand-written response for a
-// status does not admit an error the server answers with that status: a
-// client cannot decode that error, since the hand-written response is the only
-// one the status has.
-func reportUnlisted(unlisted map[string][]string) {
+// unlistedError reports each operation whose hand-written response for a
+// status does not admit an error the server answers with that status, or nil
+// when there is none. A client cannot decode such an error, since the
+// hand-written response is the only one the status has.
+func unlistedError(unlisted map[string][]string) error {
 	if len(unlisted) == 0 {
-		return
+		return nil
 	}
-	fmt.Printf("\n⚠️  %d hand-written responses do not admit every error the server sends with their status:\n", len(unlisted))
+	var message strings.Builder
+	fmt.Fprintf(&message, "%d hand-written responses do not admit every error the server sends with their status:", len(unlisted))
 	for _, key := range slices.Sorted(maps.Keys(unlisted)) {
 		codes := slices.Compact(slices.Sorted(slices.Values(unlisted[key])))
-		fmt.Printf("   %s: %s\n", key, strings.Join(codes, ", "))
+		fmt.Fprintf(&message, "\n   %s: %s", key, strings.Join(codes, ", "))
 	}
+	return errors.New(message.String())
 }
 
 // beforeExit, when set, runs before the generator exits on a failure: the
@@ -911,6 +934,25 @@ type methodsFileOperation struct {
 	// SecretOnly is `x-zitadel-secret-only`: an operator's operation only a
 	// project secret calls, never a person's token.
 	SecretOnly bool `yaml:"x-zitadel-secret-only"`
+	// PlatformOf is `x-zitadel-platform-of`: a /platform twin of a project
+	// operation, whose default response is that operation's error file.
+	PlatformOf string `yaml:"x-zitadel-platform-of"`
+	Parameters []struct {
+		Ref  string `yaml:"$ref"`
+		Name string `yaml:"name"`
+		In   string `yaml:"in"`
+	} `yaml:"parameters"`
+}
+
+// namesProjectInPath reports whether the operation takes the project_id path
+// parameter, shared or declared in place.
+func namesProjectInPath(op methodsFileOperation) bool {
+	for _, p := range op.Parameters {
+		if strings.HasSuffix(p.Ref, "/project-id-path.yaml") || (p.Name == "project_id" && p.In == "path") {
+			return true
+		}
+	}
+	return false
 }
 
 type methodsFileResponse struct {
@@ -969,16 +1011,22 @@ func discoverEndpointsWithDefaultErrorResponse(openapiBasePath string) ([]endpoi
 			if !hasDefaultErrorDetailsRef(filepath.Dir(path), op) {
 				continue
 			}
+			// A twin shares its project operation's error file; writing one of
+			// its own would leave a file nothing references.
+			if op.PlatformOf != "" {
+				continue
+			}
 			requiresAuth := rootRequiresAuth
 			if op.Security != nil {
 				requiresAuth = len(*op.Security) > 0
 			}
 			endpoints = append(endpoints, endpointOperation{
-				operationID:  op.OperationID,
-				yamlPath:     path,
-				requiresAuth: requiresAuth,
-				csrfChecked:  acceptsSessionCookie(op) && !httputil.IsSafeMethod(op.Method),
-				personToken:  acceptsBearer(op) && op.Plane != "app" && !op.SecretOnly,
+				operationID:   op.OperationID,
+				yamlPath:      path,
+				requiresAuth:  requiresAuth,
+				csrfChecked:   acceptsSessionCookie(op) && !httputil.IsSafeMethod(op.Method),
+				personToken:   acceptsBearer(op) && op.Plane != "app" && !op.SecretOnly,
+				projectOnPath: acceptsBearer(op) && namesProjectInPath(op),
 			})
 		}
 
@@ -1264,6 +1312,13 @@ var personTokenErrors = []string{
 	"domain.ErrAuthScopeInsufficient",
 }
 
+// projectOnPathErrors join for operations that take a bearer and name their
+// project in the path: the security handler refuses a project secret of
+// another project before dispatch.
+var projectOnPathErrors = []string{
+	"domain.ErrAuthProjectMismatch",
+}
+
 // acceptsBearer reports whether the operation lists the oauth2 scheme among
 // its security requirements.
 func acceptsBearer(op methodsFileOperation) bool {
@@ -1304,6 +1359,41 @@ var remappedErrors = []string{
 	"domain.ErrInvitationNotPending",
 }
 
+// operationStatuses names the codes an operation's handler answers with a status
+// of its own, which the server-wide mapping does not say.
+var operationStatuses = map[string]map[string]int{
+	// A connection the server could not sign in with is the author's mistake
+	// here, and a server fault at sign-in.
+	"publishIdp": {"idp.endpoints_partial": http.StatusBadRequest},
+}
+
+// responseStatus is the status an operation answers a code with.
+func responseStatus(statuses map[string]int, operationID, code string) int {
+	if status, ok := operationStatuses[operationID][code]; ok {
+		return status
+	}
+	return errorstatus.For(statuses, code)
+}
+
+// unusedStatusError reports each operationStatuses entry that no operation and
+// code matched, keyed "<operationId> <code>" in used, or nil when all did. Such
+// an entry is left behind by a rename, and its code moves back without a word.
+func unusedStatusError(used map[string]bool) error {
+	var unused []string
+	for operationID, codes := range operationStatuses {
+		for code := range codes {
+			if key := operationID + " " + code; !used[key] {
+				unused = append(unused, key)
+			}
+		}
+	}
+	if len(unused) == 0 {
+		return nil
+	}
+	slices.Sort(unused)
+	return fmt.Errorf("operationStatuses entries match no operation and code: %s", strings.Join(unused, ", "))
+}
+
 // operationExcludedErrors drops internal sentinels from the generated default
 // error union when the API handler intentionally remaps them to a different
 // public code before the response is written.
@@ -1321,12 +1411,12 @@ var operationExcludedErrors = map[string][]string{
 	// requirePrincipalRead turns a resolver miss on the principal's home
 	// project into user.permission_denied; only server faults pass through
 	// unchanged.
-	"getGrant":    {"domain.ErrUserNotFound"},
-	"queryGrants": {"domain.ErrUserNotFound"},
+	"getRoleAssignment":    {"domain.ErrUserNotFound"},
+	"queryRoleAssignments": {"domain.ErrUserNotFound"},
 	// The invitation's adapter turns EnsureUserGrant's relation guard into
 	// domain.ErrInternal, as create already validated the stored relation, and
 	// an inactive accepting user into auth.unauthorized.
-	"acceptInvitation": {"domain.ErrGrantInvalid", "domain.ErrGrantPrincipalNotFound"},
+	"acceptInvitation": {"domain.ErrRoleAssignmentInvalid", "domain.ErrRoleAssignmentPrincipalNotFound"},
 	// The flow engine catches a stale parked SSO row with errors.Is and renders
 	// the step; the analysis cannot see that check prune the error. The SSO
 	// resolver turns a user schema the project does not hold into

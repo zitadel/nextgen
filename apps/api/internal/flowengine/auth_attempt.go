@@ -54,6 +54,7 @@ type CreateAttemptInput struct {
 	ProjectID      string
 	FlowID         string
 	SessionID      *string
+	NewSession     bool
 	RequiredChecks []domain.AuthCheckType
 }
 

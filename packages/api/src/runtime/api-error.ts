@@ -162,14 +162,21 @@ export class HttpServiceUnavailableError extends HttpServerError {
 
 /**
  * The class of one error code: the class of its status, narrowed to that code.
+ * It has a static `status` only when its parent does, so a code answered with
+ * more than one status has none.
  */
-export type ApiErrorCodeClass<E extends ApiError, C extends string> = (new (
+export type ApiErrorCodeClass<
+  E extends ApiError,
+  C extends string,
+  P extends ApiErrorConstructor = ApiErrorConstructor & { readonly status: number },
+> = (new (
   status: number,
   url: string,
   body: unknown,
   message: string,
   requestId?: string,
-) => E & { readonly code: C }) & { readonly status: number };
+) => E & { readonly code: C }) &
+  (P extends { readonly status: infer S } ? { readonly status: S } : unknown);
 
 /**
  * The class name of an error code: its words, capitalised, then `Error`, so
@@ -197,10 +204,10 @@ export function errorClassName(code: string): string {
  * instance of `Status` carrying the code. A subclass of it matches only its own
  * instances.
  */
-export function errorCodeClass<E extends ApiError, C extends string>(
-  Status: ApiErrorConstructor & { new (...args: ConstructorParameters<ApiErrorConstructor>): E },
+export function errorCodeClass<P extends ApiErrorConstructor, C extends string>(
+  Status: P,
   code: C,
-): ApiErrorCodeClass<E, C> {
+): ApiErrorCodeClass<InstanceType<P>, C, P> {
   class ErrorCodeClass extends (Status as ApiErrorConstructor) {
     override readonly code: string = code;
 
@@ -214,7 +221,7 @@ export function errorCodeClass<E extends ApiError, C extends string>(
     }
   }
   Object.defineProperty(ErrorCodeClass, "name", { value: errorClassName(code) });
-  return ErrorCodeClass as unknown as ApiErrorCodeClass<E, C>;
+  return ErrorCodeClass as unknown as ApiErrorCodeClass<InstanceType<P>, C, P>;
 }
 
 /**

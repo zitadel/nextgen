@@ -24,7 +24,7 @@ import (
 )
 
 func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, params api.CreateFlowParams) (api.CreateFlowRes, error) {
-	audit.BindPublicRequest(ctx, string(req.ProjectID), "", "")
+	audit.BindPublicRequest(ctx, string(params.ProjectID), "", "")
 
 	purpose, err := domain.FlowDefinitionPurposeString(string(req.Purpose))
 	if err != nil {
@@ -35,7 +35,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	if o, ok := params.Origin.Get(); ok {
 		origin = o.String()
 	}
-	ctx, err = h.resolveRuntime(ctx, string(req.ProjectID), origin)
+	ctx, err = h.resolveRuntime(ctx, string(params.ProjectID), origin)
 	if err != nil {
 		return nil, err
 	}
@@ -53,7 +53,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		// The request is answered only from the browser that started it, on
 		// the origin it was sent to: the service compares both.
 		admit := service.AdmitAuthRequestInput{
-			ProjectID: string(req.ProjectID),
+			ProjectID: string(params.ProjectID),
 			ID:        id,
 			Binding:   authRequestBinding(ctx, id),
 		}
@@ -74,7 +74,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 			token, err := h.tokenService.IntrospectToken(ctx, raw)
 			switch {
 			case err == nil:
-				if domain.ValidateSessionToken(token) == nil && token.ProjectID == string(req.ProjectID) && token.UserID != "" {
+				if domain.ValidateSessionToken(token) == nil && token.ProjectID == string(params.ProjectID) && token.UserID != "" {
 					startReq.BrowserSession = &service.BrowserSession{ID: *token.SessionID, UserID: token.UserID}
 				}
 			case !isRejectedToken(err):
@@ -84,7 +84,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 	}
 
 	resolveReq := service.ResolveFlowRequest{
-		ProjectID: string(req.ProjectID),
+		ProjectID: string(params.ProjectID),
 		Purpose:   purpose,
 		Hint:      buildResolveHint(req.Hint),
 	}
@@ -168,7 +168,7 @@ func (h *Handler) CreateFlow(ctx context.Context, req *api.CreateFlowRequest, pa
 		s := redirectURI.String()
 		startReq.RedirectURI = &s
 	}
-	sessionID, err := h.provenSessionID(ctx, string(req.ProjectID),
+	sessionID, err := h.provenSessionID(ctx, string(params.ProjectID),
 		req.SessionID.Or(""), string(req.SessionToken.Or("")),
 		domain.ErrRequestInvalid)
 	if err != nil {
@@ -222,7 +222,7 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 		return nil, normalizeFlowError(err)
 	}
 	bindFlowRequest(ctx, state)
-	if state.ID != params.FlowID {
+	if state.ID != params.FlowID || state.ProjectID != string(params.ProjectID) {
 		return nil, domain.ErrFlowNotFound()
 	}
 	// Admit Origin before reading the sealed release: a project that refuses
@@ -236,22 +236,28 @@ func (h *Handler) SubmitFlowStep(ctx context.Context, req *api.FlowSubmitRequest
 	// A forwarded host the server cannot vouch for is held to the project's
 	// origins as an Origin is: past a load balancer any caller sends one.
 	originStr := ""
+	var admitted *domain.Project
 	if origin, ok := params.Origin.Get(); ok {
 		originStr = origin.String()
 		if originStr != "" {
-			if err := h.admitOrigin(ctx, state.ProjectID, originStr); err != nil {
+			if admitted, err = h.admitOrigin(ctx, state.ProjectID, originStr); err != nil {
 				return nil, err
 			}
 		}
 	} else if host, vouched, ok := claimedOriginFromContext(ctx); ok {
 		if !vouched {
-			if err := h.admitOrigin(ctx, state.ProjectID, host); err != nil {
+			if admitted, err = h.admitOrigin(ctx, state.ProjectID, host); err != nil {
 				return nil, err
 			}
 		}
 		originStr = host
 	}
 	ctx, err = h.withSealedRuntime(ctx, state.ProjectID, state.DeploymentID, state.ReleaseID)
+	if err == nil && admitted != nil {
+		// The project admitOrigin read rides along, so the submit does not
+		// read it again (the project's password hashing method, for one).
+		ctx = withResolvedProject(ctx, admitted)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -388,7 +394,8 @@ func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams)
 		return mapFlowGetError(ctx, err)
 	}
 	bindFlowRequest(ctx, state)
-	if state.ID != params.FlowID {
+	// A flow is its project's: on another project's path it is not found.
+	if state.ID != params.FlowID || state.ProjectID != string(params.ProjectID) {
 		return mapFlowGetError(ctx, domain.ErrFlowNotFound())
 	}
 	ctx, err = h.withSealedRuntime(ctx, state.ProjectID, state.DeploymentID, state.ReleaseID)
@@ -438,16 +445,20 @@ func (h *Handler) GetFlowStep(ctx context.Context, params api.GetFlowStepParams)
 // admitOrigin refuses a request Origin the project does not admit. When the
 // runtime resolver is unwired (unit tests), skip — same soft-skip as
 // resolveRuntime. Production always wires WithRuntimeResolver.
-func (h *Handler) admitOrigin(ctx context.Context, projectID, origin string) error {
+//
+// It returns the project it read, nil when it read none.
+func (h *Handler) admitOrigin(ctx context.Context, projectID, origin string) (*domain.Project, error) {
 	if h.runtime == nil {
-		return nil
+		return nil, nil
 	}
 	project, err := h.projectService.Get(ctx, projectID, service.ProjectQueryOptions{})
 	if err != nil {
-		return domain.ErrInternal(err)
+		return nil, domain.ErrInternal(err)
 	}
-	_, err = h.runtime.Gate(ctx, project, origin)
-	return err
+	if _, err = h.runtime.Gate(ctx, project, origin); err != nil {
+		return nil, err
+	}
+	return project, nil
 }
 
 func (h *Handler) openState(ctx context.Context, raw string) (*flowengine.State, error) {

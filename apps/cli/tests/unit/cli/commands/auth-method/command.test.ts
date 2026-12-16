@@ -1,3 +1,4 @@
+import { SyncStateError } from "@/lib/sync/errors";
 import { mkdir } from "node:fs/promises";
 import { runCommand } from "@tests/helpers/run-cli";
 import { join } from "node:path";
@@ -1156,7 +1157,7 @@ describe("readSchemaTarget", () => {
         return target(cwd);
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(SyncStateError);
       expect(error).toMatchObject({ code: "E_VALIDATION" });
     });
   });

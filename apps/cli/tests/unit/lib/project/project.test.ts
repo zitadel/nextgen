@@ -3,8 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect } from "vitest";
 
-import { ZitadelError } from "@/lib/errors";
-import { Project } from "@/lib/project";
+import { Project, ProjectError } from "@/lib/project";
 import { it } from "@tests/fixtures";
 import { scratchDir } from "@tests/fixtures/scratch";
 import { write } from "@tests/helpers/git-repo";
@@ -47,8 +46,8 @@ describe("Project.server", () => {
         return Project.at(Folder.of(dir)).server();
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
-      expect(error).toMatchObject({ code: "E_VALIDATION" });
+      expect(error).toBeInstanceOf(ProjectError);
+      expect(error).toMatchObject({ code: "E_VALIDATION", reason: "project-server-mismatch" });
     },
   );
 
@@ -72,8 +71,8 @@ describe("Project.server", () => {
       return Project.at(Folder.of(dir)).server();
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
-    expect(error).toMatchObject({ code: "E_VALIDATION" });
+    expect(error).toBeInstanceOf(ProjectError);
+    expect(error).toMatchObject({ code: "E_VALIDATION", reason: "project-server-mismatch" });
   });
 
   it("reads the credential's file through a link out of the project", async ({ dir }) => {
@@ -86,7 +85,7 @@ describe("Project.server", () => {
       return Project.at(Folder.of(dir)).server();
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
-    expect(error).toMatchObject({ code: "E_VALIDATION" });
+    expect(error).toBeInstanceOf(ProjectError);
+    expect(error).toMatchObject({ code: "E_VALIDATION", reason: "project-server-mismatch" });
   });
 });

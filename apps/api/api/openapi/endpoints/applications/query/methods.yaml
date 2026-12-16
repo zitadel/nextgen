@@ -1,6 +1,7 @@
 post:
   operationId: queryApplications
   x-zitadel-cli: application list
+  x-zitadel-availability: both
   x-zitadel-read-only: true
   summary: Query applications
   description: |
@@ -25,7 +26,7 @@ post:
         - application.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
     description: Request to query the applications of a project.
     required: true

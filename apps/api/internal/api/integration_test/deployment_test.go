@@ -723,8 +723,7 @@ func TestDeploymentsCheckAccessBeforeNotImplemented(t *testing.T) {
 			},
 			api.CreateDeploymentParams{ProjectID: project})
 		require.NoError(t, err)
-		// A declared 404 decodes into a typed body, which carries no status.
-		assertAuthzError(t, resp, domain.ErrEnvironmentProjectNotFound().Code)
+		assertProjectMismatch(t, resp)
 	})
 
 	t.Run("get in another project", func(t *testing.T) {
@@ -733,7 +732,7 @@ func TestDeploymentsCheckAccessBeforeNotImplemented(t *testing.T) {
 			DeploymentID: "dep_01KX5N7C9D2E7F0N9WD3P2E4YM6",
 		})
 		require.NoError(t, err)
-		expectError(t, resp, http.StatusNotFound, domain.ErrDeploymentNotFound().Code)
+		expectError(t, resp, http.StatusForbidden, domain.ErrAuthProjectMismatch().Code)
 	})
 
 	t.Run("list in another project", func(t *testing.T) {
@@ -741,7 +740,7 @@ func TestDeploymentsCheckAccessBeforeNotImplemented(t *testing.T) {
 			ProjectID: project,
 		})
 		require.NoError(t, err)
-		expectError(t, resp, http.StatusNotFound, domain.ErrDeploymentNotFound().Code)
+		expectError(t, resp, http.StatusForbidden, domain.ErrAuthProjectMismatch().Code)
 	})
 
 	t.Run("expand release without release.read", func(t *testing.T) {

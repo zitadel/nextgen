@@ -1,4 +1,4 @@
-import { ZitadelError } from "@/lib/errors";
+import { SignInError } from "./errors";
 import { signInRequest } from "./http";
 
 /** The token endpoint's answer (RFC 6749 §5.1). */
@@ -18,7 +18,7 @@ export type TokenResponse = Readonly<{
  * @param form - The request's parameters.
  * @param signal - The run's signal.
  * @returns The tokens, or a refusal the server gave, with its OAuth error.
- * @throws {ZitadelError} When the endpoint cannot be reached or answers with no token.
+ * @throws {SignInError} When the endpoint cannot be reached or answers with no token.
  */
 export async function tokenRequest(
   endpoint: string,
@@ -50,7 +50,10 @@ export async function tokenRequest(
     };
   }
   if (typeof body?.access_token !== "string") {
-    throw new ZitadelError("E_VALIDATION", `${endpoint} answered with no access token`);
+    throw new SignInError(`${endpoint} answered with no access token`, {
+      code: "E_VALIDATION",
+      reason: "sign-in-no-access-token",
+    });
   }
   return { ok: true, tokens: body as unknown as TokenResponse };
 }
