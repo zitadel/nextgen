@@ -17,9 +17,13 @@ const WIDGET_EVENT =
 
 function dispatchedWidgetEvents(): string[] {
   const events = new Set<string>();
-  for (const relativePath of readdirSync(src, { recursive: true, encoding: "utf8" })) {
-    if (!relativePath.endsWith(".ts") || relativePath.endsWith(".spec.ts")) continue;
-    for (const match of readFileSync(join(src, relativePath), "utf8").matchAll(WIDGET_EVENT)) {
+  const files = readdirSync(src, { recursive: true, encoding: "utf8" })
+    .filter((path) => path.endsWith(".ts") && !path.endsWith(".spec.ts"))
+    .map((path) => join(src, path));
+  // The widgets end a session through this module, which dispatches for them.
+  files.push(join(src, "../../api/src/runtime/session-end.ts"));
+  for (const file of files) {
+    for (const match of readFileSync(file, "utf8").matchAll(WIDGET_EVENT)) {
       if (match[1]) events.add(match[1]);
     }
   }

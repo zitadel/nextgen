@@ -6280,62 +6280,14 @@
     {
       "kind": "javascript-module",
       "path": "src/internal/emit.ts",
-      "declarations": [
-        {
-          "kind": "function",
-          "name": "emit",
-          "return": {
-            "type": {
-              "text": "Promise<void>"
-            }
-          },
-          "parameters": [
-            {
-              "name": "host",
-              "type": {
-                "text": "HTMLElement"
-              }
-            },
-            {
-              "name": "type",
-              "type": {
-                "text": "string"
-              }
-            },
-            {
-              "name": "detail",
-              "optional": true,
-              "type": {
-                "text": "T"
-              }
-            },
-            {
-              "name": "options",
-              "default": "{}",
-              "type": {
-                "text": "{ readonly composed?: boolean; readonly waitForListeners?: boolean }"
-              }
-            }
-          ],
-          "description": "Dispatch a custom event with the project-wide defaults (`bubbles` +\n`composed`) so it crosses the shadow boundary and reaches delegated\nlisteners — whether it's an atom's `zl-*` event or the orchestrator's\npublic `zitadel-*` event.\n\nPass `{ composed: false }` for an event that carries something private to\nthe widget: it still bubbles to listeners in the same shadow tree (the\norchestrator's own), but is never seen from the page, capture phase included.\n\nWith `{ waitForListeners: true }` the detail carries `waitUntil(promise)` and\nthe returned promise settles once the listeners' work has, or after\nLISTENER_WAIT_MS; otherwise it resolves at once.\n\nCentralising the dispatch shape keeps every event contract identical and\nremoves the repeated `new CustomEvent(..., { bubbles: true, composed: true,\ndetail })` boilerplate."
-        },
-        {
-          "kind": "variable",
-          "name": "LISTENER_WAIT_MS",
-          "type": {
-            "text": "number"
-          },
-          "default": "2000",
-          "description": "How long a navigating event waits for its listeners' `waitUntil` work."
-        }
-      ],
+      "declarations": [],
       "exports": [
         {
           "kind": "js",
           "name": "emit",
           "declaration": {
             "name": "emit",
-            "module": "src/internal/emit.ts"
+            "module": "@zitadel/api/runtime/emit"
           }
         },
         {
@@ -6343,7 +6295,7 @@
           "name": "LISTENER_WAIT_MS",
           "declaration": {
             "name": "LISTENER_WAIT_MS",
-            "module": "src/internal/emit.ts"
+            "module": "@zitadel/api/runtime/emit"
           }
         }
       ]
@@ -7310,35 +7262,17 @@
             }
           ],
           "description": "Reads the current session (`GET /projects/{project_id}/sessions/me`) with\ncredentials so the session cookie authenticates the request. Used by the\norchestrator's signed-in surfaces to render the user's identity.\n\nA session of another project on the same server, which the server refuses\n(`403 sess.project_mismatch`), resolves to `null`: it is live, but not this\napp's. Without a project there is no session to read. Any other failure\nrejects."
-        },
-        {
-          "kind": "function",
-          "name": "revokeSession",
-          "return": {
-            "type": {
-              "text": ""
-            }
-          },
-          "parameters": [
-            {
-              "name": "client",
-              "type": {
-                "text": "ZitadelClient"
-              },
-              "description": "The API client to send the calls with."
-            },
-            {
-              "name": "project",
-              "type": {
-                "text": "SessionProject"
-              },
-              "description": "The project whose session to revoke."
-            }
-          ],
-          "description": "Revokes the current session (`DELETE /projects/{project_id}/sessions/me`)\nwith credentials. The\nserver deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.\nSign-out is a write, so it carries the session's CSRF token (ADR 053 §5),\nread first from `GET .../sessions/me/csrf` and sent on this one request only:\nthe element shares the page with the host app's own API client.\n\nBoth calls name the element's project. Two refusals leave nothing of this\napp's to revoke, so the call resolves: a session that is already gone, signed\nout in another tab or expired (`401 auth.unauthorized`), and a session of\nanother project on the same server (`403 sess.project_mismatch`), which stays\nlive and keeps its cookie. Any other failure rejects."
         }
       ],
       "exports": [
+        {
+          "kind": "js",
+          "name": "SessionProject",
+          "declaration": {
+            "name": "SessionProject",
+            "module": "src/orchestrator/api-client.ts"
+          }
+        },
         {
           "kind": "js",
           "name": "startFlow",
@@ -7376,14 +7310,6 @@
           "name": "getSession",
           "declaration": {
             "name": "getSession",
-            "module": "src/orchestrator/api-client.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "revokeSession",
-          "declaration": {
-            "name": "revokeSession",
             "module": "src/orchestrator/api-client.ts"
           }
         }
@@ -8966,30 +8892,6 @@
       "kind": "javascript-module",
       "path": "src/orchestrator/return-path.ts",
       "declarations": [
-        {
-          "kind": "function",
-          "name": "safeReturnPath",
-          "return": {
-            "type": {
-              "text": "string | undefined"
-            }
-          },
-          "parameters": [
-            {
-              "name": "value",
-              "type": {
-                "text": "string | null | undefined"
-              }
-            },
-            {
-              "name": "base",
-              "type": {
-                "text": "string"
-              }
-            }
-          ],
-          "description": "`value` as a path on `base`'s origin to send the browser to after sign-in,\nor `undefined` when it is anything else.\n\nThe value comes from the page URL, so whoever wrote the link chose it, and\none that left this origin would make the login page an open redirect: a\nlink to the real sign-in page that ends on another site. So it has to be a\npath: one `/` not followed by another, since `//evil.example` names another\nhost, and no `\\` or control character anywhere, since browsers read `\\` as\n`/` and drop tabs and newlines, which turn `/\\evil.example` and\n`/<tab>/evil.example` into `//evil.example`. What passes is resolved against\n`base`, must keep its origin, and must still be a path once `.` and `..`\nsegments collapse, which turns `/.//evil.example` into `//evil.example`."
-        },
         {
           "kind": "function",
           "name": "returnPathFromLocation",
@@ -13143,132 +13045,7 @@
     {
       "kind": "javascript-module",
       "path": "src/session/broadcast.ts",
-      "declarations": [
-        {
-          "kind": "variable",
-          "name": "SESSION_CHANNEL_NAME",
-          "type": {
-            "text": "string"
-          },
-          "default": "\"zitadel-session\"",
-          "description": "The name of the `BroadcastChannel` that tells the tabs of a site that the session changed."
-        },
-        {
-          "kind": "class",
-          "description": "Carries session changes between the tabs of a site.",
-          "name": "SessionBroadcast",
-          "members": [
-            {
-              "kind": "field",
-              "name": "channel",
-              "type": {
-                "text": "BroadcastChannel | null"
-              },
-              "privacy": "private",
-              "description": "The channel to post on and listen to, or `null` where the browser has none. It is replaced by a\nnew one when the page comes back from the back-forward cache."
-            },
-            {
-              "kind": "field",
-              "name": "target",
-              "type": {
-                "text": "EventTarget"
-              },
-              "privacy": "private",
-              "readonly": true,
-              "description": "Where the changed event fires."
-            },
-            {
-              "kind": "field",
-              "name": "view",
-              "type": {
-                "text": "EventTarget | undefined"
-              },
-              "privacy": "private",
-              "readonly": true,
-              "description": "The window watched for a restore from the back-forward cache, if any."
-            },
-            {
-              "kind": "method",
-              "name": "shared",
-              "static": true,
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "Returns the page's one broadcast, creating it on first use."
-            },
-            {
-              "kind": "method",
-              "name": "announce",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "parameters": [
-                {
-                  "name": "change",
-                  "type": {
-                    "text": "SessionChange"
-                  },
-                  "description": "What changed in this tab."
-                }
-              ],
-              "description": "Tells the other tabs of this site that the session changed, so they read it again."
-            },
-            {
-              "kind": "method",
-              "name": "close",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "description": "Stops listening and closes the channel. The page's shared broadcast is forgotten too, so the\nnext SessionBroadcast.shared makes a new one instead of handing out a closed channel."
-            },
-            {
-              "kind": "field",
-              "name": "onMessage",
-              "privacy": "private",
-              "readonly": true,
-              "description": "Turns a message from another tab into the changed event, and ignores anything that is not a\nSessionChangeDetail.",
-              "parameters": [
-                {
-                  "description": "The message the channel delivered.",
-                  "name": "message"
-                }
-              ]
-            },
-            {
-              "kind": "field",
-              "name": "onPageHide",
-              "privacy": "private",
-              "readonly": true,
-              "description": "Closes the channel while the page sits in the back-forward cache.",
-              "parameters": [
-                {
-                  "description": "The `pagehide` event; `persisted` is set when the page goes into the cache.",
-                  "name": "event"
-                }
-              ]
-            },
-            {
-              "kind": "field",
-              "name": "onPageShow",
-              "privacy": "private",
-              "readonly": true,
-              "description": "Opens the channel again and fires the changed event, with no detail, when the Back or Forward\nbutton restores the page from the back-forward cache. The page heard nothing while it was\ncached, so it reads the session.",
-              "parameters": [
-                {
-                  "description": "The `pageshow` event; `persisted` is set for a restore from the cache.",
-                  "name": "event"
-                }
-              ]
-            }
-          ]
-        }
-      ],
+      "declarations": [],
       "exports": [
         {
           "kind": "js",
@@ -13283,6 +13060,22 @@
           "name": "SessionBroadcast",
           "declaration": {
             "name": "SessionBroadcast",
+            "module": "src/session/broadcast.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionChange",
+          "declaration": {
+            "name": "SessionChange",
+            "module": "src/session/broadcast.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionChangeDetail",
+          "declaration": {
+            "name": "SessionChangeDetail",
             "module": "src/session/broadcast.ts"
           }
         }

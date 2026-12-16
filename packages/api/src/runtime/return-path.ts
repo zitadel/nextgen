@@ -33,4 +33,3 @@ export function safeReturnPath(value: string | null | undefined, base: string): 
   const path = `${url.pathname}${url.search}${url.hash}`;
   return url.origin === new URL(base).origin && !path.startsWith("//") ? path : undefined;
 }
-

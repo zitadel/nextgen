@@ -1,13 +1,12 @@
 import {
   SESSION_CHANNEL_NAME,
   SessionBroadcast,
-  type SessionBroadcastOptions,
   type SessionChange,
   type SessionChangeDetail,
 } from "@zitadel/api/runtime/session-broadcast";
 
 export { SESSION_CHANNEL_NAME, SessionBroadcast };
-export type { SessionBroadcastOptions, SessionChange, SessionChangeDetail };
+export type { SessionChange, SessionChangeDetail };
 
 declare global {
   /**
