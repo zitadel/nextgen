@@ -1105,7 +1105,7 @@
         "operationId": "getUserPasswordState",
         "x-zitadel-availability": "both",
         "summary": "Get a user's password state",
-        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one.\n",
+        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` is read from\nthe project's newest primary deployment, and is true when there is no\nprimary deployment or its release was revoked.\n",
         "tags": [
           "Users"
         ],
@@ -1949,7 +1949,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-self": true,
         "summary": "Get my password state",
-        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether the user's schema, in the project's newest\nprimary deployment, turns password sign-in on; a UI hides its password\nsection when it is `false`. A project with no primary deployment reads it as `true`.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
@@ -2003,6 +2003,84 @@
           },
           "404": {
             "$ref": "#/components/responses/getMyPasswordState-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/getMyPasswordState-conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateMyPassword",
+        "x-zitadel-availability": "both",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "x-zitadel-takes-secret": true,
+        "summary": "Change my password",
+        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nThe user proves the change in an auth attempt on the signed-in session,\nnamed by `auth_attempt_id`. The attempt must hold a verified check of every\nfactor type the user has enrolled: the password when they have one, a\npasskey when they have one, and a linked identity provider when they have\none. Each check is made in that attempt and within the last 15 minutes. A\nuser who has only a password needs only the password check. A check that is\nmissing, stale, or made before the attempt began does not count, and an\nattempt that does not exist, belongs to someone else, or has expired is not\nusable. Either refuses the change with `att.unmet_authentication_requirements`\n(`409`), and nothing changes. Its `details.reason` says why, `proof_missing`\nor `attempt_unusable`, and `details.missing_factors` lists the factor types\nthe attempt does not prove in time.\n\nA user with no password sets a first one without a current password. A\nuser who has a passkey or a linked identity provider proves those factors in\nan attempt, as above. A user who has no factor at all needs only a recent\nsign-in: a session that signed in too long ago is refused with\n`user.sign_in_required` and nothing changes. A first password needs no\n`current_password`, and any value it carries is ignored.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the project's newest\nprimary deployment, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`. For a person of the platform\nproject, whose people hold personal access tokens, it also ends their\npersonal access tokens, as `setUserPassword`\n(`PUT /users/{user_id}/password`) does. It ends no client grant:\nthe apps the person connected stay connected. It also ends every other\nsession of the user, in the same transaction, and emits `auth.token.revoked`\nand `session.deleted` for each one: a browser that signed in before the\nchange is signed out, and the session that made the request stays signed\nin. A wrong current password is not counted against any limit, as at\nsign-in, so the session cookie is the only thing that guards it. It emits\n`auth.factor.password.failed` with the user and the session, never the\npassword.\n\nThe session that made the request stays signed in, but a password it set or\nchanged is newer than its sign-in, so that session must sign in again before\nany other change that needs a recent sign-in.\n\nA session revoked while the request runs, before the password is written, is\nrefused with `user.sign_in_required` and nothing changes.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the project's newest primary deployment. A project\nwith no primary deployment refuses the change with `rel.no_default`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "tags": [
+          "Users"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/update-my-password-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The password was changed."
+          },
+          "400": {
+            "$ref": "#/components/responses/updateMyPassword-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/updateMyPassword-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/updateMyPassword-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/updateMyPassword-conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/updateMyPassword-too-many-requests"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -15255,7 +15333,7 @@
         "operationId": "getPlatformUserPasswordState",
         "x-zitadel-availability": "platform",
         "summary": "Get a user's password state on the platform",
-        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one.\n\nThe platform's own `getUserPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` is read from\nthe project's newest primary deployment, and is true when there is no\nprimary deployment or its release was revoked.\n\nThe platform's own `getUserPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -16073,7 +16151,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-self": true,
         "summary": "Get my password state on the platform",
-        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n\nThe platform's own `getMyPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether the user's schema, in the project's newest\nprimary deployment, turns password sign-in on; a UI hides its password\nsection when it is `false`. A project with no primary deployment reads it as `true`.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n\nThe platform's own `getMyPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -16123,6 +16201,9 @@
           "404": {
             "$ref": "#/components/responses/getMyPasswordState-not-found"
           },
+          "409": {
+            "$ref": "#/components/responses/getMyPasswordState-conflict"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -16144,6 +16225,77 @@
           }
         },
         "x-zitadel-platform-of": "getMyPasswordState"
+      },
+      "put": {
+        "operationId": "updateMyPlatformPassword",
+        "x-zitadel-availability": "platform",
+        "x-zitadel-self": true,
+        "x-zitadel-destructive": true,
+        "x-zitadel-takes-secret": true,
+        "summary": "Change my password on the platform",
+        "description": "Replaces the signed-in user's password. The request carries the current\npassword when the user has one, and a wrong one answers\n`user.password_invalid` without changing anything.\n\nThe user proves the change in an auth attempt on the signed-in session,\nnamed by `auth_attempt_id`. The attempt must hold a verified check of every\nfactor type the user has enrolled: the password when they have one, a\npasskey when they have one, and a linked identity provider when they have\none. Each check is made in that attempt and within the last 15 minutes. A\nuser who has only a password needs only the password check. A check that is\nmissing, stale, or made before the attempt began does not count, and an\nattempt that does not exist, belongs to someone else, or has expired is not\nusable. Either refuses the change with `att.unmet_authentication_requirements`\n(`409`), and nothing changes. Its `details.reason` says why, `proof_missing`\nor `attempt_unusable`, and `details.missing_factors` lists the factor types\nthe attempt does not prove in time.\n\nA user with no password sets a first one without a current password. A\nuser who has a passkey or a linked identity provider proves those factors in\nan attempt, as above. A user who has no factor at all needs only a recent\nsign-in: a session that signed in too long ago is refused with\n`user.sign_in_required` and nothing changes. A first password needs no\n`current_password`, and any value it carries is ignored.\n\nThe new password goes through the same password policy as every other way\nof setting one, and because the user sets their own, the policy's\n`history_depth` also refuses a recently used password. A refusal answers\n`user.password_policy_violation`.\n\nWhen the user's schema turns password sign-in off in the project's newest\nprimary deployment, the request is refused with `user.password_disabled`\nbefore the current password is checked and nothing changes.\n\nSetting it emits `auth.factor.password.set`. For a person of the platform\nproject, whose people hold personal access tokens, it also ends their\npersonal access tokens, as `setUserPassword`\n(`PUT /users/{user_id}/password`) does. It ends no client grant:\nthe apps the person connected stay connected. It also ends every other\nsession of the user, in the same transaction, and emits `auth.token.revoked`\nand `session.deleted` for each one: a browser that signed in before the\nchange is signed out, and the session that made the request stays signed\nin. A wrong current password is not counted against any limit, as at\nsign-in, so the session cookie is the only thing that guards it. It emits\n`auth.factor.password.failed` with the user and the session, never the\npassword.\n\nThe session that made the request stays signed in, but a password it set or\nchanged is newer than its sign-in, so that session must sign in again before\nany other change that needs a recent sign-in.\n\nA session revoked while the request runs, before the password is written, is\nrefused with `user.sign_in_required` and nothing changes.\n\nA state-changing request on a session cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns.\n\nThe policy is the one in the project's newest primary deployment. A project\nwith no primary deployment refuses the change with `rel.no_default`.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n\nThe platform's own `updateMyPassword`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "tags": [
+          "Platform accounts"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/update-my-password-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The password was changed."
+          },
+          "400": {
+            "$ref": "#/components/responses/updateMyPassword-bad-request"
+          },
+          "401": {
+            "$ref": "#/components/responses/unauthorized-response",
+            "description": "Missing or invalid session."
+          },
+          "403": {
+            "$ref": "#/components/responses/updateMyPassword-forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/updateMyPassword-not-found"
+          },
+          "409": {
+            "$ref": "#/components/responses/updateMyPassword-conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/updateMyPassword-too-many-requests"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        },
+        "x-zitadel-platform-of": "updateMyPassword"
       }
     },
     "/platform/users/me/schema": {
@@ -26088,6 +26240,35 @@
         }
       }
     },
+    "auth.factor.password.failed": {
+      "post": {
+        "operationId": "authFactorPasswordFailed",
+        "summary": "auth.factor.password.failed",
+        "description": "A user's current password was wrong when they tried to change it. The\npassword is never recorded.\n\nThe body is the event as `GET /events` returns it.\n",
+        "tags": [
+          "Event Webhooks"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/auth-factor-password-failed-event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "2XX": {
+            "$ref": "#/components/responses/webhook-delivered"
+          },
+          "default": {
+            "$ref": "#/components/responses/webhook-not-delivered"
+          }
+        }
+      }
+    },
     "auth.factor.password.set": {
       "post": {
         "operationId": "authFactorPasswordSet",
@@ -29104,8 +29285,55 @@
             "type": "string",
             "format": "date-time",
             "description": "When the current password was set. Absent when the user has no password."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether password sign-in is on for the user, as the release turns it on. On\nthe user's own read that is the deployment that serves the request; on an\nadmin's read it is the project's newest primary deployment. A UI hides its\npassword section when it is `false`. A change is judged by the release that\nserves its own `Origin`, so it can be refused with `user.password_disabled`\nwhile this reads `true`. A project with no primary deployment reads it as `true`.\n"
           }
-        }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "proj-not_found": {
+        "description": "Project not found\n\nError code: proj.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-not_found": {
+        "description": "Release: not found\n\nError code: rel.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "set-user-password-request": {
         "type": "object",
@@ -29152,46 +29380,6 @@
               "code": {
                 "type": "string",
                 "const": "proj.preview_not_live"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "proj-not_found": {
-        "description": "Project not found\n\nError code: proj.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-not_found": {
-        "description": "Release: not found\n\nError code: rel.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.not_found"
               }
             },
             "required": [
@@ -29432,6 +29620,114 @@
               "code": {
                 "type": "string",
                 "const": "consent.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "attempt-id": {
+        "type": "string",
+        "pattern": "^att_[a-zA-Z0-9_-]+$",
+        "x-zitadel-pattern-message": "must be an attempt ID: att_ followed by letters, digits, _ or -",
+        "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
+        "description": "The unique identifier of this authentication attempt, an opaque string with an `att_` prefix."
+      },
+      "update-my-password-request": {
+        "type": "object",
+        "description": "The request body for changing the signed-in user's own password.",
+        "required": [
+          "new_password"
+        ],
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "description": "The password the user has now. Required when the user has a password: a\nwrong one answers `user.password_invalid`. A user with no password sets\ntheir first one without it, and the value is ignored.\n"
+          },
+          "auth_attempt_id": {
+            "$ref": "#/components/schemas/attempt-id",
+            "description": "The attempt on the signed-in session that proves the change. Required when\nthe user has a password, a passkey, or a linked identity provider. The\nattempt must hold a verified check of every factor type the user has\nenrolled, each made in that attempt and within the last 15 minutes. A user\nwith none of these sets a first password without it, and the value is\nignored. The change is refused with `att.unmet_authentication_requirements`\n(`409`) when a check is missing or stale, and its details name the missing\nfactor types in `missing_factors`.\n"
+          },
+          "new_password": {
+            "type": "string",
+            "description": "The password to set. It must meet the project's password policy, which also refuses a recently used one."
+          }
+        }
+      },
+      "user-password_invalid": {
+        "description": "The password provided is invalid.\n\nError code: user.password_invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-password_disabled": {
+        "description": "Password sign-in is turned off for this user.\n\nError code: user.password_disabled\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.password_disabled"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "user-sign_in_required": {
+        "description": "Sign in again, then retry.\n\nError code: user.sign_in_required\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.sign_in_required"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "att-unmet_authentication_requirements": {
+        "description": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt.\n\nError code: att.unmet_authentication_requirements\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "att.unmet_authentication_requirements"
               }
             },
             "required": [
@@ -32392,26 +32688,6 @@
           }
         ]
       },
-      "att-unmet_authentication_requirements": {
-        "description": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt.\n\nError code: att.unmet_authentication_requirements\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "att.unmet_authentication_requirements"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "flow-restart_required": {
         "description": "The flow must be restarted\n\nError code: flow.restart_required\n",
         "allOf": [
@@ -32474,13 +32750,6 @@
             "$ref": "#/components/schemas/session-proof-token"
           }
         }
-      },
-      "attempt-id": {
-        "type": "string",
-        "pattern": "^att_[a-zA-Z0-9_-]+$",
-        "x-zitadel-pattern-message": "must be an attempt ID: att_ followed by letters, digits, _ or -",
-        "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
-        "description": "The unique identifier of this authentication attempt, an opaque string with an `att_` prefix."
       },
       "challenge-id": {
         "type": "string",
@@ -40706,6 +40975,31 @@
           }
         ]
       },
+      "auth-factor-password-failed-event": {
+        "title": "AuthFactorPasswordFailedEvent",
+        "description": "An event of type auth.factor.password.failed, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "auth.factor.password.failed"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/auth-factor-payload"
+              }
+            }
+          }
+        ]
+      },
       "auth-factor-password-set-event": {
         "title": "AuthFactorPasswordSetEvent",
         "description": "An event of type auth.factor.password.set, with the shared event fields and its own payload.\n",
@@ -40993,7 +41287,7 @@
       "auth-token-revoked-payload": {
         "title": "AuthTokenRevokedPayload",
         "type": "object",
-        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens. When setting a person's password ended their personal\naccess tokens, one event stands for all of them and says so. When a refresh\ngrant ended because someone revoked it, `reason` says who.\n",
+        "description": "Payload for `auth.token.revoked` events. Empty for one revoked token and for\na session's tokens, unless a `reason` below applies. When setting a person's password ended their personal\naccess tokens, one event stands for all of them and says so. When a refresh\ngrant ended because someone revoked it, `reason` says who.\n\nA `password_set` event looks the same for a session and for a personal access\ntoken. For a session, the payload carries only `reason`, and the event names\nthe session that ended with `session_id`. For personal access tokens, `type`\nis `personal_access_token` and `count` says how many ended.\n",
         "properties": {
           "reason": {
             "type": "string",
@@ -41005,7 +41299,7 @@
               "client_revoked",
               "user_deleted"
             ],
-            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens. `apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. Absent for a token\nthat ended otherwise.\n"
+            "description": "Why the tokens ended. `password_set`: a password set ended the person's\npersonal access tokens, or a person's own password change ended one of\ntheir other sessions. `apps_disconnected`: the person disconnected\nevery app (`revokeMyConsents`). `app_disconnected`: the person\ndisconnected one app (`revokeMyConsent`), whose `client_id` the event\nnames. `admin_revoked`: an administrator disconnected every app of the\nperson (`revokeUserConsents`). `client_revoked`: the client revoked its\nrefresh token at the revocation endpoint (RFC 7009), which ended its\ngrant. `user_deleted`: the user was deleted, which ended their\nsessions, refresh grants and personal access tokens. Absent for a token\nthat ended otherwise.\n"
           },
           "type": {
             "type": "string",
@@ -42682,7 +42976,7 @@
               "revoked",
               "user_deleted"
             ],
-            "description": "Why the session ended. `revoked`: someone revoked it through the API.\n`user_deleted`: its user was deleted.\n"
+            "description": "Why the session ended. `revoked`: someone revoked it through the API, or\na person's own password change ended it with their other sessions.\n`user_deleted`: its user was deleted.\n"
           }
         }
       },
@@ -43215,6 +43509,9 @@
             "$ref": "#/components/schemas/auth-factor-passkey-enrolled-event"
           },
           {
+            "$ref": "#/components/schemas/auth-factor-password-failed-event"
+          },
+          {
             "$ref": "#/components/schemas/auth-factor-password-set-event"
           },
           {
@@ -43401,6 +43698,7 @@
             "auth.check.succeeded": "#/components/schemas/auth-check-succeeded-event",
             "auth.consent.granted": "#/components/schemas/auth-consent-granted-event",
             "auth.factor.passkey.enrolled": "#/components/schemas/auth-factor-passkey-enrolled-event",
+            "auth.factor.password.failed": "#/components/schemas/auth-factor-password-failed-event",
             "auth.factor.password.set": "#/components/schemas/auth-factor-password-set-event",
             "auth.request.created": "#/components/schemas/auth-request-created-event",
             "auth.request.exchange.failed": "#/components/schemas/auth-request-exchange-failed-event",
@@ -44618,20 +44916,6 @@
           "message": "The challenge is stale or was re-issued."
         }
       },
-      "proj-origin_not_allowed": {
-        "summary": "proj.origin_not_allowed",
-        "value": {
-          "code": "proj.origin_not_allowed",
-          "message": "the request origin is not an origin of this project"
-        }
-      },
-      "proj-preview_not_live": {
-        "summary": "proj.preview_not_live",
-        "value": {
-          "code": "proj.preview_not_live",
-          "message": "no live preview for this origin; run zitadel preview on this branch"
-        }
-      },
       "proj-not_found": {
         "summary": "proj.not_found",
         "value": {
@@ -44644,6 +44928,20 @@
         "value": {
           "code": "rel.not_found",
           "message": "release: not found"
+        }
+      },
+      "proj-origin_not_allowed": {
+        "summary": "proj.origin_not_allowed",
+        "value": {
+          "code": "proj.origin_not_allowed",
+          "message": "the request origin is not an origin of this project"
+        }
+      },
+      "proj-preview_not_live": {
+        "summary": "proj.preview_not_live",
+        "value": {
+          "code": "proj.preview_not_live",
+          "message": "no live preview for this origin; run zitadel preview on this branch"
         }
       },
       "rel-no_default": {
@@ -44672,6 +44970,41 @@
         "value": {
           "code": "sess.project_mismatch",
           "message": "The session belongs to a different project."
+        }
+      },
+      "user-password_invalid": {
+        "summary": "user.password_invalid",
+        "value": {
+          "code": "user.password_invalid",
+          "message": "The password provided is invalid."
+        }
+      },
+      "user-password_disabled": {
+        "summary": "user.password_disabled",
+        "value": {
+          "code": "user.password_disabled",
+          "message": "Password sign-in is turned off for this user."
+        }
+      },
+      "user-sign_in_required": {
+        "summary": "user.sign_in_required",
+        "value": {
+          "code": "user.sign_in_required",
+          "message": "Sign in again, then retry."
+        }
+      },
+      "att-unmet_authentication_requirements": {
+        "summary": "att.unmet_authentication_requirements",
+        "value": {
+          "code": "att.unmet_authentication_requirements",
+          "message": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt."
+        }
+      },
+      "user-password_hashing_busy": {
+        "summary": "user.password_hashing_busy",
+        "value": {
+          "code": "user.password_hashing_busy",
+          "message": "The server is hashing too many passwords right now. Try again in a moment."
         }
       },
       "tkn-pat_owner_not_platform": {
@@ -44959,13 +45292,6 @@
         "value": {
           "code": "att.not_completed",
           "message": "The auth attempt must be completed for any further action."
-        }
-      },
-      "att-unmet_authentication_requirements": {
-        "summary": "att.unmet_authentication_requirements",
-        "value": {
-          "code": "att.unmet_authentication_requirements",
-          "message": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt."
         }
       },
       "flow-restart_required": {
@@ -47036,17 +47362,31 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
             "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
               }
@@ -47841,19 +48181,288 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
             "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "getMyPasswordState-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "rel.revoked": "#/components/schemas/rel-revoked"
+                }
+              }
+            },
+            "examples": {
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPassword-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/evt-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_empty"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_policy_violation"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_too_long"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "evt.invalid": "#/components/schemas/evt-invalid",
+                  "req.invalid": "#/components/schemas/req-invalid",
+                  "user.password_empty": "#/components/schemas/user-password_empty",
+                  "user.password_invalid": "#/components/schemas/user-password_invalid",
+                  "user.password_policy_violation": "#/components/schemas/user-password_policy_violation",
+                  "user.password_too_long": "#/components/schemas/user-password_too_long"
+                }
+              }
+            },
+            "examples": {
+              "evt.invalid": {
+                "$ref": "#/components/examples/evt-invalid"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              },
+              "user.password_empty": {
+                "$ref": "#/components/examples/user-password_empty"
+              },
+              "user.password_invalid": {
+                "$ref": "#/components/examples/user-password_invalid"
+              },
+              "user.password_policy_violation": {
+                "$ref": "#/components/examples/user-password_policy_violation"
+              },
+              "user.password_too_long": {
+                "$ref": "#/components/examples/user-password_too_long"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPassword-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/user-password_disabled"
+                },
+                {
+                  "$ref": "#/components/schemas/user-root_protected"
+                },
+                {
+                  "$ref": "#/components/schemas/user-sign_in_required"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch",
+                  "user.password_disabled": "#/components/schemas/user-password_disabled",
+                  "user.root_protected": "#/components/schemas/user-root_protected",
+                  "user.sign_in_required": "#/components/schemas/user-sign_in_required"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              },
+              "user.password_disabled": {
+                "$ref": "#/components/examples/user-password_disabled"
+              },
+              "user.root_protected": {
+                "$ref": "#/components/examples/user-root_protected"
+              },
+              "user.sign_in_required": {
+                "$ref": "#/components/examples/user-sign_in_required"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPassword-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/user-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.not_found": "#/components/schemas/att-not_found",
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "rel.not_found": "#/components/schemas/rel-not_found",
+                  "user.not_found": "#/components/schemas/user-not_found"
+                }
+              }
+            },
+            "examples": {
+              "att.not_found": {
+                "$ref": "#/components/examples/att-not_found"
+              },
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "rel.not_found": {
+                "$ref": "#/components/examples/rel-not_found"
+              },
+              "user.not_found": {
+                "$ref": "#/components/examples/user-not_found"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPassword-conflict": {
+        "description": "Conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-no_default"
+                },
+                {
+                  "$ref": "#/components/schemas/rel-revoked"
+                },
+                {
+                  "$ref": "#/components/schemas/user-conflict"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
+                  "rel.no_default": "#/components/schemas/rel-no_default",
+                  "rel.revoked": "#/components/schemas/rel-revoked",
+                  "user.conflict": "#/components/schemas/user-conflict"
+                }
+              }
+            },
+            "examples": {
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              },
+              "rel.no_default": {
+                "$ref": "#/components/examples/rel-no_default"
+              },
+              "rel.revoked": {
+                "$ref": "#/components/examples/rel-revoked"
+              },
+              "user.conflict": {
+                "$ref": "#/components/examples/user-conflict"
+              }
+            }
+          }
+        }
+      },
+      "updateMyPassword-too-many-requests": {
+        "description": "Too Many Requests",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/user-password_hashing_busy"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "user.password_hashing_busy": "#/components/schemas/user-password_hashing_busy"
+                }
+              }
+            },
+            "examples": {
+              "user.password_hashing_busy": {
+                "$ref": "#/components/examples/user-password_hashing_busy"
               }
             }
           }

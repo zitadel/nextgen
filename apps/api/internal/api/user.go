@@ -492,20 +492,64 @@ func (h *Handler) SetUserPassword(ctx context.Context, req *api.SetUserPasswordR
 	return &api.SetUserPasswordNoContent{}, nil
 }
 
+// UpdateMyPassword changes the password of the cookie's session, which the
+// request proves with the one they have now.
+func (h *Handler) UpdateMyPassword(ctx context.Context, req *api.UpdateMyPasswordRequest, params api.UpdateMyPasswordParams) (api.UpdateMyPasswordRes, error) {
+	self, err := requireSelf(ctx, string(params.ProjectID))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
+	// The newest primary deployment judges the change, whatever Origin the
+	// request sent. A project with no primary deployment has no password policy
+	// to judge the new password by, so the change is refused.
+	ctx, err = h.resolvePrimaryRuntime(ctx, self.ProjectID())
+	if err != nil {
+		return nil, err
+	}
+	err = h.userService.ChangeMyPassword(ctx, service.ChangeMyPasswordInput{
+		Self:            self,
+		CurrentPassword: req.CurrentPassword.Or(""),
+		AuthAttemptID:   string(req.AuthAttemptID.Or("")),
+		NewPassword:     req.NewPassword,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.UpdateMyPasswordNoContent{}, nil
+}
+
 func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPasswordStateParams) (api.GetUserPasswordStateRes, error) {
 	projectID, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opRead)
 	if err != nil {
 		return nil, err
 	}
-	setAt, err := h.userService.GetPasswordSetAt(ctx, service.GetPasswordInput{
-		ProjectID:    projectID,
-		UserID:       string(params.UserID),
+	resolved, err := h.withSignInMethodsRuntime(ctx, projectID)
+	switch {
+	case err == nil:
+		ctx = resolved
+	case !errors.Is(err, domain.ErrReleaseRevoked()):
+		// A revoked release turns nothing off, so an administrator still
+		// reads when the password was set.
+		return nil, err
+	}
+	input := service.GetPasswordInput{
+		ProjectID: projectID,
+		UserID:    string(params.UserID),
+		// requireResourceAccess already read the user.
 		UserVerified: true,
-	})
+	}
+	setAt, err := h.userService.GetPasswordSetAt(ctx, input)
 	if err != nil {
 		return nil, err
 	}
-	res := userPasswordState(setAt)
+	enabled, err := h.userService.PasswordSignInEnabled(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	res := userPasswordState(setAt, enabled)
 	return &res, nil
 }
 
@@ -517,21 +561,50 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 	if err != nil {
 		return nil, err
 	}
-	setAt, err := h.userService.GetPasswordSetAt(ctx, service.GetPasswordInput{
+	ctx, err = h.withSignInMethodsRuntime(ctx, self.ProjectID())
+	if err != nil {
+		return nil, err
+	}
+	input := service.GetPasswordInput{
 		ProjectID: self.ProjectID(),
 		UserID:    self.UserID(),
-	})
+	}
+	setAt, err := h.userService.GetPasswordSetAt(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	enabled, err := h.userService.PasswordSignInEnabled(ctx, input)
 	if err != nil {
 		return nil, err
 	}
 	return &api.UserPasswordStateHeaders{
 		CacheControl: api.NewOptString(sessionStateCacheControl),
-		Response:     userPasswordState(setAt),
+		Response:     userPasswordState(setAt, enabled),
 	}, nil
 }
 
-func userPasswordState(setAt *time.Time) api.UserPasswordState {
-	res := api.UserPasswordState{}
+// withSignInMethodsRuntime puts the project's primary deployment on the context
+// for a request that depends on the user's sign-in methods. A project with no
+// primary deployment has no release that turns one off, so the request goes on
+// without one and reads them as on.
+//
+// @param ctx the request context.
+// @param projectID the project whose release is read.
+// @returns the context to go on with.
+// @throws the resolution error, except domain.ErrReleaseNoDefault.
+func (h *Handler) withSignInMethodsRuntime(ctx context.Context, projectID string) (context.Context, error) {
+	resolved, err := h.resolvePrimaryRuntime(ctx, projectID)
+	if err == nil {
+		return resolved, nil
+	}
+	if errors.Is(err, domain.ErrReleaseNoDefault()) {
+		return ctx, nil
+	}
+	return nil, err
+}
+
+func userPasswordState(setAt *time.Time, enabled bool) api.UserPasswordState {
+	res := api.UserPasswordState{Enabled: enabled}
 	if setAt != nil {
 		res.SetAt = api.NewOptDateTime(*setAt)
 	}
@@ -685,9 +758,14 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	switch err.Code {
 	case domain.ErrUserInvalid().Code,
 		domain.ErrUserPasswordEmpty().Code,
+		// A wrong current password on updateMyPassword: 400 rather than 401,
+		// which a client reads as an ended session.
+		domain.ErrUserPasswordInvalid().Code,
 		domain.ErrUserPasswordTooLong().Code,
 		domain.ErrUserPasswordPolicyViolation(nil).Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
+	case domain.ErrUserPasswordDisabled().Code:
+		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrUserAttributesInvalid(nil).Code:
 		// Outside the /users endpoints (which answer req.invalid, see
 		// userAttributesRequestInvalid) no request body carries attributes
@@ -703,7 +781,9 @@ func userErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	case domain.ErrUserConflict().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrUserPermissionDenied().Code, domain.ErrUserRootProtected().Code:
+	case domain.ErrUserPermissionDenied().Code, domain.ErrUserRootProtected().Code,
+		// The session is still good, so no 401: an SDK clears its cookie on one.
+		domain.ErrUserSignInRequired().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrUserPasswordHashingBusy().Code:
 		// Retry-After is set by OgenErrorHandler: no ResponseWriter reaches

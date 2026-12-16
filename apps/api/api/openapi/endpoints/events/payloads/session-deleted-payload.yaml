@@ -8,5 +8,6 @@ properties:
       - revoked
       - user_deleted
     description: |
-      Why the session ended. `revoked`: someone revoked it through the API.
+      Why the session ended. `revoked`: someone revoked it through the API, or
+      a person's own password change ended it with their other sessions.
       `user_deleted`: its user was deleted.

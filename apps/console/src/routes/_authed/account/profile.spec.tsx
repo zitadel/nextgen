@@ -345,7 +345,9 @@ describe("settings profile, generated from the schema", () => {
   it("lists the person's own password, passkeys and linked accounts", async () => {
     server.use(
       http.get(ME_URL, () => HttpResponse.json(me())),
-      http.get(PASSWORD_URL, () => HttpResponse.json({ set_at: "2026-08-01T10:00:00Z" })),
+      http.get(PASSWORD_URL, () =>
+        HttpResponse.json({ set_at: "2026-08-01T10:00:00Z", enabled: true }),
+      ),
       http.get(PASSKEYS_URL, () =>
         HttpResponse.json({
           passkeys: [{ id: "pk_1", name: "MacBook", created_at: "2026-09-01T10:00:00Z" }],

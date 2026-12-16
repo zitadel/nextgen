@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
@@ -174,6 +175,131 @@ func TestQueryUsers_SessionCaller(t *testing.T) {
 	})
 }
 
+// An administrator still reads a user's password state when the release of the
+// newest primary deployment is revoked, since a revoked release turns nothing
+// off.
+func TestGetUserPasswordState_RevokedRelease(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	stmts.EXPECT().LookupResourceScopeInProject(gomock.Any(), domain.ResourceKindUser, "proj_1", "user_1").
+		Return(&domain.ResourceScope{ResourceID: "user_1", ResourceKind: domain.ResourceKindUser, ProjectID: "proj_1"}, nil)
+	stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, false, nil)
+	stmts.EXPECT().GetPrimaryRuntime(gomock.Any(), "proj_1").Return(
+		&domain.Project{ID: "proj_1"},
+		&domain.Deployment{ID: "dep_1", ProjectID: "proj_1", ReleaseID: "rel_1"},
+		&domain.Release{ProjectID: "proj_1", ID: "rel_1", RevokedAt: new(time.Now())},
+		nil,
+	)
+	db := service.NewPool(pool)
+	setAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	h := Handler{
+		pool:        db,
+		runtime:     service.NewRuntimeResolver(db),
+		userService: passwordStateUsers{setAt: setAt},
+	}
+	ctx := WithScopeContext(t.Context(), ScopeContext{
+		ProjectID:     "proj_1",
+		Scope:         []string{"project.write"},
+		PrincipalType: domain.AuthzPrincipalTypeSKProj,
+		PrincipalID:   "proj_1",
+	})
+
+	resp, err := h.GetUserPasswordState(ctx, api.GetUserPasswordStateParams{UserID: "user_1"})
+	if err != nil {
+		t.Fatalf("GetUserPasswordState: %v", err)
+	}
+	state, ok := resp.(*api.UserPasswordState)
+	if !ok {
+		t.Fatalf("GetUserPasswordState() = %T, want *api.UserPasswordState", resp)
+	}
+	if !state.Enabled || !state.SetAt.Value.Equal(setAt) {
+		t.Fatalf("GetUserPasswordState() = %+v, want enabled and set at %s", state, setAt)
+	}
+}
+
+// A project with no primary deployment refuses a self-service password change:
+// the change is judged by the primary release.
+func TestUpdateMyPassword_JudgedByPrimaryDeployment(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	stmts.EXPECT().GetPrimaryRuntime(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil, nil, nil).AnyTimes()
+	db := service.NewPool(pool)
+	h := Handler{
+		pool:        db,
+		runtime:     service.NewRuntimeResolver(db),
+		userService: passwordStateUsers{},
+	}
+
+	_, err := h.UpdateMyPassword(ownSessionContext(t), &api.UpdateMyPasswordRequest{NewPassword: "the-new-password"}, api.UpdateMyPasswordParams{
+		ProjectID: "proj_1",
+	})
+	if !errors.Is(err, domain.ErrReleaseNoDefault()) {
+		t.Fatalf("UpdateMyPassword() error = %v, want %v", err, domain.ErrReleaseNoDefault())
+	}
+}
+
+// The own password state is read from the primary deployment too, and a project
+// with none still reads it.
+func TestGetMyPasswordState_ReadsPrimaryDeployment(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	stmts.EXPECT().GetPrimaryRuntime(gomock.Any(), "proj_1").Return(&domain.Project{ID: "proj_1"}, nil, nil, nil).AnyTimes()
+	db := service.NewPool(pool)
+	setAt := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	h := Handler{
+		pool:        db,
+		runtime:     service.NewRuntimeResolver(db),
+		userService: passwordStateUsers{setAt: setAt},
+	}
+
+	resp, err := h.GetMyPasswordState(ownSessionContext(t), api.GetMyPasswordStateParams{
+		ProjectID: "proj_1",
+	})
+	if err != nil {
+		t.Fatalf("GetMyPasswordState: %v", err)
+	}
+	state, ok := resp.(*api.UserPasswordStateHeaders)
+	if !ok {
+		t.Fatalf("GetMyPasswordState() = %T, want *api.UserPasswordStateHeaders", resp)
+	}
+	if !state.Response.Enabled || !state.Response.SetAt.Value.Equal(setAt) {
+		t.Fatalf("GetMyPasswordState() = %+v, want enabled and set at %s", state.Response, setAt)
+	}
+}
+
+// ownSessionContext is a request carrying the session of user_1 in proj_1.
+func ownSessionContext(t *testing.T) context.Context {
+	t.Helper()
+	sid := "sess_own"
+	return context.WithValue(t.Context(), sessionTokenKey{}, &domain.Token{
+		Type:      domain.TokenTypeSessionToken,
+		ProjectID: "proj_1",
+		UserID:    "user_1",
+		SessionID: &sid,
+		TokenID:   "tkn_1",
+	})
+}
+
+// passwordStateUsers answers the two reads of a password state.
+type passwordStateUsers struct {
+	service.UserService
+	setAt time.Time
+}
+
+func (s passwordStateUsers) GetPasswordSetAt(context.Context, service.GetPasswordInput) (*time.Time, error) {
+	return &s.setAt, nil
+}
+
+func (s passwordStateUsers) PasswordSignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
+	return true, nil
+}
+
 func queryUsersHandler(t *testing.T, allowed, foothold bool, users *stubQueryUsersService) Handler {
 	t.Helper()
 	ctrl := gomock.NewController(t)
@@ -225,6 +351,9 @@ func (s *stubQueryUsersService) SetPassword(context.Context, service.SetPassword
 func (s *stubQueryUsersService) GetPasswordSetAt(context.Context, service.GetPasswordInput) (*time.Time, error) {
 	return nil, errors.New("unexpected GetPasswordSetAt")
 }
+func (s *stubQueryUsersService) PasswordSignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
+	return false, errors.New("unexpected PasswordSignInEnabled")
+}
 func (s *stubQueryUsersService) GetMyUser(context.Context, service.GetMyUserInput) (*domain.User, error) {
 	return nil, errors.New("unexpected GetMyUser")
 }
@@ -239,6 +368,10 @@ func (s *stubQueryUsersService) PatchMyUser(context.Context, service.PatchMyUser
 	return nil, errors.New("unexpected PatchMyUser")
 }
 
+func (s *stubQueryUsersService) ChangeMyPassword(context.Context, service.ChangeMyPasswordInput) error {
+	return errors.New("unexpected ChangeMyPassword")
+}
+
 func (s *stubQueryUsersService) SearchUsers(context.Context, service.SearchUsersInput) (*service.SearchUsersOutput, error) {
 	return nil, errors.New("unexpected SearchUsers")
 }
@@ -248,3 +381,26 @@ func (s *stubQueryUsersService) SearchUsersInProjects(context.Context, service.S
 }
 
 var _ service.UserService = (*stubQueryUsersService)(nil)
+
+// A password change refused because the release turns password sign-in off is
+// forbidden, not an internal error, and a wrong current password stays a bad
+// request.
+func TestUserErrorResponseStatus(t *testing.T) {
+	tests := []struct {
+		name   string
+		err    domain.Error
+		status int
+	}{
+		{"a disabled password is forbidden", domain.ErrUserPasswordDisabled(), http.StatusForbidden},
+		{"a wrong current password is a bad request", domain.ErrUserPasswordInvalid(), http.StatusBadRequest},
+		{"a stale sign-in is forbidden", domain.ErrUserSignInRequired(), http.StatusForbidden},
+		{"the root account is forbidden", domain.ErrUserRootProtected(), http.StatusForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := userErrorResponse(tt.err).StatusCode; got != tt.status {
+				t.Fatalf("userErrorResponse() status = %d, want %d", got, tt.status)
+			}
+		})
+	}
+}

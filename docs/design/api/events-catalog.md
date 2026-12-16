@@ -167,6 +167,7 @@ event's payload equals its `correlation_id`.
   `auth.sso.authorization.failed`, `auth.sso.exchange.failed`,
   `auth.sso.exchange.succeeded`.
 - A credential or an identity of a user: `auth.factor.password.set`,
+  `auth.factor.password.failed`,
   `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
 - A role assignment to a user: `role_assignment.created`, `role_assignment.deleted`.
 - A delegation of a user's authority: `authz.delegation.created`,
@@ -260,6 +261,8 @@ tracked below.
 | Bootstrap user import (`bootstrap/users`) that created a project, team, schema, user, membership or password | `project.created` / `team.created` / `schema.created` / `user.created` / `team.membership.updated` / `auth.factor.password.set` | as each type | as each type | same payloads as the live APIs; actor type `system` |
 | `DeleteSessionByID` (operator/API revoke) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
 | `DeleteUserByID` deleted the user's sessions (one event per session) | `session.deleted` | `session` | `session` | `reason` (`user_deleted`) |
+| A person's own password change ended their other sessions (`updateMyPassword`, `endOtherSessionsAction`; one event per session) | `auth.token.revoked` | `auth` | `token` | `reason` (`password_set`); `user_id` and `session_id` columns set, `entity_id` empty |
+| A person's own password change ended their other sessions (`updateMyPassword`, `endOtherSessionsAction`; one event per session) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
 | sessions.gc reaper (SessionsGC.Perform); also deletes the expired sessions' tokens without a separate `auth.token.revoked` | `session.expired` | `session` | `session` | _(empty; actor type system) |
 | Signup challenge issued | `flow.signup_challenge.issued` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | Signup proof consumed | `flow.signup_challenge.consumed` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
@@ -308,6 +311,7 @@ tracked below.
 | InvitationService accept, sharing its `request_id` with the role assignment service's `role_assignment.created` and `role_assignment.deleted` when it writes any (none when the user already holds an identical active role assignment) | `invitation.accepted` | `admin` | `invitation` | `type` and its object, `journey_id`, `user_id` (secondary) |
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
+| A user changes their own password with a wrong current password (`ChangeMyPassword`; written before the request is refused, `entity_id` / `factor_id` = the password row id; the password is not recorded) | `auth.factor.password.failed` | `auth` | `user_password` | `user_id`, `factor_id` |
 | Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog

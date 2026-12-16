@@ -55,7 +55,9 @@ const shellHandlers = [
   ),
   // The person's own sign-in methods, on account settings' profile: none, and
   // no password.
-  http.get("*/api/v1/projects/:project_id/users/me/password", () => HttpResponse.json({})),
+  http.get("*/api/v1/projects/:project_id/users/me/password", () =>
+    HttpResponse.json({ enabled: true }),
+  ),
   http.get("*/api/v1/projects/:project_id/users/me/passkeys", () =>
     HttpResponse.json({ passkeys: [] }),
   ),

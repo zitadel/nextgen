@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 
+	"github.com/zitadel/nextgen/internal/crypto"
+	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
 	domainmock "github.com/zitadel/nextgen/internal/domain/mock"
 	"github.com/zitadel/nextgen/internal/service"
@@ -1498,6 +1500,534 @@ func TestUserService_SearchUsers(t *testing.T) {
 		assert.Empty(t, out.Items)
 		assert.False(t, out.More)
 	})
+}
+
+// changePasswordFixture is a user service around one person who asks to change
+// their own password from the session sess_own.
+type changePasswordFixture struct {
+	svc   service.UserService
+	stmts *servicemocks.MockAllStatements
+	self  domain.Self
+	// steps is the order of the sign-in lock, the sign-in read and the password
+	// write, as the change makes them.
+	steps *[]string
+	// revoked makes the session read find no session.
+	revoked *bool
+	// lockErr is what taking the sign-in lock answers.
+	lockErr *error
+	// passwordErr is what reading the stored password answers, when set.
+	passwordErr *error
+	// attempt is the attempt the change names; nil makes it not exist.
+	attempt **domain.AuthAttempt
+	// passkeyEnrolled makes the person have an enrolled passkey.
+	passkeyEnrolled *bool
+	// linkEnrolled makes the person have a linked provider account.
+	linkEnrolled *bool
+}
+
+// changeProofAttempt is an attempt of user_1 on sess_own, begun two minutes ago,
+// that holds the given verified factors.
+func changeProofAttempt(t *testing.T, factors ...domain.AuthFactor) *domain.AuthAttempt {
+	t.Helper()
+	user := domain.SetAuthFactorUser(time.Now())
+	user.UserID = "user_1"
+	attempt, err := domain.NewAuthAttempt("proj_1", nil, domain.WithSession(new("sess_own"), append([]domain.AuthFactor{user}, factors...)...))
+	require.NoError(t, err)
+	attempt.CreatedAt = time.Now().Add(-2 * time.Minute)
+	return attempt
+}
+
+// newChangePasswordFixture wires the fixture. The current password reads as
+// current, or as none when current is nil, and verifying it answers verifyErr.
+// The write replaces the password replaced, empty when the user had none.
+func newChangePasswordFixture(t *testing.T, current *domain.UserPassword, verifyErr error, replaced string) changePasswordFixture {
+	t.Helper()
+	return newChangePasswordFixtureSignedInAgo(t, current, verifyErr, replaced, time.Minute)
+}
+
+// newChangePasswordFixtureSignedInAgo is newChangePasswordFixture with the session
+// that asks signed in ago before the change.
+func newChangePasswordFixtureSignedInAgo(t *testing.T, current *domain.UserPassword, verifyErr error, replaced string, ago time.Duration, opts ...service.UserServiceOption) changePasswordFixture {
+	t.Helper()
+
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockStatementPool(ctrl)
+	stmts := servicemocks.NewMockAllStatements(ctrl)
+	statementer := servicemocks.NewMockStatementer[service.AllStatements](ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(ctx context.Context, tx func(context.Context, service.Statementer[service.AllStatements]) error) error {
+			return tx(ctx, statementer)
+		},
+	).AnyTimes()
+	statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+
+	var readErr error
+	if current == nil {
+		readErr = database.NewNoRowFoundError(nil)
+	}
+	passwordErr := new(error)
+	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, database.Filter[domain.UserPasswordField]) (*domain.UserPassword, error) {
+		if *passwordErr != nil {
+			return nil, *passwordErr
+		}
+		return current, readErr
+	}).AnyTimes()
+	passkeyEnrolled := new(bool)
+	// A person with several passkeys makes a single-row read fail, as the
+	// statements do: only a page read can tell the person has some.
+	stmts.EXPECT().GetUserPasskey(gomock.Any(), gomock.Any()).Return(nil, database.NewMultipleRowsFoundError(nil)).AnyTimes()
+	stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, *database.ListOptions[domain.UserPasskeyField]) (*database.ListResult[*domain.UserPasskey], error) {
+		if *passkeyEnrolled {
+			return &database.ListResult[*domain.UserPasskey]{Items: []*domain.UserPasskey{{}}}, nil
+		}
+		return &database.ListResult[*domain.UserPasskey]{}, nil
+	}).AnyTimes()
+	linkEnrolled := new(bool)
+	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
+		if *linkEnrolled {
+			return &database.ListResult[*domain.IDPIdentityLink]{Items: []*domain.IDPIdentityLink{{}}}, nil
+		}
+		return &database.ListResult[*domain.IDPIdentityLink]{}, nil
+	}).AnyTimes()
+	attempt := new(*domain.AuthAttempt)
+	*attempt = changeProofAttempt(t, domain.SetAuthFactorPassword(time.Now().Add(-time.Minute)))
+	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj_1", "att_1").DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
+		if *attempt == nil {
+			return nil, domain.ErrAuthAttemptNotFound()
+		}
+		return *attempt, nil
+	}).AnyTimes()
+	signedInOwner := "user_1"
+	steps := &[]string{}
+	revoked := new(bool)
+	lockErr := new(error)
+	stmts.EXPECT().LockUserSignInMethods(gomock.Any(), "proj_1", "user_1").DoAndReturn(func(context.Context, string, string) error {
+		*steps = append(*steps, "lock")
+		return *lockErr
+	}).AnyTimes()
+	stmts.EXPECT().GetSessionByID(gomock.Any(), "proj_1", "sess_own").DoAndReturn(func(context.Context, string, string) (*domain.Session, error) {
+		*steps = append(*steps, "session")
+		if *revoked {
+			return nil, domain.ErrSessionNotFound()
+		}
+		return &domain.Session{
+			ProjectID: "proj_1",
+			ID:        "sess_own",
+			UserID:    &signedInOwner,
+			Factors:   []domain.AuthFactor{domain.SetAuthFactorPassword(time.Now().Add(-ago))},
+		}, nil
+	}).AnyTimes()
+
+	history := []*domain.UserPassword{}
+	if replaced != "" {
+		history = append(history, &domain.UserPassword{ID: replaced})
+	}
+	stmts.EXPECT().SetUserPassword(gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, *domain.SetUserPassword) error {
+		*steps = append(*steps, "write")
+		return nil
+	}).MaxTimes(1)
+	stmts.EXPECT().GetUserPasswordHistory(gomock.Any(), "proj_1", "user_1").Return(history, nil).MaxTimes(1)
+
+	hasher := cryptomock.NewMockPasswordHasher(ctrl)
+	hasher.EXPECT().VerifyAndRehash(gomock.Any(), gomock.Any(), gomock.Any()).Return("", verifyErr).MaxTimes(1)
+	hasher.EXPECT().Hash(gomock.Any(), gomock.Any()).Return("hashed:new", nil).MaxTimes(1)
+
+	self, err := domain.SelfFromSession(&domain.Token{Type: domain.TokenTypeSessionToken, ProjectID: "proj_1", UserID: "user_1", SessionID: new("sess_own")}, time.Now())
+	require.NoError(t, err)
+
+	return changePasswordFixture{
+		steps:           steps,
+		revoked:         revoked,
+		lockErr:         lockErr,
+		passwordErr:     passwordErr,
+		attempt:         attempt,
+		passkeyEnrolled: passkeyEnrolled,
+		linkEnrolled:    linkEnrolled,
+		svc: service.NewUserService(
+			pool,
+			domainmock.NewMockJSONSchemaStore(ctrl),
+			service.FixedProjectHasherResolver{Hasher: hasher},
+			noPolicyGate(t),
+			service.StatementsUserRefResolver{Pool: pool},
+			domain.BuiltinSchemaBases{},
+			opts...,
+		),
+		stmts: stmts,
+		self:  self,
+	}
+}
+
+// change asks for the new password, giving the current one.
+func (f changePasswordFixture) change(t *testing.T) error {
+	t.Helper()
+	return f.svc.ChangeMyPassword(t.Context(), service.ChangeMyPasswordInput{
+		Self:            f.self,
+		CurrentPassword: "the-current-password",
+		AuthAttemptID:   "att_1",
+		NewPassword:     "the-new-password",
+	})
+}
+
+// records lets the audit events of the change be written and returns them.
+func (f changePasswordFixture) records() *[]*domain.Event {
+	events := &[]*domain.Event{}
+	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
+		*events = append(*events, event)
+		return nil
+	}).AnyTimes()
+	return events
+}
+
+// ends lets the change commit: the person's grants survive it, and every session
+// but the asking one, which the statement reports as ended.
+func (f changePasswordFixture) ends(ended ...string) *[]*domain.Event {
+	events := &[]*domain.Event{}
+	f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Times(0)
+	f.stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), "proj_1", "user_1", "sess_own").Return(ended, nil)
+	f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
+		*events = append(*events, event)
+		return nil
+	}).AnyTimes()
+	return events
+}
+
+func TestUserService_ChangeMyPassword(t *testing.T) {
+	t.Parallel()
+
+	current := &domain.UserPassword{ID: "pw_current", EncodedHash: "hashed:current"}
+
+	t.Run("a wrong current password changes nothing and records the failed check", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, crypto.ErrHashMismatch, "")
+		recorded := f.records()
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserPasswordInvalid())
+		require.Len(t, *recorded, 1)
+		assert.Equal(t, domain.EventTypeAuthFactorPasswordFailed, (*recorded)[0].EventType)
+		assert.Equal(t, "sess_own", *(*recorded)[0].SessionID)
+	})
+
+	t.Run("a stored hash that cannot be read answers an internal error and records no failed check", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, crypto.ErrInvalidHash, "")
+		recorded := f.records()
+
+		err := f.change(t)
+		assert.ErrorIs(t, err, domain.ErrInternal(nil))
+		assert.NotErrorIs(t, err, domain.ErrUserPasswordInvalid())
+		assert.Empty(t, *recorded)
+	})
+
+	t.Run("a blank current password is refused without a check and records nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, crypto.ErrHashMismatch, "")
+		recorded := f.records()
+
+		err := f.svc.ChangeMyPassword(t.Context(), service.ChangeMyPasswordInput{
+			Self:            f.self,
+			CurrentPassword: "",
+			NewPassword:     "the-new-password",
+		})
+		assert.ErrorIs(t, err, domain.ErrUserPasswordInvalid())
+		assert.Empty(t, *recorded)
+	})
+
+	t.Run("the verified password is replaced", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		events := f.ends()
+
+		require.NoError(t, f.change(t))
+		set := eventsOfType(*events, domain.EventTypeAuthFactorPasswordSet)
+		require.Len(t, set, 1)
+		require.NotNil(t, set[0].SessionID)
+		assert.Equal(t, "sess_own", *set[0].SessionID)
+	})
+
+	t.Run("a change with no attempt is refused before the write", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.attempt = nil
+
+		assert.ErrorIs(t, f.change(t), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a change whose password check is stale is refused before the write", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.attempt = changeProofAttempt(t, domain.SetAuthFactorPassword(time.Now().Add(-3*time.Minute)))
+
+		assert.ErrorIs(t, f.change(t), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a change of an attempt of another session is refused before the write", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.attempt = changeProofAttempt(t, domain.SetAuthFactorPassword(time.Now().Add(-time.Minute)))
+		other := "sess_other"
+		(*f.attempt).SessionID = &other
+
+		assert.ErrorIs(t, f.change(t), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a user with an enrolled passkey needs a fresh passkey check as well", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.passkeyEnrolled = true
+
+		assert.ErrorIs(t, f.change(t), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a user with an enrolled passkey proves both factor types in one attempt", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.passkeyEnrolled = true
+		*f.attempt = changeProofAttempt(t,
+			domain.SetAuthFactorPassword(time.Now().Add(-time.Minute)),
+			domain.SetAuthFactorPasskey(time.Now().Add(-time.Minute)),
+		)
+		f.ends()
+
+		require.NoError(t, f.change(t))
+	})
+
+	t.Run("a first password for a user with a passkey needs a fresh passkey check", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		*f.passkeyEnrolled = true
+
+		assert.ErrorIs(t, f.change(t), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a first password for a user with a passkey is set on a fresh passkey check", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		*f.passkeyEnrolled = true
+		*f.attempt = changeProofAttempt(t, domain.SetAuthFactorPasskey(time.Now().Add(-time.Minute)))
+		f.ends()
+
+		require.NoError(t, f.change(t))
+	})
+
+	t.Run("a first password for a user with a linked provider needs a fresh provider check", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		*f.linkEnrolled = true
+
+		assert.ErrorIs(t, f.change(t), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	// underSchema serves the change by a release that pins a user schema with the
+	// given x-auth-methods, and no identity provider.
+	underSchema := func(t *testing.T, f changePasswordFixture, authMethods string) error {
+		t.Helper()
+		schema := &domain.JSONSchema{URL: "sch_1", ObjectType: new("human-user"), Schema: []byte(`{"$schema":"https://json-schema.org/draft/2020-12/schema","x-auth-methods":` + authMethods + `}`)}
+		f.stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(&domain.User{SchemaURL: "sch_1"}, nil).AnyTimes()
+		f.stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj_1", "sch_1").Return(schema, nil).AnyTimes()
+		ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
+			Release: &domain.Release{Pointers: []domain.ReleasePointer{{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: "sch_1"}}},
+		})
+		return f.svc.ChangeMyPassword(ctx, service.ChangeMyPasswordInput{
+			Self:            f.self,
+			CurrentPassword: "the-current-password",
+			AuthAttemptID:   "att_1",
+			NewPassword:     "the-new-password",
+		})
+	}
+
+	t.Run("a passkey the schema turns off is not asked for", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.passkeyEnrolled = true
+		f.ends()
+
+		require.NoError(t, underSchema(t, f, `{"password":{"enabled":true},"passkey":{"enabled":false}}`))
+	})
+
+	t.Run("a passkey the schema turns on is asked for", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.passkeyEnrolled = true
+
+		assert.ErrorIs(t, underSchema(t, f, `{"password":{"enabled":true},"passkey":{"enabled":true}}`), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	})
+
+	t.Run("a linked provider the schema turns off is not asked for", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.linkEnrolled = true
+		f.ends()
+
+		require.NoError(t, underSchema(t, f, `{"password":{"enabled":true},"sso":{"enabled":false}}`))
+	})
+
+	t.Run("a linked provider the release does not pin is not asked for", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.linkEnrolled = true
+		f.ends()
+
+		require.NoError(t, underSchema(t, f, `{"password":{"enabled":true},"sso":{"enabled":true,"providers":["google"]}}`))
+	})
+
+	t.Run("a first password is refused when the release offers no factor the person holds, even with a fresh check of it", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		*f.passkeyEnrolled = true
+		*f.attempt = changeProofAttempt(t, domain.SetAuthFactorPasskey(time.Now().Add(-time.Minute)))
+
+		assert.ErrorIs(t, underSchema(t, f, `{"password":{"enabled":true},"passkey":{"enabled":false}}`), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a first password is refused when the release offers no provider the person is linked to", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		*f.linkEnrolled = true
+
+		assert.ErrorIs(t, underSchema(t, f, `{"password":{"enabled":true},"sso":{"enabled":true,"providers":["github"]}}`), domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a first password with no factor held sets on the recent sign-in alone under a release that offers none", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		f.ends()
+
+		require.NoError(t, underSchema(t, f, `{"password":{"enabled":true},"passkey":{"enabled":false}}`))
+	})
+
+	t.Run("a user with several passkeys changes the password on fresh checks of both factors", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.passkeyEnrolled = true
+		*f.attempt = changeProofAttempt(t,
+			domain.SetAuthFactorPassword(time.Now().Add(-time.Minute)),
+			domain.SetAuthFactorPasskey(time.Now().Add(-time.Minute)),
+		)
+		f.ends()
+
+		require.NoError(t, f.change(t))
+	})
+
+	t.Run("a user with no password sets a first one", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		f.ends()
+
+		require.NoError(t, f.change(t))
+	})
+
+	t.Run("a first password takes the sign-in lock, then reads the sign-in, then writes", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		f.ends()
+
+		require.NoError(t, f.change(t))
+		assert.Equal(t, []string{"lock", "session", "write"}, *f.steps)
+	})
+
+	t.Run("a change takes the sign-in lock, then reads the session, then writes", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		f.ends()
+
+		require.NoError(t, f.change(t))
+		assert.Equal(t, []string{"lock", "session", "write"}, *f.steps)
+	})
+
+	t.Run("an unavailable store at the sign-in lock is unavailable and changes nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.lockErr = database.NewUnavailableError(errors.New("no connection"))
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUnavailable())
+		assert.Equal(t, []string{"lock"}, *f.steps)
+	})
+
+	t.Run("an unavailable store reading the stored password is unavailable and changes nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.passwordErr = database.NewUnavailableError(errors.New("no connection"))
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUnavailable())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a change from a revoked session is refused and changes nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_current")
+		*f.revoked = true
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+		assert.Equal(t, []string{"lock", "session"}, *f.steps)
+	})
+
+	t.Run("a first password set after a long sign-in is refused and changes nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixtureSignedInAgo(t, nil, nil, "", domain.PersonalAccessTokenSignInWindow+time.Minute)
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserSignInRequired())
+	})
+
+	t.Run("a password set since the verification is not overwritten", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, current, nil, "pw_reset")
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserConflict())
+	})
+
+	t.Run("a first password set by someone else is not overwritten", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "pw_reset")
+
+		assert.ErrorIs(t, f.change(t), domain.ErrUserConflict())
+	})
+
+	t.Run("the other sessions and the personal access tokens end, and the grants survive", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixtureSignedInAgo(t, current, nil, "pw_current", time.Minute, service.WithPersonalAccessTokenProject("proj_1"))
+		f.stmts.EXPECT().DeletePersonalAccessTokensByUserID(gomock.Any(), "proj_1", "user_1", gomock.Any()).Return(int64(1), nil)
+		f.stmts.EXPECT().EndUserGrants(gomock.Any(), "proj_1", "user_1").Times(0)
+		f.stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), "proj_1", "user_1", "sess_own").Return([]string{"sess_other"}, nil)
+		events := []*domain.Event{}
+		f.stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, event *domain.Event) error {
+			events = append(events, event)
+			return nil
+		}).AnyTimes()
+
+		require.NoError(t, f.change(t))
+
+		revoked := eventsOfType(events, domain.EventTypeAuthTokenRevoked)
+		require.Len(t, revoked, 2)
+		assert.JSONEq(t, `{"reason":"password_set","type":"personal_access_token","count":1}`, string(revoked[0].Payload))
+		assert.JSONEq(t, `{"reason":"password_set"}`, string(revoked[1].Payload))
+		require.NotNil(t, revoked[1].SessionID)
+		assert.Equal(t, "sess_other", *revoked[1].SessionID)
+		deleted := eventsOfType(events, domain.EventTypeSessionDeleted)
+		require.Len(t, deleted, 1)
+		assert.JSONEq(t, `{"reason":"revoked"}`, string(deleted[0].Payload))
+		require.NotNil(t, deleted[0].EntityID)
+		assert.Equal(t, "sess_other", *deleted[0].EntityID)
+	})
+}
+
+// eventsOfType returns the events of one type, in the order they were written.
+func eventsOfType(events []*domain.Event, eventType domain.EventType) []*domain.Event {
+	var matched []*domain.Event
+	for _, event := range events {
+		if event.EventType == eventType {
+			matched = append(matched, event)
+		}
+	}
+	return matched
 }
 
 func TestUserService_SubResourceReadsSkipUserExistsWhenVerified(t *testing.T) {

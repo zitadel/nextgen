@@ -16,6 +16,72 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
+// A personal access token takes the user's sign-in lock before it reads the
+// sign-in, so a password set that commits first is seen, and a set that waits
+// ends the token. A lock that fails refuses nothing and reads nothing else.
+func TestPersonalAccessTokenCreate_LocksTheUserBeforeTheSignInRead(t *testing.T) {
+	t.Parallel()
+	const platform, owner, sessionID = "proj_platform", "usr_owner", "sess_1"
+	errStored := errors.New("reached the token's own statements")
+	errLock := errors.New("the lock could not be taken")
+
+	newCreate := func(t *testing.T, stmts *servicemocks.MockAllStatements) service.PersonalAccessTokenService {
+		t.Helper()
+		pool := servicemocks.NewMockStatementPool(gomock.NewController(t))
+		statementer := servicemocks.NewMockStatementer[service.AllStatements](gomock.NewController(t))
+		pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(
+			func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+				return fn(ctx, statementer)
+			})
+		statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+		return service.NewPersonalAccessTokenService(pool, platform, func() ([]string, error) { return []string{"user.read"}, nil })
+	}
+	in := service.CreatePersonalAccessTokenInput{
+		ProjectID: platform,
+		UserID:    owner,
+		Name:      "CI",
+		Scopes:    []string{"user.read"},
+		ExpiresAt: time.Now().Add(time.Hour),
+		SessionID: sessionID,
+	}
+
+	t.Run("the lock is taken before the sign-in is read", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		stmts := servicemocks.NewMockAllStatements(ctrl)
+		session := &domain.Session{ProjectID: platform, ID: sessionID, UserID: new(owner), Factors: []domain.AuthFactor{
+			domain.SetAuthFactorPassword(time.Now().Add(-time.Minute)),
+		}}
+		gomock.InOrder(
+			stmts.EXPECT().LockUserSignInMethods(gomock.Any(), platform, owner).Return(nil),
+			stmts.EXPECT().GetSessionByID(gomock.Any(), platform, sessionID).Return(session, nil),
+			stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil)),
+			stmts.EXPECT().ListTokens(gomock.Any(), gomock.Any()).Return(nil, errStored),
+		)
+
+		_, _, err := newCreate(t, stmts).Create(t.Context(), in)
+		assert.ErrorIs(t, err, errStored)
+	})
+
+	t.Run("a lock that cannot be taken refuses the token before anything is read", func(t *testing.T) {
+		t.Parallel()
+		stmts := servicemocks.NewMockAllStatements(gomock.NewController(t))
+		stmts.EXPECT().LockUserSignInMethods(gomock.Any(), platform, owner).Return(errLock)
+
+		_, _, err := newCreate(t, stmts).Create(t.Context(), in)
+		assert.ErrorIs(t, err, errLock)
+	})
+
+	t.Run("an unavailable store at the lock is unavailable", func(t *testing.T) {
+		t.Parallel()
+		stmts := servicemocks.NewMockAllStatements(gomock.NewController(t))
+		stmts.EXPECT().LockUserSignInMethods(gomock.Any(), platform, owner).Return(database.NewUnavailableError(errors.New("no connection")))
+
+		_, _, err := newCreate(t, stmts).Create(t.Context(), in)
+		assert.ErrorIs(t, err, domain.ErrUnavailable())
+	})
+}
+
 // A personal access token is created only by a credential whose sign-in
 // holds (ADR 095 §3, §5): its session is the person's own and signed in with
 // their current password, and a Console session signed in within the window.
@@ -106,6 +172,7 @@ func TestPersonalAccessTokenCreate_NeedsASignInThatHolds(t *testing.T) {
 					return fn(ctx, statementer)
 				})
 			statementer.EXPECT().Statements().Return(stmts).AnyTimes()
+			stmts.EXPECT().LockUserSignInMethods(gomock.Any(), platform, owner).Return(nil)
 			if tt.session != nil || tt.sessionErr != nil {
 				stmts.EXPECT().GetSessionByID(gomock.Any(), platform, sessionID).Return(tt.session, tt.sessionErr)
 			}

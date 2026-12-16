@@ -415,17 +415,11 @@ func (r *FlowSSOIdentityResolver) FindUniqueOwner(ctx context.Context, projectID
 // step with this user bound lists the same rows as allowCredentials, so the
 // answer tells the visitor nothing that choosing the action would not.
 func (r *FlowSSOIdentityResolver) UserHasPasskey(ctx context.Context, projectID, userID string) (bool, error) {
-	opts := &database.ListOptions[domain.UserPasskeyField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
-			database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
-		),
-	}
-	result, err := r.db.Statements().ListUserPasskeys(ctx, opts.WithLimit(1))
+	has, err := userHasPasskey(ctx, r.db.Statements(), projectID, userID)
 	if err != nil {
 		return false, fmt.Errorf("read user passkeys: %w", err)
 	}
-	return len(result.Items) > 0, nil
+	return has, nil
 }
 
 // storedUserSchemaMatches compares a stored user's schema with the flow's.

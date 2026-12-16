@@ -228,6 +228,7 @@ var (
 	}
 	rn108AllowedHeaders = map[string]string{
 		"GET": "Authorization",
+		"PUT": "Content-Type",
 	}
 	rn31AllowedHeaders = map[string]string{
 		"GET":  "Authorization",
@@ -518,6 +519,7 @@ var (
 	}
 	rn106AllowedHeaders = map[string]string{
 		"GET": "Authorization",
+		"PUT": "Content-Type",
 	}
 	rn120AllowedHeaders = map[string]string{
 		"GET": "Authorization",
@@ -3084,9 +3086,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 														switch r.Method {
 														case "GET":
 															s.handleGetMyPlatformPasswordStateRequest([0]string{}, elemIsEscaped, w, r)
+														case "PUT":
+															s.handleUpdateMyPlatformPasswordRequest([0]string{}, elemIsEscaped, w, r)
 														default:
 															s.notAllowed(w, r, notAllowedParams{
-																allowedMethods: "GET",
+																allowedMethods: "GET,PUT",
 																allowedHeaders: rn108AllowedHeaders,
 																acceptPost:     "",
 																acceptPatch:    "",
@@ -6366,9 +6370,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 															s.handleGetMyPasswordStateRequest([1]string{
 																args[0],
 															}, elemIsEscaped, w, r)
+														case "PUT":
+															s.handleUpdateMyPasswordRequest([1]string{
+																args[0],
+															}, elemIsEscaped, w, r)
 														default:
 															s.notAllowed(w, r, notAllowedParams{
-																allowedMethods: "GET",
+																allowedMethods: "GET,PUT",
 																allowedHeaders: rn106AllowedHeaders,
 																acceptPost:     "",
 																acceptPatch:    "",
@@ -9495,6 +9503,15 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 															r.name = GetMyPlatformPasswordStateOperation
 															r.summary = "Get my password state on the platform"
 															r.operationID = "getMyPlatformPasswordState"
+															r.operationGroup = ""
+															r.pathPattern = "/platform/users/me/password"
+															r.args = args
+															r.count = 0
+															return r, true
+														case "PUT":
+															r.name = UpdateMyPlatformPasswordOperation
+															r.summary = "Change my password on the platform"
+															r.operationID = "updateMyPlatformPassword"
 															r.operationGroup = ""
 															r.pathPattern = "/platform/users/me/password"
 															r.args = args
@@ -12677,6 +12694,15 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 															r.name = GetMyPasswordStateOperation
 															r.summary = "Get my password state"
 															r.operationID = "getMyPasswordState"
+															r.operationGroup = ""
+															r.pathPattern = "/projects/{project_id}/users/me/password"
+															r.args = args
+															r.count = 1
+															return r, true
+														case "PUT":
+															r.name = UpdateMyPasswordOperation
+															r.summary = "Change my password"
+															r.operationID = "updateMyPassword"
 															r.operationGroup = ""
 															r.pathPattern = "/projects/{project_id}/users/me/password"
 															r.args = args

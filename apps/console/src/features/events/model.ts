@@ -189,6 +189,7 @@ export const EVENT_TYPES = [
   "auth.check.succeeded",
   "auth.consent.granted",
   "auth.factor.passkey.enrolled",
+  "auth.factor.password.failed",
   "auth.factor.password.set",
   "auth.request.created",
   "auth.request.exchange.failed",
@@ -259,9 +260,10 @@ void EVERY_EVENT_TYPE;
 
 /**
  * The types that record something failing: a sign-in check or a single
- * sign-on step that did not pass, an authorization code that was refused, a
- * user that could not be created, an operation a policy refused. Each is one
- * range of the type index, so the preset fills its pages.
+ * sign-on step that did not pass, a current password given wrong to change
+ * the password, an authorization code that was refused, a user that could not
+ * be created, an operation a policy refused. Each is one range of the type
+ * index, so the preset fills its pages.
  */
 export const FAILURE_TYPES: readonly string[] = EVENT_TYPES.filter(
   (type) => /\.failed$/.test(type) || type === "policy.evaluate.denied",

@@ -839,6 +839,24 @@ session, and the following rules apply to it:
      those two methods or with a passkey with user verification.
    - Users who have only an external sign-in sign in through the provider again
      ([§4.5](#45-external-sign-in), rule 5).
+   - Implemented for a password change and a first password (`PUT /projects/{project_id}/users/me/password`):
+     the attempt named by `auth_attempt_id` must hold a verified check of each
+     enrolled factor type (the password when the user has one, a passkey, a linked
+     identity provider), each no older than the window and the attempt's start.
+     Each type is required on its own, so a passkey does not stand in for the
+     password. A passkey registered inside the attempt is not a check of a
+     passkey the user had before, so it proves nothing. A passkey the user's
+     schema turns off, and a link to a provider the schema or the release does
+     not offer, are not enrolled for this rule, because the user cannot prove
+     them. A user with no password who holds such a passkey or link, and has no
+     enrolled factor the release offers, is refused, because nothing in the
+     request can prove it. A user with no factor at all sets a first password on
+     a recent sign-in alone. TOTP has no check type yet, so a
+     TOTP enrolment is not required until one exists. Every proof that does not
+     hold, whether a check is missing or the attempt is unusable, answers
+     `409` with `att.unmet_authentication_requirements`, its details naming the
+     `reason` and the `missing_factors`; a refusal about the sign-in itself, such
+     as a session too old for a first password, stays `user.sign_in_required`.
 
 2. Requests to add/remove that arrive before these checks are complete are
    refused.

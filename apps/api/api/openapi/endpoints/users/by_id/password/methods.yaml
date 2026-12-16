@@ -5,7 +5,9 @@ get:
   description: |
     Returns when the user's current password was set, and leaves `set_at` out
     when the user has none. The password and its hash are never returned;
-    `setUserPassword` (`PUT` on the same path) sets one.
+    `setUserPassword` (`PUT` on the same path) sets one. `enabled` is read from
+    the project's newest primary deployment, and is true when there is no
+    primary deployment or its release was revoked.
   tags:
     - Users
   parameters:

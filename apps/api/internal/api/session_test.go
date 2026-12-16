@@ -275,6 +275,10 @@ func (s *myUserService) GetPasswordSetAt(_ context.Context, input service.GetPas
 	return nil, nil
 }
 
+func (s *myUserService) PasswordSignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
+	return true, nil
+}
+
 func myUser(self domain.Self) *domain.User {
 	return &domain.User{
 		ProjectID: self.ProjectID(),

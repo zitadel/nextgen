@@ -839,6 +839,8 @@ var operationRolesSessionCookie = map[string][]string{
 	SetPlatformTeamRoleOperation:            []string{},
 	SetPlatformUserPasswordOperation:        []string{},
 	SetUserPasswordOperation:                []string{},
+	UpdateMyPasswordOperation:               []string{},
+	UpdateMyPlatformPasswordOperation:       []string{},
 	UpdateMyPlatformUserOperation:           []string{},
 	UpdateMyUserOperation:                   []string{},
 	UpdatePlatformOperation:                 []string{},

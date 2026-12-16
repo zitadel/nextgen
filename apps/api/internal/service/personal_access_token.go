@@ -116,11 +116,11 @@ func (s *personalAccessTokenService) Create(ctx context.Context, input CreatePer
 	}
 
 	err = s.pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		// Read with the write, so a password set that commits first is seen:
-		// SQLite's one writer and Spanner's serializable transactions then
-		// leave no gap. Postgres reads committed data without a lock on the
-		// user, so there a set that commits between this read and the commit
-		// below still lets the token through.
+		// Lock the user before the read, so a password set either commits first
+		// and is seen, or waits and then ends this token.
+		if err := tx.Statements().LockUserSignInMethods(ctx, input.ProjectID, input.UserID); err != nil {
+			return signInReadFault(err, "failed to lock the user's sign-in methods")
+		}
 		if err := s.signedIn(ctx, tx.Statements(), input); err != nil {
 			return err
 		}
@@ -157,46 +157,16 @@ func (s *personalAccessTokenService) Create(ctx context.Context, input CreatePer
 }
 
 // signedIn refuses a PAT to a credential whose sign-in does not hold
-// (ADR 095 §3, §5). Whatever the credential, its session must be the
-// person's own and must have signed in no earlier than their current
-// password was set: a session, or a token issued in one, from before a new
-// password creates nothing. A Console session must also have signed in
-// within [domain.PersonalAccessTokenSignInWindow]; a token issued for the
-// person is held to its create scope instead. A credential with no session
-// is refused the same way, so nothing creates a PAT unheld.
-//
-// The session is read where it is stored: the token a request presents says
-// when the session began, not when its person last signed in.
+// (ADR 095 §3, §5), by the rules of [signInShortfall]. A Console session must
+// also have signed in within [domain.PersonalAccessTokenSignInWindow]; a
+// token issued for the person is held to its create scope instead.
 func (s *personalAccessTokenService) signedIn(ctx context.Context, stmts AllStatements, input CreatePersonalAccessTokenInput) error {
-	if input.SessionID == "" {
-		return domain.PersonalAccessTokenSignInRequired(domain.SignInTooOld)
-	}
-	session, err := stmts.GetSessionByID(ctx, input.ProjectID, input.SessionID)
-	if errors.Is(err, domain.ErrSessionNotFound()) {
-		return domain.PersonalAccessTokenSignInRequired(domain.SignInTooOld)
-	}
+	reason, err := signInShortfall(ctx, stmts, input.ProjectID, input.UserID, input.SessionID, !input.Limited, s.now())
 	if err != nil {
-		return signInReadFault(err, "failed to read the session that creates the personal access token")
+		return err
 	}
-	if session.UserID == nil || *session.UserID != input.UserID {
-		return domain.PersonalAccessTokenSignInRequired(domain.SignInTooOld)
-	}
-	if !input.Limited && !domain.SignedInRecently(session, s.now()) {
-		return domain.PersonalAccessTokenSignInRequired(domain.SignInTooOld)
-	}
-	password, err := stmts.GetUserPassword(ctx, database.And(
-		database.Equal(database.Col(domain.UserPasswordFieldProjectID), input.ProjectID),
-		database.Equal(database.Col(domain.UserPasswordFieldUserID), input.UserID),
-	))
-	if _, none := errors.AsType[*database.NoRowFoundError](err); none {
-		// A person with no password has none a sign-in could predate.
-		return nil
-	}
-	if err != nil {
-		return signInReadFault(err, "failed to read when the person's password was set")
-	}
-	if !domain.SignedInWithPassword(session, password.CreatedAt) {
-		return domain.PersonalAccessTokenSignInRequired(domain.SignInBeforePassword)
+	if reason != "" {
+		return domain.PersonalAccessTokenSignInRequired(reason)
 	}
 	return nil
 }

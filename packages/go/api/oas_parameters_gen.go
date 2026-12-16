@@ -1972,6 +1972,13 @@ type SubmitPlatformFlowStepParams struct {
 	Origin OptURI `json:",omitempty,omitzero"`
 }
 
+// UpdateMyPasswordParams is parameters of updateMyPassword operation.
+type UpdateMyPasswordParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // UpdateMyUserParams is parameters of updateMyUser operation.
 type UpdateMyUserParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
