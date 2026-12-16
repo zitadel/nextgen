@@ -9,6 +9,11 @@ locals {
     id     = "zitadel-cloud-preview"
     number = "204556312500"
   }
+  staging = {
+    id     = "zitadel-cloud-staging"
+    number = "937911952827"
+    domain = "staging.zitadel.io"
+  }
   # zitadel-cloud-production (395620579970) holds nothing yet. It is added
   # once previews run, with the control plane only.
 
@@ -18,4 +23,5 @@ locals {
   github_owner_id          = "70011121"
   github_infra_workflow    = "zitadel/nextgen/.github/workflows/infra.yml@refs/heads/main"
   github_infra_environment = "infra"
+  github_staging_workflow  = "zitadel/nextgen/.github/workflows/cloud-staging.yml@refs/heads/main"
 }

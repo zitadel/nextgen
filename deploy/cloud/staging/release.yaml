@@ -1,0 +1,10 @@
+# What staging runs (deploy/cloud/release/README.md): each component follows
+# a branch, or names a commit or a version. Staging follows main: every push
+# to main builds and deploys main's newest commit (cloud-staging.yml). To
+# hold a component, name a commit instead, and put `branch: main` back after.
+schema: 2
+components:
+  server: { branch: main }
+  cloud-functions: { branch: main }
+  docs: { branch: main }
+  website: { branch: main }

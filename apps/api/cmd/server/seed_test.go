@@ -133,6 +133,21 @@ func TestRunWithoutSeedingBlamesSeedingOnlyForAMissingProject(t *testing.T) {
 	assert.NotContains(t, err.Error(), "seed command")
 }
 
+// A deployment whose release job migrates passes --require-schema: on a
+// database without its migrations the start fails on the schema, before it
+// reads anything, so the previous revision keeps serving.
+func TestRunRequiringTheSchemaRefusesAnUnmigratedDatabase(t *testing.T) {
+	_, configPath := tempServerConfig(t)
+	cfg, err := loadConfig(configPath)
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	err = run(ctx, cfg, nil, phases{requireSchema: true, serve: true})
+	require.ErrorContains(t, err, "check the database schema")
+	assert.NotContains(t, err.Error(), "default project")
+}
+
 // The import of a --user-file is part of seeding, so a server that does not
 // seed refuses one rather than start without the user it was given.
 func TestServerRefusesAUserFileWithoutSeeding(t *testing.T) {

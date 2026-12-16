@@ -276,7 +276,7 @@ export default class Api extends Telemetered(
     "<%= config.bin %> api queryUsers -F limit=5",
     "<%= config.bin %> api getUser user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W",
     "<%= config.bin %> api updateUser user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W -F attributes.age=1",
-    "<%= config.bin %> api /users/user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W/passkeys --json",
+    "<%= config.bin %> api /projects/proj_01JZ8Y3V4Q0K7N2M5P6R8S9T0X/users/user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W/teams --json",
     "<%= config.bin %> api listEvents -F category=auth --paginate --json",
     "<%= config.bin %> api createTeam -F name=Support --dry-run",
     "<%= config.bin %> api createTeam --file - < team.json",
@@ -286,7 +286,7 @@ export default class Api extends Telemetered(
   static override args = {
     operation: Args.string({
       description:
-        "An operationId (queryUsers) or a path (/users/query), then the path parameters. Omit it to choose one.",
+        "An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit it to choose one.",
     }),
   };
   static override flags = {
