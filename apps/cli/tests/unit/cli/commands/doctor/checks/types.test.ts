@@ -4,6 +4,7 @@ import { AbstractSanityCheck, type CheckContext } from "@/cli/commands/doctor/ch
 import { ZitadelError } from "@/lib/errors";
 import { FolderError } from "@/lib/folder/errors";
 import { JsonShapeError } from "@/lib/json-error";
+import { ProjectError } from "@/lib/project/errors";
 import { LocalServerError } from "@/lib/server";
 import { ConfigError } from "@/lib/zitadel";
 
@@ -41,6 +42,7 @@ describe("AbstractSanityCheck.run", () => {
     ],
     ["FolderError", new FolderError("folder-not-a-folder", "a", "a is not a folder")],
     ["JsonShapeError", new JsonShapeError("zitadel.json")],
+    ["LocalServerError", new LocalServerError("not-running", "E_AUTH", "no", {})],
   ])("gives no code to a check that failed on %s", async (_name, error) => {
     const outcome = await new Throwing(error).run(context);
 
@@ -50,7 +52,7 @@ describe("AbstractSanityCheck.run", () => {
 
   it.each<readonly [string, Error]>([
     ["ZitadelError", new ZitadelError("E_AUTH", "no")],
-    ["LocalServerError", new LocalServerError("not-running", "E_AUTH", "no", {})],
+    ["ProjectError", new ProjectError("no", { code: "E_AUTH", reason: "project-config-missing" })],
   ])("keeps the code of a %s", async (_name, error) => {
     const outcome = await new Throwing(error).run(context);
 

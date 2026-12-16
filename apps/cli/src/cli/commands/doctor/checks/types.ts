@@ -8,10 +8,8 @@ import {
   type ZitadelErrorCode,
   ZitadelLibError,
 } from "@/lib/errors";
-import { JsonShapeError } from "@/lib/json-error";
-import { FolderError } from "@/lib/folder/errors";
+import { ProjectError } from "@/lib/project/errors";
 import type { Suggest, SuggestedCommand } from "@/lib/suggestion";
-import { ConfigError } from "@/lib/zitadel";
 
 /**
  * Pass/fail/advisory outcome of a single {@link SanityCheck}. One that carries
@@ -209,23 +207,15 @@ export async function outcomeOf(check: SanityCheck, ctx: CheckContext): Promise<
 }
 
 /**
- * Whether a check's failure may decide the code `doctor` ends with. A file
- * that cannot be read or is not valid fails its check and leaves the code to
- * the others, so `doctor` keeps its own `E_VALIDATION` for it.
+ * Whether a check's failure may decide the code `doctor` ends with. Only the
+ * failures named here do; any other, including an error class added later,
+ * fails its check and leaves `doctor` its own `E_VALIDATION`.
  *
  * @param error - What the check threw, before it was worded.
  * @returns Whether the failure's code is reported as the check's.
  */
 function decidesExitCode(error: unknown): boolean {
-  if (error instanceof ZitadelLibError) {
-    return !(
-      error instanceof ConfigError ||
-      error instanceof FolderError ||
-      error instanceof JsonShapeError
-    );
-  }
-
-  return error instanceof ZitadelError;
+  return error instanceof ZitadelError || error instanceof ProjectError;
 }
 
 /** A read that found no file: named by the check's own path, not the system's error and absolute path. */
