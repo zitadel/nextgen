@@ -603,8 +603,8 @@ ZitadelSession.displayName = "ZitadelSession";
  * }
  * ```
  */
-export function ZitadelSignedIn({ children }: React.PropsWithChildren): React.ReactNode {
-  return sessionGate(useSession()) === "signed-in" ? children : null;
+export function ZitadelSignedIn({ children }: React.PropsWithChildren): React.JSX.Element {
+  return <>{sessionGate(useSession()) === "signed-in" ? children : null}</>;
 }
 
 /**
@@ -630,6 +630,6 @@ export function ZitadelSignedIn({ children }: React.PropsWithChildren): React.Re
  * }
  * ```
  */
-export function ZitadelSignedOut({ children }: React.PropsWithChildren): React.ReactNode {
-  return sessionGate(useSession()) === "signed-out" ? children : null;
+export function ZitadelSignedOut({ children }: React.PropsWithChildren): React.JSX.Element {
+  return <>{sessionGate(useSession()) === "signed-out" ? children : null}</>;
 }

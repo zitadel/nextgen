@@ -1,6 +1,6 @@
 import type { ZitadelSessionStore } from "@zitadel/sdk-core/session";
 
-import { describe, expect, type TestAPI, vi } from "vitest";
+import { describe, expect, onTestFinished, type TestAPI, vi } from "vitest";
 
 /** The text every SDK's glue puts inside `ZitadelSignedIn`. */
 export const SIGNED_IN_CONTENT = "signed-in content";
@@ -21,9 +21,9 @@ export interface MountedSessionComponents {
   unmount(): void;
 }
 
-export interface SessionComponentsGlue {
+export interface SessionComponentsGlue<Fixtures extends { mock: SessionReadMock }> {
   /** The `it` of `@zitadel/api-mock/vitest-browser`, or one extended from it. */
-  readonly it: TestAPI<{ mock: SessionReadMock }>;
+  readonly it: TestAPI<Fixtures>;
   /** `applySession` of `@zitadel/api-mock`. */
   applySession(session: { project_id: string; user_id: string } | null): void;
   /** The store the SDK's session hook reads. */
@@ -42,46 +42,42 @@ export interface SessionComponentsGlue {
  * Call it before anything else in the file that reads the session: the first case needs a page on
  * which the session was never read.
  */
-export function describeSessionComponents(glue: SessionComponentsGlue): void {
+export function describeSessionComponents<Fixtures extends { mock: SessionReadMock }>(
+  glue: SessionComponentsGlue<Fixtures>,
+): void {
   const { applySession, store } = glue;
-  const test = glue.it.extend<{ mount: SessionComponentsGlue["mount"] }>({
-    // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
-    mount: async ({}, use) => {
-      const pages: MountedSessionComponents[] = [];
-      await use(async () => {
-        const page = await glue.mount();
-        pages.push(page);
-        return page;
-      });
-      for (const page of pages) {
-        page.unmount();
-      }
-    },
-  });
+  const test = glue.it;
+  const mount = async (): Promise<MountedSessionComponents> => {
+    const page = await glue.mount();
+    onTestFinished(() => {
+      page.unmount();
+    });
+    return page;
+  };
   const session = { project_id: "session-components", user_id: "user-1" };
   const failure = { error: "boom" };
 
   describe("ZitadelSignedIn and ZitadelSignedOut", () => {
-    test("show neither while the first read runs, and neither once it failed", async ({
-      mock,
-      mount,
-    }) => {
-      const gate = Promise.withResolvers<void>();
-      mock.delayNextSessionReadUntil(gate.promise);
+    test("show neither while the first read runs, and neither once it failed", async ({ mock }) => {
+      let release = (): void => {};
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      mock.delayNextSessionReadUntil(released);
       mock.refuseNextSessionRead(502, failure);
 
       const page = await mount();
       expect(store().getSnapshot().status).toBe("loading");
       expect(page.text()).toBe("");
 
-      gate.resolve();
+      release();
       await vi.waitFor(() => {
         expect(store().getSnapshot().status).toBe("error");
       });
       expect(page.text()).toBe("");
     });
 
-    test("show only the signed-in content while a user is signed in", async ({ mount }) => {
+    test("show only the signed-in content while a user is signed in", async () => {
       applySession(session);
       await store().refresh();
 
@@ -92,7 +88,7 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
       });
     });
 
-    test("show only the signed-out content while no user is signed in", async ({ mount }) => {
+    test("show only the signed-out content while no user is signed in", async () => {
       applySession(null);
       await store().refresh();
 
@@ -103,7 +99,7 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
       });
     });
 
-    test("keep the signed-in content when a refresh fails", async ({ mock, mount }) => {
+    test("keep the signed-in content when a refresh fails", async ({ mock }) => {
       applySession(session);
       await store().refresh();
       const page = await mount();
@@ -118,7 +114,7 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
       expect(page.text()).toBe(SIGNED_IN_CONTENT);
     });
 
-    test("keep the signed-out content when a refresh fails", async ({ mock, mount }) => {
+    test("keep the signed-out content when a refresh fails", async ({ mock }) => {
       applySession(null);
       await store().refresh();
       const page = await mount();
@@ -133,7 +129,7 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
       expect(page.text()).toBe(SIGNED_OUT_CONTENT);
     });
 
-    test("keep the signed-in content while a refresh runs", async ({ mock, mount }) => {
+    test("keep the signed-in content while a refresh runs", async ({ mock }) => {
       applySession(session);
       await store().refresh();
       const page = await mount();
@@ -141,21 +137,24 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
         expect(page.text()).toBe(SIGNED_IN_CONTENT);
       });
 
-      const gate = Promise.withResolvers<void>();
-      mock.delayNextSessionReadUntil(gate.promise);
+      let release = (): void => {};
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      mock.delayNextSessionReadUntil(released);
       const refreshed = store().refresh();
 
       await vi.waitFor(() => {
         expect(store().getSnapshot().isRefreshing).toBe(true);
       });
       expect(page.text()).toBe(SIGNED_IN_CONTENT);
-      gate.resolve();
+      release();
       await refreshed;
     });
 
     test.for(["zitadel-signout", "zitadel-session-changed"])(
       "switch to the signed-out content on %s",
-      async (event, { mount }) => {
+      async (event) => {
         applySession(session);
         await store().refresh();
         const page = await mount();
@@ -172,7 +171,7 @@ export function describeSessionComponents(glue: SessionComponentsGlue): void {
       },
     );
 
-    test("switch to the signed-in content on zitadel-session-changed", async ({ mount }) => {
+    test("switch to the signed-in content on zitadel-session-changed", async () => {
       applySession(null);
       await store().refresh();
       const page = await mount();

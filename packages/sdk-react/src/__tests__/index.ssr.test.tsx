@@ -9,7 +9,7 @@ import {
 import { ZitadelSignedIn, ZitadelSignedOut } from "../index";
 import type * as React from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
 import {
@@ -60,6 +60,13 @@ describeSessionComponentsServerRender(async () => {
     </>,
   );
 });
+
+it.each([ZitadelSignedIn, ZitadelSignedOut])(
+  "%o returns what TypeScript 5.0 accepts as a JSX component",
+  (component) => {
+    expectTypeOf(component).returns.toEqualTypeOf<React.JSX.Element>();
+  },
+);
 
 describeServerRenderCases(SDK, renderAttributes);
 
