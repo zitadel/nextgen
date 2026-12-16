@@ -350,6 +350,20 @@ func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *dom
 // this exchange read (in.PreviousTokenID, empty for none), so the caller's
 // transaction rolls back the promotions.
 func (ss sessionStatements) FinalizeExchange(ctx context.Context, in v2session.FinalizeExchangeInput) (*v2session.FinalizeExchangeOutput, error) {
+	var out *v2session.FinalizeExchangeOutput
+	if err := withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
+		var err error
+		out, err = newSessionStatements(tx).finalizeExchange(ctx, in)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// finalizeExchange runs FinalizeExchange's writes on ss's client, which
+// FinalizeExchange has made a transaction.
+func (ss sessionStatements) finalizeExchange(ctx context.Context, in v2session.FinalizeExchangeInput) (*v2session.FinalizeExchangeOutput, error) {
 	deleted, err := execAffected(ctx, ss.client, deleteAuthAttemptByIDStmt, in.ProjectID, in.AttemptID)
 	if err != nil {
 		return nil, err
