@@ -2,6 +2,8 @@
 
 > **Status:** Planning notes  
 > **Area:** 1 of 4 (see [`README.md`](README.md))
+>
+> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 102](../../adrs/102-team-connections.md) holds the decisions, and [Team connections](5-team-connections.md) explains the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
 
 An Identity Provider (IdP) connection is a tenant-owned configuration file that
 defines how Zitadel interacts with external authentication providers (such as
@@ -209,7 +211,7 @@ non-breaking changes.
 | `is_linking_allowed`, `auto_linking` | When the deferred account-linking journey is designed and implemented. |
 | `creation: auto_only` | When the engine has the error branch for incomplete claims ([Provisioning](#provisioning)). Additive enum value. |
 | `is_auto_update` | When per-property verification state exists |
-| `enabled` | **Not planned.** An unlisted connection is already inert. Furthermore, a config flag is a poor mechanism for an emergency disable (due to release latency, and rollbacks would inadvertently re-enable it). Imperative runtime disabling remains an open point. |
+| `enabled` | **Team connections only** ([ADR 102 §2](../../adrs/102-team-connections.md#2-enabled-switches-a-team-connection-off)). It switches one team connection off. It is not valid on a project connection: an unlisted connection is already inert. A team connection is written through the API and is in no release, so the switch takes effect at once and a rollback does not undo it. For a project connection, imperative runtime disabling remains an open point. |
 | `kind`, `audience`, `default_schema` | **Cut completely.** No identified use case or need. |
 
 ## Claim Mapping
@@ -467,6 +469,9 @@ steps (`sso_providers`), always reference connections by their `slug`
       connection with a new ID, and users must sign up again under it.
       Preserving links across an authority change is not included in this
       design.
+      For a team connection this does not work in the first iteration: the
+      email already has an account, so the new connection gives no link
+      ([ADR 102](../../adrs/102-team-connections.md#negative--risks)).
 
 **What a revision may change**: A connection's core identity is defined by its
 slug, its authority, and its subject rule.
@@ -640,7 +645,7 @@ Behaviors this design relies on but does not implement.
 | `is_auto_update` must never silently overwrite a verified property with an unverified value. | [`3-social-login-flow.md`](3-social-login-flow.md) / Engine |
 | Strict linking coverage rules must be enforced when the feature returns. | Deferred account-linking journey |
 | Slug-to-revision resolution must be securely recorded during release-bundle construction. | [#545](https://github.com/zitadel/nextgen/issues/545) bundle constructor, under the [#529](https://github.com/zitadel/nextgen/issues/529) releases epic |
-| The API resolves a slug through the query endpoint (`POST /idps/query` with a `slug` `equals` filter) and strictly enforces uniqueness on creation. There is no get-by-slug endpoint. | Server CRUD API |
+| The API resolves a slug through the query endpoint (`POST /projects/{project_id}/idps/query` with a `slug` `equals` filter) and strictly enforces uniqueness on creation. There is no get-by-slug endpoint. | Server CRUD API |
 | A unique, revision-stable connection id must be established to safely maintain user identity links. | Server CRUD API + Deletion semantics |
 | The identity fields (`protocol`, `subject_claim`, `oidc.issuer`) belong to the connection, not the revision: a revise whose body changes one is refused with `400 idp.field_immutable`. The slug is not compared: it selects the connection, so a body with an existing slug appends a revision and a body with a new slug creates a new connection. The explicit OIDC endpoints stay revisable, all or none (`idp.endpoints_partial`). Hand-authored API writes bypass the CLI check. | Server CRUD API |
 | A resolved client-secret value must be obtainable during the token exchange step. | Deferred secret-store spec (production); the development-runtime env join is [#851](https://github.com/zitadel/nextgen/issues/851) execution work (see [Open Points](#open-points)) |
@@ -684,8 +689,12 @@ Behaviors this design relies on but does not implement.
   This mechanism must be per-environment, execute in seconds, and remain immune
   to config rollbacks.
   Because of these requirements, it must be specified as part of the runtime
-  surface, never as a configuration field.
-  Attempts pin a revision at start
+  surface, not as a configuration field.
+  A team connection has its `enabled` field for this: it is written through
+  the API, takes effect at once and is in no release
+  ([ADR 102 §2](../../adrs/102-team-connections.md#2-enabled-switches-a-team-connection-off)).
+  It is not per environment, and it is not checked again at the callback
+  (ADR 102 §5). For a project connection: attempts pin a revision at start
   ([Immutability and Revisions](#immutability-and-revisions)), so the disable is
   checked again at callback; otherwise it takes effect only for new attempts.
 - **Deletion semantics:** A choice must be made between a "refuse-while-pinned"
