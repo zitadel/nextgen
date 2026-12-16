@@ -92,6 +92,42 @@ describe("signOut()", () => {
     });
   });
 
+  signedIn("shows signed out before any read can answer", async () => {
+    const statuses: string[] = [];
+    const listener = (): void => {
+      statuses.push(sessionStore().getSnapshot().status);
+    };
+    page.addEventListener("zitadel-signout", listener);
+
+    try {
+      await signOut();
+    } finally {
+      page.removeEventListener("zitadel-signout", listener);
+    }
+
+    expect(statuses).toEqual(["unauthenticated"]);
+  });
+
+  signedIn("keeps the hooks' answer while redirectTo leaves the page", async () => {
+    await signOut({ redirectTo: "/bye" });
+
+    expect((await sessionStore().settled()).status).toBe("authenticated");
+  });
+
+  signedIn("shows signed out when redirectTo only moves to a fragment", async () => {
+    await signOut({ redirectTo: "#bye" });
+
+    expect(sessionStore().getSnapshot().status).toBe("unauthenticated");
+  });
+
+  signedIn("leaves the hooks alone when project names another project", async () => {
+    await signOut({
+      project: { projectId: "another-proj", proxyPath: "http://localhost/__nextgen" },
+    });
+
+    expect(sessionStore().getSnapshot().status).toBe("authenticated");
+  });
+
   signedIn("stays on the page without redirectTo", async ({ location }) => {
     await signOut();
 
