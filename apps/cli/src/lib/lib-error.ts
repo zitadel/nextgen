@@ -75,7 +75,7 @@ const statedForAdvice = new WeakMap<ZitadelLibError, Readonly<Record<string, unk
  *
  * @remarks
  * A library states facts: what failed, in a message, and the values it is
- * about, as fields. It never says what to do about it. Every hint and every
+ * about, stated with {@link ZitadelLibError.state}. It never says what to do about it. Every hint and every
  * command to run next is the CLI's, written once in `src/cli/core/advice.ts`
  * under the `reason` the error states.
  */
