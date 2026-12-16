@@ -91,6 +91,9 @@ type dialect struct {
 	getJob            func(ctx context.Context, id string) (*domain.Job, error)
 	schemaNullability []schematest.ColumnNullability
 	liveNullability   func(ctx context.Context) (map[string]map[string]bool, error)
+	// grantSets is set on the run of [forEachAuthzDialect] whose stmts
+	// answer from grant sets ([grantSetStatements]).
+	grantSets bool
 }
 
 // dialects is populated by TestMain for every registered opener.

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -131,3 +132,58 @@ func (s authzResolverStatements) ListAuthzObjectIDs(ctx context.Context, params 
 }
 
 var _ service.AuthzResolverStatements = (*authzResolverStatements)(nil)
+
+// CheckAuthzGrants implements [service.AuthzResolverStatements].
+func (s authzResolverStatements) CheckAuthzGrants(ctx context.Context, params domain.AuthzCheckParams) (domain.AuthzGrantPath, error) {
+	grants := params.CheckGrants(params.GrantSet().Live(time.Now()))
+	if len(grants) == 0 {
+		return "", nil
+	}
+	var c statementCompiler
+	authz.WriteCheckAuthzGrants(&c, postgresAuthzEnv(), params, grants)
+	var rank *int64
+	if err := s.client.QueryRow(ctx, c.String(), c.args...).Scan(&rank); err != nil {
+		return "", wrapError(err)
+	}
+	if rank == nil {
+		return "", nil
+	}
+	return domain.AuthzGrantPathOfRank(int(*rank)), nil
+}
+
+// GetAuthzGrantSet implements [service.AuthzResolverStatements].
+func (s authzResolverStatements) GetAuthzGrantSet(ctx context.Context, params domain.AuthzGrantSetParams) (*domain.AuthzGrantSet, error) {
+	var c statementCompiler
+	authz.WriteAuthzGrantSet(&c, postgresAuthzEnv(), params)
+	rows, err := s.client.Query(ctx, c.String(), c.args...)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	set := &domain.AuthzGrantSet{ProjectID: params.ProjectID, Grants: []domain.AuthzGrant{}}
+	for rows.Next() {
+		var (
+			grant domain.AuthzGrant
+			path  string
+			scope string
+		)
+		if err := rows.Scan(&grant.Relation, &path, &grant.ExpiresAt, &scope, &grant.ScopeID); err != nil {
+			return nil, wrapError(err)
+		}
+		if domain.AuthzGrantPath(path) == authz.GrantSetActiveRow {
+			set.Active = true
+			continue
+		}
+		grant.Path = domain.AuthzGrantPath(path)
+		if kind := domain.AuthzScopeKind(scope); kind != domain.AuthzScopeKindProject {
+			grant.ScopeKind = kind
+		} else {
+			grant.ScopeID = ""
+		}
+		set.Grants = append(set.Grants, grant)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
+	}
+	return set, nil
+}

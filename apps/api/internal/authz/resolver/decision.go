@@ -47,7 +47,44 @@ const (
 	PathPlatformAdmin
 	// PathSessionUser: the caller is the session's own user (ADR 094 §2).
 	PathSessionUser
+	// PathDirect, PathTeam and PathOwningTeam: a platform principal's grant
+	// set allowed it (ADR 102 §3), through a role on the project, a role a
+	// team of the principal holds there, or a role on the team holding the
+	// project (ADR 053 §8). A check without a grant set answers PathGrant for
+	// each.
+	PathDirect
+	PathTeam
+	PathOwningTeam
 )
+
+// PathOfGrant is the Path a grant of path allowed through.
+func PathOfGrant(path domain.AuthzGrantPath) Path {
+	switch path {
+	case domain.AuthzGrantPathDirect:
+		return PathDirect
+	case domain.AuthzGrantPathTeam:
+		return PathTeam
+	case domain.AuthzGrantPathOwningTeam:
+		return PathOwningTeam
+	case domain.AuthzGrantPathPlatformAdmin:
+		return PathPlatformAdmin
+	default:
+		return PathNone
+	}
+}
+
+// Recorded reports whether the request's events record p as what
+// authorized it (metadata.authorization.path): the platform admin path, and
+// the paths of a grant set. A grant on the project a check read itself is
+// not recorded.
+func (p Path) Recorded() bool {
+	switch p {
+	case PathPlatformAdmin, PathDirect, PathTeam, PathOwningTeam:
+		return true
+	default:
+		return false
+	}
+}
 
 func (p Path) String() string {
 	switch p {
@@ -59,6 +96,12 @@ func (p Path) String() string {
 		return domain.EventAuthorizationPathPlatformAdmin
 	case PathSessionUser:
 		return "session_user"
+	case PathDirect:
+		return string(domain.AuthzGrantPathDirect)
+	case PathTeam:
+		return string(domain.AuthzGrantPathTeam)
+	case PathOwningTeam:
+		return string(domain.AuthzGrantPathOwningTeam)
 	default:
 		return fmt.Sprintf("Path(%d)", uint8(p))
 	}

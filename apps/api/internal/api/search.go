@@ -325,9 +325,9 @@ func (h *Handler) searchSessionGates(ctx context.Context, stmts service.AuthzRes
 	for i, projectID := range ids {
 		switch decisions[i] {
 		case resolver.DecisionAllow:
-			if paths[i] == resolver.PathPlatformAdmin && !marked {
-				markPlatformAdmin(ctx, scope)
-				marked = true
+			if paths[i].Recorded() && !marked {
+				markAuthorization(ctx, scope, paths[i])
+				marked = paths[i] == resolver.PathPlatformAdmin
 			}
 			gates = append(gates, projectListGate{projectID: projectID, allow: true})
 		case resolver.DecisionForbidden:

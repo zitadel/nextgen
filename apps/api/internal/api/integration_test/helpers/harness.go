@@ -69,6 +69,10 @@ type Harness struct {
 	// names this user of the platform project (ADR 098 §2). Set it before
 	// the first request: the services read it when they are built.
 	RootUserID string
+	// PlatformAuthority is how the security handler learns about a platform
+	// credential: PlatformAuthorityLocal, PlatformAuthorityHTTP or
+	// PlatformAuthorityLegacy. Empty reads PlatformAuthorityEnv, then local.
+	PlatformAuthority string
 
 	clientDocumentHost dependency[*ClientDocumentHost]
 	assertionIssuer    dependency[*AssertionIssuer]

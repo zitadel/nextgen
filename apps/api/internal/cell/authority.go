@@ -2,6 +2,7 @@ package cell
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -39,26 +40,54 @@ type Grant struct {
 	Relation  string     `json:"relation"`
 	Path      GrantPath  `json:"path"`
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	// Scope narrows the grant to part of the project: "team" for the
+	// resources of the team ScopeID, "resource" for the resource ScopeID;
+	// empty for the whole project. Roles granted through the API are
+	// project-wide; a narrower one is a role assignment written on the
+	// project itself, which a check of the project honors as before.
+	Scope   string `json:"scope,omitempty"`
+	ScopeID string `json:"scope_id,omitempty"`
 }
 
 // Principal is who a platform credential stands for.
 type Principal struct {
-	// UserID is the platform user or agent the credential belongs to.
+	// UserID is the platform user or agent the credential belongs to; empty
+	// for a credential that names no person: a session nobody has signed in
+	// to yet, or a secret of the platform project.
 	UserID string `json:"user_id"`
+	// HomeProjectID is the project the credential belongs to: the platform
+	// project.
+	HomeProjectID string `json:"home_project_id"`
 	// Active is false for a deactivated user; such a principal is refused.
 	Active bool `json:"active"`
 	// TokenID and TokenType name the credential for the event's actor.
 	TokenID   string `json:"token_id"`
 	TokenType string `json:"token_type"`
+	// ClientID is the OAuth client an access token was issued to, for the
+	// event's actor; empty for any other credential.
+	ClientID string `json:"client_id,omitempty"`
 	// SessionID is the session the credential belongs to, when it has one.
 	SessionID string `json:"session_id,omitempty"`
-	// Scopes and Ceiling are what the credential may do at most.
+	// Scopes are the scopes the credential was issued with. Ceiling says
+	// what they are: CeilingScopes for a token issued for a person, whose
+	// scopes are the most it may be used for (never a grant); empty for a
+	// session, which has none, and for a secret, whose scopes are its own.
 	Scopes  []string `json:"scopes,omitempty"`
 	Ceiling string   `json:"ceiling,omitempty"`
 	// DefaultResidency is the residency of the principal's team, used when a
 	// signed-in create names none.
 	DefaultResidency string `json:"default_residency,omitempty"`
 }
+
+// CeilingScopes is Principal.Ceiling of a token issued for a person: its
+// Scopes are a ceiling on what the person's grants allow.
+const CeilingScopes = "scopes"
+
+// ErrRefused is the platform's "no": the credential is not one it accepts,
+// or no longer. A PlatformAuthority wraps it; a cell answers it with 401.
+// Every other error of Authorize means the platform could not answer, and
+// is never a refusal.
+var ErrRefused = errors.New("cell: the platform refused the credential")
 
 // AuthorizeRequest asks the platform about one platform credential. ProjectID
 // is empty for a question that names no project yet: a signed-in create.
@@ -84,9 +113,9 @@ type Answer struct {
 // on a project. An `all` or `platform` server answers from its own database;
 // a cell asks the platform over /_cp/v1/authorize.
 //
-// Errors follow internal/AGENTS.md: a credential that is refused is a
-// domain error that means "no" (401/403); a platform that cannot be reached
-// is a server fault (503 platform.unavailable), never a refusal.
+// Errors follow internal/AGENTS.md: a credential that is refused is
+// ErrRefused, which means "no" (401); a platform that cannot be reached is
+// a server fault (503), never a refusal.
 type PlatformAuthority interface {
 	Authorize(ctx context.Context, req AuthorizeRequest) (*Answer, error)
 }

@@ -17,7 +17,7 @@ import (
 // search index. Each answers per project exactly what its one-project form
 // answers, and each range still stops at its limit.
 func TestSearchAcrossProjectsStatements(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		granted, grantedSchema := ensureUserTestProject(t, d.stmts)
 		scopedProject, _ := ensureUserTestProject(t, d.stmts)
 		foreign, _ := ensureUserTestProject(t, d.stmts)

@@ -49,7 +49,7 @@ func (g foreignTeamGrant) checkParams(objectType, relation string) domain.AuthzC
 }
 
 func TestAuthzResolver_Home(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		check := func(t *testing.T, params domain.AuthzCheckParams) (bool, bool) {
 			t.Helper()
 			allowed, foothold, _, err := d.stmts.CheckAuthz(t.Context(), params)
@@ -139,6 +139,7 @@ func TestAuthzResolver_Home(t *testing.T) {
 		})
 
 		t.Run("local membership shortcut ignores distinct home", func(t *testing.T) {
+			skipUnreachableForGrantSets(t, d)
 			customer := ensureProject(t, d.stmts)
 			platform, schemaURL := ensureUserTestProject(t, d.stmts)
 			userID := newPrincipalUser(t, d.stmts, platform, schemaURL, "user_local_"+uniqueSuffix(t))

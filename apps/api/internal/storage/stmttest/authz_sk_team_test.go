@@ -14,7 +14,7 @@ import (
 )
 
 func TestAuthzAssignment_SKTeamProjectScopeRejected(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)
 		teamID := "team_sk_mint_" + uniqueSuffix(t)
 		require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamID)))
@@ -32,7 +32,7 @@ func TestAuthzAssignment_SKTeamProjectScopeRejected(t *testing.T) {
 // a project-wide grant" case.
 // ConstraintTeamID still limits Check/List to the token team via membership.
 func TestAuthzSKTeam_OutsideTeamDeny(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)
 		teamIn := "team_sk_in_" + uniqueSuffix(t)
 		teamOut := "team_sk_out_" + uniqueSuffix(t)
@@ -113,7 +113,7 @@ func TestAuthzSKTeam_OutsideTeamDeny(t *testing.T) {
 // TestAuthzSKTeam_NonUserResourceCheckListParity pins that Check and List
 // agree for team-scoped non-user RSI rows (RSI.team_id / ResourceTeamID).
 func TestAuthzSKTeam_NonUserResourceCheckListParity(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)
 		teamIn := "team_sk_brand_in_" + uniqueSuffix(t)
 		teamOut := "team_sk_brand_out_" + uniqueSuffix(t)

@@ -15,7 +15,7 @@ import (
 )
 
 func TestAuthzResolver_OracleAgreement(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		persisted, err := d.stmts.LoadCatalogMutations(t.Context(), domain.SystemCatalogID)
 		require.NoError(t, err)
 
@@ -207,7 +207,7 @@ func TestAuthzResolver_OracleAgreement(t *testing.T) {
 // (the #1117 foothold-home contract). Platform home only: empty-home miss is
 // owned by TestAuthzResolver_Home.
 func TestAuthzResolver_OracleAgreementForeignTeamGrant(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
+	forEachAuthzDialect(t, func(t *testing.T, d dialect) {
 		grant := seedForeignTeamGrant(t, d.stmts, true)
 		res := "usr_ora_ft_" + uniqueSuffix(t)
 		require.NoError(t, d.stmts.UpsertResourceScope(t.Context(), domain.NewUserResourceScope(grant.customer, res)))
