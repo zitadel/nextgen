@@ -12,8 +12,11 @@ class Throwing extends AbstractSanityCheck {
   readonly path = "zitadel.json";
   protected readonly summary = "fine";
 
-  constructor(private readonly error: Error) {
+  private readonly error: Error;
+
+  constructor(error: Error) {
     super();
+    this.error = error;
   }
 
   protected verify(): Promise<void> {
