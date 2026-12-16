@@ -267,6 +267,8 @@ They are for display only and are not access control. Do not put private data in
 
 Qwik serializes the content into a server-rendered page, so it is in the page source even while it is not shown.
 
+A `<Slot />` of your own component does not render inside them, and styles from `useStylesScoped$` do not reach their content. Put them where the content is written, and style the content with a global stylesheet.
+
 ## Reading the signed-in user in components
 
 `useUser` from `@zitadel/sdk-qwik-router/components` is the hook that `sdk-qwik` exports, re-exported here by name.

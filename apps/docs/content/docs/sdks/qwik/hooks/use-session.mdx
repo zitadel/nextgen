@@ -49,6 +49,8 @@ They are for display only and are not access control. Do not put private data in
 
 Qwik serializes the content into a server-rendered page, so it is in the page source even while it is not shown.
 
+A `<Slot />` of your own component does not render inside them, and styles from `useStylesScoped$` do not reach their content. Put them where the content is written, and style the content with a global stylesheet.
+
 ## Setup
 
 The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/qwik#wire-the-sdk-into-your-app).

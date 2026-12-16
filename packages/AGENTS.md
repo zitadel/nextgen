@@ -162,10 +162,10 @@ shared cases once" above).
   and README. Every other widget SDK carries the early-event case in `sdk-core`'s contract spec,
   and `LAZY_CALLBACK_SDKS` there names the exception.
 
-- **`ZitadelSignedIn`/`ZitadelSignedOut` render their children bare in every SDK:** no wrapper
-  element and no CSS hiding, which break tables, lists and layouts and run hidden widgets.
-- **Qwik's session components pass children as a prop, never through a conditional `<Slot />`,**
-  which Qwik does not remove again on a server-rendered page. jsdom-style tests do not catch it.
+- **Render `ZitadelSignedIn`/`ZitadelSignedOut` children bare,** with no wrapper element and no
+  CSS hiding: a wrapper breaks tables and lists, and hidden widgets still run.
+- **Pass Qwik's session-component children as a prop, never a `<Slot />`:** on a server-rendered
+  page a Slot leaks table rows or stays after sign-out. Keep its documented Slot and style limits.
 
 ### Naming hooks and reads
 

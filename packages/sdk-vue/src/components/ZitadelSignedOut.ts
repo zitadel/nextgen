@@ -6,9 +6,9 @@ import { useSession } from "../hooks/session.js";
 /**
  * Shows its content only while no user is signed in, for an app's own UI.
  *
- * It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
- * the session is loading and when the first read failed; use `useSession` to render those states. A
- * session revoked elsewhere shows after `refresh()` or a reload.
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `useSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
  *
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.

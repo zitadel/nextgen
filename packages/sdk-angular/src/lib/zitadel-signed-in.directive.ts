@@ -14,9 +14,9 @@ import { injectSession } from "./hooks/inject-session.js";
 /**
  * Shows its content only while a user is signed in, for an app's own UI.
  *
- * It reads the same session as `injectSession` and takes no props. It shows nothing on the server, while
- * the session is loading and when the first read failed; use `injectSession` to render those states. A
- * session revoked elsewhere shows after `refresh()` or a reload.
+ * It reads the same session as `injectSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `injectSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
  *
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.

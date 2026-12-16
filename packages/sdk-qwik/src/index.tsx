@@ -656,15 +656,16 @@ const SessionContent = component$(
 /**
  * Shows its content only while a user is signed in, for an app's own UI.
  *
- * It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
- * the session is loading and when the first read failed; use `useSession` to render those states. A
- * session revoked elsewhere shows after `refresh()` or a reload.
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `useSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
  *
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
  *
  * Qwik serializes the content into a server-rendered page, so it is in the page source even while
- * it is not shown.
+ * it is not shown. The content is passed on as a prop, so a `<Slot />` of your own component does
+ * not render inside it, and styles from `useStylesScoped$` do not reach it.
  *
  * @example
  * ```tsx
@@ -685,15 +686,16 @@ export const ZitadelSignedIn = (props: { children?: JSXOutput }) => {
 /**
  * Shows its content only while no user is signed in, for an app's own UI.
  *
- * It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
- * the session is loading and when the first read failed; use `useSession` to render those states. A
- * session revoked elsewhere shows after `refresh()` or a reload.
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `useSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
  *
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
  *
  * Qwik serializes the content into a server-rendered page, so it is in the page source even while
- * it is not shown.
+ * it is not shown. The content is passed on as a prop, so a `<Slot />` of your own component does
+ * not render inside it, and styles from `useStylesScoped$` do not reach it.
  *
  * @example
  * ```tsx

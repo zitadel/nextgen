@@ -144,6 +144,8 @@ They are for display only and are not access control. Do not put private data in
 
 Qwik serializes the content into a server-rendered page, so it is in the page source even while it is not shown.
 
+A `<Slot />` of your own component does not render inside them, and styles from `useStylesScoped$` do not reach their content. Put them where the content is written, and style the content with a global stylesheet.
+
 ## Reading the signed-in user
 
 `useUser()` reads who is signed in, for an app's own UI that needs only the user. It is the user view of the session: it shares the read of `useSession()`, so a page that uses both causes one request, and it never carries a token. It takes no options and reads the project that `configureZitadel()` set up. The result holds `status`, which is `loading`, `authenticated`, `unauthenticated` or `error`; `user`, the client-safe identity or `null`; `error`; `isRefreshing`; and `refresh()`, which reads the session again and updates every component that uses the hook. The result is a Qwik store, so read its fields in the component's JSX and do not destructure it before the JSX. `loading` means unknown and `error` means no answer yet, and neither means signed out.
