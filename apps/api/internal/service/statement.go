@@ -685,6 +685,10 @@ type AuthAttemptStatements interface {
 	GetAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) (*domain.AuthAttempt, error)
 	GetAuthAttemptByHandoffToken(ctx context.Context, projectID string, handoffToken []byte) (*domain.AuthAttempt, error)
 	DeleteAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) error
+	// DeleteUserAuthAttempts deletes every auth attempt of the project whose
+	// verified user is userID, handed off or not, with its checks. An attempt
+	// that has verified no user is nobody's and stays.
+	DeleteUserAuthAttempts(ctx context.Context, projectID, userID string) error
 	// HandoffAuthAttempt stores the handoff token only on an attempt that was not
 	// handed off yet, so two concurrent handoffs cannot both return a token. The
 	// loser gets ErrAuthAttemptAlreadyHandedOff; a missing attempt still gets a

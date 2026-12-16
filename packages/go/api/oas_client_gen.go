@@ -1166,9 +1166,11 @@ type Invoker interface {
 	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
 	//
 	// Removing it ends the user's other sessions, whichever way they signed in, and their personal access
-	// tokens, as setting a password does. The session of the request stays. It emits
-	// `auth.factor.passkey.removed`, one `session.deleted` per ended session, and `auth.token.revoked` for
-	// the tokens that ended. The browser or password manager still holds its copy of the passkey.
+	// tokens, as setting a password does. The session of the request stays. It also deletes the user's
+	// auth attempts, so a sign-in verified before the removal cannot be handed off or exchanged after it.
+	// It emits `auth.factor.passkey.removed`, one `session.deleted` per ended session, and
+	// `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its copy
+	// of the passkey.
 	//
 	// With `project_id`, the passkey is removed only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -1200,9 +1202,11 @@ type Invoker interface {
 	// A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
 	//
 	// Removing it ends the user's other sessions, whichever way they signed in, and their personal access
-	// tokens, as setting a password does. The session of the request stays. It emits
-	// `auth.factor.passkey.removed`, one `session.deleted` per ended session, and `auth.token.revoked` for
-	// the tokens that ended. The browser or password manager still holds its copy of the passkey.
+	// tokens, as setting a password does. The session of the request stays. It also deletes the user's
+	// auth attempts, so a sign-in verified before the removal cannot be handed off or exchanged after it.
+	// It emits `auth.factor.passkey.removed`, one `session.deleted` per ended session, and
+	// `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its copy
+	// of the passkey.
 	//
 	// With `project_id`, the passkey is removed only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -1312,10 +1316,11 @@ type Invoker interface {
 	// `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
 	// does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
 	//
-	// Removing it ends all of the user's sessions and their personal access tokens. It emits
-	// `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended session,
-	// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
-	// copy of the passkey.
+	// Removing it ends all of the user's sessions and their personal access tokens, and deletes the user's
+	// auth attempts, so a sign-in verified before the removal cannot be handed off or exchanged after it.
+	// It emits `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended
+	// session, and `auth.token.revoked` for the tokens that ended. The browser or password manager still
+	// holds its copy of the passkey.
 	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
@@ -1416,10 +1421,11 @@ type Invoker interface {
 	// `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
 	// does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
 	//
-	// Removing it ends all of the user's sessions and their personal access tokens. It emits
-	// `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended session,
-	// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
-	// copy of the passkey.
+	// Removing it ends all of the user's sessions and their personal access tokens, and deletes the user's
+	// auth attempts, so a sign-in verified before the removal cannot be handed off or exchanged after it.
+	// It emits `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended
+	// session, and `auth.token.revoked` for the tokens that ended. The browser or password manager still
+	// holds its copy of the passkey.
 	//
 	// Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 	// platform project, the caller must also hold, on every other project, at least each role the user
@@ -11464,9 +11470,11 @@ func (c *Client) sendDeactivateTeam(ctx context.Context, params DeactivateTeamPa
 // A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
 //
 // Removing it ends the user's other sessions, whichever way they signed in, and their personal access
-// tokens, as setting a password does. The session of the request stays. It emits
-// `auth.factor.passkey.removed`, one `session.deleted` per ended session, and `auth.token.revoked` for
-// the tokens that ended. The browser or password manager still holds its copy of the passkey.
+// tokens, as setting a password does. The session of the request stays. It also deletes the user's
+// auth attempts, so a sign-in verified before the removal cannot be handed off or exchanged after it.
+// It emits `auth.factor.passkey.removed`, one `session.deleted` per ended session, and
+// `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its copy
+// of the passkey.
 //
 // With `project_id`, the passkey is removed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -11672,9 +11680,11 @@ func (c *Client) sendDeleteMyPasskey(ctx context.Context, params DeleteMyPasskey
 // A passkey that does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
 //
 // Removing it ends the user's other sessions, whichever way they signed in, and their personal access
-// tokens, as setting a password does. The session of the request stays. It emits
-// `auth.factor.passkey.removed`, one `session.deleted` per ended session, and `auth.token.revoked` for
-// the tokens that ended. The browser or password manager still holds its copy of the passkey.
+// tokens, as setting a password does. The session of the request stays. It also deletes the user's
+// auth attempts, so a sign-in verified before the removal cannot be handed off or exchanged after it.
+// It emits `auth.factor.passkey.removed`, one `session.deleted` per ended session, and
+// `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its copy
+// of the passkey.
 //
 // With `project_id`, the passkey is removed only when the session belongs to that project. The request
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -12529,10 +12539,11 @@ func (c *Client) sendDeletePlatformUser(ctx context.Context, params DeletePlatfo
 // `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
 // does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
 //
-// Removing it ends all of the user's sessions and their personal access tokens. It emits
-// `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended session,
-// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
-// copy of the passkey.
+// Removing it ends all of the user's sessions and their personal access tokens, and deletes the user's
+// auth attempts, so a sign-in verified before the removal cannot be handed off or exchanged after it.
+// It emits `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended
+// session, and `auth.token.revoked` for the tokens that ended. The browser or password manager still
+// holds its copy of the passkey.
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user
@@ -13437,10 +13448,11 @@ func (c *Client) sendDeleteUser(ctx context.Context, params DeleteUserParams) (r
 // `deleteMyPasskey`, no proof is needed and the user's last passkey can be removed. A passkey that
 // does not exist, or belongs to another user, answers `404` `user.passkey_not_found`.
 //
-// Removing it ends all of the user's sessions and their personal access tokens. It emits
-// `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended session,
-// and `auth.token.revoked` for the tokens that ended. The browser or password manager still holds its
-// copy of the passkey.
+// Removing it ends all of the user's sessions and their personal access tokens, and deletes the user's
+// auth attempts, so a sign-in verified before the removal cannot be handed off or exchanged after it.
+// It emits `auth.factor.passkey.removed` with the caller as the actor, one `session.deleted` per ended
+// session, and `auth.token.revoked` for the tokens that ended. The browser or password manager still
+// holds its copy of the passkey.
 //
 // Who may call it ([ADR 094] §4): an admin of the user's project. For a user of the deployment's
 // platform project, the caller must also hold, on every other project, at least each role the user

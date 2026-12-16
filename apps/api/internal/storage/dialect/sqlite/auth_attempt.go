@@ -29,6 +29,11 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`
 
 	deleteAuthAttemptByIDStmt = `DELETE FROM auth_attempts WHERE project_id = ? AND id = ?`
+	// The user check names an attempt's user; idx_checks_user serves the
+	// subquery.
+	deleteUserAuthAttemptsStmt = `DELETE FROM auth_attempts WHERE project_id = ?1 AND id IN (` +
+		`SELECT auth_attempt_id FROM checks` +
+		` WHERE project_id = ?1 AND type = ?3 AND auth_attempt_id IS NOT NULL AND json_extract(factor_payload, '$.UserID') = ?2)`
 
 	handoffAuthAttemptStmt = `UPDATE auth_attempts SET handoff_token = ?, handed_off_at = ? WHERE project_id = ? AND id = ? AND handed_off_at IS NULL RETURNING handed_off_at`
 
@@ -385,6 +390,12 @@ func scanAuthAttemptRows(rows *sql.Rows, attempt *domain.AuthAttempt) error {
 // DeleteAuthAttemptByID implements [service.AuthAttemptStatements].
 func (as authAttemptStatements) DeleteAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) error {
 	_, err := as.client.Exec(ctx, deleteAuthAttemptByIDStmt, projectID, authAttemptID)
+	return wrapError(err)
+}
+
+// DeleteUserAuthAttempts implements [service.AuthAttemptStatements].
+func (as authAttemptStatements) DeleteUserAuthAttempts(ctx context.Context, projectID, userID string) error {
+	_, err := as.client.Exec(ctx, deleteUserAuthAttemptsStmt, projectID, userID, domain.AuthCheckTypeUser)
 	return wrapError(err)
 }
 

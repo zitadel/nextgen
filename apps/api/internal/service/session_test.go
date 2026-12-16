@@ -869,7 +869,10 @@ func TestEndOtherSessionsAction(t *testing.T) {
 	t.Run("with no session to keep, every session ends and each is recorded", func(t *testing.T) {
 		t.Parallel()
 		svc, stmts, events := fixture(t)
-		stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), project, user, "").Return([]string{"sess_1", "sess_2"}, nil)
+		gomock.InOrder(
+			stmts.EXPECT().DeleteUserAuthAttempts(gomock.Any(), project, user).Return(nil),
+			stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), project, user, "").Return([]string{"sess_1", "sess_2"}, nil),
+		)
 
 		require.NoError(t, svc.DeletePasskey(t.Context(), input))
 
@@ -890,17 +893,31 @@ func TestEndOtherSessionsAction(t *testing.T) {
 	t.Run("with no session left, only the removal is recorded", func(t *testing.T) {
 		t.Parallel()
 		svc, stmts, events := fixture(t)
-		stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), project, user, "").Return(nil, nil)
+		gomock.InOrder(
+			stmts.EXPECT().DeleteUserAuthAttempts(gomock.Any(), project, user).Return(nil),
+			stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), project, user, "").Return(nil, nil),
+		)
 
 		require.NoError(t, svc.DeletePasskey(t.Context(), input))
 
 		require.Len(t, *events, 1)
 	})
 
+	t.Run("auth attempts that cannot be deleted fail the removal", func(t *testing.T) {
+		t.Parallel()
+		svc, stmts, _ := fixture(t)
+		stmts.EXPECT().DeleteUserAuthAttempts(gomock.Any(), project, user).Return(errors.New("database is gone"))
+
+		assert.ErrorIs(t, svc.DeletePasskey(t.Context(), input), domain.ErrInternal(nil))
+	})
+
 	t.Run("sessions that cannot be ended fail the removal", func(t *testing.T) {
 		t.Parallel()
 		svc, stmts, _ := fixture(t)
-		stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), project, user, "").Return(nil, errors.New("database is gone"))
+		gomock.InOrder(
+			stmts.EXPECT().DeleteUserAuthAttempts(gomock.Any(), project, user).Return(nil),
+			stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), project, user, "").Return(nil, errors.New("database is gone")),
+		)
 
 		assert.ErrorIs(t, svc.DeletePasskey(t.Context(), input), domain.ErrInternal(nil))
 	})

@@ -358,6 +358,19 @@ func TestMyPasskeys(t *testing.T) {
 		assert.ElementsMatch(t, []string{string(domain.EventTypeSessionDeleted), string(domain.EventTypeAuthFactorPasskeyRemoved)}, types)
 	})
 
+	for name, finish := range signInFinishes {
+		t.Run("after a removal "+name, func(t *testing.T) {
+			t.Parallel()
+			userID := newUser(t)
+			client := signedIn(t, userID)
+			register(t, userID)
+			finish(t, project.ID, userID, newUser(t), func(t *testing.T, passkeyID string) {
+				resp := remove(t, client, passkeyID)
+				require.IsType(t, &api.DeleteMyPasskeyNoContent{}, resp, helpers.MustMarshal(t, resp))
+			})
+		})
+	}
+
 	t.Run("a session that signed in long ago cannot remove one", func(t *testing.T) {
 		t.Parallel()
 		userID := newUser(t)
@@ -499,6 +512,102 @@ func TestMyPasskeys(t *testing.T) {
 	})
 }
 
+// verifyWithPasskey signs userID in with the credential on a new auth attempt
+// and returns that attempt's id. The error is the verification's.
+func verifyWithPasskey(t *testing.T, projectID, userID string, authenticator virtualwebauthn.Authenticator, credential virtualwebauthn.Credential) (string, error) {
+	t.Helper()
+	rp := helpers.PasskeyRelyingParty
+	origin, err := url.Parse(rp.Origin)
+	require.NoError(t, err)
+	attempts := harness.EnsureAuthAttemptService(t)
+	attempt, err := attempts.Create(t.Context(), service.CreateAuthAttemptInput{ProjectID: projectID})
+	require.NoError(t, err)
+	_, err = harness.EnsureServiceDB(t).Statements().SetAuthAttemptFactor(t.Context(), projectID, attempt.ID, &domain.AuthFactorUser{UserID: userID}, userID)
+	require.NoError(t, err)
+	issued, err := attempts.IssueChallenge(t.Context(), service.IssueChallengeInput{
+		ProjectID: projectID,
+		AttemptID: attempt.ID,
+		Challenge: service.PasskeyChallenge{RPID: rp.ID, RPOrigins: []url.URL{*origin}},
+	})
+	require.NoError(t, err)
+	found, ok := issued.ChallengeByType(domain.AuthCheckTypePasskey)
+	require.True(t, ok)
+	challenge, ok := found.(*domain.AuthChallengePasskey)
+	require.True(t, ok)
+	options, err := domain.BuildPasskeyRequestOptions(challenge)
+	require.NoError(t, err)
+	assertionOptions, err := virtualwebauthn.ParseAssertionOptions(string(options))
+	require.NoError(t, err)
+	assertion := virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *assertionOptions)
+	_, err = attempts.VerifyProof(t.Context(), service.VerifyProofInput{
+		ProjectID:   projectID,
+		AttemptID:   attempt.ID,
+		ChallengeID: found.GetID(),
+		Proof:       service.PasskeyProof{AssertionResponse: []byte(assertion)},
+	})
+	return attempt.ID, err
+}
+
+// signInFinishes are the ways a sign-in of userID, verified with a passkey
+// before that passkey is removed by remove, can be finished afterwards, and
+// what each must answer. bystanderID is another user of the project.
+var signInFinishes = map[string]func(t *testing.T, projectID, userID, bystanderID string, remove func(t *testing.T, passkeyID string)){
+	"an attempt verified with the passkey cannot be handed off": func(t *testing.T, projectID, userID, _ string, remove func(*testing.T, string)) {
+		id, authenticator, credential := registerSignInPasskey(t, projectID, userID)
+		attemptID, err := verifyWithPasskey(t, projectID, userID, authenticator, credential)
+		require.NoError(t, err)
+
+		remove(t, id)
+
+		_, err = harness.EnsureAuthAttemptService(t).Handoff(t.Context(), service.HandoffInput{ProjectID: projectID, AttemptID: attemptID})
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptNotFound())
+	},
+	"a handoff token issued before it cannot be exchanged": func(t *testing.T, projectID, userID, _ string, remove func(*testing.T, string)) {
+		id, authenticator, credential := registerSignInPasskey(t, projectID, userID)
+		token := handOffWithPasskey(t, projectID, userID, authenticator, credential)
+
+		remove(t, id)
+
+		_, err := harness.EnsureSessionService(t).Exchange(t.Context(), service.ExchangeInput{ProjectID: projectID, HandoffToken: token})
+		assert.ErrorIs(t, err, domain.ErrSessionInvalidHandoffToken())
+	},
+	"another user's handoff token still exchanges": func(t *testing.T, projectID, userID, bystanderID string, remove func(*testing.T, string)) {
+		id, _, _ := registerSignInPasskey(t, projectID, userID)
+		_, authenticator, credential := registerSignInPasskey(t, projectID, bystanderID)
+		token := handOffWithPasskey(t, projectID, bystanderID, authenticator, credential)
+
+		remove(t, id)
+
+		_, err := harness.EnsureSessionService(t).Exchange(t.Context(), service.ExchangeInput{ProjectID: projectID, HandoffToken: token})
+		assert.NoError(t, err)
+	},
+}
+
+// registerSignInPasskey registers a passkey for userID that can sign them in,
+// and returns its id with the authenticator and credential that hold it.
+func registerSignInPasskey(t *testing.T, projectID, userID string) (string, virtualwebauthn.Authenticator, virtualwebauthn.Credential) {
+	t.Helper()
+	authenticator, credential := harness.RegisterPasskeyCredential(t, projectID, userID, "Sign-in")
+	stored, err := harness.EnsureUserPasskeyFixture(t).ListByUser(t.Context(), projectID, userID)
+	require.NoError(t, err)
+	for _, passkey := range stored {
+		if passkey.CredentialID == domain.EncodePasskeyCredentialID(credential.ID) {
+			return passkey.ID, authenticator, credential
+		}
+	}
+	require.FailNow(t, "the registered passkey is not stored")
+	return "", authenticator, credential
+}
+
+func handOffWithPasskey(t *testing.T, projectID, userID string, authenticator virtualwebauthn.Authenticator, credential virtualwebauthn.Credential) string {
+	t.Helper()
+	attemptID, err := verifyWithPasskey(t, projectID, userID, authenticator, credential)
+	require.NoError(t, err)
+	handedOff, err := harness.EnsureAuthAttemptService(t).Handoff(t.Context(), service.HandoffInput{ProjectID: projectID, AttemptID: attemptID})
+	require.NoError(t, err)
+	return handedOff.HandoffToken.Plain()
+}
+
 // passkeyRemovalEvents returns the session.deleted and
 // auth.factor.passkey.removed events of userID. It reads the store, because
 // the event service lists nothing of a project nobody has claimed.
@@ -529,9 +638,8 @@ func TestDeleteUserPasskey(t *testing.T) {
 		passkey string
 		session *domain.Session
 	}
-	arrange := func(t *testing.T, project *domain.Project) fixture {
+	newUser := func(t *testing.T, project *domain.Project, schemaURL string) string {
 		t.Helper()
-		schemaURL := harness.CreateUserSchema(t, project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
 		userID := "user_admpk" + helpers.RandString(10)
 		email, err := domain.NewCreateAttribute("email", userID+"@example.com", domain.AttributeUniquenessUnspecified)
 		require.NoError(t, err)
@@ -541,6 +649,11 @@ func TestDeleteUserPasskey(t *testing.T) {
 			ID:         userID,
 			Attributes: domain.CreateAttributes{*email},
 		}))
+		return userID
+	}
+	arrangeWith := func(t *testing.T, project *domain.Project, schemaURL string) fixture {
+		t.Helper()
+		userID := newUser(t, project, schemaURL)
 		id := "upk_" + helpers.RandString(10)
 		require.NoError(t, harness.EnsureUserPasskeyFixture(t).Create(t.Context(), &domain.CreateUserPasskey{
 			ID:           id,
@@ -551,6 +664,10 @@ func TestDeleteUserPasskey(t *testing.T) {
 			Transports:   []string{},
 		}))
 		return fixture{project: project, userID: userID, passkey: id, session: harness.CreateActiveSession(t, project.ID, userID)}
+	}
+	arrange := func(t *testing.T, project *domain.Project) fixture {
+		t.Helper()
+		return arrangeWith(t, project, harness.CreateUserSchema(t, project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema))
 	}
 	newProject := func(t *testing.T) *domain.Project {
 		t.Helper()
@@ -614,37 +731,9 @@ func TestDeleteUserPasskey(t *testing.T) {
 		f := arrange(t, newProject(t))
 		keptAuthenticator, kept := harness.RegisterPasskeyCredential(t, f.project.ID, f.userID, "Kept")
 		removedAuthenticator, removed := harness.RegisterPasskeyCredential(t, f.project.ID, f.userID, "Removed")
-		rp := helpers.PasskeyRelyingParty
-		origin, err := url.Parse(rp.Origin)
-		require.NoError(t, err)
-		attempts := harness.EnsureAuthAttemptService(t)
 		check := func(t *testing.T, authenticator virtualwebauthn.Authenticator, credential virtualwebauthn.Credential) error {
 			t.Helper()
-			attempt, err := attempts.Create(t.Context(), service.CreateAuthAttemptInput{ProjectID: f.project.ID})
-			require.NoError(t, err)
-			_, err = harness.EnsureServiceDB(t).Statements().SetAuthAttemptFactor(t.Context(), f.project.ID, attempt.ID, &domain.AuthFactorUser{UserID: f.userID}, f.userID)
-			require.NoError(t, err)
-			issued, err := attempts.IssueChallenge(t.Context(), service.IssueChallengeInput{
-				ProjectID: f.project.ID,
-				AttemptID: attempt.ID,
-				Challenge: service.PasskeyChallenge{RPID: rp.ID, RPOrigins: []url.URL{*origin}},
-			})
-			require.NoError(t, err)
-			found, ok := issued.ChallengeByType(domain.AuthCheckTypePasskey)
-			require.True(t, ok)
-			challenge, ok := found.(*domain.AuthChallengePasskey)
-			require.True(t, ok)
-			options, err := domain.BuildPasskeyRequestOptions(challenge)
-			require.NoError(t, err)
-			assertionOptions, err := virtualwebauthn.ParseAssertionOptions(string(options))
-			require.NoError(t, err)
-			assertion := virtualwebauthn.CreateAssertionResponse(rp, authenticator, credential, *assertionOptions)
-			_, err = attempts.VerifyProof(t.Context(), service.VerifyProofInput{
-				ProjectID:   f.project.ID,
-				AttemptID:   attempt.ID,
-				ChallengeID: found.GetID(),
-				Proof:       service.PasskeyProof{AssertionResponse: []byte(assertion)},
-			})
+			_, err := verifyWithPasskey(t, f.project.ID, f.userID, authenticator, credential)
 			return err
 		}
 		require.NoError(t, check(t, removedAuthenticator, removed), "the passkey verifies before it is removed")
@@ -675,6 +764,19 @@ func TestDeleteUserPasskey(t *testing.T) {
 
 		assert.NoError(t, check(t, keptAuthenticator, kept), "the passkey that stayed still verifies")
 	})
+
+	for name, finish := range signInFinishes {
+		t.Run("after the removal "+name, func(t *testing.T) {
+			t.Parallel()
+			project := newProject(t)
+			schemaURL := harness.CreateUserSchema(t, project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
+			f := arrangeWith(t, project, schemaURL)
+			finish(t, project.ID, f.userID, newUser(t, project, schemaURL), func(t *testing.T, passkeyID string) {
+				resp := remove(t, operatorOf(t, f.project), f, passkeyID)
+				require.IsType(t, &api.DeleteUserPasskeyNoContent{}, resp, helpers.MustMarshal(t, resp))
+			})
+		})
+	}
 
 	t.Run("an unknown passkey is not found", func(t *testing.T) {
 		t.Parallel()

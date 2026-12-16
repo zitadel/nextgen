@@ -1,0 +1,26 @@
+//go:build postgres_integration
+
+package postgres
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// Deleting a person's auth attempts must seek their user checks by user and the
+// attempts by key, not walk the project's rows.
+func TestAuthAttemptStatements_DeleteUserAuthAttempts_Plan(t *testing.T) {
+	rec := &queryRecorder{queryExecutor: testPool.pool}
+	require.NoError(t, newAuthAttemptStatements(rec).DeleteUserAuthAttempts(t.Context(), "proj-plan", "user-plan"))
+	plan := explainPlan(t, rec.last(t))
+	assert.Equal(t, []string{
+		`Delete on auth_attempts`,
+		`  InitPlan 1`,
+		`    ->  Index Scan using checks_user on checks`,
+		`          Index Cond: ((project_id = 'proj-plan'::text) AND (type = '1'::smallint) AND ((factor_payload ->> 'UserID'::text) = 'user-plan'::text))`,
+		`  ->  Index Scan using auth_attempts_pkey on auth_attempts`,
+		`        Index Cond: ((project_id = 'proj-plan'::text) AND (id = ANY ((InitPlan 1).col1)))`,
+	}, plan)
+}

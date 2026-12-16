@@ -44,6 +44,11 @@ const createAuthAttemptStmt = `WITH inserted_attempt AS (` +
 
 const deleteAuthAttemptByIDStmt = `DELETE FROM zitadel_nextgen.auth_attempts WHERE project_id = $1 AND id = $2`
 
+// The user check names an attempt's user; checks_user serves the subquery.
+const deleteUserAuthAttemptsStmt = `DELETE FROM zitadel_nextgen.auth_attempts WHERE project_id = $1 AND id = ANY(ARRAY(` +
+	`SELECT auth_attempt_id FROM zitadel_nextgen.checks` +
+	` WHERE project_id = $1 AND type = $3 AND auth_attempt_id IS NOT NULL AND factor_payload->>'UserID' = $2))`
+
 const handoffAuthAttemptStmt = `UPDATE zitadel_nextgen.auth_attempts SET handoff_token = $3, handed_off_at = NOW() WHERE project_id = $1 AND id = $2 AND handed_off_at IS NULL RETURNING handed_off_at`
 
 const setAuthAttemptChallengeStmt = `INSERT INTO zitadel_nextgen.checks` +
@@ -400,6 +405,12 @@ func (as authAttemptStatements) scan(rows pgx.Rows, attempt *domain.AuthAttempt)
 // DeleteAuthAttemptByID implements [service.AuthAttemptStatements].
 func (as authAttemptStatements) DeleteAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) error {
 	_, err := as.client.Exec(ctx, deleteAuthAttemptByIDStmt, projectID, authAttemptID)
+	return wrapError(err)
+}
+
+// DeleteUserAuthAttempts implements [service.AuthAttemptStatements].
+func (as authAttemptStatements) DeleteUserAuthAttempts(ctx context.Context, projectID, userID string) error {
+	_, err := as.client.Exec(ctx, deleteUserAuthAttemptsStmt, projectID, userID, domain.AuthCheckTypeUser)
 	return wrapError(err)
 }
 

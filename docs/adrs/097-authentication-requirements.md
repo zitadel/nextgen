@@ -1250,11 +1250,12 @@ result for the user.
    removes one of their passkeys with `deleteMyPasskey` (`DELETE
    /projects/{project_id}/users/me/passkeys/{passkey_id}`,
    `DeletePasskeyUserAction` in `internal/service/user_passkey_delete.go`), and
-   the removal ends their other sessions. The proof is a check of another passkey
-   in an attempt the request names, or, when it names none, a sign-in within the
-   last 15 minutes (`requireRecentSignIn`), which rule 1 of §4.6 does not allow
-   for. `setUserPassword` still requires `user.write`. A user can still add a
-   passkey only through an attempt.
+   the removal ends their other sessions and deletes their auth attempts, so a
+   sign-in verified before it cannot be finished after it. The proof is a check
+   of another passkey in an attempt the request names, or, when it names none, a
+   sign-in within the last 15 minutes (`requireRecentSignIn`), which rule 1 of
+   §4.6 does not allow for. `setUserPassword` still requires `user.write`. A
+   user can still add a passkey only through an attempt.
 8. **A caller with `user.write` can enroll a passkey for a user.**
    `createUserPasskeyRegistration` and `completeUserPasskeyRegistration` require
    only `user.write`, so the caller completes the registration without the

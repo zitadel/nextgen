@@ -408,7 +408,9 @@ func (s *sessionService) Delete(ctx context.Context, input DeleteSessionInput) (
 }
 
 // endOtherSessionsAction ends every session of a person except KeepSessionID,
-// with its tokens, and records each one as a revoke does. It runs where a way
+// with its tokens, and records each one as a revoke does. It deletes the
+// person's auth attempts too, so a sign-in verified before it ran cannot be
+// handed off or exchanged after it. It runs where a way
 // the person signs in is removed, so every other browser ends, and the one that
 // made the change stays signed in. An empty KeepSessionID ends every session,
 // as a request holding no session of its own has none to keep.
@@ -425,8 +427,11 @@ type endOtherSessionsAction struct {
 // @returns nil; the action reads and writes only inside its transaction.
 func (a *endOtherSessionsAction) Prepare(context.Context) error { return nil }
 
-// Apply implements [UserAction]. It ends every other session in the caller's
-// transaction, and writes auth.token.revoked and session.deleted for each one
+// Apply implements [UserAction]. It deletes the person's auth attempts, then
+// ends every other session in the caller's transaction. The attempts go first,
+// so the session of an exchange that already consumed one is committed by the
+// time the sessions are read and ended.
+// It and writes auth.token.revoked and session.deleted for each one
 // it ended. A session already gone records nothing, as in
 // sessionService.Delete.
 //
@@ -434,6 +439,9 @@ func (a *endOtherSessionsAction) Prepare(context.Context) error { return nil }
 // @param stmts the statements of the transaction the action runs in.
 // @returns an internal error when the sessions cannot be ended.
 func (a *endOtherSessionsAction) Apply(ctx context.Context, stmts AllStatements) error {
+	if err := stmts.DeleteUserAuthAttempts(ctx, a.ProjectID, a.UserID); err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to end the person's sign-ins in progress")
+	}
 	ended, err := stmts.DeleteOtherUserSessions(ctx, a.ProjectID, a.UserID, a.KeepSessionID)
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to end the person's sessions")

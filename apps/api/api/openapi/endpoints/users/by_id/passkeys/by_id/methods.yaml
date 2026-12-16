@@ -12,10 +12,12 @@ delete:
     `user.passkey_not_found`.
 
     Removing it ends all of the user's sessions and their personal access
-    tokens. It emits `auth.factor.passkey.removed` with the caller as the
-    actor, one `session.deleted` per ended session, and `auth.token.revoked`
-    for the tokens that ended. The browser or password manager still holds its
-    copy of the passkey.
+    tokens, and deletes the user's auth attempts, so a sign-in verified before
+    the removal cannot be handed off or exchanged after it. It emits
+    `auth.factor.passkey.removed` with the caller as the actor, one
+    `session.deleted` per ended session, and `auth.token.revoked` for the
+    tokens that ended. The browser or password manager still holds its copy of
+    the passkey.
 
     Who may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):
     an admin of the user's project. For a user of the deployment's platform
