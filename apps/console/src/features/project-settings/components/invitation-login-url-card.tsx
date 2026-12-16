@@ -39,7 +39,7 @@ export function InvitationLoginUrlCard({
   useEffect(() => {
     setUrl(stored);
     clearError();
-  }, [stored, clearError]);
+  }, [projectId, stored, clearError]);
 
   return (
     <DetailSection
