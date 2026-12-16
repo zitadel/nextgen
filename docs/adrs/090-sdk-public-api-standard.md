@@ -240,7 +240,7 @@ every component that calls it gets the one shared store.
 | `sdk-qwik` | `useSession` | a Qwik store, started in a browser-only task, which must not be destructured before the JSX |
 
 Angular also exports the session and the user as `providedIn: 'root'` services, `ZitadelSessionService` and
-`ZitadelUserService`, because Angular code outside a component reads state through dependency injection. They bind
+`ZitadelUserService`, because Angular code outside a component reads state through dependency injection, and the `ZITADEL_SESSION_STORE` injection token, which the services, guards and hooks take their store from. They bind
 the same stores, and they share one subscription per store with every `inject*` call made in an environment injection
 context (a route guard, a resolver, a root service). Its route guards `signedIn()` and `signedOut()` are on a second
 entry, `./router` (kind `other`), so that `@angular/router` can stay an optional peer.

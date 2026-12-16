@@ -1,14 +1,16 @@
 import { inject, Injectable, type Signal } from "@angular/core";
-import { sessionStore, type ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
+import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
 
 import { SharedResources } from "./hooks/shared-resources.js";
+import { ZITADEL_SESSION_STORE } from "./session-store.token.js";
 
 /**
  * Whether a user is signed in, and who, as an injectable service.
  *
  * It is provided in the root injector, so inject it in a component, a resolver, an interceptor or
- * another service without registering anything. It reads the same store as {@link injectSession} and
- * `sessionStore()`: the whole application shares one answer and one request. It reads the project
+ * another service without registering anything. It reads {@link ZITADEL_SESSION_STORE}, which is the
+ * store of {@link injectSession} and `sessionStore()` unless the application provides another one:
+ * the whole application shares one answer and one request. It reads the project
  * that `configureZitadel()` set up.
  *
  * Every field is a read-only signal, so it works with zoneless change detection and `OnPush`. On a
@@ -46,7 +48,7 @@ import { SharedResources } from "./hooks/shared-resources.js";
  */
 @Injectable({ providedIn: "root" })
 export class ZitadelSessionService {
-  private readonly store = sessionStore();
+  private readonly store = inject(ZITADEL_SESSION_STORE);
   private readonly bound = inject(SharedResources).bind(this.store);
 
   /**

@@ -2,10 +2,10 @@ import { TestBed } from "@angular/core/testing";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { configureZitadel } from "@zitadel/sdk-core/config";
-import { sessionStore } from "@zitadel/sdk-core/session";
+import { createSessionStore, sessionStore } from "@zitadel/sdk-core/session";
 import { describe, expect } from "vitest";
 
-import { injectUser, ZitadelUserService } from "../../public-api";
+import { injectUser, ZITADEL_SESSION_STORE, ZitadelUserService } from "../../public-api";
 
 const PROJECT_ID = "angular-user-service";
 
@@ -42,6 +42,32 @@ describe("ZitadelUserService", () => {
       user: null,
     });
     expect(service.user()).toBeNull();
+  });
+
+  it("is the user of the store the application provides for ZITADEL_SESSION_STORE", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: ZITADEL_SESSION_STORE,
+          useFactory: () => {
+            return createSessionStore({
+              config: () => {
+                return { projectId: "angular-user-service-other", proxyPath: "/__nextgen" };
+              },
+              events: new EventTarget(),
+            });
+          },
+        },
+      ],
+    });
+    const service = TestBed.inject(ZitadelUserService);
+
+    await expect(service.settled()).resolves.toMatchObject({
+      status: "unauthenticated",
+      user: null,
+    });
   });
 
   it("shares its signals with injectUser() in an environment injection context", () => {

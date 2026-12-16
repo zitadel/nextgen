@@ -207,6 +207,16 @@ export const displayName: ResolveFn<string | null> = async () => {
 
 Code that cannot continue on `loading` awaits `settled()`. On a server, and while a server-rendered page hydrates, the signals are `loading`.
 
+### Providing another session store
+
+The services, the guards, `injectSession()` and `injectUser()` take their store from the `ZITADEL_SESSION_STORE` injection token. Without a provider it is the store that `sessionStore()` returns. To put another store behind all of them, for example in a test or a Storybook story, provide the token in the application's providers. The widgets do not read it.
+
+```ts
+import { ZITADEL_SESSION_STORE } from '@zitadel/sdk-angular';
+
+providers: [{ provide: ZITADEL_SESSION_STORE, useFactory: createMyStore }];
+```
+
 ## Protecting routes
 
 The guards come from `@zitadel/sdk-angular/router`, which needs `@angular/router`.

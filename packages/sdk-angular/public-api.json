@@ -23,6 +23,7 @@
         "injectMyTeams",
         "injectMyUserSchema",
         "provideZitadel",
+        "ZITADEL_SESSION_STORE",
         "ZitadelSessionService",
         "ZitadelUserService"
       ]

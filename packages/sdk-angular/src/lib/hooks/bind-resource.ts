@@ -17,7 +17,23 @@ import {
   type ZitadelHookLifecycle,
 } from "@zitadel/sdk-core/session";
 
+import { ZITADEL_SESSION_STORE } from "../session-store.token.js";
+import { USER_STORE } from "../user-store.token.js";
 import { type BoundResource, boundResource, SharedResources } from "./shared-resources.js";
+
+/**
+ * The resources whose store comes from the injector. Every other resource has the page's store.
+ */
+const INJECTED_STORES: {
+  [K in ZitadelResourceKind]?: () => ZitadelBindableStore<ZitadelResourceSnapshots[K]>;
+} = {
+  session: () => {
+    return inject(ZITADEL_SESSION_STORE);
+  },
+  user: () => {
+    return inject(USER_STORE);
+  },
+};
 
 /**
  * Whether the code runs inside an injection context, where the framework's hooks work.
@@ -44,15 +60,10 @@ function inInjectionContext(): boolean {
  * long as the application or longer than the call. Every call there gets the application's one
  * binding of the store, so no call leaves a subscription behind.
  *
- * @param hook - The hook's name, for the guard's message.
  * @param store - The store to bind, such as `sessionStore()`.
  * @returns The snapshot's fields as signals, and `refresh`.
  */
-function bindStore<S extends object>(
-  hook: string,
-  store: ZitadelBindableStore<S>,
-): BoundResource<S> {
-  requireHookContext(hook, inInjectionContext());
+function bindStore<S extends object>(store: ZitadelBindableStore<S>): BoundResource<S> {
   if (inject(Injector) instanceof EnvironmentInjector) {
     return inject(SharedResources).bind(store);
   }
@@ -88,5 +99,7 @@ export function bindResource<K extends ZitadelResourceKind>(
   kind: K,
   options?: ZitadelResourceOptions[K],
 ): BoundResource<ZitadelResourceSnapshots[K]> {
-  return bindStore(hook, resourceStore(kind, options));
+  requireHookContext(hook, inInjectionContext());
+  const injected = INJECTED_STORES[kind];
+  return bindStore(injected ? injected() : resourceStore(kind, options));
 }

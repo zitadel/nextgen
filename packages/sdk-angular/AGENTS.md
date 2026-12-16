@@ -14,5 +14,7 @@
   ranges, the README, the cover page, the skill and the CLI's Angular floor in step.
 - **Never subscribe per call in an environment injection context.** Its `DestroyRef` lives as long
   as the app, so guards, resolvers and root services share the bindings of `SharedResources`.
+- **Read the session store through `ZITADEL_SESSION_STORE`.** Calling `sessionStore()` or
+  `userStore()` in a service, a guard or a hook bypasses the application's provider.
 - **`@angular/router` is an optional peer.** Import it only under `src/router/`, the
   `./router` entry, never from the `.` entry.

@@ -3,11 +3,11 @@ import { TestBed } from "@angular/core/testing";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { configureZitadel } from "@zitadel/sdk-core/config";
-import { sessionStore } from "@zitadel/sdk-core/session";
+import { createSessionStore, sessionStore } from "@zitadel/sdk-core/session";
 import { commands } from "vitest/browser";
 import { describe, expect, vi } from "vitest";
 
-import { injectSession, ZitadelSessionService } from "../../public-api";
+import { injectSession, ZITADEL_SESSION_STORE, ZitadelSessionService } from "../../public-api";
 
 const PROJECT_ID = "angular-session-service";
 
@@ -25,6 +25,14 @@ const SIGNED_IN = {
 })
 class Menu {
   protected readonly session = inject(ZitadelSessionService);
+}
+
+@Component({
+  selector: "test-hook-menu",
+  template: `{{ session.status() }}`,
+})
+class HookMenu {
+  protected readonly session = injectSession();
 }
 
 describe("ZitadelSessionService", () => {
@@ -79,6 +87,56 @@ describe("ZitadelSessionService", () => {
 
     await vi.waitFor(() => {
       expect(fixture.nativeElement.textContent).toContain("authenticated Bob");
+    });
+  });
+
+  it("reads the store the application provides for ZITADEL_SESSION_STORE", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: ZITADEL_SESSION_STORE,
+          useFactory: () => {
+            return createSessionStore({
+              config: () => {
+                return { projectId: "angular-session-service-other", proxyPath: "/__nextgen" };
+              },
+              events: new EventTarget(),
+            });
+          },
+        },
+      ],
+    });
+    const service = TestBed.inject(ZitadelSessionService);
+
+    await expect(service.settled()).resolves.toMatchObject({ status: "unauthenticated" });
+    expect(service.status()).toBe("unauthenticated");
+  });
+
+  it("gives injectSession() in a component the provided store too", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: ZITADEL_SESSION_STORE,
+          useFactory: () => {
+            return createSessionStore({
+              config: () => {
+                return null;
+              },
+              events: new EventTarget(),
+            });
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(HookMenu);
+    fixture.autoDetectChanges();
+
+    await vi.waitFor(() => {
+      expect(fixture.nativeElement.textContent).toContain("error");
     });
   });
 

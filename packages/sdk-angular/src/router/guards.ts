@@ -8,7 +8,8 @@ import {
   type RouterStateSnapshot,
   UrlTree,
 } from "@angular/router";
-import { sessionStore, type ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
+import { ZitadelSessionService } from "../lib/zitadel-session.service.js";
+import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
 
 /**
  * A guard that fits both `canActivate` and `canActivateChild`.
@@ -34,13 +35,13 @@ function routeGuard(guard: Guard): CanActivateFn & CanActivateChildFn {
  * Waits for the session's answer. A failed read is kept by the store, so a navigation that finds one
  * reads once more; otherwise one outage would block the route until a page load.
  *
+ * @param session - The application's session service.
  * @returns The answer, which is still `error` if the second read failed too.
  */
-async function answer(): Promise<ZitadelSessionSnapshot> {
-  const store = sessionStore();
-  const snapshot = await store.settled();
+async function answer(session: ZitadelSessionService): Promise<ZitadelSessionSnapshot> {
+  const snapshot = await session.settled();
   if (snapshot.status === "error") {
-    return store.refresh();
+    return session.refresh();
   }
   return snapshot;
 }
@@ -128,7 +129,7 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     }
     const router = inject(Router);
     const location = inject(Location);
-    const snapshot = await answer();
+    const snapshot = await answer(inject(ZitadelSessionService));
     if (snapshot.status === "authenticated") {
       return true;
     }
@@ -176,7 +177,7 @@ export function signedOut(
       return true;
     }
     const router = inject(Router);
-    const snapshot = await answer();
+    const snapshot = await answer(inject(ZitadelSessionService));
     if (snapshot.status === "authenticated") {
       return new RedirectCommand(router.parseUrl(redirectTo), { replaceUrl: true });
     }

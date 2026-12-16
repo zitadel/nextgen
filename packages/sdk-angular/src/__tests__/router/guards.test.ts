@@ -5,11 +5,12 @@ import { NavigationEnd, provideRouter, Router, type Routes } from "@angular/rout
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { configureZitadel } from "@zitadel/sdk-core/config";
-import { sessionStore } from "@zitadel/sdk-core/session";
+import { createSessionStore, sessionStore } from "@zitadel/sdk-core/session";
 import { HttpResponse, http } from "msw";
 import { commands } from "vitest/browser";
 import { describe, expect } from "vitest";
 
+import { ZITADEL_SESSION_STORE } from "../../public-api";
 import { signedIn, signedOut } from "../../router/public-api";
 
 const PROJECT_ID = "angular-guards";
@@ -166,5 +167,33 @@ describe("signedOut()", () => {
     const outcome = await commands.renderGuardedServer("signedOut");
 
     expect(outcome).toBe("rendered");
+  });
+});
+
+describe("with a session store provided by the application", () => {
+  const otherProject: Provider = {
+    provide: ZITADEL_SESSION_STORE,
+    useFactory: () => {
+      return createSessionStore({
+        config: () => {
+          return { projectId: "angular-guards-other", proxyPath: "/__nextgen" };
+        },
+        events: new EventTarget(),
+      });
+    },
+  };
+
+  it("signedIn() decides from that store", async () => {
+    await answeredWith(SIGNED_IN);
+
+    await expect(visit("/profile", [otherProject])).resolves.toMatchObject({
+      url: "/login?next=%2Fprofile",
+    });
+  });
+
+  it("signedOut() decides from that store", async () => {
+    await answeredWith(SIGNED_IN);
+
+    await expect(visit("/login", [otherProject])).resolves.toMatchObject({ url: "/login" });
   });
 });

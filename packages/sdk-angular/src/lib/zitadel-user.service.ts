@@ -1,7 +1,8 @@
 import { inject, Injectable, type Signal } from "@angular/core";
-import { userStore, type ZitadelUserSnapshot } from "@zitadel/sdk-core/session";
+import type { ZitadelUserSnapshot } from "@zitadel/sdk-core/session";
 
 import { SharedResources } from "./hooks/shared-resources.js";
+import { USER_STORE } from "./user-store.token.js";
 
 /**
  * The signed-in user, as an injectable service, for code that needs only who is signed in.
@@ -31,7 +32,7 @@ import { SharedResources } from "./hooks/shared-resources.js";
  */
 @Injectable({ providedIn: "root" })
 export class ZitadelUserService {
-  private readonly store = userStore();
+  private readonly store = inject(USER_STORE);
   private readonly bound = inject(SharedResources).bind(this.store);
 
   /**

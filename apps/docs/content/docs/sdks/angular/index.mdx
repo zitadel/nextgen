@@ -228,6 +228,8 @@ export const displayName: ResolveFn<string | null> = async () => {
 };
 ```
 
+The services, the guards, `injectSession()` and `injectUser()` take their store from the `ZITADEL_SESSION_STORE` injection token, which is the store of `sessionStore()` by default. To put another store behind all of them, for example in a test, provide the token in your application's providers. The widgets do not read it.
+
 ## Protect routes
 
 Import the guards from `@zitadel/sdk-angular/router`. That entry needs `@angular/router`. Both guards work in `canActivate` and in `canActivateChild`:

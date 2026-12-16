@@ -229,6 +229,10 @@ The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlow
   session: it shares the read of `injectSession`, loads the same way and never
   carries a token. The README has the result fields and the statuses.
 
+To put another session store behind the hooks, the services and the guards (a
+test, a story), provide the `ZITADEL_SESSION_STORE` injection token in the
+application's providers.
+
 ## Read these, don't guess
 
 This skill shows the *pattern*; it is not an API catalog and will drift. For
