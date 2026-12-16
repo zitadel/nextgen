@@ -1,6 +1,6 @@
 import { isPlatformBrowser } from "@angular/common";
 import {
-  ApplicationInitStatus,
+  afterNextRender,
   computed,
   DestroyRef,
   inject,
@@ -47,6 +47,25 @@ export function boundResource<S extends object>(
 }
 
 /**
+ * Whether a snapshot says no more than that no project is configured yet.
+ *
+ * @param snapshot - A snapshot of any bound resource.
+ * @returns `true` for the session's and the user's `session.no_project` answer.
+ */
+function awaitsProject(snapshot: object): boolean {
+  if (!("error" in snapshot)) {
+    return false;
+  }
+  const { error } = snapshot;
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "session.no_project"
+  );
+}
+
+/**
  * The bindings of environment injectors, one per injector and store.
  *
  * A route guard, a resolver and a root service run in an environment injection context, whose
@@ -59,7 +78,17 @@ export class SharedResources {
   private readonly bound = new Map<Injector, Map<object, unknown>>();
   private readonly injector = inject(Injector);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly initializers = inject(ApplicationInitStatus);
+  private readonly rendered = signal(false);
+
+  /**
+   * Waits for the first render, which comes after the application's initializers. It asks Angular
+   * for nothing that depends on them, so an initializer can inject the services that bind here.
+   */
+  constructor() {
+    afterNextRender(() => {
+      this.rendered.set(true);
+    });
+  }
 
   /**
    * Returns an injector's binding of a store, and makes it on the first call.
@@ -69,9 +98,9 @@ export class SharedResources {
    * with the server's `loading` makes its own binding, which waits for that component's render. A
    * server never connects.
    *
-   * Connecting is what starts the first read, so it waits for the application's initializers: one
-   * of them can be what calls `configureZitadel()`, and a read before that answers
-   * `session.no_project`.
+   * A binding can be made before an app initializer has called `configureZitadel()`, and the store
+   * then answers `session.no_project`. Until the first render that answer shows as `loading`; the
+   * store reads again by itself once the project is configured.
    *
    * @param store - The store to bind, such as `sessionStore()`.
    * @param owner - The environment injector that asks. The application's own, if left out.
@@ -91,10 +120,9 @@ export class SharedResources {
     if (this.browser) {
       binding.attach(
         {
-          mounted: this.initializers.done,
+          mounted: true,
           afterMount: (start) => {
-            // A failed initializer fails the bootstrap, which reports it; nothing connects then.
-            void this.initializers.donePromise.then(start, () => undefined);
+            start();
           },
           onDispose: (stop) => {
             owner.get(DestroyRef).onDestroy(stop);
@@ -105,7 +133,11 @@ export class SharedResources {
         },
       );
     }
-    const result = boundResource(state.asReadonly(), binding.fields, binding.refresh);
+    const shown = computed(() => {
+      const snapshot = state();
+      return !this.rendered() && awaitsProject(snapshot) ? binding.initial : snapshot;
+    });
+    const result = boundResource(shown, binding.fields, binding.refresh);
     bindings.set(store, result);
     return result;
   }

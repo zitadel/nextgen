@@ -1,6 +1,7 @@
 import { applySession } from "@zitadel/api-mock";
 import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
 import {
+  APP_INITIALIZER,
   Component,
   ErrorHandler,
   inject,
@@ -16,6 +17,7 @@ import { commands } from "vitest/browser";
 import { describe, expect, vi } from "vitest";
 
 import { SharedResources } from "../../../lib/hooks/shared-resources";
+import { ZitadelSessionService } from "../../../lib/zitadel-session.service";
 import { ServiceHarness, ServiceSwitchHarness } from "./bind-harness.component";
 
 const PROJECT_ID = "angular-shared";
@@ -217,6 +219,35 @@ describe("SharedResources", () => {
       await vi.waitFor(() => {
         expect(bound.status()).toBe("authenticated");
       });
+    } finally {
+      appRef.destroy();
+      document.body.replaceChildren();
+    }
+  });
+
+  it("can be injected by the factory of an APP_INITIALIZER", async () => {
+    applySession(SIGNED_IN);
+    await sessionStore().refresh();
+    const seen: string[] = [];
+    document.body.replaceChildren(document.createElement("app-root"));
+
+    const appRef = await bootstrapApplication(Root, {
+      providers: [
+        {
+          provide: APP_INITIALIZER,
+          multi: true,
+          useFactory: () => {
+            const session = inject(ZitadelSessionService);
+            return () => {
+              seen.push(session.status());
+            };
+          },
+        },
+      ],
+    });
+
+    try {
+      expect(seen).toEqual(["authenticated"]);
     } finally {
       appRef.destroy();
       document.body.replaceChildren();
