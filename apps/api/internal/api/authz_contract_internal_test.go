@@ -236,6 +236,7 @@ var gateRows = []gateRow{
 
 	{op: "QueryApplications", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: applicationCodes.readMiss},
 	{op: "RotateApplicationClientSecret", relation: editor, target: onProject, denied: applicationCodes.denied, miss: applicationCodes.writeMiss},
+	{op: "SetApplicationLogin", relation: editor, target: onProject, denied: applicationCodes.denied, miss: applicationCodes.writeMiss},
 	// An application revision is gated on its application, an unknown one on
 	// its own id as the target (#2112).
 	{
@@ -272,6 +273,12 @@ var gateRows = []gateRow{
 	{op: "QueryProjects", relation: viewer, why: whyQuery, target: onOwnProject, denied: projectCodes.denied, miss: projectCodes.readMiss},
 	{op: "GetProject", cookie: true, relation: viewer, target: onProject, denied: projectCodes.denied, miss: projectCodes.readMiss},
 	{op: "UpdateProject", cookie: true, relation: editor, target: onProject, denied: projectCodes.denied, miss: projectCodes.writeMiss},
+	{op: "CreateLogin", relation: editor, target: onProject, denied: projectCodes.denied, miss: projectCodes.writeMiss},
+	{op: "ListLogins", relation: viewer, target: onProject, denied: projectCodes.denied, miss: projectCodes.readMiss},
+	{op: "GetLogin", relation: viewer, target: onProject, denied: projectCodes.denied, miss: projectCodes.readMiss},
+	{op: "UpdateLogin", relation: editor, target: onProject, denied: projectCodes.denied, miss: projectCodes.writeMiss},
+	{op: "UpdateReadyLogins", relation: editor, target: onProject, denied: projectCodes.denied, miss: projectCodes.writeMiss},
+	{op: "RollbackLogin", relation: editor, target: onProject, denied: projectCodes.denied, miss: projectCodes.writeMiss},
 	{op: "ListProjectMembers", cookie: true, relation: viewer, target: onProject, denied: projectCodes.denied, miss: projectCodes.readMiss},
 	{op: "CreateProjectClaim", relation: editor, target: onProject, denied: projectCodes.denied, miss: projectCodes.writeMiss},
 	{op: "GetProjectClaimStatus", relation: viewer, target: onProject, denied: projectCodes.denied, miss: projectCodes.readMiss},

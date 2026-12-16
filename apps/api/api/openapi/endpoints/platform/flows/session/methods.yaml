@@ -96,6 +96,7 @@ get:
         - dep.not_found
         - flow.not_found
         - idp.not_found
+        - proj.not_found
         - rel.not_found
         - user.not_found
       x-zitadel-status-override: true

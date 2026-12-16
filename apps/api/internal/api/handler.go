@@ -26,6 +26,7 @@ type Handler struct {
 	policyService         *service.PolicyService
 	releaseService        service.ReleaseService
 	deploymentService     *service.DeploymentService
+	loginService          *service.LoginService
 	idpConnectionService  service.IDPConnectionService
 	applicationService    service.ApplicationService
 	eventService          *service.EventService

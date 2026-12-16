@@ -1,0 +1,67 @@
+title: Login
+type: object
+description: |
+  A Login: the flows it serves, the applications that chose it, and the
+  resources saved since it was last updated.
+required:
+  - slug
+  - flows
+  - applications
+  - version
+  - updates
+  - ready
+  - problems
+properties:
+  slug:
+    $ref: ../../components/schemas/login-slug.yaml
+  flows:
+    type: array
+    description: The names of the flow definitions the Login serves.
+    items:
+      type: string
+      example: main-login
+  applications:
+    type: array
+    description: |
+      The applications that chose the Login. Each is served by the Login's
+      `version`, on its origins and for its OAuth clients.
+    items:
+      $ref: ../applications/application-login.yaml
+  version:
+    type: string
+    description: |
+      Names what the Login serves now. Opaque. Empty until the Login is
+      updated for the first time, and it serves nothing until then.
+    example: lver_01KX3RG8A7F0N9WD3P2E4YM5C2
+  updates:
+    type: array
+    description: |
+      The resources saved since the Login was last updated. Each says whether
+      the Login would work after moving to that resource alone.
+    items:
+      type: object
+      required:
+        - resource
+        - ready
+        - problems
+      properties:
+        resource:
+          type: string
+          description: The kind and handle of the saved resource.
+          example: schema/end-user
+        ready:
+          type: boolean
+          description: Whether the Login would work after moving to this resource alone.
+        problems:
+          type: array
+          description: Why not, when `ready` is false.
+          items:
+            $ref: integrity-failure.yaml
+  ready:
+    type: boolean
+    description: Whether the Login would work after moving to every resource in `updates`.
+  problems:
+    type: array
+    description: Why not, when `ready` is false.
+    items:
+      $ref: integrity-failure.yaml

@@ -1,0 +1,5 @@
+type: string
+description: The name of a Login, unique in its project.
+pattern: '^[a-z][a-z0-9-]{0,62}$'
+x-zitadel-pattern-message: "must start with a lowercase letter, use only lowercase letters, digits and -, and be at most 63 characters"
+example: main

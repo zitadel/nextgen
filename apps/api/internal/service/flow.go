@@ -420,7 +420,15 @@ func (s *flowService) AdmitAuthRequest(ctx context.Context, in AdmitAuthRequestI
 	// The flow reads the release the request resolved (ADR 081 §10).
 	if resolution := RuntimeResolutionFromContext(ctx); resolution != nil && resolution.Deployment != nil &&
 		request.DeploymentID != "" && resolution.Deployment.ID != request.DeploymentID {
-		return nil, domain.ErrFlowAuthRequestInvalid()
+		// In the pinned_logins mode the request resolved the Login of its
+		// client, which need not be the one of the origin it was sent to.
+		mode, err := projectIntegrityMode(ctx, s.v2Pool.Statements(), in.ProjectID)
+		if err != nil {
+			return nil, err
+		}
+		if mode != domain.IntegrityModePinnedLogins {
+			return nil, domain.ErrFlowAuthRequestInvalid()
+		}
 	}
 	audit.JoinCorrelation(ctx, request.CorrelationID)
 	client, err := requestingClient(ctx, s.clients, request)

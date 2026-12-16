@@ -1,0 +1,32 @@
+title: LoginUpdateResult
+type: object
+description: What an update or a revert of a Login did.
+required:
+  - login
+  - version
+  - updated
+  - changed
+  - problems
+properties:
+  login:
+    $ref: ../../components/schemas/login-slug.yaml
+  version:
+    type: string
+    description: Names what the Login serves after the call. Empty when it serves nothing yet.
+    example: lver_01KX3RG8A7F0N9WD3P2E4YM5C2
+  updated:
+    type: boolean
+    description: |
+      Whether what the Login serves changed. False for a dry run, for a Login
+      that already served everything, and for a Login that was skipped.
+  changed:
+    type: array
+    description: The resources the Login moved to, or would move to in a dry run.
+    items:
+      type: string
+      example: schema/end-user
+  problems:
+    type: array
+    description: Why the Login was skipped. Only `updateReadyLogins` fills it.
+    items:
+      $ref: integrity-failure.yaml

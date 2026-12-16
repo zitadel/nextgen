@@ -192,6 +192,20 @@ func encodeCreateInvitationRequest(
 	return nil
 }
 
+func encodeCreateLoginRequest(
+	req *CreateLoginReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCreateMyPersonalAccessTokenRequest(
 	req *CreatePersonalAccessTokenRequest,
 	r *http.Request,
@@ -264,6 +278,20 @@ func encodeCreatePlatformDeploymentRequest(
 
 func encodeCreatePlatformFlowRequest(
 	req *CreateFlowRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreatePlatformLoginRequest(
+	req *CreatePlatformLoginReq,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -996,6 +1024,20 @@ func encodeRollbackDeploymentRequest(
 	return nil
 }
 
+func encodeRollbackLoginRequest(
+	req *RollbackLoginReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeRollbackPlatformDeploymentRequest(
 	req OptRollbackDeploymentRequest,
 	r *http.Request,
@@ -1010,6 +1052,20 @@ func encodeRollbackPlatformDeploymentRequest(
 		if req.Set {
 			req.Encode(e)
 		}
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeRollbackPlatformLoginRequest(
+	req *RollbackPlatformLoginReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
 	}
 	encoded := e.Bytes()
 	ht.SetBody(r, bytes.NewReader(encoded), contentType)
@@ -1046,6 +1102,34 @@ func encodeRotatePlatformApplicationClientSecretRequest(
 
 func encodeSearchRequest(
 	req *SearchRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeSetApplicationLoginRequest(
+	req *SetApplicationLoginReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeSetPlatformApplicationLoginRequest(
+	req *SetPlatformApplicationLoginReq,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -1156,6 +1240,26 @@ func encodeSubmitPlatformFlowStepRequest(
 	return nil
 }
 
+func encodeUpdateLoginRequest(
+	req OptUpdateLoginReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	if !req.Set {
+		// Keep request with empty body if value is not set.
+		return nil
+	}
+	e := new(jx.Encoder)
+	{
+		if req.Set {
+			req.Encode(e)
+		}
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeUpdateMyPlatformUserRequest(
 	req *PatchMyUserRequest,
 	r *http.Request,
@@ -1192,6 +1296,26 @@ func encodeUpdatePlatformRequest(
 	e := new(jx.Encoder)
 	{
 		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeUpdatePlatformLoginRequest(
+	req OptUpdatePlatformLoginReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	if !req.Set {
+		// Keep request with empty body if value is not set.
+		return nil
+	}
+	e := new(jx.Encoder)
+	{
+		if req.Set {
+			req.Encode(e)
+		}
 	}
 	encoded := e.Bytes()
 	ht.SetBody(r, bytes.NewReader(encoded), contentType)

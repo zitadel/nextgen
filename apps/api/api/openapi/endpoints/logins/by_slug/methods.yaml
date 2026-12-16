@@ -1,0 +1,51 @@
+get:
+  operationId: getLogin
+  x-zitadel-cli: logins status
+  x-zitadel-availability: both
+  x-zitadel-secret-only: true
+  summary: Get a Login
+  description: |
+    Returns one Login with the resources saved since it was last updated.
+    Only for a project whose `integrity_mode` is `pinned_logins`; any
+    other project answers `409` with `integrity.mode_mismatch`.
+
+    `updates` lists each saved resource and whether the Login would work after
+    moving to it alone. `ready` says the same for all of them together, which
+    is what `updateLogin` (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
+  tags:
+    - Projects
+  parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../components/parameters/login-slug.yaml
+  security:
+    - oauth2:
+        - project.read
+  responses:
+    '200':
+      description: The Login.
+      content:
+        application/json:
+          schema:
+            $ref: ../login.yaml
+    '400':
+      $ref: errors/getLogin-bad-request.yaml
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    '403':
+      $ref: errors/getLogin-forbidden.yaml
+    '404':
+      $ref: errors/getLogin-not-found.yaml
+    '409':
+      $ref: errors/getLogin-conflict.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml

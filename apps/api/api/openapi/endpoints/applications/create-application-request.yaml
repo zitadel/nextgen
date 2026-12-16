@@ -3,6 +3,21 @@ description: The request body for creating or revising a registered application.
 required:
   - application
 properties:
+  login:
+    type: string
+    description: |
+      The slug of the Login the application chooses, for a project whose
+      `integrity_mode` is `pinned_logins`. Checked as `setApplicationLogin`
+      (`PUT /applications/{application_id}/settings/login`) checks it, before anything
+      is saved.
+    example: main
+  origins:
+    type: array
+    description: The origins that belong to the application, as `setApplicationLogin` takes them.
+    maxItems: 50
+    items:
+      type: string
+      example: https://app.example.com
   application:
     $ref: ../schemas/application.yaml
     description: |

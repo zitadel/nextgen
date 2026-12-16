@@ -79,6 +79,8 @@ post:
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../components/responses/service-unavailable-response.yaml
+    '422':
+      $ref: ../../flow_definitions/errors/publishFlowDefinition-unprocessable-entity.yaml
     default:
       description: Any other error, with the shared error body.
       content:

@@ -153,6 +153,10 @@ type CreateInvitationRes interface {
 	createInvitationRes()
 }
 
+type CreateLoginRes interface {
+	createLoginRes()
+}
+
 type CreateMyPersonalAccessTokenRes interface {
 	createMyPersonalAccessTokenRes()
 }
@@ -179,6 +183,10 @@ type CreatePlatformDeploymentRes interface {
 
 type CreatePlatformFlowRes interface {
 	createPlatformFlowRes()
+}
+
+type CreatePlatformLoginRes interface {
+	createPlatformLoginRes()
 }
 
 type CreatePlatformReleaseRes interface {
@@ -377,6 +385,10 @@ type GetLiveRes interface {
 	getLiveRes()
 }
 
+type GetLoginRes interface {
+	getLoginRes()
+}
+
 type GetMyPasswordStateRes interface {
 	getMyPasswordStateRes()
 }
@@ -463,6 +475,10 @@ type GetPlatformIdpRes interface {
 
 type GetPlatformIdpRevisionRes interface {
 	getPlatformIdpRevisionRes()
+}
+
+type GetPlatformLoginRes interface {
+	getPlatformLoginRes()
 }
 
 type GetPlatformOAuthSettingsRes interface {
@@ -625,6 +641,10 @@ type ListInvitationsRes interface {
 	listInvitationsRes()
 }
 
+type ListLoginsRes interface {
+	listLoginsRes()
+}
+
 type ListMyConsentsRes interface {
 	listMyConsentsRes()
 }
@@ -699,6 +719,10 @@ type ListPlatformFlowDefinitionsRes interface {
 
 type ListPlatformIdpRevisionsRes interface {
 	listPlatformIdpRevisionsRes()
+}
+
+type ListPlatformLoginsRes interface {
+	listPlatformLoginsRes()
 }
 
 type ListPlatformPoliciesRes interface {
@@ -1033,8 +1057,16 @@ type RollbackDeploymentRes interface {
 	rollbackDeploymentRes()
 }
 
+type RollbackLoginRes interface {
+	rollbackLoginRes()
+}
+
 type RollbackPlatformDeploymentRes interface {
 	rollbackPlatformDeploymentRes()
+}
+
+type RollbackPlatformLoginRes interface {
+	rollbackPlatformLoginRes()
 }
 
 type RotateApplicationClientSecretRes interface {
@@ -1063,6 +1095,14 @@ type SessionEstablishedRes interface {
 
 type SessionExpiredRes interface {
 	sessionExpiredRes()
+}
+
+type SetApplicationLoginRes interface {
+	setApplicationLoginRes()
+}
+
+type SetPlatformApplicationLoginRes interface {
+	setPlatformApplicationLoginRes()
 }
 
 type SetPlatformTeamRoleRes interface {
@@ -1109,12 +1149,24 @@ type TeamUpdatedRes interface {
 	teamUpdatedRes()
 }
 
+type UpdateLoginRes interface {
+	updateLoginRes()
+}
+
 type UpdateMyPlatformUserRes interface {
 	updateMyPlatformUserRes()
 }
 
 type UpdateMyUserRes interface {
 	updateMyUserRes()
+}
+
+type UpdatePlatformLoginRes interface {
+	updatePlatformLoginRes()
+}
+
+type UpdatePlatformReadyLoginsRes interface {
+	updatePlatformReadyLoginsRes()
 }
 
 type UpdatePlatformRes interface {
@@ -1131,6 +1183,10 @@ type UpdatePlatformUserRes interface {
 
 type UpdateProjectRes interface {
 	updateProjectRes()
+}
+
+type UpdateReadyLoginsRes interface {
+	updateReadyLoginsRes()
 }
 
 type UpdateTeamRes interface {

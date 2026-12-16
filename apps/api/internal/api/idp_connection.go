@@ -40,6 +40,9 @@ func (h *Handler) PublishIdp(ctx context.Context, req *api.CreateIdpRequest, par
 	if err != nil {
 		return nil, err
 	}
+	if err := h.loginsToUpdate(ctx, string(params.ProjectID), domain.ReleasePointerKindIDP, result.Connection.Slug); err != nil {
+		return nil, err
+	}
 	if result.Created {
 		created := api.PublishIdpCreated(resp)
 		return &created, nil

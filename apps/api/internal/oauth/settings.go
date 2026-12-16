@@ -51,6 +51,28 @@ func (s *ReleaseSettings) Get(ctx context.Context, issuer Issuer) (Settings, err
 	return s.settingsOf(ctx, issuer.ProjectID, resolution)
 }
 
+// clientResolver is what a resolver may also answer: the release that
+// serves a client, where the project decides that by client.
+type clientResolver interface {
+	ResolveClient(ctx context.Context, projectID, clientID string) (_ *service.RuntimeResolution, decided bool, _ error)
+}
+
+// ForClient implements [ClientSettings].
+func (s *ReleaseSettings) ForClient(ctx context.Context, issuer Issuer, settings Settings, clientID string) (Settings, error) {
+	resolver, ok := s.runtime.(clientResolver)
+	if !ok || issuer.Platform {
+		return settings, nil
+	}
+	resolution, decided, err := resolver.ResolveClient(ctx, issuer.ProjectID, clientID)
+	if err != nil {
+		return Settings{}, notDeployedIsOff(err)
+	}
+	if !decided {
+		return settings, nil
+	}
+	return s.settingsOf(ctx, issuer.ProjectID, resolution)
+}
+
 // Primary implements [PrimarySettings]: the settings of the project's newest
 // primary deployment, whichever origin it serves.
 func (s *ReleaseSettings) Primary(ctx context.Context, projectID string) (Settings, error) {

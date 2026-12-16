@@ -28,6 +28,7 @@ type statements struct {
 	idpIdentityLinkStatements
 	deploymentStatements
 	previewStatements
+	loginStatements
 	teamStatements
 	teamMembershipStatements
 	assertionJTIStatements
@@ -82,6 +83,7 @@ func newStatements(client queryExecutor) statements {
 		idpIdentityLinkStatements:     newIDPIdentityLinkStatements(client),
 		deploymentStatements:          newDeploymentStatements(client),
 		previewStatements:             newPreviewStatements(client),
+		loginStatements:               newLoginStatements(client),
 		teamStatements:                newTeamStatements(client),
 		teamMembershipStatements:      newTeamMembershipStatements(client),
 		assertionJTIStatements:        newAssertionJTIStatements(client),

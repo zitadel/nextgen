@@ -243,6 +243,11 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   // `release create`), looked up and revoked by id. The registry serves
   // `release list`/`get`; the acts of building and revoking are these.
   releases: ["deploy", "release/create", "release/revoke"],
+  // A Login is updated and reverted, not edited: its commands are acts, listed
+  // only for a project in the pinned_logins mode.
+  logins: ["logins/create", "logins/list", "logins/status", "logins/update", "logins/revert"],
+  // An application's Login is a live setting of its own, set by slug.
+  applications: ["application/set-login"],
   // A deployment is an act, not a file: `deploy` and `deployment create` make a
   // release live, `deployment list`/`get` read the history, `deployment
   // rollback` re-applies one. The operations live in the `lib/backend` wrappers

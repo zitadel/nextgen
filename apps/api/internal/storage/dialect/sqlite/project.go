@@ -141,6 +141,26 @@ func (ps projectStatements) SetProjectPasswordHashPolicy(ctx context.Context, pr
 	return wrapError(ps.client.QueryRow(ctx, setProjectPasswordHashPolicyStmt, nullBytesArg(encoded), nowUnixNano(), projectID).Scan(&id))
 }
 
+const (
+	getProjectIntegrityModeStmt = `SELECT integrity_mode FROM projects WHERE id = ?`
+	setProjectIntegrityModeStmt = `UPDATE projects SET integrity_mode = ?, updated_at = ? WHERE id = ? RETURNING id`
+)
+
+// GetProjectIntegrityMode implements [service.ProjectStatements].
+func (ps projectStatements) GetProjectIntegrityMode(ctx context.Context, projectID string) (domain.IntegrityMode, error) {
+	var mode string
+	if err := ps.client.QueryRow(ctx, getProjectIntegrityModeStmt, projectID).Scan(&mode); err != nil {
+		return "", wrapError(err)
+	}
+	return domain.ParseIntegrityMode(mode)
+}
+
+// SetProjectIntegrityMode implements [service.ProjectStatements].
+func (ps projectStatements) SetProjectIntegrityMode(ctx context.Context, projectID string, mode domain.IntegrityMode) error {
+	var id string
+	return wrapError(ps.client.QueryRow(ctx, setProjectIntegrityModeStmt, string(mode), nowUnixNano(), projectID).Scan(&id))
+}
+
 func (ps projectStatements) scanProjectRow(row *sql.Row, project *domain.Project) error {
 	var (
 		policyStr            sql.NullString

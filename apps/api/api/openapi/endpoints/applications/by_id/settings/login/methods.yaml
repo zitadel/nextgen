@@ -1,0 +1,83 @@
+put:
+  operationId: setApplicationLogin
+  x-zitadel-cli: application set-login
+  x-zitadel-availability: both
+  x-zitadel-destructive: true
+  x-zitadel-secret-only: true
+  summary: Set the Login of an application
+  description: |
+    Sets the Login an application chose, the origins that belong to it, or
+    both. Only for a project whose `integrity_mode` is `pinned_logins`; any
+    other project answers `409` with `integrity.mode_mismatch`.
+
+    The setting is live the moment it is saved: the next request from one of
+    the application's origins, or from one of its OAuth clients, is served by
+    what the Login serves. No Login is updated. Send `login: null` to remove
+    the application's Login; its origins then answer `409` with
+    `logins.origin_not_served`. A field left out keeps its value.
+
+    A Login that does not exist, or that was never updated and so serves
+    nothing, answers `422` with `integrity.would_break`;
+    `details.details.failures` names the rule, `login_not_found` or
+    `login_has_no_version`. An origin that is not a primary origin of the
+    project, or that belongs to another application, answers `400` with
+    `logins.invalid`.
+  tags:
+    - Applications
+  parameters:
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../../components/parameters/application-id.yaml
+  security:
+    - oauth2:
+        - application.write
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          properties:
+            login:
+              type:
+                - string
+                - "null"
+              description: The slug of the Login to choose, or null to choose none.
+              example: main
+            origins:
+              type: array
+              description: The origins that belong to the application, replacing the ones it had.
+              maxItems: 50
+              items:
+                type: string
+                example: https://app.example.com
+  responses:
+    '200':
+      description: The application's live settings.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../application-login.yaml
+    '400':
+      $ref: errors/setApplicationLogin-bad-request.yaml
+    '401':
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
+    '500':
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
+    '403':
+      $ref: errors/setApplicationLogin-forbidden.yaml
+    '404':
+      $ref: errors/setApplicationLogin-not-found.yaml
+    '409':
+      $ref: errors/setApplicationLogin-conflict.yaml
+    '422':
+      $ref: errors/setApplicationLogin-unprocessable-entity.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml

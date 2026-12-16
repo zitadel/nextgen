@@ -249,7 +249,8 @@ USAGE
     GET|POST|PUT|PATCH|DELETE] [-F <value>...] [--file <value>] [--paginate]
 
 ARGUMENTS
-  [OPERATION...]  An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit it to choose one.
+  [OPERATION...]  An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit
+                  it to choose one.
 
 FLAGS
   -F, --field=<value>...                  A field: name=value, or name:=json for JSON, typed by the operation's schema.
@@ -3687,8 +3688,8 @@ USAGE
     [--dry-run] [-f] [--telemetry] [--name <value>] [--password-hash-algorithm
     argon2i|argon2id|bcrypt|scrypt|pbkdf2|sha2] [--password-hash-params-time <value>] [--password-hash-params-memory
     <value>] [--password-hash-params-threads <value>] [--password-hash-params-cost <value>]
-    [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512] [--data
-    <value> | --file <value>] [--set <value>...]
+    [--password-hash-params-rounds <value>] [--password-hash-params-hash sha1|sha224|sha256|sha384|sha512]
+    [--integrity-mode off|validate_on_save|pinned_logins] [--data <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  project id
@@ -3713,11 +3714,13 @@ RAW BODY FLAGS
                     field flags, in order. A key that contains a dot is set through its parent: --set
                     'parent:={"a.b":"x"}'.
 
+OPTIONAL FIELD FLAGS
+  --integrity-mode=<option>  How the project keeps its sign-in configuration consistent.
+                             <options: off|validate_on_save|pinned_logins>
+  --name=<value>             The name of the project.
+
 GLOBAL FLAGS
   --json  Format output as json.
-
-OPTIONAL FIELD FLAGS
-  --name=<value>  The name of the project.
 
 PASSWORD HASH FIELD FLAGS
   --password-hash-algorithm=<option>      (required with password_hash.*) The hashing algorithm.

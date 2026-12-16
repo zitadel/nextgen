@@ -60,6 +60,14 @@ type SettingsSource interface {
 	Get(ctx context.Context, issuer Issuer) (Settings, error)
 }
 
+// ClientSettings is what a SettingsSource may also answer: the settings that
+// apply to a client's request at an issuer, where the project serves a
+// client by what its application chose and not by the issuer's origin.
+// It returns settings unchanged where the issuer's origin decides.
+type ClientSettings interface {
+	ForClient(ctx context.Context, issuer Issuer, settings Settings, clientID string) (Settings, error)
+}
+
 // PrimarySettings is what a SettingsSource may also answer: the OAuth
 // settings of a project's newest primary deployment. The back channel is
 // under the server's own base, which is no customer project's issuer, so a

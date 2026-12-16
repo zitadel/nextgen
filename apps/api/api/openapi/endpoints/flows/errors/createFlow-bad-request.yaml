@@ -10,6 +10,7 @@ content:
         - $ref: '../../../components/schemas/errors/flow-consent_scopes_invalid.yaml'
         - $ref: '../../../components/schemas/errors/flowdef-purpose_mismatch.yaml'
         - $ref: '../../../components/schemas/errors/flow-invalid_purpose.yaml'
+        - $ref: '../../../components/schemas/errors/integrity-mode_invalid.yaml'
         - $ref: '../../../components/schemas/errors/req-invalid.yaml'
       discriminator:
         propertyName: code
@@ -20,6 +21,7 @@ content:
           flow.consent_scopes_invalid: '../../../components/schemas/errors/flow-consent_scopes_invalid.yaml'
           flowdef.purpose_mismatch: '../../../components/schemas/errors/flowdef-purpose_mismatch.yaml'
           flow.invalid_purpose: '../../../components/schemas/errors/flow-invalid_purpose.yaml'
+          integrity.mode_invalid: '../../../components/schemas/errors/integrity-mode_invalid.yaml'
           req.invalid: '../../../components/schemas/errors/req-invalid.yaml'
     examples:
       att.invalid_request:
@@ -34,5 +36,7 @@ content:
         $ref: '../../../components/examples/errors/flowdef-purpose_mismatch.yaml'
       flow.invalid_purpose:
         $ref: '../../../components/examples/errors/flow-invalid_purpose.yaml'
+      integrity.mode_invalid:
+        $ref: '../../../components/examples/errors/integrity-mode_invalid.yaml'
       req.invalid:
         $ref: '../../../components/examples/errors/req-invalid.yaml'

@@ -42,6 +42,7 @@ type AllStatements interface {
 	IDPIdentityLinkStatements
 	DeploymentStatements
 	PreviewStatements
+	LoginStatements
 	TeamStatements
 	TeamMembershipStatements
 	AssertionJTIStatements
@@ -146,6 +147,12 @@ type ProjectStatements interface {
 	// the project to the deployment default. Returns a [database.NoRowFoundError]
 	// when no project carries the id.
 	SetProjectPasswordHashPolicy(ctx context.Context, projectID string, policy *domain.PasswordHashPolicy) error
+	// GetProjectIntegrityMode reads the project's integrity mode. Returns a
+	// [database.NoRowFoundError] when no project carries the id.
+	GetProjectIntegrityMode(ctx context.Context, projectID string) (domain.IntegrityMode, error)
+	// SetProjectIntegrityMode writes the project's integrity mode. Returns a
+	// [database.NoRowFoundError] when no project carries the id.
+	SetProjectIntegrityMode(ctx context.Context, projectID string, mode domain.IntegrityMode) error
 	ListProjects(ctx context.Context, filter *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error)
 	// DeleteProjectByID removes the project. changed is false when no row matched.
 	DeleteProjectByID(ctx context.Context, id string) (changed bool, err error)
@@ -1510,4 +1517,29 @@ type EventStatements interface {
 	// settled, because the dialect stamps events in commit order. Call it
 	// outside a transaction, or at READ COMMITTED, before the list it bounds.
 	EventsSettledBefore(ctx context.Context, projectID string) (time.Time, error)
+}
+
+// LoginStatements reads and writes Logins, their versions, and the live
+// settings that tie an application to a Login.
+type LoginStatements interface {
+	CreateLogin(ctx context.Context, entity *domain.Login) error
+	GetLogin(ctx context.Context, projectID, slug string) (*domain.Login, error)
+	// ListLogins returns the project's Logins ordered by slug.
+	ListLogins(ctx context.Context, projectID string) ([]*domain.Login, error)
+	// CreateLoginVersion records what a Login serves from now on. It mints
+	// the version's id.
+	CreateLoginVersion(ctx context.Context, entity *domain.LoginVersion) error
+	// GetLiveLoginVersion returns the newest version of a Login.
+	GetLiveLoginVersion(ctx context.Context, projectID, login string) (*domain.LoginVersion, error)
+	GetLoginVersion(ctx context.Context, projectID, login, id string) (*domain.LoginVersion, error)
+	// SetApplicationLogin writes an application's live settings, replacing
+	// the ones it had.
+	SetApplicationLogin(ctx context.Context, entity *domain.ApplicationLogin) error
+	GetApplicationLogin(ctx context.Context, projectID, applicationID string) (*domain.ApplicationLogin, error)
+	// GetApplicationLoginOfOrigin returns the live settings of the
+	// application origin belongs to.
+	GetApplicationLoginOfOrigin(ctx context.Context, projectID, origin string) (*domain.ApplicationLogin, error)
+	// ListApplicationLogins returns the live settings of the project's
+	// applications, ordered by the application's slug.
+	ListApplicationLogins(ctx context.Context, projectID string) ([]*domain.ApplicationLogin, error)
 }

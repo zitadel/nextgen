@@ -275,6 +275,16 @@ paths:
     $ref: endpoints/projects/by_id/claim/complete/methods.yaml
   /projects/{project_id}/claim/window:
     $ref: endpoints/projects/by_id/claim/window/methods.yaml
+  /projects/{project_id}/logins:
+    $ref: endpoints/logins/methods.yaml
+  /projects/{project_id}/logins/update_ready:
+    $ref: endpoints/logins/update_ready/methods.yaml
+  /projects/{project_id}/logins/{login_slug}:
+    $ref: endpoints/logins/by_slug/methods.yaml
+  /projects/{project_id}/logins/{login_slug}/update:
+    $ref: endpoints/logins/by_slug/update/methods.yaml
+  /projects/{project_id}/logins/{login_slug}/revert:
+    $ref: endpoints/logins/by_slug/revert/methods.yaml
   /projects/{project_id}/origins:
     $ref: endpoints/projects/by_id/origins/methods.yaml
   /projects/{project_id}/origins/remove:
@@ -337,6 +347,8 @@ paths:
     $ref: endpoints/applications/query/methods.yaml
   /projects/{project_id}/applications/{application_id}:
     $ref: endpoints/applications/by_id/methods.yaml
+  /projects/{project_id}/applications/{application_id}/settings/login:
+    $ref: endpoints/applications/by_id/settings/login/methods.yaml
   /projects/{project_id}/applications/{application_id}/client_secret/rotate:
     $ref: endpoints/applications/by_id/client_secret/rotate/methods.yaml
   /projects/{project_id}/applications/revisions/{revision_id}:

@@ -7,12 +7,14 @@ content:
         - $ref: '../../../components/schemas/errors/app-client_id_taken.yaml'
         - $ref: '../../../components/schemas/errors/app-declared.yaml'
         - $ref: '../../../components/schemas/errors/app-revision_conflict.yaml'
+        - $ref: '../../../components/schemas/errors/integrity-mode_mismatch.yaml'
       discriminator:
         propertyName: code
         mapping:
           app.client_id_taken: '../../../components/schemas/errors/app-client_id_taken.yaml'
           app.declared: '../../../components/schemas/errors/app-declared.yaml'
           app.revision_conflict: '../../../components/schemas/errors/app-revision_conflict.yaml'
+          integrity.mode_mismatch: '../../../components/schemas/errors/integrity-mode_mismatch.yaml'
     examples:
       app.client_id_taken:
         $ref: '../../../components/examples/errors/app-client_id_taken.yaml'
@@ -20,3 +22,5 @@ content:
         $ref: '../../../components/examples/errors/app-declared.yaml'
       app.revision_conflict:
         $ref: '../../../components/examples/errors/app-revision_conflict.yaml'
+      integrity.mode_mismatch:
+        $ref: '../../../components/examples/errors/integrity-mode_mismatch.yaml'

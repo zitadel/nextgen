@@ -111,6 +111,13 @@ type CreateInvitationParams struct {
 	ProjectID ProjectID
 }
 
+// CreateLoginParams is parameters of createLogin operation.
+type CreateLoginParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // CreatePlatformAuthAttemptChallengeParams is parameters of createPlatformAuthAttemptChallenge operation.
 type CreatePlatformAuthAttemptChallengeParams struct {
 	// The `attempt_id` that `createAuthAttempt` (`POST /auth_attempts`) returns.
@@ -509,6 +516,15 @@ type GetInvitationParams struct {
 	ProjectID ProjectID
 }
 
+// GetLoginParams is parameters of getLogin operation.
+type GetLoginParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The Login's slug: the `slug` that `createLogin` (`POST /projects/{project_id}/logins`) was sent.
+	LoginSlug LoginSlug
+}
+
 // GetMyPasswordStateParams is parameters of getMyPasswordState operation.
 type GetMyPasswordStateParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -627,6 +643,12 @@ type GetPlatformIdpRevisionParams struct {
 	// The revision ID: the `revision_id` that `publishIdp` (`POST /idps`) returns, or that
 	// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists.
 	RevisionID string
+}
+
+// GetPlatformLoginParams is parameters of getPlatformLogin operation.
+type GetPlatformLoginParams struct {
+	// The Login's slug: the `slug` that `createLogin` (`POST /projects/{project_id}/logins`) was sent.
+	LoginSlug LoginSlug
 }
 
 // GetPlatformOAuthSettingsParams is parameters of getPlatformOAuthSettings operation.
@@ -1043,6 +1065,19 @@ type ListInvitationsParams struct {
 	Expand []InvitationExpand `json:",omitempty"`
 }
 
+// ListLoginsParams is parameters of listLogins operation.
+type ListLoginsParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
 // ListMyConsentsParams is parameters of listMyConsents operation.
 type ListMyConsentsParams struct {
 	// Maximum number of items to return.
@@ -1314,6 +1349,16 @@ type ListPlatformIdpRevisionsParams struct {
 	// The connection ID: the `id` that `publishIdp` (`POST /idps`) returns or `queryIdps`
 	// (`POST /idps/query`) lists.
 	IdpID string
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+}
+
+// ListPlatformLoginsParams is parameters of listPlatformLogins operation.
+type ListPlatformLoginsParams struct {
 	// Maximum number of items to return.
 	Limit OptLimit `json:",omitempty,omitzero"`
 	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
@@ -1861,11 +1906,26 @@ type RollbackDeploymentParams struct {
 	DeploymentID DeploymentID
 }
 
+// RollbackLoginParams is parameters of rollbackLogin operation.
+type RollbackLoginParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The Login's slug: the `slug` that `createLogin` (`POST /projects/{project_id}/logins`) was sent.
+	LoginSlug LoginSlug
+}
+
 // RollbackPlatformDeploymentParams is parameters of rollbackPlatformDeployment operation.
 type RollbackPlatformDeploymentParams struct {
 	// The deployment ID: the `id` that `createDeployment` (`POST /deployments`) returns or
 	// `listDeployments` (`GET /deployments`) lists.
 	DeploymentID DeploymentID
+}
+
+// RollbackPlatformLoginParams is parameters of rollbackPlatformLogin operation.
+type RollbackPlatformLoginParams struct {
+	// The Login's slug: the `slug` that `createLogin` (`POST /projects/{project_id}/logins`) was sent.
+	LoginSlug LoginSlug
 }
 
 // RotateApplicationClientSecretParams is parameters of rotateApplicationClientSecret operation.
@@ -1889,6 +1949,21 @@ type SearchParams struct {
 	// search the credential's own project with a project secret, or the projects the person can act on
 	// with a session.
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
+}
+
+// SetApplicationLoginParams is parameters of setApplicationLogin operation.
+type SetApplicationLoginParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The application ID: the `id` that `publishApplication` (`POST /applications`) returns.
+	ApplicationID string
+}
+
+// SetPlatformApplicationLoginParams is parameters of setPlatformApplicationLogin operation.
+type SetPlatformApplicationLoginParams struct {
+	// The application ID: the `id` that `publishApplication` (`POST /applications`) returns.
+	ApplicationID string
 }
 
 // SetPlatformTeamRoleParams is parameters of setPlatformTeamRole operation.
@@ -1972,11 +2047,26 @@ type SubmitPlatformFlowStepParams struct {
 	Origin OptURI `json:",omitempty,omitzero"`
 }
 
+// UpdateLoginParams is parameters of updateLogin operation.
+type UpdateLoginParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The Login's slug: the `slug` that `createLogin` (`POST /projects/{project_id}/logins`) was sent.
+	LoginSlug LoginSlug
+}
+
 // UpdateMyUserParams is parameters of updateMyUser operation.
 type UpdateMyUserParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// UpdatePlatformLoginParams is parameters of updatePlatformLogin operation.
+type UpdatePlatformLoginParams struct {
+	// The Login's slug: the `slug` that `createLogin` (`POST /projects/{project_id}/logins`) was sent.
+	LoginSlug LoginSlug
 }
 
 // UpdatePlatformTeamParams is parameters of updatePlatformTeam operation.
@@ -1995,6 +2085,13 @@ type UpdatePlatformUserParams struct {
 
 // UpdateProjectParams is parameters of updateProject operation.
 type UpdateProjectParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
+// UpdateReadyLoginsParams is parameters of updateReadyLogins operation.
+type UpdateReadyLoginsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID

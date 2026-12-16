@@ -1,0 +1,15 @@
+type: string
+description: |
+  How the project keeps its sign-in configuration consistent. `off` unless set.
+
+  - `off`: a save writes a revision, and nothing is served until it is released
+    and deployed.
+  - `validate_on_save`: a save is checked against everything else that is
+    live. An accepted save is live at once, and a refused one writes nothing.
+  - `pinned_logins`: a save never changes what a Login serves. A Login moves
+    to newer revisions only when it is updated.
+enum:
+  - 'off'
+  - validate_on_save
+  - pinned_logins
+example: validate_on_save

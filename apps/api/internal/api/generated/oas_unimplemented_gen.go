@@ -473,6 +473,21 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 	return r, ht.ErrNotImplemented
 }
 
+// CreateLogin implements createLogin operation.
+//
+// Creates a Login: a name and the flow definitions it serves. Only for a project whose
+// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+//
+// The Login serves nothing until `updateLogin`
+// (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it, and no application can
+// choose it before that. An application chooses it with `setApplicationLogin`
+// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
+//
+// POST /projects/{project_id}/logins
+func (UnimplementedHandler) CreateLogin(ctx context.Context, req *CreateLoginReq, params CreateLoginParams) (r CreateLoginRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateMyPersonalAccessToken implements createMyPersonalAccessToken operation.
 //
 // Creates a personal access token for the signed-in person and returns it once, with its record.
@@ -725,6 +740,24 @@ func (UnimplementedHandler) CreatePlatformDeployment(ctx context.Context, req *C
 //
 // POST /platform/flows
 func (UnimplementedHandler) CreatePlatformFlow(ctx context.Context, req *CreateFlowRequest, params CreatePlatformFlowParams) (r CreatePlatformFlowRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreatePlatformLogin implements createPlatformLogin operation.
+//
+// Creates a Login: a name and the flow definitions it serves. Only for a project whose
+// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+//
+// The Login serves nothing until `updateLogin`
+// (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for it, and no application can
+// choose it before that. An application chooses it with `setApplicationLogin`
+// (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
+//
+// The platform's own `createLogin`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/logins
+func (UnimplementedHandler) CreatePlatformLogin(ctx context.Context, req *CreatePlatformLoginReq) (r CreatePlatformLoginRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1786,6 +1819,20 @@ func (UnimplementedHandler) GetLive(ctx context.Context) (r GetLiveRes, _ error)
 	return r, ht.ErrNotImplemented
 }
 
+// GetLogin implements getLogin operation.
+//
+// Returns one Login with the resources saved since it was last updated. Only for a project whose
+// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+//
+// `updates` lists each saved resource and whether the Login would work after moving to it alone.
+// `ready` says the same for all of them together, which is what `updateLogin`
+// (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
+//
+// GET /projects/{project_id}/logins/{login_slug}
+func (UnimplementedHandler) GetLogin(ctx context.Context, params GetLoginParams) (r GetLoginRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetMyPasswordState implements getMyPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
@@ -2178,6 +2225,23 @@ func (UnimplementedHandler) GetPlatformIdp(ctx context.Context, params GetPlatfo
 //
 // GET /platform/idps/revisions/{revision_id}
 func (UnimplementedHandler) GetPlatformIdpRevision(ctx context.Context, params GetPlatformIdpRevisionParams) (r GetPlatformIdpRevisionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPlatformLogin implements getPlatformLogin operation.
+//
+// Returns one Login with the resources saved since it was last updated. Only for a project whose
+// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+//
+// `updates` lists each saved resource and whether the Login would work after moving to it alone.
+// `ready` says the same for all of them together, which is what `updateLogin`
+// (`POST /projects/{project_id}/logins/{login_slug}/update`) does without `resources`.
+//
+// The platform's own `getLogin`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/logins/{login_slug}
+func (UnimplementedHandler) GetPlatformLogin(ctx context.Context, params GetPlatformLoginParams) (r GetPlatformLoginRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2740,6 +2804,17 @@ func (UnimplementedHandler) ListInvitations(ctx context.Context, params ListInvi
 	return r, ht.ErrNotImplemented
 }
 
+// ListLogins implements listLogins operation.
+//
+// Lists the project's Logins ordered by slug, each with the resources saved since it was last updated
+// and whether it would work after moving to them. Only for a project whose `integrity_mode` is
+// `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+//
+// GET /projects/{project_id}/logins
+func (UnimplementedHandler) ListLogins(ctx context.Context, params ListLoginsParams) (r ListLoginsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListMyConsents implements listMyConsents operation.
 //
 // Lists what the signed-in user consented to OAuth clients doing, the last answered first, paginated
@@ -3118,6 +3193,20 @@ func (UnimplementedHandler) ListPlatformFlowDefinitions(ctx context.Context, par
 //
 // GET /platform/idps/{idp_id}/revisions
 func (UnimplementedHandler) ListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (r ListPlatformIdpRevisionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListPlatformLogins implements listPlatformLogins operation.
+//
+// Lists the project's Logins ordered by slug, each with the resources saved since it was last updated
+// and whether it would work after moving to them. Only for a project whose `integrity_mode` is
+// `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+//
+// The platform's own `listLogins`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/logins
+func (UnimplementedHandler) ListPlatformLogins(ctx context.Context, params ListPlatformLoginsParams) (r ListPlatformLoginsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4504,6 +4593,20 @@ func (UnimplementedHandler) RollbackDeployment(ctx context.Context, req OptRollb
 	return r, ht.ErrNotImplemented
 }
 
+// RollbackLogin implements rollbackLogin operation.
+//
+// Makes an earlier version of a Login the one it serves again. Only for a project whose
+// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+//
+// `to_version` is a `version` the Login answered before: from `getLogin`
+// (`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login never
+// served answers `404` with `logins.version_not_found`.
+//
+// POST /projects/{project_id}/logins/{login_slug}/revert
+func (UnimplementedHandler) RollbackLogin(ctx context.Context, req *RollbackLoginReq, params RollbackLoginParams) (r RollbackLoginRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RollbackPlatformDeployment implements rollbackPlatformDeployment operation.
 //
 // Rolls back to an earlier deployment by deploying its release again to the same origins, with the
@@ -4545,6 +4648,23 @@ func (UnimplementedHandler) RollbackDeployment(ctx context.Context, req OptRollb
 //
 // POST /platform/deployments/{deployment_id}/rollback
 func (UnimplementedHandler) RollbackPlatformDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackPlatformDeploymentParams) (r RollbackPlatformDeploymentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RollbackPlatformLogin implements rollbackPlatformLogin operation.
+//
+// Makes an earlier version of a Login the one it serves again. Only for a project whose
+// `integrity_mode` is `pinned_logins`; any other project answers `409` with `integrity.mode_mismatch`.
+//
+// `to_version` is a `version` the Login answered before: from `getLogin`
+// (`GET /projects/{project_id}/logins/{login_slug}`) or an earlier update. A version the Login never
+// served answers `404` with `logins.version_not_found`.
+//
+// The platform's own `rollbackLogin`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/logins/{login_slug}/revert
+func (UnimplementedHandler) RollbackPlatformLogin(ctx context.Context, req *RollbackPlatformLoginReq, params RollbackPlatformLoginParams) (r RollbackPlatformLoginRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4665,6 +4785,51 @@ func (UnimplementedHandler) RotatePlatformApplicationClientSecret(ctx context.Co
 //
 // POST /platform/search
 func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, params SearchParams) (r SearchRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetApplicationLogin implements setApplicationLogin operation.
+//
+// Sets the Login an application chose, the origins that belong to it, or both. Only for a project
+// whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// The setting is live the moment it is saved: the next request from one of the application's origins,
+// or from one of its OAuth clients, is served by what the Login serves. No Login is updated. Send
+// `login: null` to remove the application's Login; its origins then answer `409` with
+// `logins.origin_not_served`. A field left out keeps its value.
+//
+// A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
+// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+// `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
+// another application, answers `400` with `logins.invalid`.
+//
+// PUT /projects/{project_id}/applications/{application_id}/settings/login
+func (UnimplementedHandler) SetApplicationLogin(ctx context.Context, req *SetApplicationLoginReq, params SetApplicationLoginParams) (r SetApplicationLoginRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetPlatformApplicationLogin implements setPlatformApplicationLogin operation.
+//
+// Sets the Login an application chose, the origins that belong to it, or both. Only for a project
+// whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// The setting is live the moment it is saved: the next request from one of the application's origins,
+// or from one of its OAuth clients, is served by what the Login serves. No Login is updated. Send
+// `login: null` to remove the application's Login; its origins then answer `409` with
+// `logins.origin_not_served`. A field left out keeps its value.
+//
+// A Login that does not exist, or that was never updated and so serves nothing, answers `422` with
+// `integrity.would_break`; `details.details.failures` names the rule, `login_not_found` or
+// `login_has_no_version`. An origin that is not a primary origin of the project, or that belongs to
+// another application, answers `400` with `logins.invalid`.
+//
+// The platform's own `setApplicationLogin`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// PUT /platform/applications/{application_id}/settings/login
+func (UnimplementedHandler) SetPlatformApplicationLogin(ctx context.Context, req *SetPlatformApplicationLoginReq, params SetPlatformApplicationLoginParams) (r SetPlatformApplicationLoginRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5009,6 +5174,26 @@ func (UnimplementedHandler) SubmitPlatformFlowStep(ctx context.Context, req *Flo
 	return r, ht.ErrNotImplemented
 }
 
+// UpdateLogin implements updateLogin operation.
+//
+// Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
+// served the result at once. Only for a project whose `integrity_mode` is `pinned_logins`; any other
+// project answers `409` with `integrity.mode_mismatch`.
+//
+// A Login uses its flows, every schema and identity provider those name, and the project's policies,
+// branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
+// serves it.
+//
+// An update that would leave the Login not working answers `422` with `integrity.would_break` and
+// changes nothing; `details.details.failures` names the first problem found. A stale
+// `expected_version` answers `409` with `integrity.version_conflict`. `dry_run` checks and changes
+// nothing.
+//
+// POST /projects/{project_id}/logins/{login_slug}/update
+func (UnimplementedHandler) UpdateLogin(ctx context.Context, req OptUpdateLoginReq, params UpdateLoginParams) (r UpdateLoginRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UpdateMyPlatformUser implements updateMyPlatformUser operation.
 //
 // Partially updates the caller's own schema-defined attributes. The merged result is validated against
@@ -5058,6 +5243,46 @@ func (UnimplementedHandler) UpdateMyUser(ctx context.Context, req *PatchMyUserRe
 //
 // PATCH /platform
 func (UnimplementedHandler) UpdatePlatform(ctx context.Context, req *PatchProjectRequest) (r UpdatePlatformRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdatePlatformLogin implements updatePlatformLogin operation.
+//
+// Moves a Login to the newest revisions of what it uses. Every application that chose the Login is
+// served the result at once. Only for a project whose `integrity_mode` is `pinned_logins`; any other
+// project answers `409` with `integrity.mode_mismatch`.
+//
+// A Login uses its flows, every schema and identity provider those name, and the project's policies,
+// branding and OAuth settings. Send `resources` to move only those and keep the rest as the Login
+// serves it.
+//
+// An update that would leave the Login not working answers `422` with `integrity.would_break` and
+// changes nothing; `details.details.failures` names the first problem found. A stale
+// `expected_version` answers `409` with `integrity.version_conflict`. `dry_run` checks and changes
+// nothing.
+//
+// The platform's own `updateLogin`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/logins/{login_slug}/update
+func (UnimplementedHandler) UpdatePlatformLogin(ctx context.Context, req OptUpdatePlatformLoginReq, params UpdatePlatformLoginParams) (r UpdatePlatformLoginRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdatePlatformReadyLogins implements updatePlatformReadyLogins operation.
+//
+// Updates every Login that would work on the newest revisions of what it uses, and skips the rest.
+// Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// The answer holds one result per Login. A skipped Login has `updated` false and says why in
+// `problems`.
+//
+// The platform's own `updateReadyLogins`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/logins/update_ready
+func (UnimplementedHandler) UpdatePlatformReadyLogins(ctx context.Context) (r UpdatePlatformReadyLoginsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5128,6 +5353,20 @@ func (UnimplementedHandler) UpdatePlatformUser(ctx context.Context, req *PatchUs
 //
 // PATCH /projects/{project_id}
 func (UnimplementedHandler) UpdateProject(ctx context.Context, req *PatchProjectRequest, params UpdateProjectParams) (r UpdateProjectRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateReadyLogins implements updateReadyLogins operation.
+//
+// Updates every Login that would work on the newest revisions of what it uses, and skips the rest.
+// Only for a project whose `integrity_mode` is `pinned_logins`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// The answer holds one result per Login. A skipped Login has `updated` false and says why in
+// `problems`.
+//
+// POST /projects/{project_id}/logins/update_ready
+func (UnimplementedHandler) UpdateReadyLogins(ctx context.Context, params UpdateReadyLoginsParams) (r UpdateReadyLoginsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

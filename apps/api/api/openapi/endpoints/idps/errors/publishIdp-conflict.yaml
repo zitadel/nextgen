@@ -4,14 +4,18 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../components/schemas/errors/app-registered.yaml'
         - $ref: '../../../components/schemas/errors/idp-revision_conflict.yaml'
         - $ref: '../../../components/schemas/errors/idp-issuer_taken.yaml'
       discriminator:
         propertyName: code
         mapping:
+          app.registered: '../../../components/schemas/errors/app-registered.yaml'
           idp.revision_conflict: '../../../components/schemas/errors/idp-revision_conflict.yaml'
           idp.issuer_taken: '../../../components/schemas/errors/idp-issuer_taken.yaml'
     examples:
+      app.registered:
+        $ref: '../../../components/examples/errors/app-registered.yaml'
       idp.revision_conflict:
         $ref: '../../../components/examples/errors/idp-revision_conflict.yaml'
       idp.issuer_taken:

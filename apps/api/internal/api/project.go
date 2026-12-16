@@ -91,7 +91,7 @@ func (h *Handler) GetProject(ctx context.Context, params api.GetProjectParams) (
 		}
 		return nil, err
 	}
-	return projectDetailResponse(project), nil
+	return h.projectDetailWithMode(ctx, project)
 }
 
 func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectRequest, params api.UpdateProjectParams) (api.UpdateProjectRes, error) {
@@ -111,12 +111,33 @@ func (h *Handler) UpdateProject(ctx context.Context, req *api.PatchProjectReques
 		}
 		update.PasswordHashPolicy = &policy
 	}
+	if mode, ok := req.IntegrityMode.Get(); ok {
+		parsed, err := domain.ParseIntegrityMode(string(mode))
+		if err != nil {
+			return nil, err
+		}
+		update.IntegrityMode = &parsed
+	}
 
 	project, err := h.projectService.Update(ctx, update)
 	if err != nil {
 		return nil, err
 	}
-	return projectDetailResponse(project), nil
+	return h.projectDetailWithMode(ctx, project)
+}
+
+// projectDetailWithMode is projectDetailResponse plus the project's integrity
+// mode, left out while it is off.
+func (h *Handler) projectDetailWithMode(ctx context.Context, project *domain.Project) (*api.ProjectDetailResponse, error) {
+	resp := projectDetailResponse(project)
+	mode, err := h.projectService.IntegrityMode(ctx, project.ID)
+	if err != nil {
+		return nil, err
+	}
+	if mode != domain.IntegrityModeOff {
+		resp.IntegrityMode = api.NewOptIntegrityMode(api.IntegrityMode(mode))
+	}
+	return resp, nil
 }
 
 // QueryProjects has no project parameter: results are restricted to the

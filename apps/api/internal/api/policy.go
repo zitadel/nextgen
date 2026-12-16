@@ -39,6 +39,9 @@ func (h *Handler) PublishPolicy(ctx context.Context, req api.PublishPolicyReques
 	if err != nil {
 		return nil, err
 	}
+	if err := h.loginsToUpdate(ctx, string(params.ProjectID), domain.ReleasePointerKindPolicy, entity.Name); err != nil {
+		return nil, err
+	}
 	return toAPIPolicy(entity)
 }
 

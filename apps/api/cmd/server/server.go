@@ -600,7 +600,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// policy. The platform project's comes from oauth.client_document_hosts,
 	// which the configuration's own validation holds to the policy's
 	// template.
-	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, consoleHosts...)
+	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, consoleHosts...).WithLoginResolution()
 	clientAdmission, err := service.NewClientAdmissionPolicy(policyEngine, policyService, runtimeResolver)
 	if err != nil {
 		return fmt.Errorf("failed to build the client admission policy: %w", err)
@@ -751,6 +751,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithBuiltinSchemaBases(builtinBases).
 			WithRuntimeResolver(runtimeResolver).
 			WithPolicyService(policyService).
+			WithLoginService(service.NewLoginService(serviceDBPool, releaseService, deploymentService)).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
 			WithRootAccount(cfg.Platform.RootAccount()).

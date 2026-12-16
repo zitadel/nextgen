@@ -4,6 +4,7 @@ import { Autocomplete, Commands, Help, Version, Which } from "./cli/commands/bui
 import Api from "./cli/commands/api/index";
 import ApiLs from "./cli/commands/api/ls";
 import ApplicationCreate from "./cli/commands/application/create";
+import ApplicationSetLogin from "./cli/commands/application/set-login";
 import AuthMethodPasskeyDisable from "./cli/commands/auth-method/passkey/disable";
 import AuthMethodPasskeyEnable from "./cli/commands/auth-method/passkey/enable";
 import AuthMethodPasswordDisable from "./cli/commands/auth-method/password/disable";
@@ -15,6 +16,12 @@ import PolicyTest from "./cli/commands/policy/test";
 import Claim from "./cli/commands/claim";
 import Console from "./cli/commands/server/console";
 import Deploy from "./cli/commands/deploy";
+import Apply from "./cli/commands/apply";
+import LoginsCreate from "./cli/commands/logins/create";
+import LoginsList from "./cli/commands/logins/list";
+import LoginsRevert from "./cli/commands/logins/revert";
+import LoginsStatus from "./cli/commands/logins/status";
+import LoginsUpdate from "./cli/commands/logins/update";
 import DeploymentCreate from "./cli/commands/deployment/create";
 import DeploymentGet from "./cli/commands/deployment/get";
 import DeploymentList from "./cli/commands/deployment/list";
@@ -83,6 +90,7 @@ export const WORKFLOW_COMMANDS = {
   api: Api,
   claim: Claim,
   console: Console,
+  apply: Apply,
   deploy: Deploy,
   doctor: Doctor,
   env: Env,
@@ -105,6 +113,7 @@ export const WORKFLOW_COMMANDS = {
   "auth-method:sso:disable": AuthMethodSsoDisable,
   "api:ls": ApiLs,
   "application:create": ApplicationCreate,
+  "application:set-login": ApplicationSetLogin,
   "branding:eject": BrandingEject,
   "deployment:create": DeploymentCreate,
   "deployment:get": DeploymentGet,
@@ -115,6 +124,11 @@ export const WORKFLOW_COMMANDS = {
   "invitation:create": InvitationCreate,
   "invitation:get": InvitationGet,
   "invitation:list": InvitationList,
+  "logins:create": LoginsCreate,
+  "logins:list": LoginsList,
+  "logins:revert": LoginsRevert,
+  "logins:status": LoginsStatus,
+  "logins:update": LoginsUpdate,
   "origin:add": OriginAdd,
   "origin:list": OriginList,
   "origin:rm": OriginRm,
@@ -151,6 +165,7 @@ export const WORKFLOW_COMMANDS = {
 export const NO_PLURAL: Readonly<Record<string, string>> = {
   api: "names the API, which is one thing, and calls an operation of it",
   branding: "a mass noun: a project has branding, not brandings",
+  logins: "named in the plural already: `login` signs the CLI in",
   settings: "named in the plural already",
 };
 

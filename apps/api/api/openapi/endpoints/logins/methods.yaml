@@ -1,0 +1,125 @@
+post:
+  operationId: createLogin
+  x-zitadel-cli: logins create
+  x-zitadel-availability: both
+  x-zitadel-secret-only: true
+  summary: Create a Login
+  description: |
+    Creates a Login: a name and the flow definitions it serves. Only for a
+    project whose `integrity_mode` is `pinned_logins`; any other project
+    answers `409` with `integrity.mode_mismatch`.
+
+    The Login serves nothing until `updateLogin`
+    (`POST /projects/{project_id}/logins/{login_slug}/update`) is called for
+    it, and no application can choose it before that. An application chooses
+    it with `setApplicationLogin`
+    (`PUT /projects/{project_id}/applications/{application_id}/settings/login`).
+  tags:
+    - Projects
+  parameters:
+    - $ref: ../../components/parameters/project-id-path.yaml
+  security:
+    - oauth2:
+        - project.write
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required:
+            - slug
+            - flows
+          properties:
+            slug:
+              $ref: ../../components/schemas/login-slug.yaml
+            flows:
+              type: array
+              description: The names of the flow definitions the Login serves.
+              minItems: 1
+              maxItems: 50
+              items:
+                type: string
+                example: main-login
+  responses:
+    '200':
+      description: The created Login.
+      content:
+        application/json:
+          schema:
+            $ref: login.yaml
+    '400':
+      $ref: errors/createLogin-bad-request.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    '403':
+      $ref: errors/createLogin-forbidden.yaml
+    '404':
+      $ref: errors/createLogin-not-found.yaml
+    '409':
+      $ref: errors/createLogin-conflict.yaml
+    '422':
+      $ref: errors/createLogin-unprocessable-entity.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml
+get:
+  operationId: listLogins
+  x-zitadel-cli: logins list
+  x-zitadel-availability: both
+  x-zitadel-secret-only: true
+  summary: List Logins
+  description: |
+    Lists the project's Logins ordered by slug, each with the resources saved
+    since it was last updated and whether it would work after moving to them.
+    Only for a project whose `integrity_mode` is `pinned_logins`; any
+    other project answers `409` with `integrity.mode_mismatch`.
+  tags:
+    - Projects
+  parameters:
+    - $ref: ../../components/parameters/project-id-path.yaml
+    - $ref: ../../components/parameters/limit.yaml
+    - $ref: ../../components/parameters/page-token.yaml
+  security:
+    - oauth2:
+        - project.read
+  responses:
+    '200':
+      description: A page of the project's Logins.
+      content:
+        application/json:
+          schema:
+            $ref: list-logins-response.yaml
+    '400':
+      $ref: errors/listLogins-bad-request.yaml
+    '401':
+      $ref: ../../components/responses/unauthorized-response.yaml
+    '500':
+      $ref: ../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../components/responses/service-unavailable-response.yaml
+    '403':
+      $ref: errors/listLogins-forbidden.yaml
+    '404':
+      $ref: errors/listLogins-not-found.yaml
+    '409':
+      $ref: errors/listLogins-conflict.yaml
+    '422':
+      $ref: errors/listLogins-unprocessable-entity.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../components/error-details.yaml

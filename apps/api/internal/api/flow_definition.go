@@ -26,6 +26,9 @@ func (h Handler) PublishFlowDefinition(ctx context.Context, req *api.CreateFlowD
 	if err != nil {
 		return nil, err
 	}
+	if err := h.loginsToUpdate(ctx, string(params.ProjectID), domain.ReleasePointerKindFlowDefinition, flowDefinition.Name); err != nil {
+		return nil, err
+	}
 
 	return flowDefinitionResponse(flowDefinition), nil
 }

@@ -118,6 +118,17 @@ func (s opServer) VerifyAuthRequest(ctx context.Context, r *op.Request[oidc.Auth
 	if !storable(r.Data.ClientID) {
 		return nil, unknownClient
 	}
+	if byClient, ok := s.settings.(ClientSettings); ok {
+		if settings, err = byClient.ForClient(ctx, issuer, settings, r.Data.ClientID); err != nil {
+			return nil, metadataError(err)
+		}
+		if !settings.Enabled {
+			return nil, noMetadata()
+		}
+		if settings.Resolution != nil {
+			ctx = service.WithRuntimeResolution(ctx, settings.Resolution)
+		}
+	}
 	doc, err := s.clients.Client(ctx, issuer.ProjectID, settings.DeploymentID, r.Data.ClientID)
 	switch {
 	case errors.Is(err, domain.ErrApplicationNotFound()), errors.Is(err, domain.ErrApplicationClientNotFound()):

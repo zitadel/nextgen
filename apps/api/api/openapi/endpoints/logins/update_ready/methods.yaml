@@ -1,0 +1,59 @@
+post:
+  operationId: updateReadyLogins
+  x-zitadel-availability: both
+  x-zitadel-destructive: true
+  x-zitadel-secret-only: true
+  summary: Update every ready Login
+  description: |
+    Updates every Login that would work on the newest revisions of what it uses,
+    and skips the rest. Only for a project whose `integrity_mode` is `pinned_logins`; any
+    other project answers `409` with `integrity.mode_mismatch`.
+
+    The answer holds one result per Login. A skipped Login has `updated` false
+    and says why in `problems`.
+  tags:
+    - Projects
+  parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
+  security:
+    - oauth2:
+        - project.write
+  responses:
+    '200':
+      description: One result per Login.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - results
+            properties:
+              results:
+                type: array
+                description: One result per Login, ordered by slug.
+                items:
+                  $ref: ../login-update-result.yaml
+    '400':
+      $ref: errors/updateReadyLogins-bad-request.yaml
+    '401':
+      $ref: ../../../components/responses/unauthorized-response.yaml
+    '500':
+      $ref: errors/updateReadyLogins-internal-server-error.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    '403':
+      $ref: errors/updateReadyLogins-forbidden.yaml
+    '404':
+      $ref: errors/updateReadyLogins-not-found.yaml
+    '409':
+      $ref: errors/updateReadyLogins-conflict.yaml
+    '422':
+      $ref: errors/updateReadyLogins-unprocessable-entity.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
