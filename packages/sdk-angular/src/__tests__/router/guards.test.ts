@@ -8,6 +8,8 @@ import {
   RedirectCommand,
   Router,
   type Routes,
+  UrlHandlingStrategy,
+  type UrlTree,
   withHashLocation,
   withNavigationErrorHandler,
 } from "@angular/router";
@@ -439,6 +441,42 @@ describe("a guard whose redirect comes back to it", () => {
         "/login",
       ),
     ).resolves.toEqual(behindTheGuard);
+  });
+
+  it("signedIn() stops under a UrlHandlingStrategy that merges into a new tree", async () => {
+    await answeredWith(null);
+
+    class CopyingStrategy extends UrlHandlingStrategy {
+      shouldProcessUrl(): boolean {
+        return true;
+      }
+
+      extract(url: UrlTree): UrlTree {
+        return url;
+      }
+
+      merge(newUrlPart: UrlTree): UrlTree {
+        return TestBed.inject(Router).parseUrl(TestBed.inject(Router).serializeUrl(newUrlPart));
+      }
+    }
+
+    const reported: unknown[] = [];
+    const handler: ErrorHandler = {
+      handleError: (error: unknown) => {
+        reported.push(error);
+      },
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: "login", component: Page, canActivate: [signedIn()] }]),
+        { provide: UrlHandlingStrategy, useClass: CopyingStrategy },
+        { provide: ErrorHandler, useValue: handler },
+      ],
+    });
+
+    const opened = await TestBed.inject(Router).navigateByUrl("/login");
+
+    expect({ opened, reported }).toEqual(behindTheGuard);
   });
 
   it("signedOut() opens its page when a route redirects redirectTo back to it", async () => {

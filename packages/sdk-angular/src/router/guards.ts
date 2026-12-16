@@ -54,11 +54,15 @@ interface GuardRedirects {
 }
 
 /**
- * The redirects behind a URL these guards sent the router to. The router starts the redirected
- * navigation with that very URL tree, and a route's `redirectTo` stays inside that navigation. The
- * navigation's `info` belongs to the application and is left alone.
+ * The navigation each router starts for the latest redirect of these guards, and the redirects
+ * behind it.
+ *
+ * The router numbers its navigations and starts a redirect as the next one, and a route's
+ * `redirectTo` stays inside that navigation. The number is used instead of the URL tree, which a
+ * custom `UrlHandlingStrategy` can replace, and instead of the navigation's `info`, which belongs to
+ * the application.
  */
-const redirects = new WeakMap<UrlTree, GuardRedirects>();
+const redirects = new WeakMap<Router, GuardRedirects & { readonly navigation: number }>();
 
 /**
  * The redirects of these guards that led to the navigation that is running.
@@ -68,8 +72,11 @@ const redirects = new WeakMap<UrlTree, GuardRedirects>();
  */
 function redirectsSoFar(router: Router): GuardRedirects {
   const navigation = router.getCurrentNavigation();
-  const known = navigation ? redirects.get(navigation.initialUrl) : undefined;
-  return known ?? { guards: new Set(), signedOut: false };
+  const known = redirects.get(router);
+  if (known && known.navigation === navigation?.id) {
+    return known;
+  }
+  return { guards: new Set(), signedOut: false };
 }
 
 /**
@@ -79,6 +86,7 @@ function redirectsSoFar(router: Router): GuardRedirects {
  * The target always reaches the address bar, also when the navigation it replaces asked for
  * `skipLocationChange` or another `browserUrl`: the sign-in widget reads `next` from there.
  *
+ * @param router - The application's router, inside the navigation that is redirected.
  * @param target - Where to go.
  * @param before - The redirects that led here.
  * @param guard - The key of the guard that redirects.
@@ -86,12 +94,20 @@ function redirectsSoFar(router: Router): GuardRedirects {
  * @returns What the guard returns to the router.
  */
 function redirect(
+  router: Router,
   target: UrlTree,
   before: GuardRedirects,
   guard: string,
   signedOut: boolean,
 ): RedirectCommand {
-  redirects.set(target, { guards: new Set([...before.guards, guard]), signedOut });
+  const navigation = router.getCurrentNavigation();
+  if (navigation) {
+    redirects.set(router, {
+      navigation: navigation.id + 1,
+      guards: new Set([...before.guards, guard]),
+      signedOut,
+    });
+  }
   return new RedirectCommand(target, { skipLocationChange: false, browserUrl: undefined });
 }
 
@@ -267,7 +283,7 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
         { ...login.queryParams, ...returnQuery(location, document, state.url) },
         login.fragment,
       );
-      return redirect(target, before, guard, true);
+      return redirect(router, target, before, guard, true);
     }
     throw new Error(
       `signedIn() could not tell whether a user is signed in, so it did not open "${state.url}"${snapshot.error ? `: ${snapshot.error.message}` : "."}`,
@@ -326,7 +342,7 @@ export function signedOut(
       return status === "authenticated" || !before.signedOut;
     });
     if (snapshot.status === "authenticated" && !snapshot.error) {
-      return redirect(router.parseUrl(redirectTo), before, guard, false);
+      return redirect(router, router.parseUrl(redirectTo), before, guard, false);
     }
     return true;
   });
