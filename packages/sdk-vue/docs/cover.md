@@ -9,6 +9,7 @@
 - {@link ZitadelSession} renders the signed-in "signed in as" card with its sign-out action. Use it after sign-in.
 - {@link ZitadelSignedIn} and {@link ZitadelSignedOut} show their content only while a user is signed in, or only while no user is. They are for display only and are not access control.
 - {@link useSession} tells your own components whether a user is signed in and who, for header navigation, account menus and other UI. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.
+- {@link zitadel} is the app plugin that registers the project once in `main.ts` with `app.use(zitadel({ projectId }))`, so components and composables need no `project` prop. Use it for setup.
 - {@link configureZitadel} creates the project handle you pass as `project`; {@link getZitadelConfig} and {@link getApi} read the configuration back.
 - {@link businessLocales} is a copy overlay you can pass as `locales` to the login widget.
 
@@ -29,4 +30,4 @@ The entry loads without a DOM. On Cloudflare Workers and Vercel Edge the compone
 ## Where to go next
 
 - The package [README](https://github.com/zitadel/nextgen/tree/main/packages/sdk-vue#readme) has installation, the props and events tables, and the deployment notes.
-- Start with {@link ZitadelLogin}, then {@link configureZitadel}, then {@link useSession} for your own UI.
+- Start with {@link zitadel}, then {@link ZitadelLogin}, then {@link useSession} for your own UI.

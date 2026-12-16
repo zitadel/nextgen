@@ -163,6 +163,10 @@ Rules that follow:
   `@zitadel/sdk-core/config` like every other SDK, so the constraint is gone and
   the function is the shared one: it registers the project once, and a later
   call with different values logs a warning and returns the first handle.
+- **Vue sets up the project in its app-wide place.** `sdk-vue` exports `zitadel()`, an app
+  plugin used as `app.use(zitadel({ projectId }))` in `main.ts`, because `app.use` is where a Vue
+  app takes app-wide configuration. It is a thin wrapper over `configureZitadel`, with its options
+  and defaults, and it registers the project synchronously inside `install`.
 - **Nothing is re-exported by barrel.** An SDK names what it exports
   (`export type { … }`), never `export type *` or `export *` from another
   package. The helpers of `@zitadel/sdk-core/types` (`widgetTags`,
@@ -402,7 +406,9 @@ These rules apply to every exported type, interface and class of every SDK,
 | `useState("nextgen-auth")` (Nuxt) and the `nextgenAuth` key of `event.locals`, `event.context` and Qwik's shared map | `"zitadel-auth"` and `zitadelAuth` |
 
 `sdk-angular` gains `getApi` and `getZitadelConfig`, and `sdk-next` gains
-`getZitadelConfig`.
+`getZitadelConfig`. `sdk-angular` also gains `provideZitadel`, the one-place setup that
+registers the project in `ApplicationConfig.providers`, so the project does not need to be
+passed to each widget; it stays a thin wrapper over `configureZitadel`.
 
 ## Consequences
 

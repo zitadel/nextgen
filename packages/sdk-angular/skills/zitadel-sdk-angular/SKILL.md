@@ -29,42 +29,54 @@ Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `i
 
 ## Integrate
 
-The components are **standalone** — import them directly into a component's
-`imports`. There is no NgModule, provider, or route guard to register.
+The components are **standalone**: import them directly into a component's
+`imports`. Register the project once in the application's providers. Every widget
+and hook then reads it without a `project` input.
 
-1. Build a project handle once with `configureZitadel(...)` and pass it to the
-   components via the `[project]` input:
+1. Add `provideZitadel(...)` to `app.config.ts`:
+
+   ```ts
+   import type { ApplicationConfig } from '@angular/core';
+   import { provideZitadel } from '@zitadel/sdk-angular';
+   import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from './zitadel-project';
+
+   export const appConfig: ApplicationConfig = {
+     providers: [
+       provideZitadel({
+         projectId: ZITADEL_PROJECT_ID,
+         publishableKey: ZITADEL_PUBLISHABLE_KEY,
+         proxyPath: '/__nextgen',
+       }),
+     ],
+   };
+   ```
+
+   The project is registered before the first component renders, so `injectSession()`
+   and the widgets see it on the first render, including in lazy-loaded routes.
 
    ```ts
    import { Component } from '@angular/core';
-   import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-angular';
-   import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from './zitadel-project';
-
-   const project = configureZitadel({
-     projectId: ZITADEL_PROJECT_ID,
-     publishableKey: ZITADEL_PUBLISHABLE_KEY,
-     proxyPath: '/__nextgen',
-   });
+   import { ZitadelLogin } from '@zitadel/sdk-angular';
 
    @Component({
      standalone: true,
      imports: [ZitadelLogin],
      template: `<zitadel-auth-login
-       [project]="project"
        purpose="login"
        postSignInUrl="/"
      />`,
    })
-   export class LoginPage {
-     project = project;
-   }
+   export class LoginPage {}
    ```
 
-2. Logout and the signed-in session card follow the same shape:
+   `configureZitadel(...)` and the `[project]` input still work. Use them when a
+   component needs a different project than the app's own.
+
+2. Logout and the signed-in session card need no project input either:
 
    ```html
-   <zitadel-auth-logout [project]="project" postSignOutUrl="/login" />
-   <zitadel-auth-session [project]="project" postSignOutUrl="/login" />
+   <zitadel-auth-logout postSignOutUrl="/login" />
+   <zitadel-auth-session postSignOutUrl="/login" />
    ```
 
 3. Wire them into your routes as ordinary standalone components, e.g. a
@@ -156,7 +168,7 @@ default).
 | Prop | Type | Default | Widgets | Description |
 | --- | --- | --- | --- | --- |
 | `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle from `configureZitadel(...)`. Wins over `projectId` and `proxyPath`. |
-| `projectId` | `string` | unset | Login, Logout, Session | Project id, read when no `project` handle is passed. |
+| `projectId` | `string` | unset | Login, Logout, Session | Project id, read only when neither a `project` handle nor a registered project is set. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Flow purpose. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
@@ -185,7 +197,7 @@ Each widget event reaches the callback input in the last column, which receives 
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
 
 ```html
-<zitadel-auth-login [project]="project" theme="light" [onFlowComplete]="track" />
+<zitadel-auth-login theme="light" [onFlowComplete]="track" />
 ```
 
 The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect`, `onFlowError` and `onSignout` — not outputs, so bind the function itself: `[onFlowComplete]="track"`. The component registers whatever a callback returns on the `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details' `waitUntil`, so an `async` callback finishes before the widget navigates; call `waitUntil` by hand only for work the callback starts after it returns.
@@ -203,8 +215,8 @@ The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlow
   which fires before the sign-in is exchanged for the session cookie; an app
   that completes a sign-in in place and exchanges the handoff itself calls
   `refresh` once its exchange is done. It reads the project that
-  `configureZitadel()` set up in this browser page. A mounted hook also reads
-  again when `configureZitadel()` stores a configuration for the first time. The
+  the project registered in this browser page, by `provideZitadel()` or `configureZitadel()`. A mounted hook also reads
+  again when the registration stores a configuration for the first time. The
   README has the result fields and the statuses.
 
 - To show UI only to signed-in or only to signed-out visitors, use `*zitadelSignedIn` and `*zitadelSignedOut` (the `ZitadelSignedIn` and `ZitadelSignedOut` directives). They read the same session as `injectSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them.

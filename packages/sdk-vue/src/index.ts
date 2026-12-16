@@ -9,6 +9,7 @@ export { default as ZitadelLogout } from "./components/ZitadelLogout.js";
 export { default as ZitadelSession } from "./components/ZitadelSession.js";
 export { default as ZitadelSignedIn } from "./components/ZitadelSignedIn.js";
 export { default as ZitadelSignedOut } from "./components/ZitadelSignedOut.js";
+export { zitadel } from "./plugin.js";
 export { configureZitadel, getApi, getZitadelConfig } from "@zitadel/sdk-core/config";
 export { sessionStore } from "@zitadel/sdk-core/session";
 export type {

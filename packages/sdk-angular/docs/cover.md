@@ -9,7 +9,8 @@ Angular components for the Zitadel sign-in UI, for client-side single-page apps.
 - {@link ZitadelSession} renders the signed-in "signed in as" card with a sign-out action (`<zitadel-auth-session>`). Use it after sign-in.
 - {@link ZitadelSignedIn} and {@link ZitadelSignedOut} show their content only while a user is signed in, or only while no user is. They are for display only and are not access control.
 - {@link injectSession} tells your own components whether a user is signed in and who, for header navigation and account menus. It returns signals. A route guard awaits {@link sessionStore}`().settled()` instead.
-- {@link configureZitadel} builds the frozen {@link ZitadelProject} handle you pass to each component through `[project]`. Call it once per app.
+- {@link provideZitadel} registers the project once in `app.config.ts`, so every widget and hook reads it without a `project` input. Use it for setup.
+- {@link configureZitadel} builds the frozen {@link ZitadelProject} handle you pass to each component through `[project]`. Call it once per app, or let `provideZitadel()` make the call for you.
 - {@link getApi} and {@link getZitadelConfig} are the same functions every other SDK exports: the typed API client for a project handle, and the handle registered by {@link configureZitadel}.
 - `businessLocales` is the business copy overlay of `@zitadel/components`, re-exported so a scaffolded app can pass it as `locales` without depending on that package directly.
 
@@ -31,4 +32,4 @@ The package loads without a DOM, because the edge build of `@zitadel/components`
 
 ## Where to go next
 
-Read the [README](https://github.com/zitadel/nextgen/tree/main/packages/sdk-angular#readme) for installation, the full props and events tables and deployment notes. Start from {@link configureZitadel} and {@link ZitadelLogin}, then {@link injectSession} for your own UI.
+Read the [README](https://github.com/zitadel/nextgen/tree/main/packages/sdk-angular#readme) for installation, the full props and events tables and deployment notes. Start from {@link provideZitadel} and {@link ZitadelLogin}, then {@link injectSession} for your own UI.
