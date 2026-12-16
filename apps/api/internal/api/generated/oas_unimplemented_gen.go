@@ -1257,10 +1257,10 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 //
 // With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
 // another of their passkeys, with user verification, within the last 15 minutes. The attempt is one
-// that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returned for this session's
-// `session_id`. That call needs a project secret with `auth_attempt.write`, so a client that holds
-// only the session cookie leaves `auth_attempt_id` out. An attempt that is missing, expired, of
-// another session or user, or that checked the passkey being removed or no passkey at all, answers
+// that `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
+// needs a project secret with `auth_attempt.write`, so a client that holds only the session cookie
+// leaves `auth_attempt_id` out. An attempt that is missing, expired, of another session or user, or
+// that checked the passkey being removed or no passkey at all, answers
 // `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the session.
 //
 // Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
@@ -1298,10 +1298,10 @@ func (UnimplementedHandler) DeleteMyPasskey(ctx context.Context, params DeleteMy
 //
 // With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
 // another of their passkeys, with user verification, within the last 15 minutes. The attempt is one
-// that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returned for this session's
-// `session_id`. That call needs a project secret with `auth_attempt.write`, so a client that holds
-// only the session cookie leaves `auth_attempt_id` out. An attempt that is missing, expired, of
-// another session or user, or that checked the passkey being removed or no passkey at all, answers
+// that `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
+// needs a project secret with `auth_attempt.write`, so a client that holds only the session cookie
+// leaves `auth_attempt_id` out. An attempt that is missing, expired, of another session or user, or
+// that checked the passkey being removed or no passkey at all, answers
 // `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the session.
 //
 // Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
