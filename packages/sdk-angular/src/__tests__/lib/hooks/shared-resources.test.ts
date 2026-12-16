@@ -11,7 +11,7 @@ import {
 } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
-import { configureZitadel } from "@zitadel/sdk-core/config";
+import { configureZitadel, ZITADEL_CONFIGURED_EVENT } from "@zitadel/sdk-core/config";
 import { createSessionStore, sessionStore, userStore } from "@zitadel/sdk-core/session";
 import { commands } from "vitest/browser";
 import { describe, expect, vi } from "vitest";
@@ -191,11 +191,12 @@ describe("SharedResources", () => {
   it("does not read before an app initializer has configured the project", async () => {
     applySession(SIGNED_IN);
     let projectId: string | undefined;
+    const events = new EventTarget();
     const store = createSessionStore({
       config: () => {
-        return { projectId, proxyPath: "/__nextgen" };
+        return projectId ? { projectId, proxyPath: "/__nextgen" } : null;
       },
-      events: new EventTarget(),
+      events,
     });
     const duringStartup: string[] = [];
     document.body.replaceChildren(document.createElement("app-root"));
@@ -209,6 +210,7 @@ describe("SharedResources", () => {
           });
           duringStartup.push(bound.status());
           projectId = PROJECT_ID;
+          events.dispatchEvent(new Event(ZITADEL_CONFIGURED_EVENT));
         }),
       ],
     });

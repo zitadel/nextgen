@@ -143,8 +143,14 @@ describe("while no read has succeeded", () => {
     await expect(visit("/login")).resolves.toMatchObject({ url: "/login" });
   });
 
-  it("signedIn() reads once more, so a cached failure does not lock the user out", async () => {
-    expect(sessionStore().getSnapshot().status).toBe("error");
+  it("signedIn() reads once more, so a cached failure does not lock the user out", async ({
+    worker,
+  }) => {
+    worker.use(
+      http.get("*/sessions/me", () => new HttpResponse(null, { status: 502 }), { once: true }),
+    );
+    await sessionStore().refresh();
+    expect(sessionStore().getSnapshot().error).not.toBeNull();
     applySession(SIGNED_IN);
 
     await expect(visit("/profile")).resolves.toMatchObject({ url: "/profile" });
