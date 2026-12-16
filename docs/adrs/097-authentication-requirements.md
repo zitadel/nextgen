@@ -854,10 +854,7 @@ session, and the following rules apply to it:
 5. Removing a passkey requires verifying with _another_ passkey, and users with
    only one passkey need an administrator
    ([#3202](https://github.com/zitadel/nextgen/issues/3202),
-   [Open question 1](#open-questions)). `deleteMyPasskey`
-   refuses to remove the only passkey (`409
-   att.unmet_authentication_requirements`), with or without `mfa_enabled`, and
-   `deleteUserPasskey` lets an administrator remove it.
+   [Open question 1](#open-questions)).
 6. Changing or removing a method ends all other sessions of the user, whichever
    methods they used. The session in which the user makes the change stays.
    Adding a method leaves every session as it is. A change of this kind is a
@@ -1129,8 +1126,7 @@ result for the user.
 1. **Removed or lost methods:**
    Is a lost method removed when its replacement is enrolled after recovery? Can
    a user with one passkey and another method remove that passkey after
-   verifying with it, without an admin? Today the answer is no
-   (§4.6, rule 5).
+   verifying with it, without an admin?
 2. **What an external sign-in counts for:** A trusted connection counts toward
    `mfa_enabled` only when its provider reports MFA
    ([§4.5](#45-external-sign-in), rule 2). Zitadel v4 has two settings that
@@ -1254,7 +1250,12 @@ result for the user.
    sign-in verified before it cannot be finished after it. The proof is a check
    of another passkey in an attempt the request names, or, when it names none, a
    sign-in within the last 15 minutes (`requireRecentSignIn`), which rule 1 of
-   §4.6 does not allow for. `setUserPassword` still requires `user.write`. A
+   §4.6 does not allow for. `deleteMyPasskey` refuses to remove the only passkey
+   (`409 att.unmet_authentication_requirements`), with or without `mfa_enabled`,
+   so today a user with one passkey and another method cannot remove that
+   passkey, also not after verifying with it
+   ([Open question 1](#open-questions)). `deleteUserPasskey` lets an
+   administrator remove it. `setUserPassword` still requires `user.write`. A
    user can still add a passkey only through an attempt.
 8. **A caller with `user.write` can enroll a passkey for a user.**
    `createUserPasskeyRegistration` and `completeUserPasskeyRegistration` require
