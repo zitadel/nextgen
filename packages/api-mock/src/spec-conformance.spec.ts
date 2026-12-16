@@ -5749,6 +5749,14 @@ describe("api-mock teams, users and role assignments", () => {
   });
 });
 
+describe("api-mock residencies", () => {
+  test("lists none, as a deployment without cells does", async () => {
+    const res = await fetch(`${API}/platform/residencies`);
+
+    expect([res.status, await res.json()]).toEqual([200, { residencies: [] }]);
+  });
+});
+
 describe("api-mock personal access tokens", () => {
   const PATS = `${API}/platform/users/me/personal_access_tokens`;
 

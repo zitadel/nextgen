@@ -169,7 +169,7 @@ export class Claim {
    * @param deadline - When the window closes.
    * @returns The deadline as the person's locale prints it.
    */
-  private static formatDeadline(deadline: Date): string {
+  static formatDeadline(deadline: Date): string {
     return deadline.toLocaleString(undefined, {
       year: "numeric",
       month: "short",

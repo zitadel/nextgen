@@ -1207,6 +1207,12 @@
           "helpGroup": "OPTIONAL FIELD"
         },
         {
+          "name": "default-residency",
+          "description": "The team's new default residency: a cell `listResidencies` lists, or `null` for the platform's built-in cell.",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
           "name": "data",
           "description": "Whole body as a JSON object. Field flags and --set apply over it.",
           "type": "option",
@@ -3827,6 +3833,11 @@
           "type": "boolean"
         },
         {
+          "name": "residency",
+          "description": "The cell the project's data is kept in, such as eu1 or us1: one the server lists. Only a person who is signed in chooses one, so the project is created as them and their team holds it at once. Without it, the project goes to the nearest cell and is claimed later.",
+          "type": "option"
+        },
+        {
           "name": "server",
           "char": "s",
           "description": "Override the resolved server URL.",
@@ -3844,6 +3855,9 @@
         },
         {
           "command": "project create --name shop --origin http://localhost:5173 --preset passkey-first --server local"
+        },
+        {
+          "command": "project create --origin http://localhost:3000 --residency us1"
         }
       ]
     },
@@ -6385,6 +6399,12 @@
         {
           "name": "name",
           "description": "The new name of the team.",
+          "type": "option",
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
+          "name": "default-residency",
+          "description": "The team's new default residency: a cell `listResidencies` lists, or `null` for the platform's built-in cell.",
           "type": "option",
           "helpGroup": "OPTIONAL FIELD"
         },
