@@ -1,5 +1,5 @@
 import { DEFAULT_PROXY_PATH, getClient, getZitadelConfig } from "@zitadel/api/config";
-import { endSession, isHttpUrl } from "@zitadel/api/runtime/session-end";
+import { endSession, isHttpUrl, projectIdOf } from "@zitadel/api/runtime/session-end";
 
 import type { ZitadelConfig } from "./config.js";
 import { sessionStore, type ZitadelSessionSnapshot } from "./hooks/session-store.js";
@@ -130,9 +130,7 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
 
   // The hooks read the configured project, so only a sign-out of that project changes them.
   const store =
-    configured?.projectId === project.projectId && configured.platform === project.platform
-      ? sessionStore()
-      : undefined;
+    configured && projectIdOf(configured) === projectIdOf(project) ? sessionStore() : undefined;
   if (store?.getSnapshot().status === "loading") {
     await answerOrTimeout(store.settled());
   }
