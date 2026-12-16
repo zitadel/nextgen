@@ -1256,10 +1256,12 @@ func (UnimplementedHandler) DeactivateTeam(ctx context.Context, params Deactivat
 // `409 att.unmet_authentication_requirements` and changes nothing.
 //
 // With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
-// another of their passkeys, with user verification, within the last 15 minutes. An attempt that is
-// missing, expired, of another session or user, or that checked the passkey being removed or no
-// passkey at all, answers `409 att.unmet_authentication_requirements`. There is no fallback to the
-// sign-in of the session.
+// another of their passkeys, with user verification, within the last 15 minutes. The attempt is one
+// that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returned for this session's
+// `session_id`. That call needs a project secret with `auth_attempt.write`, so a client that holds
+// only the session cookie leaves `auth_attempt_id` out. An attempt that is missing, expired, of
+// another session or user, or that checked the passkey being removed or no passkey at all, answers
+// `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the session.
 //
 // Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
 // user's current password was set. Otherwise the request answers `403 user.sign_in_required`: sign in
@@ -1295,10 +1297,12 @@ func (UnimplementedHandler) DeleteMyPasskey(ctx context.Context, params DeleteMy
 // `409 att.unmet_authentication_requirements` and changes nothing.
 //
 // With `auth_attempt_id`, the request names an auth attempt on this session in which the user verified
-// another of their passkeys, with user verification, within the last 15 minutes. An attempt that is
-// missing, expired, of another session or user, or that checked the passkey being removed or no
-// passkey at all, answers `409 att.unmet_authentication_requirements`. There is no fallback to the
-// sign-in of the session.
+// another of their passkeys, with user verification, within the last 15 minutes. The attempt is one
+// that `createAuthAttempt` (`POST /projects/{project_id}/auth_attempts`) returned for this session's
+// `session_id`. That call needs a project secret with `auth_attempt.write`, so a client that holds
+// only the session cookie leaves `auth_attempt_id` out. An attempt that is missing, expired, of
+// another session or user, or that checked the passkey being removed or no passkey at all, answers
+// `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the session.
 //
 // Without `auth_attempt_id`, the session must have signed in within the last 15 minutes, and since the
 // user's current password was set. Otherwise the request answers `403 user.sign_in_required`: sign in
@@ -5164,7 +5168,7 @@ func (UnimplementedHandler) SubmitPlatformFlowStep(ctx context.Context, req *Flo
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
 // A rename emits `auth.factor.passkey.renamed`, which does not record the name. A name with a control
-// character is refused with `req.invalid`.
+// character or a bidirectional control, or with no visible character, is refused with `req.invalid`.
 //
 // The root account is managed by configuration only, so the request is refused with
 // `user.root_protected`, whoever asks.
@@ -5188,7 +5192,7 @@ func (UnimplementedHandler) UpdateMyPasskey(ctx context.Context, req *UpdateMyPa
 // carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
 //
 // A rename emits `auth.factor.passkey.renamed`, which does not record the name. A name with a control
-// character is refused with `req.invalid`.
+// character or a bidirectional control, or with no visible character, is refused with `req.invalid`.
 //
 // The root account is managed by configuration only, so the request is refused with
 // `user.root_protected`, whoever asks.
