@@ -49,11 +49,11 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   readyz: "readiness probe, not a resource",
   flows: "the runtime login flow protocol, driven by the login UI and the SDKs",
   auth_attempts: "the runtime authentication protocol, driven by the login UI and the SDKs",
-  // Deployments are acts, not files: creating one is `zitadel deploy`'s
-  // orchestration (build the release, then make it live — ADR 035), and the
-  // history is that command's to read. Registry CRUD would offer a `create`
-  // that skips the release construction the command exists to do.
-  deployments: "created and read through `zitadel deploy` orchestration, not registry CRUD (#529)",
+  // Deployments are acts, not files: `zitadel deploy` makes one as part of
+  // setting what the project serves, and `zitadel deployment` makes a release
+  // live and reads the history. Registry CRUD would offer a `create` that
+  // skips the release construction those commands exist to do.
+  deployments: "made by `zitadel deploy` and `zitadel deployment`, not registry CRUD (#529)",
   members: "who can act on a project; no command reads them yet",
   claim: "the browser claim flow, driven by `zitadel claim`",
   search: "finds resources across types (ADR 087); a `zitadel search` command is not built yet",
@@ -92,17 +92,16 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   removeProjectPreview: "previews are removed by `zitadel preview` (#1312)",
 
   // Individual resource writes are not made here: `deploy` sends the whole
-  // `.zitadel/` as one release bundle (ADR 035), so the per-kind create
-  // endpoints are never called by the CLI.
-  publishSchema: "configuration is written from .zitadel/ as a release bundle (deploy, ADR 035)",
-  publishBranding: "configuration is written from .zitadel/ as a release bundle (deploy, ADR 035)",
-  // `deploy` builds a release from the `.zitadel/` bundle via `buildRelease`
-  // (`POST /releases/build`); pinning pre-existing revision ids with
-  // `createRelease` is not a CLI flow.
+  // `.zitadel/` as one bundle (ADR 035), so the per-kind create endpoints are
+  // never called by the CLI.
+  publishSchema: "configuration is written from .zitadel/ as one bundle (deploy, ADR 035)",
+  publishBranding: "configuration is written from .zitadel/ as one bundle (deploy, ADR 035)",
+  // `release create` builds a release from the `.zitadel/` bundle via
+  // `buildRelease` (`POST /releases/build`); pinning pre-existing revision ids
+  // with `createRelease` is not a CLI flow.
   createRelease:
     "the CLI builds from a bundle via buildRelease, not by pinning revision ids (ADR 035)",
-  publishFlowDefinition:
-    "configuration is written from .zitadel/ as a release bundle (deploy, ADR 035)",
+  publishFlowDefinition: "configuration is written from .zitadel/ as one bundle (deploy, ADR 035)",
 
   // Replacing a leaked client secret has no command of its own yet; `zitadel api
   // rotateApplicationClientSecret` sends it, asking first as it is destructive.
@@ -149,7 +148,7 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   getApplicationRevision:
     "reads one revision by revision id; same grammar question as `listIdpRevisions`",
   // Policies are written from .zitadel/policies/ by `deploy` (ADR 066).
-  publishPolicy: "configuration: `deploy` publishes .zitadel/policies/ in the release bundle",
+  publishPolicy: "configuration: `deploy` publishes .zitadel/policies/ in the bundle",
   listPolicyRevisions: "sub-resource listing; same grammar question as `listIdpRevisions`",
   getPolicyRevision: "reads one revision by revision id; same shape question as above",
   getIdpRevision: "reads one revision by revision id; same shape question as above",
@@ -239,10 +238,14 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   // have no `/origins/query` grammar; the hand-written commands add, list (off
   // the project) and remove one pattern at a time.
   origin: ["origin/add", "origin/list", "origin/rm"],
-  // A release is built from `.zitadel/` and posted as one bundle (`deploy`,
-  // `release create`), looked up and revoked by id. The registry serves
-  // `release list`/`get`; the acts of building and revoking are these.
-  releases: ["deploy", "release/create", "release/revoke"],
+  // What a project serves is set from `.zitadel/` in one call, which `deploy`
+  // makes after reading the revision the project serves now, so that a deploy
+  // which lost a race is refused instead of overwriting the other one.
+  configuration: ["deploy"],
+  // A release is built from `.zitadel/` and posted as one bundle (`release
+  // create`), looked up and revoked by id. The registry serves `release
+  // list`/`get`; the acts of building and revoking are these.
+  releases: ["release/create", "release/revoke"],
   // A deployment is an act, not a file: `deploy` and `deployment create` make a
   // release live, `deployment list`/`get` read the history, `deployment
   // rollback` re-applies one. The operations live in the `lib/backend` wrappers
@@ -352,6 +355,7 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
     callsIn(join(import.meta.dirname, "../../../../src/lib/backend", file));
   /** The services a group of commands reaches the API through, instead of calling it themselves. */
   const SERVICES: Readonly<Record<string, readonly string[]>> = {
+    configuration: ["services/configuration.ts", "services/origin.ts"],
     origin: ["services/origin.ts"],
     variables: ["services/variable.ts", "services/deployment.ts", "services/origin.ts"],
     previews: ["services/preview.ts", "services/origin.ts"],
@@ -676,9 +680,6 @@ const SHARES_OPERATION: Readonly<Record<string, string>> = {
   // Reads the project to resolve the preview URLs it deploys to; the deploy
   // itself is `POST /deployments`, which names `deployment create`.
   "preview index": "project get",
-  // Builds a release from `.zitadel/` exactly as `deploy` does, without
-  // deploying it, so `POST /releases/build` names `deploy`.
-  "release create": "deploy",
   // Reads the project to report its origin patterns; `project get` is the
   // command the reference shows for `GET /projects/{id}`.
   "origin list": "project get",

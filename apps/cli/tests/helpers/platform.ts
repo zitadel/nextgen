@@ -204,6 +204,16 @@ export interface PlatformMock {
   buildsAReleaseWithAHostileHash(): string;
 
   /**
+   * Answers every apply of a configuration with a revision and an origin
+   * that each hold a terminal escape sequence, as a compromised server
+   * would. The revision holds it before the colon that names its algorithm,
+   * which is the part a shortened hash keeps whole.
+   *
+   * @returns The origin and the revision it will answer with.
+   */
+  appliesAHostileConfiguration(): { origin: string; hash: string };
+
+  /**
    * Answers a release revoke with an id holding a terminal escape sequence.
    *
    * @returns The id it will answer with.
@@ -237,10 +247,12 @@ export interface PlatformMock {
   cannotReadConnections(): void;
 
   /**
-   * Answers the next deployment create with `409 dep.conflict`, as when another
-   * deploy lands between a deploy's inspection and its write.
+   * Answers the next apply of a configuration with `409 cfg.conflict`, as when
+   * another deploy lands between a deploy's inspection and its write.
+   *
+   * @returns The revision the answer says the project serves.
    */
-  racesTheNextDeploy(): void;
+  racesTheNextDeploy(): string;
 
   /**
    * Answers every invitation create with one fixed invitation whose id and link
@@ -408,14 +420,17 @@ export function usePlatformMock(): PlatformMock {
     );
   };
 
+  // A bundle is refused the same way wherever it is sent: `deploy` applies
+  // it, `release create` builds it.
   const refuseReleases = (resources: readonly Record<string, unknown>[]) => {
+    const refuse = () =>
+      HttpResponse.json(
+        { code: "rel.invalid", message: "release: invalid", details: { resources } },
+        { status: 400 },
+      );
     server.use(
-      http.post("*/projects/:project_id/releases/build", () =>
-        HttpResponse.json(
-          { code: "rel.invalid", message: "release: invalid", details: { resources } },
-          { status: 400 },
-        ),
-      ),
+      http.post("*/projects/:project_id/releases/build", refuse),
+      http.put("*/projects/:project_id/configuration", refuse),
     );
   };
 
@@ -492,12 +507,19 @@ export function usePlatformMock(): PlatformMock {
         http.post("*/projects/:project_id/policies/evaluate", async ({ request }) => {
           return isSignupPolicy(await request.clone().json()) ? unknownOperation() : undefined;
         }),
-        http.post("*/projects/:project_id/releases/build", async ({ request }) => {
-          const body = z
-            .object({ bundle: z.object({ policies: z.array(z.unknown()).optional() }) })
-            .safeParse(await request.clone().json());
-          const carriesOne = body.success && (body.data.bundle.policies ?? []).some(isSignupPolicy);
-          return carriesOne ? unknownOperation() : undefined;
+        ...(["post", "put"] as const).map((method) => {
+          const path =
+            method === "post"
+              ? "*/projects/:project_id/releases/build"
+              : "*/projects/:project_id/configuration";
+          return http[method](path, async ({ request }) => {
+            const body = z
+              .object({ bundle: z.object({ policies: z.array(z.unknown()).optional() }) })
+              .safeParse(await request.clone().json());
+            const carriesOne =
+              body.success && (body.data.bundle.policies ?? []).some(isSignupPolicy);
+            return carriesOne ? unknownOperation() : undefined;
+          });
         }),
       );
     },
@@ -632,6 +654,26 @@ export function usePlatformMock(): PlatformMock {
       return hash;
     },
 
+    appliesAHostileConfiguration() {
+      const origin = `${PRIMARY_ORIGIN}\u001b[2Jwiped`;
+      const hash = `sha256\u001b[2Jwiped:${"a".repeat(64)}`;
+      server.use(
+        http.put("*/projects/:project_id/configuration", () => {
+          return HttpResponse.json({
+            revision: hash,
+            previous_revision: null,
+            changed: true,
+            dry_run: false,
+            changes: [],
+            origins: [origin],
+            release_id: "rel_1",
+            deployment_id: "dep_hostile",
+          });
+        }),
+      );
+      return { origin, hash };
+    },
+
     revokesAHostileReleaseId() {
       const id = "rel-\u001b[2Jwiped";
       server.use(
@@ -728,21 +770,23 @@ export function usePlatformMock(): PlatformMock {
     },
 
     racesTheNextDeploy() {
+      const revision = `sha256:${"b".repeat(64)}`;
       server.use(
-        http.post(
-          "*/projects/:project_id/deployments",
+        http.put(
+          "*/projects/:project_id/configuration",
           () =>
             HttpResponse.json(
               {
-                code: "dep.conflict",
-                message:
-                  "deployment: the newest deployment to the targets does not match expected_deployment_id",
+                code: "cfg.conflict",
+                message: "configuration: the live configuration does not match expected_revision",
+                details: { revision },
               },
               { status: 409 },
             ),
           { once: true },
         ),
       );
+      return revision;
     },
 
     refusesVariableReads() {

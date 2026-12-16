@@ -595,6 +595,13 @@ Each invocation prints one JSON object:
   (the origins it went live on) and `data.resources` (how many it pinned). A
   re-run on unchanged config returns the same digest. Use it to confirm what
   went live.
+- `deploy` makes the whole bundle live in one step: the project serves all of
+  it, or the deploy fails and the project serves what it served before. It
+  fails with `E_CONFLICT`, "Another deploy changed what the project serves
+  since this one was prepared", when something else went live after it
+  compared the files with what was live; nothing changed, and
+  `details.current_revision` is the digest the project serves now. Run
+  `deploy` again.
 - When the server refuses a release, `deploy` fails with `E_VALIDATION` and
   the `hint` lists each refused resource as `<kind> <handle>: <reason>`, such
   as `schema human-user: …` or `flow default-login: …`. A connection's line

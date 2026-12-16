@@ -1,10 +1,8 @@
-import type { ListDeployments200DeploymentsItem } from "@zitadel/api/generated/model";
 import type { SetupServer } from "msw/node";
 import { afterEach, describe, expect, vi } from "vitest";
 
 import { createZitadelClient, type ZitadelClient } from "@/lib/backend";
 import { ConflictError } from "@/lib/backend/errors";
-import { Deployment } from "@/lib/backend/services/deployment";
 import { ZitadelError } from "@/lib/errors";
 import { type PreparedRelease, type PrepareRequest, Publisher } from "@/lib/publish/publisher";
 import { Output } from "@/lib/ui";
@@ -193,109 +191,171 @@ describe("Publisher.createRelease", () => {
   });
 });
 
-describe("Publisher.deploy", () => {
-  describe("when the deployment lands", () => {
-    /**
-     * A publisher whose deployment lands on a project with nothing live.
-     *
-     * @param server - The test's MSW server.
-     * @param client - The client it sends through.
-     * @returns The publisher.
-     */
-    const landing = (server: SetupServer, client: ZitadelClient): Publisher => {
-      buildingRelease(server);
-      answeringPages(server, "listDeployments", { deployments: [] });
-      answering(server, "createDeployment", aDeployment());
-      return new Publisher(client, PROJECT_ID);
-    };
+/**
+ * The revision the project serves once an apply lands.
+ */
+const REVISION = `sha256:${"a".repeat(64)}`;
 
-    it("tells which stage it enters, release creation then deployment", async ({
+/**
+ * The revision the project served before it.
+ */
+const PREVIOUS_REVISION = `sha256:${"b".repeat(64)}`;
+
+/**
+ * What the server answers an apply that changed one schema.
+ */
+const APPLIED = {
+  revision: REVISION,
+  previous_revision: PREVIOUS_REVISION,
+  changed: true,
+  dry_run: false,
+  changes: [{ kind: "schema", handle: "human-user", change: "changed" }],
+  origins: [PRIMARY_ORIGIN],
+  release_id: "rel_1",
+  deployment_id: "dep_1",
+} as const;
+
+describe("Publisher.liveRevision", () => {
+  it("answers the revision the project serves", async ({ server, client }) => {
+    answering(server, "getConfiguration", { revision: REVISION, resources: [] });
+
+    expect(await new Publisher(client, PROJECT_ID).liveRevision()).toBe(REVISION);
+  });
+
+  it("answers null for a project nothing was deployed to", async ({ server, client }) => {
+    answering(server, "getConfiguration", { revision: null, resources: [] });
+
+    expect(await new Publisher(client, PROJECT_ID).liveRevision()).toBeNull();
+  });
+});
+
+describe("Publisher.deploy", () => {
+  describe("when the apply lands", () => {
+    it("sends the bundle, its provenance and the revision it was prepared against, in one request", async ({
       server,
       client,
     }) => {
-      const stages: string[] = [];
+      const applied = answering(server, "setConfiguration", APPLIED);
+      const built = answering(server, "buildRelease", { id: "rel_1" });
+      const deployed = answering(server, "createDeployment", aDeployment());
 
-      await landing(server, client).deploy({ prepared: PREPARED }, (stage) => {
-        stages.push(stage);
+      await new Publisher(client, PROJECT_ID).deploy({
+        prepared: PREPARED,
+        message: "ship it",
+        expectedRevision: PREVIOUS_REVISION,
       });
 
-      expect(stages).toEqual(["release_creation", "deployment"]);
+      expect(bodiesAndScopes(applied)).toEqual([
+        [
+          {
+            bundle: PREPARED.bundle,
+            message: "ship it",
+            git_sha: "abc1234",
+            git_dirty: false,
+            expected_revision: PREVIOUS_REVISION,
+          },
+          SCOPE,
+        ],
+      ]);
+      expect([...built, ...deployed]).toEqual([]);
     });
 
-    it("answers the release it built", async ({ server, client }) => {
-      const outcome = await landing(server, client).deploy({ prepared: PREPARED });
+    it("sends null for a project nothing was deployed to", async ({ server, client }) => {
+      const applied = answering(server, "setConfiguration", APPLIED);
 
-      expect(outcome.release).toEqual({ id: "rel_1" });
+      await new Publisher(client, PROJECT_ID).deploy({
+        prepared: PREPARED,
+        expectedRevision: null,
+      });
+
+      expect(applied[0]?.body).toMatchObject({ expected_revision: null });
     });
 
-    it("answers the deployment that made it live", async ({ server, client }) => {
-      const outcome = await landing(server, client).deploy({ prepared: PREPARED });
+    it("sends no guard when the run named none", async ({ server, client }) => {
+      const applied = answering(server, "setConfiguration", APPLIED);
 
-      const deployed: ListDeployments200DeploymentsItem = {
-        id: "dep_1",
-        project_id: PROJECT_ID,
-        release_id: "rel_1",
-        kind: "primary",
-        status: "live",
-        deployed_at: "2026-01-01T00:00:00Z",
-        targets: [{ origin: PRIMARY_ORIGIN }],
-        metadata: { reason: "deploy" },
-      };
+      await new Publisher(client, PROJECT_ID).deploy({ prepared: PREPARED });
+
+      expect(applied[0]?.body).not.toHaveProperty("expected_revision");
+    });
+
+    it("answers what the project serves now and what changed", async ({ server, client }) => {
+      answering(server, "setConfiguration", APPLIED);
+
+      const outcome = await new Publisher(client, PROJECT_ID).deploy({ prepared: PREPARED });
+
       expect(outcome.publication).toEqual({
         outcome: "deployed",
-        deployment: Deployment.of(deployed),
+        revision: REVISION,
+        releaseId: "rel_1",
+        deploymentId: "dep_1",
+        origins: [PRIMARY_ORIGIN],
+        previousRevision: PREVIOUS_REVISION,
+        changed: true,
+        changes: [{ kind: "schema", handle: "human-user", change: "changed" }],
       });
     });
   });
 
-  describe("when another deploy wins the race", () => {
-    /**
-     * A publisher whose deployment another deploy beats to the project.
-     *
-     * @param server - The test's MSW server.
-     * @param client - The client it sends through.
-     * @returns The publisher.
-     */
-    const racing = (server: SetupServer, client: ZitadelClient): Publisher => {
-      buildingRelease(server);
-      answeringPages(server, "listDeployments", { deployments: [] });
-      answering(server, "createDeployment", refusal(409, "dep.conflict"));
-      return new Publisher(client, PROJECT_ID);
-    };
+  describe("when the project serves another revision than the one prepared against", () => {
+    it("answers the race it lost, with the revision that is live", async ({ server, client }) => {
+      answering(
+        server,
+        "setConfiguration",
+        Response.json(
+          { code: "cfg.conflict", message: "moved", details: { revision: REVISION } },
+          { status: 409 },
+        ),
+      );
 
-    it("answers the release it had built", async ({ server, client }) => {
-      const outcome = await racing(server, client).deploy({ prepared: PREPARED });
+      const outcome = await new Publisher(client, PROJECT_ID).deploy({
+        prepared: PREPARED,
+        expectedRevision: PREVIOUS_REVISION,
+      });
 
-      expect(outcome.release).toEqual({ id: "rel_1" });
+      expect(outcome.publication).toEqual({ outcome: "raced", current: REVISION });
     });
 
-    it("answers the race it lost", async ({ server, client }) => {
-      const outcome = await racing(server, client).deploy({ prepared: PREPARED });
+    it("leaves the live revision unnamed when the answer does not carry it", async ({
+      server,
+      client,
+    }) => {
+      answering(server, "setConfiguration", refusal(409, "cfg.conflict"));
+
+      const outcome = await new Publisher(client, PROJECT_ID).deploy({
+        prepared: PREPARED,
+        expectedRevision: PREVIOUS_REVISION,
+      });
 
       expect(outcome.publication).toEqual({ outcome: "raced", current: undefined });
     });
   });
 
   describe("when the content builds back to a revoked release", () => {
-    it("refuses with a conflict", async ({ server, client }) => {
-      buildingRelease(server, "2026-01-01T00:00:00Z");
+    it("refuses, saying the release is revoked", async ({ server, client }) => {
+      answering(server, "setConfiguration", refusal(409, "rel.revoked"));
 
       const error = await rejectionOf(() => {
         return new Publisher(client, PROJECT_ID).deploy({ prepared: PREPARED });
       });
 
       expect(error).toBeInstanceOf(ConflictError);
+      expect(error).toMatchObject({
+        message: "This content was already released, and that release is revoked",
+        refused: "backend-release-revoked",
+      });
     });
+  });
 
-    it("deploys nothing", async ({ server, client }) => {
-      buildingRelease(server, "2026-01-01T00:00:00Z");
-      const deployed = answering(server, "createDeployment", aDeployment());
+  describe("when the server refuses with another conflict", () => {
+    it("fails with it", async ({ server, client }) => {
+      answering(server, "setConfiguration", refusal(409, "app.registered"));
 
-      await rejectionOf(() => {
+      const error = await rejectionOf(() => {
         return new Publisher(client, PROJECT_ID).deploy({ prepared: PREPARED });
       });
 
-      expect(deployed).toEqual([]);
+      expect(error).toBeInstanceOf(ConflictError);
     });
   });
 });
@@ -333,37 +393,52 @@ describe("Publisher.preview", () => {
 });
 
 describe("Publisher.deployInitial", () => {
-  it("deploys to every primary origin with no guard", async ({ server, client }) => {
-    buildingRelease(server);
-    const deployed = answering(server, "createDeployment", aDeployment());
+  it("applies with no guard, there being nothing to race", async ({ server, client }) => {
+    const applied = answering(server, "setConfiguration", { ...APPLIED, previous_revision: null });
 
     await new Publisher(client, PROJECT_ID).deployInitial({ prepared: PREPARED, message: "first" });
 
-    expect(bodiesAndScopes(deployed)).toEqual([
-      [{ release_id: "rel_1", targets: "primary", message: "first" }, SCOPE],
+    expect(bodiesAndScopes(applied)).toEqual([
+      [{ bundle: PREPARED.bundle, message: "first", git_sha: "abc1234", git_dirty: false }, SCOPE],
     ]);
   });
 
-  it("answers the deployment it made", async ({ server, client }) => {
-    buildingRelease(server);
-    answering(server, "createDeployment", aDeployment());
+  it("answers what is live", async ({ server, client }) => {
+    answering(server, "setConfiguration", { ...APPLIED, previous_revision: null });
 
     const outcome = await new Publisher(client, PROJECT_ID).deployInitial({
       prepared: PREPARED,
       message: "first",
     });
 
-    expect(outcome.deployment.id).toBe("dep_1");
+    expect(outcome).toEqual({
+      revision: REVISION,
+      releaseId: "rel_1",
+      deploymentId: "dep_1",
+      origins: [PRIMARY_ORIGIN],
+      previousRevision: null,
+      changed: true,
+      changes: [{ kind: "schema", handle: "human-user", change: "changed" }],
+    });
   });
 
-  it("reads nothing before it writes, there being nothing to race", async ({ server, client }) => {
-    buildingRelease(server);
-    answering(server, "createDeployment", aDeployment());
-    const read = answeringPages(server, "listDeployments", { deployments: [] });
+  it("reads nothing before it writes", async ({ server, client }) => {
+    answering(server, "setConfiguration", { ...APPLIED, previous_revision: null });
+    const read = answering(server, "getConfiguration", { revision: null, resources: [] });
 
     await new Publisher(client, PROJECT_ID).deployInitial({ prepared: PREPARED });
 
     expect(read).toEqual([]);
+  });
+
+  it("refuses content that builds back to a revoked release", async ({ server, client }) => {
+    answering(server, "setConfiguration", refusal(409, "rel.revoked"));
+
+    const error = await rejectionOf(() => {
+      return new Publisher(client, PROJECT_ID).deployInitial({ prepared: PREPARED });
+    });
+
+    expect(error).toBeInstanceOf(ConflictError);
   });
 });
 

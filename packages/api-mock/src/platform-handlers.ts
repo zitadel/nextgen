@@ -33,6 +33,7 @@ import type {
   PublishSchema201,
   GetProjectClaimWindow200,
   GetProjectClaimStatus200,
+  GetConfiguration200,
   GetFlowDefinition200,
   GetProject200,
   GetSchema200,
@@ -40,6 +41,7 @@ import type {
   CreateProjectClaim201,
   ListFlowDefinitions200,
   ListSchemas200,
+  SetConfiguration200,
 } from "@zitadel/api/generated/model";
 import {
   AddProjectOriginBody,
@@ -49,6 +51,9 @@ import {
   PublishIdpBody,
   PublishIdpResponse,
   BuildReleaseBody,
+  GetConfigurationResponse,
+  SetConfigurationBody,
+  SetConfigurationResponse,
   buildReleaseBodyBundleFlowDefinitionsMax,
   CancelInvitationParams,
   CreateRoleAssignmentBody,
@@ -2919,6 +2924,330 @@ function identifierOf(user: UserRecord): string | undefined {
   return typeof email === "string" ? email.toLowerCase() : undefined;
 }
 
+/**
+ * Build a release from the bundle a request carries (`POST /releases/build`).
+ *
+ * @param params - The path parameters, which name the project.
+ * @param request - The request, whose body is the bundle and its metadata.
+ * @returns The release, or the refusal.
+ */
+async function buildReleaseOf(params: PathParams, request: Request) {
+  const raw = await readJson(request);
+  if (raw === null) {
+    return HttpResponse.json(INVALID_JSON, { status: 400 });
+  }
+  const body = parse(buildReleaseRequestSchema, raw);
+  if (!body.ok) {
+    return body.response;
+  }
+  const project = store.projects.get(pathProject(params));
+  if (!project) {
+    return HttpResponse.json(errorBody("rel.project_not_found", "release: project not found"), {
+      status: 404,
+    });
+  }
+  const data = body.data as Record<string, unknown>;
+  if (!isObject(data.bundle)) {
+    return HttpResponse.json(errorBody("rel.invalid", "release: a build carries a bundle"), {
+      status: 400,
+    });
+  }
+  const bundle = data.bundle;
+  // A connection's fixed fields are checked before anything is written, as
+  // the service checks them inside the build's transaction: a bundle that
+  // would change one is refused whole rather than revising it. The service
+  // also validates each policy against its template and refuses two for
+  // one operation. Every refused resource is reported at once under
+  // `rel.invalid`.
+  const refused = [...bundleIdpFailures(project.id, bundle), ...bundlePolicyFailures(bundle)];
+  if (refused.length > 0) {
+    return HttpResponse.json(
+      errorBody("rel.invalid", "release: the bundle has invalid resources", {
+        resources: refused,
+      }),
+      { status: 400 },
+    );
+  }
+  const entries = bundleDigestEntries(bundle);
+  const total = entries.length + asArray(bundle.policies).length;
+  if (total === 0 || total > 50) {
+    return HttpResponse.json(
+      errorBody("rel.invalid", "release: a bundle carries between 1 and 50 resources"),
+      { status: 400 },
+    );
+  }
+  // Policies are published before the lookup, and the digest takes their
+  // revision ids: see publishBundlePolicies.
+  const policyPointers = publishBundlePolicies(project.id, bundle);
+  for (const pointer of policyPointers) {
+    entries.push({ kind: "policy", handle: pointer.handle, content: pointer.revision_id });
+  }
+  // `makePointers` is deferred so a bundle only materialises the other
+  // revisions when the release is new, not on a deduped resubmission.
+  return upsertRelease(
+    project.id,
+    contentDigest(entries),
+    () => materializeBundle(project.id, bundle, policyPointers),
+    data,
+  );
+}
+
+/**
+ * Deploy a release to the targets a request names (`POST /deployments`).
+ *
+ * @param params - The path parameters, which name the project.
+ * @param request - The request, whose body names the release and the targets.
+ * @returns The deployment, or the refusal.
+ */
+async function createDeploymentOf(params: PathParams, request: Request) {
+  const raw = await readJson(request);
+  if (raw === null) {
+    return HttpResponse.json(INVALID_JSON, { status: 400 });
+  }
+  const body = parse(CreateDeploymentBody, raw);
+  if (!body.ok) {
+    return body.response;
+  }
+  const project = store.projects.get(pathProject(params));
+  if (!project) {
+    return HttpResponse.json(errorBody("env.project_not_found", "project not found"), {
+      status: 404,
+    });
+  }
+
+  const data = body.data as Record<string, unknown>;
+  const hasReleaseId = typeof data.release_id === "string";
+  const hasContentHash = typeof data.content_hash === "string";
+  if (hasReleaseId === hasContentHash) {
+    return HttpResponse.json(
+      errorBody("dep.invalid", "deployment: name the release by exactly one of id or digest"),
+      { status: 400 },
+    );
+  }
+  const release = hasReleaseId
+    ? store.releases.get(data.release_id as string)
+    : [...store.releases.values()].find(
+        // In this project: another project built from the same scaffold
+        // holds a release with the very same digest.
+        (candidate) =>
+          candidate.projectId === project.id &&
+          `${RELEASE_CONTENT_HASH_PREFIX}${candidate.contentHash}` === data.content_hash,
+      );
+  if (!release || release.projectId !== project.id) {
+    return HttpResponse.json(errorBody("rel.not_found", "release: not found"), { status: 404 });
+  }
+  if (release.revokedAt !== null) {
+    return HttpResponse.json(errorBody("rel.revoked", "release: revoked"), { status: 409 });
+  }
+
+  const requested = data.targets as "primary" | string[];
+  const previewUrls = requested === "primary" ? [] : requested;
+  const sawPreview = requested !== "primary";
+  // The contract's preview URLs are unique items: a repeated one is a
+  // malformed request, not something to fold quietly.
+  if (new Set(previewUrls).size !== previewUrls.length) {
+    return HttpResponse.json(errorBody("req.invalid", "deployment: targets must be unique"), {
+      status: 400,
+    });
+  }
+  const primaries = primaryOrigins(project);
+  if (!sawPreview && primaries.length === 0) {
+    return HttpResponse.json(
+      errorBody("dep.invalid", "deployment: the project has no primary origin"),
+      { status: 400 },
+    );
+  }
+  const resolved = new Set<string>(sawPreview ? [] : primaries);
+  for (const target of previewUrls) {
+    if (primaries.includes(target)) {
+      return HttpResponse.json(
+        errorBody("dep.invalid", "deployment: deploy to primary origins with the primary target"),
+        { status: 400 },
+      );
+    }
+    if (matchesPreviewPattern(project, target)) {
+      resolved.add(target);
+      continue;
+    }
+    return HttpResponse.json(
+      errorBody(
+        "proj.origin_not_allowed",
+        `deployment: ${target} is neither a primary origin nor a preview URL of the project`,
+      ),
+      { status: 403 },
+    );
+  }
+  const requestedTtl = typeof data.ttl === "string" ? data.ttl : undefined;
+  if (requestedTtl !== undefined && !sawPreview) {
+    return HttpResponse.json(
+      errorBody("dep.invalid", "deployment: ttl is only valid for preview URLs"),
+      { status: 400 },
+    );
+  }
+  // A preview URL expires, so a deployment to one always gets a ttl. An
+  // omitted ttl is not refused: the project's default applies, per
+  // create-deployment-request.yaml, so a caller (the CLI included) need not
+  // pin a lifetime of its own. A primary-only deployment keeps none.
+  const ttl = sawPreview ? (requestedTtl ?? DEFAULT_PREVIEW_TTL) : undefined;
+  // Resolved up here: the preview rows are renewed from this ttl before the
+  // new deployment, which carries the same expiry, is written below.
+  const expiresAt = sawPreview && ttl ? ttlToExpiry(ttl) : null;
+
+  const targets = [...resolved].sort();
+  const expectedId =
+    typeof data.expected_deployment_id === "string" ? data.expected_deployment_id : undefined;
+  // The contract's guard: the newest primary deployment, or the newest
+  // deployment to any of the preview URLs. An id given where there is no
+  // such deployment does not match either, and the answer names none.
+  if (expectedId !== undefined) {
+    const newest = sawPreview
+      ? targets
+          .map((origin) => newestDeploymentForOrigin(project.id, origin))
+          .filter((deployment): deployment is DeploymentRecord => deployment !== undefined)
+          .sort((a, b) => b.seq - a.seq)[0]
+      : newestPrimaryDeployment(project.id);
+    if (newest?.id !== expectedId) {
+      return guardConflict(newest);
+    }
+  }
+
+  // A preview deploy always renews its targets' previews — writing a new one
+  // or extending the live one's expiry from this deploy's ttl — so
+  // re-deploying unchanged content keeps the preview URL alive rather than
+  // letting it expire on its old clock.
+  if (sawPreview && expiresAt !== null) {
+    for (const origin of targets) {
+      const key = previewKey(project.id, origin);
+      const existing = store.previews.get(key);
+      // Renew a still-live preview in place (keep its creation time and
+      // order); but an expired one is gone, so redeploying it is a new
+      // preview and gets a fresh createdAt/seq rather than resurrecting
+      // stale metadata that would missort it in `preview list`.
+      const live = previewIsLive(existing);
+      store.previews.set(key, {
+        projectId: project.id,
+        origin,
+        expiresAt,
+        createdAt: live ? existing.createdAt : nowIso(),
+        seq: live ? existing.seq : ++store.lastSeq,
+      });
+    }
+  }
+
+  // Idempotent on what is served: when the newest primary deployment has
+  // this release and these origins it is returned unchanged. Never for
+  // preview URLs: the contract has a preview deploy always write a new
+  // deployment (201), which is how its expiry is renewed.
+  const newestPrimary = newestPrimaryDeployment(project.id);
+  if (!sawPreview && newestPrimary && repeats(newestPrimary, release.id, targets)) {
+    return HttpResponse.json(answeredLive(newestPrimary), { status: 200 });
+  }
+
+  const id = `dep_${shortId()}`;
+  const createdAt = nowIso();
+  const record: DeploymentRecord = {
+    id,
+    projectId: project.id,
+    releaseId: release.id,
+    targets: targets.map((origin) => ({ origin, expiresAt: sawPreview ? expiresAt : null })),
+    reason: data.reason === "rollback" ? "rollback" : "deploy",
+    message: typeof data.message === "string" ? data.message : null,
+    rollbackTo: null,
+    deployedAt: createdAt,
+    seq: ++store.lastSeq,
+    variables: frozenVariables(store.variables, project.id, sawPreview ? "preview" : "primary"),
+  };
+  store.deployments.set(id, record);
+  return HttpResponse.json(answeredLive(record), { status: 201 });
+}
+
+/** The path parameters of a handler. */
+type PathParams = Readonly<Record<string, string | readonly string[] | undefined>>;
+
+/**
+ * A request like another, with a JSON body of its own.
+ *
+ * @param request - The request whose URL and credentials it keeps.
+ * @param body - The body it sends.
+ * @returns The request.
+ */
+function jsonRequest(request: Request, body: Record<string, unknown>): Request {
+  return new Request(request.url, {
+    method: "POST",
+    headers: request.headers,
+    body: JSON.stringify(body),
+  });
+}
+
+/**
+ * What a project's primary origins serve: its newest primary deployment and
+ * the release that deployment made live.
+ *
+ * @param projectId - The project.
+ * @returns Both, or undefined when nothing was deployed to it.
+ */
+function liveConfiguration(
+  projectId: string,
+): { deployment: DeploymentRecord; release: ReleaseRecord } | undefined {
+  const deployment = newestPrimaryDeployment(projectId);
+  const release = deployment === undefined ? undefined : store.releases.get(deployment.releaseId);
+  return deployment === undefined || release === undefined ? undefined : { deployment, release };
+}
+
+/**
+ * The revision a release is served under: its content digest, as the wire writes it.
+ *
+ * @param release - The release.
+ * @returns The revision.
+ */
+function revisionOf(release: ReleaseRecord): string {
+  return `${RELEASE_CONTENT_HASH_PREFIX}${release.contentHash}`;
+}
+
+/** Orders pointers and changes by kind, then by handle. */
+function byKindThenHandle(
+  a: { kind: string; handle: string },
+  b: { kind: string; handle: string },
+): number {
+  return a.kind.localeCompare(b.kind) || a.handle.localeCompare(b.handle);
+}
+
+/**
+ * What serving `next` in place of `previous` adds, changes and removes.
+ *
+ * @param previous - The pointers served before.
+ * @param next - The pointers served after.
+ * @returns One entry per resource that differs, by kind and then by handle.
+ */
+function configurationChanges(
+  previous: readonly ReleasePointer[],
+  next: readonly ReleasePointer[],
+): SetConfiguration200["changes"] {
+  const key = (pointer: ReleasePointer): string => {
+    return `${pointer.kind}\u0000${pointer.handle}`;
+  };
+  const before = new Map(previous.map((pointer) => [key(pointer), pointer.revision_id]));
+  const after = new Set(next.map(key));
+  const changes = [
+    ...next.flatMap((pointer) => {
+      const revision = before.get(key(pointer));
+      if (revision === pointer.revision_id) {
+        return [];
+      }
+      const change = revision === undefined ? ("added" as const) : ("changed" as const);
+      return [{ kind: pointer.kind, handle: pointer.handle, change }];
+    }),
+    ...previous
+      .filter((pointer) => !after.has(key(pointer)))
+      .map((pointer) => ({
+        kind: pointer.kind,
+        handle: pointer.handle,
+        change: "removed" as const,
+      })),
+  ];
+  return changes.sort(byKindThenHandle) as SetConfiguration200["changes"];
+}
+
 export function setupPlatformHandlers() {
   return [
     http.post("*/projects", async ({ request }) => {
@@ -3076,65 +3405,8 @@ export function setupPlatformHandlers() {
 
     // `POST /releases/build` — the CLI's path: build a release from the
     // `.zitadel/` bundle, reusing matching revisions and allocating the rest.
-    http.post("*/projects/:project_id/releases/build", async ({ params, request }) => {
-      const raw = await readJson(request);
-      if (raw === null) {
-        return HttpResponse.json(INVALID_JSON, { status: 400 });
-      }
-      const body = parse(buildReleaseRequestSchema, raw);
-      if (!body.ok) {
-        return body.response;
-      }
-      const project = store.projects.get(pathProject(params));
-      if (!project) {
-        return HttpResponse.json(errorBody("rel.project_not_found", "release: project not found"), {
-          status: 404,
-        });
-      }
-      const data = body.data as Record<string, unknown>;
-      if (!isObject(data.bundle)) {
-        return HttpResponse.json(errorBody("rel.invalid", "release: a build carries a bundle"), {
-          status: 400,
-        });
-      }
-      const bundle = data.bundle;
-      // A connection's fixed fields are checked before anything is written, as
-      // the service checks them inside the build's transaction: a bundle that
-      // would change one is refused whole rather than revising it. The service
-      // also validates each policy against its template and refuses two for
-      // one operation. Every refused resource is reported at once under
-      // `rel.invalid`.
-      const refused = [...bundleIdpFailures(project.id, bundle), ...bundlePolicyFailures(bundle)];
-      if (refused.length > 0) {
-        return HttpResponse.json(
-          errorBody("rel.invalid", "release: the bundle has invalid resources", {
-            resources: refused,
-          }),
-          { status: 400 },
-        );
-      }
-      const entries = bundleDigestEntries(bundle);
-      const total = entries.length + asArray(bundle.policies).length;
-      if (total === 0 || total > 50) {
-        return HttpResponse.json(
-          errorBody("rel.invalid", "release: a bundle carries between 1 and 50 resources"),
-          { status: 400 },
-        );
-      }
-      // Policies are published before the lookup, and the digest takes their
-      // revision ids: see publishBundlePolicies.
-      const policyPointers = publishBundlePolicies(project.id, bundle);
-      for (const pointer of policyPointers) {
-        entries.push({ kind: "policy", handle: pointer.handle, content: pointer.revision_id });
-      }
-      // `makePointers` is deferred so a bundle only materialises the other
-      // revisions when the release is new, not on a deduped resubmission.
-      return upsertRelease(
-        project.id,
-        contentDigest(entries),
-        () => materializeBundle(project.id, bundle, policyPointers),
-        data,
-      );
+    http.post("*/projects/:project_id/releases/build", ({ params, request }) => {
+      return buildReleaseOf(params, request);
     }),
 
     // `POST /releases` — pin pre-existing revision ids. Not a CLI flow, kept for
@@ -3255,169 +3527,118 @@ export function setupPlatformHandlers() {
     // served and append-only; rollback re-applies an earlier one. Each one
     // freezes the variables of its kind; a rollback reuses the restored set.
 
-    http.post("*/projects/:project_id/deployments", async ({ params, request }) => {
+    http.post("*/projects/:project_id/deployments", ({ params, request }) => {
+      return createDeploymentOf(params, request);
+    }),
+
+    // --- configuration ---------------------------------------------------
+    // The apply builds a release and deploys it to the primary origins in
+    // one step, and the read answers what they serve.
+
+    http.get("*/projects/:project_id/configuration", ({ params }) => {
+      const project = store.projects.get(pathProject(params));
+      if (!project) {
+        return HttpResponse.json(errorBody("rel.not_found", "release: not found"), { status: 404 });
+      }
+      const live = liveConfiguration(project.id);
+      const body: GetConfiguration200 = {
+        revision: live === undefined ? null : revisionOf(live.release),
+        applied_at: live?.deployment.deployedAt ?? null,
+        message: live?.deployment.message ?? null,
+        resources: [...(live?.release.pointers ?? [])].sort(
+          byKindThenHandle,
+        ) as GetConfiguration200["resources"],
+      };
+      const out = parseOut(GetConfigurationResponse, body);
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data, { status: 200 });
+    }),
+
+    http.put("*/projects/:project_id/configuration", async ({ params, request }) => {
       const raw = await readJson(request);
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(CreateDeploymentBody, raw);
+      const body = parse(SetConfigurationBody, raw);
       if (!body.ok) {
         return body.response;
       }
-      const project = store.projects.get(pathProject(params));
-      if (!project) {
-        return HttpResponse.json(errorBody("env.project_not_found", "project not found"), {
-          status: 404,
-        });
-      }
-
       const data = body.data as Record<string, unknown>;
-      const hasReleaseId = typeof data.release_id === "string";
-      const hasContentHash = typeof data.content_hash === "string";
-      if (hasReleaseId === hasContentHash) {
-        return HttpResponse.json(
-          errorBody("dep.invalid", "deployment: name the release by exactly one of id or digest"),
-          { status: 400 },
-        );
-      }
-      const release = hasReleaseId
-        ? store.releases.get(data.release_id as string)
-        : [...store.releases.values()].find(
-            // In this project: another project built from the same scaffold
-            // holds a release with the very same digest.
-            (candidate) =>
-              candidate.projectId === project.id &&
-              `${RELEASE_CONTENT_HASH_PREFIX}${candidate.contentHash}` === data.content_hash,
-          );
-      if (!release || release.projectId !== project.id) {
-        return HttpResponse.json(errorBody("rel.not_found", "release: not found"), { status: 404 });
-      }
-      if (release.revokedAt !== null) {
-        return HttpResponse.json(errorBody("rel.revoked", "release: revoked"), { status: 409 });
-      }
-
-      const requested = data.targets as "primary" | string[];
-      const previewUrls = requested === "primary" ? [] : requested;
-      const sawPreview = requested !== "primary";
-      // The contract's preview URLs are unique items: a repeated one is a
-      // malformed request, not something to fold quietly.
-      if (new Set(previewUrls).size !== previewUrls.length) {
-        return HttpResponse.json(errorBody("req.invalid", "deployment: targets must be unique"), {
-          status: 400,
-        });
-      }
-      const primaries = primaryOrigins(project);
-      if (!sawPreview && primaries.length === 0) {
-        return HttpResponse.json(
-          errorBody("dep.invalid", "deployment: the project has no primary origin"),
-          { status: 400 },
-        );
-      }
-      const resolved = new Set<string>(sawPreview ? [] : primaries);
-      for (const target of previewUrls) {
-        if (primaries.includes(target)) {
-          return HttpResponse.json(
-            errorBody(
-              "dep.invalid",
-              "deployment: deploy to primary origins with the primary target",
-            ),
-            { status: 400 },
-          );
-        }
-        if (matchesPreviewPattern(project, target)) {
-          resolved.add(target);
-          continue;
-        }
+      const projectId = pathProject(params);
+      const before = liveConfiguration(projectId);
+      const previous = before === undefined ? null : revisionOf(before.release);
+      if (data.expected_revision !== undefined && data.expected_revision !== previous) {
         return HttpResponse.json(
           errorBody(
-            "proj.origin_not_allowed",
-            `deployment: ${target} is neither a primary origin nor a preview URL of the project`,
+            "cfg.conflict",
+            "configuration: the live configuration does not match expected_revision",
+            { revision: previous },
           ),
-          { status: 403 },
+          { status: 409 },
         );
       }
-      const requestedTtl = typeof data.ttl === "string" ? data.ttl : undefined;
-      if (requestedTtl !== undefined && !sawPreview) {
-        return HttpResponse.json(
-          errorBody("dep.invalid", "deployment: ttl is only valid for preview URLs"),
-          { status: 400 },
-        );
-      }
-      // A preview URL expires, so a deployment to one always gets a ttl. An
-      // omitted ttl is not refused: the project's default applies, per
-      // create-deployment-request.yaml, so a caller (the CLI included) need not
-      // pin a lifetime of its own. A primary-only deployment keeps none.
-      const ttl = sawPreview ? (requestedTtl ?? DEFAULT_PREVIEW_TTL) : undefined;
-      // Resolved up here: the preview rows are renewed from this ttl before the
-      // new deployment, which carries the same expiry, is written below.
-      const expiresAt = sawPreview && ttl ? ttlToExpiry(ttl) : null;
 
-      const targets = [...resolved].sort();
-      const expectedId =
-        typeof data.expected_deployment_id === "string" ? data.expected_deployment_id : undefined;
-      // The contract's guard: the newest primary deployment, or the newest
-      // deployment to any of the preview URLs. An id given where there is no
-      // such deployment does not match either, and the answer names none.
-      if (expectedId !== undefined) {
-        const newest = sawPreview
-          ? targets
-              .map((origin) => newestDeploymentForOrigin(project.id, origin))
-              .filter((deployment): deployment is DeploymentRecord => deployment !== undefined)
-              .sort((a, b) => b.seq - a.seq)[0]
-          : newestPrimaryDeployment(project.id);
-        if (newest?.id !== expectedId) {
-          return guardConflict(newest);
-        }
+      // One transaction on the server: a refusal anywhere, and a dry run,
+      // leave the store as it was.
+      const kept = structuredClone(store);
+      const built = await buildReleaseOf(
+        params,
+        jsonRequest(request, {
+          bundle: data.bundle,
+          message: data.message,
+          git_sha: data.git_sha,
+          git_dirty: data.git_dirty,
+        }),
+      );
+      if (!built.ok) {
+        store = kept;
+        return built;
       }
-
-      // A preview deploy always renews its targets' previews — writing a new one
-      // or extending the live one's expiry from this deploy's ttl — so
-      // re-deploying unchanged content keeps the preview URL alive rather than
-      // letting it expire on its old clock.
-      if (sawPreview && expiresAt !== null) {
-        for (const origin of targets) {
-          const key = previewKey(project.id, origin);
-          const existing = store.previews.get(key);
-          // Renew a still-live preview in place (keep its creation time and
-          // order); but an expired one is gone, so redeploying it is a new
-          // preview and gets a fresh createdAt/seq rather than resurrecting
-          // stale metadata that would missort it in `preview list`.
-          const live = previewIsLive(existing);
-          store.previews.set(key, {
-            projectId: project.id,
-            origin,
-            expiresAt,
-            createdAt: live ? existing.createdAt : nowIso(),
-            seq: live ? existing.seq : ++store.lastSeq,
-          });
-        }
+      const release = (await built.clone().json()) as { id: string; content_hash: string };
+      const pointers = store.releases.get(release.id)?.pointers ?? [];
+      const deployed = await createDeploymentOf(
+        params,
+        jsonRequest(request, {
+          release_id: release.id,
+          targets: "primary",
+          message: data.message,
+        }),
+      );
+      if (!deployed.ok) {
+        store = kept;
+        return deployed;
       }
-
-      // Idempotent on what is served: when the newest primary deployment has
-      // this release and these origins it is returned unchanged. Never for
-      // preview URLs: the contract has a preview deploy always write a new
-      // deployment (201), which is how its expiry is renewed.
-      const newestPrimary = newestPrimaryDeployment(project.id);
-      if (!sawPreview && newestPrimary && repeats(newestPrimary, release.id, targets)) {
-        return HttpResponse.json(answeredLive(newestPrimary), { status: 200 });
+      const dryRun = data.dry_run === true;
+      // A dry run of a bundle the project never held names no revision.
+      const held = [...kept.releases.values()].some((candidate) => {
+        return candidate.id === release.id;
+      });
+      if (dryRun) {
+        store = kept;
       }
-
-      const id = `dep_${shortId()}`;
-      const createdAt = nowIso();
-      const record: DeploymentRecord = {
-        id,
-        projectId: project.id,
-        releaseId: release.id,
-        targets: targets.map((origin) => ({ origin, expiresAt: sawPreview ? expiresAt : null })),
-        reason: data.reason === "rollback" ? "rollback" : "deploy",
-        message: typeof data.message === "string" ? data.message : null,
-        rollbackTo: null,
-        deployedAt: createdAt,
-        seq: ++store.lastSeq,
-        variables: frozenVariables(store.variables, project.id, sawPreview ? "preview" : "primary"),
+      const deployment = (await deployed.clone().json()) as {
+        id: string;
+        targets: { origin: string }[];
       };
-      store.deployments.set(id, record);
-      return HttpResponse.json(answeredLive(record), { status: 201 });
+      const result: SetConfiguration200 = {
+        revision: dryRun && !held ? null : release.content_hash,
+        previous_revision: previous,
+        changed: deployed.status === 201,
+        dry_run: dryRun,
+        changes: configurationChanges(before?.release.pointers ?? [], pointers),
+        origins: deployment.targets.map((target) => {
+          return target.origin;
+        }),
+        release_id: dryRun ? null : release.id,
+        deployment_id: dryRun ? null : deployment.id,
+      };
+      const out = parseOut(SetConfigurationResponse, result);
+      if (!out.ok) {
+        return out.response;
+      }
+      return HttpResponse.json(out.data, { status: 200 });
     }),
 
     http.get("*/projects/:project_id/deployments", ({ params, request }) => {

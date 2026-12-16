@@ -38,7 +38,7 @@ import {
 import { aFile, anOidcConnection } from "@tests/helpers/config";
 import { GitScratch, isolateGit, write } from "@tests/helpers/git-repo";
 import { aFakeServerBinary, DYING_WORDS, FAKE_SERVER_PID_LOG } from "@tests/helpers/local-server";
-import { aDeployment, PROJECT_ID, SECRET_VARIABLE } from "@tests/helpers/records";
+import { PROJECT_ID, SECRET_VARIABLE } from "@tests/helpers/records";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
 /** The engine a test answers for. */
@@ -693,26 +693,34 @@ describe("Checks.run, deploying for the checks", () => {
    * and nothing live.
    *
    * @param server - The test's MSW server.
-   * @returns The release builds that arrived.
+   * @returns The applies that arrived.
    */
-  function aProjectToDeployTo(server: SetupServer): readonly Sent<"buildRelease">[] {
+  function aProjectToDeployTo(server: SetupServer): readonly Sent<"setConfiguration">[] {
     answeringVariables(server, { ACME_CLIENT_SECRET: SECRET_VARIABLE });
     answering(server, "queryIdps", { idps: [] });
     answeringPages(server, "listDeployments", { deployments: [] });
     answeringPages(server, "queryUsers", { users: [] });
-    answering(server, "createDeployment", aDeployment());
-    return answering(server, "buildRelease", { id: "rel_1" });
+    return answering(server, "setConfiguration", {
+      revision: `sha256:${"a".repeat(64)}`,
+      previous_revision: null,
+      changed: true,
+      dry_run: false,
+      changes: [{ kind: "idp", handle: "acme", change: "added" }],
+      origins: ["https://app.acme.com"],
+      release_id: "rel_1",
+      deployment_id: "dep_1",
+    });
   }
 
   it("deploys to the project the checks made, with its secret", async ({ dir, server }) => {
-    const built = aProjectToDeployTo(server);
+    const applied = aProjectToDeployTo(server);
 
     await checksOf(await aDeployableConfigurationIn(dir), anEngineDeploying().engine).run(
       ON_THE_SERVER,
     );
 
     expect(
-      built.map(({ url, headers }) => {
+      applied.map(({ url, headers }) => {
         return [projectOf(url), headers.get("authorization")];
       }),
     ).toEqual([[PROJECT_ID, `Bearer ${CHECK_SECRET}`]]);
@@ -736,7 +744,7 @@ describe("Checks.run, deploying for the checks", () => {
 
   it("fails a deploy the server refuses with what the server said", async ({ dir, server }) => {
     aProjectToDeployTo(server);
-    answering(server, "buildRelease", refusal(403, "proj.permission_denied", "not yours"));
+    answering(server, "setConfiguration", refusal(403, "proj.permission_denied", "not yours"));
 
     const error = await rejectionOf(async () => {
       return checksOf(await aDeployableConfigurationIn(dir), anEngineDeploying().engine).run(
@@ -775,9 +783,9 @@ describe("Checks.run, deploying for the checks", () => {
     ]);
   });
 
-  it("fails a deploy that another deploy beat to the project", async ({ dir, server }) => {
+  it("fails a deploy of content whose release is revoked", async ({ dir, server }) => {
     aProjectToDeployTo(server);
-    answering(server, "createDeployment", refusal(409, "dep.conflict"));
+    answering(server, "setConfiguration", refusal(409, "rel.revoked"));
 
     const error = await rejectionOf(async () => {
       return checksOf(await aDeployableConfigurationIn(dir), anEngineDeploying().engine).run(
@@ -785,7 +793,9 @@ describe("Checks.run, deploying for the checks", () => {
       );
     });
 
-    expect(error).toBeInstanceOf(Error);
-    expect(error).toMatchObject({ message: "the deploy ended as raced" });
+    expect(error).toBeInstanceOf(ApplyRefusal);
+    expect(error).toMatchObject({
+      message: "This content was already released, and that release is revoked",
+    });
   });
 });

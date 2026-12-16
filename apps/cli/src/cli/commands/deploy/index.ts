@@ -177,9 +177,11 @@ function commitConfig(
  *
  * It assembles a release bundle from the files on disk, validates it and syncs
  * identity-provider connections, shows what changed since the live release as a
- * git diff, then creates the release and deploys it to every primary origin
- * (primary origins are never named one by one). `--dry-run` stops after the
- * diff, writing nothing to the server.
+ * git diff, then applies the bundle to every primary origin in one request:
+ * the project serves all of it or nothing changed (primary origins are never
+ * named one by one). The deploy is refused when the project serves another
+ * revision than the one the bundle was checked against. `--dry-run` stops
+ * after the diff, writing nothing to the server.
  */
 export default class Deploy extends Telemetered(
   RemoveCommand(
@@ -303,6 +305,9 @@ export default class Deploy extends Telemetered(
     const { client, projectId, environment } = await this.connect();
     const publisher = new Publisher(client, projectId);
     await this.requirePrimaryOrigin(publisher, projectId, environment);
+    // Read before the bundle is checked against what is live, so the deploy is
+    // refused if the project serves something else by the time it lands.
+    const expectedRevision = await publisher.liveRevision();
     this.annotate({ stage: "validation" });
     const prepared = await publisher.prepare({
       cwd: this.cwd,
@@ -334,29 +339,13 @@ export default class Deploy extends Telemetered(
       );
     }
 
-    const { release, publication } = await publisher.deploy(
-      {
-        prepared,
-        message,
-      },
-      (stage) => {
-        this.annotate({ stage });
-      },
-    );
+    this.annotate({ stage: "deployment" });
+    const { publication } = await publisher.deploy({
+      prepared,
+      message,
+      expectedRevision,
+    });
     switch (publication.outcome) {
-      case "revoked": {
-        throw new ZitadelError(
-          "E_CONFLICT",
-          `This content was already released as ${release.id}, which is revoked`,
-          {
-            hint: "A revoked release can never be served again. Change the configuration so it builds a new release, then deploy.",
-            details: {
-              release_id: release.id,
-              content_hash: release.content_hash,
-            },
-          },
-        );
-      }
       case "raced": {
         const again = await this.again("deploy", {
           without: ["dryRun"],
@@ -365,13 +354,13 @@ export default class Deploy extends Telemetered(
 
         throw new ZitadelError(
           "E_CONFLICT",
-          "Another deploy changed the targets since this one was prepared",
+          "Another deploy changed what the project serves since this one was prepared",
           {
-            hint: `Rerun ${again}; it will build and deploy against the current state.`,
+            hint: `Rerun ${again}; it will check and deploy against the current state.`,
             details:
               publication.current === undefined
                 ? undefined
-                : { current_deployment: publication.current },
+                : { current_revision: publication.current },
             nextCommands: [
               this.suggest({
                 id: "deployment:list",
@@ -385,17 +374,16 @@ export default class Deploy extends Telemetered(
         break;
       }
     }
-    const { deployment } = publication;
     this.annotate({
       stage: undefined,
       changed_configuration_types: prepared.changedConfiguration,
     });
 
-    const servedOrigins = deployment.origins;
+    const servedOrigins = publication.origins;
     this.annotate({ origin_count: servedOrigins.length });
 
     const title = `Deployed ${resources}`;
-    const released = `Release ${escapeControlCharacters(abbreviate(release.content_hash))} is now live`;
+    const released = `Release ${escapeControlCharacters(abbreviate(publication.revision))} is now live`;
     const live =
       servedOrigins.length > 0
         ? `${released} on ${new Intl.ListFormat("en", { type: "conjunction" }).format(
@@ -409,9 +397,9 @@ export default class Deploy extends Telemetered(
       status: "ok",
       data: {
         title,
-        release_id: release.id,
-        content_hash: release.content_hash,
-        deployment_id: deployment.id,
+        release_id: publication.releaseId,
+        content_hash: publication.revision,
+        deployment_id: publication.deploymentId,
         resources: resourceCount,
         origins: servedOrigins,
         ...prepared.report,

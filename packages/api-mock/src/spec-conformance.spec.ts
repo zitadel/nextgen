@@ -3219,6 +3219,176 @@ describe("api-mock releases and deployments", () => {
     expect(((await ok.json()) as { revoked_at: string }).revoked_at).not.toBeNull();
   });
 
+  describe("the configuration a project serves", () => {
+    const PRIMARY = "https://shop.acme.com";
+
+    /**
+     * A bundle of one login flow, named so that two bundles differ.
+     *
+     * @param name - The flow's name.
+     * @returns The bundle.
+     */
+    const bundleOf = (name: string) => {
+      return { flow_definitions: [{ ...validFlowDefinitionBody(), name }] };
+    };
+
+    const setConfiguration = (project: { id: string; secret: string }, body: object) =>
+      fetch(`${API}/projects/${project.id}/configuration`, {
+        method: "PUT",
+        headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
+        body: JSON.stringify(body),
+      });
+
+    const getConfiguration = async (project: { id: string; secret: string }) => {
+      const res = await fetch(`${API}/projects/${project.id}/configuration`, {
+        headers: { authorization: `Bearer ${project.secret}` },
+      });
+      return (await res.json()) as { revision: string | null; resources: { handle: string }[] };
+    };
+
+    /**
+     * A project with a primary origin, which an apply needs.
+     *
+     * @param name - The project's name.
+     * @returns The project.
+     */
+    async function aProjectToApplyTo(name: string): Promise<{ id: string; secret: string }> {
+      const project = await newProject(name);
+      await addPrimary(project.id, project.secret, PRIMARY);
+      return project;
+    }
+
+    test("reads no revision for a project nothing was applied to", async () => {
+      const project = await aProjectToApplyTo("configuration-empty");
+
+      expect(await getConfiguration(project)).toEqual({
+        revision: null,
+        applied_at: null,
+        message: null,
+        resources: [],
+      });
+    });
+
+    test("applies a bundle and serves it", async () => {
+      const project = await aProjectToApplyTo("configuration-apply");
+
+      const res = await setConfiguration(project, { bundle: bundleOf("login") });
+
+      const applied = (await res.json()) as { revision: string };
+      expect({ status: res.status, applied }).toEqual({
+        status: 200,
+        applied: {
+          revision: expect.stringMatching(/^sha256:/),
+          previous_revision: null,
+          changed: true,
+          dry_run: false,
+          changes: [{ kind: "flow_definition", handle: "login", change: "added" }],
+          origins: [PRIMARY],
+          release_id: expect.stringMatching(/^rel_/),
+          deployment_id: expect.stringMatching(/^dep_/),
+        },
+      });
+      expect(await getConfiguration(project)).toMatchObject({
+        revision: applied.revision,
+        resources: [{ kind: "flow_definition", handle: "login" }],
+      });
+    });
+
+    test("answers an apply of what is already served as unchanged", async () => {
+      const project = await aProjectToApplyTo("configuration-unchanged");
+      const first = (await (
+        await setConfiguration(project, { bundle: bundleOf("login") })
+      ).json()) as { revision: string; release_id: string; deployment_id: string };
+
+      const res = await setConfiguration(project, { bundle: bundleOf("login") });
+
+      expect(await res.json()).toEqual({
+        revision: first.revision,
+        previous_revision: first.revision,
+        changed: false,
+        dry_run: false,
+        changes: [],
+        origins: [PRIMARY],
+        release_id: first.release_id,
+        deployment_id: first.deployment_id,
+      });
+    });
+
+    test("writes nothing on a dry run, and names no revision the project never held", async () => {
+      const project = await aProjectToApplyTo("configuration-dry-run");
+
+      const res = await setConfiguration(project, { bundle: bundleOf("login"), dry_run: true });
+
+      expect(await res.json()).toEqual({
+        revision: null,
+        previous_revision: null,
+        changed: true,
+        dry_run: true,
+        changes: [{ kind: "flow_definition", handle: "login", change: "added" }],
+        origins: [PRIMARY],
+        release_id: null,
+        deployment_id: null,
+      });
+      expect(await getConfiguration(project)).toMatchObject({ revision: null, resources: [] });
+    });
+
+    test("refuses an apply whose expected revision is not the one served", async () => {
+      const project = await aProjectToApplyTo("configuration-guard");
+      const first = (await (
+        await setConfiguration(project, { bundle: bundleOf("login"), expected_revision: null })
+      ).json()) as { revision: string };
+
+      const res = await setConfiguration(project, {
+        bundle: bundleOf("other"),
+        expected_revision: null,
+      });
+
+      expect({ status: res.status, body: await res.json() }).toMatchObject({
+        status: 409,
+        body: { code: "cfg.conflict", details: { revision: first.revision } },
+      });
+      expect(await getConfiguration(project)).toMatchObject({ revision: first.revision });
+    });
+
+    test("applies over the revision the caller expected", async () => {
+      const project = await aProjectToApplyTo("configuration-guard-met");
+      const first = (await (
+        await setConfiguration(project, { bundle: bundleOf("login") })
+      ).json()) as { revision: string };
+
+      const res = await setConfiguration(project, {
+        bundle: bundleOf("other"),
+        expected_revision: first.revision,
+      });
+
+      expect(await res.json()).toMatchObject({
+        previous_revision: first.revision,
+        changed: true,
+        changes: [
+          { kind: "flow_definition", handle: "login", change: "removed" },
+          { kind: "flow_definition", handle: "other", change: "added" },
+        ],
+      });
+    });
+
+    test("leaves no release behind when the project has no primary origin", async () => {
+      const project = await newProject("configuration-no-origin");
+
+      const res = await setConfiguration(project, { bundle: bundleOf("login") });
+
+      expect({ status: res.status, code: ((await res.json()) as { code: string }).code }).toEqual({
+        status: 400,
+        code: "dep.invalid",
+      });
+      const releases = (await (
+        await fetch(`${API}/projects/${project.id}/releases`, {
+          headers: { authorization: `Bearer ${project.secret}` },
+        })
+      ).json()) as { releases: unknown[] };
+      expect(releases.releases).toEqual([]);
+    });
+  });
+
   describe("a release a primary origin and a preview serve", () => {
     /**
      * A preview URL that {@link PREVIEW_PATTERN} admits.

@@ -225,8 +225,7 @@ describe("deploy", () => {
     it("holds its invariants in every rendering", async () => {
       const app = await aSetUpApp();
       await app.addPrimaryOrigin();
-      platform.servesAHostileOrigin();
-      platform.buildsAReleaseWithAHostileHash();
+      platform.appliesAHostileConfiguration();
       const args = ["deploy", "-m", "in every rendering"];
 
       await app.inEveryRendering((how) => app.run(how.json ? [...args, "--json"] : args, how.env));
@@ -437,7 +436,7 @@ describe("deploy", () => {
           hint: "policy password: policy: invalid.",
           details: {
             status: 400,
-            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/configuration$/),
             body: {
               code: "rel.invalid",
               message: "release: the bundle has invalid resources",
@@ -484,7 +483,7 @@ describe("deploy", () => {
           hint: 'schema human-user: schema designation invalid: "x-display" names unknown property "nickname".',
           details: {
             status: 400,
-            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/configuration$/),
             body: {
               code: "rel.invalid",
               message: "release: invalid",
@@ -521,7 +520,7 @@ describe("deploy", () => {
           hint: 'flow default-login: flow definition: invalid: step "register-password": on_success create_user requires "identifier".',
           details: {
             status: 400,
-            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/configuration$/),
             body: {
               code: "rel.invalid",
               message: "release: invalid",
@@ -561,7 +560,7 @@ describe("deploy", () => {
           hint: "idp google: identity provider connection: the field is fixed for the life of the connection: oidc.issuer.",
           details: {
             status: 400,
-            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/build$/),
+            url: expect.stringMatching(/\/api\/v1\/projects\/proj-[0-9a-f]+\/configuration$/),
             body: {
               code: "rel.invalid",
               message: "release: invalid",
@@ -1481,12 +1480,8 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           code: "E_CONFLICT",
-          message: `This content was already released as ${first.release_id}, which is revoked`,
+          message: "This content was already released, and that release is revoked",
           hint: "A revoked release can never be served again. Change the configuration so it builds a new release.",
-          details: {
-            release_id: first.release_id,
-            content_hash: first.content_hash,
-          },
         });
       });
 
@@ -1494,7 +1489,7 @@ describe("deploy", () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
         await app.deployData();
-        platform.racesTheNextDeploy();
+        const current = platform.racesTheNextDeploy();
 
         const result = await app.deploy();
 
@@ -1504,27 +1499,10 @@ describe("deploy", () => {
           command: "deploy",
           source: MOCK_SERVER_URL,
           code: "E_CONFLICT",
-          message: "Another deploy changed the targets since this one was prepared",
-          hint: `Rerun ${expectedPublicCliCommand(app.againAsRun("deploy --message 'test deploy'"))}; it will build and deploy against the current state.`,
+          message: "Another deploy changed what the project serves since this one was prepared",
+          hint: `Rerun ${expectedPublicCliCommand(app.againAsRun("deploy --message 'test deploy'"))}; it will check and deploy against the current state.`,
           next_commands: [expectedPublicCliCommand(app.againAsRun("deployment list --live"))],
-          details: {
-            current_deployment: {
-              id: expect.stringMatching(/^dep_/),
-              project_id: expect.stringMatching(/^proj-/),
-              release_id: expect.stringMatching(/^rel_/),
-              targets: [{ origin: SETUP_ORIGIN.pattern }, { origin: "https://app.example.com" }],
-              kind: "primary",
-              status: "live",
-              deployed_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
-              metadata: {
-                reason: "deploy",
-                message: "test deploy",
-                rollback_to: null,
-                deployed_by: null,
-                deployed_by_type: "service",
-              },
-            },
-          },
+          details: { current_revision: current },
         });
       });
 
@@ -1857,8 +1835,7 @@ describe("deploy", () => {
       it("keeps a hostile origin and content hash raw", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        const origin = platform.servesAHostileOrigin();
-        const hash = platform.buildsAReleaseWithAHostileHash();
+        const { origin, hash } = platform.appliesAHostileConfiguration();
 
         const result = await app.deploy();
 
@@ -2126,8 +2103,7 @@ describe("deploy", () => {
       it("spells out an escape sequence in an origin and a content hash", async () => {
         const app = await aSetUpApp();
         await app.addPrimaryOrigin();
-        platform.servesAHostileOrigin();
-        platform.buildsAReleaseWithAHostileHash();
+        platform.appliesAHostileConfiguration();
 
         const result = await app.deployRendered();
 

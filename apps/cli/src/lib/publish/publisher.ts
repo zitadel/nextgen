@@ -1,7 +1,9 @@
 import {
+  type ApplyResult,
+  ConfigurationService,
+  type Applied,
   type Deployment,
   DeploymentService,
-  type DeployToPrimaryResult,
   IdpService,
   OriginService,
   type Origins,
@@ -137,14 +139,21 @@ export type ReleaseRequest = {
 /**
  * What making a prepared bundle live on the primary origins takes.
  */
-export type DeployRequest = ReleaseRequest;
+export type DeployRequest = ReleaseRequest & {
+  /**
+   * The revision the bundle was prepared against, as {@link Publisher.liveRevision}
+   * read it before preparing: `null` for a project nothing was deployed to.
+   * The deploy is refused when the project serves another one by then. Left
+   * out, the deploy replaces whatever is live.
+   */
+  readonly expectedRevision?: string | null;
+};
 
 /**
- * The release a deploy created, and what deploying it came to.
+ * What deploying a prepared bundle came to.
  */
 export type DeployOutcome = {
-  readonly release: Release;
-  readonly publication: DeployToPrimaryResult;
+  readonly publication: ApplyResult;
 };
 
 /**
@@ -182,6 +191,7 @@ export type PublishOutcome = {
  */
 export class Publisher {
   private readonly releases: ReleaseService;
+  private readonly configuration: ConfigurationService;
   private readonly deployments: DeploymentService;
   private readonly variables: VariableService;
   private readonly origins: OriginService;
@@ -197,6 +207,7 @@ export class Publisher {
    */
   constructor(client: ZitadelClient, projectId: string) {
     this.releases = new ReleaseService(client, projectId);
+    this.configuration = new ConfigurationService(client, projectId);
     this.deployments = new DeploymentService(client, projectId);
     this.variables = new VariableService(client, projectId);
     this.origins = new OriginService(client, projectId);
@@ -366,29 +377,33 @@ export class Publisher {
   }
 
   /**
-   * Create the release and make it live on the primary origins, guarded against
-   * a deploy that raced in.
+   * Read the revision the primary origins serve, to prepare a deploy against.
    *
-   * @param request - The prepared bundle, the message and the origins it lands on.
-   * @param onStage - Told which stage the deploy is entering, so a failure can say where it was.
-   * @returns The release, and whether the deploy landed, lost a race, or met a revoked release.
+   * @returns The revision, or `null` for a project nothing was deployed to.
    */
-  async deploy(
-    request: DeployRequest,
-    onStage?: (stage: "release_creation" | "deployment") => void,
-  ): Promise<DeployOutcome> {
-    onStage?.("release_creation");
-    const release = await this.createRelease(request);
-    onStage?.("deployment");
-    const publication = await this.deployments.deployToPrimary({
-      releaseId: release.id,
+  async liveRevision(): Promise<string | null> {
+    const live = await this.configuration.get();
+    return live.revision;
+  }
+
+  /**
+   * Make a prepared bundle live on the primary origins in one request: the
+   * server builds it and deploys it in one transaction, so the project serves
+   * all of it or nothing changed.
+   *
+   * @param request - The prepared bundle, the message, and the revision it was prepared against.
+   * @returns Whether the deploy landed, lost a race, or met a revoked release.
+   */
+  async deploy(request: DeployRequest): Promise<DeployOutcome> {
+    const publication = await this.configuration.apply({
+      bundle: request.prepared.bundle,
       message: request.message,
+      git_sha: request.prepared.gitSha,
+      git_dirty: request.prepared.gitDirty,
+      expectedRevision: request.expectedRevision,
     });
 
-    return {
-      release,
-      publication,
-    };
+    return { publication };
   }
 
   /**
@@ -416,25 +431,20 @@ export class Publisher {
   }
 
   /**
-   * Create the release and make it live on every primary origin, for a project
-   * nothing has been deployed to yet. No guard is sent, because there is no
-   * deployment to race with.
+   * Make a prepared bundle live on every primary origin, for a project nothing
+   * has been deployed to yet. No guard is sent, because there is nothing to
+   * race with.
    *
    * @param request - The prepared bundle and the release's message.
-   * @returns The release and the deployment that made it live.
+   * @returns The revision that is live, with its release and deployment.
    */
-  async deployInitial(request: ReleaseRequest): Promise<PublishOutcome> {
-    const release = await this.createRelease(request);
-    const deployment = await this.deployments.create({
-      release_id: release.id,
-      targets: "primary",
+  async deployInitial(request: ReleaseRequest): Promise<Applied> {
+    return this.configuration.applyFirst({
+      bundle: request.prepared.bundle,
       message: request.message,
+      git_sha: request.prepared.gitSha,
+      git_dirty: request.prepared.gitDirty,
     });
-
-    return {
-      release,
-      deployment,
-    };
   }
 
   /**
