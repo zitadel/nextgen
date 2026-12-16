@@ -1,0 +1,17 @@
+# The build context of deploy/cells/Dockerfile: the repository root, without
+# what a checkout's own installs and builds leave in it.
+**/node_modules
+**/.turbo
+**/.vitest
+**/test-output
+**/.zitadel
+**/*.tsbuildinfo
+.git
+dist
+apps/api/internal/staticui/console/dist/*
+!apps/api/internal/staticui/console/dist/.gitkeep
+packages/*/dist
+apps/*/dist
+apps/*/.next
+apps/*/.nuxt
+apps/*/.output
