@@ -159,7 +159,16 @@ describe("signedIn()", () => {
     await sessionStore().refresh();
     applySession(SIGNED_IN);
     worker.use(
-      http.get("*/sessions/me", () => new HttpResponse(null, { status: 401 }), { once: true }),
+      http.get(
+        "*/sessions/me",
+        () => {
+          return HttpResponse.json(
+            { code: "auth.unauthorized", message: "no session cookie" },
+            { status: 401 },
+          );
+        },
+        { once: true },
+      ),
     );
 
     await expect(visit("/profile")).resolves.toMatchObject({ url: "/login?next=%2Fprofile" });
