@@ -38,16 +38,17 @@ function routeGuard(guard: Guard): CanActivateFn & CanActivateChildFn {
 }
 
 /**
- * Waits for the session's answer. The store keeps a failed read, beside the earlier answer if there
- * was one, so a navigation that finds an error reads once more; otherwise one outage would decide
- * every navigation until a page load.
+ * Waits for the session's answer, and reads once more in the two cases where the store's kept answer
+ * must not decide a navigation: a failed read, or one outage would last until a page load, and a
+ * signed-out answer from before this navigation, because a visitor can sign in without a page load.
  *
  * @param session - The application's session service.
  * @returns The answer, which still carries its `error` if the second read failed too.
  */
 async function answer(session: ZitadelSessionService): Promise<ZitadelSessionSnapshot> {
+  const held = session.status() !== "loading";
   const snapshot = await session.settled();
-  if (snapshot.error) {
+  if (snapshot.error || (held && snapshot.status === "unauthenticated")) {
     return session.refresh();
   }
   return snapshot;
@@ -127,8 +128,9 @@ export interface ZitadelSignedOutOptions {
  *
  * It waits for the session's answer. A signed-out visitor is redirected to
  * {@link ZitadelSignedInOptions.loginPath} with the page they asked for in the `next` query
- * parameter, base href included. `<zitadel-auth-login>` returns there after the sign-in if it has a
- * `postSignInUrl`.
+ * parameter, base href included. `<zitadel-auth-login>` returns there when the sign-in finishes on
+ * the page, which needs its `postSignInUrl`; a flow that ends in a redirect goes to the flow's own
+ * URL instead.
  * The redirect replaces the history entry, so Back does not bounce off the guard. When the read
  * fails, the guard reads once more and, if that fails too, the navigation fails with an error: an
  * unknown session is never treated as signed out, and a visitor who was signed in before the reads

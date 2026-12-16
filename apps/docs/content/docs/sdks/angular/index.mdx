@@ -244,7 +244,7 @@ export const routes: Routes = [
 ];
 ```
 
-- If the visitor is signed out, `signedIn()` redirects to `/login` with the requested page in `?next=`, and the login component returns there after the sign-in if it has a `postSignInUrl`. Pass `loginPath` for another path.
+- If the visitor is signed out, `signedIn()` redirects to `/login` with the requested page in `?next=`, and the login component returns there if it has a `postSignInUrl` and the flow finishes on the page. Pass `loginPath` for another path.
 - If the visitor is signed in, `signedOut()` redirects to `redirectTo`, or to `/`. It opens the page if the URL carries `auth_request` or `flow`, so an OAuth sign-in can finish.
 - If the session cannot be read, the guard reads it once more. If that fails too, `signedIn()` fails the navigation and does not redirect, and `signedOut()` opens the page.
 

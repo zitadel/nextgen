@@ -246,6 +246,22 @@ describe("with an answer kept from before a failed read", () => {
   });
 });
 
+describe("after a sign-in or sign-out that did not reload the page", () => {
+  it("signedIn() opens the route although the held answer is signed out", async () => {
+    await answeredWith(null);
+    applySession(SIGNED_IN);
+
+    await expect(visit("/profile")).resolves.toMatchObject({ url: "/profile" });
+  });
+
+  it("signedOut() redirects although the held answer is signed out", async () => {
+    await answeredWith(null);
+    applySession(SIGNED_IN);
+
+    await expect(visit("/login")).resolves.toMatchObject({ url: "/" });
+  });
+});
+
 describe("signedOut()", () => {
   it.each(["auth_request=abc", "flow=abc"])(
     "opens the page for a signed-in visitor when the URL carries %s",

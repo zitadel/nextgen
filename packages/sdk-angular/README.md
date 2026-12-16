@@ -262,7 +262,7 @@ export const routes: Routes = [
 | Session | `signedIn({ loginPath })` | `signedOut({ redirectTo })` |
 | --- | --- | --- |
 | Signed in | Opens the route. | Redirects to `redirectTo`, `/` by default. Opens the route if the URL carries `auth_request` or `flow`. |
-| Signed out | Redirects to `loginPath`, `/login` by default, with the requested page in `?next=`. `<zitadel-auth-login>` returns there after the sign-in if it has a `postSignInUrl`. | Opens the route. |
+| Signed out | Redirects to `loginPath`, `/login` by default, with the requested page in `?next=`. `<zitadel-auth-login>` returns there if it has a `postSignInUrl` and the flow finishes on the page. | Opens the route. |
 | Unknown, because the read failed twice | Fails the navigation with an error. It never redirects to the sign-in page. A visitor who was signed in before the reads started to fail keeps the route. | Opens the route. |
 
 A guard reads once more when the kept answer is a failed read, so an outage does not lock the visitor out after it ends. After a failed navigation the router puts the last working URL back in the address bar. To show your own page and keep the requested URL, redirect from the router's error handler:
