@@ -59,6 +59,15 @@ const UNSPOKEN: ReadonlySet<string> = new Set([
   "raised",
 ]);
 
+/** What each failure's run added to it, kept off the error so no report shows it. */
+const runFacts = new WeakMap<ZitadelLibError, Readonly<Record<string, unknown>>>();
+
+/** The facts each failure was made with, where it was made with any. */
+const stated = new WeakMap<ZitadelLibError, Readonly<Record<string, unknown>>>();
+
+/** The facts each failure was made with for the CLI's wording alone. */
+const statedForAdvice = new WeakMap<ZitadelLibError, Readonly<Record<string, unknown>>>();
+
 /**
  * The base of every error a library package raises on purpose.
  *
@@ -84,21 +93,6 @@ export abstract class ZitadelLibError extends Error {
    * rewrites the message of an error a flag's `parse` threw.
    */
   readonly raised: string;
-
-  /**
-   * What the run that hit the failure knows about it, for the CLI's wording.
-   */
-  #runFacts: Readonly<Record<string, unknown>> = {};
-
-  /**
-   * The facts a subclass stated for the report; unset while it states none.
-   */
-  #stated: Readonly<Record<string, unknown>> | undefined;
-
-  /**
-   * The facts a subclass stated for the CLI's wording alone.
-   */
-  #statedForAdvice: Readonly<Record<string, unknown>> = {};
 
   /**
    * Make a package failure.
@@ -130,8 +124,8 @@ export abstract class ZitadelLibError extends Error {
     details: Readonly<Record<string, unknown>> | undefined,
     advice?: Readonly<Record<string, unknown>>,
   ): void {
-    this.#stated = details ?? {};
-    this.#statedForAdvice = advice ?? {};
+    stated.set(this, details ?? {});
+    statedForAdvice.set(this, advice ?? {});
   }
 
   /**
@@ -142,7 +136,7 @@ export abstract class ZitadelLibError extends Error {
    * @returns This error, to throw again.
    */
   given(facts: Readonly<Record<string, unknown>>): this {
-    this.#runFacts = facts;
+    runFacts.set(this, facts);
 
     return this;
   }
@@ -153,7 +147,7 @@ export abstract class ZitadelLibError extends Error {
    * @returns The facts, by name; none when nothing was added.
    */
   get runFacts(): Readonly<Record<string, unknown>> {
-    return this.#runFacts;
+    return runFacts.get(this) ?? {};
   }
 
   /**
@@ -164,7 +158,7 @@ export abstract class ZitadelLibError extends Error {
    * @returns The facts, by name.
    */
   get adviceFacts(): Readonly<Record<string, unknown>> {
-    return this.#statedForAdvice;
+    return statedForAdvice.get(this) ?? {};
   }
 
   /**
@@ -175,8 +169,9 @@ export abstract class ZitadelLibError extends Error {
    * @returns The facts, by name.
    */
   get details(): Readonly<Record<string, unknown>> {
-    if (this.#stated !== undefined) {
-      return this.#stated;
+    const facts = stated.get(this);
+    if (facts !== undefined) {
+      return facts;
     }
 
     return Object.fromEntries(

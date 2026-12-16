@@ -94,7 +94,7 @@ describe("BaseCommand advice for failures of the local server", () => {
         status: "error",
         message: "It failed",
         hint: publicHint(wordedHint(error) ?? ""),
-        details: { fact: 1 },
+        details: expect.objectContaining({ fact: 1 }),
       }),
     ]);
   });

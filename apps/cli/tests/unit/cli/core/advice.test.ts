@@ -506,14 +506,17 @@ describe("idp", () => {
  * @returns The files, joined.
  */
 function librarySource(): string {
-  const root = join(import.meta.dirname, "../../../../src/lib");
+  return ["lib", "cli/commands"]
+    .flatMap((part) => {
+      const root = join(import.meta.dirname, "../../../../src", part);
 
-  return readdirSync(root, { recursive: true, encoding: "utf8" })
-    .filter((file) => {
-      return file.endsWith(".ts");
-    })
-    .map((file) => {
-      return readFileSync(join(root, file), "utf8");
+      return readdirSync(root, { recursive: true, encoding: "utf8" })
+        .filter((file) => {
+          return file.endsWith(".ts");
+        })
+        .map((file) => {
+          return readFileSync(join(root, file), "utf8");
+        });
     })
     .join("\n");
 }
