@@ -90,7 +90,7 @@ func TestMySessionHoldsTheSessionToTheNamedProject(t *testing.T) {
 				ctrl := gomock.NewController(t)
 				sid := "sess_1"
 				tokens := servicemocks.NewMockTokenService(ctrl)
-				tokens.EXPECT().IntrospectToken(gomock.Any(), "cookie").Return(&domain.Token{
+				tokens.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(&domain.Token{
 					Type:      domain.TokenTypeSessionToken,
 					ProjectID: "proj_other",
 					SessionID: &sid,
@@ -119,9 +119,9 @@ func TestMySessionHoldsTheSessionToTheNamedProject(t *testing.T) {
 				require.NoError(t, err)
 
 				req := httptest.NewRequest(op.method, "/projects/"+tc.project+op.path, nil)
-				req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "cookie"})
+				req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: rawCookie})
 				// Sign-out is a write: the hold is checked once the token passed.
-				req.Header.Set(CSRFHeader, CSRFToken("cookie"))
+				req.Header.Set(CSRFHeader, CSRFToken(rawCookie))
 				rec := httptest.NewRecorder()
 				WithCSRFRequest(srv).ServeHTTP(rec, req)
 
@@ -187,7 +187,7 @@ func TestMyUserHoldsTheSessionToTheNamedProject(t *testing.T) {
 					UserID:    "user_1",
 				}
 				tokens := servicemocks.NewMockTokenService(ctrl)
-				tokens.EXPECT().IntrospectToken(gomock.Any(), "cookie").Return(token, nil)
+				tokens.EXPECT().IntrospectToken(gomock.Any(), rawCookie).Return(token, nil)
 				// No expectation on a refused request: a lookup would fail the test.
 				users := &myUserService{}
 				projects := servicemocks.NewMockProjectService(ctrl)
@@ -200,10 +200,10 @@ func TestMyUserHoldsTheSessionToTheNamedProject(t *testing.T) {
 				require.NoError(t, err)
 
 				req := httptest.NewRequest(op.method, "/projects/"+tc.project+op.path, strings.NewReader(op.body))
-				req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: "cookie"})
+				req.AddCookie(&http.Cookie{Name: sessionCookieName, Value: rawCookie})
 				if op.body != "" {
 					req.Header.Set("Content-Type", "application/json")
-					req.Header.Set(CSRFHeader, CSRFToken("cookie"))
+					req.Header.Set(CSRFHeader, CSRFToken(rawCookie))
 				}
 				rec := httptest.NewRecorder()
 				WithCSRFRequest(srv).ServeHTTP(rec, req)

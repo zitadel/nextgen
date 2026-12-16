@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -76,7 +77,10 @@ func TestBuildHTTPMuxTracesTheAuditEventUnderTheServerSpan(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			muxSpans.Reset()
 			tokens := mocks.NewMockTokenService(gomock.NewController(t))
-			tokens.EXPECT().IntrospectToken(gomock.Any(), "secret").
+			// A secret has the shape of a token its project seals: five
+			// parts, the header naming the project (ADR 103 §5).
+			secret := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"A256GCMKW","enc":"A256GCM","kid":"enc_key_1","zitadel_project":"proj_local_1"}`)) + ".key.iv.ciphertext.tag"
+			tokens.EXPECT().IntrospectToken(gomock.Any(), secret).
 				Return(&domain.Token{Type: domain.TokenTypeProjectToken, ProjectID: "proj_local_1"}, nil)
 			apiServers, err := api.NewServers(oasapi.UnimplementedHandler{}, api.NewSecurityHandler(tokens),
 				apiServerOptions(muxTracerProvider, noop.NewMeterProvider(), nil, 0)...)
@@ -88,7 +92,7 @@ func TestBuildHTTPMuxTracesTheAuditEventUnderTheServerSpan(t *testing.T) {
 			handler := withTracing(instrumentation.TraceConfig{}, propagation.TraceContext{}, muxTracerProvider, mux)
 
 			r := httptest.NewRequest(http.MethodPatch, "/api/v1/projects/proj_local_1/users/user_1", strings.NewReader(tt.body))
-			r.Header.Set("Authorization", "Bearer secret")
+			r.Header.Set("Authorization", "Bearer "+secret)
 			r.Header.Set("Content-Type", "application/json")
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, r)

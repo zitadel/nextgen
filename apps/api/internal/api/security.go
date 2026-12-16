@@ -80,22 +80,46 @@ func (s *SecurityHandler) WithPersonalAccessTokens(verifier PersonalAccessTokenV
 	return s
 }
 
+// credentialSorter sorts the credentials this handler is sent (ADR 103 §5):
+// the platform project's, and the issuer of the access tokens it takes.
+func (s SecurityHandler) credentialSorter() credentialSorter {
+	sorter := credentialSorter{platformProjectID: s.platformProjectID}
+	if s.accessTokens != nil {
+		sorter.platformIssuer = s.accessTokens.Issuer()
+	}
+	return sorter
+}
+
+// classifyCredential sorts raw for this request's path project before
+// anything is looked up or decrypted ([credentialSorter.classifyCredential]).
+func (s SecurityHandler) classifyCredential(ctx context.Context, raw string) (credentialKind, error) {
+	pathProject, _ := PathProject(ctx)
+	return s.credentialSorter().classifyCredential(raw, pathProject)
+}
+
 func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.OperationName, t api.OAuth2) (context.Context, error) {
 	if t.Token == "" {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
-	if strings.HasPrefix(t.Token, domain.PersonalAccessTokenPrefix) {
-		return s.handlePersonalAccessToken(ctx, operationName, t)
-	}
-	if isAccessToken(t.Token) {
-		return s.handleAccessToken(ctx, operationName, t)
-	}
 	// A secret is no person, so it is not the credential of a person's own
 	// read or of their personal access tokens: the request is answered as
 	// one that sent no bearer, which is how it was answered before such a
-	// read took one. A session cookie beside it may still be.
-	if takesNoSecret(operationName) {
+	// read took one. A session cookie beside it may still be. Nothing of it
+	// is read, so it is not sorted either.
+	if !strings.HasPrefix(t.Token, domain.PersonalAccessTokenPrefix) && !isAccessToken(t.Token) && takesNoSecret(operationName) {
 		return nil, ogenerrors.ErrSkipServerSecurity
+	}
+	// Sorted before anything is decrypted or looked up (ADR 103 §5). The
+	// platform's credentials are still checked here, as every project's own.
+	kind, err := s.classifyCredential(ctx, t.Token)
+	if err != nil {
+		return nil, err
+	}
+	switch kind {
+	case credentialPlatformPAT:
+		return s.handlePersonalAccessToken(ctx, operationName, t)
+	case credentialPlatformAccessToken:
+		return s.handleAccessToken(ctx, operationName, t)
 	}
 
 	var payload *domain.Token
@@ -334,10 +358,20 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 	if _, ok := GetScopeContext(ctx); ok {
 		return ctx, nil
 	}
+	// Sorted before it is decrypted (ADR 103 §5): a cookie is a sealed
+	// token, and one of another project than the path's is refused here,
+	// except on a person's own operations, which hold the session to the
+	// project they name once it is read (sess.project_mismatch).
+	kind, err := s.classifyCredential(ctx, t.APIKey)
+	switch {
+	case err == nil && !kind.sealed():
+		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	case err != nil && !(holdsSessionToProject(operationName) && errors.Is(err, domain.ErrAuthProjectMismatch())):
+		return nil, err
+	}
 	var (
 		token         *domain.Token
 		sessionStatus *service.SessionTokenStatus
-		err           error
 	)
 	if introspector, ok := s.tokenService.(service.SessionTokenIntrospector); ok {
 		token, sessionStatus, err = introspector.IntrospectSessionToken(ctx, t.APIKey)
@@ -519,6 +553,11 @@ func (s SecurityHandler) CredentialOfBearer(ctx context.Context, bearer string) 
 	if errors.Is(err, ogenerrors.ErrSecurityRequirementIsNotSatisfied) {
 		return BearerCredential{}, false, nil
 	}
+	// A credential of another project than the path's is refused too: it
+	// is a "no", not a server that could not decide.
+	if err != nil && errors.Is(err, domain.ErrAuthProjectMismatch()) {
+		return BearerCredential{}, false, nil
+	}
 	if err != nil {
 		return BearerCredential{}, false, err
 	}
@@ -591,6 +630,26 @@ var personOwnOperations = map[api.OperationName]bool{
 	api.GetMyPasswordStateOperation:  true,
 	api.ListMySessionsOperation:      true,
 	api.ListMyConsentsOperation:      true,
+}
+
+// browserSessionOperations act on the browser's own session or on the
+// consents it gave, which only the cookie reaches.
+var browserSessionOperations = map[api.OperationName]bool{
+	api.GetMySessionOperation:          true,
+	api.GetMySessionCsrfTokenOperation: true,
+	api.RevokeMySessionOperation:       true,
+	api.RevokeMyConsentOperation:       true,
+	api.RevokeMyConsentsOperation:      true,
+}
+
+// holdsSessionToProject reports whether operation is a person's own, which
+// the spec marks x-zitadel-self: it reads the session or token it is called
+// with and holds it to the project it names itself, answering one of another
+// project with sess.project_mismatch (holdSessionToProject), so the security
+// handler does not refuse a session cookie of another project first.
+func holdsSessionToProject(operation api.OperationName) bool {
+	return personOwnOperations[operation] || browserSessionOperations[operation] ||
+		personalAccessTokenOperations[operation] || invitationAnswerOperations[operation]
 }
 
 // sessionCookieOperations is the session-only 401 rewrite allowlist.

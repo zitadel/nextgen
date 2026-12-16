@@ -10,7 +10,6 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/zitadel/oidc/v3/pkg/op"
 	"go.opentelemetry.io/otel/attribute"
 	"go.uber.org/mock/gomock"
 
@@ -48,7 +47,7 @@ func TestTokenService_IntrospectToken_metrics(t *testing.T) {
 	var raw [32]byte
 	_, err := rand.Read(raw[:])
 	require.NoError(t, err)
-	crypter := op.NewAES256GCMCrypto(raw, "enc_key_token")
+	crypter := domain.NewProjectCrypter(raw, "enc_key_token", "proj_1")
 	jwe, err := (&domain.Token{ProjectID: "proj_1", TokenID: "tkn_1", Type: domain.TokenTypeSessionToken}).JWE(crypter)
 	require.NoError(t, err)
 	expired := time.Now().Add(-time.Minute)

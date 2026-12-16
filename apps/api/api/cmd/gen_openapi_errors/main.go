@@ -115,9 +115,12 @@ type endpointOperation struct {
 	// operation, so it takes a token issued for a person, which the security
 	// handler refuses when it lacks a scope the operation names (ADR 094 §5).
 	personToken bool
-	// projectOnPath: the operation takes a bearer and names its project in
-	// the path, so the security handler refuses a project secret of another
-	// project before dispatch (auth.project_mismatch).
+	// projectOnPath: the operation names its project in the path and takes
+	// a bearer, or a session cookie and is no person's own (x-zitadel-self),
+	// so the security handler refuses a credential sealed by another project
+	// before dispatch (auth.project_mismatch, ADR 103 §5). A person's own
+	// operation reads a cookie of another project and answers
+	// sess.project_mismatch itself.
 	projectOnPath bool
 }
 
@@ -937,6 +940,9 @@ type methodsFileOperation struct {
 	// PlatformOf is `x-zitadel-platform-of`: a /platform twin of a project
 	// operation, whose default response is that operation's error file.
 	PlatformOf string `yaml:"x-zitadel-platform-of"`
+	// Self is `x-zitadel-self`: a person's own operation, which holds the
+	// session it reads to its project itself.
+	Self       bool `yaml:"x-zitadel-self"`
 	Parameters []struct {
 		Ref  string `yaml:"$ref"`
 		Name string `yaml:"name"`
@@ -1026,7 +1032,7 @@ func discoverEndpointsWithDefaultErrorResponse(openapiBasePath string) ([]endpoi
 				requiresAuth:  requiresAuth,
 				csrfChecked:   acceptsSessionCookie(op) && !httputil.IsSafeMethod(op.Method),
 				personToken:   acceptsBearer(op) && op.Plane != "app" && !op.SecretOnly,
-				projectOnPath: acceptsBearer(op) && namesProjectInPath(op),
+				projectOnPath: namesProjectInPath(op) && (acceptsBearer(op) || acceptsSessionCookie(op) && !op.Self),
 			})
 		}
 
@@ -1312,9 +1318,9 @@ var personTokenErrors = []string{
 	"domain.ErrAuthScopeInsufficient",
 }
 
-// projectOnPathErrors join for operations that take a bearer and name their
-// project in the path: the security handler refuses a project secret of
-// another project before dispatch.
+// projectOnPathErrors join for operations that name their project in the
+// path and take a credential a project seals: the security handler refuses
+// one of another project before dispatch (ADR 103 §5).
 var projectOnPathErrors = []string{
 	"domain.ErrAuthProjectMismatch",
 }
