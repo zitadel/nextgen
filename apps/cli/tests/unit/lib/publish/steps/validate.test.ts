@@ -245,6 +245,26 @@ describe("validateStep", () => {
       });
     });
 
+    it("states both a literal client_secret and a key a newer server may have added", async () => {
+      const config = aConfig({
+        connections: { "acme.json": LITERAL_SECRET },
+        schemas: {
+          "human-user.json": aUserSchema({
+            properties: { firstName: { type: "string", minimumLength: 3 } },
+          }),
+        },
+      });
+
+      const error = await rejectionOf(() => {
+        return validateStep.run(aStepContext({ config }));
+      });
+
+      expect(error).toBeInstanceOf(PublishError);
+      expect(error).toMatchObject({
+        reason: "publish-literal-secret-newer-key",
+      });
+    });
+
     it("words the hint of a refusal without claiming the server enforces every rule", async () => {
       const config = aConfig({ flows: { "login.json": { name: "bad" } } });
 

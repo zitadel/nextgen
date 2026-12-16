@@ -94,6 +94,36 @@ describe("validateConnections", () => {
     });
   });
 
+  it.for([
+    [
+      "a client id the project lacks",
+      { ACME_CLIENT_SECRET: SECRET_VARIABLE },
+      "publish-connection-id-missing",
+    ],
+    [
+      "a client id held as a secret",
+      { ACME_CLIENT_SECRET: SECRET_VARIABLE, ACME_ID: SECRET_VARIABLE },
+      "publish-connection-id-is-secret",
+    ],
+    [
+      "a client secret held as plain",
+      { ACME_CLIENT_SECRET: "plain", ACME_ID: "plain" },
+      "publish-connection-secret-not-secret",
+    ],
+  ] as const)("states which refusal %s is", async ([_case, held, reason], { server }) => {
+    answeringVariables(server, held);
+    const config = aConfig({
+      connections: { "acme.json": anOidcConnection({ oidc: { client_id: "${{ ACME_ID }}" } }) },
+    });
+
+    const error = await rejectionOf(() => {
+      return validateConnections(aStepContext({ config }));
+    });
+
+    expect(error).toBeInstanceOf(PublishError);
+    expect(error).toMatchObject({ reason });
+  });
+
   describe("with a deploy", () => {
     it("refuses a client_secret naming a variable the project lacks", async ({ server }) => {
       answeringVariables(server, {});

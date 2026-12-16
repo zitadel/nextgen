@@ -380,6 +380,12 @@ describe("environment", () => {
       ).toEqual([{ id: "project:create", flags: { origin: "<url>", cwd: "/elsewhere" } }]);
     });
 
+    it("shows a file name that holds a placeholder as it is", () => {
+      expect(
+        filledOf(failure("environment-variable-missing", { ...facts, file: "{message}.env" })).hint,
+      ).toContain("Set ZITADEL_PROJECT_ID in {message}.env or");
+    });
+
     it("points at the file the variable belongs in, with no command to run", () => {
       expect(
         filledOf(failure("environment-variable-missing", { ...facts, file: "ci.env" })),
@@ -515,11 +521,11 @@ describe("index", () => {
   describe("wordedError", () => {
     it.each(
       Object.entries(WORDINGS).flatMap(([reason, wording]) => {
-        return [...(wording.hint ?? "").matchAll(/\{([a-z_]+)\}/g)].map((match) => {
+        return [...JSON.stringify(wording).matchAll(/\{([a-z_]+)\}/g)].map((match) => {
           return { reason, name: match[1] ?? "" };
         });
       }),
-    )("names a fact some library raises in {$name} of the $reason hint", ({ name }) => {
+    )("names a fact some library raises in {$name} of the $reason row", ({ name }) => {
       expect(librarySource()).toMatch(new RegExp(`\\b${name}\\b`));
     });
 
@@ -807,6 +813,14 @@ describe("publish", () => {
         }),
         expected: {
           hint: "Fix the files named above and rerun; no changes were made. A key a newer Zitadel server added needs a CLI as new as the server.",
+        },
+      },
+      {
+        name: "a literal client secret beside a refused key",
+        error: refusal("publish-literal-secret-newer-key", { issues: [] }),
+        expected: {
+          hint: 'Publish a secret with the command below and reference it as "${{ NAME }}". A key a newer Zitadel server added needs a CLI as new as the server.',
+          next: [{ id: "variable:set", args: { name: "NAME" }, flags: { secret: true } }],
         },
       },
       {

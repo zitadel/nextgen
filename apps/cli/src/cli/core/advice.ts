@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { CUSTOM_PROVIDER } from "@zitadel/config/idp";
 
 import { SERVER } from "@/constants";
-import { interpolate, type Placeholders } from "@/cli/core/refusal";
+import { interpolate, type Placeholders, WHOLE_PLACEHOLDER } from "@/cli/core/refusal";
 import { Cmd } from "@/lib/cmd";
 import { toZitadelError, ZitadelError, ZitadelLibError } from "@/lib/errors";
 import { isObject } from "@/lib/json";
@@ -606,7 +606,7 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
  */
 function filled(template: unknown, values: Placeholders): unknown {
   if (typeof template === "string") {
-    const whole = /^\{(\w+)\}$/.exec(template)?.[1];
+    const whole = WHOLE_PLACEHOLDER.exec(template)?.[1];
 
     return whole === undefined ? interpolate(template, values) : values[whole];
   }
@@ -635,6 +635,7 @@ function filled(template: unknown, values: Placeholders): unknown {
  * @param advice - The row for its reason.
  * @param facts - What the placeholders are filled from.
  * @param details - The details the report shows.
+ * @param paths - The facts a hint or a shell command quotes, as paths.
  * @returns The failure with its hint and next commands.
  */
 function advised(
@@ -642,6 +643,7 @@ function advised(
   advice: Advice,
   facts: Placeholders,
   details: unknown,
+  paths: readonly string[] = [],
 ): ZitadelError {
   const text = {
     ...Object.fromEntries(
@@ -650,7 +652,7 @@ function advised(
       }),
     ),
     ...Object.fromEntries(
-      ["directory", "path", "running_directory"].flatMap((name) => {
+      paths.flatMap((name) => {
         const value = facts[name];
 
         return typeof value === "string" ? [[name, Cmd.quote(value)]] : [];
@@ -709,6 +711,7 @@ export function wordedError(error: unknown, cwd?: string): unknown {
       advice,
       { ...error.details, ...error.adviceFacts, message: error.message },
       local ? withoutFolder : failure.details,
+      local ? ["directory", "path", "running_directory"] : [],
     );
   }
   if (error instanceof Error && "code" in error && typeof error.code === "string") {
