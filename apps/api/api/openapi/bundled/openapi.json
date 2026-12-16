@@ -16051,6 +16051,9 @@
             "$ref": "#/components/responses/listMyConsents-forbidden",
             "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n"
           },
+          "404": {
+            "$ref": "#/components/responses/listMyConsents-not-found"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -147,9 +148,7 @@ func (s *consentService) nameClients(ctx context.Context, projectID string, page
 	if err != nil {
 		return err
 	}
-	for clientID, name := range pinned {
-		names[clientID] = name
-	}
+	maps.Copy(names, pinned)
 	for _, consent := range page {
 		consent.ClientName = names[consent.ClientID]
 	}

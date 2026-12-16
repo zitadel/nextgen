@@ -60979,7 +60979,8 @@ func NewProjNotFoundListMyConsentsNotFound(v ProjNotFound) ListMyConsentsNotFoun
 	return s
 }
 
-func (*ListMyConsentsNotFound) listMyConsentsRes() {}
+func (*ListMyConsentsNotFound) listMyConsentsRes()         {}
+func (*ListMyConsentsNotFound) listMyPlatformConsentsRes() {}
 
 // The signed-in user's consents.
 // Ref: #
