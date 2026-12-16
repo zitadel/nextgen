@@ -15,4 +15,4 @@
 "@zitadel/sdk-vue": minor
 ---
 
-Every SDK now exports `signIn()` and `signOut()`, plain functions that send the browser to your login page and end the session from your own buttons, with the same `zitadel-signout` event as the widgets. See [Session, user and account hooks](https://preview.zitadel.com/docs/sdks/hooks).
+Every SDK now exports `signIn()` and `signOut()`, plain functions that send the browser to your login page and end the session from your own buttons. `signOut()` fires `zitadel-signout`, so your sign-out listeners keep working. See [Session, user and account hooks](https://preview.zitadel.com/docs/sdks/hooks).
