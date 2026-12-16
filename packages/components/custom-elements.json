@@ -9581,6 +9581,19 @@
             },
             {
               "kind": "field",
+              "name": "onSignedOut",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Reads the identity again once something else on the page has signed the user out. The host's\nown sign-out is handled by SessionController.signOut.",
+              "parameters": [
+                {
+                  "description": "The `zitadel-signout` event.",
+                  "name": "event"
+                }
+              ]
+            },
+            {
+              "kind": "field",
               "name": "host",
               "type": {
                 "text": "ReactiveControllerHost & HTMLElement"

@@ -142,6 +142,9 @@ than assuming.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Import widgets from `/components`, not `/client`.** `/client` only configures the
   SDK and exports no components.
 - **The widgets render nothing on the server and during hydration.** They mount
