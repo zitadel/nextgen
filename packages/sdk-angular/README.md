@@ -109,14 +109,13 @@ Each widget event reaches your code through the callback input named in the last
 | `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
 | `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
+| `zitadel-session-error` | Loading the session or signing out failed, other than with no session. | `{ status?, code?, message, phase }` | Logout, Session | `onSessionError` |
 
 ```html
 <zitadel-auth-login theme="light" [onFlowComplete]="track" />
 ```
 
 The `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details carry a `waitUntil(promise)`, and the component already registers whatever your callback returns on it: an `async` callback finishes before the widget navigates, for at most two seconds, exactly as in the React, Solid, Svelte, Vue and Qwik SDKs. Call `waitUntil` by hand only for work your callback starts after it returns.
-
-> **Breaking in this release:** these events were Angular outputs. Replace `(flowComplete)="track($event)"` with `[onFlowComplete]="track"`, and `(signout)="onSignout($event)"` with `[onSignout]="onSignout"`; a callback bound this way takes the detail as its one argument.
 
 ## Reading the session in your own UI
 
