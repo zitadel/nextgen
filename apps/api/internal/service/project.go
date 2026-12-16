@@ -657,6 +657,11 @@ type ListAuthorizedProjectsRequest struct {
 	// Applied with the authorization and the name search, so paging stays
 	// whole. Empty excludes nothing.
 	ExcludeProjectID string
+	// UserActiveVerified indicates the caller already verified that UserID is
+	// active in HomeProjectID during this request (for example via the joined
+	// session-token lookup in HandleSessionCookie). When false, the service
+	// verifies liveness itself before listing projects.
+	UserActiveVerified bool
 }
 
 func (s *projectService) ListAuthorized(ctx context.Context, req ListAuthorizedProjectsRequest) (_ *ListProjectsResponse, err error) {
@@ -690,9 +695,12 @@ func (s *projectService) listForSessionUser(ctx context.Context, req ListAuthori
 
 	// Deactivating a user does not revoke the sessions already minted for it
 	// (#553), so holding a valid cookie is not proof the human is still allowed
-	// in. Re-read the user active, the way the grant service vets a principal.
-	if err := s.requireActiveSessionUser(ctx, req.HomeProjectID, req.UserID); err != nil {
-		return nil, err
+	// in. Re-read the user active, the way the grant service vets a principal,
+	// unless the caller already verified it on the same request.
+	if !req.UserActiveVerified {
+		if err := s.requireActiveSessionUser(ctx, req.HomeProjectID, req.UserID); err != nil {
+			return nil, err
+		}
 	}
 
 	orderBy, err := sessionUserProjectsOrderBy(req.Order)
@@ -752,16 +760,12 @@ func sessionUserProjectsOrderBy(order string) (database.OrderBy[domain.ProjectFi
 // A storage failure stays an internal error: an outage is not an answer about
 // the user, and reporting it as one would hide the outage.
 func (s *projectService) requireActiveSessionUser(ctx context.Context, homeProjectID, userID string) error {
-	_, err := s.v2Pool.Statements().GetUser(ctx, database.And(
-		database.Equal(database.Col(domain.UserFieldProjectID), homeProjectID),
-		database.Equal(database.Col(domain.UserFieldID), userID),
-		database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
-	), UserQueryOptions{})
+	active, err := s.v2Pool.Statements().UserActive(ctx, homeProjectID, userID)
 	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return domain.ErrSessionTokenInvalid()
-		}
 		return domain.ErrInternal(err).WithMessage("failed to read the session user")
+	}
+	if !active {
+		return domain.ErrSessionTokenInvalid()
 	}
 	return nil
 }
