@@ -79,6 +79,13 @@ export type {
  */
 export { sessionStore, useSession } from "@zitadel/sdk-react";
 
+/*
+ * The session components of the React SDK. They render no custom element, so they need no
+ * client-only wrapper: they show nothing on the server and during hydration, because the session
+ * reads `loading` there.
+ */
+export { ZitadelSignedIn, ZitadelSignedOut } from "@zitadel/sdk-react";
+
 /**
  * Subscribes to nothing.
  *
@@ -247,5 +254,4 @@ export {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "@zitadel/sdk-react";

@@ -37,6 +37,7 @@ func (a *FlowAuthAttempts) Start(ctx context.Context, in flowengine.CreateAttemp
 	attempt, err := a.attempts.Create(ctx, CreateAuthAttemptInput{
 		ProjectID:      in.ProjectID,
 		SessionID:      in.SessionID,
+		NewSession:     in.NewSession,
 		RequiredChecks: in.RequiredChecks,
 		FlowID:         in.FlowID,
 	})
@@ -47,7 +48,7 @@ func (a *FlowAuthAttempts) Start(ctx context.Context, in flowengine.CreateAttemp
 }
 
 func (a *FlowAuthAttempts) Usable(ctx context.Context, projectID, attemptID string) (bool, error) {
-	attempt, err := a.db.Statements().GetAuthAttemptByID(ctx, projectID, attemptID)
+	attempt, err := loadAuthAttempt(ctx, a.db.Statements(), projectID, attemptID)
 	if err != nil {
 		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
 	}
@@ -55,11 +56,18 @@ func (a *FlowAuthAttempts) Usable(ctx context.Context, projectID, attemptID stri
 }
 
 func (a *FlowAuthAttempts) Completed(ctx context.Context, projectID, attemptID string) (bool, error) {
-	attempt, err := a.db.Statements().GetAuthAttemptByID(ctx, projectID, attemptID)
+	attempt, err := loadAuthAttempt(ctx, a.db.Statements(), projectID, attemptID)
 	if err != nil {
 		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
 	}
-	return !attempt.IsExpired() && !attempt.IsHandedOff() && attempt.IsCompleted(), nil
+	// The attempt may be the request's cached one, which Handoff reads next:
+	// this report-only evaluation works on a copy so its decision stays here
+	// and the handoff evaluates, and records, its own.
+	view := *attempt
+	if err := a.attempts.CheckRequirements(ctx, &view, false); err != nil {
+		return false, err
+	}
+	return !view.IsExpired() && !view.IsHandedOff() && view.IsCompleted(), nil
 }
 
 func (a *FlowAuthAttempts) SubmitIdentifier(ctx context.Context, in flowengine.SubmitIdentifierInput) (string, error) {

@@ -18,6 +18,7 @@ import { telemetryConfigDir } from "@/lib/telemetry/identity";
 import { parseJsonOrUndefined } from "@/lib/json";
 import type { JsonObject } from "@/lib/zitadel";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
+import { anAuthenticationPolicy } from "./config";
 import { cliPackageRoot } from "./oclif-build";
 import { nextPort } from "./ports";
 import { scratchDir } from "@tests/fixtures/scratch";
@@ -1159,7 +1160,7 @@ export class ScaffoldedApp {
    * @returns The invitation's id.
    */
   async invite(): Promise<string> {
-    const result = await this.cli(["invitation", "create", "--relation", "viewer", "--json"]);
+    const result = await this.cli(["invitation", "create", "--role", "viewer", "--json"]);
     expect(result, "invitation create should have succeeded").toSucceed();
     return this.envelopeOf<{ id: string }>(result).data.id;
   }
@@ -2219,6 +2220,19 @@ export class ScaffoldedApp {
     await this.writeProjectFile(
       `.zitadel/policies/${PASSWORD_POLICY}.test.json`,
       `${JSON.stringify({ $schema: "../meta/policy-test.json", policy: PASSWORD_POLICY, cases }, null, 2)}\n`,
+    );
+  }
+
+  /** Requires MFA with both policy files, as a developer turning it on would. */
+  async requireMfa(): Promise<void> {
+    await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
+    await this.writeProjectFile(
+      ".zitadel/policies/authentication.json",
+      `${JSON.stringify(anAuthenticationPolicy(), null, 2)}\n`,
+    );
+    await this.writeProjectFile(
+      ".zitadel/policies/factor_enrollment.json",
+      `${JSON.stringify({ policy: "factor_enrollment", config: { first_enrollment: "none" } }, null, 2)}\n`,
     );
   }
 

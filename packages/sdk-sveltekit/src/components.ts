@@ -37,6 +37,8 @@ export {
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
+  ZitadelSignedIn,
+  ZitadelSignedOut,
 } from "@zitadel/sdk-svelte";
 export type {
   ZitadelFlowPurpose,
@@ -101,5 +103,4 @@ export {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "@zitadel/sdk-svelte";

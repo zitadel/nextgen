@@ -1,6 +1,7 @@
 get:
   operationId: getDelegation
   x-zitadel-cli: delegation get
+  x-zitadel-availability: both
   summary: Get a delegation by ID
   description: |
     Returns a delegation, revoked, expired or not.
@@ -15,7 +16,7 @@ get:
         - delegation.read
   parameters:
     - $ref: ../../../components/parameters/delegation-id.yaml
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The delegation.

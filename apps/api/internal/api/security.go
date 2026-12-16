@@ -23,7 +23,7 @@ type SecurityHandler struct {
 	tokenService service.TokenService
 	// platformProjectID is the deployment's platform project (ADR 075). A
 	// session of a user homed there carries it in ScopeContext, which is what
-	// opens the platform operator path; empty opens it for nobody.
+	// opens the platform admin path; empty opens it for nobody.
 	platformProjectID string
 	// accessTokens verifies an access token a client presents for a person
 	// (ADR 036, amendment of 2026-11-25). Nil refuses every such token, as
@@ -98,12 +98,24 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 		return nil, ogenerrors.ErrSkipServerSecurity
 	}
 
-	payload, err := s.tokenService.IntrospectToken(ctx, t.Token)
-	if err != nil {
-		return nil, introspectionFailure(err)
+	var payload *domain.Token
+	if verified := verifiedBearerFromContext(ctx); verified != nil && verified.raw == t.Token && verified.secret != nil {
+		payload = verified.secret
+	} else {
+		var err error
+		payload, err = s.tokenService.IntrospectToken(ctx, t.Token)
+		if err != nil {
+			return nil, introspectionFailure(err)
+		}
+		ctx = withVerifiedBearer(ctx, &verifiedBearer{raw: t.Token, secret: payload})
 	}
 	if !payload.Type.IsProjectSecret() {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	// A secret acts on its own project only: a path naming another is
+	// refused here, before any lookup could answer from the secret's own.
+	if pathProject, ok := PathProject(ctx); ok && pathProject != payload.ProjectID {
+		return nil, domain.ErrAuthProjectMismatch()
 	}
 
 	scope := ScopeContext{
@@ -139,9 +151,16 @@ func (s SecurityHandler) handleAccessToken(ctx context.Context, operationName ap
 	if s.accessTokens == nil {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
-	token, err := s.accessTokens.Verify(ctx, t.Token)
-	if err != nil {
-		return nil, introspectionFailure(err)
+	var token *service.AccessToken
+	if verified := verifiedBearerFromContext(ctx); verified != nil && verified.raw == t.Token && verified.accessToken != nil {
+		token = verified.accessToken
+	} else {
+		var err error
+		token, err = s.accessTokens.Verify(ctx, t.Token)
+		if err != nil {
+			return nil, introspectionFailure(err)
+		}
+		ctx = withVerifiedBearer(ctx, &verifiedBearer{raw: t.Token, accessToken: token})
 	}
 	if !s.issuedFor(ctx, token.Audience) {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
@@ -183,9 +202,16 @@ func (s SecurityHandler) handlePersonalAccessToken(ctx context.Context, operatio
 	if s.personalAccessTokens == nil || s.platformProjectID == "" {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
-	token, err := s.personalAccessTokens.Verify(ctx, t.Token)
-	if err != nil {
-		return nil, introspectionFailure(err)
+	var token *domain.Token
+	if verified := verifiedBearerFromContext(ctx); verified != nil && verified.raw == t.Token && verified.pat != nil {
+		token = verified.pat
+	} else {
+		var err error
+		token, err = s.personalAccessTokens.Verify(ctx, t.Token)
+		if err != nil {
+			return nil, introspectionFailure(err)
+		}
+		ctx = withVerifiedBearer(ctx, &verifiedBearer{raw: t.Token, pat: token})
 	}
 	if token.ProjectID != s.platformProjectID {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
@@ -308,7 +334,16 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 	if _, ok := GetScopeContext(ctx); ok {
 		return ctx, nil
 	}
-	token, err := s.tokenService.IntrospectToken(ctx, t.APIKey)
+	var (
+		token         *domain.Token
+		sessionStatus *service.SessionTokenStatus
+		err           error
+	)
+	if introspector, ok := s.tokenService.(service.SessionTokenIntrospector); ok {
+		token, sessionStatus, err = introspector.IntrospectSessionToken(ctx, t.APIKey)
+	} else {
+		token, err = s.tokenService.IntrospectToken(ctx, t.APIKey)
+	}
 	if err != nil {
 		return nil, introspectionFailure(err)
 	}
@@ -317,6 +352,9 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	}
 	ctx = context.WithValue(ctx, sessionTokenKey{}, token)
+	if sessionStatus != nil {
+		ctx = context.WithValue(ctx, sessionTokenStatusKey{}, *sessionStatus)
+	}
 	if token.UserID == "" && userBoundSessionOperations[operationName] {
 		return ctx, ogenerrors.ErrSkipServerSecurity
 	}
@@ -345,6 +383,28 @@ func (s SecurityHandler) HandleSessionCookie(ctx context.Context, operationName 
 	return ctx, nil
 }
 
+type verifiedBearerKey struct{}
+
+// verifiedBearer holds the verified credential produced during an in-process
+// pre-check (such as MCP's CredentialOfBearer) so the immediate inner API
+// HandleOAuth2 call can skip repeating DB/crypto verification while still
+// running every operation-specific check.
+type verifiedBearer struct {
+	raw         string
+	secret      *domain.Token
+	accessToken *service.AccessToken
+	pat         *domain.Token
+}
+
+func withVerifiedBearer(ctx context.Context, v *verifiedBearer) context.Context {
+	return context.WithValue(ctx, verifiedBearerKey{}, v)
+}
+
+func verifiedBearerFromContext(ctx context.Context) *verifiedBearer {
+	v, _ := ctx.Value(verifiedBearerKey{}).(*verifiedBearer)
+	return v
+}
+
 // BearerCredential is a bearer HandleOAuth2 accepts, for a surface outside the
 // generated server that takes the same credential: the MCP endpoint, which
 // then sends it on with each operation's own request.
@@ -358,7 +418,24 @@ type BearerCredential struct {
 	// personalAccessToken says it is one of a person's PATs, which never
 	// creates another (ADR 095 §5).
 	personalAccessToken bool
+	// verified carries the already-verified credential payload so an in-process
+	// sub-request (MCP tool call) skips repeating token verification.
+	verified *verifiedBearer
 }
+
+// AttachContext attaches the pre-verified bearer payload to ctx so an
+// in-process API call carrying the same bearer skips redundant verification
+// while still enforcing every operation-specific scope and audience check.
+func (c BearerCredential) AttachContext(ctx context.Context) context.Context {
+	if c.verified == nil {
+		return ctx
+	}
+	return withVerifiedBearer(ctx, c.verified)
+}
+
+// Person reports whether the credential is a person's: a token issued for
+// them or one of their personal access tokens.
+func (c BearerCredential) Person() bool { return c.person }
 
 // Covers reports whether the credential may be used on an operation that
 // names scopes, by the rules the API checks one with: a secret by its scopes,
@@ -449,6 +526,7 @@ func (s SecurityHandler) CredentialOfBearer(ctx context.Context, bearer string) 
 	if !found {
 		return BearerCredential{}, false, nil
 	}
+	verified := verifiedBearerFromContext(authenticated)
 	if scope.Limited {
 		presented, _ := sessionTokenFromContext(authenticated)
 		return BearerCredential{
@@ -456,9 +534,10 @@ func (s SecurityHandler) CredentialOfBearer(ctx context.Context, bearer string) 
 			granted:             scope.Ceiling,
 			person:              true,
 			personalAccessToken: presented != nil && presented.Type == domain.TokenTypePersonalAccessToken,
+			verified:            verified,
 		}, true, nil
 	}
-	return BearerCredential{ProjectID: scope.ProjectID, granted: scope.Scope}, true, nil
+	return BearerCredential{ProjectID: scope.ProjectID, granted: scope.Scope, verified: verified}, true, nil
 }
 
 var _ api.SecurityHandler = (*SecurityHandler)(nil)
@@ -520,6 +599,8 @@ var personOwnOperations = map[api.OperationName]bool{
 // answers as a refused or missing cookie does, byte for byte, so no answer
 // tells a deactivated user from an anonymous session.
 var sessionCookieOperations = map[api.OperationName]bool{
+	api.CreatePlatformAdminOperation:   true,
+	api.DeletePlatformAdminOperation:   true,
 	api.GetMySessionOperation:          true,
 	api.GetMySessionCsrfTokenOperation: true,
 	api.RevokeMySessionOperation:       true,
@@ -546,56 +627,62 @@ var sessionCookieOperations = map[api.OperationName]bool{
 // session-only operation nothing else can satisfy, so the skip becomes the 401
 // the contract declares.
 var userBoundSessionOperations = map[api.OperationName]bool{
-	api.CreateGrantOperation:         true,
-	api.GetGrantOperation:            true,
-	api.DeleteGrantOperation:         true,
-	api.QueryGrantsOperation:         true,
-	api.QueryUsersOperation:          true,
-	api.QueryTeamsOperation:          true,
-	api.SearchOperation:              true,
-	api.GetTeamOperation:             true,
-	api.GetMyUserOperation:           true,
-	api.UpdateMyUserOperation:        true,
-	api.ListMyProjectsOperation:      true,
-	api.GetMyUserSchemaOperation:     true,
-	api.ListMyTeamsOperation:         true,
-	api.ListMyPasskeysOperation:      true,
-	api.ListMyIdentityLinksOperation: true,
-	api.GetMyPasswordStateOperation:  true,
-	api.ListMySessionsOperation:      true,
-	api.ListMyConsentsOperation:      true,
-	api.RevokeMyConsentOperation:     true,
-	api.RevokeMyConsentsOperation:    true,
-	api.GetProjectOperation:          true,
-	api.UpdateProjectOperation:       true,
-	api.ListProjectMembersOperation:  true,
-	api.LookupInvitationOperation:    true,
-	api.AcceptInvitationOperation:    true,
-	api.RejectInvitationOperation:    true,
+	api.ListPlatformAdminsOperation:   true,
+	api.CreatePlatformAdminOperation:  true,
+	api.DeletePlatformAdminOperation:  true,
+	api.CreateRoleAssignmentOperation: true,
+	api.GetRoleAssignmentOperation:    true,
+	api.DeleteRoleAssignmentOperation: true,
+	api.QueryRoleAssignmentsOperation: true,
+	api.QueryUsersOperation:           true,
+	api.QueryTeamsOperation:           true,
+	api.SearchOperation:               true,
+	api.GetTeamOperation:              true,
+	api.GetMyUserOperation:            true,
+	api.UpdateMyUserOperation:         true,
+	api.ListMyProjectsOperation:       true,
+	api.GetMyUserSchemaOperation:      true,
+	api.ListMyTeamsOperation:          true,
+	api.ListMyPasskeysOperation:       true,
+	api.ListMyIdentityLinksOperation:  true,
+	api.GetMyPasswordStateOperation:   true,
+	api.ListMySessionsOperation:       true,
+	api.ListMyConsentsOperation:       true,
+	api.RevokeMyConsentOperation:      true,
+	api.RevokeMyConsentsOperation:     true,
+	api.GetProjectOperation:           true,
+	api.UpdateProjectOperation:        true,
+	api.ListProjectMembersOperation:   true,
+	api.LookupInvitationOperation:     true,
+	api.AcceptInvitationOperation:     true,
+	api.RejectInvitationOperation:     true,
 	// Console management screens (#1300 §1). Their writes need the CSRF token
 	// (ADR 053 §5, csrf.go).
-	api.CreateUserOperation:            true,
-	api.GetUserOperation:               true,
-	api.UpdateUserOperation:            true,
-	api.ListUserTeamsOperation:         true,
-	api.ListUserPasskeysOperation:      true,
-	api.GetUserPasswordStateOperation:  true,
-	api.ListUserIdentityLinksOperation: true,
-	api.DeleteUserOperation:            true,
-	api.CreateTeamOperation:            true,
-	api.UpdateTeamOperation:            true,
-	api.CreateTeamMembershipOperation:  true,
-	api.DeleteTeamMembershipOperation:  true,
-	api.ListSchemasOperation:           true,
-	api.GetSchemaOperation:             true,
-	api.ListFlowDefinitionsOperation:   true,
-	api.GetFlowDefinitionOperation:     true,
-	api.ListBrandingOperation:          true,
-	api.GetBrandingOperation:           true,
-	api.GetOAuthSettingsOperation:      true,
-	api.QueryIdpsOperation:             true,
-	api.GetIdpOperation:                true,
-	api.GetIdpRevisionOperation:        true,
+	api.CreateUserOperation:             true,
+	api.GetUserOperation:                true,
+	api.UpdateUserOperation:             true,
+	api.ListUserTeamsOperation:          true,
+	api.ListUserPasskeysOperation:       true,
+	api.GetUserPasswordStateOperation:   true,
+	api.ListUserIdentityLinksOperation:  true,
+	api.DeleteUserOperation:             true,
+	api.CreateTeamOperation:             true,
+	api.UpdateTeamOperation:             true,
+	api.CreateTeamMembershipOperation:   true,
+	api.DeleteTeamMembershipOperation:   true,
+	api.GetPlatformTeamRoleOperation:    true,
+	api.SetPlatformTeamRoleOperation:    true,
+	api.DeletePlatformTeamRoleOperation: true,
+	api.ListSchemasOperation:            true,
+	api.GetSchemaOperation:              true,
+	api.ListFlowDefinitionsOperation:    true,
+	api.GetFlowDefinitionOperation:      true,
+	api.ListBrandingOperation:           true,
+	api.GetBrandingOperation:            true,
+	api.GetOAuthSettingsOperation:       true,
+	api.QueryIdpsOperation:              true,
+	api.GetIdpOperation:                 true,
+	api.GetIdpRevisionOperation:         true,
 	// The application detail page reads one application; the list is for the
 	// console's application list, not built yet.
 	api.QueryApplicationsOperation: true,
@@ -693,6 +780,16 @@ var secretHashOperations = map[api.OperationName]bool{
 
 type sessionTokenKey struct{}
 
+// sessionTokenStatusKey carries the live session header joined onto the token
+// lookup during HandleSessionCookie, so CSRF and logout endpoints skip a second
+// multi-table GetSessionByID query.
+type sessionTokenStatusKey struct{}
+
+func sessionTokenStatusFromContext(ctx context.Context) (service.SessionTokenStatus, bool) {
+	v, ok := ctx.Value(sessionTokenStatusKey{}).(service.SessionTokenStatus)
+	return v, ok
+}
+
 // sessionCookieKey carries the raw session cookie value of a request the
 // cookie authenticated, so GET /sessions/me/csrf can derive its CSRF token.
 type sessionCookieKey struct{}
@@ -714,7 +811,7 @@ func sessionTokenFromContext(ctx context.Context) (*domain.Token, bool) {
 // is in (holdSessionToProject). Any other refusal answers like a missing
 // session, so it never tells a caller that its cookie is genuine but its user
 // is gone (#553).
-func requireSelf(ctx context.Context, projectID api.OptProjectID) (domain.Self, error) {
+func requireSelf(ctx context.Context, projectID string) (domain.Self, error) {
 	token, ok := sessionTokenFromContext(ctx)
 	if ok {
 		if err := holdSessionToProject(token, projectID); err != nil {
@@ -735,24 +832,37 @@ type contextKey struct{}
 // do not send the Origin header, so the handler falls back to this value.
 type requestHostKey struct{}
 
+// requestHost is what WithRequestHostMiddleware read: the origin the client's
+// request claims to have arrived at, whether the server believes it on its
+// own.
+type requestHost struct {
+	claimed string
+	vouched bool
+}
+
 // WithRequestHostMiddleware injects the effective request proto+host into the
 // context so handlers can derive a WebAuthn RPID even when the browser omits
 // the Origin header (same-origin fetches). The origin is the one the client's
-// request arrived at, read as httputil.ForwardedOrigin does.
+// request arrived at, read as httputil.RequestOrigin does: a forwarded host
+// the server cannot vouch for stays a claim (see claimedOriginFromContext).
 func WithRequestHostMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if origin := httputil.ForwardedOrigin(r); origin != "" {
-			ctx := context.WithValue(r.Context(), requestHostKey{}, origin)
-			next.ServeHTTP(w, r.WithContext(ctx))
+		claimed, vouched := httputil.RequestOrigin(r)
+		if claimed == "" {
+			next.ServeHTTP(w, r)
 			return
 		}
-		next.ServeHTTP(w, r)
+		host := requestHost{claimed: claimed, vouched: vouched}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestHostKey{}, host)))
 	})
 }
 
-func requestOriginFromContext(ctx context.Context) (string, bool) {
-	v, ok := ctx.Value(requestHostKey{}).(string)
-	return v, ok && v != ""
+// claimedOriginFromContext is the origin the request claims to have arrived
+// at (X-Forwarded-Host before Host) and whether the server vouches for it. An
+// unvouched one counts only once a project admits it as one of its origins.
+func claimedOriginFromContext(ctx context.Context) (origin string, vouched, ok bool) {
+	host, ok := ctx.Value(requestHostKey{}).(requestHost)
+	return host.claimed, host.vouched, ok
 }
 
 // cookieSecureFromContext reports whether Set-Cookie should include Secure.
@@ -767,8 +877,14 @@ func requestOriginFromContext(ctx context.Context) (string, bool) {
 // When the request host was never injected (callers that skip
 // WithRequestHostMiddleware), or the origin cannot be parsed, default to
 // Secure=true so production-shaped paths stay locked down.
+//
+// It reads the claimed origin, vouched for or not: a scaffolded app on
+// http://localhost proxies to a hosted server, and Safari keeps the cookie
+// only without Secure. A false claim weakens only the cookie handed back to
+// the caller that made it; a browser cannot send another site's request with
+// a forwarded host of the page's choosing (it is not a CORS-safelisted header).
 func cookieSecureFromContext(ctx context.Context) bool {
-	origin, ok := requestOriginFromContext(ctx)
+	origin, _, ok := claimedOriginFromContext(ctx)
 	if !ok {
 		return true
 	}
@@ -842,7 +958,7 @@ type ScopeContext struct {
 	// TeamID is the token team for sk_team_ principals (resolver ConstraintTeamID).
 	TeamID string
 	// PlatformProjectID is the deployment's platform project when this is a
-	// session of a user homed there (ADR 075), which adds the platform operator
+	// session of a user homed there (ADR 075), which adds the platform admin
 	// path to every Check. Empty for every other credential.
 	PlatformProjectID string
 	// SecretHash is domain.HashSecret of the presented bearer string: the

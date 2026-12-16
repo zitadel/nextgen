@@ -67,7 +67,7 @@ func ScanEach(
 	ranges := []database.Filter[domain.EventField]{opts.Filter}
 	if len(values) > 0 {
 		ranges = ranges[:0]
-		for _, value := range unique(values) {
+		for _, value := range Unique(values) {
 			ranges = append(ranges, database.And(opts.Filter, database.Equal(database.Col(field), value)))
 		}
 	}

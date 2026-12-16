@@ -50,7 +50,7 @@ export interface ServerAddresses {
    *
    * @param value - The address.
    * @returns The origin.
-   * @throws {ZitadelError} `E_VALIDATION` when it is not an http(s) URL.
+   * @throws {EnvironmentError} `E_VALIDATION` when it is not an http(s) URL.
    */
   origin(value: string): string;
 }
@@ -65,6 +65,12 @@ export type ResolveEnvironmentInput = Readonly<{
   servers: ServerAddresses;
   envName?: string;
   envFile?: string;
+  /**
+   * The project `zitadel project use` chose, read last: only where nothing
+   * else names a project, in the development environment, and on its own
+   * server.
+   */
+  chosenProject?: Readonly<{ server: string; projectId: string }>;
 }>;
 
 /** What {@link Environment.requireInteractive} asks with, and whether it may. */

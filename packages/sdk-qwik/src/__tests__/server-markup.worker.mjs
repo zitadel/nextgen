@@ -27,8 +27,18 @@ try {
 }
 parentPort?.on("message", async ({ props, reply }) => {
   try {
-    const html =
-      props.kind === "bind" ? await rendered.renderBind() : await rendered.renderLogin(props);
+    const renders = {
+      bind: () => {
+        return rendered.renderBind();
+      },
+      "session-components": () => {
+        return rendered.renderSessionComponents();
+      },
+      login: () => {
+        return rendered.renderLogin(props);
+      },
+    };
+    const html = await renders[props.kind ?? "login"]();
     reply.postMessage({ html });
   } catch (error) {
     reply.postMessage({ error });

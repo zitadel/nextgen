@@ -4,7 +4,7 @@ import { describe, expect } from "vitest";
 import { it } from "@tests/fixtures";
 
 import { ForbiddenError } from "@/lib/backend";
-import { ZitadelError } from "@/lib/errors";
+import { PublishError } from "@/lib/publish/errors";
 import { validateConnections } from "@/lib/publish/steps/idp-checks";
 import { aConfig, anOidcConnection } from "@tests/helpers/config";
 import { answering, refusal, answeringVariables } from "@tests/helpers/api-answers";
@@ -61,7 +61,7 @@ describe("validateConnections", () => {
       return validateConnections(context);
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
+    expect(error).toBeInstanceOf(PublishError);
     expect(error).toMatchObject({
       message: expect.stringContaining(".zitadel/idps/acme-workspace.json"),
     });
@@ -86,12 +86,42 @@ describe("validateConnections", () => {
       return validateConnections(context);
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
+    expect(error).toBeInstanceOf(PublishError);
     expect(error).toMatchObject({
       message: expect.stringContaining(
         ".zitadel/idps/b-okta.json: client_secret names the variable OKTA_CLIENT_SECRET",
       ),
     });
+  });
+
+  it.for([
+    [
+      "a client id the project lacks",
+      { ACME_CLIENT_SECRET: SECRET_VARIABLE },
+      "publish-connection-id-missing",
+    ],
+    [
+      "a client id held as a secret",
+      { ACME_CLIENT_SECRET: SECRET_VARIABLE, ACME_ID: SECRET_VARIABLE },
+      "publish-connection-id-is-secret",
+    ],
+    [
+      "a client secret held as plain",
+      { ACME_CLIENT_SECRET: "plain", ACME_ID: "plain" },
+      "publish-connection-secret-not-secret",
+    ],
+  ] as const)("states which refusal %s is", async ([_case, held, reason], { server }) => {
+    answeringVariables(server, held);
+    const config = aConfig({
+      connections: { "acme.json": anOidcConnection({ oidc: { client_id: "${{ ACME_ID }}" } }) },
+    });
+
+    const error = await rejectionOf(() => {
+      return validateConnections(aStepContext({ config }));
+    });
+
+    expect(error).toBeInstanceOf(PublishError);
+    expect(error).toMatchObject({ reason });
   });
 
   describe("with a deploy", () => {
@@ -103,7 +133,7 @@ describe("validateConnections", () => {
         return validateConnections(context);
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({ code: "E_CREDENTIAL_MISSING" });
     });
 
@@ -115,15 +145,11 @@ describe("validateConnections", () => {
         return validateConnections(context);
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
-        nextCommands: [
-          {
-            id: "variable:set",
-            args: { name: "ACME_CLIENT_SECRET" },
-            flags: { secret: true, preview: false },
-          },
-        ],
+        reason: "publish-connection-secret-missing",
+        details: expect.objectContaining({ variable: "ACME_CLIENT_SECRET" }),
+        adviceFacts: expect.objectContaining({ preview: false }),
       });
     });
 
@@ -137,7 +163,7 @@ describe("validateConnections", () => {
         return validateConnections(context);
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({ message: expect.stringContaining("which is not a secret") });
     });
 
@@ -159,7 +185,7 @@ describe("validateConnections", () => {
         return validateConnections(context);
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({ message: expect.stringContaining("which is a secret") });
     });
 
@@ -178,7 +204,7 @@ describe("validateConnections", () => {
         return validateConnections(context);
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
         message: expect.stringContaining(
           "client_id and client_secret both name the variable ACME_CLIENT_SECRET",
@@ -207,7 +233,7 @@ describe("validateConnections", () => {
         return validateConnections(context);
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({ code: "E_CREDENTIAL_MISSING" });
     });
 
@@ -219,15 +245,11 @@ describe("validateConnections", () => {
         return validateConnections(context);
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({
-        nextCommands: [
-          {
-            id: "variable:set",
-            args: { name: "ACME_CLIENT_SECRET" },
-            flags: { secret: true, preview: true },
-          },
-        ],
+        reason: "publish-connection-secret-missing",
+        details: expect.objectContaining({ variable: "ACME_CLIENT_SECRET" }),
+        adviceFacts: expect.objectContaining({ preview: true }),
       });
     });
 
@@ -242,7 +264,7 @@ describe("validateConnections", () => {
         return validateConnections(context);
       });
 
-      expect(error).toBeInstanceOf(ZitadelError);
+      expect(error).toBeInstanceOf(PublishError);
       expect(error).toMatchObject({ code: "E_CREDENTIAL_MISSING" });
     });
 

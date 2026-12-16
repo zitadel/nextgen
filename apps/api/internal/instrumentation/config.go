@@ -51,18 +51,37 @@ func (cfg LogConfig) SlogHandlerOptions() *slog.HandlerOptions {
 }
 
 func (cfg LogConfig) AttributeReplacer() zlog.AttributeReplacer {
+	gcpProject := os.Getenv("GOOGLE_CLOUD_PROJECT")
 	return func(groups []string, attr slog.Attr) slog.Attr {
 		if replacer := cfg.Mask.AttributeReplacer(); replacer != nil {
 			attr = replacer(groups, attr)
 		}
 		if cfg.Format == LogFormatGCP {
-			attr = sloggcp.ReplaceAttr(groups, attr)
+			attr = gcpTraceAttr(gcpProject, groups, sloggcp.ReplaceAttr(groups, attr))
 		}
 		if cfg.Format == LogFormatGCPErrorReporting {
 			attr = replacers.ReplaceErrKeys(groups, attr)
 		}
 		return attr
 	}
+}
+
+// gcpTraceAttr renames sloggcp's trace and span attributes to the fields
+// Cloud Logging lifts out of a JSON log line, so the line links to its trace
+// in Cloud Trace. The trace field names the trace by its resource name, which
+// needs the project the traces are written to (GOOGLE_CLOUD_PROJECT); without
+// one the line keeps sloggcp's plain attributes.
+func gcpTraceAttr(project string, groups []string, attr slog.Attr) slog.Attr {
+	if project == "" || len(groups) > 0 {
+		return attr
+	}
+	switch attr.Key {
+	case sloggcp.TraceKey:
+		return slog.String("logging.googleapis.com/trace", "projects/"+project+"/traces/"+attr.Value.String())
+	case sloggcp.SpanIDKey:
+		return slog.String("logging.googleapis.com/spanId", attr.Value.String())
+	}
+	return attr
 }
 
 type LogFormat int

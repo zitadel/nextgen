@@ -48,10 +48,12 @@ export function sdkSample(
   const headers = headerArguments(parameters, request);
   const body = resolve<{ required?: boolean }>(operation.requestBody);
 
-  const slots: Slot[] = pathParameterNames(path).map((name) => ({
-    value: request.path[name]?.value ?? "",
-    required: true,
-  }));
+  const slots: Slot[] = [
+    ...pathParameterNames(path).map((name) => ({
+      value: request.path[name]?.value ?? "",
+      required: true,
+    })),
+  ];
   if (body) slots.push({ value: request.body ?? {}, required: body.required === true });
   if (query.length > 0) {
     const required = query.some((parameter) => parameter.required);
@@ -155,7 +157,7 @@ function setup(auth: Authentication, csrf: boolean): string[] {
       `const session = getApi(${project});`,
       "",
       "// A write the session cookie authenticates carries the session's CSRF token.",
-      "const { csrf_token } = await session.getMySessionCsrfToken();",
+      `const { csrf_token } = await session.getMySessionCsrfToken(${JSON.stringify(exampleProjectId)});`,
       "const api = createZitadelApi(",
       "  session.client.with({",
       "    fetch: (input, init) => {",

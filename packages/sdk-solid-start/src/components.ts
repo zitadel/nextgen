@@ -38,6 +38,8 @@ export {
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
+  ZitadelSignedIn,
+  ZitadelSignedOut,
 } from "@zitadel/sdk-solid";
 export type {
   ZitadelFlowPurpose,
@@ -102,5 +104,4 @@ export {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "@zitadel/sdk-solid";

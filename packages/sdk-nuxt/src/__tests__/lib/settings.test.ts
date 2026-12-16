@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_URL, resolveProjectSecret, resolveUrl } from "../../runtime/lib/settings";
+import {
+  DEFAULT_URL,
+  resolveProjectId,
+  resolveProjectSecret,
+  resolveUrl,
+} from "../../runtime/lib/settings";
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -53,5 +58,19 @@ describe("resolveProjectSecret", () => {
     vi.stubEnv("ZITADEL_PROJECT_SECRET", "");
 
     expect(resolveProjectSecret({ projectSecret: "" })).toBeUndefined();
+  });
+});
+
+describe("resolveProjectId", () => {
+  it.each([
+    ["proj_1", "proj_1"],
+    [123456, "123456"],
+    [296547382910273, "296547382910273"],
+    [Number.MAX_SAFE_INTEGER + 1, undefined],
+    ["", undefined],
+    [undefined, undefined],
+    [true, undefined],
+  ])("reads %j as %j", (value, expected) => {
+    expect(resolveProjectId(value)).toBe(expected);
   });
 });

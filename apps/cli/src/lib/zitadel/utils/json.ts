@@ -56,7 +56,10 @@ export function isJsonValue(value: unknown): value is JsonValue {
  */
 export function toJsonObject(value: unknown, what: string): JsonObject {
   if (!isJsonValue(value) || !isJsonObject(value)) {
-    throw new ConfigError(`${what} is not a JSON object`);
+    throw new ConfigError(`${what} is not a JSON object`, {
+      reason: "json-not-object",
+      details: { what },
+    });
   }
   return value;
 }

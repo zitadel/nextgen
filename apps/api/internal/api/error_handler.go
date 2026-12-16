@@ -115,6 +115,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusUnauthorized, e)
 	case e.Code == scopeInsufficientCode:
 		return errorResponseWithStatusCode(http.StatusForbidden, e)
+	case e.Code == projectMismatchCode:
+		return errorResponseWithStatusCode(http.StatusForbidden, e)
 	case strings.HasPrefix(e.Code, domain.PrefixAuthAttempt.ErrorCodePrefix("")):
 		return authAttemptErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixFlow.ErrorCodePrefix("")):
@@ -153,14 +155,19 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return teamErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixDelegation.ErrorCodePrefix("")):
 		return delegationErrorResponse(e)
-	case strings.HasPrefix(e.Code, domain.PrefixGrant.ErrorCodePrefix("")):
-		return grantErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixRoleAssignment.ErrorCodePrefix("")):
+		return roleAssignmentErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixInvitation.ErrorCodePrefix("")):
 		return invitationErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixConsent.ErrorCodePrefix("")):
 		return consentErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixProject.ErrorCodePrefix("")):
 		return projectErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixPlatform.ErrorCodePrefix("")):
+		return platformErrorResponse(e)
+	case e.Code == domain.ErrRecentSignInRequired().Code:
+		// The session is still good, so no 401: an SDK clears its cookie on one.
+		return errorResponseWithStatusCode(http.StatusForbidden, e)
 	case e.Code == domain.ErrPersonalAccessTokenInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, e)
 	case e.Code == domain.ErrPersonalAccessTokenOwnerNotPlatform().Code,
@@ -243,7 +250,8 @@ const minRetryAfter = time.Second
 // Retry-After: what the handler waited before refusing, since the hashing
 // limiter's queue drains within it and the next request stands a fair chance
 // after as long again. It is rounded to whole seconds and floored at
-// [minRetryAfter]. No other response gets the header.
+// [minRetryAfter]. A 503 gets unavailableRetryAfter; no other response gets
+// the header.
 func OgenErrorHandler(retryAfter time.Duration) ogenerrors.ErrorHandler {
 	seconds := strconv.Itoa(int(max(retryAfter.Round(time.Second), minRetryAfter) / time.Second))
 	return func(ctx context.Context, w http.ResponseWriter, _ *http.Request, err error) {
@@ -268,6 +276,11 @@ func OgenErrorHandler(retryAfter time.Duration) ogenerrors.ErrorHandler {
 		}
 		if logged.Code == passwordHashingBusyCode {
 			w.Header().Set("Retry-After", seconds)
+		}
+		// A 503 is a transient failure (the database's writer moving in a
+		// failover, say): Retry-After tells a client it may try again soon.
+		if status == http.StatusServiceUnavailable {
+			w.Header().Set("Retry-After", unavailableRetryAfter)
 		}
 		// RFC 6750 §3.1: a token refused for a scope it lacks is answered
 		// with the bearer challenge that says so, which is where an OAuth
@@ -310,6 +323,12 @@ func apiError(err error) (status int, logged domain.Error, details api.ErrorDeta
 	// has it, so a client does not sign in again for a token that would lack
 	// the same scope.
 	if hasDomain && logged.Code == scopeInsufficientCode {
+		return http.StatusForbidden, logged, domainErrorDetails(logged)
+	}
+
+	// A project secret on a path of another project is a good credential
+	// refused for where it was sent: 403, so a client does not retry it.
+	if hasDomain && logged.Code == projectMismatchCode {
 		return http.StatusForbidden, logged, domainErrorDetails(logged)
 	}
 
@@ -409,6 +428,13 @@ var csrfInvalidCode = domain.ErrAuthCSRFInvalid().Code
 
 // scopeInsufficientCode is the other 403 the security handler answers.
 var scopeInsufficientCode = domain.ErrAuthScopeInsufficient().Code
+
+var projectMismatchCode = domain.ErrAuthProjectMismatch().Code
+
+// unavailableRetryAfter is what a 503 tells the client to wait, in seconds:
+// a writer change takes seconds, and a client retrying after one mostly
+// lands once it is over.
+const unavailableRetryAfter = "1"
 
 // passwordHashingBusyCode is the one 429 that carries Retry-After.
 var passwordHashingBusyCode = domain.ErrUserPasswordHashingBusy().Code

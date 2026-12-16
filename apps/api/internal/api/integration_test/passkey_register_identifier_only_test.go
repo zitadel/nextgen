@@ -59,17 +59,15 @@ func TestPasskeyRegisterAfterIdentifierOnlyIsRefused(t *testing.T) {
 	// The definition validates today: passkey is enabled on the default
 	// schema, and nothing restricts where passkey_register may appear.
 	defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(project.ID),
 		FlowDefinition: identifierThenPasskeyRegisterFlowDefinition(schemaURL),
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 
 	deployPrimary(t, project.ID)
 	createResp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(project.ID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 	flowHeaders := createResp.(*api.FlowResponseHeaders)
@@ -83,7 +81,7 @@ func TestPasskeyRegisterAfterIdentifierOnlyIsRefused(t *testing.T) {
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + victimEmail + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, idResp, helpers.MustMarshal(t, idResp))
 	idOK := idResp.(*api.FlowResponseHeaders)
@@ -93,7 +91,7 @@ func TestPasskeyRegisterAfterIdentifierOnlyIsRefused(t *testing.T) {
 	rpOriginURL := passkeyOrigin(t, testServer.URL)
 	issueResp, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), zflow), &api.FlowSubmitRequest{
 		Action: "passkey_register",
-	}, api.SubmitFlowStepParams{FlowID: flowID, Origin: api.NewOptURI(*rpOriginURL)})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID, Origin: api.NewOptURI(*rpOriginURL)})
 	require.NoError(t, err)
 
 	if issueOK, issued := issueResp.(*api.FlowResponseHeaders); issued && issueOK.Response.Step.Challenge.Set {
@@ -118,7 +116,7 @@ func TestPasskeyRegisterAfterIdentifierOnlyIsRefused(t *testing.T) {
 				Method:      api.NewOptString("passkey_register"),
 				Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(proof),
 			}),
-		}, api.SubmitFlowStepParams{FlowID: flowID})
+		}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(project.ID), FlowID: flowID})
 		require.NoError(t, err)
 		enrolled, err := harness.EnsureUserPasskeyFixture(t).ListByUser(t.Context(), project.ID, victimID)
 		require.NoError(t, err)

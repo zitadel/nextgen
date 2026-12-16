@@ -96,6 +96,9 @@ type PatchMyUserInput struct {
 	// Attributes is the partial attribute patch; nil values delete. The
 	// schema pointer is not self-service: it stays where it is.
 	Attributes map[string]any
+	// IdentifierChange, when set, is asked before a patch that changes what
+	// a sign-in identifies the user by, as on PatchUserInput.
+	IdentifierChange func(ctx context.Context) error
 }
 
 type ListUsersInput struct {
@@ -116,25 +119,32 @@ type ListPasskeysInput struct {
 	UserID    string
 	PageToken string
 	Limit     int
+	// UserVerified indicates the caller already verified the user exists in
+	// ProjectID (e.g. via resource_scope_index), so an empty page skips the
+	// fallback UserExists check.
+	UserVerified bool
 }
 
 type GetPasswordInput struct {
-	ProjectID string
-	UserID    string
+	ProjectID    string
+	UserID       string
+	UserVerified bool
 }
 
 type ListIdentityLinksInput struct {
-	ProjectID string
-	UserID    string
-	PageToken string
-	Limit     int
+	ProjectID    string
+	UserID       string
+	PageToken    string
+	Limit        int
+	UserVerified bool
 }
 
 type ListUserTeamsInput struct {
-	ProjectID string
-	UserID    string
-	PageToken string
-	Limit     int
+	ProjectID    string
+	UserID       string
+	PageToken    string
+	Limit        int
+	UserVerified bool
 }
 
 type GetMyUserInput struct {
@@ -945,7 +955,7 @@ func (s *userService) ListPasskeys(ctx context.Context, input ListPasskeysInput)
 		return nil, "", mapListError(err, "failed to list user passkeys from database")
 	}
 
-	if len(dbpasskeys.Items) == 0 {
+	if len(dbpasskeys.Items) == 0 && !input.UserVerified {
 		if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
 			return nil, "", err
 		}
@@ -983,7 +993,7 @@ func (s *userService) ListIdentityLinks(ctx context.Context, input ListIdentityL
 	if err != nil {
 		return nil, "", mapListError(err, "failed to list user identity links from database")
 	}
-	if len(result.Items) == 0 {
+	if len(result.Items) == 0 && !input.UserVerified {
 		if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
 			return nil, "", err
 		}
@@ -1030,8 +1040,19 @@ func (s *userService) ListUserTeams(ctx context.Context, input ListUserTeamsInpu
 	}
 
 	if len(teams.Items) == 0 {
-		if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
-			return nil, err
+		if !input.UserVerified {
+			if err := s.requireUser(ctx, input.ProjectID, input.UserID); err != nil {
+				return nil, err
+			}
+		}
+	} else {
+		held, err := s.v2Pool.Statements().ListAuthzAssignments(ctx, input.ProjectID, domain.AuthzPrincipalTypeUser, input.UserID, false)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to read the user's team roles")
+		}
+		now := time.Now()
+		for _, team := range teams.Items {
+			team.Role = heldTeamRole(held, team.TeamID, now)
 		}
 	}
 
@@ -1039,6 +1060,19 @@ func (s *userService) ListUserTeams(ctx context.Context, input ListUserTeamsInpu
 		Items:         teams.Items,
 		NextPageToken: string(teams.NextCursor),
 	}, nil
+}
+
+// heldTeamRole is the strongest role held among held on the team teamID
+// (admin, then editor, then viewer), or "" when none is held there.
+func heldTeamRole(held []*domain.AuthzAssignment, teamID string, now time.Time) string {
+	for _, role := range []string{domain.ProjectRoleAdmin, domain.ProjectRoleEditor, domain.ProjectRoleViewer} {
+		for _, a := range held {
+			if a.HoldsTeamRole(teamID, role, now) {
+				return role
+			}
+		}
+	}
+	return ""
 }
 
 // requireUser answers ErrUserNotFound for a user that does not exist. A list
@@ -1149,9 +1183,10 @@ func (s *userService) PatchMyUser(ctx context.Context, input PatchMyUserInput) (
 	defer end(&err)
 
 	return s.PatchUser(ctx, PatchUserInput{
-		ProjectID:  input.Self.ProjectID(),
-		UserID:     input.Self.UserID(),
-		Attributes: input.Attributes,
+		ProjectID:        input.Self.ProjectID(),
+		UserID:           input.Self.UserID(),
+		Attributes:       input.Attributes,
+		IdentifierChange: input.IdentifierChange,
 	})
 }
 
@@ -1174,6 +1209,9 @@ func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInp
 		database.Equal(database.Col(domain.UserPasswordFieldUserID), input.UserID),
 	))
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+		if input.UserVerified {
+			return nil, nil
+		}
 		// No password is an answer only for a user that exists.
 		return nil, s.requireUser(ctx, input.ProjectID, input.UserID)
 	}

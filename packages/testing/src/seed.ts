@@ -42,14 +42,11 @@ export async function seedUser(
   // `email` wins over the templated attributes: the returned SeededUser must
   // never disagree with what was actually created, since a silently overridden
   // email would yield credentials that cannot log in.
-  const { id } = await client.createUser(
-    {
-      schema: context.schemaId,
-      attributes: { ...input.attributes, email },
-    },
-    { project_id: context.projectId },
-  );
-  await client.setUserPassword(id, { password });
+  const { id } = await client.createUser(context.projectId, {
+    schema: context.schemaId,
+    attributes: { ...input.attributes, email },
+  });
+  await client.setUserPassword(context.projectId, id, { password });
   return { id, email, password };
 }
 

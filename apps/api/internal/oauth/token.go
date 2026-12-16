@@ -83,6 +83,7 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 	// another grant must not choose it.
 	var (
 		deploymentID string
+		resolution   *service.RuntimeResolution
 		refreshing   *domain.RefreshToken
 	)
 	grantType := oidc.GrantType(r.Form.Get("grant_type"))
@@ -93,7 +94,7 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 		// it (RFC 7009 §2.1), through the deployment that serves the
 		// request's issuer now: otherwise the answer would tell anyone
 		// without credentials whether a token is live.
-		refreshing, deploymentID, err = s.revokedDeployment(ctx, projectID, platform, r.Form.Get("token"))
+		refreshing, deploymentID, resolution, err = s.revokedDeployment(ctx, projectID, platform, r.Form.Get("token"))
 		if err != nil {
 			return nil, err
 		}
@@ -119,10 +120,13 @@ func (s opServer) VerifyClient(ctx context.Context, r *op.Request[op.ClientCrede
 			deploymentID = ""
 		}
 	case oidc.GrantTypeRefreshToken:
-		refreshing, deploymentID, err = s.refreshDeployment(ctx, projectID, platform, r.Form.Get("refresh_token"))
+		refreshing, deploymentID, resolution, err = s.refreshDeployment(ctx, projectID, platform, r.Form.Get("refresh_token"))
 		if err != nil {
 			return nil, err
 		}
+	}
+	if resolution != nil {
+		ctx = service.WithRuntimeResolution(ctx, resolution)
 	}
 	doc, err := s.tokenClientDocument(ctx, projectID, deploymentID, r.Data.ClientID, r.Data.ClientSecret, refused)
 	if err != nil {
@@ -209,32 +213,32 @@ func (s opServer) tokenClientDocument(
 // grant was given at (ADR 081 §10), never the one that served the sign-in.
 // An issuer whose authorization server is off by now serves no grant. No
 // token is nil without an error: the library answers that itself.
-func (s opServer) refreshDeployment(ctx context.Context, projectID string, platform bool, sealed string) (*domain.RefreshToken, string, error) {
+func (s opServer) refreshDeployment(ctx context.Context, projectID string, platform bool, sealed string) (*domain.RefreshToken, string, *service.RuntimeResolution, error) {
 	if sealed == "" {
-		return nil, "", nil
+		return nil, "", nil, nil
 	}
 	if s.refreshTokens == nil {
-		return nil, "", oidc.ErrUnsupportedGrantType()
+		return nil, "", nil, oidc.ErrUnsupportedGrantType()
 	}
 	token, err := s.refreshTokens.Open(ctx, projectID, sealed)
 	if err != nil {
-		return nil, "", refreshError(err)
+		return nil, "", nil, refreshError(err)
 	}
 	issuerURL, err := url.Parse(token.Issuer)
 	if err != nil {
-		return nil, "", oidc.ErrServerError().WithParent(fmt.Errorf("the refresh token's issuer: %w", err))
+		return nil, "", nil, oidc.ErrServerError().WithParent(fmt.Errorf("the refresh token's issuer: %w", err))
 	}
 	settings, err := s.settings.Get(ctx, Issuer{ProjectID: projectID, URL: issuerURL, Platform: platform})
 	switch {
 	case errors.Is(err, domain.ErrUnavailable()):
-		return nil, "", op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+		return nil, "", nil, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
 	case err != nil:
-		return nil, "", op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
+		return nil, "", nil, op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
 	case !settings.Enabled:
-		return nil, "", oidc.ErrInvalidGrant().WithDescription("the refresh token is invalid, expired or already used").
+		return nil, "", nil, oidc.ErrInvalidGrant().WithDescription("the refresh token is invalid, expired or already used").
 			WithParent(errors.New("the authorization server is off at the grant's issuer"))
 	}
-	return token, settings.DeploymentID, nil
+	return token, settings.DeploymentID, settings.Resolution, nil
 }
 
 // revokedDeployment opens the token of a revocation and finds the deployment
@@ -245,25 +249,25 @@ func (s opServer) refreshDeployment(ctx context.Context, projectID string, platf
 // authorization server is off by now still lets the client revoke: the
 // client is then looked up with no deployment, which finds a registered
 // client or one with a document, and refuses a declared one.
-func (s opServer) revokedDeployment(ctx context.Context, projectID string, platform bool, sealed string) (*domain.RefreshToken, string, error) {
+func (s opServer) revokedDeployment(ctx context.Context, projectID string, platform bool, sealed string) (*domain.RefreshToken, string, *service.RuntimeResolution, error) {
 	if sealed == "" || s.refreshTokens == nil {
-		deploymentID, err := s.requestDeployment(ctx, projectID)
-		return nil, deploymentID, err
+		deploymentID, resolution, err := s.requestDeployment(ctx, projectID)
+		return nil, deploymentID, resolution, err
 	}
 	token, err := s.refreshTokens.Open(ctx, projectID, sealed)
 	if errors.Is(err, domain.ErrRefreshTokenInvalid()) {
-		deploymentID, err := s.requestDeployment(ctx, projectID)
-		return nil, deploymentID, err
+		deploymentID, resolution, err := s.requestDeployment(ctx, projectID)
+		return nil, deploymentID, resolution, err
 	}
 	if err != nil {
-		return nil, "", refreshError(err)
+		return nil, "", nil, refreshError(err)
 	}
 	issuerURL, err := url.Parse(token.Issuer)
 	if err != nil {
-		return nil, "", oidc.ErrServerError().WithParent(fmt.Errorf("the refresh token's issuer: %w", err))
+		return nil, "", nil, oidc.ErrServerError().WithParent(fmt.Errorf("the refresh token's issuer: %w", err))
 	}
-	deploymentID, err := s.issuerDeployment(ctx, Issuer{ProjectID: projectID, URL: issuerURL, Platform: platform})
-	return token, deploymentID, err
+	deploymentID, resolution, err := s.issuerDeployment(ctx, Issuer{ProjectID: projectID, URL: issuerURL, Platform: platform})
+	return token, deploymentID, resolution, err
 }
 
 // requestDeployment is the deployment a client authenticates through when
@@ -273,35 +277,35 @@ func (s opServer) revokedDeployment(ctx context.Context, projectID string, platf
 // and its client authenticates through the project's newest primary
 // deployment, where a declared client's secret is a variable. None when its
 // authorization server is off.
-func (s opServer) requestDeployment(ctx context.Context, projectID string) (string, error) {
+func (s opServer) requestDeployment(ctx context.Context, projectID string) (string, *service.RuntimeResolution, error) {
 	if issuer, ok := IssuerFromContext(ctx); ok {
 		return s.issuerDeployment(ctx, issuer)
 	}
 	primary, ok := s.settings.(PrimarySettings)
 	if !ok {
-		return "", nil
+		return "", nil, nil
 	}
 	return deploymentOf(primary.Primary(ctx, projectID))
 }
 
 // issuerDeployment is the deployment that serves issuer's OAuth settings,
 // none when its authorization server is off.
-func (s opServer) issuerDeployment(ctx context.Context, issuer Issuer) (string, error) {
+func (s opServer) issuerDeployment(ctx context.Context, issuer Issuer) (string, *service.RuntimeResolution, error) {
 	return deploymentOf(s.settings.Get(ctx, issuer))
 }
 
 // deploymentOf is the deployment settings name, none when their
 // authorization server is off, or the answer to the error reading them.
-func deploymentOf(settings Settings, err error) (string, error) {
+func deploymentOf(settings Settings, err error) (string, *service.RuntimeResolution, error) {
 	switch {
 	case errors.Is(err, domain.ErrUnavailable()):
-		return "", op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
+		return "", nil, op.NewStatusError((&oidc.Error{ErrorType: temporarilyUnavailable}).WithParent(err), http.StatusServiceUnavailable)
 	case err != nil:
-		return "", op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
+		return "", nil, op.NewStatusError(oidc.ErrServerError().WithParent(err), http.StatusInternalServerError)
 	case !settings.Enabled:
-		return "", nil
+		return "", nil, nil
 	}
-	return settings.DeploymentID, nil
+	return settings.DeploymentID, settings.Resolution, nil
 }
 
 // resourceFor is the resource a token request names as the issuer reads it:

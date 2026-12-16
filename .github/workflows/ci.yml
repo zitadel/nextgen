@@ -86,6 +86,21 @@ jobs:
           BASE_SHA: ${{ github.event.merge_group.base_sha }}
         run: node scripts/release-automation.mjs publish --base "$BASE_SHA"
 
+      # Staging and production migrate while the previous server serves, so a
+      # new Postgres migration only expands, and one already on main never
+      # changes (deploy/cloud/release/README.md).
+      # Against a pull request's or merge group's base only: a dispatch and the
+      # nightly run have no change to check.
+      - name: Check the migrations this change adds
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+        run: node scripts/check-migrations.mjs --base "$TURBO_SCM_BASE"
+
+      # What a deploy of staging or production does (deploy/cloud/release/test.sh):
+      # the templates render, and the script rolls, refuses and rolls back
+      # as it should against a stand-in for Cloud Run.
+      - name: Check the cloud's release templates and deploy script
+        run: deploy/cloud/release/test.sh
+
       # The postgres lane starts its databases through testcontainers, and
       # every package of the lane waits while the first one pulls the image.
       # Pull it in the background while the job installs; the name comes from
@@ -198,6 +213,13 @@ jobs:
         env:
           # Each journey's work dir, with its diagnostics, under this one.
           JOURNEY_WORK_DIR: ${{ runner.temp }}/ci-journey
+          # A pull request compiles only this runner's server binary; the
+          # other four platform packages get a placeholder (scripts/release.mjs,
+          # writePlaceholderBinary). The four cross-compiles kept all cores
+          # busy while the journeys waited for them. The merge queue and the
+          # nightly run build all five, so a platform-only build break still
+          # stops the merge.
+          RELEASE_HOST_BINARY_ONLY: ${{ github.event_name == 'pull_request' && '1' || '' }}
           # Turbo's run and task metrics to Axiom (turbo.json,
           # `experimentalObservability`), only when the run has the ingest
           # token: forks and Dependabot get none and send nothing. A failed

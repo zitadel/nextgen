@@ -4,7 +4,16 @@ import { createServer, type AddressInfo, type Server, type Socket } from "node:n
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ZitadelClient, type ZitadelClientSettings, type ZitadelRequest } from "./client";
-import { ApiError, NetworkError, apiErrorCode, customFetch } from "./fetch";
+import { AppClientNotFoundError } from "../generated/errors";
+import {
+  ApiError,
+  HttpBadRequestError,
+  HttpNotFoundError,
+  HttpServerError,
+  NetworkError,
+  apiErrorCode,
+  customFetch,
+} from "./fetch";
 
 const servers: Server[] = [];
 const sockets: Socket[] = [];
@@ -118,7 +127,7 @@ describe("customFetch", () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect((error as Error).message).toBe(
-      `GET ${base}/api/v1/users/me returned 404 (req.not_found): the server has no such operation; a server older than this client does not serve the API under /api/v1`,
+      `GET ${base}/api/v1/users/me returned 404 (req.not_found): the server has no such operation; the client and the server are likely different versions: a server older than this client does not serve the API under /api/v1, and a client older than the server can call a path the server has since moved`,
     );
   });
 
@@ -369,5 +378,65 @@ describe("apiErrorCode", () => {
     expect(apiErrorCode({ code: "user.not_found" })).toBe("user.not_found");
     expect(apiErrorCode({ raw: "<html>" })).toBeUndefined();
     expect(apiErrorCode(new Error("x"))).toBeUndefined();
+  });
+});
+
+describe("customFetch throws the class the response names", () => {
+  /** A server on which every request is answered with `status` and `body`. */
+  async function answering(status: number, body: string, type = "application/json") {
+    const http = createHttpServer((_req, res) => {
+      res.writeHead(status, { "content-type": type });
+      res.end(body);
+    });
+    return listening(http as unknown as Server);
+  }
+
+  it("throws the error class of the code when the status is that class's status", async () => {
+    const base = await answering(
+      404,
+      JSON.stringify({ code: "app.client_not_found", message: "gone" }),
+    );
+
+    const error = await send(clientOf(base), "/apps/app_1", { method: "GET" }).catch(
+      (e: unknown) => e,
+    );
+
+    expect(error).toBeInstanceOf(AppClientNotFoundError);
+  });
+
+  it("throws the status class when the code's class has another status", async () => {
+    const base = await answering(
+      400,
+      JSON.stringify({ code: "app.client_not_found", message: "bad" }),
+    );
+
+    const error = await send(clientOf(base), "/apps/app_1", { method: "GET" }).catch(
+      (e: unknown) => e,
+    );
+
+    expect(error).toBeInstanceOf(HttpBadRequestError);
+    expect(error).not.toBeInstanceOf(AppClientNotFoundError);
+  });
+
+  it("throws the status class for a code the spec does not name", async () => {
+    const base = await answering(404, JSON.stringify({ code: "made.up", message: "new" }));
+
+    const error = await send(clientOf(base), "/apps/app_1", { method: "GET" }).catch(
+      (e: unknown) => e,
+    );
+
+    expect(error).toBeInstanceOf(HttpNotFoundError);
+    expect(error).toMatchObject({ name: "HttpNotFoundError", status: 404 });
+  });
+
+  it("throws the server family for a 502 whose body is not the envelope", async () => {
+    const base = await answering(502, "<html>bad gateway</html>", "text/html");
+
+    const error = await send(clientOf(base), "/apps/app_1", { method: "GET" }).catch(
+      (e: unknown) => e,
+    );
+
+    expect(error).toBeInstanceOf(HttpServerError);
+    expect(error).toMatchObject({ name: "HttpServerError", status: 502 });
   });
 });

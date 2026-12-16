@@ -35,6 +35,8 @@ export {
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
+  ZitadelSignedIn,
+  ZitadelSignedOut,
 } from "@zitadel/sdk-vue";
 export type {
   ZitadelFlowPurpose,
@@ -99,5 +101,4 @@ export {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "@zitadel/sdk-vue";

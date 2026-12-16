@@ -234,7 +234,7 @@ func TestGetSchema(t *testing.T) {
 			schemaID := harness.CreateUserSchema(t, project, string(schemaJSON))
 			require.True(t, strings.HasPrefix(schemaID, "sch_"), "want managed sch_* id, got %q", schemaID)
 
-			resp, err := client.GetSchema(t.Context(), api.GetSchemaParams{
+			resp, err := client.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: client.ProjectID(t),
 				SchemaID: schemaID,
 			})
 			assert.NoError(t, err)
@@ -275,21 +275,22 @@ func TestGetSchema(t *testing.T) {
 			other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 			require.NoError(t, err)
 
-			// The project's own secret may read the schema, but not as part of
-			// another project.
+			// The project's own secret may read the schema, but not on another
+			// project's path.
 			resp, err := ownerClient.GetSchema(t.Context(), api.GetSchemaParams{
 				SchemaID:  schemaID,
-				ProjectID: api.NewOptProjectID(api.ProjectID(other.ID)),
+				ProjectID: api.ProjectID(other.ID),
 			})
 			assert.NoError(t, err)
-			require.IsType(t, &api.GetSchemaNotFound{}, resp, helpers.MustMarshal(t, resp))
+			assertProjectMismatch(t, resp)
 		})
 
 		t.Run("schema not found", func(t *testing.T) {
 			t.Parallel()
 
 			resp, err := client.GetSchema(t.Context(), api.GetSchemaParams{
-				SchemaID: "does-not-exist",
+				ProjectID: api.ProjectID(project.ID),
+				SchemaID:  "does-not-exist",
 			})
 			assert.NoError(t, err)
 
@@ -527,7 +528,7 @@ func TestPublishSchemaReturnsTheStoredSchema(t *testing.T) {
 	assert.NotEmpty(t, created.ID)
 	assert.False(t, created.Metadata.CreatedAt.IsZero(), "the answer carries when the schema was created")
 
-	read, err := client.GetSchema(t.Context(), api.GetSchemaParams{SchemaID: created.ID})
+	read, err := client.GetSchema(t.Context(), api.GetSchemaParams{ProjectID: api.ProjectID(project.ID), SchemaID: created.ID})
 	require.NoError(t, err)
 	require.IsType(t, &api.Schema{}, read, helpers.MustMarshal(t, read))
 	assert.JSONEq(t, helpers.MustMarshal(t, read), helpers.MustMarshal(t, created))

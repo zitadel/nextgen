@@ -6,7 +6,7 @@ import {
   schemasReadmeContent,
 } from "@zitadel/config/defaults";
 
-import { InvalidError, PolicyService, type ZitadelClient } from "@/lib/backend";
+import { InvalidError, PolicyService, ReqInvalidError, type ZitadelClient } from "@/lib/backend";
 import { isCancellation } from "@/lib/errors";
 import {
   CONFIG_DIRECTORIES,
@@ -97,7 +97,7 @@ export async function takesSignupPolicy(
         if (isCancellation(error) || signal.aborted) {
           throw error;
         }
-        return !(error instanceof InvalidError && error.serverCode === "req.invalid");
+        return !(error instanceof InvalidError && error.cause instanceof ReqInvalidError);
       },
     );
 }

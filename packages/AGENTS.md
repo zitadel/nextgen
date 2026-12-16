@@ -33,7 +33,7 @@ change needs a changeset, and the whole train versions together.
   `./components` entry (kind `widgets`); never remove, narrow or "deduplicate" it
   ([why](../docs/adrs/090-sdk-public-api-standard.md#widgets-come-through-the-framework-sdk)).
 - **Re-export widgets by name, never `export *`;** TanStack Start wraps the
-  three components so they mount in the browser only.
+  three widgets so they mount in the browser only.
 - **Keep the UI SDK a runtime `dependency` of its framework SDK,** built first,
   and out of `./server` and `./client`, which load on edge runtimes.
 - **Change `./components` in the same change** that adds or removes a widget name
@@ -161,6 +161,11 @@ shared cases once" above).
   terminal event can be missed or its async work cut off; the limit is documented in its TSDoc
   and README. Every other widget SDK carries the early-event case in `sdk-core`'s contract spec,
   and `LAZY_CALLBACK_SDKS` there names the exception.
+
+- **Render `ZitadelSignedIn`/`ZitadelSignedOut` children bare,** with no wrapper element and no
+  CSS hiding: a wrapper breaks tables and lists, and hidden widgets still run.
+- **Keep Qwik's session components plain functions that return their children,** never a
+  `component$`; the reason is on `SessionContent` in `sdk-qwik/src/index.tsx`.
 
 ### Naming hooks and reads
 

@@ -1,0 +1,10 @@
+title: TeamRoleName
+type: string
+description: |
+  A role on a team: `admin` manages the team and its roles and administers
+  every project the team holds, `editor` changes those projects, `viewer`
+  reads them.
+enum:
+  - admin
+  - editor
+  - viewer

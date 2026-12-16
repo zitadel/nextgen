@@ -104,7 +104,7 @@ func (d *userDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	var user *api.User
 	var err error
 	if !config.ID.IsNull() {
-		user, err = successResponse[*api.User](d.data.client.GetUser(ctx, api.GetUserParams{UserID: api.UserID(config.ID.ValueString())}))
+		user, err = successResponse[*api.User](d.data.client.GetUser(ctx, api.GetUserParams{ProjectID: api.ProjectID(projectID), UserID: api.UserID(config.ID.ValueString())}))
 	} else {
 		user, err = d.userWithIdentifier(ctx, projectID, config.Identifier.ValueString())
 	}
@@ -145,7 +145,7 @@ func (d *userDataSource) userWithIdentifier(ctx context.Context, projectID, iden
 			Value:     api.NewOptFilterValue(api.NewStringFilterValue(identifier)),
 		}},
 	}
-	params := api.QueryUsersParams{ProjectID: api.NewOptProjectID(api.ProjectID(projectID))}
+	params := api.QueryUsersParams{ProjectID: api.ProjectID(projectID)}
 	for {
 		page, err := successResponse[*api.QueryUsersResponse](d.data.client.QueryUsers(ctx, request, params))
 		if err != nil {

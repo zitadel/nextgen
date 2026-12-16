@@ -7,6 +7,8 @@ import "@zitadel/components";
 export { default as ZitadelLogin } from "./ZitadelLogin.svelte";
 export { default as ZitadelLogout } from "./ZitadelLogout.svelte";
 export { default as ZitadelSession } from "./ZitadelSession.svelte";
+export { default as ZitadelSignedIn } from "./ZitadelSignedIn.svelte";
+export { default as ZitadelSignedOut } from "./ZitadelSignedOut.svelte";
 export { configureZitadel, getApi, getZitadelConfig } from "@zitadel/sdk-core/config";
 export type { ZitadelConfig, ZitadelProject } from "@zitadel/sdk-core/config";
 export * from "./types";
@@ -34,7 +36,6 @@ export {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "./hooks/me.js";
 export { userStore } from "@zitadel/sdk-core/session";
 export type {

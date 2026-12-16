@@ -7,6 +7,8 @@ import "@zitadel/components";
 export { ZitadelLogin } from "./lib/zitadel-login.component.js";
 export { ZitadelLogout } from "./lib/zitadel-logout.component.js";
 export { ZitadelSession } from "./lib/zitadel-session.component.js";
+export { ZitadelSignedIn } from "./lib/zitadel-signed-in.directive.js";
+export { ZitadelSignedOut } from "./lib/zitadel-signed-out.directive.js";
 export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelClientSession,
@@ -30,7 +32,6 @@ export {
   injectMyPasswordState,
   injectMyAccessTokens,
   injectMyTeams,
-  injectMyProjects,
 } from "./lib/hooks/me.js";
 export type { ZitadelUserResult } from "./lib/hooks/types.js";
 export { userStore } from "@zitadel/sdk-core/session";
@@ -43,6 +44,7 @@ export type {
   ZitadelLogoutProps,
   ZitadelSessionProps,
 } from "./lib/types.js";
+export { provideZitadel } from "./lib/provide-zitadel.js";
 export { configureZitadel, getApi, getZitadelConfig } from "@zitadel/sdk-core/config";
 export type { ZitadelConfig, ZitadelProject } from "@zitadel/sdk-core/config";
 // The shared SPA widget types, named one by one so the public surface is a

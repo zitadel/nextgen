@@ -34,7 +34,7 @@ There are two families.
 
 | Kind | Required exports |
 | --- | --- |
-| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelFlowStepDetail`, `ZitadelFlowInputDetail`, `ZitadelFlowCompleteDetail`, `ZitadelFlowRedirectDetail`, `ZitadelFlowErrorDetail`, `ZitadelSignoutDetail`, `ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
+| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn`, `ZitadelSignedOut`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelFlowStepDetail`, `ZitadelFlowInputDetail`, `ZitadelFlowCompleteDetail`, `ZitadelFlowRedirectDetail`, `ZitadelFlowErrorDetail`, `ZitadelSignoutDetail`, `ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
 | `widgets` | the components, the three props types, the six detail types and the three flow types of `ui` |
 | `client` | `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelProject`, `ZitadelConfig`, plus `businessLocales` when the SDK renders widgets |
 | `server` | the auth reader the entry declares, `ZitadelMiddlewareOptions`, `ZitadelAuthSession`, `ZitadelAuthResult`, `ZitadelAuthState`, `ZitadelUnauthState`, `ZitadelClientAuthResult`, plus the handler when the entry declares one |
@@ -163,6 +163,10 @@ Rules that follow:
   `@zitadel/sdk-core/config` like every other SDK, so the constraint is gone and
   the function is the shared one: it registers the project once, and a later
   call with different values logs a warning and returns the first handle.
+- **Vue sets up the project in its app-wide place.** `sdk-vue` exports `zitadel()`, an app
+  plugin used as `app.use(zitadel({ projectId }))` in `main.ts`, because `app.use` is where a Vue
+  app takes app-wide configuration. It is a thin wrapper over `configureZitadel`, with its options
+  and defaults, and it registers the project synchronously inside `install`.
 - **Nothing is re-exported by barrel.** An SDK names what it exports
   (`export type { … }`), never `export type *` or `export *` from another
   package. The helpers of `@zitadel/sdk-core/types` (`widgetTags`,
@@ -241,6 +245,19 @@ re-export `useSession` from `sdk-react`, `sdk-nuxt` re-exports `useSession` from
 re-exports `useSession` from `sdk-svelte`, `sdk-solid-start` re-exports `useSession` from `sdk-solid`
 and `sdk-qwik-router` re-exports `useSession` from `sdk-qwik`.
 
+Every UI SDK also exports `ZitadelSignedIn` and `ZitadelSignedOut`, which show
+their content only while the status is `authenticated`, or only while it is
+`unauthenticated`. In Angular they are structural directives. They take no props
+and have no fallback: an app that renders `loading` or `error` uses the session
+hook. Each one renders with its framework's own conditional over the session
+hook, and asks `sessionGate` of `@zitadel/sdk-core/session` which of the two is
+shown, so no SDK compares the status itself. Qwik's read `sessionStore` directly
+instead of the hook: they are plain functions, which cannot call a hook, because
+a `component$` would serialize their children or move them into a `<Slot />`. They are for display only, because
+a framework may send content that is not shown to the browser. The
+meta-framework SDKs re-export them on `./components`; TanStack Start needs no
+client-only wrapper for them, because they render no custom element.
+
 Every hook takes no arguments: the project and proxy path come only from `configureZitadel()`, and the
 proxy path falls back to `/__nextgen`. It returns the snapshot's fields
 (`status`, `session`, `error` and `isRefreshing`) and `refresh` in its framework's reactive form. The
@@ -263,15 +280,18 @@ the rest of the page's life, so a subscriber that comes later reuses it instead 
 `getSnapshot()` has no side effect: it never starts a read; only subscribing, `settled()` and `refresh()` do.
 `settled()` resolves once no read runs, reading first when the store has no answer.
 
-Besides `refresh()`, the store reads again by itself in three cases. `configureZitadel()` dispatches `zitadel-configured` on
+Besides `refresh()`, the store reads again by itself in these cases. `configureZitadel()` dispatches `zitadel-configured` on
 `document` when it stores a configuration for the first time, so a hook that showed `session.no_project`
 moves to its real answer. The logout and session widgets fire `zitadel-signout` after the server cleared the
-session, so a sign-out in place updates every hook. It does not read again on `zitadel-flow-complete`,
+session, so a sign-out in place updates every hook. `@zitadel/components` fires `zitadel-session-changed` on
+`document` when another tab signs in or out, and when the Back button restores the page, so open tabs
+follow without a reload. The store does not read again on `zitadel-flow-complete`,
 because that event fires before the sign-in is exchanged for the session cookie, and a read then would answer
 signed out. A sign-in normally navigates (`post-sign-in-url`), so the next page reads fresh; an app that
 completes a sign-in in place and exchanges the handoff itself calls `refresh()` once its exchange is done.
 A failed read is an answer: a later subscriber or `settled()` does not read again, so mounting a component
-never starts a read after the first one, and only `refresh()`, a sign-out or the configuration retries. A
+never starts a read after the first one, and only `refresh()`, a sign-out, a session change or the
+configuration retries. A
 read never rejects: a configuration that cannot be read becomes the `error` snapshot with the code
 `session.read_failed`.
 
@@ -291,6 +311,8 @@ cannot capture a function.
   seeding yet.
 - A sign-in completed in place, without navigating, needs `refresh()` once the app has exchanged the
   handoff, because the store does not read again on `zitadel-flow-complete`.
+- Other tabs do not hear a sign-in whose handoff the app exchanges itself, or a sign-out made by the
+  framework's middleware.
 
 ## Reading the signed-in user
 
@@ -386,7 +408,9 @@ These rules apply to every exported type, interface and class of every SDK,
 | `useState("nextgen-auth")` (Nuxt) and the `nextgenAuth` key of `event.locals`, `event.context` and Qwik's shared map | `"zitadel-auth"` and `zitadelAuth` |
 
 `sdk-angular` gains `getApi` and `getZitadelConfig`, and `sdk-next` gains
-`getZitadelConfig`.
+`getZitadelConfig`. `sdk-angular` also gains `provideZitadel`, the one-place setup that
+registers the project in `ApplicationConfig.providers`, so the project does not need to be
+passed to each widget; it stays a thin wrapper over `configureZitadel`.
 
 ## Consequences
 

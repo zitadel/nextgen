@@ -19,6 +19,7 @@ Example file: [`docs/operations/nextgen.example.yaml`](../operations/nextgen.exa
 | `server.console_origins` | `NEXTGEN_SERVER_CONSOLE_ORIGINS` | — (none) | Other origins the console is reached at, beside the origin of `server.public_base`, such as another hostname in front of the deployment. Like that origin, they may open any project's flow to preview its login; signing in to the platform project works only at `server.public_base`. A comma-separated list in the environment. |
 | `server.request_id_header` | `NEXTGEN_SERVER_REQUEST_ID_HEADER` | — (unset)                                                      | A header a proxy in front of the server sets to its own ID for each request, such as Vercel's `x-vercel-id`. The server then uses `req_` and that ID in its logs, `X-Request-Id`, audit events and error pages. Set it only behind a proxy that overwrites the header, or a client chooses its own ID. |
 | `server.idle_timeout`    | `NEXTGEN_SERVER_IDLE_TIMEOUT`    | `60s`                                                               | How long the server keeps a connection open while it waits for the next request. Behind a proxy that reuses its connections, set it above the proxy's own idle timeout, or to `0` to never close one: a `POST` the proxy sends as the server closes the connection ends as the proxy's 502. |
+| `server.trusted_proxy_hops` | `NEXTGEN_SERVER_TRUSTED_PROXY_HOPS` | `0` | How many `X-Forwarded-For` entries the proxies in front of the server append, counted from the right. The caller's address is that entry, so one a client sent itself is ignored. `0` takes the first entry, for an edge that overwrites the header, such as Vercel's; behind a Google load balancer, which appends the client's address and its own, set `2`. Behind a proxy of your own in front of that balancer, the address recorded is that proxy's. |
 
 ## Console
 
@@ -86,7 +87,7 @@ the scopes it was given, for at most 90 days
 
 | YAML key                         | Environment                              | Default | Description |
 | -------------------------------- | ---------------------------------------- | ------- | ----------- |
-| `personal_access_tokens.enabled` | `NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED` | `false` | Lets a person create, list and revoke their personal access tokens (`/api/v1/users/me/personal_access_tokens`), and the API and the MCP endpoint take one as `Authorization: Bearer`. Off, those operations answer `501` `not_implemented`, and a `zpat_…` bearer is refused as an unknown one. A server without a platform project serves none either way. |
+| `personal_access_tokens.enabled` | `NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED` | `false` | Lets a person create, list and revoke their personal access tokens (`/api/v1/platform/users/me/personal_access_tokens`), and the API and the MCP endpoint take one as `Authorization: Bearer`. Off, those operations answer `501` `not_implemented`, and a `zpat_…` bearer is refused as an unknown one. A server without a platform project serves none either way. |
 
 ## MCP
 
@@ -176,11 +177,11 @@ Migrations run automatically when the server starts.
 
 Both take Go durations (`90m`, `24h`, `168h`); there is no unit for days.
 
-The lifetime starts when the sign-in completes (`POST /sessions/exchange`). Using the session does not extend it. When
-it runs out, the session cookie stops working, `GET /sessions/me` answers `401`, and the user signs in again. A sign-in
+The lifetime starts when the sign-in completes (`POST /projects/{project_id}/sessions/exchange`). Using the session does not extend it. When
+it runs out, the session cookie stops working, `GET /projects/{project_id}/sessions/me` answers `401`, and the user signs in again. A sign-in
 can ask for another lifetime with the `ttl` field of the exchange, up to `session.max_ttl`; the SDKs do not set it.
 
-An anonymous session, which a client can create before anyone signs in (`POST /sessions`), lasts 10 minutes. This is
+An anonymous session, which a client can create before anyone signs in (`POST /projects/{project_id}/sessions`), lasts 10 minutes. This is
 not configurable. When a sign-in completes on that session, it gets the full lifetime above.
 
 ```yaml

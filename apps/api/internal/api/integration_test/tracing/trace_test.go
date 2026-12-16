@@ -54,7 +54,7 @@ func newFixture(tb testing.TB) fixture {
 
 	client, err := helpers.NewApiClient(harness.EnsureTestServer(tb).URL)
 	require.NoError(tb, err)
-	client.SetToken(secret)
+	client.SetProjectToken(api.ProjectID(project.ID), secret)
 	return fixture{client: client, secret: secret, userID: user.ID}
 }
 
@@ -64,7 +64,7 @@ func (f fixture) patchUser(tb testing.TB, nickname string) {
 	tb.Helper()
 	req := &api.PatchUserRequest{}
 	require.NoError(tb, req.UnmarshalJSON([]byte(`{"attributes":{"nickname":"`+nickname+`"}}`)))
-	resp, err := f.client.UpdateUser(tb.Context(), req, api.UpdateUserParams{UserID: api.UserID(f.userID)})
+	resp, err := f.client.UpdateUser(tb.Context(), req, api.UpdateUserParams{ProjectID: f.client.ProjectID(tb), UserID: api.UserID(f.userID)})
 	require.NoError(tb, err)
 	require.IsType(tb, &api.User{}, resp)
 }
@@ -87,6 +87,11 @@ var allowedAttributes = map[attribute.Key]bool{
 	"db.system.name": true,
 	// The database name, from which tracing backends infer the database.
 	"db.namespace": true,
+	// The Postgres host and port, which tell the clusters of databases with
+	// the same name apart (Datadog: peer.hostname). Infrastructure names,
+	// never user values.
+	"server.address": true,
+	"server.port":    true,
 	// The verb of a pgx query, the one piece of a statement a span carries.
 	"db.operation.name": true,
 	"error.type":        true,
@@ -193,7 +198,7 @@ func TestAuthenticatedRequestTrace(t *testing.T) {
 	spanExporter.Reset()
 	req := &api.PatchUserRequest{}
 	require.NoError(t, req.UnmarshalJSON([]byte(`{"attributes":{"nickname":"`+nickname+`"}}`)))
-	resp, err := f.client.UpdateUser(t.Context(), req, api.UpdateUserParams{UserID: "user_does-not-exist"})
+	resp, err := f.client.UpdateUser(t.Context(), req, api.UpdateUserParams{ProjectID: f.client.ProjectID(t), UserID: "user_does-not-exist"})
 	require.NoError(t, err)
 	require.IsType(t, &api.UpdateUserNotFound{}, resp)
 	notFound := resp.(*api.UpdateUserNotFound).UserNotFound

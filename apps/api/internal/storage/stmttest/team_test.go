@@ -372,6 +372,12 @@ func TestTeamStatements_Deactivate_CascadesMembershipsAndOwnedUsers(t *testing.T
 		for _, membership := range memberships {
 			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), membership))
 		}
+		// The owned user's role on the other team ends with their membership
+		// there; another user's role there stays.
+		ownedRole := domain.NewTeamRoleAssignment(projectID, otherTeamID, teamOwned.ID, domain.ProjectRoleEditor)
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), ownedRole))
+		keptRole := domain.NewTeamRoleAssignment(projectID, otherTeamID, selfOwned.ID, domain.ProjectRoleViewer)
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), keptRole))
 
 		deactivation, err := d.stmts.DeactivateTeamCascade(t.Context(), projectID, ownerTeamID)
 		require.NoError(t, err)
@@ -388,6 +394,22 @@ func TestTeamStatements_Deactivate_CascadesMembershipsAndOwnedUsers(t *testing.T
 			{otherTeamID, teamOwned.ID},
 		}, removed)
 		assert.Equal(t, []string{teamOwned.ID}, deactivation.DeactivatedUserIDs)
+		var revoked []string
+		for _, a := range deactivation.RevokedRoles {
+			revoked = append(revoked, a.ID)
+		}
+		assert.Equal(t, []string{ownedRole.ID}, revoked)
+		activeRoles := func(userID string) []string {
+			held, err := d.stmts.ListActiveAuthzAssignmentsByPrincipal(t.Context(), domain.AuthzPrincipalTypeUser, userID)
+			require.NoError(t, err)
+			var ids []string
+			for _, a := range held {
+				ids = append(ids, a.ID)
+			}
+			return ids
+		}
+		assert.Empty(t, activeRoles(teamOwned.ID))
+		assert.Equal(t, []string{keptRole.ID}, activeRoles(selfOwned.ID))
 
 		// A second deactivation changes nothing and reports nothing.
 		again, err := d.stmts.DeactivateTeamCascade(t.Context(), projectID, ownerTeamID)
