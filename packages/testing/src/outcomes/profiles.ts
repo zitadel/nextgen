@@ -37,6 +37,11 @@ const PROFILES: readonly Profile[] = [
   { key: "passkey", holds: { password: false, passkey: true }, phrase: "only a passkey" },
 ];
 
+/** How a report names each profile, by its key. */
+export const PROFILE_PHRASES: Readonly<Record<string, string>> = Object.fromEntries(
+  PROFILES.map((profile) => [profile.key, profile.phrase]),
+);
+
 /**
  * The profiles a configuration gives rise to. Which of them a project really
  * has users in is not something a configuration says, so they are assumed:
@@ -45,9 +50,19 @@ const PROFILES: readonly Profile[] = [
  *   import and every sign-up before passkeys left people with;
  * - a password and a passkey, wherever a step also lets people create one;
  * - only a passkey, where sign-up lets someone finish without a password.
+ *
+ * A project that knows better says so: a profile a promise in
+ * `checks.json` is about (`named`) is kept whatever the configuration
+ * allows today, since the people in it signed up under an older one.
  */
-export function deriveProfiles(methods: CredentialMethods): Profile[] {
-  return PROFILES.filter(({ holds }) => {
+export function deriveProfiles(
+  methods: CredentialMethods,
+  named: readonly string[] = [],
+): Profile[] {
+  return PROFILES.filter(({ key, holds }) => {
+    if (named.includes(key)) {
+      return true;
+    }
     if (holds.password) {
       return methods.password && (!holds.passkey || methods.passkey);
     }

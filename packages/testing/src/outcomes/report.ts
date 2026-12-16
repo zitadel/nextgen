@@ -7,7 +7,7 @@ const HEADINGS: Record<CheckGroup, string> = {
   profiles: "Returning users, by what they hold",
   security: "Security floor",
   removed: "What the change takes away",
-  declared: "Declared: checks.json and --accept",
+  declared: "Promised in checks.json, and --accept",
   revert: "After a revert (the baseline applied again)",
 };
 

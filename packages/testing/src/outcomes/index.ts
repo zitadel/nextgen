@@ -34,5 +34,6 @@ export {
   type StuckStep,
 } from "./journey";
 export type { Profile } from "./profiles";
+export type { LoginPromise, Outcome } from "./promises";
 export { formatReport } from "./report";
 export type { CheckStatus } from "./rules";

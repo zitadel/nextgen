@@ -35,8 +35,15 @@ passes only when every check passed or was accepted.
 Exit code: 0 passed, 1 at least one check failed, 3 none failed and at least
 one could not be verified, 2 the command could not run.
 
-.zitadel/checks.json may list checks that must always pass, before and after
-any change: { "require": ["signup:google", "existing:password", "mfa"] }
+.zitadel/checks.json holds what the project promises about its login, whatever
+its flows look like: who, doing what, and how it must end. Each is a check of
+its own (promise:<name>), read from the baseline as well, so a change cannot
+drop one by editing the file:
+
+  { "promises": [
+    { "name": "no-self-registration", "who": "new", "does": "sign_up", "ends": "refused" },
+    { "name": "two-factors", "who": "everyone", "factors": 2 }
+  ] }
 `;
 
 /** One exit code per verdict, so a script can tell broken from not proven. */

@@ -173,6 +173,8 @@ export class FlowDriver {
 
 export class FlowCallError extends Error {
   readonly status: number;
+  /** What the server said, without the call it answered. */
+  readonly detail: string;
 
   constructor(method: string, path: string, status: number, body: unknown) {
     const detail =
@@ -181,7 +183,10 @@ export class FlowCallError extends Error {
           (body as { code?: string }).code ??
           JSON.stringify(body))
         : "no body";
-    super(`${method} ${path.replace(/flow_[A-Z0-9]+/, "{flow}")} answered ${status}: ${detail}`);
+    // The ids are the throwaway project's: noise in a report, and different on every run.
+    const route = path.replace(/proj_[A-Z0-9]+/, "{project}").replace(/flow_[A-Z0-9]+/, "{flow}");
+    super(`${method} ${route} answered ${status}: ${detail}`);
     this.status = status;
+    this.detail = detail;
   }
 }

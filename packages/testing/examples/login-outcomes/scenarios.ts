@@ -33,6 +33,8 @@ export interface Scenario {
   accepted?: string[];
   /** The ids of the checks that must pass with a warning; others may warn too. */
   warns?: string[];
+  /** Titles (or parts of them) that must be among the checks that pass. */
+  passes?: string[];
   /** Run on the change alone, without a configuration before it. */
   alone?: boolean;
 }
@@ -196,14 +198,15 @@ export const intent: Scenario[] = [
   {
     id: "10",
     change:
-      "Remove the Google connection on purpose, in a project whose checks.json requires Google sign-up",
-    before: (dir) => declare(dir, ["signup:google", "existing:password"]),
+      "Remove the Google connection on purpose, in a project whose checks.json promises Google sign-up",
+    before: (dir) => promise(dir, [GOOGLE_SIGN_UP, PASSWORD_HOLDERS_GET_IN]),
+    // Dropping the promise in the same change does not get out of it.
     edit: async (dir) => {
-      await declare(dir, ["existing:password"]);
+      await promise(dir, [PASSWORD_HOLDERS_GET_IN]);
       await removeGoogle(dir);
     },
     accept: ["connection-off:google"],
-    fails: ['checks.json requires "signup:google"'],
+    fails: ["Promised (google-sign-up)"],
     accepted: ["connection-off:google", "existing:google"],
   },
   {
@@ -218,15 +221,23 @@ export const intent: Scenario[] = [
   {
     id: "11b",
     change:
-      "The same, accepting that lockout (--accept revert:new:entra), while checks.json requires it not to happen",
+      "The same, accepting that lockout (--accept revert:new:entra), while checks.json promises it does not happen",
     edit: async (dir) => {
       await addEntra(dir);
-      await declare(dir, ["revert:new:entra"]);
+      await promise(dir, [
+        {
+          name: "entra-survives-a-revert",
+          who: "new",
+          with: "entra",
+          after: "revert",
+          ends: "signed_in",
+        },
+      ]);
     },
     revert: true,
     accept: ["revert:new:entra"],
     // The accept covers the lockout, not the promise: that takes its own.
-    fails: ['checks.json requires "revert:new:entra"'],
+    fails: ["Promised (entra-survives-a-revert)"],
     accepted: ["revert:new:entra"],
   },
   {
@@ -358,6 +369,200 @@ export const returning: Scenario[] = [
   },
 ];
 
+const GOOGLE_SIGN_UP = { name: "google-sign-up", who: "new", with: "google", ends: "signed_in" };
+const PASSWORD_HOLDERS_GET_IN = {
+  name: "password-holders-get-in",
+  who: "password",
+  ends: "signed_in",
+};
+const CAN_ENROLL = {
+  name: "password-holders-can-enroll",
+  who: "password",
+  ends: "signed_in",
+  enrolls: "passkey",
+};
+const FIRST_NAME_FROM_GOOGLE = {
+  name: "google-fills-first-name",
+  who: "new",
+  with: "google",
+  from_provider: ["first_name"],
+};
+const TWO_FACTORS = { name: "two-factors", who: "everyone", factors: 2 };
+const NO_SELF_REGISTRATION = {
+  name: "no-self-registration",
+  who: "new",
+  does: "sign_up",
+  ends: "refused",
+};
+
+/**
+ * What a project says must stay true of its login, in `checks.json`. The
+ * four a reviewer of this design asked for: people with only a password can
+ * get a passkey, Google fills the first name, everyone holds two factor
+ * types, and nobody registers themselves.
+ */
+export const promised: Scenario[] = [
+  {
+    id: "19",
+    change:
+      "Stop creating passkeys at sign-in, in a project that promises people with only a password can get one",
+    before: async (dir) => {
+      await requireMfa(dir, { enrollment: true });
+      await removeGoogle(dir);
+      await promise(dir, [CAN_ENROLL]);
+    },
+    edit: async (dir) => {
+      await requireMfa(dir, { enrollment: false });
+      await removeGoogle(dir);
+      await promise(dir, [CAN_ENROLL]);
+    },
+    fails: [
+      "Someone who holds only a password can still sign in",
+      "Promised (password-holders-can-enroll)",
+    ],
+  },
+  {
+    id: "19a",
+    change: "Raise the password minimum, where that promise was broken already",
+    before: async (dir) => {
+      await requireMfa(dir, { enrollment: false });
+      await removeGoogle(dir);
+      await promise(dir, [CAN_ENROLL]);
+    },
+    edit: async (dir) => {
+      await requireMfa(dir, { enrollment: false });
+      await removeGoogle(dir);
+      await promise(dir, [CAN_ENROLL]);
+      await edit(dir, "policies/password.json", (policy) => {
+        policy.config.min_length = 24;
+      });
+    },
+    // The lockout is not this change's doing, so the derived check passes
+    // with a warning. A promise holds or it does not, whoever broke it.
+    fails: ["Promised (password-holders-can-enroll)"],
+    warns: ["profile:password"],
+  },
+  {
+    id: "20",
+    change: "Take the first name from Google, and promise that Google fills it",
+    edit: async (dir) => {
+      await addFirstName(dir, "given_name");
+      await promise(dir, [FIRST_NAME_FROM_GOOGLE]);
+    },
+    fails: [],
+    passes: ["Promised (google-fills-first-name)"],
+  },
+  {
+    id: "20a",
+    change: "Drop the first-name mapping in that project; the sign-up step still asks for it",
+    before: async (dir) => {
+      await addFirstName(dir, "given_name");
+      await promise(dir, [FIRST_NAME_FROM_GOOGLE]);
+    },
+    edit: async (dir) => {
+      await addFirstName(dir, "given_name");
+      await promise(dir, [FIRST_NAME_FROM_GOOGLE]);
+      await edit(dir, "idps/google.json", (connection) => {
+        delete connection.claim_mapping.first_name;
+      });
+    },
+    // Sign-up with Google still works, since the person types the name: no
+    // derived check fails. Only the promise knows that was not the idea.
+    fails: ["Promised (google-fills-first-name)"],
+  },
+  {
+    id: "21",
+    change: "Turn MFA off on purpose, in a project that promises two factor types",
+    before: async (dir) => {
+      await requireMfa(dir, { enrollment: true });
+      await removeGoogle(dir);
+      await promise(dir, [TWO_FACTORS]);
+    },
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await promise(dir, [TWO_FACTORS]);
+    },
+    accept: ["mfa-off"],
+    fails: ["Promised (two-factors)"],
+    accepted: ["mfa-off"],
+  },
+  {
+    id: "22",
+    change: "Close self-registration and promise it stays closed (--accept signup:password)",
+    before: (dir) => removeGoogle(dir),
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await closeSignUp(dir);
+      await promise(dir, [NO_SELF_REGISTRATION]);
+    },
+    // The change that closes sign-up still has to say so: a promise it
+    // brings along does not wave its own removal through.
+    accept: ["signup:password"],
+    fails: [],
+    accepted: ["signup:password"],
+    passes: ["Promised (no-self-registration)"],
+  },
+  {
+    id: "22a",
+    change: "Raise the password minimum in that project: sign-up stays closed, as promised",
+    before: async (dir) => {
+      await removeGoogle(dir);
+      await closeSignUp(dir);
+      await promise(dir, [NO_SELF_REGISTRATION]);
+    },
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await closeSignUp(dir);
+      await promise(dir, [NO_SELF_REGISTRATION]);
+      await edit(dir, "policies/password.json", (policy) => {
+        policy.config.min_length = 24;
+      });
+    },
+    fails: [],
+    passes: [
+      "A new person cannot sign up with a password, as promised (no-self-registration)",
+      "Promised (no-self-registration)",
+    ],
+  },
+  {
+    id: "22b",
+    change: "Open self-registration again in that project",
+    before: async (dir) => {
+      await removeGoogle(dir);
+      await closeSignUp(dir);
+      await promise(dir, [NO_SELF_REGISTRATION]);
+    },
+    edit: async (dir) => {
+      await removeGoogle(dir);
+      await promise(dir, [NO_SELF_REGISTRATION]);
+    },
+    fails: ["Promised (no-self-registration)"],
+  },
+  {
+    id: "23",
+    change: "Raise the password minimum where sign-up is closed and MFA is on",
+    before: async (dir) => {
+      await requireMfa(dir, { enrollment: true });
+      await removeGoogle(dir);
+      await closeSignUp(dir);
+      await promise(dir, [NO_SELF_REGISTRATION, TWO_FACTORS]);
+    },
+    edit: async (dir) => {
+      await requireMfa(dir, { enrollment: true });
+      await removeGoogle(dir);
+      await closeSignUp(dir);
+      await promise(dir, [NO_SELF_REGISTRATION, TWO_FACTORS]);
+      await edit(dir, "policies/password.json", (policy) => {
+        policy.config.min_length = 24;
+      });
+    },
+    // Nobody can sign up to try the skip link, so someone who holds only a
+    // password tries it at sign-in: the floor is still checked.
+    fails: [],
+    passes: ["Nobody gets in on one factor when MFA is on", "Promised (two-factors)"],
+  },
+];
+
 export async function removeGoogle(dir: string): Promise<void> {
   await rm(join(dir, ".zitadel", "idps", "google.json"));
   await edit(dir, "flows/default-login.json", (flow) => {
@@ -400,9 +605,32 @@ async function addEntra(dir: string): Promise<void> {
   });
 }
 
-/** Write the checks the project declares must always pass. */
-async function declare(dir: string, require: string[]): Promise<void> {
-  await writeFile(join(dir, ".zitadel", "checks.json"), JSON.stringify({ require }, null, 2));
+/** Write what the project promises about its login. */
+async function promise(dir: string, promises: Json[]): Promise<void> {
+  await writeFile(join(dir, ".zitadel", "checks.json"), JSON.stringify({ promises }, null, 2));
+}
+
+/** Close self-registration: no sign-up purpose, no link to it, no step that creates a user. */
+async function closeSignUp(dir: string): Promise<void> {
+  await edit(dir, "flows/default-login.json", (flow) => {
+    delete flow.purposes.register;
+    const gone = new Set([
+      "register",
+      "register-password",
+      "register-passkey",
+      "register-sso",
+      "sso-conflict",
+    ]);
+    flow.steps = (flow.steps as Json[]).filter((step) => !gone.has(step.name));
+    for (const step of flow.steps as Json[]) {
+      for (const [name, transition] of Object.entries((step.transitions ?? {}) as Json)) {
+        if (transition.purpose === "register" || gone.has(transition.target)) {
+          delete step.transitions[name];
+          step.actions = (step.actions ?? []).filter((action: Json) => action.name !== name);
+        }
+      }
+    }
+  });
 }
 
 async function addFirstName(dir: string, claim: string): Promise<void> {

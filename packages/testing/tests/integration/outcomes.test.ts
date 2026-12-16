@@ -7,6 +7,7 @@ import {
   base,
   expectedVerdict,
   intent,
+  promised,
   returning,
   scenarios,
   traps,
@@ -30,19 +31,25 @@ describe.skipIf(!serverBinary)("login outcome checks (real instance)", () => {
     await server?.stop();
   });
 
-  it.each([...scenarios, ...traps, ...intent, ...returning])("$id: $change", async (scenario) => {
-    const report = await run(scenario, server.baseUrl);
-    const titles = (status: CheckStatus) =>
-      report.results.filter((result) => result.status === status).map((result) => result.title);
-    expectTitles(titles("failed"), scenario.fails);
-    expectTitles(titles("unverified"), scenario.unverified ?? []);
-    expect([...report.accepted].sort()).toEqual([...(scenario.accepted ?? [])].sort());
-    const warned = report.results
-      .filter((result) => result.status === "passed" && result.warnings.length > 0)
-      .map((result) => result.id);
-    expect(warned).toEqual(expect.arrayContaining(scenario.warns ?? []));
-    expect(report.verdict).toBe(expectedVerdict(scenario));
-  });
+  it.each([...scenarios, ...traps, ...intent, ...returning, ...promised])(
+    "$id: $change",
+    async (scenario) => {
+      const report = await run(scenario, server.baseUrl);
+      const titles = (status: CheckStatus) =>
+        report.results.filter((result) => result.status === status).map((result) => result.title);
+      expectTitles(titles("failed"), scenario.fails);
+      expectTitles(titles("unverified"), scenario.unverified ?? []);
+      expect([...report.accepted].sort()).toEqual([...(scenario.accepted ?? [])].sort());
+      const warned = report.results
+        .filter((result) => result.status === "passed" && result.warnings.length > 0)
+        .map((result) => result.id);
+      expect(warned).toEqual(expect.arrayContaining(scenario.warns ?? []));
+      for (const part of scenario.passes ?? []) {
+        expect(titles("passed").some((title) => title.includes(part))).toBe(true);
+      }
+      expect(report.verdict).toBe(expectedVerdict(scenario));
+    },
+  );
 });
 
 /** Exactly the expected checks, each named by a part of its title. */

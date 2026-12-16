@@ -140,7 +140,19 @@ export async function walk(
     stuck: more.stuck,
   });
   try {
-    let response = await driver.start(intent.purpose);
+    let response = await driver.start(intent.purpose).catch((error: unknown) => {
+      if (error instanceof FlowCallError && error.status === 404) {
+        return undefined;
+      }
+      throw error;
+    });
+    if (!response) {
+      const what = intent.purpose === "register" ? "sign-up" : "sign-in";
+      return fail(
+        `${what} is closed: no flow serves the "${intent.purpose}" purpose, so the server would not start one`,
+        "refused",
+      );
+    }
     for (let hop = 0; hop < MAX_HOPS; hop += 1) {
       const sso = intent.sso;
       if (response.handoff_token) {

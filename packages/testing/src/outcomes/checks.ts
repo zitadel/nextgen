@@ -16,10 +16,22 @@ import {
   type Profile,
 } from "./profiles";
 import {
+  declaredPromises,
+  describePromise,
+  expectedRefusals,
+  judgePromise,
+  parsePromises,
+  promisedProfiles,
+  promisesInForce,
+  refusedTitle,
+  type DeclaredPromise,
+  type LoginPromise,
+  type Outcome,
+} from "./promises";
+import {
   factorTypes,
   acceptedBy,
   judgeClaim,
-  judgeRequirement,
   judgeSkipAttempt,
   removals,
   runVerdict,
@@ -68,10 +80,9 @@ export type CheckGroup =
 
 export interface CheckResult {
   /**
-   * Stable name of the check, for `accept` and for `require` in
-   * `.zitadel/checks.json`: `signup:password`, `signin:google`,
-   * `existing:password`, `profile:password+passkey`, `mfa`,
-   * `connection-off:google`, …
+   * Stable name of the check, for `accept`: `signup:password`,
+   * `signin:google`, `existing:password`, `profile:password+passkey`, `mfa`,
+   * `connection-off:google`, `promise:no-self-registration`, …
    */
   id: string;
   group: CheckGroup;
@@ -93,6 +104,12 @@ export interface CheckResult {
   notes: string[];
   /** Passed, but something a person would trip over later. */
   warnings: string[];
+  /**
+   * What the walk behind the check came to on its own, before `accept` and
+   * before any comparison with the configuration before the change. Set on
+   * the checks that walk a person through the login.
+   */
+  outcome?: Outcome;
 }
 
 export interface OutcomeReport {
@@ -145,16 +162,18 @@ interface SchemaProperty {
 export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<OutcomeReport> {
   const started = Date.now();
   // Read first: a broken checks.json should fail before any walking.
-  const required = [
-    ...new Set([
-      ...(options.baselineDir ? await readRequired(options.baselineDir) : []),
-      ...(await readRequired(options.configDir)),
-    ]),
-  ];
+  const promisedBefore = options.baselineDir ? await readPromises(options.baselineDir) : undefined;
+  const promisedNow = await readPromises(options.configDir);
+  const promises = declaredPromises(promisedBefore, promisedNow);
   const revert = options.revert === true && options.baselineDir !== undefined;
-  const results = await walkAll(options, revert);
+  const results = await walkAll(
+    options,
+    revert,
+    promisedProfiles(promises.map(({ promise }) => promise)),
+  );
   if (results.every((result) => result.group !== "apply" || result.status === "passed")) {
-    results.push(...declared(required, results, { baseline: !!options.baselineDir, revert }));
+    expectRefusals(results, promisesInForce(promisedBefore, promisedNow));
+    results.push(...declared(promises, results, revert));
   }
 
   const accept = options.accept ?? [];
@@ -196,39 +215,63 @@ export async function runOutcomeChecks(options: OutcomeCheckOptions): Promise<Ou
 }
 
 /**
- * The checks `.zitadel/checks.json` declares must hold, read from the
- * baseline and the change, so a change cannot drop a promise by editing the
- * file: it has to accept `require:<id>` by name.
+ * A promise in force that says someone must be refused turns the check that
+ * was derived to show they get in around: refused is then what it passes
+ * on. When they get in after all, the check stands as derived, and the
+ * promise fails.
+ */
+function expectRefusals(results: CheckResult[], inForce: LoginPromise[]): void {
+  const expected = expectedRefusals(inForce, results);
+  // Where sign-up is promised closed, nobody signed up before the change
+  // either, and that leaves no one missing: returning users are the profiles.
+  for (const [index, result] of [...results.entries()].reverse()) {
+    const [, way] = /^existing:(.+)$/.exec(result.id) ?? [];
+    if (way && !result.outcome && expected.has(`signup:${way}`)) {
+      results.splice(index, 1);
+    }
+  }
+  for (const result of results) {
+    const name = expected.get(result.id);
+    const outcome = result.outcome;
+    if (!name || !outcome || outcome.signedIn || outcome.stopped === "broken") {
+      continue;
+    }
+    result.title = refusedTitle(result.id, name) ?? result.title;
+    result.status = "passed";
+    result.reason = undefined;
+    result.notes = [`refused: ${outcome.problems.join("; ") || "no reason given"}`];
+    result.warnings = [];
+  }
+}
+
+/**
+ * The promises `.zitadel/checks.json` makes, each as a check of its own,
+ * read against what the walks came to.
  */
 function declared(
-  required: string[],
+  promises: DeclaredPromise[],
   results: CheckResult[],
-  ran: { baseline: boolean; revert: boolean },
+  revert: boolean,
 ): CheckResult[] {
-  const known = results
-    .filter((result) => result.group !== "apply" && result.status !== "unverified")
-    .map((result) => result.id);
-  return required.map((id) => {
-    const verdict = judgeRequirement({
-      id,
-      result: results.find((result) => result.id === id),
-      known,
-      ...ran,
-    });
+  return promises.map(({ id, promise, origin }) => {
+    const verdict = judgePromise({ promise, results, revert });
+    const passed = verdict.status === "passed";
     return {
-      id: `require:${id}`,
+      id,
       group: "declared",
-      title: `checks.json requires "${id}"`,
+      title: `Promised (${promise.name}): ${describePromise(promise)}`,
       status: verdict.status,
       trail: [],
       reason: verdict.reason,
-      notes: verdict.note ? [verdict.note] : [],
-      warnings: [],
+      // Where a promise that is not in the change's file comes from: beside
+      // the pass, or beside the reason it is not one.
+      notes: passed ? [verdict.note, origin].filter((note) => note !== undefined) : [],
+      warnings: passed || !origin ? [] : [origin],
     };
   });
 }
 
-async function readRequired(configDir: string): Promise<string[]> {
+async function readPromises(configDir: string): Promise<LoginPromise[]> {
   const path = join(configDir, ".zitadel", "checks.json");
   let raw: string;
   try {
@@ -236,16 +279,7 @@ async function readRequired(configDir: string): Promise<string[]> {
   } catch {
     return [];
   }
-  let parsed: { require?: unknown };
-  try {
-    parsed = JSON.parse(raw) as { require?: unknown };
-  } catch (error) {
-    throw new Error(`${path}: ${error instanceof Error ? error.message : String(error)}`);
-  }
-  if (!Array.isArray(parsed.require) || !parsed.require.every((id) => typeof id === "string")) {
-    throw new Error(`${path}: "require" must be a list of check ids`);
-  }
-  return parsed.require;
+  return parsePromises(raw, path);
 }
 
 /** Someone who signed up in an earlier phase and signs in again in a later one. */
@@ -274,7 +308,11 @@ interface ProfileSubject {
  * the change is applied and everyone tries, and with `revert` the baseline
  * is applied again and everyone who has an account tries once more.
  */
-async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<CheckResult[]> {
+async function walkAll(
+  options: OutcomeCheckOptions,
+  revert: boolean,
+  namedProfiles: string[],
+): Promise<CheckResult[]> {
   const origin = options.origin ?? "http://localhost:3000";
   const results: CheckResult[] = [];
   const idp = new IdpDouble();
@@ -337,7 +375,10 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
       // are made before the change, as the people they stand for were; one of
       // each kind tries the configuration before the change, another is kept
       // untouched for the change.
-      subjects = await seedProfiles(project, idp, before, origin, { tryBefore: true });
+      subjects = await seedProfiles(project, idp, before, origin, {
+        tryBefore: true,
+        named: namedProfiles,
+      });
     }
 
     const applied = await apply(project, options.configDir, idp, "the change", "apply:change");
@@ -348,7 +389,10 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
     if (!before) {
       // Nothing to make them under before the change: they hold what this
       // configuration lets a user hold.
-      subjects = await seedProfiles(project, idp, facts, origin, { tryBefore: false });
+      subjects = await seedProfiles(project, idp, facts, origin, {
+        tryBefore: false,
+        named: namedProfiles,
+      });
     }
     const newcomers: Member[] = [];
 
@@ -448,26 +492,8 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
       results.push(await profileCheck(project.target, idp, subject, facts, before !== undefined));
     }
 
-    // The floor: with MFA on, nobody gets a session on one factor.
     if (facts.mfa) {
-      const dodger = new Person("skips-mfa", origin);
-      const journey = await walk(
-        project.target,
-        dodger,
-        { purpose: "register", skipSecondFactor: true },
-        idp,
-      );
-      const verdict = judgeSkipAttempt(journey);
-      results.push({
-        id: "mfa",
-        group: "security",
-        title: "Nobody gets in on one factor when MFA is on (tries the skip link)",
-        status: verdict.status,
-        trail: journey.trail,
-        reason: verdict.reason,
-        notes: verdict.note ? [verdict.note] : [],
-        warnings: [],
-      });
+      results.push(await floorCheck(project, idp, facts, origin));
     }
 
     // What the change takes away. Removing a protection or a way in also
@@ -548,6 +574,68 @@ async function walkAll(options: OutcomeCheckOptions, revert: boolean): Promise<C
   }
 }
 
+/**
+ * The floor: with MFA on, nobody gets a session on one factor. Someone new
+ * takes the skip link while signing up. Where sign-up does not get that far,
+ * as in a project that has closed it, someone who holds only a password
+ * takes it at sign-in instead.
+ */
+async function floorCheck(
+  project: CheckProject,
+  idp: IdpDouble,
+  facts: ConfigFacts,
+  origin: string,
+): Promise<CheckResult> {
+  let journey = await walk(
+    project.target,
+    new Person("skips-mfa", origin),
+    { purpose: "register", skipSecondFactor: true },
+    idp,
+  );
+  let verdict = judgeSkipAttempt(journey);
+  const notes: string[] = [];
+  if (verdict.status === "unverified" && !journey.skippedAt && facts.userType) {
+    const returning = new Person("skips-mfa-at-sign-in", origin);
+    try {
+      await project.seed(
+        returning,
+        { password: true, passkey: false },
+        {
+          userType: facts.userType,
+          attributes: attributesFor(returning, facts),
+          passwordMinLength: facts.passwordMinLength,
+        },
+      );
+      const attempt = await walk(
+        project.target,
+        returning,
+        { purpose: "login", skipSecondFactor: true },
+        idp,
+      );
+      const second = judgeSkipAttempt(attempt);
+      if (second.status !== "unverified" || attempt.skippedAt) {
+        notes.push(
+          `sign-up did not get as far as a second factor (${journey.failure ?? "no reason given"}), so someone who holds only a password tried at sign-in`,
+        );
+        journey = attempt;
+        verdict = second;
+      }
+    } catch {
+      // Nobody to try with at sign-in either: what sign-up showed stands.
+    }
+  }
+  return {
+    id: "mfa",
+    group: "security",
+    title: "Nobody gets in on one factor when MFA is on (tries the skip link)",
+    status: verdict.status,
+    trail: journey.trail,
+    reason: verdict.reason,
+    notes: [...(verdict.note ? [verdict.note] : []), ...notes],
+    warnings: [],
+  };
+}
+
 function ssoIntent(person: Person, connection: ConnectionInfo, facts: ConfigFacts): JourneyIntent {
   return {
     purpose: "login",
@@ -585,10 +673,10 @@ async function seedProfiles(
   idp: IdpDouble,
   facts: ConfigFacts,
   origin: string,
-  options: { tryBefore: boolean },
+  options: { tryBefore: boolean; named: string[] },
 ): Promise<ProfileSubject[]> {
   const subjects: ProfileSubject[] = [];
-  for (const profile of deriveProfiles(facts.methods)) {
+  for (const profile of deriveProfiles(facts.methods, options.named)) {
     const subject: ProfileSubject = { profile };
     subjects.push(subject);
     const make = async (label: string): Promise<Person> => {
@@ -763,6 +851,18 @@ async function judge(
   facts: ConfigFacts,
   expect: Expectations = {},
 ): Promise<CheckResult> {
+  const methods = methodsOf(journey.factors);
+  const outcome: Outcome = {
+    signedIn: journey.signedIn,
+    ...(journey.stopped ? { stopped: journey.stopped } : {}),
+    problems: [],
+    methods,
+    factorTypes: factorTypes(journey.factors),
+    enrolled: journey.enrolled,
+    asked: Object.fromEntries(journey.asked),
+    fromProvider: [],
+    ...(journey.stuck ? { stuck: journey.stuck } : {}),
+  };
   const result: CheckResult = {
     id,
     group,
@@ -771,18 +871,19 @@ async function judge(
     trail: journey.trail,
     notes: [],
     warnings: [],
+    outcome,
   };
   if (!journey.ok) {
     result.reason = journey.failure;
+    outcome.problems.push(journey.failure ?? "no reason given");
     return result;
   }
-  const problems: string[] = [];
+  const { problems } = outcome;
   if (expect.sameUser && journey.userId !== expect.sameUser) {
     problems.push(
       `signed in as ${journey.userId}, not as the account made at sign-up (${expect.sameUser})`,
     );
   }
-  const methods = methodsOf(journey.factors);
   if (expect.ways && !expect.ways.some((way) => methods.includes(way))) {
     problems.push(
       `meant to get in with ${expect.ways.map((way) => WAY_NAMES[way] ?? way).join(" or ")}, but the session holds ${methods.join(" + ") || "no factor"}`,
@@ -816,6 +917,9 @@ async function judge(
         askedOn: journey.asked.get(property),
       });
       (verdict.ok ? result.notes : problems).push(verdict.line);
+      if (verdict.ok && !journey.asked.has(property)) {
+        outcome.fromProvider.push(property);
+      }
     }
     for (const [property, step] of journey.asked) {
       if (!(property in connection.claimMapping) && facts.required.has(property)) {

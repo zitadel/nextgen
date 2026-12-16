@@ -4,7 +4,6 @@ import {
   factorTypes,
   acceptedBy,
   judgeClaim,
-  judgeRequirement,
   judgeSkipAttempt,
   MFA_REFUSAL,
   removals,
@@ -190,59 +189,5 @@ describe("acceptedBy", () => {
 
   it("does not let a stale connection-off hide a lockout when the connection is still there", () => {
     expect(acceptedBy("existing:google", ["connection-off:google"], none)).toBeUndefined();
-  });
-});
-
-describe("judgeRequirement", () => {
-  const ran = { baseline: true, revert: true, known: ["signup:password"] };
-  const result = (status: "passed" | "failed" | "unverified" | "accepted") => ({
-    status,
-    title: "T",
-    reason: status === "passed" ? undefined : "x",
-  });
-
-  it("fails a declared check that did not run, naming the ones that did", () => {
-    const verdict = judgeRequirement({ ...ran, id: "signup:gogle" });
-    expect(verdict.status).toBe("failed");
-    expect(verdict.reason).toContain("signup:password");
-  });
-
-  it("follows the check it names", () => {
-    expect(judgeRequirement({ ...ran, id: "mfa", result: result("passed") }).status).toBe("passed");
-    expect(judgeRequirement({ ...ran, id: "mfa", result: result("failed") }).status).toBe("failed");
-  });
-
-  it("never counts a promise as kept when the run lacks what checking it needs", () => {
-    const noBaseline = judgeRequirement({ ...ran, baseline: false, id: "existing:password" });
-    expect(noBaseline.status).toBe("unverified");
-    expect(noBaseline.reason).toContain("--baseline");
-    const noRevert = judgeRequirement({ ...ran, revert: false, id: "revert:new:password" });
-    expect(noRevert.status).toBe("unverified");
-    expect(noRevert.reason).toContain("--revert");
-  });
-
-  it("leaves a promise unverified when its check could not be verified", () => {
-    const verdict = judgeRequirement({
-      ...ran,
-      id: "existing:google",
-      result: { status: "unverified", title: "T", reason: "nobody could sign up" },
-    });
-    expect(verdict.status).toBe("unverified");
-    expect(verdict.reason).toContain("nobody could sign up");
-  });
-
-  it("does not count an accepted check as a kept promise", () => {
-    const verdict = judgeRequirement({
-      ...ran,
-      id: "revert:new:entra",
-      result: result("accepted"),
-    });
-    expect(verdict.status).toBe("failed");
-  });
-
-  it("refuses ids that are not something people do", () => {
-    expect(judgeRequirement({ ...ran, id: "apply:change", result: result("passed") }).status).toBe(
-      "failed",
-    );
   });
 });

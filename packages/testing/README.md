@@ -305,6 +305,9 @@ npx zitadel-check --baseline git:HEAD   # this folder's .zitadel/ against the la
   connection, also removes the check that tested it, so it fails the run
   unless it is accepted by name (`--accept mfa-off`,
   `--accept connection-off:google`).
+- **What the project promises** (`.zitadel/checks.json`): who, doing what,
+  and how it must end, such as "nobody registers themselves" or "Google
+  fills the first name". See [Promises](#promises-what-must-stay-true).
 - **The way back** (`--revert`): the baseline is applied again on the same
   project, and everyone with an account by then, from before the change and
   under it, must still get in. People who signed up through a connection the
@@ -341,20 +344,8 @@ accept that covers no such check fails the run, so one left behind in a CI
 command cannot hide a later failure of that check.
 
 Derived checks prove the configuration is consistent, not that it does what
-you meant. Declare what must always hold in `.zitadel/checks.json`:
-
-```json
-{ "require": ["signup:google", "existing:password", "mfa"] }
-```
-
-A required check that fails, or no longer runs because the change removed
-it, fails the run. One the run could not check, because it needs
-`--baseline` or `--revert` or because the check itself came back unverified,
-is unverified, and so the run does not pass. The list is read from the
-baseline and from the change, so a change cannot drop a promise by editing
-the file against the baseline you compare with; it has to accept
-`require:<id>` by name. Accepting the check a promise names does not keep
-the promise.
+you meant. What a project means goes in `.zitadel/checks.json`, as
+[promises](#promises-what-must-stay-true).
 
 Each check walks the real Flow API the way `<zitadel-login>` does: it fills
 every field from the rules the server sends, solves the built-in sign-up
@@ -420,14 +411,85 @@ A change that means to leave a state behind accepts it by name
 (`--accept profile:password`). With `--revert`, each profile must also get
 in after the way back (`revert:profile:<key>`).
 
-What this does not cover yet: a project whose sign-up once allowed a state
-and no longer does (passkey-only sign-up two changes ago) does not get that
-profile, because nothing in the two configurations compared says so. People
-who hold a provider link and a password are not made either, since the API
-cannot link an identity; people who come back through a provider are the
-ones who signed up under the baseline (`existing:<connection>`). And how
-many real users are in each state is something only a running project
-knows.
+What this does not cover yet: a state that neither configuration compared
+can produce any more (passkey-only sign-up two changes ago) is not assumed;
+a [promise](#promises-what-must-stay-true) about it keeps it checked. People
+who hold a provider link and a password are not made, since the API cannot
+link an identity; people who come back through a provider are the ones who
+signed up under the baseline (`existing:<connection>`). And how many real
+users are in each state is something only a running project knows.
+
+### Promises: what must stay true
+
+A promise says who, doing what, and how it must end. It names no step and no
+field, so it survives a redesign of the flows. `.zitadel/checks.json` holds
+them:
+
+```json
+{
+  "promises": [
+    {
+      "name": "password-holders-can-enroll",
+      "who": "password",
+      "ends": "signed_in",
+      "enrolls": "passkey"
+    },
+    {
+      "name": "google-fills-first-name",
+      "who": "new",
+      "with": "google",
+      "from_provider": ["first_name"]
+    },
+    { "name": "two-factors", "who": "everyone", "factors": 2 },
+    { "name": "no-self-registration", "who": "new", "does": "sign_up", "ends": "refused" }
+  ]
+}
+```
+
+| Key | Says | Values |
+| --- | --- | --- |
+| `name` | what the check is called: `promise:<name>` | lowercase letters, digits, `-` and `_` |
+| `who` | whom it is about | `new` (no account yet), `everyone`, a returning user who holds exactly `password`, `password+passkey` or `passkey`, or a connection's slug (someone with an account through it) |
+| `does` | what a new person does | `sign_up` (the default) or `sign_in` (again, after signing up) |
+| `with` | the way a new person takes | `password` or a connection's slug; every way when left out |
+| `ends` | how it must end | `signed_in` or `refused` |
+| `enrolls` | what they must create on the way in | `passkey` or `password` |
+| `from_provider` | properties the provider must fill, without a step asking for them | property names |
+| `factors` | the fewest factor types a session may hold | `1` or `2` |
+| `after` | read it after the way back instead | `revert`, which needs `--revert` |
+
+A promise has to say at least one of `ends`, `enrolls`, `from_provider` and
+`factors`; a key it does not know is an error, so a typo cannot leave a
+promise that says less than you meant.
+
+Each promise is a check of its own, read against what happened to the people
+it is about and not against the status of another check:
+
+- Accepting a check does not keep a promise about the same people. The
+  promise takes an accept of its own (`--accept promise:<name>`).
+- A returning user who was locked out before the change as well passes
+  their derived check with a warning. A promise that they get in is broken
+  all the same: a promise holds or it does not, whoever broke it.
+- A promise nobody could be tried for is not verified.
+- `"who": "everyone", "factors": 2` holds every session of the run to two
+  factor types and needs the skip-link check (`mfa`) to pass, so turning MFA
+  off breaks it even when the change accepts `mfa-off`.
+
+Promises are read from the baseline as well as from the change. One the
+change drops is still checked, and one it rewrites is checked in both
+wordings (`promise-before:<name>` is the old one). Getting out of a promise
+takes an accept by name, which a reviewer sees.
+
+A promise that someone is refused turns the derived check around. Where
+sign-up is promised closed, `signup:password` passes because the server
+refuses it ("A new person cannot sign up with a password, as promised"), and
+the promise fails when anyone gets through, by any way in. This holds for
+promises that were there before the change: the change that closes sign-up
+and adds the promise still accepts `signup:password` once.
+
+A promise about `password`, `password+passkey` or `passkey` also tells the
+checks that the project has users in that state. That profile is then tried
+even where today's configuration no longer produces it.
 
 ### In CI and for agents
 
@@ -453,7 +515,7 @@ jobs:
           DESCRIPTION: ${{ github.event.pull_request.body }}
         run: |
           accepts=$(printf '%s\n' "$DESCRIPTION" | tr -d '\r' |
-            sed -n 's/^zitadel-accept: *\([a-z0-9:_-][a-z0-9:_-]*\) *$/--accept \1/p')
+            sed -n 's/^zitadel-accept: *\([a-z0-9:_+-][a-z0-9:_+-]*\) *$/--accept \1/p')
           npx zitadel-check --baseline "git:origin/$BASE" --revert $accepts
 ```
 
