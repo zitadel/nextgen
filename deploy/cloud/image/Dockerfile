@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1.7
-#
 # The hosted cloud's image on Cloud Run: the cloud launcher
 # (apps/api/cmd/cloud-launcher) with the console embedded. Internal: it goes
 # to the private registry europe-west3-docker.pkg.dev/zitadel-cloud-infra/cloud
@@ -12,7 +10,8 @@
 #
 # .github/workflows/cloud-preview.yml builds both binaries first and puts
 # them, with vercel.json, in the build context.
-FROM debian:12-slim
+# Google's mirror of the official Docker Hub image, pulled without signing in.
+FROM mirror.gcr.io/library/debian:12-slim
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates libicu72 libssl3 \
