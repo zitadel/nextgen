@@ -6,6 +6,7 @@ import {
   RedirectCommand,
   Router,
   type RouterStateSnapshot,
+  UrlTree,
 } from "@angular/router";
 import { sessionStore, type ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
 
@@ -132,11 +133,12 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
       return true;
     }
     if (snapshot.status === "unauthenticated") {
-      const target = router.parseUrl(loginPath);
-      target.queryParams = {
-        ...target.queryParams,
-        next: location.prepareExternalUrl(state.url),
-      };
+      const login = router.parseUrl(loginPath);
+      const target = new UrlTree(
+        login.root,
+        { ...login.queryParams, next: location.prepareExternalUrl(state.url) },
+        login.fragment,
+      );
       return new RedirectCommand(target, { replaceUrl: true });
     }
     throw new Error(
