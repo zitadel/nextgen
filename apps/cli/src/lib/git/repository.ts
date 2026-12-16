@@ -10,6 +10,7 @@ import { CurrentSubject } from "./operations/current-subject";
 import { DiffFilesSince } from "./operations/diff-files-since";
 import { DiffSince } from "./operations/diff-since";
 import { ExportAt } from "./operations/export-at";
+import { ExportFilesAt } from "./operations/export-files-at";
 import { IsDirty } from "./operations/is-dirty";
 import { ReadyToCommit } from "./operations/ready-to-commit";
 import { UncommittedFiles } from "./operations/uncommitted-files";
@@ -214,6 +215,19 @@ export class Repository {
    */
   exportAt(commit: string, path: string, into: string): Promise<ExportOutcome> {
     return this.perform(new ExportAt(commit, path, into, this.prefix));
+  }
+
+  /**
+   * Writes `paths` (relative to the directory) as `commit` has them under `into`; see {@link ExportFilesAt}.
+   *
+   * @param commit - Any name git resolves to a commit.
+   * @param paths - Files under the directory to write out if present in `commit`.
+   * @param into - An absolute path to an existing folder to write under.
+   * @returns Whether `commit` was valid.
+   * @throws {RepositoryError} When git fails.
+   */
+  exportFilesAt(commit: string, paths: readonly string[], into: string): Promise<boolean> {
+    return this.perform(new ExportFilesAt(commit, paths, into));
   }
 
   /** Runs `operation` once all its checks hold; what it returns when refused, otherwise. */

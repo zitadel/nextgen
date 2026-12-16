@@ -3,12 +3,12 @@
   "extends": ["//"],
   "tasks": {
     // The spec program type-checks the root scripts tests/unit/scripts imports.
-    // `zitadel check` runs @zitadel/login-checks, bundled into the CLI: tsc
+    // `zitadel check` runs @zitadel/checks, bundled into the CLI: tsc
     // reads its source and the build its output, so both wait for its build.
     "typecheck": {
       "dependsOn": [
         "@zitadel/api-mock#build",
-        "@zitadel/login-checks#build",
+        "@zitadel/checks#build",
         "@zitadel/sdk-next#build"
       ],
       "inputs": [
@@ -21,7 +21,7 @@
     // It writes the oclif manifest the package ships, so packing the CLI
     // rebuilds nothing.
     "build": {
-      "dependsOn": ["@zitadel/login-checks#build", "@zitadel/sdk-next#build"],
+      "dependsOn": ["@zitadel/checks#build", "@zitadel/sdk-next#build"],
       "outputs": ["dist/**", "oclif.manifest.json"],
       "inputs": [
         "$TURBO_DEFAULT$",

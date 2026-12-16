@@ -401,7 +401,7 @@ properties:
     description: The local server runtime.
   checks_total:
     type: number
-    description: How many checks `doctor` ran.
+    description: How many checks `doctor` or `check` ran.
   checks_failed:
     type: number
     description: How many checks failed.
@@ -433,20 +433,14 @@ properties:
   failed_count:
     type: number
     description: How many of those cases did not hold.
-  login_check_verdict:
+  check_verdict:
     type: string
     values: [passed, failed, unverified]
     description: What a run of `check` came to; never a check's name or what it found.
-  login_checks_total:
-    type: number
-    description: How many login checks `check` ran.
-  login_checks_failed:
-    type: number
-    description: How many of those checks failed.
-  login_checks_unverified:
+  checks_unverified:
     type: number
     description: How many of those checks could not be verified.
-  login_checks_accepted:
+  checks_accepted:
     type: number
     description: How many of those checks `--accept` let through; never which.
   baseline_source:
@@ -622,7 +616,7 @@ components:
       deploy: [resources, origin_count, stage, changed_configuration_types]
       doctor: [runtime, checks_total, checks_failed, checks_warn, failed_checks]
       policy:test: [policy_source, case_count, failed_count]
-      check: [login_check_verdict, login_checks_total, login_checks_failed, login_checks_unverified, login_checks_accepted, baseline_source, is_revert_checked, is_throwaway_server]
+      check: [check_verdict, checks_total, checks_failed, checks_unverified, checks_accepted, baseline_source, is_revert_checked, is_throwaway_server]
       start: [runtime]
       variable:get: [is_secret]
       variable:list: [variable_count]

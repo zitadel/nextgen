@@ -49,6 +49,7 @@ Users and access
   logout                 Forget your sign-in at a Zitadel server on this machine
 
 Sign-in
+  check                  Check that people can still sign up and sign in under your local configuration
   auth-method            Configure how users sign in
   idp                    Manage identity provider connections
   schema                 View user schemas
@@ -66,7 +67,6 @@ Project settings
   settings               Change the project's protocol settings
 
 Releases
-  check                  Check that people can still sign up and sign in under your local configuration
   deploy                 Apply your local configuration to Zitadel
   preview                Deploy and manage pull-request preview URLs
   pull                   Rebuild your .zitadel/ files from a release

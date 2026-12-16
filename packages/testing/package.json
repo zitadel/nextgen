@@ -40,11 +40,11 @@
       "import": "./dist/vitest.mjs",
       "default": "./dist/vitest.mjs"
     },
-    "./outcomes": {
-      "@zitadel/source": "./src/outcomes/index.ts",
-      "types": "./dist/outcomes.d.mts",
-      "import": "./dist/outcomes.mjs",
-      "default": "./dist/outcomes.mjs"
+    "./checks": {
+      "@zitadel/source": "./src/checks/index.ts",
+      "types": "./dist/checks.d.mts",
+      "import": "./dist/checks.mjs",
+      "default": "./dist/checks.mjs"
     },
     "./package.json": "./package.json"
   },
@@ -53,8 +53,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.lib.json && tsc --noEmit -p tsconfig.spec.json",
     "test": "vitest run --coverage",
     "test:integration": "playwright install chromium && ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} NEXTGEN_SERVER_CONSOLE_ENABLED=${NEXTGEN_SERVER_CONSOLE_ENABLED-false} vitest run --config vitest.integration.config.ts",
-    "demo:outcomes": "ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} NEXTGEN_SERVER_CONSOLE_ENABLED=${NEXTGEN_SERVER_CONSOLE_ENABLED-false} tsx examples/login-outcomes/demo.ts",
-    "eval:outcomes": "ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} NEXTGEN_SERVER_CONSOLE_ENABLED=${NEXTGEN_SERVER_CONSOLE_ENABLED-false} tsx examples/login-outcomes/eval.ts",
+    "demo:checks": "ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} NEXTGEN_SERVER_CONSOLE_ENABLED=${NEXTGEN_SERVER_CONSOLE_ENABLED-false} tsx examples/checks/demo.ts",
+    "eval:checks": "ZITADEL_SERVER_BINARY=${ZITADEL_SERVER_BINARY-$PWD/../../dist/server/nextgen} NEXTGEN_SERVER_CONSOLE_ENABLED=${NEXTGEN_SERVER_CONSOLE_ENABLED-false} tsx examples/checks/eval.ts",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/testing --reporter symbols --reporter github-actions",
     "prepack": "publint --strict"
   },
@@ -78,7 +78,7 @@
   "devDependencies": {
     "@playwright/test": "catalog:",
     "@types/node": "catalog:",
-    "@zitadel/login-checks": "workspace:*",
+    "@zitadel/checks": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
     "msw": "catalog:",
     "tsdown": "catalog:",

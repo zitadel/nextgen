@@ -135,6 +135,42 @@ export class StagingArea {
   }
 
   /**
+   * Starts holding every entry of `commit`, without touching the working tree.
+   *
+   * Used when writing out specific files from `commit` ({@link writePathsOut})
+   * whose paths are known from the directory git runs in.
+   *
+   * @param commit - Any name git resolves to a commit.
+   * @returns Once the staging area holds the commit's tree.
+   * @throws {RepositoryError} When git cannot read the commit.
+   */
+  async startFromCommit(commit: string): Promise<void> {
+    await this.git.run(["read-tree", commit]);
+  }
+
+  /**
+   * Writes those of `paths` that exist in the staging area into `folder`, each at its place in the repository.
+   *
+   * Missing paths are ignored (git exits 1 under `--quiet` when a path is not
+   * in the index), so a reference to a file the commit lacks is left for the
+   * caller's own validation to report rather than failing git itself.
+   *
+   * @param folder - An absolute path to the folder to write under.
+   * @param paths - Paths relative to the directory git runs in.
+   * @returns Once any matching files are written.
+   * @throws {RepositoryError} When git cannot write a file.
+   */
+  async writePathsOut(folder: string, paths: readonly string[]): Promise<void> {
+    if (paths.length === 0) {
+      return;
+    }
+    await this.git.run(
+      ["checkout-index", "--quiet", `--prefix=${folder}/`, "--", ...paths.map(Git.literal)],
+      [1],
+    );
+  }
+
+  /**
    * Stages everything under the directory but what `except` matches, as `git add --all -- .` would.
    *
    * The changed and untracked files are listed first to find the ones

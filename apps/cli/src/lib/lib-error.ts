@@ -4,7 +4,7 @@ import type { ZitadelErrorCode } from "./errors";
 import type { FolderReason } from "./folder/errors";
 import type { GitReason } from "./git/errors";
 import type { IdpReason } from "./idp/errors";
-import type { LoginChecksReason } from "./login-checks/errors";
+import type { ChecksReason } from "./checks/errors";
 import type { ProjectReason } from "./project/errors";
 import type { PublishReason } from "./publish/errors";
 import type { LocalServerErrorKind } from "./server/local/local-server-error";
@@ -34,7 +34,7 @@ export type LibReason =
   | GitReason
   | IdpReason
   | LocalServerErrorKind
-  | LoginChecksReason
+  | ChecksReason
   | ProjectReason
   | PublishReason
   | QuestionReason

@@ -287,15 +287,15 @@ returning users by what they hold, promises in `.zitadel/checks.json`, and a
 workflow for CI.
 
 The kit runs the same checks from a test or a script, on an instance it
-booted, as `runOutcomeChecks()` from `@zitadel/testing/outcomes`:
+booted, as `runChecks()` from `@zitadel/testing/checks`:
 
 ```ts
 import { startLocalZitadel } from "@zitadel/testing";
-import { formatReport, runOutcomeChecks } from "@zitadel/testing/outcomes";
+import { formatReport, runChecks } from "@zitadel/testing/checks";
 
 const zitadel = await startLocalZitadel();
 try {
-  const report = await runOutcomeChecks({
+  const report = await runChecks({
     configDir: ".", // the folder that holds the .zitadel/ to check
     baselineDir: "../before", // the same from before the change, optional
     baseUrl: zitadel.handle.baseUrl,
@@ -310,7 +310,7 @@ try {
 }
 ```
 
-It deploys each configuration with `zitadel deploy`, run as its own process,
+It applies each configuration with the CLI, run as its own process,
 to a project the run creates on that instance.
 
 Each check walks the real Flow API the way `<zitadel-login>` does: it fills
@@ -324,8 +324,8 @@ change the server refuses on a live connection, such as another issuer, is
 refused here too. The double proves Zitadel's mapping, not the real
 provider's configuration.
 
-`pnpm run demo:outcomes` in this package runs example changes against
-[`examples/login-outcomes/base`](examples/login-outcomes/base): a good and a
+`pnpm run demo:checks` in this package runs example changes against
+[`examples/checks/base`](examples/checks/base): a good and a
 broken version of three everyday edits, changes that look harmless and are
 not, changes that take something away on purpose, and changes that lock out
 returning users. The integration lane runs the same list and expects each
@@ -333,7 +333,7 @@ verdict, and runs the built `zitadel check` against two of them.
 
 ### How good are the checks?
 
-`pnpm run eval:outcomes` evaluates the checker rather than a login: it makes
+`pnpm run eval:checks` evaluates the checker rather than a login: it makes
 breaking and harmless edits to the example project, runs the checks on each,
 and scores them against verdicts fixed in advance. It counts only the
 breaking edits the server's own apply lets through, and the checks that must

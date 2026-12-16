@@ -10,7 +10,7 @@ import { EnvironmentError, type EnvironmentReason } from "@/lib/environment";
 import { ZitadelError, type ZitadelLibError } from "@/lib/errors";
 import { GitDidNotStartError, RepositoryError } from "@/lib/git/errors";
 import { IdpError } from "@/lib/idp";
-import { LoginChecksError } from "@/lib/login-checks";
+import { ChecksError } from "@/lib/checks";
 import { ProjectError, type ProjectReason } from "@/lib/project";
 import { PublishError, type PublishReason } from "@/lib/publish/errors";
 import { ServerUrlError } from "@/lib/server";
@@ -564,7 +564,7 @@ describe("index", () => {
   });
 });
 
-describe("login-checks", () => {
+describe("checks", () => {
   describe("WORDINGS", () => {
     it.each([
       {
@@ -583,7 +583,7 @@ describe("login-checks", () => {
   describe("wordedError", () => {
     it("points a folder with no configuration at the command that writes one", () => {
       const worded = wordedError(
-        new LoginChecksError(
+        new ChecksError(
           "checks-no-configuration",
           "This directory holds no .zitadel/ folder to check",
         ),
@@ -603,7 +603,7 @@ describe("login-checks", () => {
       const retry = "zitadel check --server local" as SuggestedCommand;
 
       const worded = wordedError(
-        new LoginChecksError("checks-no-server", "The checks could not start a server", {
+        new ChecksError("checks-no-server", "The checks could not start a server", {
           reason: "server-exited",
           log_tail: "boom",
         }).given({ retry }),

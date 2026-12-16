@@ -253,7 +253,8 @@ USAGE
     GET|POST|PUT|PATCH|DELETE] [-F <value>...] [--file <value>] [--paginate]
 
 ARGUMENTS
-  [OPERATION...]  An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit it to choose one.
+  [OPERATION...]  An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit
+                  it to choose one.
 
 FLAGS
   -F, --field=<value>...                  A field: name=value, or name:=json for JSON, typed by the operation's schema.
@@ -912,8 +913,6 @@ EXAMPLES
   $ zitadel check --baseline git:main --revert
 
   $ zitadel check --baseline ../before --accept existing:password
-
-  $ zitadel check --server local --json
 ```
 
 ## `zitadel claim`

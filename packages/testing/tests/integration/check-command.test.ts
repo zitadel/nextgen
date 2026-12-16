@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { base, scenarios, type Scenario } from "../../examples/login-outcomes/scenarios";
+import { base, scenarios, type Scenario } from "../../examples/checks/scenarios";
 import { runCli, type RunCliResult } from "../../src/cli";
 
 const serverBinary = process.env.ZITADEL_SERVER_BINARY;
@@ -26,11 +26,11 @@ interface Reported {
   throwaway_server: boolean;
 }
 
-// `zitadel check` is the CLI's own command on the same engine as
-// `runOutcomeChecks`, so these runs show what only the command adds: the
-// baseline read from a commit, the server it starts and stops for itself, its
-// exit code, and what it says about a check that did not pass. Run via
-// `turbo run test:integration --filter=@zitadel/testing`, as outcomes.test.ts.
+// `zitadel check` is the CLI's own command on the same engine as `runChecks`,
+// so these runs show what only the command adds: the baseline read from a
+// commit, the server it starts and stops for itself, its exit code, and what
+// it says about a check that did not pass. Run via
+// `turbo run test:integration --filter=@zitadel/testing`, as checks.test.ts.
 describe.skipIf(!serverBinary)("zitadel check (the CLI command, real instance)", () => {
   const repositories: string[] = [];
 

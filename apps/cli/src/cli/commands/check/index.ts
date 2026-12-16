@@ -13,9 +13,9 @@ import {
   type CheckResult,
   type CheckRun,
   type CheckStatus,
-  LoginChecks,
-  LoginChecksError,
-} from "@/lib/login-checks";
+  Checks,
+  ChecksError,
+} from "@/lib/checks";
 import { prose } from "@/lib/oclif/rendering";
 import { Project } from "@/lib/project";
 import { ZitadelRuntime } from "@/lib/server";
@@ -38,6 +38,9 @@ const BASELINE = {
     .refine((value) => {
       return value !== COMMIT_PREFIX;
     }, "git: names no commit")
+    .refine((value) => {
+      return value !== "live";
+    }, '"live" is reserved for comparing with a running project; pass ./live for a folder of that name')
     .transform((value): Baseline => {
       if (value.startsWith(COMMIT_PREFIX)) {
         return { commit: value.slice(COMMIT_PREFIX.length) };
@@ -124,7 +127,7 @@ export default class Check extends Telemetered(ChoosingServerCommand(BaseCommand
 Reads .zitadel/, works out what its login has to let people do, and walks it as each of them: someone new, with a password and through each identity provider, and returning users by what they hold. With --baseline it also signs people up under the configuration from before the change, so you see whether they still get in. What .zitadel/checks.json promises is checked as well.
 
 The checks run on a local server, in a project they create for themselves. Without --server they start a server for the run and stop it again. Nothing is deployed to your own project, and none of your files is changed. https://preview.zitadel.com/docs/guides/check-login-changes explains each result.`;
-  static override group = CommandGroups.releases;
+  static override group = CommandGroups.signIn;
   static override groupOrder = 0;
 
   static override examples = [
@@ -132,7 +135,6 @@ The checks run on a local server, in a project they create for themselves. Witho
     "<%= config.bin %> check --baseline git:HEAD",
     "<%= config.bin %> check --baseline git:main --revert",
     "<%= config.bin %> check --baseline ../before --accept existing:password",
-    "<%= config.bin %> check --server local --json",
   ];
   static override flags = relatedFlags(
     {
@@ -179,7 +181,7 @@ The checks run on a local server, in a project they create for themselves. Witho
         );
       }
     }
-    const run = await LoginChecks.of(this.cwd, {
+    const run = await Checks.of(this.cwd, {
       cliVersion: this.config.version,
       env: this.env,
       signal: this.signal,
@@ -201,7 +203,7 @@ The checks run on a local server, in a project they create for themselves. Witho
       .catch(async (error: unknown) => {
         // The server the checks start has gone with its folder and its log, so
         // the way to see why it did not start is to run on one that stays.
-        if (error instanceof LoginChecksError && error.reason === "checks-no-server") {
+        if (error instanceof ChecksError && error.reason === "checks-no-server") {
           throw error.given({ retry: await this.again("check", { with: { server: "local" } }) });
         }
         throw error;
@@ -214,11 +216,11 @@ The checks run on a local server, in a project they create for themselves. Witho
     const { report } = run;
     const { counts } = report;
     this.annotate({
-      login_check_verdict: report.verdict,
-      login_checks_total: report.results.length,
-      login_checks_failed: counts.failed,
-      login_checks_unverified: counts.unverified,
-      login_checks_accepted: counts.accepted,
+      check_verdict: report.verdict,
+      checks_total: report.results.length,
+      checks_failed: counts.failed,
+      checks_unverified: counts.unverified,
+      checks_accepted: counts.accepted,
       baseline_source:
         flags.baseline === undefined ? "none" : "commit" in flags.baseline ? "commit" : "folder",
       is_revert_checked: flags.revert,

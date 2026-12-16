@@ -2,14 +2,14 @@
   "$schema": "https://turborepo.dev/schema.json",
   "extends": ["//"],
   "tasks": {
-    // The outcome checks are @zitadel/login-checks, bundled into this
+    // The outcome checks are @zitadel/checks, bundled into this
     // package: tsc reads its source (the `@zitadel/source` condition) and the
     // build its output, so both wait for its build, which hashes that source.
     "typecheck": {
-      "dependsOn": ["@zitadel/config#build", "@zitadel/login-checks#build"]
+      "dependsOn": ["@zitadel/config#build", "@zitadel/checks#build"]
     },
     "build": {
-      "dependsOn": ["@zitadel/config#build", "@zitadel/login-checks#build"]
+      "dependsOn": ["@zitadel/config#build", "@zitadel/checks#build"]
     },
     "test": {
       "dependsOn": ["build"]

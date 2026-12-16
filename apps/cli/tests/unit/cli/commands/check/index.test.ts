@@ -1,10 +1,9 @@
-import { Config } from "@oclif/core";
-import { ConfigurationError, DeployRefusal, type OutcomeCheckOptions } from "@zitadel/login-checks";
+import { ApplyRefusal, type CheckOptions, ConfigurationError } from "@zitadel/checks";
 import { describe, expect, vi } from "vitest";
 
 import Check, { type DrawnChecks } from "@/cli/commands/check";
 import { ZitadelError } from "@/lib/errors";
-import type { CheckHost, CheckResult, CheckRun, OutcomeReport } from "@/lib/login-checks";
+import type { CheckHost, CheckReport, CheckResult, CheckRun } from "@/lib/checks";
 import { it } from "@tests/fixtures";
 import { write } from "@tests/helpers/git-repo";
 import { parseFlag } from "@tests/helpers/inputs";
@@ -13,6 +12,7 @@ import { aFakeServerBinary, DYING_WORDS } from "@tests/helpers/local-server";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
 import { parseJson, runCommandForTest } from "@tests/helpers/run-cli";
 import { rejectionOf } from "@tests/helpers/thrown-value";
+import { Config } from "@oclif/core";
 
 /** The CLI's oclif configuration, which a command is built with. */
 const CONFIG = await Config.load({ root: cliPackageRoot });
@@ -143,7 +143,7 @@ function aCheckRunBy(engine: Engine): typeof Check {
  * @param results - The checks, in the order they ran.
  * @returns The report.
  */
-function aReportOf(...results: CheckResult[]): OutcomeReport {
+function aReportOf(...results: CheckResult[]): CheckReport {
   const count = (status: CheckResult["status"]): number => {
     return results.filter((check) => {
       return check.status === status;
@@ -188,9 +188,9 @@ function aRunOf(...results: CheckResult[]): CheckRun {
  */
 function anEngineReporting(...results: CheckResult[]): {
   engine: Engine;
-  asked: OutcomeCheckOptions[];
+  asked: CheckOptions[];
 } {
-  const asked: OutcomeCheckOptions[] = [];
+  const asked: CheckOptions[] = [];
   return {
     asked,
     engine: async (options) => {
@@ -214,6 +214,7 @@ async function aConfigurationIn(dir: string): Promise<string> {
 describe("--baseline", () => {
   it.each([
     ["../before", { folder: "../before" }],
+    ["./live", { folder: "./live" }],
     ["/srv/before", { folder: "/srv/before" }],
     ["gitops/before", { folder: "gitops/before" }],
     ["git", { folder: "git" }],
@@ -232,6 +233,11 @@ describe("--baseline", () => {
     { input: "  ", problem: "it was given an empty value" },
     { input: "git:", problem: "git: names no commit" },
     { input: " git: ", problem: "git: names no commit" },
+    {
+      input: "live",
+      problem:
+        '"live" is reserved for comparing with a running project; pass ./live for a folder of that name',
+    },
   ])("refuses $input, saying what a baseline is", async ({ input, problem }) => {
     const error = await rejectionOf(() => {
       return parseFlag(Check.flags.baseline, input, "baseline");
@@ -374,11 +380,11 @@ describe("check", () => {
     });
   });
 
-  describe("when a check's deploy is refused", () => {
+  describe("when a check's apply is refused", () => {
     it("words the refusal for the checks, with the hint as the fix", async ({ dir }) => {
       const refusals: unknown[] = [];
-      const engine: Engine = async ({ configDir, deploy }) => {
-        await deploy({
+      const engine: Engine = async ({ configDir, apply }) => {
+        await apply({
           dir: configDir,
           baseUrl: SERVER,
           projectId: "proj_1",
@@ -399,7 +405,7 @@ describe("check", () => {
         "--json",
       ]);
 
-      expect(refusals).toEqual([expect.any(DeployRefusal)]);
+      expect(refusals).toEqual([expect.any(ApplyRefusal)]);
       expect(refusals).toMatchObject([
         {
           message: expect.stringContaining("Configuration validation failed"),

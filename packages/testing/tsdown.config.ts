@@ -17,7 +17,7 @@ const entry = {
 const esmEntry = {
   ...entry,
   vitest: "src/vitest.ts",
-  outcomes: "src/outcomes/index.ts",
+  checks: "src/checks/index.ts",
 };
 
 export default defineConfig([
@@ -41,7 +41,7 @@ export default defineConfig([
       ],
       // The engine behind the outcome checks is workspace source that is
       // never published: it ships inside this package, as it does in the CLI.
-      alwaysBundle: ["@zitadel/login-checks"],
+      alwaysBundle: ["@zitadel/checks"],
     },
   },
   {

@@ -19,14 +19,14 @@ export const publicPackages = PUBLIC_RELEASE_PACKAGES.map((pkg) => ({
 // Workspaces that publish no npm package of their own and still reach a
 // customer inside one that does, so a user-visible change there belongs in the
 // release notes. The console is built into the server container and ships in
-// `@zitadel/server`; the login checks are bundled into `@zitadel/cli`, as
+// `@zitadel/server`; the outcome checks are bundled into `@zitadel/cli`, as
 // `zitadel check`, and into `@zitadel/testing`. They are deliberately not in
 // PUBLIC_RELEASE_PACKAGES or the changesets fixed group: they are never packed
 // or published, they only make a changeset mandatory. See
 // `.changeset/README.md#when-a-change-needs-a-changeset`.
 export const embeddedSurfaces = [
   { name: "@zitadel/server", root: "apps/console/" },
-  { name: "@zitadel/cli", root: "packages/login-checks/" },
+  { name: "@zitadel/cli", root: "packages/checks/" },
 ];
 
 const publicPackageNames = publicPackages.map((pkg) => pkg.name);
