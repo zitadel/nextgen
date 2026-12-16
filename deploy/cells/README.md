@@ -1,4 +1,4 @@
-# Cells: the router's rules
+# Cells: the router's rules and a local stack
 
 [`router.json`](router.json) is how one public origin reaches a deployment
 with cells (ADR 103 §8, §11): the `platform` (`NEXTGEN_ROLE=platform`, with
@@ -8,7 +8,70 @@ that routes the hosted cloud by `vercel.json`; this file uses the same
 format. Each server still refuses the other side's paths with
 `421 cell.misdirected`, so a wrong rule fails loudly instead of serving.
 
-## Running it
+## Run the prototype locally
+
+[`docker-compose.yaml`](docker-compose.yaml) runs the whole topology on one
+machine, built from this checkout by [`Dockerfile`](Dockerfile) (the server
+with the console embedded at `/console`, and the router). Only Docker is
+needed; the first build takes several minutes.
+
+```sh
+docker compose -f deploy/cells/docker-compose.yaml up --build
+```
+
+or `pnpm cells:up`, which starts it in the background, waits for the
+bootstrap and prints its output. When the `bootstrap` service exits it prints the console URL, the
+root's email and password, a personal access token, and the CLI and `curl`
+commands to try. Print them again with
+`docker compose -f deploy/cells/docker-compose.yaml run --rm bootstrap`.
+
+| Service | What it is | Port |
+| --- | --- | --- |
+| `root` | one-shot: mints the root account's password and the document the platform imports ([`bootstrap.mjs`](bootstrap.mjs) `root`) | — |
+| `platform` | `NEXTGEN_ROLE=platform` with the built-in cell `eu1`, SQLite in the `platform-data` volume, the console at `/console` | `127.0.0.1:8081` |
+| `router` | `cmd/cloud-router` with `router.json`: the one public origin | `8080` |
+| `enroll` | one-shot: signs the root in, adds `us1` (`POST /api/v1/platform/cells`) and leaves its join token in the `state` volume | — |
+| `us1` | `NEXTGEN_ROLE=cell`, SQLite in the `us1-data` volume; joins the platform with that token at its first start | `127.0.0.1:8082` |
+| `bootstrap` | one-shot: gives the root's personal team the default residency `us1`, mints the root a personal access token, prints what next | — |
+
+Every server's public base is `http://localhost:8080`, the router's origin:
+the router forwards the Host unchanged. Use only that origin from a browser,
+the CLI or a script; `8081` and `8082` reach one server each, for checking
+what a server answers on its own. `CELLS_PORT`, `CELLS_PLATFORM_PORT` and
+`CELLS_US1_PORT` move the ports.
+
+Once it is up, through the router:
+
+```sh
+curl -s http://localhost:8080/api/v1/platform/residencies   # eu1 and us1
+curl -s -X POST http://localhost:8080/api/v1/projects -H 'X-Client-Region: us' \
+  -H 'content-type: application/json' -d '{"name":"demo"}'   # proj_us1_…, unclaimed
+pnpm run cli -- login --server http://localhost:8080
+pnpm run cli -- project create --server http://localhost:8080 --residency us1 \
+  --name demo --origin http://localhost:3000            # signed in, claimed at once
+```
+
+`--server` goes after the command. A script signs in without a browser
+with the root's personal access token, as `ZITADEL_TOKEN` for the CLI or
+`Authorization: Bearer` for the API, or as `bootstrap.mjs` does: the
+platform's login flow with the publishable key from `/console/runtime.json`,
+then `POST /api/v1/platform/sessions/exchange` for a session cookie. The
+root's login and token stay in the `state` volume:
+
+```sh
+docker compose -f deploy/cells/docker-compose.yaml run --rm --no-deps \
+  --entrypoint cat bootstrap /state/root.json /state/root.pat
+```
+
+The steps are idempotent: `up` again reuses the volumes and changes nothing.
+Stop with `docker compose -f deploy/cells/docker-compose.yaml down`
+(`pnpm cells:down`); add `-v` to delete the databases and the root account
+and start over. `stop platform` and `start platform` (or `us1`) take one
+server away and back. A stack whose `us1` never joined after `enroll` added it
+cannot recover the one-time join token (valid 15 minutes): reset it with
+`down -v`.
+
+## Running the router
 
 ```sh
 cd apps/api && go build -o nextgen-router ./cmd/cloud-router
