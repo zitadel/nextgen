@@ -848,8 +848,10 @@ session, and the following rules apply to it:
      passkey the user had before, so it proves nothing. A passkey the user's
      schema turns off, and a link to a provider the schema or the release does
      not offer, are not enrolled for this rule, because the user cannot prove
-     them. A user with no factor at all sets a first password on a recent
-     sign-in alone. TOTP has no check type yet, so a
+     them. A user with no password who holds such a passkey or link, and has no
+     enrolled factor the release offers, is refused, because nothing in the
+     request can prove it. A user with no factor at all sets a first password on
+     a recent sign-in alone. TOTP has no check type yet, so a
      TOTP enrolment is not required until one exists.
 
 2. Requests to add/remove that arrive before these checks are complete are

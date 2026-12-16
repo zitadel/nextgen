@@ -49,6 +49,7 @@ func TestDecidePasswordChangeProof(t *testing.T) {
 	cases := []struct {
 		name        string
 		enrolled    []domain.AuthCheckType
+		held        []domain.AuthCheckType
 		attempt     func() *domain.AuthAttempt
 		wantReason  string
 		wantMissing []domain.AuthCheckType
@@ -225,6 +226,30 @@ func TestDecidePasswordChangeProof(t *testing.T) {
 			wantReason:  domain.SignInAttemptUnusable,
 			wantMissing: []domain.AuthCheckType{domain.AuthCheckTypePassword},
 		},
+		{
+			name:    "nothing enrolled or held holds without an attempt",
+			attempt: func() *domain.AuthAttempt { return nil },
+		},
+		{
+			name:        "a held passkey the release does not offer refuses the change even with a fresh passkey check",
+			held:        []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+			attempt:     func() *domain.AuthAttempt { return attemptWith(created, short, passkey(fresh)) },
+			wantReason:  domain.SignInProofMissing,
+			wantMissing: []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+		},
+		{
+			name:        "a held link the release does not offer refuses the change with no attempt",
+			held:        []domain.AuthCheckType{domain.AuthCheckTypeSSO},
+			attempt:     func() *domain.AuthAttempt { return nil },
+			wantReason:  domain.SignInProofMissing,
+			wantMissing: []domain.AuthCheckType{domain.AuthCheckTypeSSO},
+		},
+		{
+			name:     "an enrolled passkey proves the change and a held link the release does not offer is not asked for",
+			enrolled: []domain.AuthCheckType{domain.AuthCheckTypePasskey},
+			held:     []domain.AuthCheckType{domain.AuthCheckTypePasskey, domain.AuthCheckTypeSSO},
+			attempt:  func() *domain.AuthAttempt { return attemptWith(created, short, passkey(fresh)) },
+		},
 	}
 
 	for _, tc := range cases {
@@ -237,6 +262,7 @@ func TestDecidePasswordChangeProof(t *testing.T) {
 				SessionID: "sess_1",
 				Attempt:   tc.attempt(),
 				Enrolled:  tc.enrolled,
+				Held:      tc.held,
 			})
 			assert.Equal(t, tc.wantReason == "", proof.Holds())
 			assert.Equal(t, tc.wantReason, proof.Reason)

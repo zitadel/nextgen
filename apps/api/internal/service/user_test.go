@@ -1877,6 +1877,33 @@ func TestUserService_ChangeMyPassword(t *testing.T) {
 		require.NoError(t, underSchema(t, f, `{"password":{"enabled":true},"sso":{"enabled":true,"providers":["google"]}}`))
 	})
 
+	t.Run("a first password is refused when the release offers no factor the person holds, even with a fresh check of it", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		*f.passkeyEnrolled = true
+		*f.attempt = changeProofAttempt(t, domain.SetAuthFactorPasskey(time.Now().Add(-time.Minute)))
+
+		assert.ErrorIs(t, underSchema(t, f, `{"password":{"enabled":true},"passkey":{"enabled":false}}`), domain.ErrUserSignInRequired())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a first password is refused when the release offers no provider the person is linked to", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		*f.linkEnrolled = true
+
+		assert.ErrorIs(t, underSchema(t, f, `{"password":{"enabled":true},"sso":{"enabled":true,"providers":["github"]}}`), domain.ErrUserSignInRequired())
+		assert.NotContains(t, *f.steps, "write")
+	})
+
+	t.Run("a first password with no factor held sets on the recent sign-in alone under a release that offers none", func(t *testing.T) {
+		t.Parallel()
+		f := newChangePasswordFixture(t, nil, nil, "")
+		f.ends()
+
+		require.NoError(t, underSchema(t, f, `{"password":{"enabled":true},"passkey":{"enabled":false}}`))
+	})
+
 	t.Run("a user with several passkeys changes the password on fresh checks of both factors", func(t *testing.T) {
 		t.Parallel()
 		f := newChangePasswordFixture(t, current, nil, "pw_current")

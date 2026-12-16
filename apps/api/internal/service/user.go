@@ -1948,6 +1948,13 @@ func (a *passwordChangeProofAction) Apply(ctx context.Context, stmts AllStatemen
 	if err != nil {
 		return err
 	}
+	var held []domain.AuthCheckType
+	if !a.HasPassword && len(enrolled) == 0 {
+		held, err = heldFactorTypes(ctx, stmts, a.ProjectID, a.UserID)
+		if err != nil {
+			return err
+		}
+	}
 	var attempt *domain.AuthAttempt
 	if a.AttemptID != "" {
 		attempt, err = loadAuthAttempt(ctx, stmts, a.ProjectID, a.AttemptID)
@@ -1965,6 +1972,7 @@ func (a *passwordChangeProofAction) Apply(ctx context.Context, stmts AllStatemen
 		SessionID: a.SessionID,
 		Attempt:   attempt,
 		Enrolled:  enrolled,
+		Held:      held,
 	})
 	if proof.Holds() {
 		return nil
@@ -2025,6 +2033,57 @@ func enrolledFactorTypes(ctx context.Context, stmts AllStatements, projectID, us
 	if !methods.SSOAll && len(methods.SSOConnectionIDs) == 0 {
 		return types, nil
 	}
+	hasLink, err := userHasIdentityLink(ctx, stmts, projectID, userID, methods)
+	if err != nil {
+		return nil, signInReadFault(err, "failed to read the user's linked accounts")
+	}
+	if hasLink {
+		types = append(types, domain.AuthCheckTypeSSO)
+	}
+	return types, nil
+}
+
+// heldFactorTypes lists the passkey and linked-provider types a user holds
+// whatever the release offers, so a user with no password whose factors the
+// release cannot check is refused rather than read as having none (ADR 097 §4.6,
+// rule 1). A link to any provider counts.
+//
+// @param ctx the transaction's context.
+// @param stmts the statements of the transaction.
+// @param projectID the project the user lives in.
+// @param userID the user.
+// @returns the factor types, or an internal error when the factors cannot be read.
+func heldFactorTypes(ctx context.Context, stmts AllStatements, projectID, userID string) ([]domain.AuthCheckType, error) {
+	var types []domain.AuthCheckType
+	hasPasskey, err := userHasPasskey(ctx, stmts, projectID, userID)
+	if err != nil {
+		return nil, signInReadFault(err, "failed to read the user's passkeys")
+	}
+	if hasPasskey {
+		types = append(types, domain.AuthCheckTypePasskey)
+	}
+	hasLink, err := userHasIdentityLink(ctx, stmts, projectID, userID, PinnedSignIn{SSOAll: true})
+	if err != nil {
+		return nil, signInReadFault(err, "failed to read the user's linked accounts")
+	}
+	if hasLink {
+		types = append(types, domain.AuthCheckTypeSSO)
+	}
+	return types, nil
+}
+
+// userHasIdentityLink reports whether the user has a link to a provider the
+// methods admit: any provider when methods.SSOAll, else one of
+// methods.SSOConnectionIDs. It reads a page of one. The error is the store's,
+// unwrapped: each caller wraps it for its own layer.
+//
+// @param ctx the transaction's context.
+// @param stmts the statements of the transaction.
+// @param projectID the project the user lives in.
+// @param userID the user.
+// @param methods the providers admitted.
+// @returns whether a link exists, or the store's error.
+func userHasIdentityLink(ctx context.Context, stmts AllStatements, projectID, userID string, methods PinnedSignIn) (bool, error) {
 	linkFilter := database.And(
 		database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), projectID),
 		database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), userID),
@@ -2036,12 +2095,9 @@ func enrolledFactorTypes(ctx context.Context, stmts AllStatements, projectID, us
 		Filter: linkFilter,
 	}).WithLimit(1))
 	if err != nil {
-		return nil, signInReadFault(err, "failed to read the user's linked accounts")
+		return false, err
 	}
-	if len(links.Items) > 0 {
-		types = append(types, domain.AuthCheckTypeSSO)
-	}
-	return types, nil
+	return len(links.Items) > 0, nil
 }
 
 // ownSessionForPasswordAction refuses a self-service password write unless the

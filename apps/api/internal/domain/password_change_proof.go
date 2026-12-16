@@ -32,6 +32,11 @@ type PasswordChangeProofInput struct {
 	// AuthCheckTypeSSO. A first password has no password to list. Nothing
 	// enrolled means nothing to prove.
 	Enrolled []AuthCheckType
+	// Held lists the passkey and linked-provider types the user holds whatever
+	// the release offers. The service reads it only when Enrolled is empty, for a
+	// user with no password: a held factor the release cannot check refuses the
+	// change, because nothing in the request could prove it.
+	Held []AuthCheckType
 }
 
 // PasswordChangeProof is the decision on a password change's proof. Reason is
@@ -51,7 +56,8 @@ func (p PasswordChangeProof) Holds() bool {
 // every factor type the user has enrolled, in one attempt (ADR 097 §4.6, rule
 // 1). The attempt must be the caller's own, of their project and user and
 // session, not internal and not expired; with no enrolled type there is nothing
-// to prove and it holds. Each enrolled type needs a verified
+// to prove and it holds, unless a held type is left, which refuses the change
+// because the release cannot check it. Each enrolled type needs a verified
 // check no older than [PersonalAccessTokenSignInWindow] before now, and no older
 // than the attempt's start: checks the session carried into the attempt are
 // older than it, so they never count. A passkey registered inside the attempt
@@ -62,6 +68,9 @@ func (p PasswordChangeProof) Holds() bool {
 // which factor types are missing.
 func DecidePasswordChangeProof(in PasswordChangeProofInput) PasswordChangeProof {
 	if len(in.Enrolled) == 0 {
+		if len(in.Held) > 0 {
+			return PasswordChangeProof{Reason: SignInProofMissing, Missing: slices.Clone(in.Held)}
+		}
 		return PasswordChangeProof{}
 	}
 	attempt := in.Attempt
