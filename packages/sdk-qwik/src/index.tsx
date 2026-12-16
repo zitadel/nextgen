@@ -19,11 +19,11 @@ import type {
 import "@zitadel/components";
 import {
   component$,
-  Slot,
   useSignal,
   useVisibleTask$,
   type QRL,
   type Signal,
+  type JSXOutput,
 } from "@qwik.dev/core";
 import { sessionGate } from "@zitadel/sdk-core/session";
 
@@ -641,6 +641,19 @@ export const ZitadelSession = component$<ZitadelSessionProps>((props) => {
 });
 
 /**
+ * Renders `content` while the session is in the given state.
+ *
+ * The content arrives as a prop and not through a `<Slot />`, because Qwik does not reliably remove
+ * a conditional `<Slot />` again on a server-rendered page.
+ */
+const SessionContent = component$(
+  (props: { gate: ReturnType<typeof sessionGate>; content: JSXOutput }) => {
+    const session = useSession();
+    return <>{sessionGate(session) === props.gate && props.content}</>;
+  },
+);
+
+/**
  * Shows its content only while a user is signed in, for an app's own UI.
  *
  * It reads the same session as `useSession` and takes no props. It shows nothing on the server, while
@@ -650,10 +663,8 @@ export const ZitadelSession = component$<ZitadelSessionProps>((props) => {
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
  *
- * The content is always rendered, inside a `<span>` that is `hidden` while it must not show,
- * because Qwik does not reliably remove a `<Slot />` again on a server-rendered page. So the content
- * is in the page source and it runs while hidden. Do not put `ZitadelLogin` or anything else that
- * does work inside; render that with `useSession` and a conditional.
+ * Qwik serializes the content into a server-rendered page, so it is in the page source even while
+ * it is not shown.
  *
  * @example
  * ```tsx
@@ -667,14 +678,9 @@ export const ZitadelSession = component$<ZitadelSessionProps>((props) => {
  * ));
  * ```
  */
-export const ZitadelSignedIn = component$(() => {
-  const session = useSession();
-  return (
-    <span hidden={sessionGate(session) !== "signed-in"}>
-      <Slot />
-    </span>
-  );
-});
+export const ZitadelSignedIn = (props: { children?: JSXOutput }) => {
+  return <SessionContent gate="signed-in" content={props.children} />;
+};
 
 /**
  * Shows its content only while no user is signed in, for an app's own UI.
@@ -686,10 +692,8 @@ export const ZitadelSignedIn = component$(() => {
  * It is for display only and is not access control: do not put private data inside it, and protect
  * pages and data on the server.
  *
- * The content is always rendered, inside a `<span>` that is `hidden` while it must not show,
- * because Qwik does not reliably remove a `<Slot />` again on a server-rendered page. So the content
- * is in the page source and it runs while hidden. Do not put `ZitadelLogin` or anything else that
- * does work inside; render that with `useSession` and a conditional.
+ * Qwik serializes the content into a server-rendered page, so it is in the page source even while
+ * it is not shown.
  *
  * @example
  * ```tsx
@@ -703,11 +707,6 @@ export const ZitadelSignedIn = component$(() => {
  * ));
  * ```
  */
-export const ZitadelSignedOut = component$(() => {
-  const session = useSession();
-  return (
-    <span hidden={sessionGate(session) !== "signed-out"}>
-      <Slot />
-    </span>
-  );
-});
+export const ZitadelSignedOut = (props: { children?: JSXOutput }) => {
+  return <SessionContent gate="signed-out" content={props.children} />;
+};

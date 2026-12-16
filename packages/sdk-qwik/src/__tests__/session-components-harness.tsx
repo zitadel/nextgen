@@ -9,9 +9,6 @@ import { ZitadelSignedIn, ZitadelSignedOut } from "../index";
 /**
  * Both session components side by side, each around the content the shared cases look for, after
  * the text in `beside`.
- *
- * The Qwik components keep their content rendered under `hidden`, so the tests read what a visitor
- * is shown: the markup outside `hidden` elements.
  */
 export const SessionComponentsHarness = component$((props: { beside?: string }) => {
   return (

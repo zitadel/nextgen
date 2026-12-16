@@ -162,6 +162,11 @@ shared cases once" above).
   and README. Every other widget SDK carries the early-event case in `sdk-core`'s contract spec,
   and `LAZY_CALLBACK_SDKS` there names the exception.
 
+- **`ZitadelSignedIn`/`ZitadelSignedOut` render their children bare in every SDK:** no wrapper
+  element and no CSS hiding, which break tables, lists and layouts and run hidden widgets.
+- **Qwik's session components pass children as a prop, never through a conditional `<Slot />`,**
+  which Qwik does not remove again on a server-rendered page. jsdom-style tests do not catch it.
+
 ### Naming hooks and reads
 
 A browser hook inside a component is `use<Resource>` in React, Vue, Qwik, Solid and Svelte,
