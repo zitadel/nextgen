@@ -7,7 +7,18 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/zitadel/nextgen/internal/domain"
 )
+
+// A read that fails while its rows are fetched has no rows either, and must not
+// pass for an attempt that does not exist: callers treat that one as dead.
+func TestAuthAttemptStatements_GetReportsAFailedRead(t *testing.T) {
+	statements := authAttemptStatements{client: testPool.pool}
+	_, err := statements.get(t.Context(), `SELECT 1 / (n - n) FROM generate_series(1, 1) AS n`)
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, domain.ErrAuthAttemptNotFound())
+}
 
 // Deleting a person's auth attempts must seek their user checks by user and the
 // attempts by key, not walk the project's rows.

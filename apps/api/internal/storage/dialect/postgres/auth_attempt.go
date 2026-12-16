@@ -410,11 +410,11 @@ func (as authAttemptStatements) scan(rows pgx.Rows, attempt *domain.AuthAttempt)
 			}
 		}
 	}
-	if !found {
-		return nil, domain.ErrAuthAttemptNotFound()
-	}
 	if err := rows.Err(); err != nil {
 		return nil, wrapError(err)
+	}
+	if !found {
+		return nil, domain.ErrAuthAttemptNotFound()
 	}
 	return verified, nil
 }
