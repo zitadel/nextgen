@@ -75,6 +75,23 @@ function returnQuery(location: Location, document: Document, url: string): { nex
 }
 
 /**
+ * Whether a redirect target is the page that was asked for, whatever their queries. Redirecting
+ * there would run the same guard again, forever.
+ *
+ * @param router - The application's router.
+ * @param target - Where the guard would redirect to.
+ * @param state - The router state the navigation is going to.
+ * @returns `true` when both have the same path.
+ */
+function isRequested(router: Router, target: UrlTree, state: RouterStateSnapshot): boolean {
+  const requested = router.parseUrl(state.url);
+  return (
+    router.serializeUrl(new UrlTree(target.root)) ===
+    router.serializeUrl(new UrlTree(requested.root))
+  );
+}
+
+/**
  * The query parameters that open the sign-in page with work to finish: an authorization request of
  * another application, and a sign-in coming back from an identity provider.
  */
@@ -183,6 +200,9 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     }
     if (snapshot.status === "unauthenticated" && !snapshot.error) {
       const login = router.parseUrl(loginPath);
+      if (isRequested(router, login, state)) {
+        return true;
+      }
       const target = new UrlTree(
         login.root,
         { ...login.queryParams, ...returnQuery(location, document, state.url) },
@@ -232,7 +252,11 @@ export function signedOut(
     }
     const snapshot = await answer(inject(ZitadelSessionService));
     if (snapshot.status === "authenticated" && !snapshot.error) {
-      return new RedirectCommand(router.parseUrl(redirectTo), { replaceUrl: true });
+      const target = router.parseUrl(redirectTo);
+      if (isRequested(router, target, state)) {
+        return true;
+      }
+      return new RedirectCommand(target, { replaceUrl: true });
     }
     return true;
   });

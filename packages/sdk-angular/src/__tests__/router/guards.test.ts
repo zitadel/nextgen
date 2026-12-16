@@ -262,6 +262,39 @@ describe("after a sign-in or sign-out that did not reload the page", () => {
   });
 });
 
+describe("a guard whose redirect target is the requested page", () => {
+  it.each(["/login", "/login?next=%2Fprofile"])(
+    "signedIn() opens its own sign-in page at %s",
+    async (url) => {
+      await answeredWith(null);
+      TestBed.configureTestingModule({
+        providers: [provideRouter([{ path: "login", component: Page, canActivate: [signedIn()] }])],
+      });
+      const router = TestBed.inject(Router);
+
+      await router.navigateByUrl(url);
+
+      expect(router.url).toBe(url);
+    },
+  );
+
+  it("signedOut() opens the page it would redirect to", async () => {
+    await answeredWith(SIGNED_IN);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: "home", component: Page, canActivate: [signedOut({ redirectTo: "/home" })] },
+        ]),
+      ],
+    });
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl("/home?tab=1");
+
+    expect(router.url).toBe("/home?tab=1");
+  });
+});
+
 describe("signedOut()", () => {
   it.each(["auth_request=abc", "flow=abc"])(
     "opens the page for a signed-in visitor when the URL carries %s",
