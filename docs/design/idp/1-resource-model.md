@@ -3,7 +3,7 @@
 > **Status:** Planning notes  
 > **Area:** 1 of 4 (see [`README.md`](README.md))
 >
-> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 101](../../adrs/101-team-connections.md) holds the decisions, and [Team connections](5-team-connections.md) explains the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
+> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 102](../../adrs/102-team-connections.md) holds the decisions, and [Team connections](5-team-connections.md) explains the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
 
 An Identity Provider (IdP) connection is a tenant-owned configuration file that
 defines how Zitadel interacts with external authentication providers (such as
@@ -211,7 +211,7 @@ non-breaking changes.
 | `is_linking_allowed`, `auto_linking` | When the deferred account-linking journey is designed and implemented. |
 | `creation: auto_only` | When the engine has the error branch for incomplete claims ([Provisioning](#provisioning)). Additive enum value. |
 | `is_auto_update` | When per-property verification state exists |
-| `enabled` | **Team connections only** ([ADR 101 §2](../../adrs/101-team-connections.md#2-enabled-switches-a-team-connection-off)). It switches one team connection off. It is not valid on a project connection: an unlisted connection is already inert. A team connection is written through the API and is in no release, so the switch takes effect at once and a rollback does not undo it. For a project connection, imperative runtime disabling remains an open point. |
+| `enabled` | **Team connections only** ([ADR 102 §2](../../adrs/102-team-connections.md#2-enabled-switches-a-team-connection-off)). It switches one team connection off. It is not valid on a project connection: an unlisted connection is already inert. A team connection is written through the API and is in no release, so the switch takes effect at once and a rollback does not undo it. For a project connection, imperative runtime disabling remains an open point. |
 | `kind`, `audience`, `default_schema` | **Cut completely.** No identified use case or need. |
 
 ## Claim Mapping
@@ -471,7 +471,7 @@ steps (`sso_providers`), always reference connections by their `slug`
       design.
       For a team connection this does not work in the first iteration: the
       email already has an account, so the new connection gives no link
-      ([ADR 101](../../adrs/101-team-connections.md#negative--risks)).
+      ([ADR 102](../../adrs/102-team-connections.md#negative--risks)).
 
 **What a revision may change**: A connection's core identity is defined by its
 slug, its authority, and its subject rule.
@@ -692,9 +692,9 @@ Behaviors this design relies on but does not implement.
   surface, not as a configuration field.
   A team connection has its `enabled` field for this: it is written through
   the API, takes effect at once and is in no release
-  ([ADR 101 §2](../../adrs/101-team-connections.md#2-enabled-switches-a-team-connection-off)).
+  ([ADR 102 §2](../../adrs/102-team-connections.md#2-enabled-switches-a-team-connection-off)).
   It is not per environment, and it is not checked again at the callback
-  (ADR 101 §5). For a project connection: attempts pin a revision at start
+  (ADR 102 §5). For a project connection: attempts pin a revision at start
   ([Immutability and Revisions](#immutability-and-revisions)), so the disable is
   checked again at callback; otherwise it takes effect only for new attempts.
 - **Deletion semantics:** A choice must be made between a "refuse-while-pinned"

@@ -1,4 +1,4 @@
-# ADR 101: Team Connections
+# ADR 102: Team Connections
 
 > **Status:** Proposed
 > **Date:** 2026-12-07
