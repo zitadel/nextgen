@@ -51,8 +51,8 @@ Reading the session is a hook, and doing something with it is a function. Every 
 
 | Function | What it does |
 | --- | --- |
-| `signIn({ redirectTo, loginPath })` | Sends the browser to `loginPath`, which is `/login` by default, with `?next=<redirectTo>` when `redirectTo` is given. `redirectTo` must be a path on the app's own origin, otherwise the function throws and nothing is navigated. |
-| `signOut({ redirectTo })` | Revokes the session in the project of `configureZitadel()`, tells the other tabs of the site, updates the session and user hooks, then navigates to `redirectTo` when it is given. A user who is already signed out counts as success. If the session cannot be revoked, or `redirectTo` is not an http or https target, the promise rejects and nothing is navigated. |
+| `signIn({ redirectTo, loginPath })` | Sends the browser to `loginPath`, which is `/login` by default, with `?next=<redirectTo>` when `redirectTo` is given. `loginPath` and `redirectTo` must be on the app's own origin, otherwise the function throws and nothing is navigated. |
+| `signOut({ redirectTo, project })` | Revokes the session in the project of `configureZitadel()`, or in `project` when it is given, tells the other tabs of the site, updates the widgets on the page and, unless `redirectTo` leaves the page, the session and user hooks, then navigates to `redirectTo` when it is given. A user who is already signed out counts as success. If the session cannot be revoked, or `redirectTo` is not an http or https target, the promise rejects and nothing is navigated. |
 
 ## Server and hydration
 
