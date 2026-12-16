@@ -131,8 +131,8 @@ describeSessionComponents({
     return {
       text: () => {
         const shown = host.cloneNode(true) as HTMLElement;
-        for (const inert of shown.getElementsByTagName("q:template")) {
-          inert.textContent = "";
+        for (const hidden of shown.querySelectorAll("[hidden]")) {
+          hidden.remove();
         }
         return shown.textContent ?? "";
       },

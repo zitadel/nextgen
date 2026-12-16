@@ -1,4 +1,8 @@
 import {
+  SIGNED_IN_CONTENT,
+  SIGNED_OUT_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components";
+import {
   describeSessionComponentsServerRender,
   RENDERED_CONTENT,
 } from "@zitadel/client-sdk-contract/session-components-server-render";
@@ -48,8 +52,19 @@ describeSessionComponentsServerRender(async () => {
   const { html } = await renderToString(<SessionComponentsHarness beside={RENDERED_CONTENT} />, {
     containerTagName: "div",
   });
-  return html.replace(/<q:template[^>]*>[\s\S]*?<\/q:template>/g, "");
+  return html.replace(/<span[^>]*\shidden[^>]*>[\s\S]*?<\/span>/g, "");
 });
+
+it.each([SIGNED_IN_CONTENT, SIGNED_OUT_CONTENT])(
+  "keeps the %s rendered while it is hidden",
+  async (content) => {
+    const { html } = await renderToString(<SessionComponentsHarness />, {
+      containerTagName: "div",
+    });
+
+    expect(html).toMatch(new RegExp(`<span[^>]*\\shidden[^>]*>[\\s\\S]*?${content}`));
+  },
+);
 
 describeServerRenderCases(SDK, renderAttributes);
 

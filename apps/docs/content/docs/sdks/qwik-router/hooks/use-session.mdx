@@ -47,7 +47,7 @@ They read the same session as `useSession()`. Neither shows anything on the serv
 
 They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
 
-Qwik renders the content on the server even while it is not shown, and sends it in an inert `<q:template>`, so it is in the page source.
+In Qwik, the content is always rendered, inside a `<span>` that is `hidden` while it must not show, so it is in the page source.
 
 ## Setup
 
