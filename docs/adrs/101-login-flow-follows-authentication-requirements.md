@@ -312,6 +312,22 @@ example, rendering `passkey` in a dedicated slot beneath other actions
 Action localization keys follow the standard flow-definition step pattern
 (e.g., `authentication_requirements.action.passkey`).
 
+**Title and description keys.** One title cannot fit every case of the
+`authentication_requirements` step, so the engine sends nested keys for the
+title and the description. The first level is the purpose of the flow, and
+the second level is what the step displays:
+
+| What the step displays | Title key in a `login` flow |
+| --- | --- |
+| Methods to verify | `authentication_requirements.login.verify.title` |
+| An enrollment action | `authentication_requirements.login.enroll.title` |
+| No field and no action, only the text to contact an administrator ([§5](#5-a-user-who-can-complete-no-method)) | `authentication_requirements.login.contact_admin.title` |
+
+A flow of the `register` purpose has the same keys with `register` in place
+of `login`, and the description keys end in `description`. A title does not
+name a method, because the step can carry several methods. The method is in
+the key of the action.
+
 **Example.** When `required_factors` holds `password` and `passkey`, as it
 does for a signed-in user whose checks are older than `max_age` allows, the
 step carries the password field with the `submit` action, and the `passkey`
@@ -324,8 +340,8 @@ user's identifier in the `identifier` object for a password manager
   "name": "authentication_requirements",
   "purpose": "login",
   "texts": {
-    "title_key": "authentication_requirements.title",
-    "description_key": "authentication_requirements.description"
+    "title_key": "authentication_requirements.login.verify.title",
+    "description_key": "authentication_requirements.login.verify.description"
   },
   "identifier": { "value": "alice@acme.com", "autocomplete": "username" },
   "fields": [
@@ -363,8 +379,8 @@ action:
   "name": "authentication_requirements",
   "purpose": "login",
   "texts": {
-    "title_key": "authentication_requirements.title",
-    "description_key": "authentication_requirements.description"
+    "title_key": "authentication_requirements.login.enroll.title",
+    "description_key": "authentication_requirements.login.enroll.description"
   },
   "fields": [],
   "actions": [
