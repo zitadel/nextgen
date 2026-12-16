@@ -7101,6 +7101,45 @@ func (c *MockAllStatementsListApplicationRevisionsCall) DoAndReturn(f func(conte
 	return c
 }
 
+// ListApplicationRevisionsByID mocks base method.
+func (m *MockAllStatements) ListApplicationRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.Application, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListApplicationRevisionsByID", ctx, projectID, revisionIDs)
+	ret0, _ := ret[0].([]*domain.Application)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListApplicationRevisionsByID indicates an expected call of ListApplicationRevisionsByID.
+func (mr *MockAllStatementsMockRecorder) ListApplicationRevisionsByID(ctx, projectID, revisionIDs any) *MockAllStatementsListApplicationRevisionsByIDCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListApplicationRevisionsByID", reflect.TypeOf((*MockAllStatements)(nil).ListApplicationRevisionsByID), ctx, projectID, revisionIDs)
+	return &MockAllStatementsListApplicationRevisionsByIDCall{Call: call}
+}
+
+// MockAllStatementsListApplicationRevisionsByIDCall wrap *gomock.Call
+type MockAllStatementsListApplicationRevisionsByIDCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListApplicationRevisionsByIDCall) Return(arg0 []*domain.Application, arg1 error) *MockAllStatementsListApplicationRevisionsByIDCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListApplicationRevisionsByIDCall) Do(f func(context.Context, string, []string) ([]*domain.Application, error)) *MockAllStatementsListApplicationRevisionsByIDCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListApplicationRevisionsByIDCall) DoAndReturn(f func(context.Context, string, []string) ([]*domain.Application, error)) *MockAllStatementsListApplicationRevisionsByIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListApplications mocks base method.
 func (m *MockAllStatements) ListApplications(ctx context.Context, opts *database.ListOptions[domain.ApplicationField]) (*database.ListResult[*domain.Application], error) {
 	m.ctrl.T.Helper()
@@ -7643,6 +7682,45 @@ func (c *MockAllStatementsListIDPConnectionRevisionsCall) Do(f func(context.Cont
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAllStatementsListIDPConnectionRevisionsCall) DoAndReturn(f func(context.Context, string, string, database.Page[domain.IDPConnectionField]) (*database.ListResult[*domain.IDPConnection], error)) *MockAllStatementsListIDPConnectionRevisionsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListIDPConnectionRevisionsByID mocks base method.
+func (m *MockAllStatements) ListIDPConnectionRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.IDPConnection, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListIDPConnectionRevisionsByID", ctx, projectID, revisionIDs)
+	ret0, _ := ret[0].([]*domain.IDPConnection)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListIDPConnectionRevisionsByID indicates an expected call of ListIDPConnectionRevisionsByID.
+func (mr *MockAllStatementsMockRecorder) ListIDPConnectionRevisionsByID(ctx, projectID, revisionIDs any) *MockAllStatementsListIDPConnectionRevisionsByIDCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListIDPConnectionRevisionsByID", reflect.TypeOf((*MockAllStatements)(nil).ListIDPConnectionRevisionsByID), ctx, projectID, revisionIDs)
+	return &MockAllStatementsListIDPConnectionRevisionsByIDCall{Call: call}
+}
+
+// MockAllStatementsListIDPConnectionRevisionsByIDCall wrap *gomock.Call
+type MockAllStatementsListIDPConnectionRevisionsByIDCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListIDPConnectionRevisionsByIDCall) Return(arg0 []*domain.IDPConnection, arg1 error) *MockAllStatementsListIDPConnectionRevisionsByIDCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListIDPConnectionRevisionsByIDCall) Do(f func(context.Context, string, []string) ([]*domain.IDPConnection, error)) *MockAllStatementsListIDPConnectionRevisionsByIDCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListIDPConnectionRevisionsByIDCall) DoAndReturn(f func(context.Context, string, []string) ([]*domain.IDPConnection, error)) *MockAllStatementsListIDPConnectionRevisionsByIDCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

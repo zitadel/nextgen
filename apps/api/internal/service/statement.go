@@ -363,6 +363,10 @@ type IDPConnectionStatements interface {
 	// auth attempt reading its pinned revision and the public
 	// `GET /idps/revisions/{revision_id}` read (#1252).
 	GetIDPConnectionRevision(ctx context.Context, projectID, revisionID string) (*domain.IDPConnection, error)
+	// ListIDPConnectionRevisionsByID returns, in one read, the connection at
+	// each of revisionIDs, newest or not, as a release pins them. A revision
+	// no row holds is left out.
+	ListIDPConnectionRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.IDPConnection, error)
 	ListIDPConnections(ctx context.Context, filter *database.ListOptions[domain.IDPConnectionField]) (*database.ListResult[*domain.IDPConnection], error)
 	// ListIDPConnectionRevisions pages one connection's revisions newest first.
 	// The endpoint offers no filter or sort, so page carries only the limit and
@@ -406,6 +410,10 @@ type ApplicationStatements interface {
 	// GetApplicationRevision returns the application at revisionID, newest or
 	// not, as a release pins it. No match returns *database.NoRowFoundError.
 	GetApplicationRevision(ctx context.Context, projectID, revisionID string) (*domain.Application, error)
+	// ListApplicationRevisionsByID returns, in one read, the application at
+	// each of revisionIDs, newest or not, as a release pins them. A revision
+	// no row holds is left out.
+	ListApplicationRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.Application, error)
 	// ListApplications returns a list of applications, with each application
 	// at its newest revision. The caller should set the sort order.
 	ListApplications(ctx context.Context, opts *database.ListOptions[domain.ApplicationField]) (*database.ListResult[*domain.Application], error)

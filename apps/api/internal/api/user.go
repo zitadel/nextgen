@@ -261,6 +261,10 @@ func (h *Handler) ListUserIdentityLinks(ctx context.Context, params api.ListUser
 	if err != nil {
 		return nil, err
 	}
+	ctx, err = h.withPrimaryRuntime(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
 
 	links, nextPage, err := h.userService.ListIdentityLinks(ctx, service.ListIdentityLinksInput{
 		ProjectID:    projectID,
@@ -281,6 +285,10 @@ func (h *Handler) ListUserIdentityLinks(ctx context.Context, params api.ListUser
 // read the user.
 func (h *Handler) ListMyIdentityLinks(ctx context.Context, params api.ListMyIdentityLinksParams) (api.ListMyIdentityLinksRes, error) {
 	self, err := requireSelf(ctx, string(params.ProjectID))
+	if err != nil {
+		return nil, err
+	}
+	ctx, err = h.withPrimaryRuntime(ctx, self.ProjectID())
 	if err != nil {
 		return nil, err
 	}

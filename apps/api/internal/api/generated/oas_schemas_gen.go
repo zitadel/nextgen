@@ -21038,7 +21038,8 @@ type Consent struct {
 	// The name the client is shown under: the client's name in the application it belongs to, or the
 	// application's name when the client has none. Absent for a client whose name is not stored, such as a
 	// client that identifies itself by the URL of its metadata document, and for a client no application
-	// of the project holds.
+	// of the project holds. The name comes from the application revision the project's live release pins,
+	// or from the newest revision when the live release does not pin it.
 	ClientName OptString `json:"client_name"`
 	// The API the consent is for, by the identifier the client's request named as its `resource`. Absent
 	// when the request named none.
@@ -60937,6 +60938,49 @@ func NewSessProjectMismatchListMyConsentsForbidden(v SessProjectMismatch) ListMy
 func (*ListMyConsentsForbidden) listMyConsentsRes()         {}
 func (*ListMyConsentsForbidden) listMyPlatformConsentsRes() {}
 
+// ListMyConsentsNotFound represents sum type.
+type ListMyConsentsNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         ListMyConsentsNotFoundType
+	ProjNotFound ProjNotFound
+}
+
+// ListMyConsentsNotFoundType is oneOf type of ListMyConsentsNotFound.
+type ListMyConsentsNotFoundType string
+
+// Possible values for ListMyConsentsNotFoundType.
+const (
+	ProjNotFoundListMyConsentsNotFound ListMyConsentsNotFoundType = "proj.not_found"
+)
+
+// IsProjNotFound reports whether ListMyConsentsNotFound is ProjNotFound.
+func (s ListMyConsentsNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundListMyConsentsNotFound
+}
+
+// SetProjNotFound sets ListMyConsentsNotFound to ProjNotFound.
+func (s *ListMyConsentsNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundListMyConsentsNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if ListMyConsentsNotFound is ProjNotFound.
+func (s ListMyConsentsNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundListMyConsentsNotFound returns new ListMyConsentsNotFound from ProjNotFound.
+func NewProjNotFoundListMyConsentsNotFound(v ProjNotFound) ListMyConsentsNotFound {
+	var s ListMyConsentsNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+func (*ListMyConsentsNotFound) listMyConsentsRes() {}
+
 // The signed-in user's consents.
 // Ref: #
 type ListMyConsentsResponse struct {
@@ -61099,6 +61143,7 @@ func (*ListMyIdentityLinksForbidden) listMyPlatformIdentityLinksRes() {}
 type ListMyIdentityLinksNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         ListMyIdentityLinksNotFoundType
+	ProjNotFound ProjNotFound
 	UserNotFound UserNotFound
 }
 
@@ -61107,12 +61152,39 @@ type ListMyIdentityLinksNotFoundType string
 
 // Possible values for ListMyIdentityLinksNotFoundType.
 const (
+	ProjNotFoundListMyIdentityLinksNotFound ListMyIdentityLinksNotFoundType = "proj.not_found"
 	UserNotFoundListMyIdentityLinksNotFound ListMyIdentityLinksNotFoundType = "user.not_found"
 )
+
+// IsProjNotFound reports whether ListMyIdentityLinksNotFound is ProjNotFound.
+func (s ListMyIdentityLinksNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundListMyIdentityLinksNotFound
+}
 
 // IsUserNotFound reports whether ListMyIdentityLinksNotFound is UserNotFound.
 func (s ListMyIdentityLinksNotFound) IsUserNotFound() bool {
 	return s.Type == UserNotFoundListMyIdentityLinksNotFound
+}
+
+// SetProjNotFound sets ListMyIdentityLinksNotFound to ProjNotFound.
+func (s *ListMyIdentityLinksNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundListMyIdentityLinksNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if ListMyIdentityLinksNotFound is ProjNotFound.
+func (s ListMyIdentityLinksNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundListMyIdentityLinksNotFound returns new ListMyIdentityLinksNotFound from ProjNotFound.
+func NewProjNotFoundListMyIdentityLinksNotFound(v ProjNotFound) ListMyIdentityLinksNotFound {
+	var s ListMyIdentityLinksNotFound
+	s.SetProjNotFound(v)
+	return s
 }
 
 // SetUserNotFound sets ListMyIdentityLinksNotFound to UserNotFound.
@@ -63729,6 +63801,7 @@ func (*ListUserIdentityLinksForbidden) listUserIdentityLinksRes()         {}
 type ListUserIdentityLinksNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         ListUserIdentityLinksNotFoundType
+	ProjNotFound ProjNotFound
 	UserNotFound UserNotFound
 }
 
@@ -63737,12 +63810,39 @@ type ListUserIdentityLinksNotFoundType string
 
 // Possible values for ListUserIdentityLinksNotFoundType.
 const (
+	ProjNotFoundListUserIdentityLinksNotFound ListUserIdentityLinksNotFoundType = "proj.not_found"
 	UserNotFoundListUserIdentityLinksNotFound ListUserIdentityLinksNotFoundType = "user.not_found"
 )
+
+// IsProjNotFound reports whether ListUserIdentityLinksNotFound is ProjNotFound.
+func (s ListUserIdentityLinksNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundListUserIdentityLinksNotFound
+}
 
 // IsUserNotFound reports whether ListUserIdentityLinksNotFound is UserNotFound.
 func (s ListUserIdentityLinksNotFound) IsUserNotFound() bool {
 	return s.Type == UserNotFoundListUserIdentityLinksNotFound
+}
+
+// SetProjNotFound sets ListUserIdentityLinksNotFound to ProjNotFound.
+func (s *ListUserIdentityLinksNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundListUserIdentityLinksNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if ListUserIdentityLinksNotFound is ProjNotFound.
+func (s ListUserIdentityLinksNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundListUserIdentityLinksNotFound returns new ListUserIdentityLinksNotFound from ProjNotFound.
+func NewProjNotFoundListUserIdentityLinksNotFound(v ProjNotFound) ListUserIdentityLinksNotFound {
+	var s ListUserIdentityLinksNotFound
+	s.SetProjNotFound(v)
+	return s
 }
 
 // SetUserNotFound sets ListUserIdentityLinksNotFound to UserNotFound.
@@ -129259,8 +129359,9 @@ type UserIdentityLink struct {
 	// The ID of the identity provider connection the account signs in through, not a revision ID. `getIdp`
 	// (`GET /idps/{idp_id}`) resolves it.
 	ConnectionID string `json:"connection_id"`
-	// The display name of the identity provider connection, such as `Google`, from its current
-	// configuration. Use it instead of `connection_id` to tell the link apart.
+	// The display name of the identity provider connection, such as `Google`. It is the name in the
+	// connection revision the project's live release pins, or in the newest revision when the live release
+	// does not pin the connection. Use it instead of `connection_id` to tell the link apart.
 	ConnectionName string `json:"connection_name"`
 	// When the account was linked to the user.
 	CreatedAt time.Time `json:"created_at"`

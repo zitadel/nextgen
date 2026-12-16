@@ -16,6 +16,10 @@ func (h *Handler) ListMyConsents(ctx context.Context, params api.ListMyConsentsP
 	if err != nil {
 		return nil, err
 	}
+	ctx, err = h.withPrimaryRuntime(ctx, self.ProjectID())
+	if err != nil {
+		return nil, err
+	}
 	consents, nextPage, err := h.consentService.ListMine(ctx, service.ListMyConsentsInput{
 		ProjectID: self.ProjectID(),
 		UserID:    self.UserID(),

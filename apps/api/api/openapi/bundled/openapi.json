@@ -1683,6 +1683,9 @@
             "$ref": "#/components/responses/listMyConsents-forbidden",
             "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n"
           },
+          "404": {
+            "$ref": "#/components/responses/listMyConsents-not-found"
+          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
           },
@@ -29204,7 +29207,7 @@
           },
           "connection_name": {
             "type": "string",
-            "description": "The display name of the identity provider connection, such as `Google`,\nfrom its current configuration. Use it instead of `connection_id` to tell\nthe link apart.\n",
+            "description": "The display name of the identity provider connection, such as `Google`.\nIt is the name in the connection revision the project's live release\npins, or in the newest revision when the live release does not pin the\nconnection. Use it instead of `connection_id` to tell the link apart.\n",
             "example": "Google"
           },
           "created_at": {
@@ -29239,6 +29242,26 @@
             ]
           }
         }
+      },
+      "proj-not_found": {
+        "description": "Project not found\n\nError code: proj.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "user-passkey": {
         "type": "object",
@@ -29675,26 +29698,6 @@
           "enabled"
         ]
       },
-      "proj-not_found": {
-        "description": "Project not found\n\nError code: proj.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "set-user-password-request": {
         "type": "object",
         "description": "The request body for setting the user's password.",
@@ -29921,7 +29924,7 @@
           },
           "client_name": {
             "type": "string",
-            "description": "The name the client is shown under: the client's name in the application\nit belongs to, or the application's name when the client has none. Absent\nfor a client whose name is not stored, such as a client that identifies\nitself by the URL of its metadata document, and for a client no\napplication of the project holds.\n",
+            "description": "The name the client is shown under: the client's name in the application\nit belongs to, or the application's name when the client has none. Absent\nfor a client whose name is not stored, such as a client that identifies\nitself by the URL of its metadata document, and for a client no\napplication of the project holds. The name comes from the application\nrevision the project's live release pins, or from the newest revision\nwhen the live release does not pin it.\n",
             "example": "Support assistant"
           },
           "resource": {
@@ -45221,6 +45224,13 @@
           "message": "the user was modified concurrently, retry the request"
         }
       },
+      "proj-not_found": {
+        "summary": "proj.not_found",
+        "value": {
+          "code": "proj.not_found",
+          "message": "project not found"
+        }
+      },
       "user-passkey_not_found": {
         "summary": "user.passkey_not_found",
         "value": {
@@ -45296,13 +45306,6 @@
         "value": {
           "code": "att.stale_challenge",
           "message": "The challenge is stale or was re-issued."
-        }
-      },
-      "proj-not_found": {
-        "summary": "proj.not_found",
-        "value": {
-          "code": "proj.not_found",
-          "message": "project not found"
         }
       },
       "proj-origin_not_allowed": {
@@ -47241,17 +47244,24 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
             "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
               }
@@ -48364,6 +48374,31 @@
           }
         }
       },
+      "listMyConsents-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found"
+                }
+              }
+            },
+            "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              }
+            }
+          }
+        }
+      },
       "revokeMyConsents-bad-request": {
         "description": "Bad Request",
         "content": {
@@ -48538,17 +48573,24 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
             "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
               }

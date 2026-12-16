@@ -108394,6 +108394,97 @@ func (s *ListMyConsentsForbidden) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ListMyConsentsNotFound as json.
+func (s ListMyConsentsNotFound) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s ListMyConsentsNotFound) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case ProjNotFoundListMyConsentsNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes ListMyConsentsNotFound from json.
+func (s *ListMyConsentsNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListMyConsentsNotFound to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "proj.not_found":
+					s.Type = ProjNotFoundListMyConsentsNotFound
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case ProjNotFoundListMyConsentsNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ListMyConsentsNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ListMyConsentsNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *ListMyConsentsResponse) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -108663,6 +108754,22 @@ func (s ListMyIdentityLinksNotFound) Encode(e *jx.Encoder) {
 
 func (s ListMyIdentityLinksNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case ProjNotFoundListMyIdentityLinksNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundListMyIdentityLinksNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -108705,6 +108812,9 @@ func (s *ListMyIdentityLinksNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "proj.not_found":
+					s.Type = ProjNotFoundListMyIdentityLinksNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundListMyIdentityLinksNotFound
 					found = true
@@ -108722,6 +108832,10 @@ func (s *ListMyIdentityLinksNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case ProjNotFoundListMyIdentityLinksNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
 	case UserNotFoundListMyIdentityLinksNotFound:
 		if err := s.UserNotFound.Decode(d); err != nil {
 			return err
@@ -112626,6 +112740,22 @@ func (s ListUserIdentityLinksNotFound) Encode(e *jx.Encoder) {
 
 func (s ListUserIdentityLinksNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case ProjNotFoundListUserIdentityLinksNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundListUserIdentityLinksNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -112668,6 +112798,9 @@ func (s *ListUserIdentityLinksNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "proj.not_found":
+					s.Type = ProjNotFoundListUserIdentityLinksNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundListUserIdentityLinksNotFound
 					found = true
@@ -112685,6 +112818,10 @@ func (s *ListUserIdentityLinksNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case ProjNotFoundListUserIdentityLinksNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
 	case UserNotFoundListUserIdentityLinksNotFound:
 		if err := s.UserNotFound.Decode(d); err != nil {
 			return err

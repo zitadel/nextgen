@@ -1500,6 +1500,36 @@ func TestUserService_SearchUsers(t *testing.T) {
 	})
 }
 
+// A link whose connection the request's release pins takes the name of the
+// pinned revision; a link it does not pin keeps the newest revision's name.
+func TestUserService_ListIdentityLinksNamesTheConnectionFromThePinnedRevision(t *testing.T) {
+	t.Parallel()
+
+	svc, stmts := newMockedUserService(t)
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
+		Release: &domain.Release{ID: "rel_1", ProjectID: "proj_1", Pointers: []domain.ReleasePointer{{
+			Kind:       domain.ReleasePointerKindIDP,
+			Handle:     "google",
+			RevisionID: "idprev_old",
+		}}},
+	})
+	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{
+		Items: []*domain.IDPIdentityLink{
+			{ID: "link_1", ConnectionID: "idp_1", ConnectionName: "Google new"},
+			{ID: "link_2", ConnectionID: "idp_2", ConnectionName: "Other"},
+		},
+	}, nil)
+	stmts.EXPECT().ListIDPConnectionRevisionsByID(gomock.Any(), "proj_1", []string{"idprev_old"}).Return([]*domain.IDPConnection{
+		{ID: "idp_1", RevisionID: "idprev_old", Document: []byte(`{"display_name":"Google old"}`)},
+	}, nil)
+
+	links, _, err := svc.ListIdentityLinks(ctx, service.ListIdentityLinksInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.NoError(t, err)
+	require.Len(t, links, 2)
+	assert.Equal(t, "Google old", links[0].ConnectionName)
+	assert.Equal(t, "Other", links[1].ConnectionName)
+}
+
 func TestUserService_SubResourceReadsSkipUserExistsWhenVerified(t *testing.T) {
 	t.Parallel()
 

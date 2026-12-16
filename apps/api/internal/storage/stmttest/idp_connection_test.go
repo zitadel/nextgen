@@ -200,6 +200,12 @@ func TestIDPConnectionStatements_ReviseAppendsRevision(t *testing.T) {
 		assert.Equal(t, slug, pinned.Slug)
 		assert.True(t, pinned.CreatedAt.Equal(byID.CreatedAt), "a revision reports the connection's created_at, not its own")
 
+		pinnedByID, err := d.stmts.ListIDPConnectionRevisionsByID(t.Context(), projectID, []string{firstRevisionID, "idprev_unknown"})
+		require.NoError(t, err)
+		require.Len(t, pinnedByID, 1, "a revision no row holds is left out")
+		assert.Equal(t, firstRevisionID, pinnedByID[0].RevisionID)
+		assert.JSONEq(t, string(v1Document), string(pinnedByID[0].Document), "the batch reads the pinned revision, not the newest")
+
 		newest, err := d.stmts.GetIDPConnectionRevision(t.Context(), projectID, entity.RevisionID)
 		require.NoError(t, err)
 		assert.True(t, byID.UpdatedAt.Equal(newest.UpdatedAt), "the get must report the revision it serves")

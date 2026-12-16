@@ -182,6 +182,38 @@ func TestConsentService_RevokeAllOfUser(t *testing.T) {
 	}
 }
 
+// A client the request's release pins names from that release's application
+// revision; a client it does not pin keeps the newest revision's name.
+func TestConsentService_ListMineNamesTheClientsFromThePinnedRevision(t *testing.T) {
+	t.Parallel()
+
+	svc, stmts := newConsentService(t)
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
+		Release: &domain.Release{ID: "rel_1", ProjectID: "proj_1", Pointers: []domain.ReleasePointer{{
+			Kind:       domain.ReleasePointerKindApplication,
+			Handle:     "shop",
+			RevisionID: "app_rev_old",
+		}}},
+	})
+	stmts.EXPECT().ListUserConsents(gomock.Any(), "proj_1", "user_1").Return([]*domain.Consent{
+		{ID: "consent_a", ClientID: "client_a"},
+		{ID: "consent_b", ClientID: "client_b"},
+	}, nil)
+	stmts.EXPECT().ListStoredClients(gomock.Any(), "proj_1", []string{"client_a", "client_b"}).Return([]*domain.StoredClient{
+		{ClientID: "client_a", Slug: "web", Document: []byte(`{"name":"Shop","clients":[{"slug":"web","client_id":"client_a","name":"Shop new"}]}`)},
+		{ClientID: "client_b", Slug: "api", Document: []byte(`{"name":"Support assistant","clients":[{"slug":"api","client_id":"client_b"}]}`)},
+	}, nil)
+	stmts.EXPECT().ListApplicationRevisionsByID(gomock.Any(), "proj_1", []string{"app_rev_old"}).Return([]*domain.Application{
+		{ID: "app_1", Document: []byte(`{"name":"Shop","clients":[{"slug":"web","client_id":"client_a","name":"Shop old"}]}`)},
+	}, nil)
+
+	got, _, err := svc.ListMine(ctx, service.ListMyConsentsInput{ProjectID: "proj_1", UserID: "user_1"})
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, "Shop old", got[0].ClientName)
+	assert.Equal(t, "Support assistant", got[1].ClientName)
+}
+
 // A consent is named by its client's name in the application that stores the
 // client, or by the application's name when the client has none. A client no
 // application holds keeps no name.

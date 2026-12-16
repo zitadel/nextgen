@@ -1033,8 +1033,51 @@ func (s *userService) ListIdentityLinks(ctx context.Context, input ListIdentityL
 			return nil, "", err
 		}
 	}
+	if err := s.nameIdentityLinks(ctx, input.ProjectID, result.Items); err != nil {
+		return nil, "", err
+	}
 
 	return result.Items, string(result.NextCursor), nil
+}
+
+// nameIdentityLinks sets ConnectionName on each link of page from the
+// connection revision the request's release pins, in one read for the page.
+// A link whose connection the release does not pin keeps the newest revision's
+// name, and a request with no release changes nothing.
+func (s *userService) nameIdentityLinks(ctx context.Context, projectID string, page []*domain.IDPIdentityLink) (err error) {
+	ctx, end := startSpan(ctx, "UserService.nameIdentityLinks")
+	defer end(&err)
+
+	resolution := RuntimeResolutionFromContext(ctx)
+	if resolution == nil || resolution.Release == nil {
+		return nil
+	}
+	pins := resolution.Release.Pins(domain.ReleasePointerKindIDP)
+	if len(pins) == 0 {
+		return nil
+	}
+	revisionIDs := make([]string, 0, len(pins))
+	for _, pin := range pins {
+		revisionIDs = append(revisionIDs, pin.RevisionID)
+	}
+	pinned, err := s.v2Pool.Statements().ListIDPConnectionRevisionsByID(ctx, projectID, revisionIDs)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to read the connections the release pins")
+	}
+	names := make(map[string]string, len(pinned))
+	for _, connection := range pinned {
+		document, err := domain.ParseIDPConnectionDocument(connection.Document)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to parse the connection the release pins")
+		}
+		names[connection.ID] = document.DisplayName
+	}
+	for _, link := range page {
+		if name, ok := names[link.ConnectionID]; ok {
+			link.ConnectionName = name
+		}
+	}
+	return nil
 }
 
 // ListUserTeams serves the user's team roster one page at a time, each entry
