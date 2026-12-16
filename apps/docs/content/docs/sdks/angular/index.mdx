@@ -45,28 +45,41 @@ Add the SDK to your app:
 
 ## Wire the SDK into your app
 
-Configure Zitadel once and pass the handle to the standalone component. `./zitadel-project` is the module the script in [Local development](#local-development) writes from `.env.local`:
+Register Zitadel once in `app.config.ts`, then use the standalone components without a project input. `./zitadel-project` is the module the script in [Local development](#local-development) writes from `.env.local`:
+
+```ts
+// app.config.ts
+import { ApplicationConfig } from "@angular/core";
+import { provideRouter } from "@angular/router";
+import { provideZitadel } from "@zitadel/sdk-angular";
+import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from "./zitadel-project";
+import { routes } from "./app.routes";
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideZitadel({
+      projectId: ZITADEL_PROJECT_ID,
+      publishableKey: ZITADEL_PUBLISHABLE_KEY,
+      proxyPath: "/__nextgen",
+    }),
+    provideRouter(routes),
+  ],
+};
+```
 
 ```ts
 import { Component } from "@angular/core";
-import { ZitadelLogin, configureZitadel } from "@zitadel/sdk-angular";
-import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from "./zitadel-project";
-
-const project = configureZitadel({
-  projectId: ZITADEL_PROJECT_ID,
-  publishableKey: ZITADEL_PUBLISHABLE_KEY,
-  proxyPath: "/__nextgen",
-});
+import { ZitadelLogin } from "@zitadel/sdk-angular";
 
 @Component({
   standalone: true,
   imports: [ZitadelLogin],
-  template: `<zitadel-auth-login [project]="project" purpose="login" postSignInUrl="/" />`,
+  template: `<zitadel-auth-login purpose="login" postSignInUrl="/" />`,
 })
-export class LoginPage {
-  project = project;
-}
+export class LoginPage {}
 ```
+
+`configureZitadel` still works for an app that needs a second project. Its handle, passed as `[project]`, wins over the provided project.
 
 ## Local development
 
@@ -134,7 +147,7 @@ Name it in `angular.json`, under the project's `architect.serve.options`: `"prox
 
 | Prop | Type | Default | Components | Description |
 | --- | --- | --- | --- | --- |
-| `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle that `configureZitadel` returns. Wins over `projectId` and `proxyPath`. |
+| `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle that `configureZitadel` returns. Wins over the project from `provideZitadel()` and over `projectId` and `proxyPath`. |
 | `projectId` | `string` | unset | Login, Logout, Session | The project ID. Read when you pass no `project` handle. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | The same-origin path the component calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | The purpose of the flow. |
