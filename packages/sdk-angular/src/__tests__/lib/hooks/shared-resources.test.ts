@@ -2,7 +2,9 @@ import { applySession } from "@zitadel/api-mock";
 import { it as mockIt } from "@zitadel/api-mock/vitest-browser";
 import { Component, inject, PendingTasks, provideEnvironmentInitializer } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
+import { provideLocationMocks } from "@angular/common/testing";
 import { bootstrapApplication, provideClientHydration } from "@angular/platform-browser";
+import { provideRouter, withEnabledBlockingInitialNavigation } from "@angular/router";
 import { configureZitadel } from "@zitadel/sdk-core/config";
 import { sessionStore, userStore } from "@zitadel/sdk-core/session";
 import { commands } from "vitest/browser";
@@ -10,6 +12,7 @@ import { describe, expect, vi } from "vitest";
 
 import { SharedResources } from "../../../lib/hooks/shared-resources";
 import { ServiceHarness } from "./bind-harness.component";
+import { FIRST_STATUSES, ROUTED, RoutedRoot } from "./routed-harness.component";
 
 const PROJECT_ID = "angular-shared";
 
@@ -127,6 +130,51 @@ describe("SharedResources", () => {
     expect(appRef.injector.get(SharedResources).bind(userStore()).status()).toBe("authenticated");
     appRef.destroy();
   });
+
+  it.for([
+    { navigation: "non-blocking", features: [] },
+    { navigation: "blocking", features: [withEnabledBlockingInitialNavigation()] },
+  ])(
+    "leaves injectSession() at loading in a page that a $navigation initial navigation hydrates",
+    async ({ features }) => {
+      const rendered = new DOMParser().parseFromString(
+        await commands.renderRoutedServer(),
+        "text/html",
+      );
+      document.body.replaceChildren(...rendered.body.childNodes);
+      const serverRendered = document.body.querySelector("routed-harness span");
+      expect(serverRendered?.textContent).toBe("loading");
+      applySession(null);
+      await sessionStore().refresh();
+      const first: string[] = [];
+
+      const appRef = await bootstrapApplication(RoutedRoot, {
+        providers: [
+          provideClientHydration(),
+          provideLocationMocks(),
+          provideRouter(ROUTED, ...features),
+          {
+            provide: FIRST_STATUSES,
+            useValue: (value: string) => {
+              first.push(value);
+            },
+          },
+        ],
+      });
+
+      try {
+        await vi.waitFor(() => {
+          expect(document.body.querySelector("routed-harness span")?.textContent).toBe(
+            "unauthenticated",
+          );
+        });
+        expect(first).toEqual(["loading"]);
+      } finally {
+        appRef.destroy();
+        document.body.replaceChildren();
+      }
+    },
+  );
 
   it("stops following the store when the application is destroyed", async () => {
     applySession(SIGNED_IN);

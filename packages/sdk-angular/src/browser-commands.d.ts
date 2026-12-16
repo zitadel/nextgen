@@ -6,6 +6,7 @@ declare module "vitest/browser" {
       template: string,
       bindings?: Readonly<Record<string, unknown>>,
     ) => Promise<string>;
+    renderRoutedServer: () => Promise<string>;
     renderGuardedServer: (guard: "signedIn" | "signedOut") => Promise<string>;
   }
 }

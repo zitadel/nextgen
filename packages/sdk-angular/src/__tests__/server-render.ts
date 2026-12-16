@@ -11,6 +11,7 @@ import { bootstrapApplication, provideClientHydration } from "@angular/platform-
 import { provideServerRendering, renderApplication } from "@angular/platform-server";
 
 import { BindHarness, ServiceHarness, UserBindHarness } from "./lib/hooks/bind-harness.component";
+import { ROUTED, RoutedRoot } from "./lib/hooks/routed-harness.component";
 import { ZitadelLogin } from "../lib/zitadel-login.component";
 import { ZitadelLogout } from "../lib/zitadel-logout.component";
 import { ZitadelSession } from "../lib/zitadel-session.component";
@@ -112,4 +113,30 @@ export async function renderGuardedServer(guard: "signedIn" | "signedOut"): Prom
     return "rendered";
   }
   return failures.join(" | ");
+}
+
+/**
+ * Renders a routed application whose page reads the session service, behind `signedOut()`.
+ *
+ * @returns The rendered document.
+ */
+export async function renderRoutedServer(): Promise<string> {
+  return renderApplication(
+    (context) =>
+      bootstrapApplication(
+        RoutedRoot,
+        {
+          providers: [
+            provideServerRendering(),
+            provideClientHydration(),
+            provideRouter(ROUTED, withEnabledBlockingInitialNavigation()),
+          ],
+        },
+        context,
+      ),
+    {
+      document: "<!doctype html><html><head></head><body><app-root></app-root></body></html>",
+      url: "/",
+    },
+  );
 }

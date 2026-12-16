@@ -292,6 +292,8 @@ If your app renders on the server, mount the component on the client only, after
 
 The check below opens three pages. `/login` renders the login component as shown above, `/register` renders the same component with `purpose="register"`, and `/profile` renders the session component, which shows who is signed in and signs them out.
 
+The signals of `ZitadelSessionService` and `ZitadelUserService` are shared by the whole application, so a page that the initial navigation hydrates can show the answer in its first render. If a page must hydrate with the server's `loading` markup, use `injectSession()` or `injectUser()` in its component.
+
 ## Check that sign-in works
 
 1. Run `npm start`, which writes `src/app/zitadel-project.ts` first.

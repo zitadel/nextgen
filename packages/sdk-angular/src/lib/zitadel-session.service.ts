@@ -15,6 +15,12 @@ import { ZITADEL_SESSION_STORE } from "./session-store.token.js";
  *
  * Every field is a read-only signal, so it works with zoneless change detection and `OnPush`. On a
  * server, and while a server-rendered page hydrates, the status is `loading` and nothing is read.
+ * The signals are shared by the whole application, so they follow the store as soon as the root
+ * component is bootstrapped. A page that the initial navigation hydrates can therefore show the
+ * answer in its first render. When a server-rendered page must hydrate with the server's `loading`
+ * markup, read the session in its component with {@link injectSession}, which waits for that
+ * component's own render.
+ *
  * `loading` means unknown and `error` means no answer. Neither means signed out. Code that must have
  * the answer before it decides anything awaits {@link ZitadelSessionService.settled}. To protect a
  * route, use the `signedIn()` guard of `@zitadel/sdk-angular/router`.
