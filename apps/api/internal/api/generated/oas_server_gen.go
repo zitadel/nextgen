@@ -3023,6 +3023,27 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/branding
 	PublishBranding(ctx context.Context, req *Branding, params PublishBrandingParams) (PublishBrandingRes, error)
+	// PublishConfiguration implements publishConfiguration operation.
+	//
+	// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
+	// `integrity_mode` is `validate_on_save`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
+	// stays as it is. The change is checked against all of it: a schema against the flows that collect its
+	// fields, a flow against its schema and the authentication policy, a policy against the flows that
+	// have to meet it.
+	//
+	// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
+	// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
+	// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
+	// resource it finds.
+	//
+	// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
+	// writing it.
+	//
+	// POST /projects/{project_id}/apply
+	PublishConfiguration(ctx context.Context, req *ApplyRequest, params PublishConfigurationParams) (PublishConfigurationRes, error)
 	// PublishFlowDefinition implements publishFlowDefinition operation.
 	//
 	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
@@ -3139,7 +3160,31 @@ type Handler interface {
 	// the people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/branding
-	PublishPlatformBranding(ctx context.Context, req *Branding) (PublishPlatformBrandingRes, error)
+	PublishPlatformBranding(ctx context.Context, req *Branding, params PublishPlatformBrandingParams) (PublishPlatformBrandingRes, error)
+	// PublishPlatformConfiguration implements publishPlatformConfiguration operation.
+	//
+	// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
+	// `integrity_mode` is `validate_on_save`; any other project answers `409` with
+	// `integrity.mode_mismatch`.
+	//
+	// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
+	// stays as it is. The change is checked against all of it: a schema against the flows that collect its
+	// fields, a flow against its schema and the authentication policy, a policy against the flows that
+	// have to meet it.
+	//
+	// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
+	// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
+	// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
+	// resource it finds.
+	//
+	// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
+	// writing it.
+	//
+	// The platform's own `publishConfiguration`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/apply
+	PublishPlatformConfiguration(ctx context.Context, req *ApplyRequest) (PublishPlatformConfigurationRes, error)
 	// PublishPlatformFlowDefinition implements publishPlatformFlowDefinition operation.
 	//
 	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
@@ -3162,7 +3207,7 @@ type Handler interface {
 	// [flow definition]: /docs/concepts/flows-and-schemas
 	//
 	// POST /platform/flow_definitions
-	PublishPlatformFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest) (PublishPlatformFlowDefinitionRes, error)
+	PublishPlatformFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest, params PublishPlatformFlowDefinitionParams) (PublishPlatformFlowDefinitionRes, error)
 	// PublishPlatformIdp implements publishPlatformIdp operation.
 	//
 	// Creates or revises an identity provider, an external sign-in such as Google, from its connection
@@ -3209,7 +3254,7 @@ type Handler interface {
 	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/idps
-	PublishPlatformIdp(ctx context.Context, req *CreateIdpRequest) (PublishPlatformIdpRes, error)
+	PublishPlatformIdp(ctx context.Context, req *CreateIdpRequest, params PublishPlatformIdpParams) (PublishPlatformIdpRes, error)
 	// PublishPlatformPolicy implements publishPlatformPolicy operation.
 	//
 	// Publishes one policy of the project as a new immutable revision, creating the policy on its first
@@ -3236,7 +3281,7 @@ type Handler interface {
 	// people who use the console, the CLI and other clients of the platform.
 	//
 	// POST /platform/policies
-	PublishPlatformPolicy(ctx context.Context, req PublishPolicyRequest) (PublishPlatformPolicyRes, error)
+	PublishPlatformPolicy(ctx context.Context, req PublishPolicyRequest, params PublishPlatformPolicyParams) (PublishPlatformPolicyRes, error)
 	// PublishPlatformSchema implements publishPlatformSchema operation.
 	//
 	// Publishes a user schema, the JSON Schema that says which attributes a user has and which attribute

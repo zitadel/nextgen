@@ -449,8 +449,8 @@ func TestOnlyTheseToolsAreHeavy(t *testing.T) {
 
 	// buildRelease takes the files of .zitadel/ as written on disk, and its
 	// input repeats the schema of every kind of config; so does the
-	// platform's.
-	assert.Equal(t, []string{"buildPlatformRelease", "buildRelease"}, heavy)
+	// platform's. publishConfiguration takes the same bundle.
+	assert.Equal(t, []string{"publishPlatformConfiguration", "buildPlatformRelease", "publishConfiguration", "buildRelease"}, heavy)
 }
 
 // The tool sets are the spec's tags, each operation in the set of its one
@@ -464,7 +464,8 @@ func TestToolSetsAreTheSpecsTags(t *testing.T) {
 	assert.Equal(t, []string{
 		"applications", "branding", "build_platform_release", "build_release", "delegations", "deployments", "events",
 		"flow_definitions", "identity_providers", "invitations",
-		"oauth_settings", "platform", "platform_accounts", "policies", "previews", "projects", "releases",
+		"oauth_settings", "platform", "platform_accounts", "policies", "previews", "projects",
+		"publish_configuration", "publish_platform_configuration", "releases",
 		"role_assignments", "schemas", "search", "sessions", "teams", "users",
 		"variables",
 	}, sets)

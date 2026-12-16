@@ -297,9 +297,17 @@ export abstract class EnvironmentCommand extends BaseCommand {
     if (!replacedIn("validate_on_save", this.id ?? "")) {
       return connection;
     }
-    const project = await connection.client.getProject(connection.projectId);
-    if (replacedIn(project.integrity_mode, this.id ?? "")) {
-      throw refusalError(REPLACED_BY_MODE_REFUSAL, { instead: insteadIn(project.integrity_mode) });
+    // A project that cannot be read is the command's own to report.
+    const mode = await connection.client
+      .getProject(connection.projectId)
+      .then((project) => {
+        return project.integrity_mode;
+      })
+      .catch(() => {
+        return undefined;
+      });
+    if (replacedIn(mode, this.id ?? "")) {
+      throw refusalError(REPLACED_BY_MODE_REFUSAL, { instead: `zitadel ${insteadIn(mode)}` });
     }
 
     return connection;

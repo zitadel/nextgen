@@ -3,6 +3,14 @@
 package api
 
 // setDefaults set default value of fields.
+func (s *ApplyRequest) setDefaults() {
+	{
+		val := bool(false)
+		s.DryRun.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *AuthenticationEvaluateFacts) setDefaults() {
 	{
 		var defaultVal0 []CompletedFactor
@@ -168,22 +176,6 @@ func (s *PasswordSetEvaluateFacts) setDefaults() {
 	{
 		var defaultVal0 []bool
 		s.HistoryMatches = defaultVal0
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *PatchProjectRequest) setDefaults() {
-	{
-		val := IntegrityMode("off")
-		s.IntegrityMode.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *ProjectDetailResponse) setDefaults() {
-	{
-		val := IntegrityMode("off")
-		s.IntegrityMode.SetTo(val)
 	}
 }
 

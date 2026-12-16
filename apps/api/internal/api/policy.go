@@ -31,6 +31,20 @@ func (h *Handler) PublishPolicy(ctx context.Context, req api.PublishPolicyReques
 	if err != nil {
 		return nil, err
 	}
+	if output, ok, err := h.integritySave(ctx, service.BuildReleaseInput{
+		ProjectID: string(params.ProjectID),
+		Policies:  []service.BuildPolicy{{Name: name, Config: config}},
+	}, params.ExpectedVersion); ok || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		for _, saved := range output.Content.Policies {
+			if saved.Name == name {
+				return toAPIPolicy(saved)
+			}
+		}
+		return nil, domain.ErrInternal(nil).WithMessage("the saved policy is not live")
+	}
 	entity, err := h.policyService.Publish(ctx, service.PublishPolicyInput{
 		ProjectID: string(params.ProjectID),
 		Name:      name,

@@ -3511,6 +3511,30 @@ func (UnimplementedHandler) PublishBranding(ctx context.Context, req *Branding, 
 	return r, ht.ErrNotImplemented
 }
 
+// PublishConfiguration implements publishConfiguration operation.
+//
+// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
+// `integrity_mode` is `validate_on_save`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
+// stays as it is. The change is checked against all of it: a schema against the flows that collect its
+// fields, a flow against its schema and the authentication policy, a policy against the flows that
+// have to meet it.
+//
+// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
+// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
+// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
+// resource it finds.
+//
+// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
+// writing it.
+//
+// POST /projects/{project_id}/apply
+func (UnimplementedHandler) PublishConfiguration(ctx context.Context, req *ApplyRequest, params PublishConfigurationParams) (r PublishConfigurationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PublishFlowDefinition implements publishFlowDefinition operation.
 //
 // Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
@@ -3636,7 +3660,34 @@ func (UnimplementedHandler) PublishPlatformApplication(ctx context.Context, req 
 // the people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/branding
-func (UnimplementedHandler) PublishPlatformBranding(ctx context.Context, req *Branding) (r PublishPlatformBrandingRes, _ error) {
+func (UnimplementedHandler) PublishPlatformBranding(ctx context.Context, req *Branding, params PublishPlatformBrandingParams) (r PublishPlatformBrandingRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PublishPlatformConfiguration implements publishPlatformConfiguration operation.
+//
+// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
+// `integrity_mode` is `validate_on_save`; any other project answers `409` with
+// `integrity.mode_mismatch`.
+//
+// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
+// stays as it is. The change is checked against all of it: a schema against the flows that collect its
+// fields, a flow against its schema and the authentication policy, a policy against the flows that
+// have to meet it.
+//
+// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
+// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
+// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
+// resource it finds.
+//
+// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
+// writing it.
+//
+// The platform's own `publishConfiguration`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/apply
+func (UnimplementedHandler) PublishPlatformConfiguration(ctx context.Context, req *ApplyRequest) (r PublishPlatformConfigurationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3662,7 +3713,7 @@ func (UnimplementedHandler) PublishPlatformBranding(ctx context.Context, req *Br
 // [flow definition]: /docs/concepts/flows-and-schemas
 //
 // POST /platform/flow_definitions
-func (UnimplementedHandler) PublishPlatformFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest) (r PublishPlatformFlowDefinitionRes, _ error) {
+func (UnimplementedHandler) PublishPlatformFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest, params PublishPlatformFlowDefinitionParams) (r PublishPlatformFlowDefinitionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3712,7 +3763,7 @@ func (UnimplementedHandler) PublishPlatformFlowDefinition(ctx context.Context, r
 // people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/idps
-func (UnimplementedHandler) PublishPlatformIdp(ctx context.Context, req *CreateIdpRequest) (r PublishPlatformIdpRes, _ error) {
+func (UnimplementedHandler) PublishPlatformIdp(ctx context.Context, req *CreateIdpRequest, params PublishPlatformIdpParams) (r PublishPlatformIdpRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3742,7 +3793,7 @@ func (UnimplementedHandler) PublishPlatformIdp(ctx context.Context, req *CreateI
 // people who use the console, the CLI and other clients of the platform.
 //
 // POST /platform/policies
-func (UnimplementedHandler) PublishPlatformPolicy(ctx context.Context, req PublishPolicyRequest) (r PublishPlatformPolicyRes, _ error) {
+func (UnimplementedHandler) PublishPlatformPolicy(ctx context.Context, req PublishPolicyRequest, params PublishPlatformPolicyParams) (r PublishPlatformPolicyRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -4,15 +4,39 @@ content:
   application/json:
     schema:
       oneOf:
+        - $ref: '../../../components/schemas/errors/app-registered.yaml'
+        - $ref: '../../../components/schemas/errors/app-revision_conflict.yaml'
+        - $ref: '../../../components/schemas/errors/dep-conflict.yaml'
         - $ref: '../../../components/schemas/errors/idp-revision_conflict.yaml'
         - $ref: '../../../components/schemas/errors/idp-issuer_taken.yaml'
+        - $ref: '../../../components/schemas/errors/integrity-version_conflict.yaml'
+        - $ref: '../../../components/schemas/errors/pol-revision_conflict.yaml'
+        - $ref: '../../../components/schemas/errors/rel-revoked.yaml'
       discriminator:
         propertyName: code
         mapping:
+          app.registered: '../../../components/schemas/errors/app-registered.yaml'
+          app.revision_conflict: '../../../components/schemas/errors/app-revision_conflict.yaml'
+          dep.conflict: '../../../components/schemas/errors/dep-conflict.yaml'
           idp.revision_conflict: '../../../components/schemas/errors/idp-revision_conflict.yaml'
           idp.issuer_taken: '../../../components/schemas/errors/idp-issuer_taken.yaml'
+          integrity.version_conflict: '../../../components/schemas/errors/integrity-version_conflict.yaml'
+          pol.revision_conflict: '../../../components/schemas/errors/pol-revision_conflict.yaml'
+          rel.revoked: '../../../components/schemas/errors/rel-revoked.yaml'
     examples:
+      app.registered:
+        $ref: '../../../components/examples/errors/app-registered.yaml'
+      app.revision_conflict:
+        $ref: '../../../components/examples/errors/app-revision_conflict.yaml'
+      dep.conflict:
+        $ref: '../../../components/examples/errors/dep-conflict.yaml'
       idp.revision_conflict:
         $ref: '../../../components/examples/errors/idp-revision_conflict.yaml'
       idp.issuer_taken:
         $ref: '../../../components/examples/errors/idp-issuer_taken.yaml'
+      integrity.version_conflict:
+        $ref: '../../../components/examples/errors/integrity-version_conflict.yaml'
+      pol.revision_conflict:
+        $ref: '../../../components/examples/errors/pol-revision_conflict.yaml'
+      rel.revoked:
+        $ref: '../../../components/examples/errors/rel-revoked.yaml'

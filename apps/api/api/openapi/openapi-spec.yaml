@@ -355,6 +355,8 @@ paths:
     $ref: endpoints/releases/methods.yaml
   /projects/{project_id}/releases/build:
     $ref: endpoints/releases/build/methods.yaml
+  /projects/{project_id}/apply:
+    $ref: endpoints/apply/methods.yaml
   /projects/{project_id}/releases/{release_id}:
     $ref: endpoints/releases/by_id/methods.yaml
   /projects/{project_id}/releases/{release_id}/revoke:

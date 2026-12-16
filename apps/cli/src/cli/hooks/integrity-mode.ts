@@ -3,7 +3,7 @@ import type { Hook } from "@oclif/core";
 import { createZitadelClient } from "@/lib/backend";
 import { Environment } from "@/lib/environment";
 import { Folder } from "@/lib/folder";
-import { listsCommands, replacedIn } from "@/lib/integrity-mode";
+import { addedIn, listsCommands, replacedIn } from "@/lib/integrity-mode";
 import { resolveCwd } from "@/lib/paths";
 import { LocalRuntime, ZitadelRuntime } from "@/lib/server";
 
@@ -53,6 +53,9 @@ const hook: Hook<"init"> = async ({ id, argv, config }) => {
     for (const command of config.commands) {
       if (replacedIn(project.integrity_mode, command.id)) {
         command.hidden = true;
+      }
+      if (addedIn(project.integrity_mode, command.id)) {
+        command.hidden = false;
       }
     }
   } catch {

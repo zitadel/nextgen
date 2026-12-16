@@ -217,6 +217,16 @@ connected to it always reads the ones that match the server.
   client's `client_id`. `declared: true` marks an application a release
   declares from `.zitadel/applications/`; `declared: false` marks one registered
   through the API. Neither command returns a client secret.
+- **A project whose `integrity_mode` is `validate_on_save` has no `deploy`.**
+  `project get` shows the mode when it is not `off`. In that mode run `apply`
+  (the whole `.zitadel/`) or `apply <file>` (one resource): the change is
+  checked against everything else that is live, then it is live at once
+  (`Saved. Live now.`) or refused with `E_VALIDATION`, whose
+  `details.failures` name each `resource`, `rule`, `field` and `message`.
+  `apply --dry-run` checks and saves nothing. `deploy`, `release` and
+  `deployment` are left out of `--help` and `commands` there, and running one
+  fails with `E_VALIDATION` naming `apply`. In any other mode `apply` fails
+  with `integrity.mode_mismatch`.
 - **Origins.** `zitadel origin add <url> --kind primary|preview`, `origin list`
   and `origin rm <url>` manage the URLs a project serves: a `primary` origin is
   where the app is served, a `preview` pattern (it may hold a `*`) is where

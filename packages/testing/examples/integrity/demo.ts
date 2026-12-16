@@ -87,6 +87,10 @@ async function main(): Promise<void> {
         console.log(indent(JSON.stringify(body, null, 2), "> "));
       }
       console.log(`< ${answer.status}`);
+      const version = response.headers.get("zitadel-version");
+      if (version !== null) {
+        console.log(`< zitadel-version: ${version}`);
+      }
       if (answer.body !== undefined) {
         console.log(indent(JSON.stringify(redact(answer.body), null, 2), "< "));
       }

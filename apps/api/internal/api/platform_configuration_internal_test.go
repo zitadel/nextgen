@@ -80,7 +80,7 @@ var platformAdminOnlyOperations = []string{
 	"PublishIdp",
 	"PublishPolicy",
 	"AddProjectOrigin",
-	"CreateRelease", "BuildRelease", "RevokeRelease",
+	"CreateRelease", "BuildRelease", "RevokeRelease", "PublishConfiguration",
 	"PublishSchema",
 	"SetVariables", "DeleteVariable",
 }

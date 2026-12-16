@@ -68,7 +68,7 @@ func integrityFailures(resource string, err domain.Error) []domain.IntegrityFail
 	message := integrityWording.Replace(text)
 	if match := integrityRequiredFields.FindStringSubmatch(text); match != nil {
 		var failures []domain.IntegrityFailure
-		for _, field := range strings.Fields(match[1]) {
+		for field := range strings.FieldsSeq(match[1]) {
 			failures = append(failures, domain.IntegrityFailure{
 				Resource: resource,
 				Rule:     domain.IntegrityRuleRequiredFieldNotCollected,

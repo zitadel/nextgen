@@ -1,0 +1,25 @@
+title: ApplyConfigurationResponse
+type: object
+description: The outcome of an accepted change.
+required:
+  - version
+  - live
+  - resources
+properties:
+  version:
+    type: string
+    description: |
+      Names the project's live configuration. Opaque. Send it as
+      `expected_version` to refuse a later write made on top of something
+      else. Empty when nothing is live yet, which only a dry run answers.
+    example: dep_01KX3RG8A7F0N9WD3P2E4YM5C2
+  live:
+    type: boolean
+    description: Whether the change is live. False for a dry run.
+  resources:
+    type: array
+    description: Every resource of the live configuration, the saved ones included.
+    items:
+      type: string
+      description: The resource's kind and handle.
+      example: flow_definition/default-login

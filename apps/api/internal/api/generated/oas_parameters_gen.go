@@ -24809,6 +24809,11 @@ type PublishBrandingParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
 }
 
 func unpackPublishBrandingParams(packed middleware.Parameters) (params PublishBrandingParams) {
@@ -24819,10 +24824,170 @@ func unpackPublishBrandingParams(packed middleware.Parameters) (params PublishBr
 		}
 		params.ProjectID = packed[key].(ProjectID)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "expected_version",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ExpectedVersion = v.(OptString)
+		}
+	}
 	return params
 }
 
 func decodePublishBrandingParams(args [1]string, argsEscaped bool, r *http.Request) (params PublishBrandingParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: project_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "project_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotProjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID = ProjectID(paramsDotProjectIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ProjectID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: expected_version.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotExpectedVersionVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotExpectedVersionVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ExpectedVersion.SetTo(paramsDotExpectedVersionVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ExpectedVersion.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     128,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expected_version",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// PublishConfigurationParams is parameters of publishConfiguration operation.
+type PublishConfigurationParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
+func unpackPublishConfigurationParams(packed middleware.Parameters) (params PublishConfigurationParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "path",
+		}
+		params.ProjectID = packed[key].(ProjectID)
+	}
+	return params
+}
+
+func decodePublishConfigurationParams(args [1]string, argsEscaped bool, r *http.Request) (params PublishConfigurationParams, _ error) {
 	// Decode path: project_id.
 	if err := func() error {
 		param := args[0]
@@ -24891,6 +25056,11 @@ type PublishFlowDefinitionParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
 }
 
 func unpackPublishFlowDefinitionParams(packed middleware.Parameters) (params PublishFlowDefinitionParams) {
@@ -24901,10 +25071,20 @@ func unpackPublishFlowDefinitionParams(packed middleware.Parameters) (params Pub
 		}
 		params.ProjectID = packed[key].(ProjectID)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "expected_version",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ExpectedVersion = v.(OptString)
+		}
+	}
 	return params
 }
 
 func decodePublishFlowDefinitionParams(args [1]string, argsEscaped bool, r *http.Request) (params PublishFlowDefinitionParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
 	// Decode path: project_id.
 	if err := func() error {
 		param := args[0]
@@ -24965,6 +25145,74 @@ func decodePublishFlowDefinitionParams(args [1]string, argsEscaped bool, r *http
 			Err:  err,
 		}
 	}
+	// Decode query: expected_version.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotExpectedVersionVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotExpectedVersionVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ExpectedVersion.SetTo(paramsDotExpectedVersionVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ExpectedVersion.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     128,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expected_version",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
@@ -24973,6 +25221,11 @@ type PublishIdpParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
 }
 
 func unpackPublishIdpParams(packed middleware.Parameters) (params PublishIdpParams) {
@@ -24983,10 +25236,20 @@ func unpackPublishIdpParams(packed middleware.Parameters) (params PublishIdpPara
 		}
 		params.ProjectID = packed[key].(ProjectID)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "expected_version",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ExpectedVersion = v.(OptString)
+		}
+	}
 	return params
 }
 
 func decodePublishIdpParams(args [1]string, argsEscaped bool, r *http.Request) (params PublishIdpParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
 	// Decode path: project_id.
 	if err := func() error {
 		param := args[0]
@@ -25044,6 +25307,74 @@ func decodePublishIdpParams(args [1]string, argsEscaped bool, r *http.Request) (
 		return params, &ogenerrors.DecodeParamError{
 			Name: "project_id",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: expected_version.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotExpectedVersionVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotExpectedVersionVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ExpectedVersion.SetTo(paramsDotExpectedVersionVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ExpectedVersion.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     128,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expected_version",
+			In:   "query",
 			Err:  err,
 		}
 	}
@@ -25115,14 +25446,408 @@ func decodePublishPlatformApplicationParams(args [0]string, argsEscaped bool, r 
 	return params, nil
 }
 
+// PublishPlatformBrandingParams is parameters of publishPlatformBranding operation.
+type PublishPlatformBrandingParams struct {
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
+}
+
+func unpackPublishPlatformBrandingParams(packed middleware.Parameters) (params PublishPlatformBrandingParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "expected_version",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodePublishPlatformBrandingParams(args [0]string, argsEscaped bool, r *http.Request) (params PublishPlatformBrandingParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: expected_version.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotExpectedVersionVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotExpectedVersionVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ExpectedVersion.SetTo(paramsDotExpectedVersionVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ExpectedVersion.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     128,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expected_version",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// PublishPlatformFlowDefinitionParams is parameters of publishPlatformFlowDefinition operation.
+type PublishPlatformFlowDefinitionParams struct {
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
+}
+
+func unpackPublishPlatformFlowDefinitionParams(packed middleware.Parameters) (params PublishPlatformFlowDefinitionParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "expected_version",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodePublishPlatformFlowDefinitionParams(args [0]string, argsEscaped bool, r *http.Request) (params PublishPlatformFlowDefinitionParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: expected_version.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotExpectedVersionVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotExpectedVersionVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ExpectedVersion.SetTo(paramsDotExpectedVersionVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ExpectedVersion.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     128,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expected_version",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// PublishPlatformIdpParams is parameters of publishPlatformIdp operation.
+type PublishPlatformIdpParams struct {
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
+}
+
+func unpackPublishPlatformIdpParams(packed middleware.Parameters) (params PublishPlatformIdpParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "expected_version",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodePublishPlatformIdpParams(args [0]string, argsEscaped bool, r *http.Request) (params PublishPlatformIdpParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: expected_version.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotExpectedVersionVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotExpectedVersionVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ExpectedVersion.SetTo(paramsDotExpectedVersionVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ExpectedVersion.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     128,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expected_version",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// PublishPlatformPolicyParams is parameters of publishPlatformPolicy operation.
+type PublishPlatformPolicyParams struct {
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
+}
+
+func unpackPublishPlatformPolicyParams(packed middleware.Parameters) (params PublishPlatformPolicyParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "expected_version",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodePublishPlatformPolicyParams(args [0]string, argsEscaped bool, r *http.Request) (params PublishPlatformPolicyParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: expected_version.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotExpectedVersionVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotExpectedVersionVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ExpectedVersion.SetTo(paramsDotExpectedVersionVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ExpectedVersion.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     128,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expected_version",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // PublishPlatformSchemaParams is parameters of publishPlatformSchema operation.
 type PublishPlatformSchemaParams struct {
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
 }
 
 func unpackPublishPlatformSchemaParams(packed middleware.Parameters) (params PublishPlatformSchemaParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "expected_version",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ExpectedVersion = v.(OptString)
+		}
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "team_id",
@@ -25137,6 +25862,74 @@ func unpackPublishPlatformSchemaParams(packed middleware.Parameters) (params Pub
 
 func decodePublishPlatformSchemaParams(args [0]string, argsEscaped bool, r *http.Request) (params PublishPlatformSchemaParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: expected_version.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotExpectedVersionVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotExpectedVersionVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ExpectedVersion.SetTo(paramsDotExpectedVersionVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ExpectedVersion.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     128,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expected_version",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	// Decode query: team_id.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
@@ -25208,6 +26001,11 @@ type PublishPolicyParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
 }
 
 func unpackPublishPolicyParams(packed middleware.Parameters) (params PublishPolicyParams) {
@@ -25218,10 +26016,20 @@ func unpackPublishPolicyParams(packed middleware.Parameters) (params PublishPoli
 		}
 		params.ProjectID = packed[key].(ProjectID)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "expected_version",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ExpectedVersion = v.(OptString)
+		}
+	}
 	return params
 }
 
 func decodePublishPolicyParams(args [1]string, argsEscaped bool, r *http.Request) (params PublishPolicyParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
 	// Decode path: project_id.
 	if err := func() error {
 		param := args[0]
@@ -25282,6 +26090,74 @@ func decodePublishPolicyParams(args [1]string, argsEscaped bool, r *http.Request
 			Err:  err,
 		}
 	}
+	// Decode query: expected_version.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotExpectedVersionVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotExpectedVersionVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ExpectedVersion.SetTo(paramsDotExpectedVersionVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ExpectedVersion.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     128,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expected_version",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
@@ -25290,6 +26166,11 @@ type PublishSchemaParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
+	// when the project's configuration has changed since, the save answers `409` with
+	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
+	// it.
+	ExpectedVersion OptString `json:",omitempty,omitzero"`
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
@@ -25302,6 +26183,15 @@ func unpackPublishSchemaParams(packed middleware.Parameters) (params PublishSche
 			In:   "path",
 		}
 		params.ProjectID = packed[key].(ProjectID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "expected_version",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.ExpectedVersion = v.(OptString)
+		}
 	}
 	{
 		key := middleware.ParameterKey{
@@ -25374,6 +26264,74 @@ func decodePublishSchemaParams(args [1]string, argsEscaped bool, r *http.Request
 		return params, &ogenerrors.DecodeParamError{
 			Name: "project_id",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: expected_version.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expected_version",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotExpectedVersionVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotExpectedVersionVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ExpectedVersion.SetTo(paramsDotExpectedVersionVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.ExpectedVersion.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     128,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expected_version",
+			In:   "query",
 			Err:  err,
 		}
 	}

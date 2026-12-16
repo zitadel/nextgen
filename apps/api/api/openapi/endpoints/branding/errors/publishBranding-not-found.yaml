@@ -5,10 +5,34 @@ content:
     schema:
       oneOf:
         - $ref: '../../../components/schemas/errors/brnd-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/dep-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/idp-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/sch-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/proj-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/rel-not_found.yaml'
+        - $ref: '../../../components/schemas/errors/rel-project_not_found.yaml'
       discriminator:
         propertyName: code
         mapping:
           brnd.not_found: '../../../components/schemas/errors/brnd-not_found.yaml'
+          dep.not_found: '../../../components/schemas/errors/dep-not_found.yaml'
+          idp.not_found: '../../../components/schemas/errors/idp-not_found.yaml'
+          sch.not_found: '../../../components/schemas/errors/sch-not_found.yaml'
+          proj.not_found: '../../../components/schemas/errors/proj-not_found.yaml'
+          rel.not_found: '../../../components/schemas/errors/rel-not_found.yaml'
+          rel.project_not_found: '../../../components/schemas/errors/rel-project_not_found.yaml'
     examples:
       brnd.not_found:
         $ref: '../../../components/examples/errors/brnd-not_found.yaml'
+      dep.not_found:
+        $ref: '../../../components/examples/errors/dep-not_found.yaml'
+      idp.not_found:
+        $ref: '../../../components/examples/errors/idp-not_found.yaml'
+      sch.not_found:
+        $ref: '../../../components/examples/errors/sch-not_found.yaml'
+      proj.not_found:
+        $ref: '../../../components/examples/errors/proj-not_found.yaml'
+      rel.not_found:
+        $ref: '../../../components/examples/errors/rel-not_found.yaml'
+      rel.project_not_found:
+        $ref: '../../../components/examples/errors/rel-project_not_found.yaml'

@@ -8,10 +8,10 @@ type IntegrityMode = "off" | "validate_on_save" | "pinned_logins";
 /** The command ids a mode other than `off` replaces, plural aliases included. */
 const REPLACED = /^(deploy|releases?|deployments?)(:|$)/;
 
-/** What to run in each mode instead of a replaced command. */
+/** The command each mode runs instead of a replaced one, as the words after the program's name. */
 const INSTEAD: Readonly<Record<Exclude<IntegrityMode, "off">, string>> = {
-  validate_on_save: "zitadel apply",
-  pinned_logins: "zitadel logins update",
+  validate_on_save: "apply",
+  pinned_logins: "logins update",
 };
 
 /**
@@ -29,7 +29,7 @@ export function replacedIn(mode: string | undefined, id: string): mode is keyof 
  * The command a project in `mode` runs instead of a replaced one.
  *
  * @param mode - The project's mode.
- * @returns The command line.
+ * @returns The command's words, without the program's name.
  */
 export function insteadIn(mode: keyof typeof INSTEAD): string {
   return INSTEAD[mode];
@@ -43,4 +43,15 @@ export function insteadIn(mode: keyof typeof INSTEAD): string {
  */
 export function listsCommands(id: string | undefined): boolean {
   return id === undefined || id === "help" || id === "commands" || id === "--help" || id === "-h";
+}
+
+/**
+ * Whether a project in `mode` adds the command `id`, which is hidden otherwise.
+ *
+ * @param mode - The project's mode, undefined when the server reports none.
+ * @param id - The command's id, as oclif knows it.
+ * @returns Whether the command is added.
+ */
+export function addedIn(mode: string | undefined, id: string): boolean {
+  return mode === "validate_on_save" && id === "apply";
 }

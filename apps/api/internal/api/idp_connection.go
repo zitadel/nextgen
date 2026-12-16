@@ -25,6 +25,25 @@ func (h *Handler) PublishIdp(ctx context.Context, req *api.CreateIdpRequest, par
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to encode identity provider connection")
 	}
+	if output, ok, err := h.integritySave(ctx, service.BuildReleaseInput{
+		ProjectID: string(params.ProjectID),
+		IDPs:      []service.BuildIDP{{Document: document}},
+	}, params.ExpectedVersion); ok || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		for _, saved := range output.Content.IDPConnections {
+			if saved.Slug == string(req.Idp.Slug) {
+				resp, err := toAPIIdpResponse(saved)
+				if err != nil {
+					return nil, err
+				}
+				revised := api.PublishIdpOK(resp)
+				return &revised, nil
+			}
+		}
+		return nil, domain.ErrInternal(nil).WithMessage("the saved identity provider connection is not live")
+	}
 	result, err := h.idpConnectionService.CreateOrRevise(ctx, string(params.ProjectID), document)
 	if de, ok := errors.AsType[domain.Error](err); ok && de.Code == idpEndpointsPartialCode {
 		// The engine refuses this at sign-in too, where it is the server's

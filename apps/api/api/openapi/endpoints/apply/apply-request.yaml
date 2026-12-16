@@ -1,0 +1,21 @@
+title: ApplyConfigurationRequest
+type: object
+description: The resources to save, and how to save them.
+required:
+  - bundle
+additionalProperties: false
+properties:
+  bundle:
+    $ref: ../releases/build/configuration-bundle.yaml
+  expected_version:
+    type: string
+    maxLength: 128
+    description: |
+      The `version` the caller last saw. When the project's configuration has
+      changed since, the request answers `409` with
+      `integrity.version_conflict` and writes nothing.
+    example: dep_01KX3RG8A7F0N9WD3P2E4YM5C1
+  dry_run:
+    type: boolean
+    default: false
+    description: Check the change and write nothing.

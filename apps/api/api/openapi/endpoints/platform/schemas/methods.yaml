@@ -25,6 +25,7 @@ post:
   tags:
     - Platform
   parameters:
+    - $ref: ../../../components/parameters/expected-version.yaml
     - $ref: ../../../components/parameters/team-id.yaml
   security:
     - oauth2:
@@ -77,11 +78,13 @@ post:
     '409':
       $ref: ../../schemas/errors/publishSchema-conflict.yaml
     '500':
-      $ref: ../../../components/responses/internal-server-error-response.yaml
+      $ref: ../../schemas/errors/publishSchema-internal-server-error.yaml
     '501':
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../components/responses/service-unavailable-response.yaml
+    '422':
+      $ref: ../../schemas/errors/publishSchema-unprocessable-entity.yaml
     default:
       description: Any other error, with the shared error body.
       content:

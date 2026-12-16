@@ -4014,6 +4014,17 @@
           "helpGroup": "PASSWORD HASH FIELD"
         },
         {
+          "name": "integrity-mode",
+          "description": "How the project keeps its sign-in configuration consistent.",
+          "type": "option",
+          "options": [
+            "off",
+            "validate_on_save",
+            "pinned_logins"
+          ],
+          "helpGroup": "OPTIONAL FIELD"
+        },
+        {
           "name": "data",
           "description": "Whole body as a JSON object. Field flags and --set apply over it.",
           "type": "option",

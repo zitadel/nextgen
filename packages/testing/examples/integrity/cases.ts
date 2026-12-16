@@ -1,55 +1,214 @@
-import type { Demo } from "./demo";
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { BACKOFFICE_ORIGIN, type Answer, type Demo, MAIN_ORIGIN } from "./demo";
 
 /** The integrity mode the demo project runs in on this branch. */
-export const mode: "off" | "validate_on_save" | "pinned_logins" = "off";
+export const mode: "off" | "validate_on_save" | "pinned_logins" = "validate_on_save";
+
+const FLOW_SCHEMA_URI = "https://zitadel.com/schemas/v1/flow-definition.json";
+const FLOWS = ["main-login", "backoffice-login"] as const;
+
+interface Failure {
+  resource: string;
+  rule: string;
+  field?: string;
+  message: string;
+}
+
+/** The failures of a refusal, empty for any other answer. */
+function failuresOf(answer: Answer): Failure[] {
+  return answer.body?.details?.details?.failures ?? [];
+}
+
+/** Whether a refusal names exactly these flows, each with the rule. */
+function names(answer: Answer, flows: readonly string[], rule: string): boolean {
+  const failures = failuresOf(answer);
+  const named = [...new Set(failures.map((failure) => failure.resource))].sort();
+  const wanted = flows.map((flow) => `flow_definition/${flow}`).sort();
+  return (
+    answer.status === 422 &&
+    answer.body?.code === "integrity.would_break" &&
+    JSON.stringify(named) === JSON.stringify(wanted) &&
+    failures.every((failure) => failure.rule === rule)
+  );
+}
+
+/** What a refusal named, for the summary. */
+function got(answer: Answer): string {
+  const failures = failuresOf(answer)
+    .map(
+      (failure) => `${failure.resource}:${failure.rule}${failure.field ? `:${failure.field}` : ""}`,
+    )
+    .join(", ");
+  return failures === "" ? String(answer.status) : `${answer.status} ${failures}`;
+}
+
+/** The fixture's schema with one more property, required or not. */
+function schemaWith(demo: Demo, properties: Record<string, boolean>, without: string[] = []) {
+  const schema = demo.document("schemas", "end-user");
+  for (const [name, required] of Object.entries(properties)) {
+    schema.properties[name] = { type: "string", description: `The user's ${name}.` };
+    if (required) {
+      schema.required.push(name);
+    }
+  }
+  for (const name of without) {
+    delete schema.properties[name];
+    schema.required = schema.required.filter((field: string) => field !== name);
+  }
+  return schema;
+}
+
+/** A fixture flow whose sign-up steps also collect the fields. */
+function flowCollecting(demo: Demo, name: string, fields: string[]) {
+  const flow = demo.document("flows", name);
+  for (const step of flow.steps) {
+    if (step.name === "register" || step.name === "register-sso") {
+      step.fields.push(...fields);
+    }
+  }
+  return flow;
+}
 
 /**
- * The cases of this branch. The base branch has no acceptance cases: it
- * releases and deploys the fixture the existing way, which proves the
- * fixture is a valid project.
+ * The acceptance cases of "validate every save", in order. Every save is
+ * either live at once or refused with the resources it would break.
  */
 export async function cases(demo: Demo): Promise<void> {
-  demo.step("Fixture: build and deploy with the mode off");
-  const release = await demo.call("POST", "/releases/build", {
-    bundle: demo.bundle(),
-    message: "integrity fixture",
-  });
-  demo.expect("fixture builds", release.status === 201, String(release.status));
-  const deployment = await demo.call("POST", "/deployments", {
-    release_id: release.body?.id,
-    targets: "primary",
-  });
-  demo.expect("fixture deploys", deployment.status === 201, String(deployment.status));
+  demo.step("Setup: apply the fixture folder");
+  const applied = await demo.call("POST", "/apply", { bundle: demo.bundle() });
+  demo.expect("setup: the fixture is live", applied.status === 200, got(applied));
+  const firstVersion: string = applied.body?.version;
 
-  demo.step("CLI: commands are listed and run with the mode off");
-  const listed = await demo.cli(["--help"]);
-  demo.expect("help lists deploy", /^\s*deploy\b/m.test(listed.output), "see above");
+  demo.step("Case 1: add required field company to end-user");
+  const one = await demo.call("POST", "/schemas", schemaWith(demo, { company: true }));
+  demo.expect(
+    "case 1: 422, both flows, required_field_not_collected",
+    names(one, FLOWS, "required_field_not_collected"),
+    got(one),
+  );
 
-  demo.step("CLI: a project in another mode hides release, deployment and deploy");
-  await demo.call("PATCH", "", { integrity_mode: "validate_on_save" });
-  const hidden = await demo.cli(["--help"]);
+  demo.step("Case 2: add company as optional");
+  const two = await demo.call("POST", "/schemas", schemaWith(demo, { company: false }));
+  demo.expect("case 2: saved", two.status === 201, got(two));
+
+  demo.step("Case 3: add company to the sign-up step of both flows, one save each");
+  for (const name of FLOWS) {
+    const three = await demo.call("POST", "/flow_definitions", {
+      schema_uri: FLOW_SCHEMA_URI,
+      flow_definition: flowCollecting(demo, name, ["company"]),
+    });
+    demo.expect(`case 3: saved for ${name}`, three.status === 201, got(three));
+  }
+
+  demo.step("Case 4: make company required");
+  const four = await demo.call("POST", "/schemas", schemaWith(demo, { company: true }));
+  demo.expect("case 4: saved", four.status === 201, got(four));
+
+  demo.step("Case 9: after case 4, start a sign-up on each origin");
+  for (const [origin, flow] of [
+    [MAIN_ORIGIN, "main-login"],
+    [BACKOFFICE_ORIGIN, "backoffice-login"],
+  ] as const) {
+    const started = await demo.call(
+      "POST",
+      "/flows",
+      { purpose: "register", flow_definition_name: flow },
+      { origin },
+    );
+    demo.expect(
+      `case 9: the sign-up step on ${origin} asks for company`,
+      started.status === 201 && JSON.stringify(started.body?.step ?? {}).includes("company"),
+      String(started.status),
+    );
+  }
+
+  demo.step("Case 5: set mfa_enabled: true");
+  const five = await demo.call("POST", "/policies", {
+    policy: "authentication",
+    config: { mfa_enabled: true },
+  });
   demo.expect(
-    "help leaves them out",
-    !/^\s*(deploy|release|deployment)\b/m.test(hidden.output),
-    "see above",
+    "case 5: 422, main-login only",
+    names(five, ["main-login"], "second_factor_missing"),
+    got(five),
   );
-  const commands = await demo.cli(["commands"]);
+
+  demo.step("Case 6: remove name from the schema");
+  const six = await demo.call("POST", "/schemas", schemaWith(demo, { company: true }, ["name"]));
   demo.expect(
-    "the command list leaves them out",
-    !/^\s*(deploy|release|deployment)\b/m.test(commands.output),
-    "see above",
+    "case 6: 422, both flows, unknown_field",
+    names(six, FLOWS, "unknown_field"),
+    got(six),
   );
-  const refused = await demo.cli(["deploy", "-m", "demo", "--non-interactive"]);
+
+  demo.step("Case 7: apply a folder that adds a required field and collects it in both flows");
+  const bundle = {
+    ...demo.bundle(),
+    schemas: [schemaWith(demo, { company: true, department: true })],
+    flow_definitions: FLOWS.map((name) => flowCollecting(demo, name, ["company", "department"])),
+  };
+  const dry = await demo.call("POST", "/apply", { bundle, dry_run: true });
   demo.expect(
-    "deploy names the command to use instead",
-    refused.exitCode !== 0 && refused.output.includes("apply instead"),
+    "case 7: the dry run passes and writes nothing",
+    dry.status === 200 && dry.body?.live === false,
+    got(dry),
+  );
+  const seven = await demo.call("POST", "/apply", { bundle });
+  demo.expect("case 7: 200", seven.status === 200 && seven.body?.live === true, got(seven));
+
+  demo.step("Case 8: save with a stale expected_version");
+  const eight = await demo.call("POST", `/policies?expected_version=${firstVersion}`, {
+    policy: "authentication",
+    config: { mfa_enabled: false },
+  });
+  demo.expect(
+    "case 8: 409 naming the current version",
+    eight.status === 409 &&
+      eight.body?.code === "integrity.version_conflict" &&
+      eight.body?.details?.details?.version === seven.body?.version,
+    got(eight),
+  );
+
+  demo.step("CLI: zitadel apply <file> with a change that would break both flows");
+  const folder = mkdtempSync(join(tmpdir(), "integrity-demo-"));
+  cpSync(demo.fixture, folder, { recursive: true });
+  const schemaFile = join(folder, ".zitadel", "schemas", "end-user.json");
+  const edited = JSON.parse(readFileSync(schemaFile, "utf8"));
+  edited.properties.team = { type: "string", description: "The user's team." };
+  edited.required.push("team");
+  writeFileSync(schemaFile, `${JSON.stringify(edited, null, 2)}\n`);
+  const refused = await demo.cli(
+    ["apply", ".zitadel/schemas/end-user.json", "--non-interactive"],
+    folder,
+  );
+  demo.expect(
+    "cli: apply <file> lists the failures",
+    refused.exitCode !== 0 &&
+      refused.output.includes("flow_definition/main-login") &&
+      refused.output.includes("flow_definition/backoffice-login"),
     `exit ${refused.exitCode}`,
   );
-  const rolled = await demo.cli(["deployment", "list", "--non-interactive"]);
+
+  demo.step("CLI: zitadel apply --dry-run, then zitadel apply, on the fixture folder");
+  const checked = await demo.cli(["apply", "--dry-run", "--non-interactive"]);
   demo.expect(
-    "deployment list names the command to use instead",
-    rolled.exitCode !== 0 && rolled.output.includes("apply instead"),
-    `exit ${rolled.exitCode}`,
+    "cli: apply --dry-run validates and writes nothing",
+    checked.exitCode === 0 && checked.output.includes("Nothing was saved"),
+    `exit ${checked.exitCode}`,
   );
-  await demo.call("PATCH", "", { integrity_mode: "off" });
+  const saved = await demo.cli(["apply", "--non-interactive"]);
+  demo.expect(
+    "cli: apply prints Saved. Live now.",
+    saved.exitCode === 0 && saved.output.includes("Saved. Live now."),
+    `exit ${saved.exitCode}`,
+  );
+  const hidden = await demo.cli(["--help"]);
+  demo.expect(
+    "cli: help lists apply and leaves deploy, release and deployment out",
+    /^\s*apply\b/m.test(hidden.output) && !/^\s*(deploy|release|deployment)\b/m.test(hidden.output),
+    "see above",
+  );
 }
