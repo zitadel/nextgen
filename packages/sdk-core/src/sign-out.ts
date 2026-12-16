@@ -1,7 +1,7 @@
 import { DEFAULT_PROXY_PATH, getClient, getZitadelConfig } from "@zitadel/api/config";
 import { endSession, isHttpUrl, projectIdOf } from "@zitadel/api/runtime/session-end";
 
-import type { ZitadelConfig } from "./config.js";
+import type { ZitadelConfig, ZitadelProject } from "./config.js";
 import { sessionStore, type ZitadelSessionSnapshot } from "./hooks/session-store.js";
 import { onPage, storeControl, type ZitadelStoreControl } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
@@ -35,7 +35,7 @@ export interface ZitadelSignOutOptions {
    *
    * @defaultValue the project of `configureZitadel()`
    */
-  project?: ZitadelConfig & { readonly platform?: boolean };
+  project?: ZitadelConfig & Pick<ZitadelProject, "platform">;
 }
 
 /**
