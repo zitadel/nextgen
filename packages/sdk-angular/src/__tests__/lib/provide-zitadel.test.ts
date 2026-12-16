@@ -7,6 +7,7 @@ import { TestBed } from "@angular/core/testing";
 import { provideRouter, Router, withEnabledBlockingInitialNavigation } from "@angular/router";
 import { render, screen, waitFor } from "@testing-library/angular";
 import { applySession } from "@zitadel/api-mock";
+import { _resetConfigForTesting } from "@zitadel/api/config";
 import { describe, expect } from "vitest";
 
 import { injectSession, type ZitadelSessionResult, provideZitadel } from "../../public-api";
@@ -31,12 +32,13 @@ class ProvidedName {
 class EmptyRoute {}
 
 /**
- * `it` that resets the TestBed module and the mock session once a test ends, so no test sees another's.
+ * `it` that clears the registered project before each test and resets the TestBed module after it, so no test sees another's registration.
  */
 const it = mockIt.extend<{ resetTestBed: undefined }>({
   resetTestBed: [
     // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
     async ({}, use) => {
+      _resetConfigForTesting();
       await use(undefined);
       TestBed.resetTestingModule();
     },

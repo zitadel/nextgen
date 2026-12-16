@@ -76,7 +76,7 @@ and hook then reads it without a `project` input.
 
    ```html
    <zitadel-auth-logout postSignOutUrl="/login" />
-   <zitadel-auth-session [project]="project" postSignOutUrl="/login" />
+   <zitadel-auth-session postSignOutUrl="/login" />
    ```
 
 3. Wire them into your routes as ordinary standalone components, e.g. a
@@ -197,7 +197,7 @@ Each widget event reaches the callback input in the last column, which receives 
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
 
 ```html
-<zitadel-auth-login [project]="project" theme="light" [onFlowComplete]="track" />
+<zitadel-auth-login theme="light" [onFlowComplete]="track" />
 ```
 
 The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect`, `onFlowError` and `onSignout` — not outputs, so bind the function itself: `[onFlowComplete]="track"`. The component registers whatever a callback returns on the `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details' `waitUntil`, so an `async` callback finishes before the widget navigates; call `waitUntil` by hand only for work the callback starts after it returns.
