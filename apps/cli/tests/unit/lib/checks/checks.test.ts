@@ -786,6 +786,6 @@ describe("Checks.run, deploying for the checks", () => {
     });
 
     expect(error).toBeInstanceOf(Error);
-    expect(error).toMatchObject({ message: "the apply ended as raced" });
+    expect(error).toMatchObject({ message: "the deploy ended as raced" });
   });
 });

@@ -653,9 +653,9 @@ Each invocation prints one JSON object:
   machine: with no `--server` it starts one for the run, `--server local` uses
   the one `start` runs and leaves a project named `outcome-check-<time>`
   there, and a remote server is refused. `--baseline` takes `git:<ref>` or a
-  folder path (`live` is reserved; write `./live` for a folder of that name),
-  and `--revert` (with `--baseline`) also checks the way back. What the project
-  promises lives in `.zitadel/checks.json`, which `deploy` ignores:
+  folder path, and `--revert` (with `--baseline`) also checks the way back.
+  What the project promises lives in `.zitadel/checks.json`, which `deploy`
+  ignores:
   <https://preview.zitadel.com/docs/guides/check-login-changes.md> has the
   format and every check.
 - `preview` is `deploy` for a pull-request build: it deploys the release to the

@@ -14,19 +14,19 @@ export class Persona {
 
   readonly label: string;
   /** Picks the shortest password the policy allows, as a person who types as little as they can. */
-  readonly useMinimumLength: boolean;
-  private loginInput: string | undefined;
+  readonly shortestPassword: boolean;
+  private password: string | undefined;
 
-  constructor(label: string, options: { useMinimumLength?: boolean } = {}) {
+  constructor(label: string, options: { shortestPassword?: boolean } = {}) {
     this.label = label;
-    this.useMinimumLength = options.useMinimumLength ?? false;
+    this.shortestPassword = options.shortestPassword ?? false;
     const tag = randomBytes(5).toString("hex");
     this.email = `${label}-${tag}@outcome.example.com`;
   }
 
   /** Whether they have a password to type: one they chose on a step, or were given. */
   hasPassword(): boolean {
-    return this.loginInput !== undefined;
+    return this.password !== undefined;
   }
 
   /**
@@ -34,8 +34,8 @@ export class Persona {
    * would: at least `minLength` long. Returns it, to store on their account.
    */
   givePassword(minLength?: number): string {
-    this.loginInput = makePassword(minLength, this.useMinimumLength);
-    return this.loginInput;
+    this.password = makePassword(minLength, this.shortestPassword);
+    return this.password;
   }
 
   /**
@@ -50,8 +50,8 @@ export class Persona {
     if (key === "password") {
       // Fixed the first time a step asks, from the length that step demands,
       // so sign-in later sends the same one.
-      this.loginInput ??= makePassword(field.validation?.min_length, this.useMinimumLength);
-      return this.loginInput;
+      this.password ??= makePassword(field.validation?.min_length, this.shortestPassword);
+      return this.password;
     }
     if (this.values.has(field.name)) {
       return this.values.get(field.name);

@@ -27,8 +27,23 @@ export const applyWithCli: Apply = async ({ dir, baseUrl, message }) => {
   if (result.exitCode !== 0) {
     throw applyRefusal(result.stdout, result.stderr);
   }
-  return { warnings: [] };
+  return { warnings: deployWarnings(result.stdout) };
 };
+
+/**
+ * What deploy warned about on success, such as existing users the new
+ * configuration leaves without a way to sign in: its own lockout scan.
+ */
+function deployWarnings(stdout: string): string[] {
+  try {
+    const envelope = JSON.parse(stdout) as { warnings?: unknown };
+    return Array.isArray(envelope.warnings)
+      ? envelope.warnings.filter((warning): warning is string => typeof warning === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * What an apply that failed said, and what it suggests doing about it: the

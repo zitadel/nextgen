@@ -155,6 +155,10 @@ export class StagingArea {
    * in the index), so a reference to a file the commit lacks is left for the
    * caller's own validation to report rather than failing git itself.
    *
+   * The paths are given as they are: `checkout-index` takes file names, not
+   * pathspecs, so a `:(literal)` in front would name a file no commit holds
+   * and nothing would be written.
+   *
    * @param folder - An absolute path to the folder to write under.
    * @param paths - Paths relative to the directory git runs in.
    * @returns Once any matching files are written.
@@ -164,10 +168,7 @@ export class StagingArea {
     if (paths.length === 0) {
       return;
     }
-    await this.git.run(
-      ["checkout-index", "--quiet", `--prefix=${folder}/`, "--", ...paths.map(Git.literal)],
-      [1],
-    );
+    await this.git.run(["checkout-index", "--quiet", `--prefix=${folder}/`, "--", ...paths], [1]);
   }
 
   /**

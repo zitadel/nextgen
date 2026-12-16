@@ -374,7 +374,7 @@ async function walkAll(
       // People who signed up before the change, one per way in. The password
       // person picks the shortest password allowed, so a stricter policy
       // shows whether it locks out the people who already have one.
-      const earlier = new Person("before-pw", origin, { useMinimumLength: true });
+      const earlier = new Person("before-password", origin, { shortestPassword: true });
       const signedUp = await walk(project.target, earlier, { purpose: "register" }, idp);
       if (signedUp.ok) {
         earlier.userId = signedUp.userId;
@@ -429,7 +429,7 @@ async function walkAll(
     const newcomers: Member[] = [];
 
     // New people, with a password.
-    const newcomer = new Person("new-pw", origin);
+    const newcomer = new Person("new-password", origin);
     const signUp = await walk(project.target, newcomer, { purpose: "register" }, idp);
     results.push(
       await judge(
@@ -739,8 +739,7 @@ async function seedProfiles(
     const subject: ProfileSubject = { profile };
     subjects.push(subject);
     const make = async (label: string): Promise<Person> => {
-      const tag = profile.key.replace("password", "pw").replace("+", "-");
-      const person = new Person(`${label}-${tag}`, origin);
+      const person = new Person(`${label}-${profile.key.replace("+", "-")}`, origin);
       if (!facts.userType) {
         throw new Error("no schema under .zitadel/schemas declares x-auth-methods");
       }
@@ -868,7 +867,7 @@ async function apply(
       status: "passed",
       trail: [],
       notes: [],
-      warnings: warnings.map((warning) => `on apply: ${warning}`),
+      warnings: warnings.map((warning) => `on deploy: ${warning}`),
     };
   } catch (error) {
     const failure = error instanceof ApplyError ? error.detail : String(error);

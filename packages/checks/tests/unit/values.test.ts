@@ -42,7 +42,7 @@ describe("generate", () => {
       validation: { min_length: 40 },
     };
     expect(String(new Persona("long").valueFor(strict)).length).toBeGreaterThanOrEqual(40);
-    expect(new Persona("short", { useMinimumLength: true }).valueFor(strict)).toHaveLength(40);
+    expect(new Persona("short", { shortestPassword: true }).valueFor(strict)).toHaveLength(40);
     expect(makePassword(15, true)).toMatch(
       /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{15}$/,
     );

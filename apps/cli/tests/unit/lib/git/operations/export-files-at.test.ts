@@ -41,7 +41,7 @@ describe("ExportFilesAt", () => {
     expect(calls).toEqual([]);
   });
 
-  it("reads the commit into a temporary staging area and checks out literal paths under the folder", async () => {
+  it("reads the commit into a temporary staging area and checks out the paths as they are under the folder", async () => {
     const calls: Call[] = [];
 
     const exported = await new ExportFilesAt("main", ["templates/login.liquid"], "/out").run(
@@ -52,13 +52,7 @@ describe("ExportFilesAt", () => {
     expect(calls).toEqual([
       { args: ["read-tree", "main"], staged: true },
       {
-        args: [
-          "checkout-index",
-          "--quiet",
-          "--prefix=/out/",
-          "--",
-          ":(literal)templates/login.liquid",
-        ],
+        args: ["checkout-index", "--quiet", "--prefix=/out/", "--", "templates/login.liquid"],
         staged: true,
       },
     ]);

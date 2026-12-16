@@ -310,7 +310,7 @@ try {
 }
 ```
 
-It applies each configuration with the CLI, run as its own process,
+It deploys each configuration with `zitadel deploy`, run as its own process,
 to a project the run creates on that instance.
 
 Each check walks the real Flow API the way `<zitadel-login>` does: it fills

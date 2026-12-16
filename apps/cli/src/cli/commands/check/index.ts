@@ -38,9 +38,6 @@ const BASELINE = {
     .refine((value) => {
       return value !== COMMIT_PREFIX;
     }, "git: names no commit")
-    .refine((value) => {
-      return value !== "live";
-    }, '"live" is reserved for comparing with a running project; pass ./live for a folder of that name')
     .transform((value): Baseline => {
       if (value.startsWith(COMMIT_PREFIX)) {
         return { commit: value.slice(COMMIT_PREFIX.length) };

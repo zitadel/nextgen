@@ -817,3 +817,66 @@ describe("Repository.exportAt", () => {
     );
   });
 });
+
+describe("Repository.exportFilesAt", () => {
+  it("writes the files as the commit has them, not as they are now", async () => {
+    const cwd = await scratch.committed({ "templates/login.liquid": "before\n" });
+    await write(cwd, { "templates/login.liquid": "edited\n" });
+    const into = await scratch.directory();
+
+    await (await open(cwd)).exportFilesAt("HEAD", ["templates/login.liquid"], into);
+
+    expect(await readFile(join(into, "templates/login.liquid"), "utf8")).toBe("before\n");
+  });
+
+  it("writes nothing but the files it is asked for", async () => {
+    const cwd = await scratch.committed({ "templates/login.liquid": "t\n", "README.md": "r\n" });
+    const into = await scratch.directory();
+
+    await (await open(cwd)).exportFilesAt("HEAD", ["templates/login.liquid"], into);
+
+    expect(await readdir(into)).toEqual(["templates"]);
+  });
+
+  it("writes the files of a directory below the repository's root beside its exported folder", async () => {
+    const root = await scratch.committed({
+      "apps/web/.zitadel/a.json": "web\n",
+      "apps/web/templates/login.liquid": "t\n",
+    });
+    const into = await scratch.directory();
+    const repository = await open(join(root, "apps/web"));
+
+    const outcome = await repository.exportAt("HEAD", ".zitadel", into);
+    await repository.exportFilesAt("HEAD", ["templates/login.liquid"], into);
+
+    expect(await exported(outcome, "templates/login.liquid")).toBe("t\n");
+  });
+
+  it("skips a file the commit lacks and still writes the others", async () => {
+    const cwd = await scratch.committed({ "templates/login.liquid": "t\n" });
+    const into = await scratch.directory();
+
+    await (await open(cwd)).exportFilesAt(
+      "HEAD",
+      ["templates/absent.liquid", "templates/login.liquid"],
+      into,
+    );
+
+    expect(await readdir(join(into, "templates"))).toEqual(["login.liquid"]);
+  });
+
+  it("leaves the working tree and what the developer has staged as they are", async () => {
+    const cwd = await scratch.committed({ "templates/login.liquid": "before\n" });
+    await write(cwd, { "templates/login.liquid": "edited\n", "new.txt": "n\n" });
+    await git(cwd, "add", "new.txt");
+
+    await (await open(cwd)).exportFilesAt(
+      "HEAD",
+      ["templates/login.liquid"],
+      await scratch.directory(),
+    );
+
+    expect(await readFile(join(cwd, "templates/login.liquid"), "utf8")).toBe("edited\n");
+    expect(await stagedFiles(cwd)).toEqual(["new.txt"]);
+  });
+});

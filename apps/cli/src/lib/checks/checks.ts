@@ -320,11 +320,13 @@ export class Checks {
   /**
    * Makes a folder the configuration of the project the checks run on.
    *
-   * Static lockout guesses (`prepared.lockouts`) are omitted because the
-   * outcome checks walk and verify real user journeys directly.
+   * The same code a deploy runs, so what the checks walk is what a deploy of
+   * the folder would serve. The lockout scan runs too, and what it finds comes
+   * back as a warning instead of a question: the project is throwaway, and
+   * judging who is locked out is what the checks are for.
    *
    * @param request - The folder, and the project to apply it to.
-   * @returns Validation warnings on the configuration itself.
+   * @returns What the deploy warned about.
    * @throws {ApplyRefusal} With the reason and the hint an apply fails with, when the configuration is refused.
    */
   private async apply(request: ApplyRequest): Promise<{ warnings: string[] }> {
@@ -345,10 +347,15 @@ export class Checks {
       });
       const { publication } = await publisher.deploy({ prepared, message: request.message });
       if (publication.outcome !== "deployed") {
-        throw new Error(`the apply ended as ${publication.outcome}`);
+        throw new Error(`the deploy ended as ${publication.outcome}`);
       }
       return {
-        warnings: [...prepared.warnings],
+        warnings: [
+          ...prepared.warnings,
+          ...prepared.lockouts.map((lockout) => {
+            return lockout.message;
+          }),
+        ],
       };
     } catch (error) {
       const refused = this.host.refused(error);

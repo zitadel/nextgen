@@ -214,7 +214,6 @@ async function aConfigurationIn(dir: string): Promise<string> {
 describe("--baseline", () => {
   it.each([
     ["../before", { folder: "../before" }],
-    ["./live", { folder: "./live" }],
     ["/srv/before", { folder: "/srv/before" }],
     ["gitops/before", { folder: "gitops/before" }],
     ["git", { folder: "git" }],
@@ -233,11 +232,6 @@ describe("--baseline", () => {
     { input: "  ", problem: "it was given an empty value" },
     { input: "git:", problem: "git: names no commit" },
     { input: " git: ", problem: "git: names no commit" },
-    {
-      input: "live",
-      problem:
-        '"live" is reserved for comparing with a running project; pass ./live for a folder of that name',
-    },
   ])("refuses $input, saying what a baseline is", async ({ input, problem }) => {
     const error = await rejectionOf(() => {
       return parseFlag(Check.flags.baseline, input, "baseline");

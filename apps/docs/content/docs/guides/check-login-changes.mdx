@@ -44,7 +44,7 @@ Each line is one check:
 - **Someone who holds only a password** is a returning user. The run creates one user for each set of credentials the configuration allows, and each must get in ([Returning users](#returning-users-by-what-they-hold)).
 - **Nobody gets in on one factor when MFA is on** appears when the authentication policy sets `mfa_enabled` ([Policies](/docs/concepts/policies)). A sign-in that takes a skip link must be refused by the server.
 
-A line that starts with `!` under a `✓` is a warning: the check passed, and applying the configuration or the checks noticed something a person would still trip over.
+A line that starts with `!` under a `✓` is a warning: the check passed, and `deploy` or the checks noticed something a person would still trip over.
 
 Each connection is pointed at a stand-in IdP on your machine, which answers at once. For `google`, `entra` and `github` it sends only the claims that provider sends. The stand-in proves how Zitadel maps the claims. It does not prove the configuration at the real provider.
 
@@ -72,7 +72,7 @@ The checks ran on a local server started for them and stopped again. Your projec
 `--baseline` takes one of two forms:
 
 - `git:<ref>` reads `.zitadel/` as a commit has it. `<ref>` is any name git resolves: `HEAD`, a branch such as `origin/main`, a tag or a commit ID. The command never switches your working tree to that commit.
-- A path to a folder that holds the `.zitadel/` folder from before the change, such as `../before` (`live` is reserved; write `./live` for a folder of that name).
+- A path to a folder that holds the `.zitadel/` folder from before the change, such as `../before`.
 
 The change is always the `.zitadel/` folder in your working tree, uncommitted edits included.
 
@@ -84,6 +84,7 @@ This project has a `google` connection. The change turns MFA on and sends every 
 Error: 4 of 9 login checks failed (E_VALIDATION)
 ✓ Apply the configuration before the change
 ✓ Apply the change
+  ! on deploy: .zitadel/flows/default-login.json: with mfa_enabled, "skip" on step "passkey" and "skip" on step "register-passkey" each end the flow without a passkey action, and a user who has not used a passkey by then is refused once the policy is enforced
 ✓ A new person can sign up with a password
 ✓ …and sign in again
 ✗ A new person can sign up with google
