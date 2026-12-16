@@ -251,3 +251,41 @@ func (s *stubQueryUsersService) SearchUsersInProjects(context.Context, service.S
 }
 
 var _ service.UserService = (*stubQueryUsersService)(nil)
+
+// A password state read must answer even when the project's newest primary
+// deployment has no release it can use: the read goes on without a release,
+// so the sign-in method reads as on.
+func TestWithPrimaryRuntime_ReadsWithoutAUsableRelease(t *testing.T) {
+	const projectID = "proj_1"
+	revokedAt := time.Now()
+	tests := []struct {
+		name    string
+		release *domain.Release
+	}{
+		{"revoked release", &domain.Release{ID: "rel_1", ProjectID: projectID, RevokedAt: &revokedAt}},
+		{"missing release", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			pool := servicemocks.NewMockPool(ctrl)
+			statements := servicemocks.NewMockAllStatements(ctrl)
+			pool.EXPECT().Statements().Return(statements).AnyTimes()
+			statements.EXPECT().GetPrimaryRuntime(gomock.Any(), projectID).Return(
+				&domain.Project{ID: projectID},
+				&domain.Deployment{ID: "dep_1", ProjectID: projectID, ReleaseID: "rel_1"},
+				tt.release,
+				nil,
+			)
+			h := &Handler{runtime: service.NewRuntimeResolver(service.NewPool(pool))}
+
+			ctx, err := h.withPrimaryRuntime(t.Context(), projectID)
+			if err != nil {
+				t.Fatalf("withPrimaryRuntime() error = %v, want nil", err)
+			}
+			if got := service.RuntimeResolutionFromContext(ctx); got != nil {
+				t.Fatalf("RuntimeResolutionFromContext() = %v, want nil", got)
+			}
+		})
+	}
+}

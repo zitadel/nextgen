@@ -1532,3 +1532,60 @@ func TestUserService_SubResourceReadsSkipUserExistsWhenVerified(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, setAt)
 }
+
+func TestUserService_PasswordSignInEnabled(t *testing.T) {
+	t.Parallel()
+
+	const (
+		projectID    = "proj_1"
+		userSchemaID = "sch-user"
+		pinnedSchema = "sch-pinned"
+		objectType   = "human-user"
+		passwordOff  = `{"type": "object", "x-auth-methods": {"password": {"enabled": false}}}`
+	)
+	tests := []struct {
+		name     string
+		pointers []domain.ReleasePointer
+		schemas  map[string]string
+		want     bool
+	}{
+		{
+			name: "pinned revision turns password off",
+			pointers: []domain.ReleasePointer{{
+				Kind:       domain.ReleasePointerKindSchema,
+				Handle:     objectType,
+				RevisionID: pinnedSchema,
+			}},
+			schemas: map[string]string{pinnedSchema: passwordOff},
+			want:    false,
+		},
+		{
+			name:     "no pin for the object type turns nothing off",
+			pointers: nil,
+			want:     true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, stmts := newMockedUserService(t)
+			ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
+				Release: &domain.Release{ID: "rel_1", ProjectID: projectID, Pointers: tt.pointers},
+			})
+			objectTypeValue := objectType
+			stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).
+				Return(&domain.User{ID: "user_1", ProjectID: projectID, SchemaURL: userSchemaID}, nil)
+			stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, userSchemaID).
+				Return(&domain.JSONSchema{URL: userSchemaID, ObjectType: &objectTypeValue, Schema: []byte(`{"type": "object"}`)}, nil)
+			for revisionID, schema := range tt.schemas {
+				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, revisionID).
+					Return(&domain.JSONSchema{URL: revisionID, Schema: []byte(schema)}, nil)
+			}
+
+			got, err := svc.PasswordSignInEnabled(ctx, service.GetPasswordInput{ProjectID: projectID, UserID: "user_1"})
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}

@@ -555,19 +555,23 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 
 // withPrimaryRuntime puts the project's newest primary deployment on the
 // context for a request that reads whether a sign-in method is on. A project
-// with no primary deployment has no release that turns one off, so the request
-// goes on without one and reads it as on.
+// with no primary deployment, or whose newest one has no release or a revoked
+// release, has no release that turns one off, so the request goes on without
+// one and reads it as on.
 //
 // @param ctx the request context.
 // @param projectID the project whose release is read.
 // @returns the context to go on with.
-// @throws the resolution error, except domain.ErrReleaseNoDefault.
+// @throws the resolution error, except domain.ErrReleaseNoDefault,
+// domain.ErrReleaseRevoked and domain.ErrReleaseNotFound.
 func (h *Handler) withPrimaryRuntime(ctx context.Context, projectID string) (context.Context, error) {
 	resolved, err := h.resolvePrimaryRuntime(ctx, projectID)
 	if err == nil {
 		return resolved, nil
 	}
-	if errors.Is(err, domain.ErrReleaseNoDefault()) {
+	if errors.Is(err, domain.ErrReleaseNoDefault()) ||
+		errors.Is(err, domain.ErrReleaseRevoked()) ||
+		errors.Is(err, domain.ErrReleaseNotFound()) {
 		return ctx, nil
 	}
 	return nil, err

@@ -84646,97 +84646,6 @@ func (s *GetInvitationNotFound) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes GetMyPasswordStateConflict as json.
-func (s GetMyPasswordStateConflict) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s GetMyPasswordStateConflict) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case RelRevokedGetMyPasswordStateConflict:
-		e.FieldStart("code")
-		e.Str("rel.revoked")
-		{
-			s := s.RelRevoked
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes GetMyPasswordStateConflict from json.
-func (s *GetMyPasswordStateConflict) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode GetMyPasswordStateConflict to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "rel.revoked":
-					s.Type = RelRevokedGetMyPasswordStateConflict
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case RelRevokedGetMyPasswordStateConflict:
-		if err := s.RelRevoked.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s GetMyPasswordStateConflict) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *GetMyPasswordStateConflict) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes GetMyPasswordStateForbidden as json.
 func (s GetMyPasswordStateForbidden) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -84899,22 +84808,6 @@ func (s GetMyPasswordStateNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelNotFoundGetMyPasswordStateNotFound:
-		e.FieldStart("code")
-		e.Str("rel.not_found")
-		{
-			s := s.RelNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case UserNotFoundGetMyPasswordStateNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -84960,9 +84853,6 @@ func (s *GetMyPasswordStateNotFound) Decode(d *jx.Decoder) error {
 				case "proj.not_found":
 					s.Type = ProjNotFoundGetMyPasswordStateNotFound
 					found = true
-				case "rel.not_found":
-					s.Type = RelNotFoundGetMyPasswordStateNotFound
-					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundGetMyPasswordStateNotFound
 					found = true
@@ -84982,10 +84872,6 @@ func (s *GetMyPasswordStateNotFound) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case ProjNotFoundGetMyPasswordStateNotFound:
 		if err := s.ProjNotFound.Decode(d); err != nil {
-			return err
-		}
-	case RelNotFoundGetMyPasswordStateNotFound:
-		if err := s.RelNotFound.Decode(d); err != nil {
 			return err
 		}
 	case UserNotFoundGetMyPasswordStateNotFound:
@@ -88386,97 +88272,6 @@ func (s *GetUserNotFound) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes GetUserPasswordStateConflict as json.
-func (s GetUserPasswordStateConflict) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s GetUserPasswordStateConflict) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case RelRevokedGetUserPasswordStateConflict:
-		e.FieldStart("code")
-		e.Str("rel.revoked")
-		{
-			s := s.RelRevoked
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes GetUserPasswordStateConflict from json.
-func (s *GetUserPasswordStateConflict) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode GetUserPasswordStateConflict to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "rel.revoked":
-					s.Type = RelRevokedGetUserPasswordStateConflict
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case RelRevokedGetUserPasswordStateConflict:
-		if err := s.RelRevoked.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s GetUserPasswordStateConflict) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *GetUserPasswordStateConflict) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes GetUserPasswordStateForbidden as json.
 func (s GetUserPasswordStateForbidden) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -88639,22 +88434,6 @@ func (s GetUserPasswordStateNotFound) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case RelNotFoundGetUserPasswordStateNotFound:
-		e.FieldStart("code")
-		e.Str("rel.not_found")
-		{
-			s := s.RelNotFound
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case UserNotFoundGetUserPasswordStateNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -88700,9 +88479,6 @@ func (s *GetUserPasswordStateNotFound) Decode(d *jx.Decoder) error {
 				case "proj.not_found":
 					s.Type = ProjNotFoundGetUserPasswordStateNotFound
 					found = true
-				case "rel.not_found":
-					s.Type = RelNotFoundGetUserPasswordStateNotFound
-					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundGetUserPasswordStateNotFound
 					found = true
@@ -88722,10 +88498,6 @@ func (s *GetUserPasswordStateNotFound) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case ProjNotFoundGetUserPasswordStateNotFound:
 		if err := s.ProjNotFound.Decode(d); err != nil {
-			return err
-		}
-	case RelNotFoundGetUserPasswordStateNotFound:
-		if err := s.RelNotFound.Decode(d); err != nil {
 			return err
 		}
 	case UserNotFoundGetUserPasswordStateNotFound:

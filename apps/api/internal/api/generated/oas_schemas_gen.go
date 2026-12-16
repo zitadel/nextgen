@@ -46656,50 +46656,6 @@ func (s GetLiveOK) Read(p []byte) (n int, err error) {
 
 func (*GetLiveOK) getLiveRes() {}
 
-// GetMyPasswordStateConflict represents sum type.
-type GetMyPasswordStateConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetMyPasswordStateConflictType
-	RelRevoked RelRevoked
-}
-
-// GetMyPasswordStateConflictType is oneOf type of GetMyPasswordStateConflict.
-type GetMyPasswordStateConflictType string
-
-// Possible values for GetMyPasswordStateConflictType.
-const (
-	RelRevokedGetMyPasswordStateConflict GetMyPasswordStateConflictType = "rel.revoked"
-)
-
-// IsRelRevoked reports whether GetMyPasswordStateConflict is RelRevoked.
-func (s GetMyPasswordStateConflict) IsRelRevoked() bool {
-	return s.Type == RelRevokedGetMyPasswordStateConflict
-}
-
-// SetRelRevoked sets GetMyPasswordStateConflict to RelRevoked.
-func (s *GetMyPasswordStateConflict) SetRelRevoked(v RelRevoked) {
-	s.Type = RelRevokedGetMyPasswordStateConflict
-	s.RelRevoked = v
-}
-
-// GetRelRevoked returns RelRevoked and true boolean if GetMyPasswordStateConflict is RelRevoked.
-func (s GetMyPasswordStateConflict) GetRelRevoked() (v RelRevoked, ok bool) {
-	if !s.IsRelRevoked() {
-		return v, false
-	}
-	return s.RelRevoked, true
-}
-
-// NewRelRevokedGetMyPasswordStateConflict returns new GetMyPasswordStateConflict from RelRevoked.
-func NewRelRevokedGetMyPasswordStateConflict(v RelRevoked) GetMyPasswordStateConflict {
-	var s GetMyPasswordStateConflict
-	s.SetRelRevoked(v)
-	return s
-}
-
-func (*GetMyPasswordStateConflict) getMyPasswordStateRes()         {}
-func (*GetMyPasswordStateConflict) getMyPlatformPasswordStateRes() {}
-
 // GetMyPasswordStateForbidden represents sum type.
 type GetMyPasswordStateForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -46805,7 +46761,6 @@ type GetMyPasswordStateNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         GetMyPasswordStateNotFoundType
 	ProjNotFound ProjNotFound
-	RelNotFound  RelNotFound
 	UserNotFound UserNotFound
 }
 
@@ -46815,18 +46770,12 @@ type GetMyPasswordStateNotFoundType string
 // Possible values for GetMyPasswordStateNotFoundType.
 const (
 	ProjNotFoundGetMyPasswordStateNotFound GetMyPasswordStateNotFoundType = "proj.not_found"
-	RelNotFoundGetMyPasswordStateNotFound  GetMyPasswordStateNotFoundType = "rel.not_found"
 	UserNotFoundGetMyPasswordStateNotFound GetMyPasswordStateNotFoundType = "user.not_found"
 )
 
 // IsProjNotFound reports whether GetMyPasswordStateNotFound is ProjNotFound.
 func (s GetMyPasswordStateNotFound) IsProjNotFound() bool {
 	return s.Type == ProjNotFoundGetMyPasswordStateNotFound
-}
-
-// IsRelNotFound reports whether GetMyPasswordStateNotFound is RelNotFound.
-func (s GetMyPasswordStateNotFound) IsRelNotFound() bool {
-	return s.Type == RelNotFoundGetMyPasswordStateNotFound
 }
 
 // IsUserNotFound reports whether GetMyPasswordStateNotFound is UserNotFound.
@@ -46852,27 +46801,6 @@ func (s GetMyPasswordStateNotFound) GetProjNotFound() (v ProjNotFound, ok bool) 
 func NewProjNotFoundGetMyPasswordStateNotFound(v ProjNotFound) GetMyPasswordStateNotFound {
 	var s GetMyPasswordStateNotFound
 	s.SetProjNotFound(v)
-	return s
-}
-
-// SetRelNotFound sets GetMyPasswordStateNotFound to RelNotFound.
-func (s *GetMyPasswordStateNotFound) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundGetMyPasswordStateNotFound
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if GetMyPasswordStateNotFound is RelNotFound.
-func (s GetMyPasswordStateNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundGetMyPasswordStateNotFound returns new GetMyPasswordStateNotFound from RelNotFound.
-func NewRelNotFoundGetMyPasswordStateNotFound(v RelNotFound) GetMyPasswordStateNotFound {
-	var s GetMyPasswordStateNotFound
-	s.SetRelNotFound(v)
 	return s
 }
 
@@ -49022,50 +48950,6 @@ func NewUserNotFoundGetUserNotFound(v UserNotFound) GetUserNotFound {
 func (*GetUserNotFound) getPlatformUserRes() {}
 func (*GetUserNotFound) getUserRes()         {}
 
-// GetUserPasswordStateConflict represents sum type.
-type GetUserPasswordStateConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       GetUserPasswordStateConflictType
-	RelRevoked RelRevoked
-}
-
-// GetUserPasswordStateConflictType is oneOf type of GetUserPasswordStateConflict.
-type GetUserPasswordStateConflictType string
-
-// Possible values for GetUserPasswordStateConflictType.
-const (
-	RelRevokedGetUserPasswordStateConflict GetUserPasswordStateConflictType = "rel.revoked"
-)
-
-// IsRelRevoked reports whether GetUserPasswordStateConflict is RelRevoked.
-func (s GetUserPasswordStateConflict) IsRelRevoked() bool {
-	return s.Type == RelRevokedGetUserPasswordStateConflict
-}
-
-// SetRelRevoked sets GetUserPasswordStateConflict to RelRevoked.
-func (s *GetUserPasswordStateConflict) SetRelRevoked(v RelRevoked) {
-	s.Type = RelRevokedGetUserPasswordStateConflict
-	s.RelRevoked = v
-}
-
-// GetRelRevoked returns RelRevoked and true boolean if GetUserPasswordStateConflict is RelRevoked.
-func (s GetUserPasswordStateConflict) GetRelRevoked() (v RelRevoked, ok bool) {
-	if !s.IsRelRevoked() {
-		return v, false
-	}
-	return s.RelRevoked, true
-}
-
-// NewRelRevokedGetUserPasswordStateConflict returns new GetUserPasswordStateConflict from RelRevoked.
-func NewRelRevokedGetUserPasswordStateConflict(v RelRevoked) GetUserPasswordStateConflict {
-	var s GetUserPasswordStateConflict
-	s.SetRelRevoked(v)
-	return s
-}
-
-func (*GetUserPasswordStateConflict) getPlatformUserPasswordStateRes() {}
-func (*GetUserPasswordStateConflict) getUserPasswordStateRes()         {}
-
 // GetUserPasswordStateForbidden represents sum type.
 type GetUserPasswordStateForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -49171,7 +49055,6 @@ type GetUserPasswordStateNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         GetUserPasswordStateNotFoundType
 	ProjNotFound ProjNotFound
-	RelNotFound  RelNotFound
 	UserNotFound UserNotFound
 }
 
@@ -49181,18 +49064,12 @@ type GetUserPasswordStateNotFoundType string
 // Possible values for GetUserPasswordStateNotFoundType.
 const (
 	ProjNotFoundGetUserPasswordStateNotFound GetUserPasswordStateNotFoundType = "proj.not_found"
-	RelNotFoundGetUserPasswordStateNotFound  GetUserPasswordStateNotFoundType = "rel.not_found"
 	UserNotFoundGetUserPasswordStateNotFound GetUserPasswordStateNotFoundType = "user.not_found"
 )
 
 // IsProjNotFound reports whether GetUserPasswordStateNotFound is ProjNotFound.
 func (s GetUserPasswordStateNotFound) IsProjNotFound() bool {
 	return s.Type == ProjNotFoundGetUserPasswordStateNotFound
-}
-
-// IsRelNotFound reports whether GetUserPasswordStateNotFound is RelNotFound.
-func (s GetUserPasswordStateNotFound) IsRelNotFound() bool {
-	return s.Type == RelNotFoundGetUserPasswordStateNotFound
 }
 
 // IsUserNotFound reports whether GetUserPasswordStateNotFound is UserNotFound.
@@ -49218,27 +49095,6 @@ func (s GetUserPasswordStateNotFound) GetProjNotFound() (v ProjNotFound, ok bool
 func NewProjNotFoundGetUserPasswordStateNotFound(v ProjNotFound) GetUserPasswordStateNotFound {
 	var s GetUserPasswordStateNotFound
 	s.SetProjNotFound(v)
-	return s
-}
-
-// SetRelNotFound sets GetUserPasswordStateNotFound to RelNotFound.
-func (s *GetUserPasswordStateNotFound) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundGetUserPasswordStateNotFound
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if GetUserPasswordStateNotFound is RelNotFound.
-func (s GetUserPasswordStateNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundGetUserPasswordStateNotFound returns new GetUserPasswordStateNotFound from RelNotFound.
-func NewRelNotFoundGetUserPasswordStateNotFound(v RelNotFound) GetUserPasswordStateNotFound {
-	var s GetUserPasswordStateNotFound
-	s.SetRelNotFound(v)
 	return s
 }
 
@@ -127578,8 +127434,8 @@ type UserPasswordState struct {
 	// When the current password was set. Absent when the user has no password.
 	SetAt OptDateTime `json:"set_at"`
 	// Whether password sign-in is on for the user, as the project's newest primary deployment turns it on.
-	// A UI hides its password section when it is `false`. A project with no primary deployment reads it as
-	// `true`.
+	// A UI hides its password section when it is `false`. A project with no primary deployment, or whose
+	// newest primary deployment has a revoked or missing release, reads it as `true`.
 	Enabled bool `json:"enabled"`
 }
 

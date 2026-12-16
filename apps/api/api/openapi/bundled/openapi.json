@@ -1153,9 +1153,6 @@
             "$ref": "#/components/responses/getUserPasswordState-not-found",
             "description": "No user was found for the provided user ID."
           },
-          "409": {
-            "$ref": "#/components/responses/getUserPasswordState-conflict"
-          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -2006,9 +2003,6 @@
           },
           "404": {
             "$ref": "#/components/responses/getMyPasswordState-not-found"
-          },
-          "409": {
-            "$ref": "#/components/responses/getMyPasswordState-conflict"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -15306,9 +15300,6 @@
             "$ref": "#/components/responses/getUserPasswordState-not-found",
             "description": "No user was found for the provided user ID."
           },
-          "409": {
-            "$ref": "#/components/responses/getUserPasswordState-conflict"
-          },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response",
             "description": "Something went wrong on the server. This was not your fault."
@@ -16131,9 +16122,6 @@
           },
           "404": {
             "$ref": "#/components/responses/getMyPasswordState-not-found"
-          },
-          "409": {
-            "$ref": "#/components/responses/getMyPasswordState-conflict"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -29130,7 +29118,7 @@
           },
           "enabled": {
             "type": "boolean",
-            "description": "Whether password sign-in is on for the user, as the project's newest\nprimary deployment turns it on. A UI hides its password section when it is\n`false`. A project with no primary deployment reads it as `true`.\n"
+            "description": "Whether password sign-in is on for the user, as the project's newest\nprimary deployment turns it on. A UI hides its password section when it is\n`false`. A project with no primary deployment, or whose newest primary\ndeployment has a revoked or missing release, reads it as `true`.\n"
           }
         },
         "required": [
@@ -29149,46 +29137,6 @@
               "code": {
                 "type": "string",
                 "const": "proj.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-not_found": {
-        "description": "Release: not found\n\nError code: rel.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "rel-revoked": {
-        "description": "The release this attempt runs on was revoked\n\nError code: rel.revoked\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "rel.revoked"
               }
             },
             "required": [
@@ -29250,6 +29198,26 @@
           }
         ]
       },
+      "rel-not_found": {
+        "description": "Release: not found\n\nError code: rel.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "rel-no_default": {
         "description": "The project has no primary deployment\n\nError code: rel.no_default\n",
         "allOf": [
@@ -29282,6 +29250,26 @@
               "code": {
                 "type": "string",
                 "const": "rel.not_deployed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "rel-revoked": {
+        "description": "The release this attempt runs on was revoked\n\nError code: rel.revoked\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "rel.revoked"
               }
             },
             "required": [
@@ -44660,20 +44648,6 @@
           "message": "project not found"
         }
       },
-      "rel-not_found": {
-        "summary": "rel.not_found",
-        "value": {
-          "code": "rel.not_found",
-          "message": "release: not found"
-        }
-      },
-      "rel-revoked": {
-        "summary": "rel.revoked",
-        "value": {
-          "code": "rel.revoked",
-          "message": "the release this attempt runs on was revoked"
-        }
-      },
       "proj-origin_not_allowed": {
         "summary": "proj.origin_not_allowed",
         "value": {
@@ -44688,6 +44662,13 @@
           "message": "no live preview for this origin; run zitadel preview on this branch"
         }
       },
+      "rel-not_found": {
+        "summary": "rel.not_found",
+        "value": {
+          "code": "rel.not_found",
+          "message": "release: not found"
+        }
+      },
       "rel-no_default": {
         "summary": "rel.no_default",
         "value": {
@@ -44700,6 +44681,13 @@
         "value": {
           "code": "rel.not_deployed",
           "message": "nothing is deployed to this origin"
+        }
+      },
+      "rel-revoked": {
+        "summary": "rel.revoked",
+        "value": {
+          "code": "rel.revoked",
+          "message": "the release this attempt runs on was revoked"
         }
       },
       "sess-project_mismatch": {
@@ -47074,9 +47062,6 @@
                   "$ref": "#/components/schemas/proj-not_found"
                 },
                 {
-                  "$ref": "#/components/schemas/rel-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
@@ -47084,7 +47069,6 @@
                 "propertyName": "code",
                 "mapping": {
                   "proj.not_found": "#/components/schemas/proj-not_found",
-                  "rel.not_found": "#/components/schemas/rel-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
@@ -47093,36 +47077,8 @@
               "proj.not_found": {
                 "$ref": "#/components/examples/proj-not_found"
               },
-              "rel.not_found": {
-                "$ref": "#/components/examples/rel-not_found"
-              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
-              }
-            }
-          }
-        }
-      },
-      "getUserPasswordState-conflict": {
-        "description": "Conflict",
-        "content": {
-          "application/json": {
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/rel-revoked"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "code",
-                "mapping": {
-                  "rel.revoked": "#/components/schemas/rel-revoked"
-                }
-              }
-            },
-            "examples": {
-              "rel.revoked": {
-                "$ref": "#/components/examples/rel-revoked"
               }
             }
           }
@@ -47918,9 +47874,6 @@
                   "$ref": "#/components/schemas/proj-not_found"
                 },
                 {
-                  "$ref": "#/components/schemas/rel-not_found"
-                },
-                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
@@ -47928,7 +47881,6 @@
                 "propertyName": "code",
                 "mapping": {
                   "proj.not_found": "#/components/schemas/proj-not_found",
-                  "rel.not_found": "#/components/schemas/rel-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
@@ -47937,36 +47889,8 @@
               "proj.not_found": {
                 "$ref": "#/components/examples/proj-not_found"
               },
-              "rel.not_found": {
-                "$ref": "#/components/examples/rel-not_found"
-              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
-              }
-            }
-          }
-        }
-      },
-      "getMyPasswordState-conflict": {
-        "description": "Conflict",
-        "content": {
-          "application/json": {
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/rel-revoked"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "code",
-                "mapping": {
-                  "rel.revoked": "#/components/schemas/rel-revoked"
-                }
-              }
-            },
-            "examples": {
-              "rel.revoked": {
-                "$ref": "#/components/examples/rel-revoked"
               }
             }
           }
