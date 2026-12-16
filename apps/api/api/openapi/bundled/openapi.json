@@ -33217,6 +33217,17 @@
           }
         ]
       },
+      "integrity-mode": {
+        "type": "string",
+        "description": "How the project keeps its sign-in configuration consistent.\n\n- `off`: a save writes a revision, and nothing is served until it is released\n  and deployed.\n- `validate_on_save`: a save is checked against everything else that is\n  live. An accepted save is live at once, and a refused one writes nothing.\n- `pinned_logins`: a save never changes what a Login serves. A Login moves\n  to newer revisions only when it is updated.\n",
+        "enum": [
+          "off",
+          "validate_on_save",
+          "pinned_logins"
+        ],
+        "default": "off",
+        "example": "validate_on_save"
+      },
       "project-detail-response": {
         "description": "The current state of one project. It adds the owning team to the fields\nevery project listing carries.\n",
         "allOf": [
@@ -33239,6 +33250,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "integrity_mode": {
+                "$ref": "#/components/schemas/integrity-mode"
               }
             }
           }
@@ -33268,6 +33282,9 @@
                 "type": "null"
               }
             ]
+          },
+          "integrity_mode": {
+            "$ref": "#/components/schemas/integrity-mode"
           }
         }
       },

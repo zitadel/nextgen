@@ -49,6 +49,10 @@ type ProjectService interface {
 	// when the person has no active personal team there, and creates nothing.
 	CreateOwned(ctx context.Context, name string, origins []domain.Origin, seedDefaults bool, platformProjectID, userID string) (*domain.Project, error)
 
+	// IntegrityMode reads how the project keeps its configuration consistent.
+	// Returns domain.ErrProjectNotFound when no project carries the id.
+	IntegrityMode(ctx context.Context, projectID string) (domain.IntegrityMode, error)
+
 	// Get retrieves a project by ID, with what opts asks for besides.
 	// Returns [database.NoRowFoundError] when no project with the given ID exists.
 	Get(ctx context.Context, id string, opts ProjectQueryOptions) (*domain.Project, error)
@@ -455,6 +459,8 @@ type UpdateProjectRequest struct {
 	// pointer. Wire null is how an admin says "stop choosing", and that is a
 	// different instruction from saying nothing.
 	PasswordHashPolicy **domain.PasswordHashPolicy
+	// IntegrityMode sets how the project keeps its configuration consistent.
+	IntegrityMode *domain.IntegrityMode
 }
 
 func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
@@ -462,7 +468,7 @@ func (req *UpdateProjectRequest) Validate(hashers *crypto.HasherFactory) error {
 		return domain.ErrProjectMissingID()
 	}
 
-	if req.Name == nil && req.PasswordHashPolicy == nil {
+	if req.Name == nil && req.PasswordHashPolicy == nil && req.IntegrityMode == nil {
 		// Unchanged from when the name was the only field there was to patch: a
 		// body that names nothing to write is a bad request rather than a no-op,
 		// and it is the name it is missing.
@@ -504,6 +510,11 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 				return err
 			}
 		}
+		if req.IntegrityMode != nil {
+			if err := tx.Statements().SetProjectIntegrityMode(ctx, req.ID, *req.IntegrityMode); err != nil {
+				return err
+			}
+		}
 		if req.Name != nil {
 			project.Name = *req.Name
 			if err := tx.Statements().UpdateProject(ctx, project); err != nil {
@@ -522,6 +533,28 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 		return nil, s.mapUpdateError(err)
 	}
 	return project, nil
+}
+
+// IntegrityMode reads how the project keeps its configuration consistent.
+func (s *projectService) IntegrityMode(ctx context.Context, projectID string) (_ domain.IntegrityMode, err error) {
+	ctx, end := startSpan(ctx, "ProjectService.IntegrityMode")
+	defer end(&err)
+
+	return projectIntegrityMode(ctx, s.v2Pool.Statements(), projectID)
+}
+
+func projectIntegrityMode(ctx context.Context, stmts ProjectStatements, projectID string) (domain.IntegrityMode, error) {
+	mode, err := stmts.GetProjectIntegrityMode(ctx, projectID)
+	if err != nil {
+		if isNoRowFound(err) {
+			return "", domain.ErrProjectNotFound()
+		}
+		if de, ok := errors.AsType[domain.Error](err); ok {
+			return "", de
+		}
+		return "", domain.ErrInternal(err).WithMessage("failed to read the project's integrity mode")
+	}
+	return mode, nil
 }
 
 func (s *projectService) mapUpdateError(err error) error {

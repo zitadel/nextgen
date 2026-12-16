@@ -94189,6 +94189,48 @@ func (s *InitClaimResponse) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes IntegrityMode as json.
+func (s IntegrityMode) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes IntegrityMode from json.
+func (s *IntegrityMode) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IntegrityMode to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch IntegrityMode(v) {
+	case IntegrityModeOff:
+		*s = IntegrityModeOff
+	case IntegrityModeValidateOnSave:
+		*s = IntegrityModeValidateOnSave
+	case IntegrityModePinnedLogins:
+		*s = IntegrityModePinnedLogins
+	default:
+		*s = IntegrityMode(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s IntegrityMode) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IntegrityMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *Internal) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -119339,6 +119381,39 @@ func (s *OptInt64) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes IntegrityMode as json.
+func (o OptIntegrityMode) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes IntegrityMode from json.
+func (o *OptIntegrityMode) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptIntegrityMode to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptIntegrityMode) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptIntegrityMode) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes InternalDetails as json.
 func (o OptInternalDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -135640,11 +135715,18 @@ func (s *PatchProjectRequest) encodeFields(e *jx.Encoder) {
 			s.PasswordHash.Encode(e)
 		}
 	}
+	{
+		if s.IntegrityMode.Set {
+			e.FieldStart("integrity_mode")
+			s.IntegrityMode.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfPatchProjectRequest = [2]string{
+var jsonFieldsNameOfPatchProjectRequest = [3]string{
 	0: "name",
 	1: "password_hash",
+	2: "integrity_mode",
 }
 
 // Decode decodes PatchProjectRequest from json.
@@ -135652,6 +135734,7 @@ func (s *PatchProjectRequest) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode PatchProjectRequest to nil")
 	}
+	s.setDefaults()
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -135674,6 +135757,16 @@ func (s *PatchProjectRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash\"")
+			}
+		case "integrity_mode":
+			if err := func() error {
+				s.IntegrityMode.Reset()
+				if err := s.IntegrityMode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"integrity_mode\"")
 			}
 		default:
 			return d.Skip()
@@ -145734,9 +145827,15 @@ func (s *ProjectDetailResponse) encodeFields(e *jx.Encoder) {
 		e.FieldStart("owning_team_id")
 		s.OwningTeamID.Encode(e)
 	}
+	{
+		if s.IntegrityMode.Set {
+			e.FieldStart("integrity_mode")
+			s.IntegrityMode.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfProjectDetailResponse = [7]string{
+var jsonFieldsNameOfProjectDetailResponse = [8]string{
 	0: "id",
 	1: "name",
 	2: "origins",
@@ -145744,6 +145843,7 @@ var jsonFieldsNameOfProjectDetailResponse = [7]string{
 	4: "updated_at",
 	5: "password_hash",
 	6: "owning_team_id",
+	7: "integrity_mode",
 }
 
 // Decode decodes ProjectDetailResponse from json.
@@ -145752,6 +145852,7 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 		return errors.New("invalid: unable to decode ProjectDetailResponse to nil")
 	}
 	var requiredBitSet [1]uint8
+	s.setDefaults()
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -145840,6 +145941,16 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"owning_team_id\"")
+			}
+		case "integrity_mode":
+			if err := func() error {
+				s.IntegrityMode.Reset()
+				if err := s.IntegrityMode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"integrity_mode\"")
 			}
 		default:
 			return d.Skip()

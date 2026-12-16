@@ -5311,6 +5311,45 @@ func (c *MockAllStatementsGetProjectEncryptionKeyWithKEKsCall) DoAndReturn(f fun
 	return c
 }
 
+// GetProjectIntegrityMode mocks base method.
+func (m *MockAllStatements) GetProjectIntegrityMode(ctx context.Context, projectID string) (domain.IntegrityMode, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetProjectIntegrityMode", ctx, projectID)
+	ret0, _ := ret[0].(domain.IntegrityMode)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetProjectIntegrityMode indicates an expected call of GetProjectIntegrityMode.
+func (mr *MockAllStatementsMockRecorder) GetProjectIntegrityMode(ctx, projectID any) *MockAllStatementsGetProjectIntegrityModeCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetProjectIntegrityMode", reflect.TypeOf((*MockAllStatements)(nil).GetProjectIntegrityMode), ctx, projectID)
+	return &MockAllStatementsGetProjectIntegrityModeCall{Call: call}
+}
+
+// MockAllStatementsGetProjectIntegrityModeCall wrap *gomock.Call
+type MockAllStatementsGetProjectIntegrityModeCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsGetProjectIntegrityModeCall) Return(arg0 domain.IntegrityMode, arg1 error) *MockAllStatementsGetProjectIntegrityModeCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsGetProjectIntegrityModeCall) Do(f func(context.Context, string) (domain.IntegrityMode, error)) *MockAllStatementsGetProjectIntegrityModeCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsGetProjectIntegrityModeCall) DoAndReturn(f func(context.Context, string) (domain.IntegrityMode, error)) *MockAllStatementsGetProjectIntegrityModeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // GetRefreshGrant mocks base method.
 func (m *MockAllStatements) GetRefreshGrant(ctx context.Context, projectID, id string) (*domain.RefreshGrant, error) {
 	m.ctrl.T.Helper()
@@ -10281,6 +10320,44 @@ func (c *MockAllStatementsSetPeriodicCall) DoAndReturn(f func(context.Context, s
 	return c
 }
 
+// SetProjectIntegrityMode mocks base method.
+func (m *MockAllStatements) SetProjectIntegrityMode(ctx context.Context, projectID string, mode domain.IntegrityMode) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetProjectIntegrityMode", ctx, projectID, mode)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetProjectIntegrityMode indicates an expected call of SetProjectIntegrityMode.
+func (mr *MockAllStatementsMockRecorder) SetProjectIntegrityMode(ctx, projectID, mode any) *MockAllStatementsSetProjectIntegrityModeCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetProjectIntegrityMode", reflect.TypeOf((*MockAllStatements)(nil).SetProjectIntegrityMode), ctx, projectID, mode)
+	return &MockAllStatementsSetProjectIntegrityModeCall{Call: call}
+}
+
+// MockAllStatementsSetProjectIntegrityModeCall wrap *gomock.Call
+type MockAllStatementsSetProjectIntegrityModeCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsSetProjectIntegrityModeCall) Return(arg0 error) *MockAllStatementsSetProjectIntegrityModeCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsSetProjectIntegrityModeCall) Do(f func(context.Context, string, domain.IntegrityMode) error) *MockAllStatementsSetProjectIntegrityModeCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsSetProjectIntegrityModeCall) DoAndReturn(f func(context.Context, string, domain.IntegrityMode) error) *MockAllStatementsSetProjectIntegrityModeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // SetProjectPasswordHashPolicy mocks base method.
 func (m *MockAllStatements) SetProjectPasswordHashPolicy(ctx context.Context, projectID string, policy *domain.PasswordHashPolicy) error {
 	m.ctrl.T.Helper()
@@ -11317,6 +11394,45 @@ func (c *MockProjectStatementsGetProjectByIDCall) DoAndReturn(f func(context.Con
 	return c
 }
 
+// GetProjectIntegrityMode mocks base method.
+func (m *MockProjectStatements) GetProjectIntegrityMode(ctx context.Context, projectID string) (domain.IntegrityMode, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetProjectIntegrityMode", ctx, projectID)
+	ret0, _ := ret[0].(domain.IntegrityMode)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetProjectIntegrityMode indicates an expected call of GetProjectIntegrityMode.
+func (mr *MockProjectStatementsMockRecorder) GetProjectIntegrityMode(ctx, projectID any) *MockProjectStatementsGetProjectIntegrityModeCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetProjectIntegrityMode", reflect.TypeOf((*MockProjectStatements)(nil).GetProjectIntegrityMode), ctx, projectID)
+	return &MockProjectStatementsGetProjectIntegrityModeCall{Call: call}
+}
+
+// MockProjectStatementsGetProjectIntegrityModeCall wrap *gomock.Call
+type MockProjectStatementsGetProjectIntegrityModeCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectStatementsGetProjectIntegrityModeCall) Return(arg0 domain.IntegrityMode, arg1 error) *MockProjectStatementsGetProjectIntegrityModeCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectStatementsGetProjectIntegrityModeCall) Do(f func(context.Context, string) (domain.IntegrityMode, error)) *MockProjectStatementsGetProjectIntegrityModeCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectStatementsGetProjectIntegrityModeCall) DoAndReturn(f func(context.Context, string) (domain.IntegrityMode, error)) *MockProjectStatementsGetProjectIntegrityModeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // IsStatements mocks base method.
 func (m *MockProjectStatements) IsStatements() {
 	m.ctrl.T.Helper()
@@ -11465,6 +11581,44 @@ func (c *MockProjectStatementsLockProjectCall) Do(f func(context.Context, string
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockProjectStatementsLockProjectCall) DoAndReturn(f func(context.Context, string) error) *MockProjectStatementsLockProjectCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// SetProjectIntegrityMode mocks base method.
+func (m *MockProjectStatements) SetProjectIntegrityMode(ctx context.Context, projectID string, mode domain.IntegrityMode) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetProjectIntegrityMode", ctx, projectID, mode)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetProjectIntegrityMode indicates an expected call of SetProjectIntegrityMode.
+func (mr *MockProjectStatementsMockRecorder) SetProjectIntegrityMode(ctx, projectID, mode any) *MockProjectStatementsSetProjectIntegrityModeCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetProjectIntegrityMode", reflect.TypeOf((*MockProjectStatements)(nil).SetProjectIntegrityMode), ctx, projectID, mode)
+	return &MockProjectStatementsSetProjectIntegrityModeCall{Call: call}
+}
+
+// MockProjectStatementsSetProjectIntegrityModeCall wrap *gomock.Call
+type MockProjectStatementsSetProjectIntegrityModeCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectStatementsSetProjectIntegrityModeCall) Return(arg0 error) *MockProjectStatementsSetProjectIntegrityModeCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectStatementsSetProjectIntegrityModeCall) Do(f func(context.Context, string, domain.IntegrityMode) error) *MockProjectStatementsSetProjectIntegrityModeCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectStatementsSetProjectIntegrityModeCall) DoAndReturn(f func(context.Context, string, domain.IntegrityMode) error) *MockProjectStatementsSetProjectIntegrityModeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
@@ -21339,6 +21493,45 @@ func (c *MockProjectServiceGetCall) Do(f func(context.Context, string, service.P
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockProjectServiceGetCall) DoAndReturn(f func(context.Context, string, service.ProjectQueryOptions) (*domain.Project, error)) *MockProjectServiceGetCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// IntegrityMode mocks base method.
+func (m *MockProjectService) IntegrityMode(ctx context.Context, projectID string) (domain.IntegrityMode, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IntegrityMode", ctx, projectID)
+	ret0, _ := ret[0].(domain.IntegrityMode)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IntegrityMode indicates an expected call of IntegrityMode.
+func (mr *MockProjectServiceMockRecorder) IntegrityMode(ctx, projectID any) *MockProjectServiceIntegrityModeCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IntegrityMode", reflect.TypeOf((*MockProjectService)(nil).IntegrityMode), ctx, projectID)
+	return &MockProjectServiceIntegrityModeCall{Call: call}
+}
+
+// MockProjectServiceIntegrityModeCall wrap *gomock.Call
+type MockProjectServiceIntegrityModeCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockProjectServiceIntegrityModeCall) Return(arg0 domain.IntegrityMode, arg1 error) *MockProjectServiceIntegrityModeCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockProjectServiceIntegrityModeCall) Do(f func(context.Context, string) (domain.IntegrityMode, error)) *MockProjectServiceIntegrityModeCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockProjectServiceIntegrityModeCall) DoAndReturn(f func(context.Context, string) (domain.IntegrityMode, error)) *MockProjectServiceIntegrityModeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

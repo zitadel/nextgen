@@ -172,6 +172,22 @@ func (s *PasswordSetEvaluateFacts) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *PatchProjectRequest) setDefaults() {
+	{
+		val := IntegrityMode("off")
+		s.IntegrityMode.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *ProjectDetailResponse) setDefaults() {
+	{
+		val := IntegrityMode("off")
+		s.IntegrityMode.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *QueryApplicationsRequest) setDefaults() {
 	{
 		val := int(20)

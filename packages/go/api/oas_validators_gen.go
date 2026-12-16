@@ -12787,6 +12787,19 @@ func (s *InitClaimResponse) Validate() error {
 	return nil
 }
 
+func (s IntegrityMode) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "validate_on_save":
+		return nil
+	case "pinned_logins":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s Invitation) Validate() error {
 	switch s.Type {
 	case InvitationProjectMemberInvitation:
@@ -16861,6 +16874,24 @@ func (s *PatchProjectRequest) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if value, ok := s.IntegrityMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "integrity_mode",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}
@@ -18282,6 +18313,24 @@ func (s *ProjectDetailResponse) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "owning_team_id",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.IntegrityMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "integrity_mode",
 			Error: err,
 		})
 	}

@@ -52143,6 +52143,63 @@ func (s *InitClaimResponse) SetExpiresAt(val time.Time) {
 
 func (*InitClaimResponse) createProjectClaimRes() {}
 
+// How the project keeps its sign-in configuration consistent.
+//
+//   - `off`: a save writes a revision, and nothing is served until it is released and deployed.
+//   - `validate_on_save`: a save is checked against everything else that is live. An accepted save is
+//     live at once, and a refused one writes nothing.
+//   - `pinned_logins`: a save never changes what a Login serves. A Login moves to newer revisions only
+//     when it is updated.
+//
+// Ref: #
+type IntegrityMode string
+
+const (
+	IntegrityModeOff            IntegrityMode = "off"
+	IntegrityModeValidateOnSave IntegrityMode = "validate_on_save"
+	IntegrityModePinnedLogins   IntegrityMode = "pinned_logins"
+)
+
+// AllValues returns all IntegrityMode values.
+func (IntegrityMode) AllValues() []IntegrityMode {
+	return []IntegrityMode{
+		IntegrityModeOff,
+		IntegrityModeValidateOnSave,
+		IntegrityModePinnedLogins,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s IntegrityMode) MarshalText() ([]byte, error) {
+	switch s {
+	case IntegrityModeOff:
+		return []byte(s), nil
+	case IntegrityModeValidateOnSave:
+		return []byte(s), nil
+	case IntegrityModePinnedLogins:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *IntegrityMode) UnmarshalText(data []byte) error {
+	switch IntegrityMode(data) {
+	case IntegrityModeOff:
+		*s = IntegrityModeOff
+		return nil
+	case IntegrityModeValidateOnSave:
+		*s = IntegrityModeValidateOnSave
+		return nil
+	case IntegrityModePinnedLogins:
+		*s = IntegrityModePinnedLogins
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Merged schema.
 // Ref: #
 type Internal struct {
@@ -72131,6 +72188,52 @@ func (o OptInt64) Or(d int64) int64 {
 	return d
 }
 
+// NewOptIntegrityMode returns new OptIntegrityMode with value set to v.
+func NewOptIntegrityMode(v IntegrityMode) OptIntegrityMode {
+	return OptIntegrityMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIntegrityMode is optional IntegrityMode.
+type OptIntegrityMode struct {
+	Value IntegrityMode
+	Set   bool
+}
+
+// IsSet returns true if OptIntegrityMode was set.
+func (o OptIntegrityMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIntegrityMode) Reset() {
+	var v IntegrityMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIntegrityMode) SetTo(v IntegrityMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIntegrityMode) Get() (v IntegrityMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIntegrityMode) Or(d IntegrityMode) IntegrityMode {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptInternalDetails returns new OptInternalDetails with value set to v.
 func NewOptInternalDetails(v InternalDetails) OptInternalDetails {
 	return OptInternalDetails{
@@ -90841,7 +90944,8 @@ type PatchProjectRequest struct {
 	Name OptNilString `json:"name"`
 	// The method this project's passwords are hashed with. Send `null` to drop the project's own method
 	// and go back to the server default. Leave the field out to keep whatever the project has.
-	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
+	PasswordHash  OptNilPasswordHashPolicy `json:"password_hash"`
+	IntegrityMode OptIntegrityMode         `json:"integrity_mode"`
 }
 
 // GetName returns the value of Name.
@@ -90854,6 +90958,11 @@ func (s *PatchProjectRequest) GetPasswordHash() OptNilPasswordHashPolicy {
 	return s.PasswordHash
 }
 
+// GetIntegrityMode returns the value of IntegrityMode.
+func (s *PatchProjectRequest) GetIntegrityMode() OptIntegrityMode {
+	return s.IntegrityMode
+}
+
 // SetName sets the value of Name.
 func (s *PatchProjectRequest) SetName(val OptNilString) {
 	s.Name = val
@@ -90862,6 +90971,11 @@ func (s *PatchProjectRequest) SetName(val OptNilString) {
 // SetPasswordHash sets the value of PasswordHash.
 func (s *PatchProjectRequest) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
+}
+
+// SetIntegrityMode sets the value of IntegrityMode.
+func (s *PatchProjectRequest) SetIntegrityMode(val OptIntegrityMode) {
+	s.IntegrityMode = val
 }
 
 // A partial update, merged into the user's current state. At least one of `schema` and `attributes`
@@ -96172,7 +96286,8 @@ type ProjectDetailResponse struct {
 	// The team lives in the platform project, so treat this ID as opaque.
 	// `GET /projects/{project_id}/members?role=admin` lists the people who administer the project, through
 	// it or through a role assignment.
-	OwningTeamID NilTeamID `json:"owning_team_id"`
+	OwningTeamID  NilTeamID        `json:"owning_team_id"`
+	IntegrityMode OptIntegrityMode `json:"integrity_mode"`
 }
 
 // GetID returns the value of ID.
@@ -96210,6 +96325,11 @@ func (s *ProjectDetailResponse) GetOwningTeamID() NilTeamID {
 	return s.OwningTeamID
 }
 
+// GetIntegrityMode returns the value of IntegrityMode.
+func (s *ProjectDetailResponse) GetIntegrityMode() OptIntegrityMode {
+	return s.IntegrityMode
+}
+
 // SetID sets the value of ID.
 func (s *ProjectDetailResponse) SetID(val string) {
 	s.ID = val
@@ -96243,6 +96363,11 @@ func (s *ProjectDetailResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 // SetOwningTeamID sets the value of OwningTeamID.
 func (s *ProjectDetailResponse) SetOwningTeamID(val NilTeamID) {
 	s.OwningTeamID = val
+}
+
+// SetIntegrityMode sets the value of IntegrityMode.
+func (s *ProjectDetailResponse) SetIntegrityMode(val OptIntegrityMode) {
+	s.IntegrityMode = val
 }
 
 func (*ProjectDetailResponse) getPlatformRes()    {}
