@@ -2014,16 +2014,11 @@ func enrolledFactorTypes(ctx context.Context, stmts AllStatements, projectID, us
 		types = append(types, domain.AuthCheckTypePassword)
 	}
 	if methods.Passkey {
-		passkeys, err := stmts.ListUserPasskeys(ctx, (&database.ListOptions[domain.UserPasskeyField]{
-			Filter: database.And(
-				database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
-				database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
-			),
-		}).WithLimit(1))
+		hasPasskey, err := userHasPasskey(ctx, stmts, projectID, userID)
 		if err != nil {
 			return nil, signInReadFault(err, "failed to read the user's passkeys")
 		}
-		if len(passkeys.Items) > 0 {
+		if hasPasskey {
 			types = append(types, domain.AuthCheckTypePasskey)
 		}
 	}

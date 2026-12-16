@@ -67,3 +67,20 @@ func requireRecentSignIn(ctx context.Context, stmts AllStatements, projectID, us
 	}
 	return nil
 }
+
+// userHasPasskey reports whether the user has at least one passkey in the
+// project. It reads a page of one, so the answer costs one row whatever the
+// count. The error is the store's, unwrapped: each caller wraps it for its own
+// layer.
+func userHasPasskey(ctx context.Context, stmts AllStatements, projectID, userID string) (bool, error) {
+	passkeys, err := stmts.ListUserPasskeys(ctx, (&database.ListOptions[domain.UserPasskeyField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
+			database.Equal(database.Col(domain.UserPasskeyFieldUserID), userID),
+		),
+	}).WithLimit(1))
+	if err != nil {
+		return false, err
+	}
+	return len(passkeys.Items) > 0, nil
+}
