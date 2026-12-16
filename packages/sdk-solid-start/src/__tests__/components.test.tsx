@@ -14,6 +14,8 @@ describe("@zitadel/sdk-solid-start/components", () => {
     expect(entry.ZitadelLogin).toBe(ui.ZitadelLogin);
     expect(entry.ZitadelLogout).toBe(ui.ZitadelLogout);
     expect(entry.ZitadelSession).toBe(ui.ZitadelSession);
+    expect(entry.ZitadelSignedIn).toBe(ui.ZitadelSignedIn);
+    expect(entry.ZitadelSignedOut).toBe(ui.ZitadelSignedOut);
   });
 
   it("re-exports the helpers @zitadel/sdk-solid ships", () => {
@@ -33,6 +35,8 @@ describe("@zitadel/sdk-solid-start/components", () => {
       "ZitadelLogin",
       "ZitadelLogout",
       "ZitadelSession",
+      "ZitadelSignedIn",
+      "ZitadelSignedOut",
       "businessLocales",
       "configureZitadel",
       "sessionStore",
@@ -42,7 +46,6 @@ describe("@zitadel/sdk-solid-start/components", () => {
       "useMyPasskeys",
       "useMyPasswordState",
       "useMyProfile",
-      "useMyProjects",
       "useMySessionDetails",
       "useMySessions",
       "useMyTeams",
@@ -92,6 +95,5 @@ describe("the widgets @zitadel/sdk-solid-start/components re-exports", () => {
     expect(entry.useMyPasswordState).toBe(ui.useMyPasswordState);
     expect(entry.useMyAccessTokens).toBe(ui.useMyAccessTokens);
     expect(entry.useMyTeams).toBe(ui.useMyTeams);
-    expect(entry.useMyProjects).toBe(ui.useMyProjects);
   });
 });

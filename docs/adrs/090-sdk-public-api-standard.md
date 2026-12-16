@@ -34,7 +34,7 @@ There are two families.
 
 | Kind | Required exports |
 | --- | --- |
-| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelFlowStepDetail`, `ZitadelFlowInputDetail`, `ZitadelFlowCompleteDetail`, `ZitadelFlowRedirectDetail`, `ZitadelFlowErrorDetail`, `ZitadelSignoutDetail`, `ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
+| `ui` | `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn`, `ZitadelSignedOut`, `ZitadelLoginProps`, `ZitadelLogoutProps`, `ZitadelSessionProps`, `ZitadelFlowStepDetail`, `ZitadelFlowInputDetail`, `ZitadelFlowCompleteDetail`, `ZitadelFlowRedirectDetail`, `ZitadelFlowErrorDetail`, `ZitadelSignoutDetail`, `ZitadelFlowPurpose`, `ZitadelFlowStep`, `ZitadelFlowBehavior`, `configureZitadel`, `getApi`, `getZitadelConfig`, `businessLocales`, `ZitadelProject`, `ZitadelConfig` |
 | `widgets` | the components, the three props types, the six detail types and the three flow types of `ui` |
 | `client` | `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelProject`, `ZitadelConfig`, plus `businessLocales` when the SDK renders widgets |
 | `server` | the auth reader the entry declares, `ZitadelMiddlewareOptions`, `ZitadelAuthSession`, `ZitadelAuthResult`, `ZitadelAuthState`, `ZitadelUnauthState`, `ZitadelClientAuthResult`, plus the handler when the entry declares one |
@@ -163,6 +163,10 @@ Rules that follow:
   `@zitadel/sdk-core/config` like every other SDK, so the constraint is gone and
   the function is the shared one: it registers the project once, and a later
   call with different values logs a warning and returns the first handle.
+- **Vue sets up the project in its app-wide place.** `sdk-vue` exports `zitadel()`, an app
+  plugin used as `app.use(zitadel({ projectId }))` in `main.ts`, because `app.use` is where a Vue
+  app takes app-wide configuration. It is a thin wrapper over `configureZitadel`, with its options
+  and defaults, and it registers the project synchronously inside `install`.
 - **Nothing is re-exported by barrel.** An SDK names what it exports
   (`export type { … }`), never `export type *` or `export *` from another
   package. The helpers of `@zitadel/sdk-core/types` (`widgetTags`,
@@ -240,6 +244,19 @@ The meta-framework SDKs that re-export widgets re-export the hook of their UI SD
 re-export `useSession` from `sdk-react`, `sdk-nuxt` re-exports `useSession` from `sdk-vue`, `sdk-sveltekit`
 re-exports `useSession` from `sdk-svelte`, `sdk-solid-start` re-exports `useSession` from `sdk-solid`
 and `sdk-qwik-router` re-exports `useSession` from `sdk-qwik`.
+
+Every UI SDK also exports `ZitadelSignedIn` and `ZitadelSignedOut`, which show
+their content only while the status is `authenticated`, or only while it is
+`unauthenticated`. In Angular they are structural directives. They take no props
+and have no fallback: an app that renders `loading` or `error` uses the session
+hook. Each one renders with its framework's own conditional over the session
+hook, and asks `sessionGate` of `@zitadel/sdk-core/session` which of the two is
+shown, so no SDK compares the status itself. Qwik's read `sessionStore` directly
+instead of the hook: they are plain functions, which cannot call a hook, because
+a `component$` would serialize their children or move them into a `<Slot />`. They are for display only, because
+a framework may send content that is not shown to the browser. The
+meta-framework SDKs re-export them on `./components`; TanStack Start needs no
+client-only wrapper for them, because they render no custom element.
 
 Every hook takes no arguments: the project and proxy path come only from `configureZitadel()`, and the
 proxy path falls back to `/__nextgen`. It returns the snapshot's fields
@@ -391,7 +408,9 @@ These rules apply to every exported type, interface and class of every SDK,
 | `useState("nextgen-auth")` (Nuxt) and the `nextgenAuth` key of `event.locals`, `event.context` and Qwik's shared map | `"zitadel-auth"` and `zitadelAuth` |
 
 `sdk-angular` gains `getApi` and `getZitadelConfig`, and `sdk-next` gains
-`getZitadelConfig`.
+`getZitadelConfig`. `sdk-angular` also gains `provideZitadel`, the one-place setup that
+registers the project in `ApplicationConfig.providers`, so the project does not need to be
+passed to each widget; it stays a thin wrapper over `configureZitadel`.
 
 ## Consequences
 

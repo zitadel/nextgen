@@ -75,7 +75,6 @@ describe("toZitadelError", () => {
     const result = toZitadelError(errno);
     expect(result.code).toBe("E_AUTH");
     expect(result.message).toBe("Permission denied: denied");
-    expect(result.hint).toBe("Check file permissions or run with the right user.");
     expect(result.details).toEqual({
       original: { name: "Error", message: "denied", code: "EACCES" },
     });
@@ -91,27 +90,6 @@ describe("toZitadelError", () => {
     const result = toZitadelError(errno);
     expect(result.code).toBe("E_CONFLICT");
     expect(result.message).toBe("file exists");
-    expect(result.hint).toBe("A file already exists. Use --force to overwrite or remove it first.");
-  });
-
-  it.each([
-    [
-      "ELINK",
-      "Replace the link the message names with a real file or folder inside the project, then run the command again.",
-    ],
-    ["EOUTSIDE", "Name a path inside the project; the CLI does not read or write outside it."],
-    [
-      "EALIAS",
-      "Use the file's full name, with no trailing dot or space, no `:` and no short form such as `ZITADE~1`.",
-    ],
-    [
-      "ELOOP",
-      "Replace one of the links the message names with a real file or folder, then run the command again.",
-    ],
-  ])("gives a %s refusal its hint", (code, hint) => {
-    const errno = Object.assign(new Error("refused"), { code });
-
-    expect(toZitadelError(errno).hint).toBe(hint);
   });
 
   it("maps ENOENT errno errors to E_VALIDATION", () => {
@@ -119,74 +97,100 @@ describe("toZitadelError", () => {
     const result = toZitadelError(errno);
     expect(result.code).toBe("E_VALIDATION");
     expect(result.message).toBe("missing");
-    expect(result.hint).toBe("A required file or directory is missing.");
   });
 
   it.each([
-    ["a ConflictError", new ConflictError("two with one slug"), "E_CONFLICT"],
-    ["a NotFoundError", new NotFoundError("no such connection"), "E_NOT_FOUND"],
-    ["any other ConfigError", new ConfigError("not valid"), "E_VALIDATION"],
+    [
+      "a ConflictError",
+      new ConflictError("two with one slug", { reason: "slug-taken" }),
+      "E_CONFLICT",
+    ],
+    [
+      "a NotFoundError",
+      new NotFoundError("no such schema", { reason: "schema-not-found" }),
+      "E_NOT_FOUND",
+    ],
+    [
+      "any other ConfigError",
+      new ConfigError("not valid", { reason: "unusable-setting" }),
+      "E_VALIDATION",
+    ],
     [
       "a ConfigError for a file the OS refused to read",
-      new ConfigError("x.json cannot be read (EACCES)", { details: { code: "EACCES" } }),
+      new ConfigError("x.json cannot be read (EACCES)", {
+        reason: "file-unreadable",
+        details: { code: "EACCES" },
+      }),
       "E_AUTH",
     ],
     [
       "a ConfigError for a file the OS would not let it touch",
-      new ConfigError("x.json cannot be read (EPERM)", { details: { code: "EPERM" } }),
+      new ConfigError("x.json cannot be read (EPERM)", {
+        reason: "file-unreadable",
+        details: { code: "EPERM" },
+      }),
       "E_AUTH",
     ],
     [
       "a ConfigError for any other errno",
-      new ConfigError("x.json cannot be read (EIO)", { details: { code: "EIO" } }),
+      new ConfigError("x.json cannot be read (EIO)", {
+        reason: "file-unreadable",
+        details: { code: "EIO" },
+      }),
+      "E_VALIDATION",
+    ],
+    [
+      "a BrokenFlowsError for a flow that would break",
+      new BrokenFlowsError({
+        kind: "broken",
+        file: "default-human-user.json",
+        heading: "A login flow would break:",
+        issues: [],
+      }),
+      "E_VALIDATION",
+    ],
+    [
+      "a BrokenFlowsError for a method still in use",
+      new BrokenFlowsError({
+        kind: "method-in-use",
+        method: "password",
+        uses: [],
+        file: "default-human-user.json",
+        heading: "A login flow would break:",
+        issues: [],
+      }),
       "E_VALIDATION",
     ],
   ])("maps %s to %s", (_name, err, code) => {
     expect(toZitadelError(err).code).toBe(code);
   });
 
-  it("passes a ConfigError's message, hint and details on", () => {
-    const err = new ConfigError("boom", { hint: "do this", details: { file: "a.json" } });
+  it("passes a ConfigError's message and details on", () => {
+    const err = new ConfigError("boom", {
+      reason: "unusable-setting",
+      details: { file: "a.json" },
+    });
     const result = toZitadelError(err);
-    expect([result.message, result.hint, result.details]).toEqual([
-      "boom",
-      "do this",
-      { file: "a.json" },
+    expect([result.message, result.details]).toEqual(["boom", { file: "a.json" }]);
+  });
+
+  it("passes a BrokenFlowsError's message and details on", () => {
+    const err = new BrokenFlowsError({
+      kind: "broken",
+      file: "default-human-user.json",
+      heading: "A login flow would break:",
+      issues: [],
+    });
+    const result = toZitadelError(err);
+    expect([result.message, result.details]).toEqual([
+      "A login flow would break:",
+      { file: "default-human-user.json", issues: [] },
     ]);
   });
 
-  it.each([
-    [
-      "a method still in use",
-      { kind: "method-in-use", uses: [], hint: "`zitadel deploy --dry-run` checks the edit." },
-      [{ id: "deploy", flags: { dryRun: true } }],
-    ],
-    [
-      "flows already broken on disk",
-      { kind: "broken", hint: "Fix those errors first (`zitadel deploy --dry-run` reports them)." },
-      [{ id: "deploy", flags: { dryRun: true } }],
-    ],
-    [
-      "an edit that would break a flow, which is never saved",
-      { kind: "broken", hint: "Fix the steps named above, then run the command again." },
-      undefined,
-    ],
-  ] as const)("gives %s its follow-up", (_name, report, next) => {
-    const result = toZitadelError(
-      new BrokenFlowsError({
-        ...report,
-        file: "default-human-user.json",
-        heading: "A login flow would break:",
-        issues: [],
-      }),
-    );
-
-    expect(result.nextCommands).toEqual(next);
-  });
-
-  it("leaves out the hint and details a ConfigError has none of", () => {
-    const result = toZitadelError(new ConfigError("boom"));
-    expect([result.hint, result.details]).toEqual([undefined, undefined]);
+  it("leaves out the details a ConfigError was made with none of", () => {
+    const result = toZitadelError(new ConfigError("boom", { reason: "unusable-setting" }));
+    expect(result.details).toBeUndefined();
   });
 
   it.each([
@@ -204,42 +208,34 @@ describe("toZitadelError", () => {
       "GET http://localhost:8080/idps got no response (ECONNREFUSED)",
       {
         url: "http://localhost:8080/idps",
-        reason: "unreachable",
+        why: "unreachable",
       },
     );
     const result = toZitadelError(err);
     expect(result.code).toBe("E_NETWORK");
     expect(result.exitCode).toBe(4);
     expect(result.message).toBe("GET http://localhost:8080/idps got no response (ECONNREFUSED)");
-    expect(result.hint).toBe("Check your connection and the server URL (ZITADEL_URL or --server).");
     expect(result.details).toEqual({ url: "http://localhost:8080/idps", reason: "unreachable" });
   });
 
-  it("maps a request that timed out to E_NETWORK with a hint about the server", () => {
+  it("maps a request that timed out to E_NETWORK", () => {
     const err = new UnavailableError("GET … timed out", {
       url: "http://localhost:8080/idps",
-      reason: "timeout",
+      why: "timeout",
     });
-    const result = toZitadelError(err);
-    expect(result.code).toBe("E_NETWORK");
-    expect(result.hint).toBe(
-      "The server accepted the connection but did not answer in time. Check that it is healthy, then retry.",
-    );
+    expect(toZitadelError(err).code).toBe("E_NETWORK");
   });
 
-  it("maps a response whose body could not be read to E_NETWORK with a hint about proxies", () => {
+  it("maps a response whose body could not be read to E_NETWORK", () => {
     const err = new UnavailableError(
       "GET http://localhost:8080/idps answered 200, but its body could not be read",
       {
         url: "http://localhost:8080/idps",
-        reason: "unreadable",
+        why: "unreadable",
       },
     );
     const result = toZitadelError(err);
     expect(result.code).toBe("E_NETWORK");
-    expect(result.hint).toBe(
-      "The server answered, but its response could not be read. Check any proxy between you and the server, then retry.",
-    );
     expect(result.details).toEqual({ url: "http://localhost:8080/idps", reason: "unreadable" });
   });
 
@@ -365,7 +361,6 @@ describe("toZitadelError", () => {
     expect(result.message).toBe(
       "http://localhost:8080/widgets has no such endpoint on this Zitadel server",
     );
-    expect(result.hint).toContain("different versions");
   });
 
   it("falls back to the fetch-layer message when the body is not an envelope", () => {
@@ -413,200 +408,16 @@ describe("toZitadelError", () => {
     );
     expect(toZitadelError(refused).code).toBe("E_VALIDATION");
   });
-});
 
-/**
- * Found against the real IdP controller: rejecting a changed issuer answers
- * `idp.field_immutable`, whose message names no field. The envelope does, so
- * the failure a person reads should too.
- */
-describe("fields the platform blames", () => {
-  const immutable = (body: unknown) =>
-    toZitadelError(
-      responseFailure(400, "http://localhost:8140/idps?project_id=p", body, "Bad Request"),
+  it("refuses a connection that left endpoints out as E_VALIDATION", () => {
+    const err = responseFailure(
+      400,
+      "http://localhost:8140/idps?project_id=p",
+      { code: "idp.endpoints_partial", details: { details: { missing: ["token_endpoint"] } } },
+      "Bad Request",
     );
 
-  it("names them, as the server nests them", () => {
-    const error = immutable({
-      code: "idp.field_immutable",
-      message: "identity provider connection: the field is fixed for the life of the connection",
-      details: { details: { fields: ["oidc.issuer"] } },
-    });
-
-    expect(error.hint).toContain("oidc.issuer");
-    expect(error.hint).toContain("this field");
-  });
-
-  it("reads them without the extra wrapper too", () => {
-    const error = immutable({ code: "idp.field_immutable", details: { fields: ["protocol"] } });
-
-    expect(error.hint).toContain("protocol");
-  });
-
-  it("says fields, plural, when there is more than one", () => {
-    const error = immutable({
-      code: "idp.field_immutable",
-      details: { details: { fields: ["protocol", "subject_claim"] } },
-    });
-
-    expect(error.hint).toContain("these fields");
-    expect(error.hint).toContain("protocol, subject_claim");
-  });
-
-  it("adds no hint when the envelope blames nothing", () => {
-    expect(immutable({ code: "req.invalid", message: "nope" }).hint).toBeUndefined();
-  });
-});
-
-/**
- * `idp.endpoints_partial` names the endpoints a connection left out only in
- * the envelope, so the hint carries them, as it does the blamed fields.
- */
-describe("endpoints the platform reports missing", () => {
-  const partial = (body: unknown) =>
-    toZitadelError(
-      responseFailure(400, "http://localhost:8140/idps?project_id=p", body, "Bad Request"),
-    );
-
-  it("names them, in the server's order, as the server nests them", () => {
-    const error = partial({
-      code: "idp.endpoints_partial",
-      message: "identity provider connection: the endpoints are partially set",
-      details: { details: { missing: ["jwks_uri", "userinfo_endpoint"] } },
-    });
-
-    expect(error.code).toBe("E_VALIDATION");
-    expect(error.hint).toBe(
-      "The server reports these endpoints missing: jwks_uri, userinfo_endpoint.",
-    );
-  });
-
-  it("says endpoint, singular, when one is missing", () => {
-    const error = partial({
-      code: "idp.endpoints_partial",
-      details: { missing: ["token_endpoint"] },
-    });
-
-    expect(error.hint).toBe("The server reports this endpoint missing: token_endpoint.");
-  });
-
-  it("keeps the blamed fields when an envelope lists both", () => {
-    const error = partial({
-      code: "req.invalid",
-      details: { details: { fields: ["oidc.issuer"], missing: ["jwks_uri"] } },
-    });
-
-    expect(error.hint).toBe(
-      "The server rejected this field: oidc.issuer. The server reports this endpoint missing: jwks_uri.",
-    );
-  });
-});
-
-/**
- * A rejected release names the schema or flow at fault, and why, only under
- * `details.resources`; the hint carries them so the reason shows without
- * `--json`.
- */
-describe("resources the platform rejected", () => {
-  const rejected = (body: unknown) =>
-    toZitadelError(responseFailure(400, "http://localhost:8140/releases", body, "Bad Request"));
-
-  it("names each resource's kind, handle and reason", () => {
-    const error = rejected({
-      code: "rel.invalid",
-      message: "release: invalid",
-      details: {
-        resources: [
-          {
-            code: "sch.invalid_request",
-            kind: "schema",
-            handle: "human-user",
-            message: 'schema designation invalid: "x-display" names unknown property "nickname"',
-          },
-          { kind: "flow", handle: "default-login", message: "step is broken" },
-        ],
-      },
-    });
-
-    expect(error.hint).toBe(
-      'schema human-user: schema designation invalid: "x-display" names unknown property "nickname"; flow default-login: step is broken.',
-    );
-  });
-
-  it("appends a flow's reason from the resource's own details", () => {
-    const error = rejected({
-      code: "rel.invalid",
-      message: "release: invalid",
-      details: {
-        resources: [
-          {
-            code: "flowdef.invalid",
-            kind: "flow",
-            handle: "default-login",
-            message: "flow definition: invalid",
-            details: {
-              details:
-                'step "register-password": on_success create_user requires "identifier" to be collected upstream',
-            },
-          },
-        ],
-      },
-    });
-
-    expect(error.hint).toBe(
-      'flow default-login: flow definition: invalid: step "register-password": on_success create_user requires "identifier" to be collected upstream.',
-    );
-  });
-
-  it("appends the fields a connection may not change", () => {
-    const error = rejected({
-      code: "rel.invalid",
-      message: "release: invalid",
-      details: {
-        resources: [
-          {
-            code: "idp.field_immutable",
-            kind: "idp",
-            handle: "zitadel-cloud",
-            message:
-              "identity provider connection: the field is fixed for the life of the connection",
-            details: { details: { fields: ["oidc.issuer"] } },
-          },
-        ],
-      },
-    });
-
-    expect(error.hint).toBe(
-      "idp zitadel-cloud: identity provider connection: the field is fixed for the life of the connection: oidc.issuer.",
-    );
-  });
-
-  it("appends the endpoints a connection left out", () => {
-    const error = rejected({
-      code: "rel.invalid",
-      message: "release: invalid",
-      details: {
-        resources: [
-          {
-            code: "idp.endpoints_partial",
-            kind: "idp",
-            handle: "acme-sso",
-            message: "identity provider connection: the endpoints are partially set",
-            details: { details: { missing: ["jwks_uri", "token_endpoint"] } },
-          },
-        ],
-      },
-    });
-
-    expect(error.hint).toBe(
-      "idp acme-sso: identity provider connection: the endpoints are partially set: jwks_uri, token_endpoint.",
-    );
-  });
-
-  it("adds no hint when a resource has no message", () => {
-    expect(rejected({ details: { resources: [{ kind: "schema", handle: "a" }] } }).hint).toBe(
-      undefined,
-    );
+    expect(toZitadelError(err).code).toBe("E_VALIDATION");
   });
 });
 

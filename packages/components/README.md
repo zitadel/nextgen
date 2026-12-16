@@ -67,7 +67,7 @@ language. `<zitadel-login>` reads the global project handle from
 
 What `<zitadel-login>` handles for you:
 
-- `POST /flows` on mount, `POST /flows/{flow_id}/submit` for every step, terminal
+- `POST /projects/{project_id}/flows` on mount, `POST /projects/{project_id}/flows/{flow_id}/submit` for every step, terminal
   `redirect` / `show` honoured automatically.
 - Native `<form>` semantics: Enter submits, password managers see the inputs,
   `<button type="submit">` works, browser autofill works.
@@ -375,8 +375,8 @@ design tokens and `branding.font_url` into its shadow root on each update.
 ### `<zitadel-logout>`
 
 Session menu / sign-out control for embedded apps. Reads the signed-in
-identity from `getMySession` (`GET /sessions/me`) — the same source as
-`<zitadel-session>` — calls `revokeMySession` (`DELETE /sessions/me`) through
+identity from `getMySession` (`GET /projects/{project_id}/sessions/me`) — the same source as
+`<zitadel-session>` — calls `revokeMySession` (`DELETE /projects/{project_id}/sessions/me`) through
 the SDK handle, and clears the session. The read and the revoke name the
 handle's project: a session of another project on the same host, such as the
 Console's on `localhost`, is left signed in. A session that already ended, in

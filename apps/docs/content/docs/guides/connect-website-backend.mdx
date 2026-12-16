@@ -49,7 +49,7 @@ Repeat `--redirect-uri` for more callbacks. `--preset web` is Website with a bac
 
 The login app that serves the issuer usually already uses port 3000. Pick another port for this website's callback (for example `4000`), or choose Custom… if create suggests `http://localhost:3000/…`.
 
-Create always writes `.zitadel/applications/<slug>.json`. It does **not** call `POST /applications`.
+Create always writes `.zitadel/applications/<slug>.json`. It does **not** call `POST /projects/{project_id}/applications`.
 It may also write `.zitadel/oauth/oauth.json` when OAuth was off locally, plus `.zitadel/meta/application.json` and `.zitadel/meta/oauth-settings.json` when those schemas are missing.
 Commit every path create wrote. With `--json`, read them from `data.files_written`.
 Flag tables: [application create](/docs/reference/cli/application/create).

@@ -14,7 +14,7 @@ import (
 )
 
 // CheckProjects decides several projects as CheckPath decides each, from one
-// check statement, and asks the platform operator question at most once.
+// check statement, and asks the platform admin question at most once.
 func TestCheckProjects(t *testing.T) {
 	t.Parallel()
 
@@ -34,7 +34,7 @@ func TestCheckProjects(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
 		stmts.EXPECT().CheckAuthzProjects(gomock.Any(), gomock.Any(), projects).Return(results, nil)
-		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), gomock.Any()).Return(false, nil).Times(1)
+		stmts.EXPECT().CheckPlatformAdmin(gomock.Any(), gomock.Any()).Return(false, nil).Times(1)
 
 		decisions, paths, err := resolver.New().CheckProjects(context.Background(), stmts, base, projects)
 		require.NoError(t, err)
@@ -47,12 +47,12 @@ func TestCheckProjects(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		stmts := mocks.NewMockAuthzResolverStatements(ctrl)
 		stmts.EXPECT().CheckAuthzProjects(gomock.Any(), gomock.Any(), projects).Return(results, nil)
-		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), gomock.Any()).Return(true, nil).Times(1)
+		stmts.EXPECT().CheckPlatformAdmin(gomock.Any(), gomock.Any()).Return(true, nil).Times(1)
 
 		decisions, paths, err := resolver.New().CheckProjects(context.Background(), stmts, base, projects)
 		require.NoError(t, err)
 		assert.Equal(t, []resolver.Decision{resolver.DecisionAllow, resolver.DecisionAllow, resolver.DecisionAllow}, decisions)
-		assert.Equal(t, []resolver.Path{resolver.PathGrant, resolver.PathPlatformOperator, resolver.PathPlatformOperator}, paths)
+		assert.Equal(t, []resolver.Path{resolver.PathGrant, resolver.PathPlatformAdmin, resolver.PathPlatformAdmin}, paths)
 	})
 
 	t.Run("no projects asks nothing", func(t *testing.T) {

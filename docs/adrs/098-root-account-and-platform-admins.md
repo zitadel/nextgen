@@ -125,8 +125,8 @@ and the resolver's path are unchanged.
 |---|---|---|
 | `GET /platform` (`getPlatform`) | any signed-in caller; `404` without a platform project | `platform.read` |
 | `GET /platform/admins` (`listPlatformAdmins`) | platform admin | `platform.read` |
-| `POST /platform/admins` (`createPlatformAdmin`, `{ "user_id" }`) | platform admin | `platform.write` |
-| `DELETE /platform/admins/{user_id}` (`deletePlatformAdmin`) | platform admin | `platform.write` |
+| `POST /platform/admins` (`createPlatformAdmin`, `{ "user_id" }`) | platform admin, own session | none: the session cookie only |
+| `DELETE /platform/admins/{user_id}` (`deletePlatformAdmin`) | platform admin, own session | none: the session cookie only |
 
 - **Any platform admin manages platform admins.** A platform admin can already become any
   other platform admin (the cover check, the platform project's sign-in), so
@@ -150,10 +150,28 @@ and the resolver's path are unchanged.
   platform admin token sets another platform admin's password and signs in as them.
   `platform.write` is never issued to those tokens, and `platform.read` is
   left out of the scopes an assertion gets.
-- **Events.** A grant is `authz.granted` and a removal `authz.revoked` in the
-  platform project, with the acting person as grantor (`grantor_type user`)
-  and `authorization.path` `platform_admin`, the root account's actions
-  included.
+- **Built (ADR 099 step 3b).** The writes declare the session cookie as
+  their only security scheme, so no token reaches them and `platform.write`
+  is never minted. A platform admin needs the same session for a write that
+  signs in as a platform-project user, their own account included:
+  `setUserPassword` (which now takes the cookie) and identifier changes
+  through `updateUser` and `updateMyUser`. The passkey registrations stay on
+  the application plane, which the platform project does not reach.
+  `revokeUserConsents` only takes access away and stays open to tokens.
+  **Deferred (decided 2026-12-12):** the platform project's sign-in
+  configuration (identity providers, flows, policies, schemas, branding,
+  variables, releases, applications) stays open to a platform admin's token
+  until the Console writes it, so the Claude connection's setup keeps
+  working; ADR 097's step-up revisits it. A sign-in older than the person's
+  current password does not count, as for a personal access token.
+  `platform.read` is left out of the scopes an identity assertion gets.
+  The schema keeps grantor columns for delegations, so an API grant stores
+  none: its event names the acting person, and the list answers
+  `grantor: user`.
+- **Events.** A grant is `role_assignment.created` and a removal
+  `role_assignment.deleted` in the platform project, with the acting person
+  as actor and `authorization.path` `platform_admin`, the root account's
+  actions included.
 - **The list shows the root account** as its first item, with `root: true`
   and `grantor: config`, so "who runs this deployment" has one answer.
 - **Removal is immediate; what they did stays.** The platform admin path reads the

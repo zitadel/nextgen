@@ -60,7 +60,7 @@ describe("deployment list", () => {
     const cwd = await twoDeploys();
     const tokens: (string | null)[] = [];
     platformServer.use(
-      http.get(`${SERVER}/api/v1/deployments`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/deployments`, ({ request }) => {
         const token = new URL(request.url).searchParams.get("page_token");
         tokens.push(token);
         return HttpResponse.json({
@@ -147,7 +147,7 @@ describe("deployment list", () => {
       served = deployments,
     ) => {
       platformServer.use(
-        http.get(`${SERVER}/api/v1/deployments`, ({ request }) => {
+        http.get(`${SERVER}/api/v1/projects/:projectId/deployments`, ({ request }) => {
           const live = new URL(request.url).searchParams.get("live") === "true";
           return HttpResponse.json({
             deployments: live ? served : deployments,
@@ -160,7 +160,7 @@ describe("deployment list", () => {
     /** Makes the mock refuse the live view and answer the history as it does. */
     const refusingLiveView = () => {
       platformServer.use(
-        http.get(`${SERVER}/api/v1/deployments`, ({ request }) => {
+        http.get(`${SERVER}/api/v1/projects/:projectId/deployments`, ({ request }) => {
           const live = new URL(request.url).searchParams.get("live") === "true";
           return live
             ? HttpResponse.json({ code: "forbidden", message: "no" }, { status: 403 })
@@ -173,7 +173,7 @@ describe("deployment list", () => {
     const watchingDeployments = (): string[] => {
       const asked: string[] = [];
       platformServer.use(
-        http.get(`${SERVER}/api/v1/deployments`, ({ request }) => {
+        http.get(`${SERVER}/api/v1/projects/:projectId/deployments`, ({ request }) => {
           asked.push(request.url);
         }),
       );
@@ -418,7 +418,7 @@ describe("deployment list at a terminal", () => {
     }) => {
       const cwd = await aProject(dir);
       server.use(
-        http.get(`${SERVER}/api/v1/deployments`, () =>
+        http.get(`${SERVER}/api/v1/projects/:projectId/deployments`, () =>
           HttpResponse.json({ deployments: [], next_page_token: null }),
         ),
       );
@@ -435,7 +435,7 @@ describe("deployment list at a terminal", () => {
     }) => {
       const cwd = await aProject(dir);
       server.use(
-        http.get(`${SERVER}/api/v1/deployments`, () =>
+        http.get(`${SERVER}/api/v1/projects/:projectId/deployments`, () =>
           HttpResponse.json({
             deployments: [deployment("dep_1"), deployment("dep_2")],
             next_page_token: null,

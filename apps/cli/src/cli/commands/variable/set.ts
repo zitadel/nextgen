@@ -1,4 +1,5 @@
 import { Args, Flags } from "@oclif/core";
+import type { Parsed } from "@zitadel/config/idp";
 
 import { previewVerdict } from "@/cli/commands/preview";
 import { type Variable, VariableService, VariableWrite } from "@/lib/backend";
@@ -272,8 +273,18 @@ export default class VariableSet extends Telemetered(Tabulatable(Promptable(Chan
         this.suggest({ id: "variable:set", ...pipeInput(args.name, write, flags.as) }),
         "value.txt",
       ),
-      parse: (raw: string) => {
-        return VariableView.parse(raw, flags.as);
+      parse: (raw: string): Parsed<string | number | boolean> => {
+        const parsed = VariableView.parse(raw, flags.as);
+        if (parsed.ok) {
+          return parsed;
+        }
+
+        const hint = this.worded(parsed.error).hint;
+
+        return {
+          ok: false,
+          problem: hint === undefined ? parsed.problem : `${parsed.problem} ${hint}`,
+        };
       },
     };
     const value = write.secret

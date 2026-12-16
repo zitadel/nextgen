@@ -67,8 +67,7 @@
         "useMyConsents",
         "useMyPasswordState",
         "useMyAccessTokens",
-        "useMyTeams",
-        "useMyProjects"
+        "useMyTeams"
       ]
     }
   }

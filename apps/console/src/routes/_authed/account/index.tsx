@@ -13,7 +13,7 @@ import { Field, FieldContent, FieldDescription, FieldTitle } from "@/components/
 import { Separator } from "@/components/ui/separator";
 import { UserAvatar, avatarSeed } from "@/components/user-avatar";
 import { api } from "@/api/zitadel";
-import { consoleSessionProject } from "@/auth/session";
+import { getConsoleProjectId } from "@/runtime/runtime";
 import { fetchAllIdps, fetchMyIdentityLinks } from "@/features/authentication/api";
 import { fetchMyPasskeys, fetchMyPasswordSetAt } from "@/features/authentication/api";
 import { fetchMyConsents, fetchMyPersonalAccessTokens } from "@/features/consents/api";
@@ -62,7 +62,7 @@ export const Route = createFileRoute("/_authed/account/")({
     // sign-in method read costs its list, never the screen.
     const [user, schema, passwordSetAt, passkeys, identityLinks, consents, tokens] =
       await Promise.all([
-        api.getMyUser(consoleSessionProject()),
+        api.getMyUser(getConsoleProjectId()),
         readOwnUserSchema().catch(() => undefined),
         // `null`: no password; `undefined`: it could not be read.
         fetchMyPasswordSetAt().catch(() => undefined),
@@ -74,7 +74,7 @@ export const Route = createFileRoute("/_authed/account/")({
     // A link names its connection by id; the connections give it a name. They
     // need `idp.read` in the person's own project, which a platform user does
     // not hold, so the id stands in when they cannot be read.
-    const projectId = consoleSessionProject()?.project_id;
+    const projectId = getConsoleProjectId();
     const idps =
       projectId && identityLinks?.length ? await fetchAllIdps(projectId).catch(() => null) : null;
     return { user, schema, passwordSetAt, passkeys, identityLinks, idps, consents, tokens };

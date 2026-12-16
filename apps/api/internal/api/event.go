@@ -20,10 +20,10 @@ func (h *Handler) ListEvents(ctx context.Context, params api.ListEventsParams) (
 	}
 
 	req := service.ListEventsRequest{
-		ProjectID:        string(params.ProjectID),
-		Limit:            int(params.Limit.Value),
-		PageToken:        string(params.PageToken.Value),
-		PlatformOperator: h.eventsPlatformOperator,
+		ProjectID:     string(params.ProjectID),
+		Limit:         int(params.Limit.Value),
+		PageToken:     string(params.PageToken.Value),
+		PlatformAdmin: h.eventsPlatformAdmin,
 	}
 	if len(params.Category) > 0 {
 		req.Categories = make([]string, len(params.Category))
@@ -114,7 +114,7 @@ func (h *Handler) GetEvent(ctx context.Context, params api.GetEventParams) (api.
 	if err != nil {
 		return nil, err
 	}
-	event, err := h.eventService.Get(ctx, string(params.ProjectID), params.EventID, h.eventsPlatformOperator)
+	event, err := h.eventService.Get(ctx, string(params.ProjectID), params.EventID, h.eventsPlatformAdmin)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +131,14 @@ func (h *Handler) requireEventsAccess(ctx context.Context, projectID string) (cl
 	if h == nil || h.pool == nil {
 		return false, domain.ErrInternal(errors.New("authz statements not configured"))
 	}
-	stmts := h.pool.Statements()
+	return checkEventsAccess(ctx, h.pool.Statements(), projectID)
+}
+
+// checkEventsAccess is requireEventsAccess on stmts. The admin question is asked
+// even when the platform operator path allowed the read: that path answers
+// for the relation asked, and a relation a platform role reaches for viewer
+// need not reach admin.
+func checkEventsAccess(ctx context.Context, stmts service.AuthzResolverStatements, projectID string) (clientVisible bool, err error) {
 	r := resolverFromContext(ctx)
 	dec, err := checkProjectAccess(ctx, r, stmts, projectID, opRead, nil)
 	if err != nil {
@@ -217,16 +224,16 @@ func dropKeys(metadata map[string]json.RawMessage, name string, keys ...string) 
 	return nil
 }
 
-// eventsPlatformOperator is the events gate's question about a project nobody
-// has claimed: is the caller a platform operator, who reads every project's
+// eventsPlatformAdmin is the events gate's question about a project nobody
+// has claimed: is the caller a platform admin, who reads every project's
 // events (ADR 049 §4). Only a session homed in the platform project costs a
-// read (platformOperator). An operator's read is marked on the request's
+// read (platformAdmin). An operator's read is marked on the request's
 // events, as the operator path's Check marks it (ADR 075 §5).
-func (h *Handler) eventsPlatformOperator(ctx context.Context) (bool, error) {
+func (h *Handler) eventsPlatformAdmin(ctx context.Context) (bool, error) {
 	scope, _ := GetScopeContext(ctx)
-	operator, err := h.platformOperator(ctx, scope)
+	operator, err := h.platformReader(ctx, resolver.New(), scope)
 	if operator {
-		markPlatformOperator(ctx, scope)
+		markPlatformAdmin(ctx, scope)
 	}
 	return operator, err
 }

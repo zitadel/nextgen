@@ -14,6 +14,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/dialect/authz"
 )
 
 // createOwningTeamGrant seeds a project.team tupleset grant and revokes it on
@@ -377,32 +378,82 @@ func TestAuthzResolverStatements_Cases(t *testing.T) {
 		})
 
 		// --- C. Check — TTU ---
-		t.Run("check ttu membership shortcut allow", func(t *testing.T) {
-			// SQL arm: TTU membership shortcut (source=team.member + edge on tupleset principal).
-			// The tuple-to-userset edge sits on project.admin; the owning
-			// team's members pass editor and viewer through the closure, the
-			// same way a direct admin assignment does. The edge is matched
-			// through authz_relation_closure, not by relation name.
-			u := principal(t, "user_ttu_mem_")
-			team := "team_ttu_mem_" + uniqueSuffix(t)
+		// ADR 099 §1: a team's roles reach every project the team holds
+		// (project.X from team), and membership alone gives nothing (§2).
+		teamRole := func(team, u, role string) *domain.AuthzAssignment {
+			return domain.NewTeamRoleAssignment(projectID, team, u, role)
+		}
+		owningTeam := func(t *testing.T, prefix string) string {
+			t.Helper()
+			team := prefix + uniqueSuffix(t)
 			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, team)))
-			require.NoError(t, d.stmts.UpsertAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdge(projectID, team, u)))
 			createOwningTeamGrant(t, d.stmts,
 				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, team, "project", "team", domain.NewProjectAssignmentScope()))
+			return team
+		}
+
+		t.Run("check ttu team admin allow", func(t *testing.T) {
+			// The tuple-to-userset edges sit on each project role; team.admin
+			// passes editor and viewer through the closure, the same way a
+			// direct admin assignment does.
+			u := principal(t, "user_ttu_adm_")
+			team := owningTeam(t, "team_ttu_adm_")
+			require.NoError(t, d.stmts.UpsertAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdge(projectID, team, u)))
+			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), teamRole(team, u, "admin")))
 			for _, rel := range []string{"admin", "editor", "viewer"} {
 				allowed, _ := check(t, base(domain.AuthzPrincipalTypeUser, u, "project", rel))
-				assert.True(t, allowed, "owning-team member must pass %s", rel)
+				assert.True(t, allowed, "owning-team admin must pass %s", rel)
 			}
 		})
 
-		t.Run("check ttu membership shortcut not member deny", func(t *testing.T) {
-			u := principal(t, "user_ttu_nomem_")
-			team := "team_ttu_nomem_" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, team)))
+		t.Run("check ttu team viewer stays viewer", func(t *testing.T) {
+			u := principal(t, "user_ttu_view_")
+			team := owningTeam(t, "team_ttu_view_")
+			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), teamRole(team, u, "viewer")))
+			allowed, _ := check(t, base(domain.AuthzPrincipalTypeUser, u, "project", "viewer"))
+			assert.True(t, allowed)
+			for _, rel := range []string{"admin", "editor"} {
+				allowed, _ := check(t, base(domain.AuthzPrincipalTypeUser, u, "project", rel))
+				assert.False(t, allowed, "team viewer must not pass %s", rel)
+			}
+		})
+
+		t.Run("check ttu plain member deny", func(t *testing.T) {
+			u := principal(t, "user_ttu_mem_")
+			team := owningTeam(t, "team_ttu_mem_")
+			require.NoError(t, d.stmts.UpsertAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdge(projectID, team, u)))
+			allowed, foothold := check(t, base(domain.AuthzPrincipalTypeUser, u, "project", "viewer"))
+			assert.False(t, allowed, "membership gives nothing by itself")
+			assert.True(t, foothold, "a member still knows the project is there")
+		})
+
+		t.Run("check ttu team role from the team's home project", func(t *testing.T) {
+			// The team and its roles live in the principal's home project; the
+			// project the team holds is another one (ADR 053 §3).
+			home, homeSchema := ensureUserTestProject(t, d.stmts)
+			u := newPrincipalUser(t, d.stmts, home, homeSchema, "user_ttu_home_"+uniqueSuffix(t))
+			team := "team_ttu_home_" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(home, team)))
+			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), domain.NewTeamRoleAssignment(home, team, u, "editor")))
 			createOwningTeamGrant(t, d.stmts,
 				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, team, "project", "team", domain.NewProjectAssignmentScope()))
-			allowed, _ := check(t, base(domain.AuthzPrincipalTypeUser, u, "project", "viewer"))
+			params := base(domain.AuthzPrincipalTypeUser, u, "project", "editor")
+			params.PrincipalHomeProjectID = home
+			allowed, foothold := check(t, params)
+			assert.True(t, allowed)
+			assert.True(t, foothold)
+			params.Relation = "admin"
+			allowed, _ = check(t, params)
 			assert.False(t, allowed)
+		})
+
+		t.Run("check ttu not owning team deny", func(t *testing.T) {
+			u := principal(t, "user_ttu_noown_")
+			team := "team_ttu_noown_" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, team)))
+			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), teamRole(team, u, "admin")))
+			allowed, _ := check(t, base(domain.AuthzPrincipalTypeUser, u, "project", "viewer"))
+			assert.False(t, allowed, "a team that holds no project gives no project role")
 		})
 
 		// An expired project.team tupleset row is unrepresentable: the schema
@@ -411,14 +462,14 @@ func TestAuthzResolverStatements_Cases(t *testing.T) {
 		// filters tupleset-row expiry, but that branch is now deliberately
 		// untested: it only becomes reachable through a custom catalog whose
 		// TTU tupleset is not project.team, and the system catalog has no such
-		// relation. "check ttu general expired source grant deny" below covers
+		// relation. "check ttu expired team role deny" below covers
 		// source-grant expiry, not the tupleset row.
 
-		t.Run("check ttu membership shortcut revoked tupleset deny", func(t *testing.T) {
+		t.Run("check ttu revoked tupleset deny", func(t *testing.T) {
 			u := principal(t, "user_ttu_rev_")
 			team := "team_ttu_rev_" + uniqueSuffix(t)
 			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, team)))
-			require.NoError(t, d.stmts.UpsertAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdge(projectID, team, u)))
+			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), teamRole(team, u, "admin")))
 			a := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, team, "project", "team", domain.NewProjectAssignmentScope())
 			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), a))
 			require.NoError(t, d.stmts.RevokeAuthzAssignment(t.Context(), projectID, a.ID))
@@ -426,12 +477,8 @@ func TestAuthzResolverStatements_Cases(t *testing.T) {
 			assert.False(t, allowed)
 		})
 
-		t.Run("check ttu membership shortcut team principal deny", func(t *testing.T) {
-			// Shortcut requires principal_type = user; team principal must not use it.
-			team := "team_ttu_prin_" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, team)))
-			createOwningTeamGrant(t, d.stmts,
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, team, "project", "team", domain.NewProjectAssignmentScope()))
+		t.Run("check ttu team principal deny", func(t *testing.T) {
+			team := owningTeam(t, "team_ttu_prin_")
 			allowed, _ := check(t, base(domain.AuthzPrincipalTypeTeam, team, "project", "viewer"))
 			assert.False(t, allowed)
 		})
@@ -441,77 +488,41 @@ func TestAuthzResolverStatements_Cases(t *testing.T) {
 			u := principal(t, "user_ttu_badts_")
 			createOwningTeamGrant(t, d.stmts,
 				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, u, "project", "team", domain.NewProjectAssignmentScope()))
-			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, u, "team", "member", domain.NewResourceAssignmentScope(u))))
 			allowed, _ := check(t, base(domain.AuthzPrincipalTypeUser, u, "project", "viewer"))
 			assert.False(t, allowed)
 		})
 
-		t.Run("check ttu general team scope allow", func(t *testing.T) {
-			// SQL arm: general TTU scope_kind=team AND scope_team_id = ts.principal_id.
-			u := principal(t, "user_ttu_gteam_")
-			team := "team_ttu_gteam_" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, team)))
-			createOwningTeamGrant(t, d.stmts,
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, team, "project", "team", domain.NewProjectAssignmentScope()))
-			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, u, "team", "member", domain.NewTeamAssignmentScope(team))))
-			allowed, _ := check(t, base(domain.AuthzPrincipalTypeUser, u, "project", "viewer"))
-			assert.True(t, allowed)
-		})
-
-		t.Run("check ttu general resource scope allow", func(t *testing.T) {
-			// SQL arm: general TTU scope_kind=resource; tupleset principal id equals scope_resource_id.
-			u := principal(t, "user_ttu_gres_")
-			team := "team_ttu_gres_" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, team)))
-			createOwningTeamGrant(t, d.stmts,
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, team, "project", "team", domain.NewProjectAssignmentScope()))
-			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, u, "team", "member", domain.NewResourceAssignmentScope(team))))
-			allowed, _ := check(t, base(domain.AuthzPrincipalTypeUser, u, "project", "viewer"))
-			assert.True(t, allowed)
-		})
-
-		t.Run("check ttu general project scope object type allow", func(t *testing.T) {
-			// SQL arm: scope_kind=project AND a.object_type = edge.source_object_type (team).
-			u := principal(t, "user_ttu_gproj_")
-			team := "team_ttu_gproj_" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, team)))
-			createOwningTeamGrant(t, d.stmts,
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, team, "project", "team", domain.NewProjectAssignmentScope()))
-			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, u, "team", "member", domain.NewProjectAssignmentScope())))
-			allowed, _ := check(t, base(domain.AuthzPrincipalTypeUser, u, "project", "viewer"))
-			assert.True(t, allowed)
-		})
-
-		t.Run("check ttu general wrong team scope deny", func(t *testing.T) {
+		t.Run("check ttu wrong team deny", func(t *testing.T) {
 			u := principal(t, "user_ttu_wrong_")
-			teamTS := "team_ttu_ts_" + uniqueSuffix(t)
+			owningTeam(t, "team_ttu_ts_")
 			teamOther := "team_ttu_other_" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamTS)))
 			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamOther)))
-			createOwningTeamGrant(t, d.stmts,
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, teamTS, "project", "team", domain.NewProjectAssignmentScope()))
-			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, u, "team", "member", domain.NewTeamAssignmentScope(teamOther))))
+			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), teamRole(teamOther, u, "admin")))
 			allowed, _ := check(t, base(domain.AuthzPrincipalTypeUser, u, "project", "viewer"))
 			assert.False(t, allowed)
 		})
 
-		t.Run("check ttu general expired source grant deny", func(t *testing.T) {
+		t.Run("check ttu expired team role deny", func(t *testing.T) {
 			u := principal(t, "user_ttu_gexp_")
-			team := "team_ttu_gexp_" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, team)))
-			createOwningTeamGrant(t, d.stmts,
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, team, "project", "team", domain.NewProjectAssignmentScope()))
-			a := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, u, "team", "member", domain.NewTeamAssignmentScope(team))
+			team := owningTeam(t, "team_ttu_gexp_")
+			a := teamRole(team, u, "admin")
 			past := time.Now().Add(-time.Hour)
 			a.ExpiresAt = &past
 			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), a))
 			allowed, _ := check(t, base(domain.AuthzPrincipalTypeUser, u, "project", "viewer"))
 			assert.False(t, allowed)
+		})
+
+		t.Run("team roles name a user scoped to one team", func(t *testing.T) {
+			u := principal(t, "user_ttu_shape_")
+			team := owningTeam(t, "team_ttu_shape_")
+			for name, a := range map[string]*domain.AuthzAssignment{
+				"resource scope": newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, u, "team", "admin", domain.NewResourceAssignmentScope(team)),
+				"project scope":  newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, u, "team", "admin", domain.NewProjectAssignmentScope()),
+				"team principal": newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, team, "team", "admin", domain.NewTeamAssignmentScope(team)),
+			} {
+				assert.ErrorIs(t, d.stmts.CreateAuthzAssignment(t.Context(), a), authz.ErrTeamAssignmentShape, name)
+			}
 		})
 
 		// --- D. List ---
@@ -637,51 +648,25 @@ func TestAuthzResolverStatements_Cases(t *testing.T) {
 			assert.Contains(t, ids, res)
 		})
 
-		t.Run("list via ttu membership matches check", func(t *testing.T) {
+		t.Run("list via ttu team role matches check", func(t *testing.T) {
 			u := principal(t, "user_list_ttu_")
-			team := "team_list_ttu_" + uniqueSuffix(t)
+			team := owningTeam(t, "team_list_ttu_")
 			res := "usr_list_ttu_" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, team)))
+			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), teamRole(team, u, "viewer")))
+			require.NoError(t, d.stmts.UpsertResourceScope(t.Context(), domain.NewUserResourceScope(projectID, res)))
+			params := base(domain.AuthzPrincipalTypeUser, u, "project", "viewer")
+			allowed, _ := check(t, params)
+			require.True(t, allowed)
+			assert.Contains(t, listUsers(t, params), res)
+		})
+
+		t.Run("list via ttu plain member lists nothing", func(t *testing.T) {
+			u := principal(t, "user_list_mem_")
+			team := owningTeam(t, "team_list_mem_")
+			res := "usr_list_mem_" + uniqueSuffix(t)
 			require.NoError(t, d.stmts.UpsertAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdge(projectID, team, u)))
-			createOwningTeamGrant(t, d.stmts,
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, team, "project", "team", domain.NewProjectAssignmentScope()))
 			require.NoError(t, d.stmts.UpsertResourceScope(t.Context(), domain.NewUserResourceScope(projectID, res)))
-			params := base(domain.AuthzPrincipalTypeUser, u, "project", "viewer")
-			allowed, _ := check(t, params)
-			require.True(t, allowed)
-			assert.Contains(t, listUsers(t, params), res)
-		})
-
-		t.Run("list via ttu general team scope matches check", func(t *testing.T) {
-			u := principal(t, "user_list_gteam_")
-			team := "team_list_gteam_" + uniqueSuffix(t)
-			res := "usr_list_gteam_" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, team)))
-			createOwningTeamGrant(t, d.stmts,
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, team, "project", "team", domain.NewProjectAssignmentScope()))
-			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, u, "team", "member", domain.NewTeamAssignmentScope(team))))
-			require.NoError(t, d.stmts.UpsertResourceScope(t.Context(), domain.NewUserResourceScope(projectID, res)))
-			params := base(domain.AuthzPrincipalTypeUser, u, "project", "viewer")
-			allowed, _ := check(t, params)
-			require.True(t, allowed)
-			assert.Contains(t, listUsers(t, params), res)
-		})
-
-		t.Run("list via ttu general resource scope matches check", func(t *testing.T) {
-			u := principal(t, "user_list_gres_")
-			team := "team_list_gres_" + uniqueSuffix(t)
-			res := "usr_list_gres_" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, team)))
-			createOwningTeamGrant(t, d.stmts,
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, team, "project", "team", domain.NewProjectAssignmentScope()))
-			require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(),
-				newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, u, "team", "member", domain.NewResourceAssignmentScope(team))))
-			require.NoError(t, d.stmts.UpsertResourceScope(t.Context(), domain.NewUserResourceScope(projectID, res)))
-			params := base(domain.AuthzPrincipalTypeUser, u, "project", "viewer")
-			allowed, _ := check(t, params)
-			require.True(t, allowed)
-			assert.Contains(t, listUsers(t, params), res)
+			assert.NotContains(t, listUsers(t, base(domain.AuthzPrincipalTypeUser, u, "project", "viewer")), res)
 		})
 
 		t.Run("list kind filter", func(t *testing.T) {

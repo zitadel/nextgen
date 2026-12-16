@@ -105,6 +105,9 @@ func (s opServer) VerifyAuthRequest(ctx context.Context, r *op.Request[oidc.Auth
 	if settings.DeploymentID == "" || settings.ReleaseID == "" {
 		return nil, metadataError(domain.ErrInternal(errors.New("the OAuth settings name no deployment or release")))
 	}
+	if settings.Resolution != nil {
+		ctx = service.WithRuntimeResolution(ctx, settings.Resolution)
+	}
 	// RFC 6749 §3.1: GET or POST, and no parameter twice. A HEAD would store a
 	// request no browser follows, and with a repeated parameter this server
 	// and a filter in front of it may each read another value.

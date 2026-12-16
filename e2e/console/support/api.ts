@@ -17,17 +17,17 @@ const CSRF_HEADER = "X-Zitadel-CSRF";
 /**
  * Makes a seeded user an admin of the instance's project.
  *
- * A seeded user can sign in to the console but holds no grant, and the console
+ * A seeded user can sign in to the console but holds no role, and the console
  * lists only the projects a person can act on (`GET /users/me/projects`,
  * #1237) — so without this the project pill and the Projects screen are
- * honestly empty. The grant is one a project's Members page lists.
+ * honestly empty. The role assignment is one a project's Members page lists.
  */
-export async function grantProjectAdmin(zitadel: ConnectedZitadel, userId: string): Promise<void> {
+export async function assignProjectAdmin(zitadel: ConnectedZitadel, userId: string): Promise<void> {
   await withErrorBody(
-    zitadel.api.createGrant(
-      { user: { user_id: userId }, relation: "admin" },
-      { project_id: zitadel.handle.projectId },
-    ),
+    zitadel.api.createRoleAssignment(zitadel.handle.projectId, {
+      user: { user_id: userId },
+      role: "admin",
+    }),
   );
 }
 
@@ -36,7 +36,7 @@ export async function grantProjectAdmin(zitadel: ConnectedZitadel, userId: strin
  * the endpoints `zitadel claim` uses: `claim/init` with the project secret
  * from the test process, then `claim/complete` on the page's session cookie
  * and its CSRF token. The claimer is then admin through the owning team. A
- * project must be claimed before it grants a platform user (ADR 054 §4).
+ * project must be claimed before it assigns a role to a platform user (ADR 054 §4).
  *
  * The lane runs without retries, so a second attempt would find the project
  * already claimed.
@@ -55,10 +55,11 @@ export async function claimProject(zitadel: ConnectedZitadel, page: Page): Promi
   if (!session) {
     throw new Error("the page holds no session cookie to claim with");
   }
-  // No bearer on this client: claim/complete authenticates by the cookie.
+  // No bearer on this client: claim/complete authenticates by the cookie of
+  // the console's session, which belongs to the platform project.
   const browser = createZitadelApi(new ZitadelClient({ baseUrl }));
   const headers = { origin, cookie: `${session.name}=${session.value}` };
-  const { csrf_token } = await withErrorBody(browser.getMySessionCsrfToken(undefined, { headers }));
+  const { csrf_token } = await withErrorBody(browser.getMyPlatformSessionCsrfToken({ headers }));
   await withErrorBody(
     browser.completeProjectClaim(
       projectId,
@@ -79,21 +80,18 @@ export async function createIdpConnection(
   idp: { slug: string; display_name: string; template?: string },
 ): Promise<{ id: string }> {
   return withErrorBody(
-    zitadel.api.publishIdp(
-      {
-        idp: {
-          ...idp,
-          protocol: "oidc",
-          oidc: {
-            issuer: "https://accounts.google.com",
-            client_id: "${{ E2E_CLIENT_ID }}",
-            client_secret: "${{ E2E_CLIENT_SECRET }}",
-            scopes: ["openid", "profile", "email"],
-          },
+    zitadel.api.publishIdp(zitadel.handle.projectId, {
+      idp: {
+        ...idp,
+        protocol: "oidc",
+        oidc: {
+          issuer: "https://accounts.google.com",
+          client_id: "${{ E2E_CLIENT_ID }}",
+          client_secret: "${{ E2E_CLIENT_SECRET }}",
+          scopes: ["openid", "profile", "email"],
         },
       },
-      { project_id: zitadel.handle.projectId },
-    ),
+    }),
   );
 }
 
@@ -111,13 +109,14 @@ export async function createSchemaFromSeed(
   overrides: Record<string, unknown> | ((template: SchemaDocument) => Record<string, unknown>) = {},
 ): Promise<{ id: string }> {
   const { projectId, schemaId } = zitadel.handle;
-  const { schema: template } = await zitadel.api.getSchema(schemaId);
+  const { schema: template } = await zitadel.api.getSchema(projectId, schemaId);
   const extra = typeof overrides === "function" ? overrides(template) : overrides;
   return withErrorBody(
-    zitadel.api.publishSchema(
-      { ...template, objectType: `e2e-${randomUUID()}`, ...extra },
-      { project_id: projectId },
-    ),
+    zitadel.api.publishSchema(projectId, {
+      ...template,
+      objectType: `e2e-${randomUUID()}`,
+      ...extra,
+    }),
   );
 }
 
@@ -149,23 +148,20 @@ export async function createRelease(
 ): Promise<{ id: string; message: string; handles: string[] }> {
   const projectId = zitadel.handle.projectId;
   const [schemas, flows] = await Promise.all([
-    withErrorBody(zitadel.api.listSchemas({ project_id: projectId, revisions: "latest" })),
-    withErrorBody(zitadel.api.listFlowDefinitions({ project_id: projectId, revisions: "latest" })),
+    withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" })),
+    withErrorBody(zitadel.api.listFlowDefinitions(projectId, { revisions: "latest" })),
   ]);
   const release = await withErrorBody(
-    zitadel.api.createRelease(
-      {
-        message,
-        pointers: [
-          ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
-          ...flows.flow_definitions.map((flow) => ({
-            kind: "flow_definition" as const,
-            revision_id: flow.id,
-          })),
-        ],
-      },
-      { project_id: projectId },
-    ),
+    zitadel.api.createRelease(projectId, {
+      message,
+      pointers: [
+        ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
+        ...flows.flow_definitions.map((flow) => ({
+          kind: "flow_definition" as const,
+          revision_id: flow.id,
+        })),
+      ],
+    }),
   );
   return {
     id: release.id,
@@ -187,10 +183,10 @@ export async function deployToPrimary(
 ): Promise<{ id: string }> {
   await addPrimaryOrigin(zitadel, origin);
   return withErrorBody(
-    zitadel.api.createDeployment(
-      { release_id: releaseId, targets: "primary" },
-      { project_id: zitadel.handle.projectId },
-    ),
+    zitadel.api.createDeployment(zitadel.handle.projectId, {
+      release_id: releaseId,
+      targets: "primary",
+    }),
   );
 }
 
@@ -216,30 +212,26 @@ export async function createDistinctRelease(
 ): Promise<{ id: string; message: string }> {
   const projectId = zitadel.handle.projectId;
   const [schemas, flows, branding] = await Promise.all([
-    withErrorBody(zitadel.api.listSchemas({ project_id: projectId, revisions: "latest" })),
-    withErrorBody(zitadel.api.listFlowDefinitions({ project_id: projectId, revisions: "latest" })),
+    withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" })),
+    withErrorBody(zitadel.api.listFlowDefinitions(projectId, { revisions: "latest" })),
     withErrorBody(
-      zitadel.api.publishBranding(
-        { liquid_template: `<zl-page-shell>${message} {% mandatory_gates %}</zl-page-shell>` },
-        { project_id: projectId },
-      ),
+      zitadel.api.publishBranding(projectId, {
+        liquid_template: `<zl-page-shell>${message} {% mandatory_gates %}</zl-page-shell>`,
+      }),
     ),
   ]);
   const release = await withErrorBody(
-    zitadel.api.createRelease(
-      {
-        message,
-        pointers: [
-          ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
-          ...flows.flow_definitions.map((flow) => ({
-            kind: "flow_definition" as const,
-            revision_id: flow.id,
-          })),
-          { kind: "branding" as const, revision_id: branding.id },
-        ],
-      },
-      { project_id: projectId },
-    ),
+    zitadel.api.createRelease(projectId, {
+      message,
+      pointers: [
+        ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
+        ...flows.flow_definitions.map((flow) => ({
+          kind: "flow_definition" as const,
+          revision_id: flow.id,
+        })),
+        { kind: "branding" as const, revision_id: branding.id },
+      ],
+    }),
   );
   return { id: release.id, message: release.metadata.message ?? "" };
 }
@@ -255,29 +247,26 @@ export async function createOAuthRelease(
 ): Promise<{ id: string }> {
   const projectId = zitadel.handle.projectId;
   const built = await withErrorBody(
-    zitadel.api.buildRelease({ bundle: { oauth: { enabled: true } } }, { project_id: projectId }),
+    zitadel.api.buildRelease(projectId, { bundle: { oauth: { enabled: true } } }),
   );
   const oauth = built.pointers.find((pointer) => pointer.kind === "oauth");
   if (oauth === undefined) throw new Error("the OAuth build pinned no OAuth settings");
   const [schemas, flows] = await Promise.all([
-    withErrorBody(zitadel.api.listSchemas({ project_id: projectId, revisions: "latest" })),
-    withErrorBody(zitadel.api.listFlowDefinitions({ project_id: projectId, revisions: "latest" })),
+    withErrorBody(zitadel.api.listSchemas(projectId, { revisions: "latest" })),
+    withErrorBody(zitadel.api.listFlowDefinitions(projectId, { revisions: "latest" })),
   ]);
   const release = await withErrorBody(
-    zitadel.api.createRelease(
-      {
-        message,
-        pointers: [
-          ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
-          ...flows.flow_definitions.map((flow) => ({
-            kind: "flow_definition" as const,
-            revision_id: flow.id,
-          })),
-          { kind: "oauth" as const, revision_id: oauth.revision_id },
-        ],
-      },
-      { project_id: projectId },
-    ),
+    zitadel.api.createRelease(projectId, {
+      message,
+      pointers: [
+        ...schemas.schemas.map((schema) => ({ kind: "schema" as const, revision_id: schema.id })),
+        ...flows.flow_definitions.map((flow) => ({
+          kind: "flow_definition" as const,
+          revision_id: flow.id,
+        })),
+        { kind: "oauth" as const, revision_id: oauth.revision_id },
+      ],
+    }),
   );
   return { id: release.id };
 }
@@ -291,23 +280,20 @@ export async function registerApplication(
   slug: string,
 ): Promise<string> {
   const application = await withErrorBody(
-    zitadel.api.publishApplication(
-      {
-        application: {
-          slug,
-          name: slug,
-          clients: [
-            {
-              slug: "web",
-              type: "confidential",
-              grant_types: ["authorization_code"],
-              redirect_uris: ["https://shop.e2e.acme.test/callback"],
-            },
-          ],
-        },
+    zitadel.api.publishApplication(zitadel.handle.projectId, {
+      application: {
+        slug,
+        name: slug,
+        clients: [
+          {
+            slug: "web",
+            type: "confidential",
+            grant_types: ["authorization_code"],
+            redirect_uris: ["https://shop.e2e.acme.test/callback"],
+          },
+        ],
       },
-      { project_id: zitadel.handle.projectId },
-    ),
+    }),
   );
   return application.id;
 }

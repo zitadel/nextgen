@@ -98,9 +98,10 @@ func TestAuthAttemptStatements_SetSSOFactorRoundTrip(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID := ensureProject(t, d.stmts)
 		attempt := createBareAttempt(t, d.stmts, projectID)
+		bindAttemptUser(t, d.stmts, projectID, attempt.ID, "user_1")
 
 		_, err := d.stmts.SetAuthAttemptFactor(t.Context(), projectID, attempt.ID,
-			&domain.AuthFactorSSO{ConnectionID: "idp_1", LinkID: "idplink_1", AttemptID: attempt.ID})
+			&domain.AuthFactorSSO{ConnectionID: "idp_1", LinkID: "idplink_1", AttemptID: attempt.ID}, "user_1")
 		require.NoError(t, err)
 
 		got, err := d.stmts.GetAuthAttemptByID(t.Context(), projectID, attempt.ID)

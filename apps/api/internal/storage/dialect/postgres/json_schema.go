@@ -105,6 +105,17 @@ func (js jsonSchemaStatements) replaceSearchEntry(ctx context.Context, tx queryE
 
 const jsonSchemaQuery = "SELECT project_id, url, object_type, kind, created_at, payload FROM zitadel_nextgen.json_schemas"
 
+const listUserSchemaRevisionURLsStmt = `SELECT r.url
+FROM zitadel_nextgen.json_schemas target
+JOIN zitadel_nextgen.json_schemas r
+  ON r.project_id = target.project_id
+ AND r.kind = 'user-schema'
+ AND r.object_type = target.object_type
+WHERE target.project_id = $1
+  AND target.url = $2
+  AND target.object_type IS NOT NULL
+ORDER BY r.created_at, r.url`
+
 // jsonSchemaInUseQuery is jsonSchemaQuery plus whether any user is on the row's
 // revision. The EXISTS is one probe of idx_users_schema_url per listed row, so
 // its cost follows the page, not the user count, and it adds no rows.
@@ -154,6 +165,22 @@ func (js jsonSchemaStatements) GetJSONSchemaByID(ctx context.Context, projectID,
 		return nil, wrapError(err)
 	}
 	return schema, nil
+}
+
+// ListUserSchemaRevisionURLs implements [service.JSONSchemaStatements].
+func (js jsonSchemaStatements) ListUserSchemaRevisionURLs(ctx context.Context, projectID, schemaID string) ([]string, error) {
+	rows, err := js.client.Query(ctx, listUserSchemaRevisionURLsStmt, projectID, schemaID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	urls, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	if len(urls) == 0 {
+		return nil, wrapError(pgx.ErrNoRows)
+	}
+	return urls, nil
 }
 
 // ListJSONSchemas implements [service.JSONSchemaStatements].

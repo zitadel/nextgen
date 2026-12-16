@@ -12,7 +12,6 @@
     "inject-my-consents",
     "inject-my-password-state",
     "inject-my-access-tokens",
-    "inject-my-teams",
-    "inject-my-projects"
+    "inject-my-teams"
   ]
 }

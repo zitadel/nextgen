@@ -55,7 +55,11 @@ describe("LoginPreview", () => {
     // The selected project rather than the sign-in one, and no key: the
     // console only discovers its own project's key, and the flow start takes
     // the project id alone.
-    expect(seen.props.project).toEqual({ projectId: "proj_selected", proxyPath: apiBase });
+    expect(seen.props.project).toEqual({
+      projectId: "proj_selected",
+      proxyPath: apiBase,
+      platform: false,
+    });
     expect(seen.props.project?.publishableKey).toBeUndefined();
     expect(seen.props.variant).toBe("widget");
     expect(seen.props.purpose).toBe("register");
