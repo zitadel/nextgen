@@ -16,10 +16,13 @@ import (
 )
 
 const (
-	lockoutUsers      = "lockout-user"
-	lockoutOtherUsers = "lockout-other-user"
-	lockoutBoth       = `{"password": {"enabled": true}, "passkey": {"enabled": true}}`
-	lockoutPassword   = `{"password": {"enabled": true}}`
+	lockoutUsers       = "lockout-user"
+	lockoutOtherUsers  = "lockout-other-user"
+	lockoutBoth        = `{"password": {"enabled": true}, "passkey": {"enabled": true}}`
+	lockoutPassword    = `{"password": {"enabled": true}}`
+	lockoutPasskeyOnly = `{"passkey": {"enabled": true}}`
+	lockoutBothSSO     = `{"password": {"enabled": true}, "passkey": {"enabled": true}, "sso": {"enabled": true, "providers": ["google", "okta"]}}`
+	lockoutPasskeySSO  = `{"passkey": {"enabled": true}, "sso": {"enabled": true, "providers": ["google", "okta"]}}`
 )
 
 // lockoutConfig is one configuration a project deploys.
@@ -34,7 +37,15 @@ type lockoutConfig struct {
 	// identifyActions are offered on the identify step beside submit, each
 	// going straight to done.
 	identifyActions []domain.FlowStepAction
-	textKey         string
+	// ssoProviders are the connection slugs the identify step offers; a
+	// provider sign-in goes to the second-factor step, or to done without one.
+	ssoProviders []string
+	// ssoToDone sends a provider sign-in straight to done, past the
+	// second-factor step the password reaches.
+	ssoToDone bool
+	// noPassword drops the password step, for a schema without the method.
+	noPassword bool
+	textKey    string
 }
 
 func (c lockoutConfig) build(projectID string) service.BuildReleaseInput {
@@ -69,6 +80,18 @@ func (c lockoutConfig) build(projectID string) service.BuildReleaseInput {
 		steps = append(steps[:2], domain.FlowDefinitionStep{
 			Name: "second-factor", Actions: c.passkeyActions, Transitions: transitions,
 		}, steps[2])
+	}
+	if len(c.ssoProviders) > 0 {
+		steps[0].SSOProviders = c.ssoProviders
+		target := "done"
+		if c.passkeyActions != nil && !c.ssoToDone {
+			target = "second-factor"
+		}
+		steps[0].Transitions[domain.FlowImplicitOutcomeSSOAuthenticated] = domain.FlowStepTransition{Target: target}
+	}
+	if c.noPassword {
+		steps[0].Transitions["submit"] = domain.FlowStepTransition{Target: "done"}
+		steps = []domain.FlowDefinitionStep{steps[0], steps[len(steps)-1]}
 	}
 	input := service.BuildReleaseInput{
 		ProjectID: projectID,

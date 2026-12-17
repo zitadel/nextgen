@@ -71,6 +71,72 @@ type agreementDriver struct {
 	flowID        string
 	cookie        string
 	trail         []string
+
+	// userID is the user signing in; a handoff to anyone else is no sign-in.
+	userID    string
+	attemptID string
+	// sso is whether the user has provider identities. Whatever connection a
+	// step offers, the user presents their own subject there, and the engine
+	// decides whether that is them.
+	sso         bool
+	ssoSubject  string
+	connections map[string]string
+	triedSSO    map[string]bool
+	// ssoPick is which of the offered connections the user goes to first: a
+	// person with an account at one provider does not try the others.
+	ssoPick int
+}
+
+// nextSSO is the connection the user goes to on the step, unless they have
+// tried it there already.
+func (d *agreementDriver) nextSSO(step api.FlowStep) string {
+	if !d.sso {
+		return ""
+	}
+	if d.ssoPick >= len(step.SSOProviders) {
+		return ""
+	}
+	provider := step.SSOProviders[d.ssoPick].ID
+	if d.triedSSO[step.Name+"/"+provider] {
+		return ""
+	}
+	return provider
+}
+
+// provider signs in through a connection the step offers: the provider's
+// result is parked on the attempt as the callback would, and the flow is
+// rendered again to resolve it.
+func (d *agreementDriver) provider(step api.FlowStep, slug string) *api.FlowResponseHeaders {
+	d.t.Helper()
+	d.triedSSO[step.Name+"/"+slug] = true
+	parkSSOResultOn(d.t, d.projectID, d.attemptID, slug, d.connections[slug], d.ssoSubject,
+		map[string]any{"email": "provider-" + d.userID + "@other.example.com"}, nil)
+	resp, err := d.client.GetFlowStep(helpers.WithFlowCookie(d.t.Context(), d.cookie), api.GetFlowStepParams{ProjectID: api.ProjectID(d.projectID), FlowID: d.flowID})
+	require.NoError(d.t, err)
+	ok, is := resp.(*api.FlowResponseHeaders)
+	if !is {
+		d.trail = append(d.trail, "sso "+slug+" refused: "+helpers.MustMarshal(d.t, resp))
+		return nil
+	}
+	if len(ok.SetCookie) > 0 {
+		d.cookie = mustExtractZflow(d.t, ok.SetCookie)
+	}
+	d.trail = append(d.trail, "sso "+slug+" -> "+ok.Response.Step.Name)
+	return ok
+}
+
+// handedOffToUser is whether the attempt that reached a handoff belongs to
+// the user: a provider identity nobody linked can create someone else.
+func (d *agreementDriver) handedOffToUser() bool {
+	d.t.Helper()
+	attempt, err := harness.EnsureServiceDB(d.t).Statements().GetAuthAttemptByID(d.t.Context(), d.projectID, d.attemptID)
+	require.NoError(d.t, err)
+	factor, ok := domain.CheckAs[*domain.AuthFactorUser](attempt, domain.AuthCheckTypeUser)
+	if !ok || factor.UserID != d.userID {
+		d.trail = append(d.trail, "handed off to another user")
+		return false
+	}
+	return true
 }
 
 func (d *agreementDriver) submit(request *api.FlowSubmitRequest, withOrigin bool) api.SubmitFlowStepRes {
@@ -137,13 +203,20 @@ func (d *agreementDriver) ceremony(action string, register bool) *api.FlowRespon
 }
 
 // signIn is whether the user reaches a handoff token, trying each order of
-// moves on a fresh flow.
+// moves, and each provider they may go to first, on a fresh flow.
 func (d *agreementDriver) signIn() bool {
 	d.t.Helper()
-	for _, registerFirst := range []bool{false, true} {
-		d.registerFirst = registerFirst
-		if d.attempt() {
-			return true
+	picks := 1
+	if d.sso {
+		picks = 2
+	}
+	for pick := range picks {
+		d.ssoPick = pick
+		for _, registerFirst := range []bool{false, true} {
+			d.registerFirst = registerFirst
+			if d.attempt() {
+				return true
+			}
 		}
 	}
 	return false
@@ -160,10 +233,12 @@ func (d *agreementDriver) attempt() bool {
 	require.True(d.t, ok, helpers.MustMarshal(d.t, created))
 	d.flowID = start.Response.ID
 	d.cookie = mustExtractZflow(d.t, start.SetCookie)
+	d.attemptID = openFlowState(d.t, d.projectID, d.cookie).AuthAttemptID
+	d.triedSSO = map[string]bool{}
 	current := start
 	for range 8 {
 		if token, ok := current.Response.HandoffToken.Get(); ok && token != "" {
-			return true
+			return d.handedOffToUser()
 		}
 		if current.Response.Step.Complete.Set {
 			d.trail = append(d.trail, "finished at "+current.Response.Step.Name+" without a handoff token")
@@ -181,7 +256,10 @@ func (d *agreementDriver) attempt() bool {
 		passkeyAction, hasPasskey := kinds[api.FlowStepActionKindPasskey]
 		submitAction, hasSubmit := kinds[api.FlowStepActionKindSubmit]
 		registerAction, hasRegister := kinds[api.FlowStepActionKindPasskeyRegister]
+		provider := d.nextSSO(step)
 		switch {
+		case provider != "":
+			next = d.provider(step, provider)
 		case hasRegister && d.registerFirst:
 			next = d.ceremony(registerAction, true)
 		case hasPasskey && d.passkey:
@@ -229,6 +307,11 @@ func TestLockoutRulesAgreeWithEngine(t *testing.T) {
 		// under a permissive one first.
 		config            lockoutConfig
 		password, passkey bool
+		// userNotVerified makes the user's authenticator skip user
+		// verification when it asserts.
+		userNotVerified bool
+		// sso are the connections the user is linked to.
+		sso []string
 	}{
 		{
 			name:     "password-only user on a password flow signs in",
@@ -281,6 +364,62 @@ func TestLockoutRulesAgreeWithEngine(t *testing.T) {
 			config:   lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBoth, mfa: true, identifyActions: agreementIdentifyRegister},
 			password: true,
 		},
+		{
+			name:            "a passkey-only user whose authenticator does not verify the user is refused under MFA",
+			config:          lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBoth, mfa: true, identifyActions: identifyPasskey},
+			passkey:         true,
+			userNotVerified: true,
+		},
+		{
+			name:            "a password and a passkey meet MFA although the authenticator does not verify the user",
+			config:          lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBoth, mfa: true, passkeyActions: passkeyOnly},
+			password:        true,
+			passkey:         true,
+			userNotVerified: true,
+		},
+		{
+			name:    "a passkey on a schema without a password verifies the user and meets MFA",
+			config:  lockoutConfig{objectType: agreementObjectType, authMethods: lockoutPasskeyOnly, mfa: true, identifyActions: identifyPasskey, noPassword: true},
+			passkey: true,
+		},
+		{
+			name:   "a user on a step offering their provider signs in",
+			config: lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBothSSO, ssoProviders: []string{"google"}},
+			sso:    []string{"google"},
+		},
+		{
+			name:   "the same user on a step offering only another provider is locked out",
+			config: lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBothSSO, ssoProviders: []string{"okta"}},
+			sso:    []string{"google"},
+		},
+		{
+			name:   "a user linked to both providers signs in on a step offering one of them",
+			config: lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBothSSO, ssoProviders: []string{"okta"}},
+			sso:    []string{"google", "okta"},
+		},
+		{
+			name:   "a user linked to one provider signs in on a step offering both",
+			config: lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBothSSO, ssoProviders: []string{"google", "okta"}},
+			sso:    []string{"okta"},
+		},
+		{
+			name:   "under MFA a user with only a provider identity is refused",
+			config: lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBothSSO, mfa: true, ssoProviders: []string{"google"}, passkeyActions: passkeyOnly, ssoToDone: true},
+			sso:    []string{"google"},
+		},
+		{
+			name:    "a provider sign-in then a passkey that verifies the user meets MFA",
+			config:  lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBothSSO, mfa: true, ssoProviders: []string{"google"}, passkeyActions: passkeyOnly},
+			passkey: true,
+			sso:     []string{"google"},
+		},
+		{
+			name:            "a provider sign-in then a passkey that does not verify the user is refused under MFA",
+			config:          lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBothSSO, mfa: true, ssoProviders: []string{"google"}, passkeyActions: passkeyOnly},
+			passkey:         true,
+			userNotVerified: true,
+			sso:             []string{"google"},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -290,13 +429,33 @@ func TestLockoutRulesAgreeWithEngine(t *testing.T) {
 			require.NoError(t, err)
 			harness.SetProjectSecretOnApiClient(t, client, project)
 
+			connections := map[string]string{}
+			links := map[string]string{}
+			if len(tt.sso) > 0 || len(tt.config.ssoProviders) > 0 {
+				// A deployment refuses a connection whose variables have no value.
+				require.NoError(t, harness.EnsureVariableService(t).SetVariables(t.Context(),
+					domain.VariableOwner{ProjectID: project.ID},
+					nil,
+					[]service.VariableToSet{{Name: "GOOGLE_CLIENT_SECRET", Value: "client-secret", IsSecret: true}}))
+				fixture := idpFixture{project: project, client: client}
+				for _, slug := range []string{"google", "okta"} {
+					created := fixture.create(t, helpers.OIDCConnection(slug))
+					connections[slug] = created.RevisionID
+					links[slug] = created.ID
+				}
+			}
+
 			// The user is created under a configuration that lets them in.
 			permissive := lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBoth}
 			firstID, schemaURL := lockoutRelease(t, project.ID, permissive)
 			assertLockoutAccepted(t, lockoutDeploy(t, client, project.ID, firstID))
 			const userID = "user_agree01"
 			createAttemptUser(t, project, team, schemaURL, userID, map[string]string{"email": userID + "@example.com"})
-			driver := &agreementDriver{t: t, client: client, projectID: project.ID, email: userID + "@example.com", password: tt.password, passkey: tt.passkey}
+			driver := &agreementDriver{
+				t: t, client: client, projectID: project.ID, email: userID + "@example.com", userID: userID,
+				password: tt.password, passkey: tt.passkey,
+				sso: len(tt.sso) > 0, ssoSubject: "subject-" + userID, connections: connections,
+			}
 			var held []string
 			if tt.password {
 				setAttemptPassword(t, project, userID, agreementPassword)
@@ -304,7 +463,14 @@ func TestLockoutRulesAgreeWithEngine(t *testing.T) {
 			}
 			if tt.passkey {
 				driver.authn, driver.credential = harness.RegisterPasskeyCredential(t, project.ID, userID, "laptop")
+				driver.authn.Options.UserNotVerified = tt.userNotVerified
 				held = append(held, lockout.CredentialPasskey)
+			}
+			for _, slug := range tt.sso {
+				require.NoError(t, harness.EnsureServiceDB(t).Statements().CreateIDPIdentityLink(t.Context(), &domain.IDPIdentityLink{
+					ProjectID: project.ID, ConnectionID: links[slug], Subject: driver.ssoSubject, UserID: userID,
+				}))
+				held = append(held, lockout.SSOCredential(slug))
 			}
 
 			// Prediction: the rules over the release the user then meets.
@@ -315,7 +481,15 @@ func TestLockoutRulesAgreeWithEngine(t *testing.T) {
 			input.UserKinds = []lockout.UserKind{{Schema: agreementObjectType, Has: held, Count: 1}}
 			findings, err := lockout.Check(t.Context(), input)
 			require.NoError(t, err)
-			predicted := len(findings) == 0
+			// A conditional finding is a user who signs in only if their
+			// passkey verifies them: the authenticator decides.
+			predicted := true
+			for _, finding := range findings {
+				if finding.Conditional == lockout.ConditionalPasskeyUserVerification && !tt.userNotVerified {
+					continue
+				}
+				predicted = false
+			}
 
 			// Reality: deploy it with the check bypassed and sign in.
 			_, err = harness.EnsureDeploymentService(t).Deploy(service.WithLockoutAccepted(t.Context()), service.DeployInput{
