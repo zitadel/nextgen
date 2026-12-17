@@ -159,11 +159,13 @@ func (s *consentService) nameClients(ctx context.Context, projectID string, page
 // pins through an application revision, read in one statement. It is empty when
 // the request carries no release or the release pins no application.
 func (s *consentService) pinnedClientNames(ctx context.Context, projectID string, clientIDs []string) (map[string]string, error) {
-	resolution := RuntimeResolutionFromContext(ctx)
-	if resolution == nil || resolution.Release == nil {
+	pins, err := runtimePins(ctx, domain.ReleasePointerKindApplication)
+	if errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
 		return nil, nil
 	}
-	pins := resolution.Release.Pins(domain.ReleasePointerKindApplication)
+	if err != nil {
+		return nil, err
+	}
 	if len(pins) == 0 {
 		return nil, nil
 	}

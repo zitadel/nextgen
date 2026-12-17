@@ -1048,11 +1048,13 @@ func (s *userService) nameIdentityLinks(ctx context.Context, projectID string, p
 	ctx, end := startSpan(ctx, "UserService.nameIdentityLinks")
 	defer end(&err)
 
-	resolution := RuntimeResolutionFromContext(ctx)
-	if resolution == nil || resolution.Release == nil {
+	pins, err := runtimePins(ctx, domain.ReleasePointerKindIDP)
+	if errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
 		return nil
 	}
-	pins := resolution.Release.Pins(domain.ReleasePointerKindIDP)
+	if err != nil {
+		return err
+	}
 	if len(pins) == 0 {
 		return nil
 	}
@@ -1360,9 +1362,12 @@ func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswo
 	ctx, end := startSpan(ctx, "UserService.PasswordSignInEnabled")
 	defer end(&err)
 
-	resolution := RuntimeResolutionFromContext(ctx)
-	if resolution == nil || resolution.Release == nil {
+	pins, err := runtimePins(ctx, domain.ReleasePointerKindSchema)
+	if errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
 		return true, nil
+	}
+	if err != nil {
+		return false, err
 	}
 	stmts := s.v2Pool.Statements()
 	user, err := stmts.GetUser(ctx, database.And(
@@ -1385,7 +1390,7 @@ func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswo
 	if err != nil {
 		return false, domain.ErrInternal(err).WithMessage("failed to get the user schema")
 	}
-	pin, ok := resolution.Release.Pins(domain.ReleasePointerKindSchema)[objectType]
+	pin, ok := pins[objectType]
 	if !ok {
 		return true, nil
 	}
