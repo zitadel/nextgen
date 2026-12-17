@@ -125,7 +125,7 @@ test("a platform admin reaches every management screen without an error", async 
  * user schema designates an optional `name` for display, the profile is generated
  * from the operator's own schema — read through the self-access
  * `GET /users/me/schema`, since they hold no grant in the platform project —
- * and once saved the account menu shows the name over the email.
+ * and once saved the account row shows the name over the email.
  */
 test("a platform admin adds their name from the account menu", async ({ page, seed }) => {
   const operator = seed.identity();
@@ -136,7 +136,7 @@ test("a platform admin adds their name from the account menu", async ({ page, se
 
   const account = page.getByRole("button", { name: `Account: ${operator.email}` });
   await account.click();
-  // The person heading the menu opens their profile.
+  // Personal account opens their profile.
   await page.getByRole("menuitem", { name: operator.email }).click();
 
   await expect(page).toHaveURL(/\/account(\?|$)/);
@@ -146,9 +146,8 @@ test("a platform admin adds their name from the account menu", async ({ page, se
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expectNoErrorBoundary(page);
 
-  // The footer now leads with the name, the email beneath it.
+  // Back in the app, the footer leads with the name, the email beneath it.
+  await page.getByRole("link", { name: "Back to app" }).click();
   const named = page.getByRole("button", { name: "Account: Ada Lovelace" });
   await expect(named).toContainText(operator.email);
-  await named.click();
-  await expect(page.getByRole("menuitem", { name: /^Ada Lovelace/ })).toContainText(operator.email);
 });

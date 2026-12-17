@@ -71,9 +71,11 @@ between files are the sign the component is missing.
 - A project's sidebar lists its screens; opened without a selection, a screen
   asks for a project first (Projects with `?next=`, D31).
 - The root's sidebar lists Projects, the platform project's screens and
-  Settings (`useAccountListItems`, D42). `/settings` lists the platform
-  project's Settings pages and the add-on's (`useSettingsListItems`, D29); the
-  person's profile is `/account`, opened from the account menu.
+  Settings (`useAccountListItems`, D42).
+- Account settings is `/account` (Profile) and `/settings/…`: Back to app heads
+  its list (`useSettingsListItems`), and it has no top bar, logo, search,
+  toggle or account row. Never remember one of its pages as the way back
+  (`back-to-app.ts`).
 - The reserved platform project is the root, never a project to choose (D42):
   read its id only from `getPlatformProjectId()`; `listMyProjects` never
   lists it.

@@ -5,7 +5,7 @@ import { usePlatformAccess } from "@/features/platform/access";
 import { withoutTrailingSlash } from "@/lib/base-path";
 import type { NavMeta, NavView } from "@/nav";
 
-import { SETTINGS_PATH } from "./user-menu";
+import { ACCOUNT_PATH, SETTINGS_PATH } from "./user-menu";
 
 /** Route prefix of the selected project's Settings, whose pages have a list of their own (D40). */
 export const PROJECT_SETTINGS_PATH = "/project";
@@ -71,8 +71,8 @@ export function useNavItems(view: NavView = "portal"): NavItem[] {
  * else sees Projects and Settings: a customer's project is reached by
  * choosing it.
  *
- * Settings opens a list (D29): with nothing in it the row would open nothing,
- * so it is left out.
+ * Settings opens Account settings' list (D29) past the person's Profile,
+ * which the account menu opens: with nothing else in it the row is left out.
  */
 export function useAccountListItems(): NavItem[] {
   const account = useNavItems("account");
@@ -88,21 +88,26 @@ export function useAccountListItems(): NavItem[] {
   return [
     ...account.filter((item) => item.to !== SETTINGS_PATH),
     ...own,
-    ...(settings.length > 0 ? account.filter((item) => item.to === SETTINGS_PATH) : []),
+    ...(settings.some((item) => item.to !== ACCOUNT_PATH)
+      ? account.filter((item) => item.to === SETTINGS_PATH)
+      : []),
   ];
 }
 
 /**
- * The root's Settings list (D29, D42): the platform project's own Settings
- * pages (General, Members) for someone who may act on it, each drawn for that
- * project, then what an add-on adds (the hosted cloud's Billing, Support and
- * Email).
+ * Account settings' list (D29, D42): the person's Profile; the platform
+ * project's own Settings pages (General, Members) for someone who may act on
+ * it, each drawn for that project; then what an add-on adds (the hosted
+ * cloud's Billing, Support and Email).
  */
 export function useSettingsListItems(): NavItem[] {
-  const addon = useNavItems("settings");
+  const own = useNavItems("settings");
   const project = useNavItems("project-settings");
   const platform = usePlatformAccess();
-  return platform ? [...project.map((item) => ({ ...item, project: platform })), ...addon] : addon;
+  if (!platform) return own;
+  const profile = own.filter((item) => item.to === ACCOUNT_PATH);
+  const addon = own.filter((item) => item.to !== ACCOUNT_PATH);
+  return [...profile, ...project.map((item) => ({ ...item, project: platform })), ...addon];
 }
 
 /**
