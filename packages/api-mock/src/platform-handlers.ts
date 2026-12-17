@@ -39,6 +39,7 @@ import type {
   GetSchema200Schema,
   CreateProjectClaim201,
   ListFlowDefinitions200,
+  ListResidencies200,
   ListSchemas200,
 } from "@zitadel/api/generated/model";
 import {
@@ -2955,7 +2956,9 @@ export function setupPlatformHandlers() {
         // The mock creates every project anonymously: it is claimed later,
         // within the claim window.
         claimed: false,
-        claim_deadline: new Date(new Date(project.createdAt).getTime() + CLAIM_WINDOW_MS).toISOString(),
+        claim_deadline: new Date(
+          new Date(project.createdAt).getTime() + CLAIM_WINDOW_MS,
+        ).toISOString(),
       };
       return HttpResponse.json(responseBody, { status: 201 });
     }),
@@ -4771,6 +4774,13 @@ export function setupPlatformHandlers() {
         authorization_response_iss_parameter_supported: true,
         client_id_metadata_document_supported: true,
       });
+    }),
+
+    // `listResidencies`: the mock is a deployment without cells, like a
+    // server of role `all`, so it lists none and takes no residency.
+    http.get("*/platform/residencies", () => {
+      const responseBody: ListResidencies200 = { residencies: [] };
+      return HttpResponse.json(responseBody);
     }),
 
     http.post("*/platform/users/me/personal_access_tokens", async ({ request }) => {

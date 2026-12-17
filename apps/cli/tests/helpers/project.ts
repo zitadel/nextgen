@@ -3236,12 +3236,16 @@ export { asTerminal };
  * @param args - The words of the run, the command first.
  * @returns True when the command declares `--server`, or when no command is named.
  */
-/** The commands that act as the signed-in person, which read the CLI's config directory. */
+/**
+ * The commands that act as the signed-in person, which read the CLI's config
+ * directory: `project create` does with `--residency`.
+ */
 const ACTS_AS_A_PERSON: ReadonlySet<string> = new Set([
   "login",
   "logout",
   "personal-access-token",
   "personal-access-tokens",
+  "project",
 ]);
 
 function takesServer(args: readonly string[]): boolean {

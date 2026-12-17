@@ -6,6 +6,8 @@ import { DETAIL_BODY, DetailHeader } from "@/components/detail-page";
 import { Page } from "@/components/layout";
 import { formatDate } from "@/lib/date";
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
+import { fetchResidencies } from "@/features/residencies/api";
+import { projectRegion } from "@/features/residencies/model";
 
 /**
  * The selected project's Settings: a list of its own in the sidebar, as the
@@ -29,18 +31,24 @@ import { projectScopeDeps, requireProjectScope } from "@/features/projects/proje
  * `project-response` is `id`, `name`, `origins`, `created_at` and
  * `updated_at`, and `issuer` appears nowhere in the spec, the console or the
  * domain layer. The value is left out rather than shown empty, and returns as one
- * more `meta` item when the field lands.
+ * more `meta` item when the field lands. On a deployment with cells it also
+ * carries `Region`: the cell the project's id names, where its data is kept
+ * (root ADR 102 §11), with the cell's jurisdiction.
  */
 export const Route = createFileRoute("/_authed/project")({
   loaderDeps: projectScopeDeps,
-  loader: async ({ deps }) => ({
-    project: await api.getProject(requireProjectScope(deps.project)),
-  }),
+  loader: async ({ deps }) => {
+    const [project, residencies] = await Promise.all([
+      api.getProject(requireProjectScope(deps.project)),
+      fetchResidencies(),
+    ]);
+    return { project, region: projectRegion(project.id, residencies) };
+  },
   component: ProjectSettingsLayout,
 });
 
 function ProjectSettingsLayout() {
-  const { project } = Route.useLoaderData();
+  const { project, region } = Route.useLoaderData();
 
   return (
     <Page>
@@ -50,6 +58,7 @@ function ProjectSettingsLayout() {
         meta={[
           { label: "Project ID", value: project.id, copyable: true },
           { label: "Created", value: formatDate(project.created_at) },
+          { label: "Region", value: region },
         ]}
       />
       <div className={DETAIL_BODY}>

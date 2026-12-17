@@ -3013,7 +3013,8 @@ Update a platform team by id.
 ```
 USAGE
   $ zitadel platform team update ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--dry-run] [-f] [--telemetry] [--name <value>] [--data <value> | --file <value>] [--set <value>...]
+    [--dry-run] [-f] [--telemetry] [--name <value>] [--default-residency <value>] [--data <value> | --file <value>]
+    [--set <value>...]
 
 ARGUMENTS
   ID  platform team id
@@ -3038,11 +3039,13 @@ RAW BODY FLAGS
                     field flags, in order. A key that contains a dot is set through its parent: --set
                     'parent:={"a.b":"x"}'.
 
+OPTIONAL FIELD FLAGS
+  --default-residency=<value>  The team's new default residency: a cell `listResidencies` lists, or `null` for the
+                               platform's built-in cell.
+  --name=<value>               The new name of the team.
+
 GLOBAL FLAGS
   --json  Format output as json.
-
-OPTIONAL FIELD FLAGS
-  --name=<value>  The new name of the team.
 
 DESCRIPTION
   Update a platform team by id.
@@ -3595,7 +3598,7 @@ USAGE
   $ zitadel project create --origin <value>... [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v]
     [--debug] [--color] [--dry-run] [--telemetry] [--name <value>] [--preset
     password-first|passkey-first|password-passkey] [--use-case minimal|consumer|business] [--public-prefix
-    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force]
+    NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_] [--force] [--residency <value>]
 
 FLAGS
   -c, --cwd=<value>             Project directory to operate on.
@@ -3618,6 +3621,9 @@ FLAGS
                                 .env.local under this prefix, for the app's browser code: NEXT_PUBLIC_ for Next.js,
                                 NUXT_PUBLIC_ for Nuxt, VITE_ for a Vite app, PUBLIC_ for Qwik City.
                                 <options: NEXT_PUBLIC_|NUXT_PUBLIC_|VITE_|PUBLIC_>
+      --residency=<value>       The cell the project's data is kept in, such as eu1 or us1: one the server lists. Only a
+                                person who is signed in chooses one, so the project is created as them and their team
+                                holds it at once. Without it, the project goes to the nearest cell and is claimed later.
       --[no-]telemetry          Send anonymous usage analytics. Disable with --no-telemetry.
       --use-case=<option>       [default: minimal] Which fields the default user schema asks for: who signs in to the
                                 app.
@@ -3636,6 +3642,8 @@ EXAMPLES
   $ zitadel project create --origin http://localhost:3000
 
   $ zitadel project create --name shop --origin http://localhost:5173 --preset passkey-first --server local
+
+  $ zitadel project create --origin http://localhost:3000 --residency us1
 ```
 
 ## `zitadel project get ID`
@@ -5055,8 +5063,8 @@ Update a team by id.
 ```
 USAGE
   $ zitadel team update ID [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color] [-e
-    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry] [--name <value>] [--data
-    <value> | --file <value>] [--set <value>...]
+    <value>] [--env-file <value>] [--dry-run] [-f] [--project <project-id>] [--telemetry] [--name <value>]
+    [--default-residency <value>] [--data <value> | --file <value>] [--set <value>...]
 
 ARGUMENTS
   ID  team id
@@ -5089,11 +5097,13 @@ RAW BODY FLAGS
                     field flags, in order. A key that contains a dot is set through its parent: --set
                     'parent:={"a.b":"x"}'.
 
+OPTIONAL FIELD FLAGS
+  --default-residency=<value>  The team's new default residency: a cell `listResidencies` lists, or `null` for the
+                               platform's built-in cell.
+  --name=<value>               The new name of the team.
+
 GLOBAL FLAGS
   --json  Format output as json.
-
-OPTIONAL FIELD FLAGS
-  --name=<value>  The new name of the team.
 
 DESCRIPTION
   Update a team by id.

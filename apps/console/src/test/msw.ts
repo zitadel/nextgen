@@ -74,6 +74,10 @@ const shellHandlers = [
   // lineages for its filter (#1669). None by default: the filter stays off
   // the title row, and a spec about it serves its own list.
   http.get("*/api/v1/projects/:project_id/schemas", () => HttpResponse.json({ schemas: [] })),
+  // The deployment's cells (`listResidencies`), which the claim page, a
+  // project's header, the new project command and a platform team read: none,
+  // a deployment without cells. A spec about cells serves its own.
+  http.get("*/api/v1/platform/residencies", () => HttpResponse.json({ residencies: [] })),
 ];
 
 /**
@@ -85,6 +89,7 @@ const PLATFORM_OWN_PATHS = [
   /^\/users\/me\/projects$/,
   /^\/users\/me\/personal_access_tokens(\/[^/]+)?$/,
   /^\/search$/,
+  /^\/residencies$/,
   /^\/invitations\/(lookup|accept|reject)$/,
 ];
 

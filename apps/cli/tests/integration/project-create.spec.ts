@@ -82,6 +82,32 @@ describe("project create", () => {
 
         expect(result).toFailWith("E_CONFLICT");
       });
+
+      it("refuses a residency to a person who is not signed in", async () => {
+        const app = await anApp();
+
+        const result = await app.run([...CREATE, "--residency", "us1"]);
+
+        expect(result).toFailWith("E_CREDENTIAL_MISSING");
+      });
+
+      it("refuses a residency on a server without cells", async () => {
+        const app = await anApp();
+        await app.signedIn();
+
+        const result = await app.run([...CREATE, "--residency", "us1"]);
+
+        expect(result).toFailWith("E_VALIDATION");
+      });
+
+      it("creates no project when it refuses a residency", async () => {
+        const app = await anApp();
+        await app.signedIn();
+
+        await app.run([...CREATE, "--residency", "us1"]);
+
+        expect(await app.hasProjectFile("zitadel.json")).toBe(false);
+      });
     });
   });
 });
