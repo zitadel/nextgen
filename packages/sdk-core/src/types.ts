@@ -346,9 +346,10 @@ export interface ZitadelSessionErrorDetail {
 /**
  * The payload of the `zitadel-signout` event.
  *
- * The `<zitadel-logout>` and `<zitadel-session>` widgets and `signOut()` fire the event once the
- * session has been ended and before they navigate away. Use it to clear client-side state that
- * belongs to the user, such as a cache or a store.
+ * `signOut()` fires the event when it ended a session. The `<zitadel-logout>` and
+ * `<zitadel-session>` widgets fire it after every sign-out the server answered, also when there was
+ * no session left to end. Both fire it before they navigate away. Use it to clear client-side state
+ * that belongs to the user, such as a cache or a store.
  *
  * @example
  * ```ts

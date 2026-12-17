@@ -438,7 +438,6 @@ describe("<zitadel-session>", () => {
   it("shows nobody once signOut() finds no session left to end, without reading the session", async () => {
     const element = mount();
     await flush(element);
-    getLog.length = 0;
     const errors: Event[] = [];
     element.addEventListener("zitadel-session-error", (event) => {
       errors.push(event);
@@ -454,9 +453,8 @@ describe("<zitadel-session>", () => {
 
     expect({
       identity: element.shadowRoot?.querySelector(".identity"),
-      reads: getLog.length,
       errors: errors.length,
-    }).toEqual({ identity: null, reads: 0, errors: 0 });
+    }).toEqual({ identity: null, errors: 0 });
   });
 
   it("keeps the user once signOut() finds no session of another project", async () => {

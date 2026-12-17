@@ -469,8 +469,9 @@ export function createStore<S extends ZitadelStoreSnapshot>(
 
   /**
    * Starts listening, once per store, for the events that change the answer. A sign-out fires once
-   * the server has ended the session, a session change once another tab signed in or out, and the
-   * configuration event once a project is known.
+   * the server has ended the session, the stale event once `signOut()` found no session to end, a
+   * session change once another tab signed in or out, and the configuration event once a project is
+   * known.
    * `zitadel-flow-complete` is not one of them: it fires before the sign-in is exchanged for the
    * session cookie, so a read then would answer signed out. The listeners stay until the store is
    * released, and a store that is never released keeps them for its life, so a sign-out is seen
@@ -522,7 +523,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
 
   /**
    * Resolves with an answer, reading only when the store has never had one and no read runs. A
-   * failed read is an answer: only `refresh()`, a sign-out, another tab's sign-in or sign-out, a
+   * failed read is an answer: only `refresh()`, a sign-out that ended a session, another tab's sign-in or sign-out, a
    * page the Back button restores or the configuration reads again.
    *
    * @returns The newest snapshot. It never rejects.
