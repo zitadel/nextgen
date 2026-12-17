@@ -9569,6 +9569,32 @@
             },
             {
               "kind": "field",
+              "name": "readStartedAt",
+              "privacy": "private",
+              "description": "When the newest read started, as a `performance.now()` timestamp."
+            },
+            {
+              "kind": "field",
+              "name": "readState",
+              "type": {
+                "text": "\"running\" | \"answered\" | \"failed\""
+              },
+              "privacy": "private",
+              "default": "\"answered\"",
+              "description": "Where the newest read stands."
+            },
+            {
+              "kind": "field",
+              "name": "signedOutIfReadFails",
+              "type": {
+                "text": "boolean"
+              },
+              "privacy": "private",
+              "default": "false",
+              "description": "Whether `signOut()` found no session while the newest read ran, so its failure means signed out."
+            },
+            {
+              "kind": "field",
               "name": "onSessionChanged",
               "privacy": "private",
               "readonly": true,
@@ -9578,6 +9604,19 @@
                   "text": ""
                 }
               }
+            },
+            {
+              "kind": "field",
+              "name": "onNoSession",
+              "privacy": "private",
+              "readonly": true,
+              "description": "Shows nobody once `signOut()` found no session of the host's project. Nothing is read for it: a\nread can fail, and a `zitadel-session-error` listener that calls `signOut()` would loop.\n\nA read that started after `signOut()` asked knows more, because the user can sign in while\n`signOut()` waits for the server: its answer stands, and only its failure means signed out.",
+              "parameters": [
+                {
+                  "description": "The stale event.",
+                  "name": "event"
+                }
+              ]
             },
             {
               "kind": "field",
@@ -9713,6 +9752,44 @@
                 }
               },
               "description": "Starts a read unless one is running or the host is detached; a host whose project does not\nresolve yet waits for its next update."
+            },
+            {
+              "kind": "method",
+              "name": "projectId",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "string | undefined"
+                }
+              },
+              "description": "Returns the id of the host's project, or `undefined` while no project is resolvable."
+            },
+            {
+              "kind": "method",
+              "name": "show",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "session",
+                  "type": {
+                    "text": "SessionIdentity | null"
+                  },
+                  "description": "The session to show, or `null` for nobody."
+                },
+                {
+                  "name": "noSession",
+                  "type": {
+                    "text": "boolean"
+                  },
+                  "description": "Whether the server answered that there is no session for this host."
+                }
+              ],
+              "description": "Shows who is signed in. No session, or a live session of another project, leaves nobody to show\nhere."
             },
             {
               "kind": "method",
