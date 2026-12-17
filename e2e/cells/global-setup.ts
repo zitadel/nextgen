@@ -1,9 +1,18 @@
-import { compose, composeLoud, dataDir, stack, waitReady, wipeDataDir } from "./support/stack";
+import {
+  compose,
+  composeLoud,
+  dataDir,
+  projectName,
+  stack,
+  waitReady,
+  wipeDataDir,
+} from "./support/stack";
 
 /**
  * Brings deploy/cells's Compose stack up from this checkout (`up --build`),
- * on empty data in deploy/cells/.data-e2e (not the .data of a stack started
- * by hand), waits for its bootstrap, and answers the teardown that takes it
+ * as its own Compose project with empty volumes and its state in
+ * deploy/cells/.data-e2e (not those of a stack started by hand), waits for
+ * its bootstrap, and answers the teardown that takes it
  * down and deletes that data. CELLS_E2E_REUSE=1 uses a stack already up and
  * leaves it as it is; CELLS_E2E_KEEP=1 leaves up the stack this run started,
  * and its data.
@@ -18,20 +27,27 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
     return undefined;
   }
   const keep = process.env.CELLS_E2E_KEEP === "1";
+  // Never take down a stack this run did not start, nor share its ports.
+  if ((await compose(["ps", "--quiet"])).trim()) {
+    throw new Error(
+      "the cells stack is already up: set CELLS_E2E_REUSE=1 to test it, or stop it with docker compose -f deploy/cells/docker-compose.yaml down",
+    );
+  }
+  process.env.COMPOSE_PROJECT_NAME = projectName;
   process.env.CELLS_DATA_DIR = dataDir;
   const down = async () => {
     if (keep) {
-      console.log(`the cells stack stays up; its databases and state are in ${dataDir}`);
+      console.log(
+        `the cells stack stays up as the Compose project ${projectName}, its state in ${dataDir}`,
+      );
       return;
     }
     await composeLoud(["down", "--volumes", "--remove-orphans"]);
     await wipeDataDir();
   };
-  // Never take down a stack this run did not start.
-  const running = await compose(["ps", "--quiet"]);
-  if (running.trim()) {
+  if ((await compose(["ps", "--quiet"])).trim()) {
     throw new Error(
-      "the cells stack is already up: set CELLS_E2E_REUSE=1 to test it, or stop it with docker compose -f deploy/cells/docker-compose.yaml down -v",
+      `a kept e2e stack is still up: stop it with docker compose -p ${projectName} -f deploy/cells/docker-compose.yaml down -v`,
     );
   }
   try {

@@ -20,15 +20,21 @@ export const stack = {
 const run = promisify(execFile);
 
 /**
- * Where the lane's stack keeps its databases and state (CELLS_DATA_DIR):
- * its own directory, so a run starts empty and never touches the .data of a
- * stack started by hand.
+ * The Compose project the lane's stack runs as (COMPOSE_PROJECT_NAME): its
+ * own, so its database volumes are never those of a stack started by hand.
+ */
+export const projectName = "nextgen-cells-e2e";
+
+/**
+ * Where the lane's stack keeps its bootstrap state (CELLS_DATA_DIR): its own
+ * directory, so a run starts empty and never touches the .data of a stack
+ * started by hand.
  */
 export const dataDir = join(workspaceRoot, "deploy", "cells", ".data-e2e");
 
 /**
- * Empties {@link dataDir}. Through a container, as the servers' files belong
- * to the user the image runs as, which the host user may not be.
+ * Empties {@link dataDir}. Through a container, as the files the steps write
+ * belong to the user the image runs as, which the host user may not be.
  */
 export async function wipeDataDir(): Promise<void> {
   await run(
@@ -88,7 +94,10 @@ export async function rootCredentials(): Promise<{
 }> {
   const read = (path: string) =>
     compose(["run", "--rm", "--no-deps", "--entrypoint", "cat", "bootstrap", path]);
-  const login = JSON.parse(await read("/state/root.json")) as { email: string; password: string };
+  const login = JSON.parse(await read("/state/root.json")) as {
+    email: string;
+    password: string;
+  };
   const pat = (await read("/state/root.pat")).trim();
   if (!pat.startsWith("zpat_")) {
     throw new Error("the state directory holds no root PAT: did the bootstrap service finish?");

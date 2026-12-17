@@ -94,11 +94,12 @@ start over.
 
 `pnpm e2e:cells` builds the stack from this checkout, runs the scenarios in
 [`e2e/cells`](../../e2e/cells/src/cells.spec.ts) against it and takes it
-down. Its stack keeps its data in `deploy/cells/.data-e2e/`, emptied before
-the run and after it, never in the `.data/` of a stack you started. It refuses
-a stack that is already up: `CELLS_E2E_REUSE=1` tests that one and leaves it,
-and `CELLS_E2E_KEEP=1` leaves up the one the run started, with its data in
-`.data-e2e/`. The scenarios stop and start `platform`.
+down. Its stack runs as its own Compose project, `nextgen-cells-e2e`, with
+its own databases and its state in `deploy/cells/.data-e2e/`, emptied before
+the run and after it, never those of a stack you started. It refuses a stack
+that is already up: `CELLS_E2E_REUSE=1` tests that one and leaves it, and
+`CELLS_E2E_KEEP=1` leaves up the one the run started (stop it with
+`docker compose -p nextgen-cells-e2e -f deploy/cells/docker-compose.yaml down -v`). The scenarios stop and start `platform`.
 
 ## Running the router
 
