@@ -53,7 +53,7 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   features and our support commitment.
 - The front page says your agent can do the auth work and shows how, in
   this order and nothing else: the hero, Who it is for (`ForYou`) and Two
-  products (`TwoProducts`, with the way back for Classic's customers), then (on the left only "The open-source
+  products (`TwoProducts`, with the way back for Classic's customers), then (on the left only the product's name and "The open-source
   auth platform", the title, one line, the ways to start and an existing-project connection link; on the right the start window, your
   agent's tab first with its ask typing through the asks, and the frameworks
   setup scaffolds at its foot, from `app/frameworks.ts`, never floating over
