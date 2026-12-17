@@ -11,9 +11,21 @@ import (
 const (
 	CredentialPassword = "password"
 	CredentialPasskey  = "passkey"
-	CredentialSSO      = "sso"
-	needsNothing       = "nothing"
+	// CredentialSSO is the schema method that enables signing in through
+	// connections. A user holds, and a move needs, one SSOCredential of a
+	// connection.
+	CredentialSSO = "sso"
+	needsNothing  = "nothing"
+	ssoPrefix     = CredentialSSO + ":"
+
+	// ConditionalPasskeyUserVerification marks a finding whose users sign in
+	// only if their passkey verifies the user.
+	ConditionalPasskeyUserVerification = "passkey_user_verification"
 )
+
+// SSOCredential is the credential of signing in through the connection with
+// slug, which a step names in its sso_providers.
+func SSOCredential(slug string) string { return ssoPrefix + slug }
 
 // FromRelease reads what the rules need of a release's content: its login
 // flows, its schemas and whether its authentication policy asks for MFA.
@@ -123,8 +135,12 @@ func translateFlow(flow *domain.FlowDefinition, entry, identifier string) Flow {
 			}
 			translated.Moves = append(translated.Moves, move)
 		}
+		// A step offers only the connections it names, and a user holds a link
+		// to a connection, so there is one move per connection.
 		if to, ok := ssoTarget(flow, step); ok {
-			translated.Moves = append(translated.Moves, Move{Kind: domain.FlowActionSSO, Needs: CredentialSSO, To: to})
+			for _, slug := range step.SSOProviders {
+				translated.Moves = append(translated.Moves, Move{Kind: domain.FlowActionSSO, Needs: SSOCredential(slug), To: to})
+			}
 		}
 		out.Steps[step.Name] = translated
 	}

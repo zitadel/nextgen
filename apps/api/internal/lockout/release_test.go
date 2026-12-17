@@ -93,10 +93,13 @@ func TestFromRelease_SkipsFlowsWithoutALoginPurpose(t *testing.T) {
 func TestFromRelease_SSOMove(t *testing.T) {
 	content := defaultContent(t)
 	steps := content.FlowDefinitions[0].Steps
-	steps[0].SSOProviders = []string{"github"}
+	steps[0].SSOProviders = []string{"github", "okta"}
 	steps[0].Transitions[domain.FlowImplicitOutcomeSSOAuthenticated] = domain.FlowStepTransition{Target: "done"}
 
 	input, err := lockout.FromRelease(content)
 	require.NoError(t, err)
-	assert.Contains(t, input.Flows[0].Steps["identifier"].Moves, lockout.Move{Kind: "sso", Needs: "sso", To: "done"})
+	moves := input.Flows[0].Steps["identifier"].Moves
+	assert.Contains(t, moves, lockout.Move{Kind: "sso", Needs: "sso:github", To: "done"})
+	assert.Contains(t, moves, lockout.Move{Kind: "sso", Needs: "sso:okta", To: "done"})
+	assert.NotContains(t, moves, lockout.Move{Kind: "sso", Needs: "sso", To: "done"}, "a move needs one connection, never any")
 }

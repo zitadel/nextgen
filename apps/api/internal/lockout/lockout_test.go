@@ -40,7 +40,39 @@ func passwordOnly() Flow {
 	}
 }
 
+// ssoOffering is a step that offers the connections, each signing the user
+// in, then a step that finishes.
+func ssoOffering(connections ...string) Flow {
+	moves := []Move{}
+	for _, slug := range connections {
+		moves = append(moves, Move{Kind: "sso", Needs: SSOCredential(slug), To: "done"})
+	}
+	return Flow{
+		Name: "sso-login", Schema: "human-user", Entry: "identify",
+		Steps: map[string]Step{
+			"identify": {Moves: moves},
+			"done":     {Complete: true},
+		},
+	}
+}
+
+// ssoThenPasskey is a provider sign-in followed by a passkey step.
+func ssoThenPasskey(connection string) Flow {
+	return Flow{
+		Name: "sso-then-passkey", Schema: "human-user", Entry: "identify",
+		Steps: map[string]Step{
+			"identify": {Moves: []Move{{Kind: "sso", Needs: SSOCredential(connection), To: "passkey"}}},
+			"passkey":  {Moves: []Move{{Kind: "passkey", Needs: "passkey", To: "done"}}},
+			"done":     {Complete: true},
+		},
+	}
+}
+
 var (
+	google       = UserKind{Schema: "human-user", Has: []string{"sso:google"}, Count: 30}
+	linkedToBoth = UserKind{Schema: "human-user", Has: []string{"sso:google", "sso:okta"}, Count: 20}
+	ssoKey       = UserKind{Schema: "human-user", Has: []string{"passkey", "sso:google"}, Count: 10}
+
 	sarah = UserKind{Schema: "human-user", Has: []string{"password"}, Count: 1_840_000}
 	tom   = UserKind{Schema: "human-user", Has: []string{"password", "passkey"}, Count: 150_000}
 	pia   = UserKind{Schema: "human-user", Has: []string{"passkey"}, Count: 4_000}
@@ -66,7 +98,10 @@ func TestCheck(t *testing.T) {
 		{
 			name:  "MFA on with a password-only flow locks out everyone without a passkey path",
 			input: Input{MFAEnabled: true, Flows: []Flow{passwordOnly()}, Schemas: map[string]Schema{"human-user": both()}, UserKinds: []UserKind{sarah, pia}},
-			want:  []Finding{{Schema: "human-user", Has: []string{"password"}, Users: 1_840_000, StuckAt: []string{"done", "identify", "password"}}},
+			want: []Finding{
+				{Schema: "human-user", Has: []string{"password"}, Users: 1_840_000, StuckAt: []string{"done", "identify", "password"}},
+				{Schema: "human-user", Has: []string{"passkey"}, Users: 4_000, StuckAt: []string{"done", "identify", "password"}, Conditional: ConditionalPasskeyUserVerification},
+			},
 		},
 		{
 			name:  "turning passkeys off strands users who only have one",
@@ -108,6 +143,59 @@ func TestCheck(t *testing.T) {
 			want: []Finding{{Schema: "human-user", Has: []string{"password"}, Users: 1_840_000, StuckAt: []string{"done", "identify", "password"}}},
 		},
 		{
+			name:  "a password and a passkey meet MFA",
+			input: Input{MFAEnabled: true, Flows: []Flow{passwordThenPasskey(false)}, Schemas: map[string]Schema{"human-user": both()}, UserKinds: []UserKind{tom}},
+		},
+		{
+			name:  "a passkey alone on a schema without a password verifies the user and meets MFA",
+			input: Input{MFAEnabled: true, Flows: []Flow{passwordOnly()}, Schemas: map[string]Schema{"human-user": {Methods: []string{"passkey"}}}, UserKinds: []UserKind{pia}},
+		},
+		{
+			name:  "a passkey alone on a schema with a password signs in only if it verifies the user",
+			input: Input{MFAEnabled: true, Flows: []Flow{passwordOnly()}, Schemas: map[string]Schema{"human-user": both()}, UserKinds: []UserKind{pia}},
+			want:  []Finding{{Schema: "human-user", Has: []string{"passkey"}, Users: 4_000, StuckAt: []string{"done", "identify", "password"}, Conditional: ConditionalPasskeyUserVerification}},
+		},
+		{
+			name:  "without MFA a passkey alone signs in whatever it verifies",
+			input: Input{Flows: []Flow{passwordOnly()}, Schemas: map[string]Schema{"human-user": both()}, UserKinds: []UserKind{pia}},
+		},
+		{
+			name:  "a provider sign-in then a passkey that may not verify the user is conditional under MFA",
+			input: Input{MFAEnabled: true, Flows: []Flow{ssoThenPasskey("google")}, Schemas: map[string]Schema{"human-user": {Methods: []string{"password", "passkey", "sso"}}}, UserKinds: []UserKind{ssoKey}},
+			want:  []Finding{{Schema: "human-user", Has: []string{"passkey", "sso:google"}, Users: 10, StuckAt: []string{"done", "identify", "passkey"}, Conditional: ConditionalPasskeyUserVerification}},
+		},
+		{
+			name:  "a provider sign-in then a passkey that must verify the user meets MFA",
+			input: Input{MFAEnabled: true, Flows: []Flow{ssoThenPasskey("google")}, Schemas: map[string]Schema{"human-user": {Methods: []string{"passkey", "sso"}}}, UserKinds: []UserKind{ssoKey}},
+		},
+		{
+			name:  "a provider sign-in alone is refused under MFA",
+			input: Input{MFAEnabled: true, Flows: []Flow{ssoOffering("google")}, Schemas: map[string]Schema{"human-user": {Methods: []string{"password", "passkey", "sso"}}}, UserKinds: []UserKind{google}},
+			want:  []Finding{{Schema: "human-user", Has: []string{"sso:google"}, Users: 30, StuckAt: []string{"done", "identify"}}},
+		},
+		{
+			name:  "a provider sign-in alone signs in without MFA",
+			input: Input{Flows: []Flow{ssoOffering("google")}, Schemas: map[string]Schema{"human-user": {Methods: []string{"sso"}}}, UserKinds: []UserKind{google}},
+		},
+		{
+			name:  "a user linked to google facing a step that offers only okta is locked out",
+			input: Input{Flows: []Flow{ssoOffering("okta")}, Schemas: map[string]Schema{"human-user": {Methods: []string{"sso"}}}, UserKinds: []UserKind{google}},
+			want:  []Finding{{Schema: "human-user", Has: []string{"sso:google"}, Users: 30, StuckAt: []string{"identify"}}},
+		},
+		{
+			name:  "a user linked to both connections signs in through the one the step offers",
+			input: Input{Flows: []Flow{ssoOffering("okta")}, Schemas: map[string]Schema{"human-user": {Methods: []string{"sso"}}}, UserKinds: []UserKind{linkedToBoth}},
+		},
+		{
+			name:  "a step offering both connections lets either user in",
+			input: Input{Flows: []Flow{ssoOffering("google", "okta")}, Schemas: map[string]Schema{"human-user": {Methods: []string{"sso"}}}, UserKinds: []UserKind{google, linkedToBoth}},
+		},
+		{
+			name:  "a schema that turns sso off strands a linked user",
+			input: Input{Flows: []Flow{ssoOffering("google")}, Schemas: map[string]Schema{"human-user": {Methods: []string{"password"}}}, UserKinds: []UserKind{google}},
+			want:  []Finding{{Schema: "human-user", Has: []string{"sso:google"}, Users: 30, StuckAt: []string{"identify"}}},
+		},
+		{
 			name:  "nothing changed, nothing found",
 			input: Input{Flows: []Flow{passwordOnly()}, Schemas: map[string]Schema{"human-user": both()}, UserKinds: []UserKind{sarah, tom, pia}},
 		},
@@ -141,7 +229,15 @@ func TestCheckRefusesInputItCannotRead(t *testing.T) {
 		"a schema enabling a typo":   {Schemas: map[string]Schema{"human-user": {Methods: []string{"pasword"}}}},
 		"users holding a typo":       {UserKinds: []UserKind{{Schema: "human-user", Has: []string{"pasword"}, Count: 1}}},
 		"a user kind with no users":  {UserKinds: []UserKind{{Schema: "human-user", Has: []string{"password"}}}},
-		"a user kind with no schema": {UserKinds: []UserKind{{Has: []string{"password"}, Count: 1}}},
+		"a move needing sso with no connection": flow(func(f *Flow) {
+			f.Steps["password"] = Step{Moves: []Move{{Kind: "sso", Needs: "sso:", To: "done"}}}
+		}),
+		"a move needing sso without naming a connection": flow(func(f *Flow) {
+			f.Steps["password"] = Step{Moves: []Move{{Kind: "sso", Needs: "sso", To: "done"}}}
+		}),
+		"users holding sso without a connection":     {UserKinds: []UserKind{{Schema: "human-user", Has: []string{"sso"}, Count: 1}}},
+		"users holding sso with an empty connection": {UserKinds: []UserKind{{Schema: "human-user", Has: []string{"sso:"}, Count: 1}}},
+		"a user kind with no schema":                 {UserKinds: []UserKind{{Has: []string{"password"}, Count: 1}}},
 	}
 	for name, input := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -154,10 +250,10 @@ func TestCheckRefusesInputItCannotRead(t *testing.T) {
 // BenchmarkCheck is a large project: 10 flows of 30 steps, 64 kinds of user.
 func BenchmarkCheck(b *testing.B) {
 	input := Input{MFAEnabled: true, Schemas: map[string]Schema{}}
-	creds := []string{"password", "passkey", "sso"}
+	creds := []string{"password", "passkey", "sso:google"}
 	for f := range 10 {
 		schema := fmt.Sprintf("schema-%d", f)
-		input.Schemas[schema] = Schema{Methods: creds}
+		input.Schemas[schema] = Schema{Methods: []string{"password", "passkey", "sso"}}
 		flow := Flow{Name: schema, Schema: schema, Entry: "s0", Steps: map[string]Step{"done": {Complete: true}}}
 		for s := range 30 {
 			next := fmt.Sprintf("s%d", s+1)

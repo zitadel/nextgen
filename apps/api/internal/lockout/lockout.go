@@ -10,6 +10,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/open-policy-agent/opa/v1/rego"
@@ -49,7 +50,8 @@ type Step struct {
 // Move is one way out of a step.
 type Move struct {
 	Kind string `json:"kind"`
-	// Needs is the credential the move takes: nothing, password, passkey or sso.
+	// Needs is the credential the move takes: nothing, password, passkey or
+	// sso:<connection slug>.
 	Needs string `json:"needs"`
 	// NeedsFields are the attributes the move looks the user up by.
 	NeedsFields []string `json:"needs_fields,omitempty"`
@@ -68,7 +70,9 @@ type Schema struct {
 
 // UserKind is a group of users who look the same to the login.
 type UserKind struct {
-	Schema  string   `json:"schema"`
+	Schema string `json:"schema"`
+	// Has are the credentials the users hold: password, passkey, and one
+	// sso:<connection slug> for each connection they are linked to.
 	Has     []string `json:"has"`
 	Missing []string `json:"missing,omitempty"`
 	Count   int64    `json:"count"`
@@ -84,6 +88,10 @@ type Finding struct {
 	Users   int64    `json:"users,omitempty"`
 	// StuckAt are the steps those users can still reach.
 	StuckAt []string `json:"stuck_at,omitempty"`
+	// Conditional is set when the users sign in only if a condition holds the
+	// release cannot check: "passkey_user_verification" means their passkey
+	// must verify the user, which no stored fact records.
+	Conditional string `json:"conditional,omitempty"`
 	// Provider and NeverSent describe a sign-up that cannot finish.
 	Provider  string `json:"provider,omitempty"`
 	NeverSent string `json:"never_sent,omitempty"`
@@ -93,6 +101,9 @@ type Finding struct {
 func (f Finding) String() string {
 	if f.Provider != "" {
 		return fmt.Sprintf("signing up to %q with %q cannot finish: it never sends %q and no step asks for it", f.Schema, f.Provider, f.NeverSent)
+	}
+	if f.Conditional == ConditionalPasskeyUserVerification {
+		return fmt.Sprintf("%d users of %q holding %v can sign in only if their passkey verifies the user, which is not recorded; they reach only %v", f.Users, f.Schema, f.Has, f.StuckAt)
 	}
 	return fmt.Sprintf("%d users of %q holding %v (missing %v) can no longer sign in; they reach only %v", f.Users, f.Schema, f.Has, f.Missing, f.StuckAt)
 }
@@ -104,8 +115,18 @@ var prepared = sync.OnceValues(func() (rego.PreparedEvalQuery, error) {
 	).PrepareForEval(context.Background())
 })
 
-// credentials are the only values Needs and Has may hold besides "nothing".
-var credentials = map[string]bool{"password": true, "passkey": true, "sso": true}
+// credentials are the only values Needs and Has may hold besides "nothing",
+// and sso:<connection slug>.
+var credentials = map[string]bool{"password": true, "passkey": true}
+
+// isCredential reports whether value is a credential a move can need or a
+// user can hold: password, passkey, or sso:<connection slug> with a slug.
+func isCredential(value string) bool {
+	if slug, ok := strings.CutPrefix(value, ssoPrefix); ok {
+		return slug != ""
+	}
+	return credentials[value]
+}
 
 // validate refuses an input the rules would misread. In Rego a missing or
 // misspelled value does not fail a rule, it only stops it from firing, so a
@@ -125,7 +146,7 @@ func validate(input Input) error {
 				if _, ok := flow.Steps[move.To]; !ok {
 					return fmt.Errorf("lockout: flow %q step %q moves to %q, which it does not have", flow.Name, name, move.To)
 				}
-				if move.Needs != "nothing" && !credentials[move.Needs] {
+				if move.Needs != "nothing" && !isCredential(move.Needs) {
 					return fmt.Errorf("lockout: flow %q step %q has a move that needs %q", flow.Name, name, move.Needs)
 				}
 				if move.Kind == "" {
@@ -139,7 +160,7 @@ func validate(input Input) error {
 	}
 	for objectType, schema := range input.Schemas {
 		for _, method := range schema.Methods {
-			if !credentials[method] {
+			if !credentials[method] && method != CredentialSSO {
 				return fmt.Errorf("lockout: schema %q enables %q", objectType, method)
 			}
 		}
@@ -149,7 +170,7 @@ func validate(input Input) error {
 			return fmt.Errorf("lockout: a user kind has no schema or no users: %+v", kind)
 		}
 		for _, held := range kind.Has {
-			if !credentials[held] {
+			if !isCredential(held) {
 				return fmt.Errorf("lockout: users of %q hold %q", kind.Schema, held)
 			}
 		}
