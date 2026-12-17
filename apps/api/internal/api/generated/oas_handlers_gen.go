@@ -15209,8 +15209,10 @@ func (s *Server) handleGetLiveRequest(args [0]string, argsEscaped bool, w http.R
 // handleGetMyPasswordStateRequest handles getMyPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-// none. The password and its hash are never returned. `enabled` says whether password sign-in is on,
-// as the project's newest primary deployment turns it on.
+// none. The password and its hash are never returned. `enabled` says whether password sign-in is on
+// for the user in the project's live configuration. A UI hides its password section when it is
+// `false`. It reads `true` when nothing live decides it: the project has no live configuration yet, or
+// the live configuration does not cover the user's schema.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -15421,8 +15423,10 @@ func (s *Server) handleGetMyPasswordStateRequest(args [1]string, argsEscaped boo
 // handleGetMyPlatformPasswordStateRequest handles getMyPlatformPasswordState operation.
 //
 // Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-// none. The password and its hash are never returned. `enabled` says whether password sign-in is on,
-// as the project's newest primary deployment turns it on.
+// none. The password and its hash are never returned. `enabled` says whether password sign-in is on
+// for the user in the project's live configuration. A UI hides its password section when it is
+// `false`. It reads `true` when nothing live decides it: the project has no live configuration yet, or
+// the live configuration does not cover the user's schema.
 //
 // With `project_id`, the state is read only when the session belongs to that project.
 //
@@ -21782,8 +21786,9 @@ func (s *Server) handleGetPlatformUserRequest(args [1]string, argsEscaped bool, 
 //
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
-// `enabled` says whether password sign-in is on, as the project's newest primary deployment turns it
-// on.
+// `enabled` says whether password sign-in is on for the user in the project's live configuration. A UI
+// hides its password section when it is `false`. It reads `true` when nothing live decides it: the
+// project has no live configuration yet, or the live configuration does not cover the user's schema.
 //
 // The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
 // are the people who sign in to the console and manage projects.
@@ -24640,8 +24645,9 @@ func (s *Server) handleGetUserRequest(args [2]string, argsEscaped bool, w http.R
 //
 // Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 // The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
-// `enabled` says whether password sign-in is on, as the project's newest primary deployment turns it
-// on.
+// `enabled` says whether password sign-in is on for the user in the project's live configuration. A UI
+// hides its password section when it is `false`. It reads `true` when nothing live decides it: the
+// project has no live configuration yet, or the live configuration does not cover the user's schema.
 //
 // GET /projects/{project_id}/users/{user_id}/password
 func (s *Server) handleGetUserPasswordStateRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

@@ -27,8 +27,8 @@ properties:
       for a client whose name is not stored, such as a client that identifies
       itself by the URL of its metadata document, and for a client no
       application of the project holds. The name comes from the application
-      revision the project's live release pins, or from the newest revision
-      when the live release does not pin it.
+      revision the project's live configuration pins, or from the newest
+      revision when the live configuration does not pin it.
     example: Support assistant
   resource:
     type: string

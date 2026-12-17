@@ -21,9 +21,9 @@ properties:
     type: string
     description: |
       The display name of the identity provider connection, such as `Google`.
-      It is the name in the connection revision the project's live release
-      pins, or in the newest revision when the live release does not pin the
-      connection. Use it instead of `connection_id` to tell the link apart.
+      It is the name in the connection revision the project's live configuration
+      pins, or in the newest revision when the live configuration does not pin
+      the connection. Use it instead of `connection_id` to tell the link apart.
     example: Google
   created_at:
     type: string

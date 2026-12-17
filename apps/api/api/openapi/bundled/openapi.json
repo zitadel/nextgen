@@ -1184,7 +1184,7 @@
         "operationId": "getUserPasswordState",
         "x-zitadel-availability": "both",
         "summary": "Get a user's password state",
-        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` says whether\npassword sign-in is on, as the project's newest primary deployment turns it on.\n",
+        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` says whether\npassword sign-in is on for the user in the project's live configuration. A\nUI hides its password section when it is `false`. It reads `true` when\nnothing live decides it: the project has no live configuration yet, or the\nlive configuration does not cover the user's schema.\n",
         "tags": [
           "Users"
         ],
@@ -2186,7 +2186,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-self": true,
         "summary": "Get my password state",
-        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether password sign-in is on, as the project's\nnewest primary deployment turns it on.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether password sign-in is on for the user in the\nproject's live configuration. A UI hides its password section when it is\n`false`. It reads `true` when nothing live decides it: the project has no\nlive configuration yet, or the live configuration does not cover the user's\nschema.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
@@ -15564,7 +15564,7 @@
         "operationId": "getPlatformUserPasswordState",
         "x-zitadel-availability": "platform",
         "summary": "Get a user's password state on the platform",
-        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` says whether\npassword sign-in is on, as the project's newest primary deployment turns it on.\n\nThe platform's own `getUserPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` says whether\npassword sign-in is on for the user in the project's live configuration. A\nUI hides its password section when it is `false`. It reads `true` when\nnothing live decides it: the project has no live configuration yet, or the\nlive configuration does not cover the user's schema.\n\nThe platform's own `getUserPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -16536,7 +16536,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-self": true,
         "summary": "Get my password state on the platform",
-        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether password sign-in is on, as the project's\nnewest primary deployment turns it on.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n\nThe platform's own `getMyPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether password sign-in is on for the user in the\nproject's live configuration. A UI hides its password section when it is\n`false`. It reads `true` when nothing live decides it: the project has no\nlive configuration yet, or the live configuration does not cover the user's\nschema.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n\nThe platform's own `getMyPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -29200,7 +29200,7 @@
           },
           "connection_name": {
             "type": "string",
-            "description": "The display name of the identity provider connection, such as `Google`.\nIt is the name in the connection revision the project's live release\npins, or in the newest revision when the live release does not pin the\nconnection. Use it instead of `connection_id` to tell the link apart.\n",
+            "description": "The display name of the identity provider connection, such as `Google`.\nIt is the name in the connection revision the project's live configuration\npins, or in the newest revision when the live configuration does not pin\nthe connection. Use it instead of `connection_id` to tell the link apart.\n",
             "example": "Google"
           },
           "created_at": {
@@ -29684,7 +29684,7 @@
           },
           "enabled": {
             "type": "boolean",
-            "description": "Whether password sign-in is on for the user, as the project's newest\nprimary deployment turns it on. A UI hides its password section when it is\n`false`. A project with no primary deployment, or whose newest primary\ndeployment has a revoked or missing release, reads it as `true`.\n"
+            "description": "Whether password sign-in is on for the user in the project's live\nconfiguration. A UI hides its password section when it is `false`. It\nreads `true` when nothing live decides it: the project has no live\nconfiguration yet, or the live configuration does not cover the user's\nschema.\n"
           }
         },
         "required": [
@@ -29917,7 +29917,7 @@
           },
           "client_name": {
             "type": "string",
-            "description": "The name the client is shown under: the client's name in the application\nit belongs to, or the application's name when the client has none. Absent\nfor a client whose name is not stored, such as a client that identifies\nitself by the URL of its metadata document, and for a client no\napplication of the project holds. The name comes from the application\nrevision the project's live release pins, or from the newest revision\nwhen the live release does not pin it.\n",
+            "description": "The name the client is shown under: the client's name in the application\nit belongs to, or the application's name when the client has none. Absent\nfor a client whose name is not stored, such as a client that identifies\nitself by the URL of its metadata document, and for a client no\napplication of the project holds. The name comes from the application\nrevision the project's live configuration pins, or from the newest\nrevision when the live configuration does not pin it.\n",
             "example": "Support assistant"
           },
           "resource": {

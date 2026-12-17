@@ -23821,8 +23821,8 @@ type Consent struct {
 	// The name the client is shown under: the client's name in the application it belongs to, or the
 	// application's name when the client has none. Absent for a client whose name is not stored, such as a
 	// client that identifies itself by the URL of its metadata document, and for a client no application
-	// of the project holds. The name comes from the application revision the project's live release pins,
-	// or from the newest revision when the live release does not pin it.
+	// of the project holds. The name comes from the application revision the project's live configuration
+	// pins, or from the newest revision when the live configuration does not pin it.
 	ClientName OptString `json:"client_name"`
 	// The API the consent is for, by the identifier the client's request named as its `resource`. Absent
 	// when the request named none.
@@ -129145,8 +129145,8 @@ type UserIdentityLink struct {
 	// `getConnection` (`GET /connections/{connection_id}`) resolves it.
 	ConnectionID string `json:"connection_id"`
 	// The display name of the identity provider connection, such as `Google`. It is the name in the
-	// connection revision the project's live release pins, or in the newest revision when the live release
-	// does not pin the connection. Use it instead of `connection_id` to tell the link apart.
+	// connection revision the project's live configuration pins, or in the newest revision when the live
+	// configuration does not pin the connection. Use it instead of `connection_id` to tell the link apart.
 	ConnectionName string `json:"connection_name"`
 	// When the account was linked to the user.
 	CreatedAt time.Time `json:"created_at"`
@@ -129746,9 +129746,9 @@ func (s *UserPasswordPolicyViolationDetails) init() UserPasswordPolicyViolationD
 type UserPasswordState struct {
 	// When the current password was set. Absent when the user has no password.
 	SetAt OptDateTime `json:"set_at"`
-	// Whether password sign-in is on for the user, as the project's newest primary deployment turns it on.
-	// A UI hides its password section when it is `false`. A project with no primary deployment, or whose
-	// newest primary deployment has a revoked or missing release, reads it as `true`.
+	// Whether password sign-in is on for the user in the project's live configuration. A UI hides its
+	// password section when it is `false`. It reads `true` when nothing live decides it: the project has
+	// no live configuration yet, or the live configuration does not cover the user's schema.
 	Enabled bool `json:"enabled"`
 }
 
