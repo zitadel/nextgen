@@ -18,15 +18,17 @@ flows:
       team.delete: Permission to delete teams
       team_membership.read: Permission to read team memberships
       team_membership.create: Permission to add users to teams
+      team_membership.write: Permission to change the roles of team members
       team_membership.delete: Permission to remove members from teams
+      platform.read: Permission to read the platform's own settings, such as its admins
       flow_definition.read: Permission to read flow definitions
       flow_definition.write: Permission to create and manage flow definitions
       flow_definition.delete: Permission to delete flow definitions
       project.read: Permission to read projects
       project.write: Permission to create and manage projects
-      grant.create: Permission to create grants
-      grant.read: Permission to read grants
-      grant.delete: Permission to delete grants
+      role_assignment.create: Permission to create role assignments
+      role_assignment.read: Permission to read role assignments
+      role_assignment.delete: Permission to delete role assignments
       delegation.read: Permission to read delegations (who acts for which user)
       delegation.delete: Permission to revoke delegations and the tokens issued under them
       branding.read: Permission to read branding revisions
@@ -35,8 +37,8 @@ flows:
       oauth_settings.write: Permission to publish OAuth settings revisions through a release
       policy.read: Permission to read operation policies
       policy.write: Permission to publish operation policies
-      idp.read: Permission to read identity provider connections
-      idp.write: Permission to create and revise identity provider connections
+      connection.read: Permission to read connections
+      connection.write: Permission to create and revise connections
       application.read: Permission to read applications
       application.write: Permission to create and revise applications, registered or through a release
       release.read: Permission to read project configuration releases
@@ -83,15 +85,17 @@ flows:
       team.delete: Permission to delete teams
       team_membership.read: Permission to read team memberships
       team_membership.create: Permission to add users to teams
+      team_membership.write: Permission to change the roles of team members
       team_membership.delete: Permission to remove members from teams
+      platform.read: Permission to read the platform's own settings, such as its admins
       flow_definition.read: Permission to read flow definitions
       flow_definition.write: Permission to create and manage flow definitions
       flow_definition.delete: Permission to delete flow definitions
       project.read: Permission to read projects
       project.write: Permission to create and manage projects
-      grant.create: Permission to create grants
-      grant.read: Permission to read grants
-      grant.delete: Permission to delete grants
+      role_assignment.create: Permission to create role assignments
+      role_assignment.read: Permission to read role assignments
+      role_assignment.delete: Permission to delete role assignments
       delegation.read: Permission to read delegations (who acts for which user)
       delegation.delete: Permission to revoke delegations and the tokens issued under them
       branding.read: Permission to read branding revisions
@@ -100,8 +104,8 @@ flows:
       oauth_settings.write: Permission to publish OAuth settings revisions through a release
       policy.read: Permission to read operation policies
       policy.write: Permission to publish operation policies
-      idp.read: Permission to read identity provider connections
-      idp.write: Permission to create and revise identity provider connections
+      connection.read: Permission to read connections
+      connection.write: Permission to create and revise connections
       application.read: Permission to read applications
       application.write: Permission to create and revise applications, registered or through a release
       release.read: Permission to read project configuration releases

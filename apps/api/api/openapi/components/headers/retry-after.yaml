@@ -1,7 +1,7 @@
 description: |
   Whole seconds to wait before retrying the request; at least 1. The server
-  sends it with every 429 it answers itself; a 429 from a proxy or edge in
-  front of it may come without one.
+  sends it with every 429 it answers itself, except `flow.rate_limited`; a
+  429 from a proxy or edge in front of it may come without one.
 required: false
 schema:
   type: integer

@@ -94,17 +94,15 @@ func (f *identifierScopeFixture) createUser(t *testing.T, schemaURL, email strin
 func (f *identifierScopeFixture) submitIdentifier(t *testing.T, definition api.FlowDefinition, email string) (string, *api.FlowResponseHeaders) {
 	t.Helper()
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID:      api.ProjectID(f.project.ID),
 		FlowDefinition: definition,
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(f.project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 
 	deployPrimary(t, f.project.ID)
 	createResp, err := f.client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(f.project.ID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(f.project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, createResp, helpers.MustMarshal(t, createResp))
 	created := createResp.(*api.FlowResponseHeaders)
@@ -114,7 +112,7 @@ func (f *identifierScopeFixture) submitIdentifier(t *testing.T, definition api.F
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"email": jx.Raw(`"` + email + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: created.Response.ID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(f.project.ID), FlowID: created.Response.ID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	return created.Response.ID, resp.(*api.FlowResponseHeaders)
@@ -132,7 +130,7 @@ func (f *identifierScopeFixture) signIn(t *testing.T, definition api.FlowDefinit
 		Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
 			"x-auth-methods#password": jx.Raw(`"` + identifierScopePassword + `"`),
 		}),
-	}, api.SubmitFlowStepParams{FlowID: flowID})
+	}, api.SubmitFlowStepParams{ProjectID: api.ProjectID(f.project.ID), FlowID: flowID})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
 	pwOK := resp.(*api.FlowResponseHeaders)

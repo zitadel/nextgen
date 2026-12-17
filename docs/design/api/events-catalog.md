@@ -144,8 +144,8 @@ included.
 | Chain | Starts with | Ends with |
 |-------|-------------|-----------|
 | A sign-in | `auth.request.created` at the OAuth authorization endpoint, else the first `auth.attempt.created` of the login flow | `session.established` and `auth.token.issued` of the handoff exchange, or the `auth.token.issued` of the code's redemption |
-| An invitation | `invitation.created` | `invitation.accepted` with its `authz.granted`, `invitation.rejected`, or `invitation.cancelled`; a replacement stays in the chain |
-| A project claim | `claim.challenge_created` at `claim/init` | `claim.completed` with its `authz.granted` |
+| An invitation | `invitation.created` | `invitation.accepted` with its `role_assignment.created`, `invitation.rejected`, or `invitation.cancelled`; a replacement stays in the chain |
+| A project claim | `claim.challenge_created` at `claim/init` | `claim.completed` with its `role_assignment.created` |
 
 An event of a request that reads no carrier has none: `request_id` joins the
 events of that request. A session and a token are no carriers, so what they
@@ -170,8 +170,9 @@ event's payload equals its `correlation_id`.
   `auth.sso.authorization.failed`, `auth.sso.exchange.failed`,
   `auth.sso.exchange.succeeded`.
 - A credential or an identity of a user: `auth.factor.password.set`,
-  `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
-- A grant to a user: `authz.granted`, `authz.revoked`.
+  `auth.factor.passkey.enrolled`, `auth.factor.passkey.removed`,
+  `auth.factor.passkey.renamed`, `connection.identity_link.created`.
+- A role assignment to a user: `role_assignment.created`, `role_assignment.deleted`.
 - A delegation of a user's authority: `authz.delegation.created`,
   `authz.delegation.revoked`.
 - A user's membership of a team: `team.membership.updated`.
@@ -180,7 +181,7 @@ event's payload equals its `correlation_id`.
   `policy.evaluate.denied`, `policy.evaluate.allowed`.
 
 An event of these types that concerns no user leaves it empty: an anonymous
-session, a check before the identifier resolved, a grant to a team or a key,
+session, a check before the identifier resolved, a role assignment to a team or a key,
 a policy decision at sign-up.
 `TestUserEventsSetUserID` holds the emitters to this list. The payload's
 `user_id` stays where it is.
@@ -240,9 +241,9 @@ tracked below.
 | `CreateTeam` | `team.created` | `admin` | `team` | `name` |
 | `UpdateTeam` | `team.updated` | `admin` | `team` | delta: `name` |
 | `DeactivateTeam` (when status changed) | `team.deactivated` | `admin` | `team` | _(empty)_ |
-| jwt-bearer grant on the platform issuer with an identity assertion (ID-JAG) of the issuer of an identity provider connection with an `id_jag` block | `authz.delegation.created` | `authz` | `delegation` | `type` (`id_jag`), `client_id`, `grantor`, `resource`, `scopes`, `issuer`, `idp_id`, `expires_at`; envelope `user_id` is the user acted for, `client_id` the client; an `auth.token.issued` follows |
-| `revokeDelegation` (when the delegation was not revoked yet, an expired one included) | `authz.delegation.revoked` | `authz` | `delegation` | `reason` (`admin_revoked`), `client_id`, `grantor`, `issuer`, `idp_id`; envelope `user_id` is the user acted for, actor and `client_id` the request's |
-| `publishIdp` revising a Cross App Access connection (one event per delegation granted on it not revoked yet) | `authz.delegation.revoked` | `authz` | `delegation` | as above, `reason` `idp_revised` |
+| jwt-bearer grant on the platform issuer with an identity assertion (ID-JAG) of the issuer of an identity provider connection with an `id_jag` block | `authz.delegation.created` | `authz` | `delegation` | `type` (`id_jag`), `client_id`, `grantor`, `resource`, `scopes`, `issuer`, `connection_id`, `expires_at`; envelope `user_id` is the user acted for, `client_id` the client; an `auth.token.issued` follows |
+| `revokeDelegation` (when the delegation was not revoked yet, an expired one included) | `authz.delegation.revoked` | `authz` | `delegation` | `reason` (`admin_revoked`), `client_id`, `grantor`, `issuer`, `connection_id`; envelope `user_id` is the user acted for, actor and `client_id` the request's |
+| `publishConnection` revising a Cross App Access connection (one event per delegation granted on it not revoked yet) | `authz.delegation.revoked` | `authz` | `delegation` | as above, `reason` `connection_revised` |
 | `createTeamMembership` / `deleteTeamMembership` (when the membership changed) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` |
 | `createUser` with a team, and the personal team a person's first sign-in to the platform creates (`EnsurePersonalTeam`) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` (`active`) |
 | `DeactivateTeam` and `DeleteUserByID` ending memberships (one event per membership that was not removed already: the team's own and those of the users it deactivates; the deleted user's) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` (`removed`) |
@@ -251,7 +252,7 @@ tracked below.
 | `RedeemCode` started a refresh grant, for a request that was granted `offline_access` (`CreateRefreshGrant`) | `auth.token.issued` | `auth` | `refresh_grant` | `scopes[]` (`offline_access` among them), `client_id`; `user_id` and `session_id` columns set. A rotation (`RotateRefreshGrant`) writes no event of its own: the refresh writes the access token's |
 | `DeleteTokenByID` / `RevokeToken` / `PersonalAccessTokenService.Revoke` | `auth.token.revoked` | `auth` | `token` | _(empty)_ |
 | `ExchangeSession` replaced a previous session token (revoked token id from the exchange outcome) | `auth.token.revoked` | `auth` | `token` | _(empty; `session_id` column set)_ |
-| A password set ended a person's personal access tokens (`SetPasswordUserAction`, ADR 095 §3; none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`password_set`), `type` (`personal_access_token`), `count` (the unexpired tokens that ended); `user_id` column set to the owner, `entity_id` empty |
+| A password set or a passkey removal ended a person's personal access tokens (`SetPasswordUserAction`, `DeletePasskeyUserAction`, ADR 095 §3; none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`password_set` or `passkey_removed`), `type` (`personal_access_token`), `count` (the unexpired tokens that ended); `user_id` column set to the owner, `entity_id` empty |
 | A person's refresh grants ended all at once (`EndUserGrants`): they disconnected every app (`revokeMyConsents`), an administrator revoked them (`revokeUserConsents`), someone else set their password (`setUserPassword`), or the user was deleted (`deleteUser`); none when it ended none, except an administrator's, which is written whatever it ended | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`apps_disconnected`, `admin_revoked`, `password_set` or `user_deleted`), `count` (the grants that ended; absent when none did); `user_id` column set, `entity_id` empty |
 | A person disconnected one app (`revokeMyConsent`, `RevokeConsent`): its consent, refresh grants and unredeemed codes end | `auth.token.revoked` | `auth` | `refresh_grant` | `reason` (`app_disconnected`); `user_id` and `client_id` columns set, `entity_id` empty |
 | `DeleteUserByID` ended the user's personal access tokens (none when it ended none) | `auth.token.revoked` | `auth` | `token` | `reason` (`user_deleted`), `type` (`personal_access_token`), `count`; `user_id` column set, `entity_id` empty |
@@ -263,6 +264,8 @@ tracked below.
 | Bootstrap user import (`bootstrap/users`) that created a project, team, schema, user, membership or password | `project.created` / `team.created` / `schema.created` / `user.created` / `team.membership.updated` / `auth.factor.password.set` | as each type | as each type | same payloads as the live APIs; actor type `system` |
 | `DeleteSessionByID` (operator/API revoke) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
 | `DeleteUserByID` deleted the user's sessions (one event per session) | `session.deleted` | `session` | `session` | `reason` (`user_deleted`) |
+| A passkey removal ended the person's sessions, all but the session of a person's own removal (`deleteMyPasskey`, `deleteUserPasskey`, `endOtherSessionsAction`; one event per session) | `auth.token.revoked` | `auth` | `token` | `reason` (`passkey_removed`); `user_id` and `session_id` columns set, `entity_id` empty |
+| A passkey removal ended the person's sessions, all but the session of a person's own removal (`deleteMyPasskey`, `deleteUserPasskey`, `endOtherSessionsAction`; one event per session) | `session.deleted` | `session` | `session` | `reason` (`revoked`) |
 | sessions.gc reaper (SessionsGC.Perform); also deletes the expired sessions' tokens without a separate `auth.token.revoked` | `session.expired` | `session` | `session` | _(empty; actor type system) |
 | Signup challenge issued | `flow.signup_challenge.issued` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
 | Signup proof consumed | `flow.signup_challenge.consumed` | `auth` | `challenge` | _(empty; challenge ID and flow ID on event columns)_ |
@@ -281,7 +284,7 @@ tracked below.
 | Flow definition create | `flowdef.created` | `admin` | `flow_definition` | `name`, `user_schema`, `purposes`, `audience` |
 | JSON schema create, and each schema a create by URL fetches with it (one event per schema stored, the referenced ones included) | `schema.created` | `admin` | `json_schema` | `kind`, `object_type` |
 | `claim/init` (`CreateChallenge`) | `claim.challenge_created` | `admin` | `claim_challenge` | `expires_at`; `entity_id` is the challenge's stored hash, never the token |
-| `claim/complete` (marks the challenge completed and writes the owning-team grant; also emits `authz.granted`) | `claim.completed` | `admin` | `claim_challenge` | `team_id`; `entity_id` is the challenge's stored hash, never the token |
+| `claim/complete` (marks the challenge completed and writes the owning-team grant; also emits `role_assignment.created`) | `claim.completed` | `admin` | `claim_challenge` | `team_id`; `entity_id` is the challenge's stored hash, never the token |
 | Branding create | `branding.created` | `admin` | `branding` | `layout`, `logo_url`, `font_url`, `hero_url` |
 | ReleaseService build (new OAuth settings revision) | `oauth_settings.created` | `admin` | `oauth_settings` | `enabled` |
 | PolicyService publish (first revision of a policy) | `policy.created` | `admin` | `policy` | `policy`, `revision_id`, `config` |
@@ -290,27 +293,30 @@ tracked below.
 | A policy gate admits its operation, written the same way when it decides, when the server records every decision | `policy.evaluate.allowed` | `policy` | `policy` | `operation`, `revision_id` |
 | ReleaseService create | `release.created` | `admin` | `release` | `content_hash`, `message`, `git_sha`, `git_dirty`, `pointers` |
 | ReleaseService revoke | `release.revoked` | `admin` | `release` | `content_hash` |
-| IDPConnectionService create (new slug) | `idp.created` | `admin` | `idp_connection` | `slug`, `protocol`, `template`, `display_name`, `revision_id` |
-| IDPConnectionService revise (existing slug) | `idp.updated` | `admin` | `idp_connection` | `revision_id`; delta: `display_name`, `template` (when changed) |
+| IDPConnectionService create (new slug) | `connection.created` | `admin` | `connection` | `slug`, `protocol`, `template`, `display_name`, `revision_id` |
+| IDPConnectionService revise (existing slug) | `connection.updated` | `admin` | `connection` | `revision_id`; delta: `display_name`, `template` (when changed) |
 | ApplicationService create (new slug; a release build for a declared one) | `application.created` | `admin` | `application` | `slug`, `name`, `client_ids[]`, `revision_id` |
 | ApplicationService revise (existing slug; a release build for a declared one) | `application.updated` | `admin` | `application` | `revision_id`; delta: `name` (when changed), `client_ids[]` (the clients the revision added) |
 | ApplicationService retry of a keyed `POST /applications` (same `Idempotency-Key` and body; none when no client is rotated), and `rotateApplicationClientSecret` (one client) | `application.client_secret.rotated` | `admin` | `application` | `client_ids[]` (the clients whose secrets were replaced), `revision_id` (the newest), `previous_secrets_end_at` |
-| `CreateIDPIdentityLink` (SSO sign-in creates the user and links the provider account, same TX) | `idp.identity_link.created` | `entity` | `idp_identity_link` | `connection_id`, `user_id` (secondary; never the provider subject or claims) |
+| `CreateIDPIdentityLink` (SSO sign-in creates the user and links the provider account, same TX) | `connection.identity_link.created` | `entity` | `identity_link` | `connection_id`, `user_id` (secondary; never the provider subject or claims) |
 | DeploymentService create (deploy and rollback alike; one event per deployment, whatever the number of targets) | `deployment.created` | `admin` | `deployment` | `release_id`, `targets`, `reason`, `message`, `rollback_to` |
 | VariableService set (one event per row written; entering and replacing are the same event, since the value is the only difference and it never appears; a value written for both kinds is two rows) | `variable.set` | `entity` | `variable` | `kind` (with `entity_id`, the row key), `secret` |
 | VariableService delete, a `null` in a patch, or a secret patched without a kind clearing its preview value (one event per row actually removed; a name the project did not hold emits nothing) | `variable.removed` | `entity` | `variable` | `kind` (no `secret`: a removal learns nothing about the row) |
-| Project create seed `CreateAuthzAssignment` (sk_proj) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| GrantService create (`CreateAuthzAssignment` for user/team on project.viewer, editor, or admin) | `authz.granted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| GrantService revoke (`RevokeAuthzAssignment`) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| `DeleteUserByID` revoking the user's assignments (`RevokeAuthzAssignmentsByPrincipal`; one event per assignment, on its own project) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| `deleteTeamMembership` revoking the user's assignments limited to the team (`RevokeAuthzAssignment`; one event per assignment) | `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| Startup reconcile of the platform operators configuration (`CreateAuthzAssignment` / `RevokeAuthzAssignment` on the platform operator relation, [ADR 075](../../adrs/075-platform-operators.md)); actor type `system` | `authz.granted`, `authz.revoked` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `relation` |
-| InvitationService create, and the new row of a replace | `invitation.created` | `admin` | `invitation` | `type` and its object (`project_member` with `relation`), `journey_id`, `replaces_invitation_id`, `expires_at`; never the metadata or the token |
+| Project create seed `CreateAuthzAssignment` (sk_proj) | `role_assignment.created` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| RoleAssignmentService create (`CreateAuthzAssignment` for user/team on project.viewer, editor, or admin) | `role_assignment.created` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| RoleAssignmentService revoke (`RevokeAuthzAssignment`) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| `DeleteUserByID` revoking the user's assignments (`RevokeAuthzAssignmentsByPrincipal`; one event per assignment, on its own project) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| `deleteTeamMembership` revoking the user's assignments limited to the team (`RevokeAuthzAssignment`; one event per assignment) | `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| Startup reconcile of the platform admins configuration (`CreateAuthzAssignment` / `RevokeAuthzAssignment` on the platform admin relation, [ADR 075](../../adrs/075-platform-operators.md)); actor type `system` | `role_assignment.created`, `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| PlatformAdminService create and delete (`POST /platform/admins`, `DELETE /platform/admins/{user_id}`, [ADR 098](../../adrs/098-root-account-and-platform-admins.md) §3), on the platform project, on the platform admin authorization path with the acting person as actor | `role_assignment.created`, `role_assignment.deleted` | `admin` | `authz_assignment` | `principal_type`, `principal_id`, `role` |
+| InvitationService create, and the new row of a replace | `invitation.created` | `admin` | `invitation` | `type` and its object (`project_member` with `role`), `journey_id`, `replaces_invitation_id`, `expires_at`; never the metadata or the token |
 | InvitationService cancel of a pending invitation, and the original a replace deletes | `invitation.cancelled` | `admin` | `invitation` | `journey_id`, `reason` (`cancelled` or `replaced`), `replaced_by_invitation_id` |
-| InvitationService accept, sharing its `request_id` with the grant service's `authz.granted` and `authz.revoked` when it writes any (none when the user already holds an identical active grant) | `invitation.accepted` | `admin` | `invitation` | `type` and its object, `journey_id`, `user_id` (secondary) |
+| InvitationService accept, sharing its `request_id` with the role assignment service's `role_assignment.created` and `role_assignment.deleted` when it writes any (none when the user already holds an identical active role assignment) | `invitation.accepted` | `admin` | `invitation` | `type` and its object, `journey_id`, `user_id` (secondary) |
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
-| Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| Create passkey (`entity_id` / `factor_id` = passkey ID, the `upk_` ID) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| A user removes their own passkey, or an administrator removes a passkey of a user (`DeletePasskeyUserAction`; `entity_id` / `factor_id` = passkey ID, the `upk_` ID) | `auth.factor.passkey.removed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| A user renames their own passkey (`RenamePasskeyUserAction`; `entity_id` / `factor_id` = passkey ID, the `upk_` ID; the name is not recorded) | `auth.factor.passkey.renamed` | `auth` | `user_passkey` | `user_id`, `factor_id` |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog
 internals without a product mutate API; signal category deferred until ADR 019
@@ -351,4 +357,4 @@ Types planned but not yet emitted by a live producer. Follow-up issues:
 | `user.deactivated` from `UserService.Deactivate` | [#878](https://github.com/zitadel/nextgen/issues/878): no deactivate API yet; the team cascade emits it (Path B) |
 | `preview.expired` | [#2280](https://github.com/zitadel/nextgen/issues/2280) preview expiry sweep |
 | `schema.deleted` | [#882](https://github.com/zitadel/nextgen/issues/882) schema delete API |
-| `auth.factor.password.removed` / TOTP enroll+remove / passkey remove / recovery enroll+remove | [#884](https://github.com/zitadel/nextgen/issues/884) factor remove + TOTP/recovery APIs — same `AuthFactorPayload` rules |
+| `auth.factor.password.removed` / TOTP enroll+remove / recovery enroll+remove | [#884](https://github.com/zitadel/nextgen/issues/884) factor remove + TOTP/recovery APIs — same `AuthFactorPayload` rules |

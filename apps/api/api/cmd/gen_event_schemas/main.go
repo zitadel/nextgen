@@ -90,10 +90,10 @@ var payloadByEventType = map[string]string{
 	"application.updated":               "application-payload.yaml",
 	"application.client_secret.rotated": "application-payload.yaml",
 
-	"idp.created": "idp-payload.yaml",
-	"idp.updated": "idp-payload.yaml",
+	"connection.created": "connection-payload.yaml",
+	"connection.updated": "connection-payload.yaml",
 
-	"idp.identity_link.created": "idp-identity-link-created-payload.yaml",
+	"connection.identity_link.created": "connection-identity-link-created-payload.yaml",
 
 	"deployment.created": "deployment-created-payload.yaml",
 
@@ -105,8 +105,8 @@ var payloadByEventType = map[string]string{
 
 	"preview.removed": "empty-event-payload.yaml",
 
-	"authz.granted": "authz-granted-payload.yaml",
-	"authz.revoked": "authz-granted-payload.yaml",
+	"role_assignment.created": "role-assignment-payload.yaml",
+	"role_assignment.deleted": "role-assignment-payload.yaml",
 
 	"invitation.created":   "invitation-created-payload.yaml",
 	"invitation.accepted":  "invitation-accepted-payload.yaml",
@@ -115,6 +115,8 @@ var payloadByEventType = map[string]string{
 
 	"auth.factor.password.set":     "auth-factor-payload.yaml",
 	"auth.factor.passkey.enrolled": "auth-factor-payload.yaml",
+	"auth.factor.passkey.removed":  "auth-factor-payload.yaml",
+	"auth.factor.passkey.renamed":  "auth-factor-payload.yaml",
 
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
 	"claim.completed":         "claim-completed-payload.yaml",
@@ -145,7 +147,7 @@ type webhookDoc struct {
 var webhookByEventType = map[string]webhookDoc{
 	"request.api": {description: "An API request in the project completed. One event per request; " +
 		"the health, liveness, and readiness probes send none. The requester's IP, user agent and origin " +
-		"are in `metadata.client` of the event that `getEvent` (`GET /events/{event_id}`) returns, and its " +
+		"are in `metadata.client` of the event that `getEvent` (`GET /projects/{project_id}/events/{event_id}`) returns, and its " +
 		"`request_id` joins the other events of the same request to it."},
 
 	"project.created": {description: "A project was created."},
@@ -180,14 +182,15 @@ var webhookByEventType = map[string]webhookDoc{
 	"auth.token.issued": {description: "A token was issued."},
 	"auth.token.revoked": {description: "A token was revoked. Deleting a session revokes its tokens too. " +
 		"Those events have an `entity.id` of `null`; the session's ID is `session_id` of the event that " +
-		"`getEvent` (`GET /events/{event_id}`) returns. Setting a person's password ends their personal " +
+		"`getEvent` (`GET /projects/{project_id}/events/{event_id}`) returns. The `reason` is `passkey_removed` when a " +
+		"removed passkey ended the session. Setting a person's password or removing a passkey ends their personal " +
 		"access tokens: that event has an `entity.id` of `null` too, the person is the `user_id` of the " +
 		"event `getEvent` returns, and `data` holds the `reason`, the `type` and the `count` of tokens that ended. " +
 		"Disconnecting one app revokes its tokens with the `reason` `app_disconnected`; the app is the " +
 		"`client_id` of the event `getEvent` returns."},
 
 	"session.established": {description: "A session was established, by a sign-in or by exchanging a session."},
-	"session.deleted": {description: "A session ended before it expired: it was revoked, or its user was deleted. " +
+	"session.deleted": {description: "A session ended before it expired: it was revoked, through the API or by the removal of a passkey of its user, or its user was deleted. " +
 		"The payload's `reason` says which."},
 	"session.expired": {description: "A session expired and was reaped by the background sweeper. " +
 		"The actor type is system."},
@@ -263,11 +266,11 @@ var webhookByEventType = map[string]webhookDoc{
 		"the clients the first request created. The payload holds those clients, the application's newest revision " +
 		"and when the secrets they held before stop working; the event's actor is who replaced them."},
 
-	"idp.created": {description: "An identity provider (IdP) connection was created."},
-	"idp.updated": {description: "An IdP connection was revised. `data` holds the new " +
+	"connection.created": {description: "A connection was created."},
+	"connection.updated": {description: "A connection was revised. `data` holds the new " +
 		"revision and the fields that changed."},
 
-	"idp.identity_link.created": {description: "A user was created by a sign-in through an identity provider (SSO) " +
+	"connection.identity_link.created": {description: "A user was created by a sign-in through an identity provider (SSO) " +
 		"and linked to the provider account."},
 
 	"deployment.created": {description: "A release was deployed, or a deployment rolled back. One event " +
@@ -284,26 +287,28 @@ var webhookByEventType = map[string]webhookDoc{
 
 	"preview.removed": {description: "A preview was removed before its expiry."},
 
-	"authz.granted": {description: "A role on a project was granted."},
-	"authz.revoked": {description: "A role on a project was revoked."},
+	"role_assignment.created": {description: "A role on a project was assigned to a user or a team."},
+	"role_assignment.deleted": {description: "A role assignment on a project was revoked."},
 
 	"invitation.created": {description: "An invitation was created, new or as the replacement of another."},
-	"invitation.accepted": {description: "An invitation was accepted. The grant events the acceptance writes " +
-		"share its `request_id`, which is on the event that `getEvent` (`GET /events/{event_id}`) returns; there are " +
-		"none when the user already holds an identical active grant."},
+	"invitation.accepted": {description: "An invitation was accepted. The role assignment events the acceptance writes " +
+		"share its `request_id`, which is on the event that `getEvent` (`GET /projects/{project_id}/events/{event_id}`) returns; there are " +
+		"none when the user already holds an identical active role assignment."},
 	"invitation.rejected": {description: "An invitation was declined."},
 	"invitation.cancelled": {description: "A pending invitation was cancelled by an administrator, " +
 		"or an unaccepted one was deleted by its replacement."},
 
 	"auth.factor.password.set":     {description: "A user's password was set."},
 	"auth.factor.passkey.enrolled": {description: "A passkey was enrolled for a user."},
+	"auth.factor.passkey.removed":  {description: "A passkey was removed from a user."},
+	"auth.factor.passkey.renamed":  {description: "A passkey was renamed by its user."},
 
 	"claim.challenge_created": {description: "A claim of the project started: a challenge was created that the " +
 		"person claiming it answers in the console. The `entity_id` is the challenge's stored hash, and the " +
 		"payload says when it expires."},
 	"claim.completed": {description: "A claim of the project finished: the challenge completed and the owning " +
-		"team grant was written. The `entity_id` is the challenge's stored hash; the payload names the team. " +
-		"The grant itself is recorded as `authz.granted`."},
+		"team's role assignment was written. The `entity_id` is the challenge's stored hash; the payload names the team. " +
+		"The role assignment itself is recorded as `role_assignment.created`."},
 }
 
 func main() {

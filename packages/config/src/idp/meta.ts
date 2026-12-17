@@ -1,4 +1,4 @@
-import idpConnectionMetaSchema from "../../meta-schemas/idp-connection.json" with { type: "json" };
+import idpConnectionMetaSchema from "../../meta-schemas/connection.json" with { type: "json" };
 
 /**
  * The limits a connection document must meet, read out of the generated
@@ -24,7 +24,7 @@ function limitsAt(path: readonly string[]): Limits {
   if (typeof level !== "object" || level === null) {
     // Silently accepting everything would be the worst outcome: a prompt would
     // go on reporting success for connections the server refuses.
-    throw new Error(`idp-connection.json no longer describes properties.${path.join(".")}`);
+    throw new Error(`connection.json no longer describes properties.${path.join(".")}`);
   }
   return level as Limits;
 }

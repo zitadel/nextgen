@@ -40,6 +40,11 @@ test("refuses a wildcard as primary, then adds, edits and removes an origin", as
     await expect(dialog.getByRole("alert")).toHaveText(/exact URL/);
     await expect(dialog).toBeVisible();
 
+    // A URL with no scheme is refused under the code the console words itself.
+    await dialog.getByRole("textbox", { name: "URL" }).fill("app.example.com");
+    await dialog.getByRole("button", { name: "Add origin" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(/Enter a valid origin URL/);
+
     await dialog.getByRole("textbox", { name: "URL" }).fill(pattern);
     await dialog.getByRole("button", { name: "Add origin" }).click();
     await expect(dialog).toBeHidden();
@@ -84,13 +89,13 @@ test("lists variables set through the API, with a secret held rather than shown"
   await signIn(page, zitadel, await seed.user());
   const name = uniqueName("E2E").replace(/-/g, "_").toUpperCase();
   const secret = `${name}_SECRET`;
-  const params = { project_id: zitadel.handle.projectId };
+  const projectId = zitadel.handle.projectId;
 
   await withErrorBody(
-    zitadel.api.setVariables(
-      { [name]: "plain-value", [secret]: { value: "never-shown", secret: true } },
-      params,
-    ),
+    zitadel.api.setVariables(projectId, {
+      [name]: "plain-value",
+      [secret]: { value: "never-shown", secret: true },
+    }),
   );
   try {
     await page.goto(`/projects/${zitadel.handle.projectId}`);
@@ -108,7 +113,7 @@ test("lists variables set through the API, with a secret held rather than shown"
     await expect(page.getByText("never-shown")).toHaveCount(0);
     await expectNoErrorBoundary(page);
   } finally {
-    await withErrorBody(zitadel.api.deleteVariable(name, params));
-    await withErrorBody(zitadel.api.deleteVariable(secret, params));
+    await withErrorBody(zitadel.api.deleteVariable(projectId, name));
+    await withErrorBody(zitadel.api.deleteVariable(projectId, secret));
   }
 });

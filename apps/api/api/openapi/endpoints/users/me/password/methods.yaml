@@ -1,11 +1,13 @@
 get:
   operationId: getMyPasswordState
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Get my password state
   description: |
     Returns when the signed-in user's current password was set, and leaves
     `set_at` out when they have none. The password and its hash are never
-    returned.
+    returned. `enabled` says whether password sign-in is on, as the project's
+    newest primary deployment turns it on.
 
     With `project_id`, the state is read only when the session belongs to that
     project.
@@ -20,7 +22,7 @@ get:
         - user.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The state of the user's password.

@@ -60,3 +60,20 @@ export const renderBindHarness: BrowserCommand<[]> = async () => {
   }
   return html;
 };
+
+/**
+ * The HTML Qwik's server renderer sends for both session components. The browser project asks
+ * Vitest's Node side for it through this command.
+ */
+export const renderSessionComponents: BrowserCommand<[]> = async () => {
+  const { port1, port2 } = new MessageChannel();
+  (await loadedServerBuild()).postMessage({ props: { kind: "session-components" }, reply: port2 }, [
+    port2,
+  ]);
+  const [{ html, error }] = await once(port1, "message");
+  port1.close();
+  if (error) {
+    throw error;
+  }
+  return html;
+};

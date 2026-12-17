@@ -39,6 +39,18 @@ func (h *Handler) withSealedRuntime(ctx context.Context, projectID, deploymentID
 	if releaseID == "" || h.releaseService == nil {
 		return ctx, nil
 	}
+	if deploymentID != "" && h.pool != nil {
+		dep, rel, err := h.pool.Statements().GetDeploymentWithRelease(ctx, projectID, deploymentID)
+		if err == nil && rel != nil && rel.ID == releaseID {
+			if rel.Revoked() {
+				return ctx, domain.ErrReleaseRevoked()
+			}
+			return service.WithRuntimeResolution(ctx, &service.RuntimeResolution{
+				Deployment: dep,
+				Release:    rel,
+			}), nil
+		}
+	}
 	release, err := h.releaseService.Get(ctx, projectID, releaseID)
 	if err != nil {
 		return ctx, err
@@ -55,4 +67,16 @@ func (h *Handler) withSealedRuntime(ctx context.Context, projectID, deploymentID
 		resolution.Deployment = dep
 	}
 	return service.WithRuntimeResolution(ctx, resolution), nil
+}
+
+// withResolvedProject puts project on the request's runtime resolution, so
+// services that need the project take it from there instead of reading it
+// again. The resolution on ctx is copied, never changed in place.
+func withResolvedProject(ctx context.Context, project *domain.Project) context.Context {
+	resolution := service.RuntimeResolution{}
+	if served := service.RuntimeResolutionFromContext(ctx); served != nil {
+		resolution = *served
+	}
+	resolution.Project = project
+	return service.WithRuntimeResolution(ctx, &resolution)
 }
