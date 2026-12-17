@@ -361,7 +361,7 @@ These rules apply to every exported type, interface and class of every SDK,
    `EventMap`, `Handlers`, `Result`, `State`, `Status`, `Error` and
    `ErrorCode`, `Snapshot`. Anything else needs a reason in the TSDoc.
 4. **`Options` is named after the function, `Result` after the function that
-   returns it** (`getSession`, `ZitadelGetSessionOptions`). Never `Input`,
+   returns it** (`signOut`, `ZitadelSignOutOptions`). Never `Input`,
    `Params`, `Args` or `Decision`.
 5. **`Error` ends a name only for a failure:** a class extending `Error` with a
    stable `code`, or a plain `{ code, message }` reported as data. A code union
@@ -407,7 +407,7 @@ These rules apply to every exported type, interface and class of every SDK,
 | `QwikRequestEvent`, `QwikCookieValue`, `QwikCookieOptions`, `SolidFetchEvent`, `SolidMiddlewareConfig` | `ZitadelQwikRequestEvent`, `ZitadelQwikCookieValue`, `ZitadelQwikCookieOptions`, `ZitadelSolidFetchEvent`, `ZitadelSolidMiddlewareConfig` (rule 10) |
 | `RequestMiddlewareContext` (`sdk-tanstack-start`) | `ZitadelRequestMiddlewareContext` |
 | `UseSessionResult` | `ZitadelSessionResult`, the result of every session hook, named the same in every SDK |
-| `GetSessionOptions` as an export of `sdk-react` | not re-exported by any UI SDK; it is `ZitadelGetSessionOptions` in `@zitadel/sdk-core/session` (rule 4) |
+| `GetSessionOptions` as an export of `sdk-react` | none: `getSession` and its options are removed; read the session with `sessionStore()` |
 | `SessionError`, `SessionErrorCode`, `SessionStatus`, `SessionSnapshot`, `SessionStore` | the same names with the `Zitadel` prefix; they name the browser store (rule 11) |
 | `SessionStoreOptions`, and the options of `sessionStore()` and of every session hook | none: the store and the hooks take no arguments and read the project from `configureZitadel()` |
 | `auth()` (`sdk-next`) | `getAuth()`, the name of every server read |
