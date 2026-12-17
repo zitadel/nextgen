@@ -96,9 +96,10 @@ func expectServing(statements *servicemocks.MockAllStatements, serving *domain.D
 }
 
 // expectNoUsers answers the lockout check's grouping of a project that holds
-// no users: a primary deploy asks for the users' login groups once.
+// no users. A primary deploy asks for the users' login groups at most once:
+// not at all when it stops earlier or changes nothing.
 func expectNoUsers(statements *servicemocks.MockAllStatements) {
-	statements.EXPECT().ListUserLoginGroups(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil)
+	statements.EXPECT().ListUserLoginGroups(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil).MaxTimes(1)
 }
 
 // expectRollbackServing is expectServing for a rollback: the set comes from
@@ -358,7 +359,7 @@ func TestDeploymentServiceCreateScansPolicyConfig(t *testing.T) {
 	expectNoUsers(statements)
 	expectLiveVariables(statements, domain.DeploymentOriginKindPrimary)
 	statements.EXPECT().GetPolicyRevision(gomock.Any(), "proj_1", "polrev_1").
-		Return(&domain.Policy{Config: []byte(`{"note":"${{ MISSING }}"}`)}, nil).Times(2)
+		Return(&domain.Policy{Config: []byte(`{"note":"${{ MISSING }}"}`)}, nil)
 
 	_, err := svc.Create(t.Context(), deploymentInput())
 	de := assertServiceDomainCode(t, err, domain.ErrDeploymentVariablesMissing(domain.DeploymentOriginKindPrimary, nil).Code)

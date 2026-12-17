@@ -283,3 +283,12 @@ func BenchmarkCheck(b *testing.B) {
 		}
 	}
 }
+
+func TestFindingString(t *testing.T) {
+	assert.Equal(t,
+		`7 users of "partner" holding [password] can no longer sign in: no login flow in this release serves their schema`,
+		Finding{Schema: "partner", Has: []string{"password"}, Users: 7}.String())
+	assert.Equal(t,
+		`2 users of "human-user" holding [password] (missing []) can no longer sign in; they reach only [identify password]`,
+		Finding{Schema: "human-user", Has: []string{"password"}, Users: 2, StuckAt: []string{"identify", "password"}}.String())
+}

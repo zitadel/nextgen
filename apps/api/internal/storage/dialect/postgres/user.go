@@ -199,7 +199,7 @@ WHERE project_id = $1
 	userLoginGroupsStmt = `
 SELECT object_type, has_password, has_passkey, sso_connections, missing_identifier, COUNT(*)
 FROM (
-    SELECT COALESCE(js.object_type, '') AS object_type,
+    SELECT js.object_type AS object_type,
         EXISTS (SELECT 1 FROM zitadel_nextgen.user_passwords p
                 WHERE p.project_id = u.project_id AND p.user_id = u.id) AS has_password,
         EXISTS (SELECT 1 FROM zitadel_nextgen.user_passkeys k
@@ -221,6 +221,8 @@ FROM (
         WHERE t.identifier <> ''
     ) i ON i.object_type = js.object_type
     WHERE u.project_id = $1 AND u.status = 'active'
+      -- No flow can serve a schema without an object type.
+      AND js.object_type IS NOT NULL
 ) per_user
 WHERE has_password OR has_passkey OR sso_connections <> '[]'
 GROUP BY object_type, has_password, has_passkey, sso_connections, missing_identifier

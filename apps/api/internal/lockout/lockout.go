@@ -102,6 +102,9 @@ func (f Finding) String() string {
 	if f.Provider != "" {
 		return fmt.Sprintf("signing up to %q with %q cannot finish: it never sends %q and no step asks for it", f.Schema, f.Provider, f.NeverSent)
 	}
+	if len(f.StuckAt) == 0 {
+		return fmt.Sprintf("%d users of %q holding %v can no longer sign in: no login flow in this release serves their schema", f.Users, f.Schema, f.Has)
+	}
 	if f.Conditional == ConditionalPasskeyUserVerification {
 		return fmt.Sprintf("%d users of %q holding %v can sign in only if their passkey verifies the user, which is not recorded; they reach only %v", f.Users, f.Schema, f.Has, f.StuckAt)
 	}

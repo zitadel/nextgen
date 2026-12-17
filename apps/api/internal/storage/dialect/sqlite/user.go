@@ -116,7 +116,7 @@ WHERE project_id = ? AND user_id = ? AND status <> ?`
 	userLoginGroupsStmt = `
 SELECT object_type, has_password, has_passkey, sso_connections, missing_identifier, COUNT(*)
 FROM (
-    SELECT COALESCE(js.object_type, '') AS object_type,
+    SELECT js.object_type AS object_type,
         EXISTS (SELECT 1 FROM user_passwords p
                 WHERE p.project_id = u.project_id AND p.user_id = u.id) AS has_password,
         EXISTS (SELECT 1 FROM user_passkeys k
@@ -138,6 +138,8 @@ FROM (
         SELECT key AS object_type, value AS identifier FROM json_each(?) WHERE value <> ''
     ) i ON i.object_type = js.object_type
     WHERE u.project_id = ? AND u.status = 'active'
+      -- No flow can serve a schema without an object type.
+      AND js.object_type IS NOT NULL
 ) per_user
 WHERE has_password OR has_passkey OR sso_connections <> '[]'
 GROUP BY object_type, has_password, has_passkey, sso_connections, missing_identifier

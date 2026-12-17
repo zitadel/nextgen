@@ -260,3 +260,23 @@ func TestDeploymentLockout(t *testing.T) {
 		})
 	}
 }
+
+// TestDeploymentLockoutSkipsAReplay deploys a release before any user exists,
+// creates users it would lock out, and sends the same deploy again: the replay
+// changes nothing, so it returns the deployment instead of a lockout refusal.
+func TestDeploymentLockoutSkipsAReplay(t *testing.T) {
+	t.Parallel()
+	project, team := uvProject(t)
+	client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+	require.NoError(t, err)
+	harness.SetProjectSecretOnApiClient(t, client, project)
+
+	releaseID, schemaURL := lockoutRelease(t, project.ID, lockoutConfig{objectType: lockoutUsers, authMethods: lockoutBoth, mfa: true, passkeyActions: passkeyOnly})
+	assertLockoutAccepted(t, lockoutDeploy(t, client, project.ID, releaseID))
+	lockoutUser(t, project, team, schemaURL, "user_replay", true, false)
+
+	resp := lockoutDeploy(t, client, project.ID, releaseID)
+
+	_, _, _, failed := errorResponseParts(t, resp)
+	assert.False(t, failed, helpers.MustMarshal(t, resp))
+}

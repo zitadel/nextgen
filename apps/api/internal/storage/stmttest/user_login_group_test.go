@@ -102,7 +102,6 @@ func TestUserStatements_ListUserLoginGroups(t *testing.T) {
 		groups, err := d.stmts.ListUserLoginGroups(service.WithAuthzListUnrestricted(ctx), projectID, map[string]string{objectType: "email", "unused": "name"})
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []domain.UserLoginGroup{
-			{ObjectType: "", HasPassword: true, Count: 1},
 			{ObjectType: "person", HasPassword: true, Count: 2},
 			{ObjectType: "person", HasPassword: true, HasPasskey: true, Count: 1},
 			{ObjectType: "person", HasPassword: true, MissingIdentifier: true, Count: 1},
