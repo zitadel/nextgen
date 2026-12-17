@@ -264,6 +264,14 @@ change.
   a rollback is the way out of a lockout.
 - `apps/api/internal/api/integration_test/deployment_lockout_test.go`: the
   proof on a real server.
+- `apps/api/internal/api/integration_test/lockout_engine_agreement_test.go`:
+  the same scenarios run through the rules and as a real login through the
+  API. The test fails when the two disagree. On its first run it found that
+  the engine refuses a passkey registration until the user proves a
+  credential, and the rules now model that.
+- `ListUserLoginGroups` (Postgres and SQLite): one statement that groups the
+  project's active users by schema, held credentials and a missing
+  identifier. The query plan test shows an index seek for every lookup.
 
 The refusal uses `dep.invalid`, an error the deploy endpoint already
 declares. The spike changes no API.
@@ -289,11 +297,13 @@ The check has two parts, and only one depends on the number of users.
 - Rules: the cost depends on the number of flows, steps and kinds of user,
   not on the number of users. A large project (10 flows of 30 steps, 70
   kinds of user) takes about 76 ms (`BenchmarkCheck`).
-- User count: one indexed `GROUP BY` over the users and their credential
-  flags. For a million users, expect well under a few seconds on Postgres.
-  This number is an estimate, not a measurement. The spike reads users in
-  pages and groups them in Go, which is slower and is the first thing to
-  replace.
+- User count: one grouped statement with `EXISTS` lookups into the
+  credential tables, each an index seek. It still reads every active user
+  of the project once. The production plan is a credentials bitmask on the
+  user row (password 1, passkey 2, SSO 4), updated on every credential
+  write, so the count is one indexed `GROUP BY` over one table: roughly a
+  few hundred ms for a million users. This number is an estimate, not a
+  measurement.
 
 ## What stays
 
@@ -313,19 +323,30 @@ test proves it.
 | A rule that never fires | Every rule has a test case that makes it fire, and one that makes it pass. | Done, `TestCheck` |
 | A register or recovery link hides a broken login | The translator follows only moves that stay in the login purpose. A link to "create an account" is not a way in for an existing user. | Done, `TestFromRelease_DefaultLogin` |
 | A schema no flow serves | Users on a schema with no login flow are a finding, not an error. | Done, integration case |
-| The rules drift from the engine | A shared set of example configurations runs two ways in CI: through the rules, and as a real login against the engine. CI fails when they disagree. The 36 scenarios in #4070 are the start. | To build |
+| The rules drift from the engine | The same scenarios run two ways in CI: through the rules, and as a real login against the engine. CI fails when they disagree. It already caught one mismatch. The 36 scenarios in #4070 can extend it. | Done, `TestLockoutRulesAgreeWithEngine` |
+| MFA counts factor types (something you know plus something you have; a passkey counts as both only with user verification; SSO counts as neither) | Track knowledge and possession on the path instead of one "MFA met" flag. Passkey user verification is not stored today, so store it. | To build |
+| Users linked to one SSO connection face a step that offers another | Group users by connection (`sso:<slug>`) and match the step's providers. | To build |
 | Steps the engine adds at runtime (#3757) | When #3757 lands, the same change adds its steps to the translator, and the shared examples catch a mismatch. | To build with #3757 |
-| Team connections change without a deploy (ADR 102) | Call the same `Check` on team-connection writes. | To build |
+| Team connections change without a deploy (ADR 102) | Call the same `Check` on team-connection writes. ADR 102 is proposed and not built, so there is no write to hook yet. | To build with ADR 102 |
 | A lockout that is on purpose, such as retiring passwords | The refusal names the users. An explicit override flag on the deploy accepts it, and the audit log records who did it. | To build |
-| The user count is slow on a large project | The spike reads users in pages. The production version is one indexed `GROUP BY` over credential flags on the user row. | To build |
+| The user count is slow on a large project | One grouped statement with indexed lookups replaces reading users in pages. The production version adds a credentials bitmask on the user row. | Partly done, `ListUserLoginGroups` |
 
-Two things stay outside the check, on purpose:
+A read-through of the engine estimates that, with the "To build" rules
+added, the check decides about 90 to 95% of the lockouts a configuration
+can cause. The rest depends on things no check can know before a login, and
+the check can only report them as conditional: "N users sign in only if
+...".
+
+These things stay outside the check, on purpose:
 
 - A customer's CEL rule over unknown input, such as "only addresses at
   acme.com can sign up". It only affects new users, and nobody can judge it
   before the input exists.
-- Whether a provider's real client ID and callback URL are correct. That is
-  the outside world. #2017 checked it, and it can come back next to this.
+- Whether a provider's real client ID and callback URL are correct, and
+  what it sends on the day. That is the outside world. #2017 checked it,
+  and it can come back next to this.
+- Whether the user still has their device, and what the device can do.
+- Request-time inputs such as `max_age`, `acr_values`, the app or the team.
 
 ## Open questions
 
