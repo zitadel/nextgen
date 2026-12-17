@@ -173,17 +173,20 @@ describe("Session", () => {
       code: "sess.project_mismatch",
       otherProject: true,
     },
-  ])("reads $answer as nobody signed in", async ({ status, code, otherProject }, context) => {
-    context.server.use(
-      http.get("*/sessions/me", () => {
-        return HttpResponse.json({ code, message: code }, { status });
-      }),
-    );
+  ])(
+    "reads $answer as nobody signed in",
+    async ({ status, code, otherProject }, { server, session }) => {
+      server.use(
+        http.get("*/sessions/me", () => {
+          return HttpResponse.json({ code, message: code }, { status });
+        }),
+      );
 
-    await context.session.settled();
+      await session.settled();
 
-    expect(context.session.get().data).toEqual({ user: null, otherProject });
-  });
+      expect(session.get().data).toEqual({ user: null, otherProject });
+    },
+  );
 
   it("shows the new user after a sign-in", async ({ server, session }) => {
     await session.settled();
