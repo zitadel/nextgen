@@ -1323,7 +1323,7 @@ func TestRevokeSessionWithSessionCookie(t *testing.T) {
 	t.Run("another device of the same user ends", func(t *testing.T) {
 		require.Equal(t, http.StatusOK, listStatus(t, otherDeviceCookie))
 		res := revoke(t, newClient(t, cookie), otherDevice.ID)
-		require.IsType(t, &api.RevokeSessionNoContent{}, res, helpers.MustMarshal(t, res))
+		require.IsType(t, &api.RevokeSessionNoContent{}, res)
 		assert.False(t, res.(*api.RevokeSessionNoContent).SetCookie.IsSet(), "revoking another session leaves the caller's cookie alone")
 		assert.Equal(t, http.StatusUnauthorized, listStatus(t, otherDeviceCookie))
 		assert.Equal(t, http.StatusOK, listStatus(t, cookie), "the caller's own session stays")
@@ -1332,7 +1332,7 @@ func TestRevokeSessionWithSessionCookie(t *testing.T) {
 	t.Run("an admin of the project ends someone else's session", func(t *testing.T) {
 		harness.SeedProjectAdmin(t, home.ID, userID)
 		res := revoke(t, newClient(t, cookie), stranger.ID)
-		require.IsType(t, &api.RevokeSessionNoContent{}, res, helpers.MustMarshal(t, res))
+		require.IsType(t, &api.RevokeSessionNoContent{}, res)
 		assert.Equal(t, http.StatusUnauthorized, listStatus(t, strangerCookie))
 	})
 
@@ -1345,7 +1345,7 @@ func TestRevokeSessionWithSessionCookie(t *testing.T) {
 		require.True(t, ok, helpers.MustMarshal(t, me))
 
 		res := revoke(t, client, string(own.Response.SessionID))
-		require.IsType(t, &api.RevokeSessionNoContent{}, res, helpers.MustMarshal(t, res))
+		require.IsType(t, &api.RevokeSessionNoContent{}, res)
 		setCookie, ok := res.(*api.RevokeSessionNoContent).SetCookie.Get()
 		require.True(t, ok, "revoking the cookie's own session by id clears the cookie")
 		cleared, err := http.ParseSetCookie(setCookie)
