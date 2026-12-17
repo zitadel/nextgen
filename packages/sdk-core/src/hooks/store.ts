@@ -1,11 +1,6 @@
-import { ZITADEL_SESSION_STALE_EVENT, type ZitadelSessionStaleDetail } from "@zitadel/api/config";
 import { atom, onMount } from "nanostores";
 
-import {
-  ZITADEL_CONFIGURED_EVENT,
-  ZITADEL_SESSION_CHANGED_EVENT,
-  type ZitadelProject,
-} from "../config.js";
+import { ZITADEL_CONFIGURED_EVENT, type ZitadelProject } from "../config.js";
 
 /**
  * The least a store's snapshot holds: where its read stands. `loading` means no answer has arrived.
@@ -23,12 +18,9 @@ export interface ZitadelStoreSnapshot {
  * One shared browser read: its answer, and the ways to read it again.
  *
  * The store reads when something first subscribes and keeps the answer for the store's life. It
- * reads again only on `refresh()`; on sign-out, when another tab of the site signs in or out with
- * the components or `signOut()`, and when the Back button restores the page, unless its definition
- * opts out; and once `configureZitadel()` supplies the project it lacked. A failed read is an answer too: a later
- * subscriber does not read again. A store whose definition sets `mounted` is released once nothing
- * subscribes, and its next subscriber reads again. Other tabs and the Back button reach it only
- * on a page that loads `@zitadel/components`, which fires the event it reads on.
+ * reads again only on `refresh()` and once `configureZitadel()` supplies the project it lacked. A
+ * failed read is an answer too: a later subscriber does not read again. A store whose definition
+ * sets `mounted` is released once nothing subscribes, and its next subscriber reads again.
  *
  * @typeParam S - The snapshot the store holds.
  * @internal
@@ -85,7 +77,7 @@ export interface ZitadelStoreSource {
    */
   readonly config: () => ZitadelProject | null;
   /**
-   * Where the sign-out, session change and configuration events arrive.
+   * Where the configuration event arrives.
    */
   readonly events: EventTarget;
 }
@@ -158,23 +150,6 @@ export interface ZitadelStoreDefinition<S extends ZitadelStoreSnapshot> {
    * @returns The snapshot to publish.
    */
   readonly published?: (previous: S, next: S) => S;
-  /**
-   * Whether the store hears `zitadel-signout`, `zitadel-session-changed` and `zitadel-session-stale`.
-   * Unset, it does, as the session store does. A store that follows the session store instead sets
-   * it to `false`.
-   *
-   * @defaultValue `true`
-   */
-  readonly readsOnSessionChange?: boolean;
-  /**
-   * Builds the snapshot to hold once the server has said that nobody is signed in. Set, the store
-   * holds it on `zitadel-session-stale`, without a read; returning `previous` itself publishes
-   * nothing. Unset, that event changes nothing.
-   *
-   * @param previous - The snapshot the store holds.
-   * @returns The signed-out snapshot.
-   */
-  readonly signedOut?: (previous: S) => S;
   /**
    * Called when the store gains its first subscriber, and returns the function called when it is
    * released. Set, the store is released through nanostores' `onMount` once it has had no
@@ -309,24 +284,16 @@ export function createStore<S extends ZitadelStoreSnapshot>(
    * The newest read.
    *
    * `generation` moves on with every read; a read publishes its answer only while its generation is
-   * still the current one, so the newest read always wins. `startedAt` is when it started, as a
-   * `performance.now()` timestamp, and `current` is that read while it runs. `failed` is whether it
-   * failed, and `signedOutIfItFails` whether `signOut()` found no session while it ran.
-   * `awaitingProject` is whether the answer held is that no project was known.
+   * still the current one, so the newest read always wins. `current` is the newest read while it
+   * runs. `awaitingProject` is whether the answer held is that no project was known.
    */
   const reads: {
     generation: number;
-    startedAt: number;
-    failed: boolean;
-    signedOutIfItFails: boolean;
     current?: Promise<void>;
     replaced: Replaced;
     awaitingProject: boolean;
   } = {
     generation: 0,
-    startedAt: Number.NEGATIVE_INFINITY,
-    failed: false,
-    signedOutIfItFails: false,
     replaced: replacedSignal(),
     awaitingProject: false,
   };
@@ -355,25 +322,14 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   }
 
   /**
-   * Drops the read that is running, if any: its answer is never published, and every caller waiting
-   * on it moves on.
-   */
-  function dropRead(): void {
-    reads.generation += 1;
-    reads.replaced.wake();
-    reads.replaced = replacedSignal();
-    reads.current = undefined;
-  }
-
-  /**
-   * Starts a read for the configured project, in place of any read still running.
+   * Starts a read for the configured project. It replaces any read still running, whose answer is
+   * then dropped, and wakes every caller waiting on the replaced read.
    */
   function read(): void {
-    dropRead();
-    reads.startedAt = performance.now();
-    reads.failed = false;
-    reads.signedOutIfItFails = false;
+    reads.generation += 1;
     const generation = reads.generation;
+    reads.replaced.wake();
+    reads.replaced = replacedSignal();
     const answer = (snapshot: () => S, awaitingProject: boolean): void => {
       if (generation === reads.generation) {
         reads.awaitingProject = awaitingProject;
@@ -394,13 +350,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
           const snapshot = await definition.read(project);
           answer(() => snapshot, false);
         } catch (error) {
-          answer(() => {
-            reads.failed = true;
-            if (reads.signedOutIfItFails && definition.signedOut) {
-              return definition.signedOut(held());
-            }
-            return definition.failed(held(), { reason: "read_failed", error });
-          }, false);
+          answer(() => definition.failed(held(), { reason: "read_failed", error }), false);
         }
       })
       .finally(() => {
@@ -442,66 +392,14 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   }
 
   /**
-   * Whether the store hears the events that mean the server's session changed.
-   */
-  const readsOnSessionChange = definition.readsOnSessionChange ?? true;
-
-  /**
-   * The events that mean the server's session changed. `zitadel-signout` fires once a sign-out in
-   * this tab ended the session, and `zitadel-session-changed` once another tab signed in or out.
-   * The components and `signOut()` fire them on the document.
-   */
-  const sessionEvents = ["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT] as const;
-
-  /**
-   * Holds the signed-out answer once `signOut()` found no session to end. The store does not read
-   * for it: a read can fail, and a subscriber that calls `signOut()` on the failure would loop.
-   *
-   * It ignores the event for another project. A read that started after `signOut()` asked knows
-   * more, because the user can sign in while `signOut()` waits for the server: its answer stands,
-   * and only its failure means signed out.
-   *
-   * @param event - The stale event.
-   */
-  function holdSignedOut(event: Event): void {
-    const { signedOut } = definition;
-    const { detail } = event as CustomEvent<ZitadelSessionStaleDetail>;
-    if (!signedOut || detail.projectId !== source.config()?.projectId) {
-      return;
-    }
-    if (reads.startedAt > detail.askedAt && !reads.failed) {
-      reads.signedOutIfItFails = reads.current !== undefined;
-      return;
-    }
-    dropRead();
-    const previous = held();
-    const next = signedOut(previous);
-    if (next !== previous) {
-      publish(next);
-    }
-  }
-
-  /**
-   * Starts listening, once per store, for the events that change the answer. A sign-out fires once
-   * the server has ended the session, the stale event once `signOut()` found no session to end, a
-   * session change once another tab signed in or out, and the configuration event once a project is
-   * known.
-   * `zitadel-flow-complete` is not one of them: it fires before the sign-in is exchanged for the
-   * session cookie, so a read then would answer signed out. The listeners stay until the store is
-   * released, and a store that is never released keeps them for its life, so a sign-out is seen
-   * even while nothing subscribes.
+   * Starts listening, once per store, for the configuration event. The listener stays until the
+   * store is released.
    */
   function listenForChanges(): void {
     if (lifecycle.started) {
       return;
     }
     lifecycle.started = true;
-    if (readsOnSessionChange) {
-      for (const type of sessionEvents) {
-        source.events.addEventListener(type, read);
-      }
-      source.events.addEventListener(ZITADEL_SESSION_STALE_EVENT, holdSignedOut);
-    }
     source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
   }
 
@@ -513,13 +411,12 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   function release(): void {
     if (lifecycle.started) {
       lifecycle.started = false;
-      for (const type of sessionEvents) {
-        source.events.removeEventListener(type, read);
-      }
-      source.events.removeEventListener(ZITADEL_SESSION_STALE_EVENT, holdSignedOut);
       source.events.removeEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
     }
-    dropRead();
+    reads.generation += 1;
+    reads.replaced.wake();
+    reads.replaced = replacedSignal();
+    reads.current = undefined;
     reads.awaitingProject = false;
     $state.set(definition.loading);
   }
@@ -537,8 +434,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
 
   /**
    * Resolves with an answer, reading only when the store has never had one and no read runs. A
-   * failed read is an answer: only `refresh()`, a sign-out that ended a session, another tab's sign-in or sign-out, a
-   * page the Back button restores or the configuration reads again.
+   * failed read is an answer: only `refresh()` or the configuration reads again.
    *
    * @returns The newest snapshot. It never rejects.
    */

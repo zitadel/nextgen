@@ -7333,6 +7333,14 @@
                 "text": "SessionProject"
               },
               "description": "The project whose session to revoke."
+            },
+            {
+              "name": "options",
+              "default": "{}",
+              "type": {
+                "text": "RequestInit"
+              },
+              "description": "Passed to both requests, for example an abort signal."
             }
           ],
           "description": "Revokes the current session (`DELETE /projects/{project_id}/sessions/me`)\nwith credentials. The\nserver deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.\nSign-out is a write, so it carries the session's CSRF token (ADR 053 §5),\nread first from `GET .../sessions/me/csrf` and sent on this one request only:\nthe element shares the page with the host app's own API client.\n\nBoth calls name the element's project. Two refusals leave nothing of this\napp's to revoke, so the call resolves: a session that is already gone, signed\nout in another tab or expired (`401 auth.unauthorized`), and a session of\nanother project on the same server (`403 sess.project_mismatch`), which stays\nlive and keeps its cookie. Any other failure rejects."
@@ -9506,7 +9514,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "The signed-in identity and the sign-out call shared by `<zitadel-session>`\nand `<zitadel-logout>`: `GET /projects/{project_id}/sessions/me` once a project\nis resolvable, again on re-attach and on `zitadel-session-changed`, and\n`DELETE /projects/{project_id}/sessions/me` that fires `zitadel-signout` on\nsuccess.",
+          "description": "Shows one project's PageSession in `<zitadel-session>` and `<zitadel-logout>`, and signs\nout through it. The page session owns the read, the answer and the revoke, so this controller\nholds only what the element renders.",
           "name": "SessionController",
           "members": [
             {
@@ -9560,76 +9568,48 @@
             },
             {
               "kind": "field",
-              "name": "currentRead",
+              "name": "page",
               "type": {
-                "text": "AbortController | undefined"
+                "text": "PageSession | undefined"
               },
               "privacy": "private",
-              "description": "The read of who is signed in for this attachment of the host. A stopped read drops its answer,\nand no other starts until it is reset. A read waits until a project resolves, at connect time\nor once a framework assigns `project` after mounting."
+              "description": "The page session this attachment of the host shows. It is set once a project resolves, at\nconnect time or after a framework assigns `project`."
             },
             {
               "kind": "field",
-              "name": "readStartedAt",
-              "privacy": "private",
-              "description": "When the newest read started, as a `performance.now()` timestamp."
-            },
-            {
-              "kind": "field",
-              "name": "readState",
+              "name": "unsubscribe",
               "type": {
-                "text": "\"running\" | \"answered\" | \"failed\""
+                "text": "() => void | undefined"
               },
               "privacy": "private",
-              "default": "\"answered\"",
-              "description": "Where the newest read stands."
+              "description": "Stops hearing SessionController.page."
             },
             {
               "kind": "field",
-              "name": "signedOutIfReadFails",
+              "name": "reported",
+              "type": {
+                "text": "unknown"
+              },
+              "privacy": "private",
+              "default": "null",
+              "description": "The read failure already reported, so one failure fires one `zitadel-session-error`."
+            },
+            {
+              "kind": "field",
+              "name": "signingOut",
               "type": {
                 "text": "boolean"
               },
               "privacy": "private",
               "default": "false",
-              "description": "Whether `signOut()` found no session while the newest read ran, so its failure means signed out."
+              "description": "Whether the host's own sign-out is running. The host decides what it shows until that ends,\nsince it may be about to leave the page or to explain why it cannot."
             },
             {
               "kind": "field",
               "name": "onSessionChanged",
               "privacy": "private",
               "readonly": true,
-              "description": "Drops the error shown and reads the identity again once another tab has changed the session.",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              }
-            },
-            {
-              "kind": "field",
-              "name": "onNoSession",
-              "privacy": "private",
-              "readonly": true,
-              "description": "Shows nobody once `signOut()` found no session of the host's project. Nothing is read for it: a\nread can fail, and a `zitadel-session-error` listener that calls `signOut()` would loop.\n\nA read that started after `signOut()` asked knows more, because the user can sign in while\n`signOut()` waits for the server: its answer stands, and only its failure means signed out.",
-              "parameters": [
-                {
-                  "description": "The stale event.",
-                  "name": "event"
-                }
-              ]
-            },
-            {
-              "kind": "field",
-              "name": "onSignedOut",
-              "privacy": "private",
-              "readonly": true,
-              "description": "Reads the identity again once something else on the page has signed the user out. The host's\nown sign-out is handled by SessionController.signOut.",
-              "parameters": [
-                {
-                  "description": "The `zitadel-signout` event.",
-                  "name": "event"
-                }
-              ]
+              "description": "Drops the error shown once another tab has changed the session. The page session reads again\nby itself."
             },
             {
               "kind": "field",
@@ -9672,7 +9652,7 @@
                   "text": "void"
                 }
               },
-              "description": "Reads the identity and starts hearing other tabs' session changes."
+              "description": "Starts showing the page session and reads it again."
             },
             {
               "kind": "method",
@@ -9682,7 +9662,7 @@
                   "text": "void"
                 }
               },
-              "description": "Stops hearing other tabs and drops the answer of a read still running. Attaching it again reads\nafresh."
+              "description": "Stops showing the page session. Attaching the host again reads afresh."
             },
             {
               "kind": "method",
@@ -9692,7 +9672,7 @@
                   "text": "void"
                 }
               },
-              "description": "Starts the read once a project resolves after the host first rendered."
+              "description": "Attaches once a project resolves after the host first rendered."
             },
             {
               "kind": "field",
@@ -9740,29 +9720,38 @@
                   "description": "Called once the revoke call has resolved, before\n`zitadel-signout` fires; `<zitadel-logout>` uses it to close its menu."
                 }
               ],
-              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nIt also resolves `false` when the host was removed from the page before the\nrevoke answered, so the caller does not navigate a page the host has left.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays. Other tabs are\ntold only when this call revoked a session. Once revoked, a\nread still running is stopped, so its answer cannot show the user again."
+              "description": "Signs out through the page session of the host's project, then fires `zitadel-signout` (after\n`onRevoked`). A session that is already gone, or one of another project, leaves nobody signed in\nhere, so sign-out completes too."
             },
             {
               "kind": "method",
-              "name": "startRead",
+              "name": "attach",
               "privacy": "private",
               "return": {
                 "type": {
                   "text": "void"
                 }
               },
-              "description": "Starts a read unless one is running or the host is detached; a host whose project does not\nresolve yet waits for its next update."
+              "description": "Subscribes to the page session of the host's project and reads it again, unless the host is\ndetached, already subscribed or has no project yet."
             },
             {
               "kind": "method",
-              "name": "projectId",
+              "name": "apply",
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "string | undefined"
+                  "text": "void"
                 }
               },
-              "description": "Returns the id of the host's project, or `undefined` while no project is resolvable."
+              "parameters": [
+                {
+                  "name": "state",
+                  "type": {
+                    "text": "PageSessionState"
+                  },
+                  "description": "The page session's state."
+                }
+              ],
+              "description": "Renders what the page session says."
             },
             {
               "kind": "method",
@@ -9777,7 +9766,7 @@
                 {
                   "name": "session",
                   "type": {
-                    "text": "SessionIdentity | null"
+                    "text": "PageSessionState[\"session\"]"
                   },
                   "description": "The session to show, or `null` for nobody."
                 },
@@ -9790,36 +9779,6 @@
                 }
               ],
               "description": "Shows who is signed in. No session, or a live session of another project, leaves nobody to show\nhere."
-            },
-            {
-              "kind": "method",
-              "name": "loadIdentity",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "{ client, project }",
-                  "type": {
-                    "text": "Resolved"
-                  }
-                },
-                {
-                  "name": "signal",
-                  "type": {
-                    "text": "AbortSignal"
-                  },
-                  "description": "Aborts once the read is stopped."
-                },
-                {
-                  "description": "The host's API client and project.",
-                  "name": "resolved"
-                }
-              ],
-              "description": "Reads who is signed in and shows it. A read that was stopped drops its answer."
             }
           ],
           "events": [
@@ -9827,7 +9786,7 @@
               "type": {
                 "text": "CustomEvent<ZitadelSignoutDetail>"
               },
-              "description": "The session was revoked; carries the display and identifier.",
+              "description": "The sign-out completed; carries the display and identifier.",
               "name": "zitadel-signout"
             },
             {
@@ -13374,6 +13333,91 @@
           "declaration": {
             "name": "SessionBroadcast",
             "module": "src/session/broadcast.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/page-session.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "loadingPageSession",
+          "type": {
+            "text": "PageSessionState"
+          },
+          "description": "The state before any answer has arrived."
+        },
+        {
+          "kind": "function",
+          "name": "createPageSession",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "project",
+              "type": {
+                "text": "PageSessionProject"
+              },
+              "description": "The project whose session this is."
+            },
+            {
+              "name": "events",
+              "type": {
+                "text": "EventTarget"
+              },
+              "description": "Where `zitadel-session-changed` arrives."
+            }
+          ],
+          "description": "Builds the session of one project. A page uses pageSession; a test builds its own, with an\nevent target of its own.\n\nAnswers are ordered by one counter. Every read and every sign-out takes the next number when it\nstarts, so \"which is newer\" is a comparison of two numbers:\n\n- a read publishes only while it is the newest read;\n- a sign-out that revoked a session outranks every read that started before it answered;\n- a sign-out that found no session outranks every read, except one that started after it asked\n  and has already answered;\n- a failed read says nothing about the session, so it never replaces a sign-out's answer."
+        },
+        {
+          "kind": "function",
+          "name": "pageSession",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "project",
+              "type": {
+                "text": "PageSessionProject"
+              },
+              "description": "The project whose session to return."
+            }
+          ],
+          "description": "Returns the page's session of `project`, creating it on first use. Two calls for the same project,\nreached the same way, return the same one."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "loadingPageSession",
+          "declaration": {
+            "name": "loadingPageSession",
+            "module": "src/session/page-session.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "createPageSession",
+          "declaration": {
+            "name": "createPageSession",
+            "module": "src/session/page-session.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "pageSession",
+          "declaration": {
+            "name": "pageSession",
+            "module": "src/session/page-session.ts"
           }
         }
       ]

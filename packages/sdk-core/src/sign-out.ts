@@ -1,15 +1,5 @@
-import {
-  getClient,
-  getZitadelConfig,
-  ZITADEL_SESSION_STALE_EVENT,
-  type ZitadelProject,
-  type ZitadelSessionStaleDetail,
-} from "@zitadel/api/config";
-import {
-  getMySessionCsrfToken,
-  revokeMySession,
-} from "@zitadel/api/generated/endpoints/zitadelNextGen";
-import { AuthUnauthorizedError, SessProjectMismatchError } from "@zitadel/api/generated/errors";
+import { getZitadelConfig, type ZitadelProject } from "@zitadel/api/config";
+import { pageSession } from "@zitadel/components/session";
 
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
@@ -43,30 +33,6 @@ function isHttpUrl(target: string, base: string): boolean {
 }
 
 /**
- * Revokes the session. Resolves `false` when there was none of this project's to revoke.
- *
- * Both requests share a ten-second limit. Calls made meanwhile share the revoke, so one that never
- * answered would otherwise block every sign-out on the page.
- */
-async function revokeSession(project: ZitadelProject): Promise<boolean> {
-  const client = getClient(project);
-  const init: RequestInit = { credentials: "include", signal: AbortSignal.timeout(10_000) };
-  try {
-    const { csrf_token } = await getMySessionCsrfToken(client, project.projectId, init);
-    await revokeMySession(client, project.projectId, {
-      ...init,
-      headers: { "X-Zitadel-CSRF": csrf_token },
-    });
-    return true;
-  } catch (error) {
-    if (error instanceof AuthUnauthorizedError || error instanceof SessProjectMismatchError) {
-      return false;
-    }
-    throw error;
-  }
-}
-
-/**
  * Fires `zitadel-signout` on the document before it returns, as the widgets do. The promise waits
  * for the work the listeners pass to `detail.waitUntil()`, for two seconds at most.
  */
@@ -95,38 +61,6 @@ async function fireSignout(): Promise<void> {
 }
 
 /**
- * Where `@zitadel/components` keeps the page's session broadcast.
- */
-const PAGE_BROADCAST = Symbol.for("@zitadel/components/session-broadcast");
-
-/**
- * Tells the other tabs of the site, on the channel the components listen to.
- *
- * With the components on the page, it posts through their broadcast: a channel never delivers to
- * the object that posted, while one opened here would reach their listener and make this tab read
- * the session a second time.
- *
- * It never throws. The session is already revoked when it runs, so a browser without
- * `BroadcastChannel`, or a channel that is closed, must not fail the sign-out.
- */
-function tellOtherTabs(): void {
-  try {
-    const page = (
-      globalThis as Record<symbol, { announce(change: "signed-out"): void } | undefined>
-    )[PAGE_BROADCAST];
-    if (page) {
-      page.announce("signed-out");
-      return;
-    }
-    const channel = new BroadcastChannel("zitadel-session");
-    channel.postMessage({ change: "signed-out" });
-    channel.close();
-  } catch {
-    return;
-  }
-}
-
-/**
  * What a revoke leaves to wait for: the work of the `zitadel-signout` listeners. It is wrapped in an
  * object, because a promise that resolves with a promise waits for it, and only the call that
  * navigates waits for this work.
@@ -134,29 +68,19 @@ function tellOtherTabs(): void {
 type Revoked = { work: Promise<void> };
 
 /**
- * Tells the page and the other tabs how the revoke went.
+ * Signs out through the page's session of the project, which every hook and widget shows, or rejects
+ * with the error `signOut()` documents.
  *
  * `zitadel-signout` fires only for a session that was ended, so a listener for it can call
- * `signOut()` without starting a loop. Without a session to end, the hooks and the widgets may
- * still show a user, so they get an event of their own.
- */
-function announce(detail: ZitadelSessionStaleDetail, ended: boolean): Revoked {
-  if (!ended) {
-    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_STALE_EVENT, { detail }));
-    return { work: Promise.resolve() };
-  }
-  tellOtherTabs();
-  return { work: fireSignout() };
-}
-
-/**
- * Revokes the session and announces the result, or rejects with the error `signOut()` documents.
+ * `signOut()` without starting a loop.
+ *
+ * Both requests share a ten-second limit. Calls made meanwhile share the revoke, so one that never
+ * answered would otherwise block every sign-out on the page.
  */
 async function endSession(project: ZitadelProject): Promise<Revoked> {
-  const asked = { projectId: project.projectId, askedAt: performance.now() };
   let ended: boolean;
   try {
-    ended = await revokeSession(project);
+    ended = await pageSession(project).signOut({ signal: AbortSignal.timeout(10_000) });
   } catch (error) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_SIGN_OUT_FAILED",
@@ -164,7 +88,7 @@ async function endSession(project: ZitadelProject): Promise<Revoked> {
       { cause: error },
     );
   }
-  return announce(asked, ended);
+  return { work: ended ? fireSignout() : Promise.resolve() };
 }
 
 /**

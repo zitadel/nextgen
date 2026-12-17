@@ -231,23 +231,6 @@ describe("signOut()", () => {
     expect(fired).toBe(0);
   });
 
-  signedIn("fires zitadel-session-stale when there was no session to end", async () => {
-    applySession(null);
-    const details: unknown[] = [];
-    const listener = (event: Event): void => {
-      details.push((event as CustomEvent<unknown>).detail);
-    };
-    page.addEventListener("zitadel-session-stale", listener);
-
-    try {
-      await signOut();
-    } finally {
-      page.removeEventListener("zitadel-session-stale", listener);
-    }
-
-    expect(details).toEqual([{ projectId: BOB.project_id, askedAt: expect.any(Number) }]);
-  });
-
   signedIn("keeps a user who signed in while it waited for the server", async ({ server }) => {
     const asked = deferred();
     const answer = deferred();
@@ -315,13 +298,11 @@ describe("signOut()", () => {
       heard.push(event.type);
     };
     page.addEventListener("zitadel-signout", listener);
-    page.addEventListener("zitadel-session-stale", listener);
 
     try {
       await Promise.all([signOut(), signOut()]);
     } finally {
       page.removeEventListener("zitadel-signout", listener);
-      page.removeEventListener("zitadel-session-stale", listener);
     }
 
     expect(heard).toEqual(["zitadel-signout"]);

@@ -6,10 +6,10 @@ import {
   configureZitadel,
   _resetConfigForTesting,
   ZITADEL_SESSION_CHANGED_EVENT,
-  ZITADEL_SESSION_STALE_EVENT,
 } from "@zitadel/api/config";
 
 import "./zitadel-session.js";
+import { pageSession } from "../session/page-session.js";
 import type { ZitadelSession } from "./zitadel-session.js";
 import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
 
@@ -131,6 +131,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
+  delete (globalThis as Record<symbol, unknown>)[Symbol.for("@zitadel/components/page-sessions")];
   deleteLog.length = 0;
   getLog.length = 0;
   currentEmail = "alice@acme.com";
@@ -424,118 +425,35 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
-  it("drops the identity in place once signOut() ends the session on this page", async () => {
+  it.each([
+    { found: "a session to end", status: 204 },
+    { found: "no session left to end", status: 401 },
+  ])(
+    "drops the identity in place once a sign-out elsewhere on the page finds $found, without a read",
+    async ({ status }) => {
+      const element = mount();
+      await flush(element);
+      const reads = getLog.length;
+
+      revokeStatus = status;
+      await pageSession({ projectId: "test", proxyPath: API_BASE }).signOut();
+      await flush(element);
+
+      expect({
+        identity: element.shadowRoot?.querySelector(".identity"),
+        reads: getLog.length - reads,
+      }).toEqual({ identity: null, reads: 0 });
+    },
+  );
+
+  it("keeps the user once a sign-out of another project succeeds", async () => {
     const element = mount();
     await flush(element);
 
-    sessionStatus = 401;
-    document.dispatchEvent(new CustomEvent("zitadel-signout"));
-    await flush(element);
-
-    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
-  });
-
-  it("shows nobody once signOut() finds no session left to end, without reading the session", async () => {
-    const element = mount();
-    await flush(element);
-    const errors: Event[] = [];
-    element.addEventListener("zitadel-session-error", (event) => {
-      errors.push(event);
-    });
-
-    sessionStatus = 500;
-    document.dispatchEvent(
-      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, {
-        detail: { projectId: "test", askedAt: performance.now() },
-      }),
-    );
-    await flush(element);
-
-    expect({
-      identity: element.shadowRoot?.querySelector(".identity"),
-      errors: errors.length,
-    }).toEqual({ identity: null, errors: 0 });
-  });
-
-  it("keeps the user once signOut() finds no session of another project", async () => {
-    const element = mount();
-    await flush(element);
-
-    document.dispatchEvent(
-      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, {
-        detail: { projectId: "other", askedAt: performance.now() },
-      }),
-    );
+    await pageSession({ projectId: "other", proxyPath: API_BASE }).signOut();
     await flush(element);
 
     expect(element.shadowRoot?.querySelector(".identity")).not.toBeNull();
-  });
-
-  it("drops the answer of a read that was running when signOut() found no session", async ({
-    heldRead,
-  }) => {
-    const element = mount();
-    await element.updateComplete;
-
-    document.dispatchEvent(
-      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, {
-        detail: { projectId: "test", askedAt: performance.now() },
-      }),
-    );
-    await flush(element);
-    heldRead.release();
-    await flush(element);
-
-    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
-  });
-
-  it("keeps the answer of a read that started after signOut() asked", async ({ heldRead }) => {
-    const element = mount();
-    await element.updateComplete;
-
-    document.dispatchEvent(
-      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, { detail: { projectId: "test", askedAt: 0 } }),
-    );
-    heldRead.release();
-    await flush(element);
-
-    expect(element.shadowRoot?.querySelector(".identity")).not.toBeNull();
-  });
-
-  it("shows nobody when the read that started after signOut() asked fails", async ({
-    heldRead,
-  }) => {
-    const element = mount();
-    await element.updateComplete;
-    const errors: Event[] = [];
-    element.addEventListener("zitadel-session-error", (event) => {
-      errors.push(event);
-    });
-
-    document.dispatchEvent(
-      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, { detail: { projectId: "test", askedAt: 0 } }),
-    );
-    sessionStatus = 500;
-    heldRead.release();
-    await flush(element);
-
-    expect({
-      identity: element.shadowRoot?.querySelector(".identity"),
-      errors: errors.length,
-    }).toEqual({ identity: null, errors: 0 });
-  });
-
-  it("drops the identity in place once another element on the page signs out", async () => {
-    const element = mount();
-    await flush(element);
-    const other = document.body.appendChild(document.createElement("div"));
-
-    sessionStatus = 401;
-    other.dispatchEvent(new CustomEvent("zitadel-signout", { bubbles: true, composed: true }));
-    other.remove();
-    await flush(element);
-
-    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
   it("drops the heading once another tab signs out", async () => {

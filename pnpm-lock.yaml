@@ -2407,6 +2407,9 @@ importers:
       '@zitadel/api':
         specifier: workspace:*
         version: link:../api
+      '@zitadel/components':
+        specifier: workspace:*
+        version: link:../components
       nanostores:
         specifier: 'catalog:'
         version: 1.5.5
@@ -2432,9 +2435,6 @@ importers:
       '@zitadel/api-mock':
         specifier: workspace:*
         version: link:../api-mock
-      '@zitadel/components':
-        specifier: workspace:*
-        version: link:../components
       '@zitadel/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config

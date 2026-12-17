@@ -2,10 +2,10 @@ import {
   configureZitadel,
   ZITADEL_CONFIGURED_EVENT,
   ZITADEL_SESSION_CHANGED_EVENT,
-  ZITADEL_SESSION_STALE_EVENT,
   type ZitadelProject,
 } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
+import { pageSession } from "@zitadel/components/session";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { describe, expect, vi } from "vitest";
 
@@ -25,17 +25,6 @@ const BOB = {
   user_id: "user-1",
   user: { user_id: "user-1", display: "Bob" },
 };
-
-/**
- * The event `signOut()` fires when it found no session to end, asked just now.
- *
- * @returns The event.
- */
-function noSession(): Event {
-  return new CustomEvent(ZITADEL_SESSION_STALE_EVENT, {
-    detail: { projectId: PROJECT.projectId, askedAt: performance.now() },
-  });
-}
 
 /**
  * A promise that stays pending until `open()` is called, for holding one session read.
@@ -98,15 +87,13 @@ describe("sessionStore()", () => {
     expect(sessionStore()).toBe(sessionStore());
   });
 
-  it("reads again on a sign-out dispatched on the document", async () => {
+  it("shows signed out as soon as the page's session is signed out", async () => {
     applySession(BOB);
     await sessionStore().refresh();
 
-    applySession(null);
-    document.dispatchEvent(new Event("zitadel-signout"));
-    const snapshot = await sessionStore().settled();
+    await pageSession(PROJECT).signOut();
 
-    expect(snapshot.status).toBe("unauthenticated");
+    expect(sessionStore().getSnapshot().status).toBe("unauthenticated");
   });
 });
 
@@ -144,38 +131,6 @@ describe("createSessionStore()", () => {
       expect(store.getSnapshot().status).toBe("unauthenticated");
     });
     unsubscribe();
-  });
-
-  test("shows signed out on zitadel-session-stale, without a read", async ({ events, store }) => {
-    applySession(BOB);
-    const unsubscribe = store.subscribe(() => {});
-    await store.settled();
-
-    events.dispatchEvent(noSession());
-    const snapshot = store.getSnapshot();
-    unsubscribe();
-
-    expect(snapshot).toEqual({
-      status: "unauthenticated",
-      session: null,
-      error: null,
-      isRefreshing: false,
-    });
-  });
-
-  test("publishes nothing on zitadel-session-stale when it already shows signed out", async ({
-    events,
-    store,
-  }) => {
-    applySession(null);
-    const unsubscribe = store.subscribe(() => {});
-    const before = await store.settled();
-
-    events.dispatchEvent(noSession());
-    const after = store.getSnapshot();
-    unsubscribe();
-
-    expect(after).toBe(before);
   });
 
   test("reports a missing project, then reads once a project is configured", async ({
@@ -255,14 +210,14 @@ describe("createSessionStore()", () => {
     expect(store.getSnapshot().status).toBe("authenticated");
   });
 
-  test("sees a sign-out while nothing subscribes", async ({ store, events }) => {
+  test("sees another tab's sign-out while nothing subscribes", async ({ store, events }) => {
     applySession(BOB);
     const unsubscribe = store.subscribe(() => {});
     await store.settled();
     unsubscribe();
 
     applySession(null);
-    events.dispatchEvent(new Event("zitadel-signout"));
+    events.dispatchEvent(new Event(ZITADEL_SESSION_CHANGED_EVENT));
     const snapshot = await store.settled();
 
     expect(snapshot.status).toBe("unauthenticated");
@@ -311,7 +266,7 @@ describe("createSessionStore()", () => {
     unsubscribe();
   });
 
-  test("reads again when a sign-out lands while an earlier read is still running", async ({
+  test("reads again when another tab's change lands while an earlier read is still running", async ({
     store,
     events,
     mock,
@@ -322,7 +277,7 @@ describe("createSessionStore()", () => {
     const unsubscribe = store.subscribe(() => {});
     applySession(null);
 
-    events.dispatchEvent(new Event("zitadel-signout"));
+    events.dispatchEvent(new Event(ZITADEL_SESSION_CHANGED_EVENT));
 
     await vi.waitFor(() => {
       expect(store.getSnapshot().status).toBe("unauthenticated");

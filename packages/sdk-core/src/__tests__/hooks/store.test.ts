@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { ZITADEL_SESSION_STALE_EVENT, type ZitadelSessionStaleDetail } from "@zitadel/api/config";
-
-import { ZITADEL_SESSION_CHANGED_EVENT } from "../../config.js";
 import { createStore, type ZitadelStore, type ZitadelStoreDefinition } from "../../hooks/store.js";
 
 /**
@@ -23,19 +20,6 @@ interface Answer {
  * The project every store in this file reads for.
  */
 const PROJECT = { projectId: "store-proj", proxyPath: "/__nextgen" };
-
-/**
- * The event `signOut()` fires when it found no session to end.
- *
- * @param askedAt - When `signOut()` asked the server, as a `performance.now()` timestamp.
- * @param projectId - The project it asked about.
- * @returns The event.
- */
-function noSession(askedAt: number, projectId = PROJECT.projectId): Event {
-  return new CustomEvent<ZitadelSessionStaleDetail>(ZITADEL_SESSION_STALE_EVENT, {
-    detail: { projectId, askedAt },
-  });
-}
 
 /**
  * The definition of the stores in this file: each read that starts adds the function that answers
@@ -85,7 +69,6 @@ const test = it.extend<{
       createStore<Answer>(
         {
           ...waitingDefinition(reads),
-          readsOnSessionChange: false,
           mounted: () => {
             return () => {};
           },
@@ -221,148 +204,4 @@ describe("createStore()", () => {
 
     expect(seen).toEqual([null, "fresh"]);
   });
-
-  test("holds its signed-out answer on zitadel-session-stale, without a read", async ({
-    events,
-    reads,
-  }) => {
-    const answering = createStore<Answer>(
-      { ...waitingDefinition(reads), signedOut: () => ({ status: "ready", value: null }) },
-      { config: () => PROJECT, events },
-    );
-    const first = answering.settled();
-    await started(reads, 1);
-    reads[0]?.("alice");
-    await first;
-
-    events.dispatchEvent(noSession(performance.now()));
-
-    expect([await answering.settled(), reads.length]).toEqual([
-      { status: "ready", value: null },
-      1,
-    ]);
-  });
-
-  test("never publishes the answer of a read that was running on zitadel-session-stale", async ({
-    events,
-    reads,
-  }) => {
-    const answering = createStore<Answer>(
-      { ...waitingDefinition(reads), signedOut: () => ({ status: "ready", value: null }) },
-      { config: () => PROJECT, events },
-    );
-    const seen: Answer[] = [];
-    const interrupted = answering.refresh();
-    const unsubscribe = answering.subscribe((snapshot) => {
-      seen.push(snapshot);
-    });
-    await started(reads, 1);
-
-    events.dispatchEvent(noSession(performance.now()));
-    const answered = await interrupted;
-    const later = answering.refresh();
-    await started(reads, 2);
-    reads[0]?.("alice");
-    reads[1]?.("bob");
-    await later;
-    unsubscribe();
-
-    expect([answered, seen]).toEqual([
-      { status: "ready", value: null },
-      [
-        { status: "loading", value: null },
-        { status: "ready", value: null },
-        { status: "ready", value: "bob" },
-      ],
-    ]);
-  });
-
-  test.for([
-    { when: "signOut() asked before the read started", event: () => noSession(0) },
-    {
-      when: "signOut() asked about another project",
-      event: () => noSession(performance.now(), "other-proj"),
-    },
-  ])(
-    "keeps the answer of a read on zitadel-session-stale when $when",
-    async ({ event }, { events, reads }) => {
-      const answering = createStore<Answer>(
-        { ...waitingDefinition(reads), signedOut: () => ({ status: "ready", value: null }) },
-        { config: () => PROJECT, events },
-      );
-      const running = answering.refresh();
-      await started(reads, 1);
-
-      events.dispatchEvent(event());
-      reads[0]?.("bob");
-      await running;
-      const landed = answering.getSnapshot();
-      events.dispatchEvent(event());
-
-      expect([landed, answering.getSnapshot()]).toEqual([
-        { status: "ready", value: "bob" },
-        { status: "ready", value: "bob" },
-      ]);
-    },
-  );
-
-  test.for([{ when: "while it runs" }, { when: "after it failed" }])(
-    "shows signed out when the read that started after signOut() asked fails, told $when",
-    async ({ when }, { events }) => {
-      const failures: Array<() => void> = [];
-      const answering = createStore<Answer>(
-        {
-          loading: { status: "loading", value: null },
-          read: () => {
-            return new Promise<Answer>((_resolve, reject) => {
-              failures.push(() => {
-                reject(new Error("unreachable"));
-              });
-            });
-          },
-          failed: (previous) => {
-            return { status: "error", value: previous.value };
-          },
-          signedOut: () => {
-            return { status: "ready", value: null };
-          },
-        },
-        { config: () => PROJECT, events },
-      );
-      const running = answering.refresh();
-      await vi.waitFor(() => {
-        expect(failures).toHaveLength(1);
-      });
-
-      if (when === "while it runs") {
-        events.dispatchEvent(noSession(0));
-      }
-      failures[0]?.();
-      await running;
-      if (when === "after it failed") {
-        events.dispatchEvent(noSession(0));
-      }
-
-      expect(answering.getSnapshot()).toEqual({ status: "ready", value: null });
-    },
-  );
-
-  test.for(["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT, ZITADEL_SESSION_STALE_EVENT])(
-    "reads nothing on %s when its definition opts out",
-    async (type, { releasable, reads, events }) => {
-      const unsubscribe = releasable.subscribe(() => {});
-      await started(reads, 1);
-      reads[0]?.("alice");
-      await releasable.settled();
-
-      events.dispatchEvent(new Event(type));
-      const refreshed = releasable.refresh();
-      await started(reads, 2);
-      reads[1]?.("bob");
-      await refreshed;
-      unsubscribe();
-
-      expect(reads).toHaveLength(2);
-    },
-  );
 });
