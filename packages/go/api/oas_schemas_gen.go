@@ -56942,9 +56942,11 @@ type IssueChallengeRequestPasskeyOptions struct {
 	RpOrigins []url.URL `json:"rp_origins"`
 	// The user verification the caller asks for. When the release the auth attempt was created under sets
 	// `mfa_enabled: true` in its `authentication` policy, the server raises it. It becomes `required` when
-	// the user of the attempt is known and their user schema does not enable `password`. Otherwise it
-	// becomes at least `preferred`, also for a challenge issued before a user is known. The response field
-	// `payload.public_key.user_verification` holds the value the challenge uses.
+	// the user of the attempt is known and their user schema does not enable `password`, and when the
+	// attempt holds a passkey verified without user verification and no password, so only a passkey with
+	// user verification can complete it. Otherwise it becomes at least `preferred`, also for a challenge
+	// issued before a user is known. The response field `payload.public_key.user_verification` holds the
+	// value the challenge uses.
 	UserVerification OptIssueChallengeRequestPasskeyOptionsUserVerification `json:"user_verification"`
 }
 
@@ -56980,9 +56982,11 @@ func (s *IssueChallengeRequestPasskeyOptions) SetUserVerification(val OptIssueCh
 
 // The user verification the caller asks for. When the release the auth attempt was created under sets
 // `mfa_enabled: true` in its `authentication` policy, the server raises it. It becomes `required` when
-// the user of the attempt is known and their user schema does not enable `password`. Otherwise it
-// becomes at least `preferred`, also for a challenge issued before a user is known. The response field
-// `payload.public_key.user_verification` holds the value the challenge uses.
+// the user of the attempt is known and their user schema does not enable `password`, and when the
+// attempt holds a passkey verified without user verification and no password, so only a passkey with
+// user verification can complete it. Otherwise it becomes at least `preferred`, also for a challenge
+// issued before a user is known. The response field `payload.public_key.user_verification` holds the
+// value the challenge uses.
 type IssueChallengeRequestPasskeyOptionsUserVerification string
 
 const (

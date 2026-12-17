@@ -1405,8 +1405,8 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 		name      string
 		releaseID string
 		withUser  bool
-		// earlier is a passkey check the attempt holds already.
-		earlier       domain.AuthCheck
+		// earlier are checks the attempt holds already, besides the user.
+		earlier       []domain.AuthCheck
 		userSchemaURL string
 		requested     string
 		expect        []func(*mocks.MockAllStatements)
@@ -1497,7 +1497,7 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			name:      "mfa_enabled after a passkey without user verification requires it",
 			releaseID: releaseID,
 			withUser:  true,
-			earlier:   &domain.AuthFactorPasskey{UserID: passkeyUserID},
+			earlier:   []domain.AuthCheck{&domain.AuthFactorPasskey{UserID: passkeyUserID}},
 			requested: "preferred",
 			expect: []func(*mocks.MockAllStatements){
 				release(policyPin, schemaPin), policy(mfaEnabled),
@@ -1509,7 +1509,7 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			name:      "mfa_enabled after a passkey enrolled without user verification requires it",
 			releaseID: releaseID,
 			withUser:  true,
-			earlier:   &domain.AuthFactorPasskeyRegistration{UserID: passkeyUserID},
+			earlier:   []domain.AuthCheck{&domain.AuthFactorPasskeyRegistration{UserID: passkeyUserID}},
 			requested: "preferred",
 			expect: []func(*mocks.MockAllStatements){
 				release(policyPin, schemaPin), policy(mfaEnabled),
@@ -1521,7 +1521,7 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			name:      "mfa_enabled false after a passkey without user verification keeps the caller's value",
 			releaseID: releaseID,
 			withUser:  true,
-			earlier:   &domain.AuthFactorPasskey{UserID: passkeyUserID},
+			earlier:   []domain.AuthCheck{&domain.AuthFactorPasskey{UserID: passkeyUserID}},
 			requested: "discouraged",
 			expect: []func(*mocks.MockAllStatements){
 				release(policyPin, schemaPin), policy(mfaNotEnabled),
@@ -1530,12 +1530,26 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			want: "discouraged",
 		},
 		{
+			// A password and the passkey prove both factor types: a step-up
+			// with the same security key must not have to verify the user.
+			name:      "mfa_enabled after a password and a passkey without user verification lets the schema decide",
+			releaseID: releaseID,
+			withUser:  true,
+			earlier:   []domain.AuthCheck{&domain.AuthFactorPassword{}, &domain.AuthFactorPasskey{UserID: passkeyUserID}},
+			requested: "discouraged",
+			expect: []func(*mocks.MockAllStatements){
+				release(policyPin, schemaPin), policy(mfaEnabled), user,
+				schema(userSchemaID, withPassword), schema(pinnedSchema, withPassword),
+			},
+			want: "preferred",
+		},
+		{
 			// The schema enables password, so only the earlier passkey could
 			// raise the value to required.
 			name:      "mfa_enabled after a passkey with user verification lets the schema decide",
 			releaseID: releaseID,
 			withUser:  true,
-			earlier:   &domain.AuthFactorPasskey{UserID: passkeyUserID, UserVerified: true},
+			earlier:   []domain.AuthCheck{&domain.AuthFactorPasskey{UserID: passkeyUserID, UserVerified: true}},
 			requested: "discouraged",
 			expect: []func(*mocks.MockAllStatements){
 				release(policyPin, schemaPin), policy(mfaEnabled), user,
@@ -1603,9 +1617,7 @@ func TestAuthAttemptService_IssuePasskeyChallenge_UserVerification(t *testing.T)
 			if tt.withUser {
 				attempt.Checks = []domain.AuthCheck{&domain.AuthFactorUser{UserID: passkeyUserID}}
 			}
-			if tt.earlier != nil {
-				attempt.Checks = append(attempt.Checks, tt.earlier)
-			}
+			attempt.Checks = append(attempt.Checks, tt.earlier...)
 			var setChallenge domain.AuthChallenge
 			stmts := mocks.NewMockAllStatements(ctrl)
 			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).Return(attempt, nil)

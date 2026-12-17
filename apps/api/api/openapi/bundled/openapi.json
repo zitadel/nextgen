@@ -32790,7 +32790,7 @@
               },
               "user_verification": {
                 "type": "string",
-                "description": "The user verification the caller asks for. When the release the auth\nattempt was created under sets `mfa_enabled: true` in its\n`authentication` policy, the server raises it. It becomes `required`\nwhen the user of the attempt is known and their user schema does not\nenable `password`. Otherwise it becomes at least `preferred`, also for\na challenge issued before a user is known. The response field\n`payload.public_key.user_verification` holds the value the challenge\nuses.\n",
+                "description": "The user verification the caller asks for. When the release the auth\nattempt was created under sets `mfa_enabled: true` in its\n`authentication` policy, the server raises it. It becomes `required`\nwhen the user of the attempt is known and their user schema does not\nenable `password`, and when the attempt holds a passkey verified\nwithout user verification and no password, so only a passkey with\nuser verification can complete it. Otherwise it becomes at least\n`preferred`, also for a challenge issued before a user is known. The\nresponse field `payload.public_key.user_verification` holds the value\nthe challenge uses.\n",
                 "enum": [
                   "required",
                   "preferred",

@@ -985,19 +985,13 @@ func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attemp
 	if !mfaEnabled {
 		return challenge.UserVerification, nil
 	}
-	// After a passkey without user verification, an enrollment included, only
-	// one with it can still help, and required_factors lists the passkey for
-	// that. Asking less would let the same authenticator skip it again.
-	var passkeyChecked, userVerified bool
-	for _, check := range attempt.Checks {
-		switch factor := check.(type) {
-		case *domain.AuthFactorPasskey:
-			passkeyChecked, userVerified = true, userVerified || factor.UserVerified
-		case *domain.AuthFactorPasskeyRegistration:
-			passkeyChecked, userVerified = true, userVerified || factor.UserVerified
-		}
-	}
-	if passkeyChecked && !userVerified {
+	// A passkey check, an enrollment included, that leaves the attempt short
+	// of two factor types verified no user: another passkey helps only with
+	// user verification, and required_factors lists the passkey for that.
+	// Asking less would let the same authenticator skip it again. With a
+	// password the attempt has both types, so a step-up keeps the schema's
+	// value and a security key without a PIN still works.
+	if _, ok := attempt.FactorByClass(domain.AuthCheckTypePasskey); ok && domain.FactorTypes(attempt.Checks) < 2 {
 		return string(protocol.VerificationRequired), nil
 	}
 	schemaURL := challenge.UserSchemaURL
