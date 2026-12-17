@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Box, ChevronDown, Lock, Plus, User } from "lucide-react";
+import { Box, ChevronDown, Lock, Plus, UserRound } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { CARD_ACTION_BUTTON } from "@/components/detail-page";
@@ -235,7 +235,7 @@ function UsersTable({
 
   if (rows.length === 0 && !paging.hasMore) {
     return (
-      <ResourceEmpty icon={User} title={empty.title}>
+      <ResourceEmpty icon={UserRound} title={empty.title}>
         {empty.description}
       </ResourceEmpty>
     );

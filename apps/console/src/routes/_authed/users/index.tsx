@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { Plus, User } from "lucide-react";
+import { Plus, User, UserRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MONO_VALUE, SECONDARY_LINK } from "@/components/typography";
 import { CLI, CliCommand } from "@/components/cli-hint";
@@ -271,7 +271,7 @@ function UsersScreen() {
       {rows.length === 0 && !loaded.q && !filtered ? (
         <div className={RESOURCE_TABLE_TOP}>
           <ResourceEmpty
-            icon={User}
+            icon={UserRound}
             title="No users yet"
             docsHref={`${DOCS_URL}/reference/api/users`}
           >

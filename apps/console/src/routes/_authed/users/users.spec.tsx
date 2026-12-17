@@ -2013,11 +2013,9 @@ describe("users screen", () => {
     await renderUsers(scopedPath("/users"));
 
     expect(await screen.findByRole("heading", { name: "No users yet" })).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "npx @zitadel/cli@latest user create --schema <schema> --attributes <key>=<value>",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("code")).toHaveTextContent(
+      "npx @zitadel/cli@latest user create --schema <schema> --attributes <key>=<value>",
+    );
     expect(screen.getByRole("link", { name: "Read documentation" })).toHaveAttribute(
       "href",
       "https://preview.zitadel.com/docs/reference/api/users",

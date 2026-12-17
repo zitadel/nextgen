@@ -99,9 +99,9 @@ describe("teams screen", () => {
 
     expect(await screen.findByRole("heading", { name: "No teams yet" })).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
-    expect(
-      screen.getByText('npx @zitadel/cli@latest team create --name "My team"'),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("code")).toHaveTextContent(
+      'npx @zitadel/cli@latest team create --name "My team"',
+    );
     const docs = screen.getByRole("link", { name: "Read documentation" });
     expect(docs).toHaveAttribute("href", "https://preview.zitadel.com/docs/reference/api/teams");
     expect(docs).toHaveAttribute("target", "_blank");
