@@ -343,7 +343,8 @@ func mapQuerySessionsToService(projectID string, req *api.QuerySessionsRequest) 
 // RevokeSession ends a session for whoever holds session#revoker on it (ADR
 // 094 §3): its own user, an admin of its project, or an operator.
 func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionParams) (api.RevokeSessionRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.SessionID), sessionAccess, opDelete)
+	sessionID := string(params.SessionID)
+	projectID, err := h.requireResourceAccess(ctx, sessionID, sessionAccess, opDelete)
 	if err != nil {
 		if errors.Is(err, errResourceGone) {
 			return &api.RevokeSessionNoContent{}, nil
@@ -352,7 +353,7 @@ func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionPara
 	}
 	input := service.DeleteSessionInput{
 		ProjectID: projectID,
-		SessionID: string(params.SessionID),
+		SessionID: sessionID,
 	}
 
 	err = h.sessionService.Delete(ctx, input)
@@ -363,7 +364,7 @@ func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionPara
 	// session RevokeMySession would sign out). A token, a secret or the cookie
 	// of another session is unrelated to the revoked session, so the caller's
 	// cookie stays as it is.
-	return &api.RevokeSessionNoContent{SetCookie: ownSessionCookieCleared(ctx, string(params.SessionID))}, nil
+	return &api.RevokeSessionNoContent{SetCookie: ownSessionCookieCleared(ctx, sessionID)}, nil
 }
 
 // ownSessionCookieCleared returns the cleared session cookie when the request
