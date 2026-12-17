@@ -19,6 +19,10 @@ import (
 // fakeAuthAttempts captures the AuthAttemptService calls FlowAuthAttempts
 // drives so tests can assert the issue-then-verify sequencing.
 type fakeAuthAttempts struct {
+	// requirementsUnmet is what CheckRequirements sets on the attempt.
+	requirementsUnmet bool
+	// refusing is what the last CheckRequirements was called with.
+	refusing         bool
 	createIn         service.CreateAuthAttemptInput
 	createAttempt    *domain.AuthAttempt
 	createErr        error
@@ -56,6 +60,12 @@ func (f *fakeAuthAttempts) Create(_ context.Context, in service.CreateAuthAttemp
 func (f *fakeAuthAttempts) GetByID(_ context.Context, projectID, attemptID string) (*domain.AuthAttempt, error) {
 	f.getByIDProjectID, f.getByIDAttemptID = projectID, attemptID
 	return f.createAttempt, nil
+}
+
+func (f *fakeAuthAttempts) CheckRequirements(_ context.Context, attempt *domain.AuthAttempt, refusing bool) error {
+	f.refusing = refusing
+	attempt.RequirementsUnmet = f.requirementsUnmet
+	return nil
 }
 
 func (f *fakeAuthAttempts) IssueChallenge(_ context.Context, in service.IssueChallengeInput) (*domain.AuthAttempt, error) {
@@ -155,19 +165,21 @@ func TestFlowAuthAttempts_Usable(t *testing.T) {
 		name    string
 		attempt *domain.AuthAttempt
 		readErr error
+		wantErr error
 		usable  bool
 	}{
 		{name: "live", attempt: &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", CreatedAt: time.Now(), TimeToLive: new(time.Hour)}, usable: true},
 		{name: "expired", attempt: &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", CreatedAt: time.Now().Add(-time.Hour), TimeToLive: new(time.Minute)}},
 		{name: "handed off", attempt: &domain.AuthAttempt{ProjectID: "proj", ID: "att-1", HandoffToken: &domain.HandoffToken{}}},
-		{name: "read fails", readErr: readFailed},
+		{name: "deleted", readErr: domain.ErrAuthAttemptNotFound()},
+		{name: "read fails", readErr: readFailed, wantErr: readFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			flowAttempts := service.NewFlowAuthAttempts(&fakeAuthAttempts{}, attemptDB(t, tc.attempt, tc.readErr), nil, nil)
 
 			usable, err := flowAttempts.Usable(t.Context(), "proj", "att-1")
-			if tc.readErr != nil {
-				require.ErrorIs(t, err, tc.readErr)
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
 				return
 			}
 			require.NoError(t, err)
@@ -488,6 +500,42 @@ func TestFlowAuthAttempts_UnsupportedChallenge(t *testing.T) {
 	require.Error(t, err)
 	assert.Nil(t, fake.issueIn.Challenge)
 	assert.Nil(t, fake.verifyIn.Proof)
+}
+
+// The consent step is asked only of an attempt a handoff would accept, so an
+// attempt the authentication policy denies is not completed.
+func TestFlowAuthAttempts_Completed(t *testing.T) {
+	for name, tc := range map[string]struct {
+		readErr           error
+		wantErr           error
+		requirementsUnmet bool
+		want              bool
+	}{
+		"a verified password":                   {want: true},
+		"a verified password the policy denies": {requirementsUnmet: true},
+		"a deleted attempt":                     {readErr: domain.ErrAuthAttemptNotFound(), wantErr: domain.ErrFlowRestartRequired()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj-1", "att-1").
+				Return(&domain.AuthAttempt{Checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}}, tc.readErr)
+			pool := servicemocks.NewMockPool(ctrl)
+			pool.EXPECT().Statements().Return(stmts)
+			fake := &fakeAuthAttempts{requirementsUnmet: tc.requirementsUnmet}
+			flowAttempts := service.NewFlowAuthAttempts(fake, pool, nil, nil)
+
+			got, err := flowAttempts.Completed(t.Context(), "proj-1", "att-1")
+
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, got)
+			assert.False(t, fake.refusing, "a read of the state records no denial")
+		})
+	}
 }
 
 func attemptWithHandoff(t *testing.T, handedOffAt time.Time) *domain.AuthAttempt {

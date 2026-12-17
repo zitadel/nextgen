@@ -17,7 +17,6 @@ import {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "../../index";
 
 configureZitadel({ projectId: "vue-me", proxyPath: "/__nextgen" });
@@ -44,7 +43,6 @@ const HOOKS = {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 };
 
 const Profile = defineComponent({

@@ -9,9 +9,9 @@ import type { BrandingRevision } from "./branding-palette";
 export async function fetchLatestBranding(
   projectId: string,
 ): Promise<BrandingRevision | undefined> {
-  const revisions = await api.listBranding({ project_id: projectId, limit: 1 });
+  const revisions = await api.listBranding(projectId, { limit: 1 });
   const latest = revisions.branding[0];
   if (!latest) return undefined;
-  const found = await api.getBranding(latest.id);
+  const found = await api.getBranding(projectId, latest.id);
   return found.branding as BrandingRevision;
 }

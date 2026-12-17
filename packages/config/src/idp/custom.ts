@@ -3,11 +3,11 @@ import type { CallbackGuidance } from "./provider.js";
 import type { ConnectionSlug, DisplayName, Issuer, Scopes } from "./types.js";
 
 /**
- * What `--provider` takes to mean "an OIDC provider the catalog does not
- * list". It is not a catalog entry and has no slug of its own: the developer
- * names the connection.
+ * What `connection add` takes to mean "an OpenID Connect provider the catalog
+ * does not list". It is not a catalog entry and has no slug of its own: the
+ * developer names the connection.
  */
-export const CUSTOM_PROVIDER = "custom";
+export const CUSTOM_PROVIDER = "oidc";
 
 /** The connection's own settings, supplied by the developer. */
 export type CustomOidcInput = {

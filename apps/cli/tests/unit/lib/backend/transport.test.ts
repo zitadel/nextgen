@@ -29,7 +29,7 @@ describe("request", () => {
 
   it("says why no response came, so the failure can be worded", async () => {
     await expect(request(CLOSED, { method: "POST" })).rejects.toMatchObject({
-      reason: "unreachable",
+      why: "unreachable",
     });
   });
 
@@ -53,7 +53,7 @@ describe("request", () => {
     };
 
     await expect(request(answeringUrl, { method: "GET" }, {}, read)).rejects.toMatchObject({
-      reason: "unreadable",
+      why: "unreadable",
     });
   });
 

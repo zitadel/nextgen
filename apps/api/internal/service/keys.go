@@ -41,11 +41,34 @@ type KeyService interface {
 // ---- Implementation -------------------------------------------------------------
 
 type keyService struct {
-	db                    *DB
-	masterKeys            domain.MasterKeys
-	crypterCache          cache.Cache[CrypterCacheKey, op.Crypto]
-	signingKeyCache       cache.Cache[SigningKeyCacheKey, domain.SigningKey]
-	publicSigningKeyCache cache.Cache[SigningKeyCacheKey, []jose.JSONWebKey]
+	db                        *DB
+	masterKeys                domain.MasterKeys
+	crypterCache              cache.Cache[CrypterCacheKey, op.Crypto]
+	encryptionKeyCache        cache.Cache[CrypterCacheKey, domain.EncryptionKey]
+	projectEncryptionKeyCache cache.Cache[ProjectEncryptionKeyCacheKey, domain.EncryptionKey]
+	signingKeyCache           cache.Cache[SigningKeyCacheKey, domain.SigningKey]
+	publicSigningKeyCache     cache.Cache[SigningKeyCacheKey, []jose.JSONWebKey]
+}
+
+// KeyServiceOption configures a KeyService.
+type KeyServiceOption func(*keyService)
+
+// WithEncryptionKeyCache caches encryption key rows, still wrapped, by
+// (id, algorithm), sparing direct GetEncryptionKey callers (such as
+// RefreshService.Open) a database lookup on warm keys.
+//
+// Nothing invalidates an entry. That is safe only because a row's one change,
+// the re-wrap in MigrateToLatestMasterKey, leaves the old master key loaded
+// until a restart, which also empties the cache. Whoever adds a key state
+// change (revoke, disable) must invalidate entries here.
+func WithEncryptionKeyCache(c cache.Cache[CrypterCacheKey, domain.EncryptionKey]) KeyServiceOption {
+	return func(s *keyService) { s.encryptionKeyCache = c }
+}
+
+// WithProjectEncryptionKeyCache caches each project's active encryption key
+// per purpose, avoiding a database lookup on every GetProjectCrypter call.
+func WithProjectEncryptionKeyCache(c cache.Cache[ProjectEncryptionKeyCacheKey, domain.EncryptionKey]) KeyServiceOption {
+	return func(s *keyService) { s.projectEncryptionKeyCache = c }
 }
 
 func NewKeyService(
@@ -54,19 +77,31 @@ func NewKeyService(
 	crypterCache cache.Cache[CrypterCacheKey, op.Crypto],
 	signingKeyCache cache.Cache[SigningKeyCacheKey, domain.SigningKey],
 	publicSigningKeyCache cache.Cache[SigningKeyCacheKey, []jose.JSONWebKey],
+	opts ...KeyServiceOption,
 ) KeyService {
-	return &keyService{
-		db:                    db,
-		masterKeys:            masterKeys,
-		crypterCache:          crypterCache,
-		signingKeyCache:       signingKeyCache,
-		publicSigningKeyCache: publicSigningKeyCache,
+	s := &keyService{
+		db:                        db,
+		masterKeys:                masterKeys,
+		crypterCache:              crypterCache,
+		encryptionKeyCache:        cache.Disabled[CrypterCacheKey, domain.EncryptionKey]{},
+		projectEncryptionKeyCache: cache.Disabled[ProjectEncryptionKeyCacheKey, domain.EncryptionKey]{},
+		signingKeyCache:           signingKeyCache,
+		publicSigningKeyCache:     publicSigningKeyCache,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 type CrypterCacheKey struct {
 	KeyID     string
 	Algorithm jose.ContentEncryption
+}
+
+type ProjectEncryptionKeyCacheKey struct {
+	ProjectID string
+	Purpose   domain.EncryptionKeyPurpose
 }
 
 type SigningKeyCacheKey struct {
@@ -97,10 +132,13 @@ func (s *keyService) GetEncryptionKey(ctx context.Context, keyID string, algorit
 	ctx, end := startSpan(ctx, "KeyService.GetEncryptionKey")
 	defer end(&err)
 
-	key, err := s.db.Statements().GetEncryptionKey(ctx, database.And(
-		database.Equal(database.Col(domain.EncryptionKeyFieldID), keyID),
-		database.Equal(database.Col(domain.EncryptionKeyFieldAlgorithm), algorithm),
-	))
+	cacheKey := CrypterCacheKey{KeyID: keyID, Algorithm: algorithm}
+	if cached, ok := s.encryptionKeyCache.Get(cacheKey); ok {
+		setCacheHit(ctx, true)
+		return new(cached), nil
+	}
+
+	key, keks, err := s.db.Statements().GetEncryptionKeyWithKEKs(ctx, keyID, algorithm)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return nil, domain.ErrEncryptionKeyNotFound()
@@ -112,7 +150,19 @@ func (s *keyService) GetEncryptionKey(ctx context.Context, keyID string, algorit
 		}
 		return nil, domain.ErrInternal(err).WithMessage("failed to get encryption key from the database")
 	}
+	s.cacheEncryptionKeys(key, keks)
 	return key, nil
+}
+
+func (s *keyService) cacheEncryptionKeys(target *domain.EncryptionKey, keks []*domain.EncryptionKey) {
+	if target != nil {
+		s.encryptionKeyCache.Add(CrypterCacheKey{KeyID: target.ID, Algorithm: target.Algorithm}, *target)
+	}
+	for _, k := range keks {
+		if k != nil {
+			s.encryptionKeyCache.Add(CrypterCacheKey{KeyID: k.ID, Algorithm: k.Algorithm}, *k)
+		}
+	}
 }
 
 // GetCrypter returns the crypter for the given key id, reading the key and
@@ -124,42 +174,110 @@ func (s *keyService) GetCrypter(ctx context.Context, keyID string, algorithm jos
 	ctx, end := startSpan(ctx, "KeyService.GetCrypter")
 	defer end(&err)
 
-	crypter, ok := s.crypterCache.Get(CrypterCacheKey{KeyID: keyID, Algorithm: algorithm})
+	return s.getCrypterBody(ctx, keyID, algorithm, nil)
+}
+
+func (s *keyService) getCrypter(ctx context.Context, keyID string, algorithm jose.ContentEncryption, prefetched map[CrypterCacheKey]*domain.EncryptionKey) (_ op.Crypto, err error) {
+	ctx, end := startSpan(ctx, "KeyService.GetCrypter")
+	defer end(&err)
+
+	return s.getCrypterBody(ctx, keyID, algorithm, prefetched)
+}
+
+func (s *keyService) getCrypterBody(ctx context.Context, keyID string, algorithm jose.ContentEncryption, prefetched map[CrypterCacheKey]*domain.EncryptionKey) (op.Crypto, error) {
+	cacheKey := CrypterCacheKey{KeyID: keyID, Algorithm: algorithm}
+	crypter, ok := s.crypterCache.Get(cacheKey)
 	setCacheHit(ctx, ok)
 	if ok {
 		return crypter, nil
 	}
 
-	key, err := s.GetEncryptionKey(ctx, keyID, algorithm)
+	if key, ok := prefetched[cacheKey]; ok {
+		return s.getCrypterOfKey(ctx, key, prefetched)
+	}
+	if cached, ok := s.encryptionKeyCache.Get(cacheKey); ok {
+		return s.getCrypterOfKey(ctx, new(cached), prefetched)
+	}
+
+	key, keks, err := s.loadEncryptionKeyWithKEKs(ctx, keyID, algorithm)
 	if err != nil {
 		return nil, err
 	}
-	return s.getCrypterOfKey(ctx, key)
+	s.cacheEncryptionKeys(key, keks)
+	return s.getCrypterOfKey(ctx, key, indexEncryptionKeys(keks))
+}
+
+func (s *keyService) loadEncryptionKeyWithKEKs(ctx context.Context, keyID string, algorithm jose.ContentEncryption) (_ *domain.EncryptionKey, _ []*domain.EncryptionKey, err error) {
+	ctx, end := startSpan(ctx, "KeyService.GetEncryptionKey")
+	defer end(&err)
+
+	key, keks, err := s.db.Statements().GetEncryptionKeyWithKEKs(ctx, keyID, algorithm)
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return nil, nil, domain.ErrEncryptionKeyNotFound()
+		}
+		if mapped := mapStorageError(err); mapped != err {
+			return nil, nil, mapped
+		}
+		return nil, nil, domain.ErrInternal(err).WithMessage("failed to get encryption key from the database")
+	}
+	return key, keks, nil
+}
+
+func indexEncryptionKeys(keys []*domain.EncryptionKey) map[CrypterCacheKey]*domain.EncryptionKey {
+	if len(keys) == 0 {
+		return nil
+	}
+	m := make(map[CrypterCacheKey]*domain.EncryptionKey, len(keys))
+	for _, k := range keys {
+		if k != nil {
+			m[CrypterCacheKey{KeyID: k.ID, Algorithm: k.Algorithm}] = k
+		}
+	}
+	return m
 }
 
 func (s *keyService) GetProjectEncryptionKey(ctx context.Context, projectID string, purpose domain.EncryptionKeyPurpose) (_ *domain.EncryptionKey, err error) {
 	ctx, end := startSpan(ctx, "KeyService.GetProjectEncryptionKey")
 	defer end(&err)
 
-	key, err := s.db.Statements().GetEncryptionKey(ctx, database.And(
-		database.Equal(database.Col(domain.EncryptionKeyFieldProjectID), projectID),
-		database.Equal(database.Col(domain.EncryptionKeyFieldState), domain.KeyStateActive),
-		database.Equal(database.Col(domain.EncryptionKeyFieldPurpose), purpose),
-	))
+	key, _, err := s.getProjectEncryptionKeyBody(ctx, projectID, purpose)
+	return key, err
+}
+
+func (s *keyService) getProjectEncryptionKey(ctx context.Context, projectID string, purpose domain.EncryptionKeyPurpose) (_ *domain.EncryptionKey, _ []*domain.EncryptionKey, err error) {
+	ctx, end := startSpan(ctx, "KeyService.GetProjectEncryptionKey")
+	defer end(&err)
+
+	return s.getProjectEncryptionKeyBody(ctx, projectID, purpose)
+}
+
+func (s *keyService) getProjectEncryptionKeyBody(ctx context.Context, projectID string, purpose domain.EncryptionKeyPurpose) (*domain.EncryptionKey, []*domain.EncryptionKey, error) {
+	cacheKey := ProjectEncryptionKeyCacheKey{ProjectID: projectID, Purpose: purpose}
+	cachedKey, ok := s.projectEncryptionKeyCache.Get(cacheKey)
+	setCacheHit(ctx, ok)
+	if ok {
+		return new(cachedKey), nil, nil
+	}
+
+	key, keks, err := s.db.Statements().GetProjectEncryptionKeyWithKEKs(ctx, projectID, purpose)
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return nil, domain.ErrEncryptionKeyNotFound()
+			return nil, nil, domain.ErrEncryptionKeyNotFound()
 		}
-		return nil, domain.ErrInternal(err).WithMessage("failed to get encryption key from the database")
+		return nil, nil, domain.ErrInternal(err).WithMessage("failed to get encryption key from the database")
 	}
-	return key, nil
+
+	s.projectEncryptionKeyCache.Add(cacheKey, *key)
+	s.cacheEncryptionKeys(key, keks)
+	return key, keks, nil
 }
 
 func (s *keyService) GetProjectCrypter(ctx context.Context, projectID string, purpose domain.EncryptionKeyPurpose) (_ op.Crypto, err error) {
 	ctx, end := startSpan(ctx, "KeyService.GetProjectCrypter")
 	defer end(&err)
 
-	key, err := s.GetProjectEncryptionKey(ctx, projectID, purpose)
+	key, keks, err := s.getProjectEncryptionKey(ctx, projectID, purpose)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +286,7 @@ func (s *keyService) GetProjectCrypter(ctx context.Context, projectID string, pu
 	if ok {
 		return crypter, nil
 	}
-	return s.getCrypterOfKey(ctx, key)
+	return s.getCrypterOfKey(ctx, key, indexEncryptionKeys(keks))
 }
 
 // setCacheHit records on the span in ctx whether the crypter cache answered.
@@ -185,7 +303,7 @@ func setCacheHit(ctx context.Context, hit bool) {
 // a second lookup here would record a second miss for one request -- and a
 // fourth for a key wrapped by a project KEK, which resolves through here twice.
 // The hit rate this cache exists to report would understate itself.
-func (s *keyService) getCrypterOfKey(ctx context.Context, key *domain.EncryptionKey) (op.Crypto, error) {
+func (s *keyService) getCrypterOfKey(ctx context.Context, key *domain.EncryptionKey, prefetched map[CrypterCacheKey]*domain.EncryptionKey) (op.Crypto, error) {
 	jweHeader, err := domain.DecodeJWEHeader(key.Key)
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to decode decryption key")
@@ -204,9 +322,10 @@ func (s *keyService) getCrypterOfKey(ctx context.Context, key *domain.Encryption
 	if masterKey := s.masterKeys.GetByKeyID(jweHeader.KeyID); masterKey != nil {
 		kek, kind = masterKey, metrics.KeyKindMaster
 	} else {
-		// A database read and a recursion, both of which the cache above spares
-		// every caller after the first.
-		resolved, err := s.GetCrypter(ctx, jweHeader.KeyID, jweHeader.EncryptionAlgorithm)
+		// A database read (spared when prefetched with the target key) and a
+		// recursion, both of which the cache above spares every caller after
+		// the first.
+		resolved, err := s.getCrypter(ctx, jweHeader.KeyID, jweHeader.EncryptionAlgorithm, prefetched)
 		if err != nil {
 			return nil, err
 		}
@@ -452,6 +571,7 @@ func (s *keyService) MigrateToLatestMasterKey(ctx context.Context) (err error) {
 			errs = append(errs, domain.ErrInternal(err).WithMessage("failed to save migrated key to the database"))
 			continue
 		}
+		s.encryptionKeyCache.Add(CrypterCacheKey{KeyID: key.ID, Algorithm: key.Algorithm}, *key)
 		rewrapped++
 	}
 

@@ -55,9 +55,10 @@ function sessionErrorDetail(
 
 /**
  * The signed-in identity and the sign-out call shared by `<zitadel-session>`
- * and `<zitadel-logout>`: `GET /sessions/me` once a project is resolvable, again
- * on re-attach and on `zitadel-session-changed`, and `DELETE /sessions/me` that
- * fires `zitadel-signout` on success.
+ * and `<zitadel-logout>`: `GET /projects/{project_id}/sessions/me` once a project
+ * is resolvable, again on re-attach and on `zitadel-session-changed`, and
+ * `DELETE /projects/{project_id}/sessions/me` that fires `zitadel-signout` on
+ * success.
  *
  * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The session was revoked; carries the display and identifier.
  * @fires {CustomEvent<ZitadelSessionErrorDetail>} zitadel-session-error - Loading the session or signing out failed with something other than the backend's no-session answer.
@@ -95,6 +96,18 @@ export class SessionController implements ReactiveController {
     this.currentRead?.abort();
     this.currentRead = undefined;
     this.startRead();
+  };
+
+  /**
+   * Reads the identity again once something else on the page has signed the user out. The host's
+   * own sign-out is handled by {@link SessionController.signOut}.
+   *
+   * @param event - The `zitadel-signout` event.
+   */
+  private readonly onSignedOut = (event: Event): void => {
+    if (!event.composedPath().includes(this.host)) {
+      this.onSessionChanged();
+    }
   };
 
   /**
@@ -138,6 +151,7 @@ export class SessionController implements ReactiveController {
   hostConnected(): void {
     this.startRead();
     document.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
+    document.addEventListener("zitadel-signout", this.onSignedOut);
   }
 
   /**
@@ -148,6 +162,7 @@ export class SessionController implements ReactiveController {
     this.currentRead?.abort();
     this.currentRead = undefined;
     document.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
+    document.removeEventListener("zitadel-signout", this.onSignedOut);
   }
 
   /**
@@ -206,7 +221,7 @@ export class SessionController implements ReactiveController {
     let ended: boolean;
     try {
       const { client, project } = this.resolve();
-      ended = await revokeSession(client, project.projectId);
+      ended = await revokeSession(client, project);
     } catch (error) {
       const detail = sessionErrorDetail(error, "signout");
       this.errorMessage = detail.message;
@@ -257,7 +272,7 @@ export class SessionController implements ReactiveController {
   private async loadIdentity({ client, project }: Resolved, signal: AbortSignal): Promise<void> {
     try {
       let noSession = false;
-      const session = await getSession(client, project.projectId).catch((error: unknown) => {
+      const session = await getSession(client, project).catch((error: unknown) => {
         if (isNoSession(error)) {
           noSession = true;
           return null;

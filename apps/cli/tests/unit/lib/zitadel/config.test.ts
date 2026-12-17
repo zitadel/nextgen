@@ -854,7 +854,8 @@ describe("ZitadelConfig.scaffold", () => {
 
       expect(error).toBeInstanceOf(ConflictError);
       expect(error).toMatchObject({
-        hint: expect.stringContaining("Choose another slug for this connection"),
+        reason: "slug-taken",
+        details: { file: ".zitadel/connections/acme.json", slug: "acme" },
       });
     });
   });
@@ -905,7 +906,7 @@ describe("ZitadelConfig.bundle", () => {
     expect(bundle).toEqual({
       schemas: [aUserSchema()],
       flow_definitions: [withoutKey(aLoginFlow(), "$schema")],
-      idps: [aGoogleConnection()],
+      connections: [aGoogleConnection()],
     });
   });
 

@@ -81,7 +81,7 @@ func TestSessionCookieNames(t *testing.T) {
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
 				t.Parallel()
-				resp := do(t, http.MethodGet, "/sessions/me?project_id="+project.ID, tc.https, tc.cookies, nil)
+				resp := do(t, http.MethodGet, "/projects/"+project.ID+"/sessions/me", tc.https, tc.cookies, nil)
 				body, _ := io.ReadAll(resp.Body)
 				require.Equal(t, tc.status, resp.StatusCode, string(body))
 			})
@@ -107,7 +107,7 @@ func TestSessionCookieNames(t *testing.T) {
 				body, err := json.Marshal(map[string]string{"handoff_token": handedOffAttempt(t, project, tc.name)})
 				require.NoError(t, err)
 				req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-					server.URL+client.PathPrefix+"/sessions/exchange?project_id="+project.ID, bytes.NewReader(body))
+					server.URL+client.PathPrefix+"/projects/"+project.ID+"/sessions/exchange", bytes.NewReader(body))
 				require.NoError(t, err)
 				req.Header.Set("Content-Type", "application/json")
 				req.Header.Set("Authorization", "Bearer "+secret)
@@ -127,7 +127,7 @@ func TestSessionCookieNames(t *testing.T) {
 				assert.True(t, set.HttpOnly)
 				assert.Equal(t, http.SameSiteLaxMode, set.SameSite)
 
-				signedOut := do(t, http.MethodDelete, "/sessions/me?project_id="+project.ID, tc.https,
+				signedOut := do(t, http.MethodDelete, "/projects/"+project.ID+"/sessions/me", tc.https,
 					tc.cookie+"="+set.Value, http.Header{internalapi.CSRFHeader: {internalapi.CSRFToken(set.Value)}})
 				require.Equal(t, http.StatusNoContent, signedOut.StatusCode)
 				cleared := onlySessionCookie(t, signedOut)

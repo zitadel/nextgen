@@ -15,7 +15,7 @@ export const CREATED_DESCRIPTION = "This link is shown only once. Copy the invit
  * The one moment the link exists outside the server (root ADR 086 §2): only the
  * create response carries it, so it is shown here and nowhere else. It is
  * wrapped in the message an administrator sends, since the link alone says
- * neither what it grants nor that it runs out.
+ * neither what it gives nor that it runs out.
  *
  * The link is a bearer credential for the role, addressed to nobody: the line
  * under the field says so, as the CLI does when it prints one.
@@ -31,7 +31,7 @@ export function InvitationCreated({
   const hintId = `${fieldId}-hint`;
   const message = invitationMessage(
     projectName,
-    { type: "project_member", project_member: { relation: created.relation } },
+    { type: "project_member", project_member: { role: created.role } },
     created.link,
   );
 

@@ -1,3 +1,4 @@
+import { JsonShapeError } from "@/lib/json-error";
 import { applyEdits, modify } from "jsonc-parser";
 import { stringify } from "safe-stable-stringify";
 
@@ -125,7 +126,7 @@ function detectIndent(source: string): string | number {
 export function parseJsonObject(contents: string, path: string): Record<string, unknown> {
   const value = JSON.parse(contents) as unknown;
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error(`${path} must contain a JSON object`);
+    throw new JsonShapeError(path);
   }
   return value as Record<string, unknown>;
 }

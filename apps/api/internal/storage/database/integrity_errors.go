@@ -315,3 +315,28 @@ func (e *PermissionError) Is(target error) bool {
 func (e *PermissionError) Unwrap() error {
 	return e.original
 }
+
+// GuardError is returned when a write was refused by a condition the
+// statement checked atomically with it: the stored state no longer allows a
+// change the caller decided on from an earlier read. Guard names the rule.
+type GuardError struct {
+	Guard string
+}
+
+// GuardAuthAttemptUser is the rule that an auth attempt's user cannot change
+// once a factor other than the user's identifier is verified on it, and that
+// such a factor binds only to the attempt's verified user.
+const GuardAuthAttemptUser = "auth_attempt_user"
+
+func NewGuardError(guard string) error {
+	return &GuardError{Guard: guard}
+}
+
+func (e *GuardError) Error() string {
+	return fmt.Sprintf("write refused by guard %q", e.Guard)
+}
+
+func (e *GuardError) Is(target error) bool {
+	t, ok := target.(*GuardError)
+	return ok && (t.Guard == "" || t.Guard == e.Guard)
+}

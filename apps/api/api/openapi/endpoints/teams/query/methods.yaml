@@ -1,14 +1,14 @@
 post:
   operationId: queryTeams
   x-zitadel-cli: team list
+  x-zitadel-availability: both
   x-zitadel-read-only: true
   summary: Query teams
   description: |
     Returns a page of a project's teams.
 
     Pass the response's `next_page_token` as `page_token` to fetch the next
-    page. `project_id` names the project to list; without it, the credential's
-    own project is listed.
+    page.
   tags:
     - Teams
   security:
@@ -16,7 +16,7 @@ post:
         - team.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../components/parameters/project-id-query.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
     description: Request to query the teams of a project.
     required: true

@@ -39,12 +39,17 @@ export function releaseRevoked(deployment: Deployment): boolean {
 
 /** Every deployment the filter matches, across pages. */
 async function listAllDeployments(
+  projectId: string,
   params: Omit<ListDeploymentsParams, "limit" | "page_token">,
 ): Promise<Deployment[]> {
   const all: Deployment[] = [];
   let pageToken: string | undefined;
   do {
-    const page = await api.listDeployments({ ...params, limit: PAGE_SIZE, page_token: pageToken });
+    const page = await api.listDeployments(projectId, {
+      ...params,
+      limit: PAGE_SIZE,
+      page_token: pageToken,
+    });
     all.push(...page.deployments);
     pageToken = page.next_page_token ?? undefined;
   } while (pageToken);
@@ -56,7 +61,7 @@ export async function listReleaseDeployments(
   projectId: string,
   releaseId: string,
 ): Promise<Deployment[]> {
-  return listAllDeployments({ project_id: projectId, release_id: releaseId });
+  return listAllDeployments(projectId, { release_id: releaseId });
 }
 
 /** One page of the project's deployments, newest first. */
@@ -69,8 +74,7 @@ export async function listProjectDeployments(
   projectId: string,
   pageToken?: string,
 ): Promise<DeploymentPage> {
-  const page = await api.listDeployments({
-    project_id: projectId,
+  const page = await api.listDeployments(projectId, {
     expand: EXPAND_RELEASE,
     limit: LIST_PAGE_SIZE,
     page_token: pageToken,
@@ -95,8 +99,7 @@ export async function listPrimaryOrigins(projectId: string): Promise<string[]> {
  * when a deploy changes nothing.
  */
 export async function livePrimaryDeployment(projectId: string): Promise<Deployment | undefined> {
-  const live = await listAllDeployments({
-    project_id: projectId,
+  const live = await listAllDeployments(projectId, {
     live: true,
     expand: EXPAND_RELEASE,
   });
@@ -115,15 +118,12 @@ export function deployToPrimary(
   releaseId: string,
   input: { message?: string; expectedDeploymentId?: string },
 ) {
-  return api.createDeployment(
-    {
-      release_id: releaseId,
-      targets: PRIMARY_TARGET,
-      ...(input.message ? { message: input.message } : {}),
-      ...(input.expectedDeploymentId ? { expected_deployment_id: input.expectedDeploymentId } : {}),
-    },
-    { project_id: projectId },
-  );
+  return api.createDeployment(projectId, {
+    release_id: releaseId,
+    targets: PRIMARY_TARGET,
+    ...(input.message ? { message: input.message } : {}),
+    ...(input.expectedDeploymentId ? { expected_deployment_id: input.expectedDeploymentId } : {}),
+  });
 }
 
 /**
@@ -179,7 +179,7 @@ export function returningOrigins(
 
 export async function listRollbackTargets(projectId: string): Promise<RollbackTargets> {
   const [history, primaryOrigins] = await Promise.all([
-    listAllDeployments({ project_id: projectId, expand: EXPAND_RELEASE }),
+    listAllDeployments(projectId, { expand: EXPAND_RELEASE }),
     listPrimaryOrigins(projectId),
   ]);
   const primary = history.filter((deployment) => deployment.kind === "primary");
@@ -204,12 +204,8 @@ export function rollbackDeployment(
   deploymentId: string,
   input: { message?: string; expectedDeploymentId?: string },
 ) {
-  return api.rollbackDeployment(
-    deploymentId,
-    { project_id: projectId },
-    {
-      ...(input.message ? { message: input.message } : {}),
-      ...(input.expectedDeploymentId ? { expected_deployment_id: input.expectedDeploymentId } : {}),
-    },
-  );
+  return api.rollbackDeployment(projectId, deploymentId, {
+    ...(input.message ? { message: input.message } : {}),
+    ...(input.expectedDeploymentId ? { expected_deployment_id: input.expectedDeploymentId } : {}),
+  });
 }

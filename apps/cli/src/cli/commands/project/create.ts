@@ -209,7 +209,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       if (isCancellation(error) || this.signal.aborted) {
         throw error;
       }
-      throw ProjectCreate.namingTheProject(error, created.id);
+      throw this.namingTheProject(error, created.id);
     });
     const mcp = await this.connectMcpClient(project, server);
     const ownership = await this.attachToLocalAdmin(project, created, server);
@@ -323,8 +323,8 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
    * @param projectId - The project the server made.
    * @returns The error to end the run with, with the project's id in its message and details.
    */
-  private static namingTheProject(error: unknown, projectId: string): ZitadelError {
-    const cause = toZitadelError(error);
+  private namingTheProject(error: unknown, projectId: string): ZitadelError {
+    const cause = this.worded(error);
     const id = escapeControlCharacters(projectId);
     return new ZitadelError(
       cause.code,
@@ -408,7 +408,7 @@ export default class ProjectCreate extends Telemetered(Previewable(ServerCommand
       await this.folder
         .checkWritable(target.path, { sensitive: target.sensitive === true })
         .catch((error: unknown) => {
-          const cause = toZitadelError(error);
+          const cause = this.worded(error);
           throw new ZitadelError(cause.code, `Cannot write ${target.path}: ${cause.message}`, {
             hint: `Nothing was created. ${cause.hint ?? "Make the file writable, then run the command again."}`,
             ...(cause.details === undefined ? {} : { details: cause.details }),

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { realpath } from "node:fs/promises";
-import { join } from "node:path";
+import { chmod, mkdir, realpath, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { forwardedArgs, isDirectRun, run, runCapture } from "./dev-process.mjs";
@@ -69,7 +69,7 @@ async function commandVersion() {
  * (apps/server-<platform>, its build-binary task), into the bin/ its npm
  * package ships.
  */
-async function commandBinary(_options, cwd = process.cwd()) {
+async function commandBinary(options, cwd = process.cwd()) {
   const here = await realpath(cwd);
   let platformPackage;
   for (const entry of SERVER_PLATFORM_PACKAGES) {
@@ -79,6 +79,10 @@ async function commandBinary(_options, cwd = process.cwd()) {
     throw new Error(`release binary runs in a server platform package, not in ${cwd}`);
   }
   const output = packageBinaryPath(repoRoot, platformPackage);
+  if (options.hostBinaryOnly && !isHostPlatform(platformPackage)) {
+    await writePlaceholderBinary(output, platformPackage);
+    return;
+  }
   const release = await readServerRelease(repoRoot);
   await buildServerBinaries({
     repoRoot,
@@ -87,6 +91,36 @@ async function commandBinary(_options, cwd = process.cwd()) {
     platforms: [platformPackage],
     output: () => output,
   });
+}
+
+/**
+ * Whether this machine runs the given platform's binary: the only platform
+ * package whose binary the journeys start (they install the CLI, which
+ * resolves its platform package by the host's os and cpu).
+ */
+export function isHostPlatform(platform, host = process) {
+  const goos = { darwin: "darwin", linux: "linux", win32: "windows" }[host.platform];
+  const goarch = { arm64: "arm64", x64: "amd64" }[host.arch];
+  return platform.goos === goos && platform.goarch === goarch;
+}
+
+/**
+ * RELEASE_HOST_BINARY_ONLY=1 (ci.yml, pull requests only): an executable that
+ * only says it was never built, in place of another platform's binary. The
+ * journeys install the host's platform package alone, and pack still finds
+ * every package with an executable bin, so a pull request's run compiles one
+ * server binary instead of five. The merge queue, the nightly run and every
+ * release build all five. build-binary is never cached, so a placeholder
+ * never reaches the cache, and the release workflows do not set the variable.
+ */
+export async function writePlaceholderBinary(output, platformPackage) {
+  await mkdir(dirname(output), { recursive: true });
+  await writeFile(
+    output,
+    `#!/bin/sh\necho "${platformPackage.packageName}: placeholder, not built in this run (RELEASE_HOST_BINARY_ONLY=1)" >&2\nexit 1\n`,
+  );
+  await chmod(output, 0o755);
+  console.log(`${platformPackage.packageName}: placeholder binary (RELEASE_HOST_BINARY_ONLY=1)`);
 }
 
 async function commandSnapshot(options) {
@@ -246,7 +280,7 @@ async function commandVerify() {
 
 // RELEASE_SKIP_CONTAINER=1, RELEASE_DRY_RUN=1 and RECOVER_VERSION are
 // --skip-container, --dry-run and --recover-version for the workflows'
-// turbo runs, which cannot pass them after `--`: turbo puts those
+// turbo runs (RELEASE_HOST_BINARY_ONLY=1 has no flag: only ci.yml sets it), which cannot pass them after `--`: turbo puts those
 // arguments into the cache key of every task in the run
 // (vercel/turborepo#14770), so the whole release graph would be rebuilt
 // instead of restored.
@@ -254,6 +288,7 @@ function parseOptions(args, env = process.env) {
   const parsed = {
     dryRun: env.RELEASE_DRY_RUN === "1",
     skipContainer: env.RELEASE_SKIP_CONTAINER === "1",
+    hostBinaryOnly: env.RELEASE_HOST_BINARY_ONLY === "1",
     recoverVersion: env.RECOVER_VERSION ?? "",
     base: "",
   };

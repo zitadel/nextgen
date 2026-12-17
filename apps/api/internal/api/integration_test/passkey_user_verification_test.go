@@ -52,9 +52,8 @@ func TestPasskeyUserVerification_FlowWithoutPasswordIsRequired(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 	created, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(project.ID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, created, helpers.MustMarshal(t, created))
 	flow := created.(*api.FlowResponseHeaders)
@@ -62,8 +61,9 @@ func TestPasskeyUserVerification_FlowWithoutPasswordIsRequired(t *testing.T) {
 	issued, err := client.SubmitFlowStep(helpers.WithFlowCookie(t.Context(), mustExtractZflow(t, flow.SetCookie)), &api.FlowSubmitRequest{
 		Action: "passkey",
 	}, api.SubmitFlowStepParams{
-		FlowID: flow.Response.ID,
-		Origin: api.NewOptURI(*passkeyOrigin(t, testServer.URL)),
+		ProjectID: api.ProjectID(project.ID),
+		FlowID:    flow.Response.ID,
+		Origin:    api.NewOptURI(*passkeyOrigin(t, testServer.URL)),
 	})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, issued, helpers.MustMarshal(t, issued))
@@ -129,7 +129,7 @@ func TestPasskeyUserVerification_SessionAPI(t *testing.T) {
 					RpOrigins:        []url.URL{{Scheme: "http", Host: "localhost"}},
 					UserVerification: api.NewOptIssueChallengeRequestPasskeyOptionsUserVerification(tt.requested),
 				}),
-			}, api.CreateAuthAttemptChallengeParams{AttemptID: attemptID})
+			}, api.CreateAuthAttemptChallengeParams{ProjectID: api.ProjectID(project.ID), AttemptID: attemptID})
 			require.NoError(t, err)
 			require.IsType(t, &api.ChallengeResponse{}, resp, helpers.MustMarshal(t, resp))
 

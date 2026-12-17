@@ -1,5 +1,6 @@
 get:
   operationId: listUserPasskeys
+  x-zitadel-availability: both
   summary: List a user's passkeys
   description: |
     Lists the passkeys registered for a user, newest first, paginated with a
@@ -11,6 +12,7 @@ get:
   tags:
     - Users
   parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/limit.yaml
     - $ref: ../../../../components/parameters/page-token.yaml
     - $ref: ../../../../components/parameters/user-id.yaml

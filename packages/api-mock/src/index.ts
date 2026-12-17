@@ -28,7 +28,7 @@
  *   back to signed out.
  * - `applySsoProviders(providers)` offers identity providers on the steps a
  *   sign-in can start from, the way a project that ran
- *   `zitadel auth-method sso enable` does. Off by default, because the shipped
+ *   `zitadel connection add` does. Off by default, because the shipped
  *   flow has none.
  */
 import type { SetupWorker } from "msw/browser";

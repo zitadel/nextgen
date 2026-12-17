@@ -13,6 +13,7 @@ import {
   LoadMore,
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
+  RESOURCE_CELL_LEAD,
   RESOURCE_CLAMP,
   RESOURCE_TABLE,
   RESOURCE_TABLE_TOP,
@@ -65,10 +66,10 @@ import { useSearchedLoad } from "@/hooks/use-searched-load";
  * (`NewProjectCard`, `ProjectLifecycle`).
  *
  * A row opens the project — selects it and goes to its first screen — rather
- * than a detail page: the project's own page is `Settings` in the
- * sidebar once it is selected, and the row menu links there directly.
+ * than a detail page: the project's own page is `Project settings` in
+ * the sidebar once it is selected, and the row menu links there directly.
  *
- * The list can hold every project of a deployment — a platform operator acts
+ * The list can hold every project of a deployment — a platform admin acts
  * on all of them — so a row tells projects apart the way the project switcher
  * does (D21): the project's generated mark, its name with its site's host
  * beneath, and its ID. The list reads newest first at every length (D28): the
@@ -199,9 +200,8 @@ function ProjectsScreen() {
         </div>
       ) : (
         <>
-          {/* As the Users table: the Name cell clamps, the ID takes the slack
-              and truncates first, and the date and row menu keep their own
-              width. */}
+          {/* As the Users table: the Name column takes the spare width, and the
+              ID, the date and the row menu keep their own. */}
           <FormError message={searchError} className="mt-3" />
           {/* The rows of the last search stand, dimmed, until the next answers. */}
           <ResourceScrollCard
@@ -237,7 +237,9 @@ function ProjectsScreen() {
                         {/* The mark and the host are the project switcher's: what
                             tells two projects of one name apart (D20's pattern of
                             a second line under the name). */}
-                        <TableCell className={`${RESOURCE_CELL} ${RESOURCE_CLAMP} text-sm`}>
+                        <TableCell
+                          className={`${RESOURCE_CELL} ${RESOURCE_CELL_LEAD} ${RESOURCE_CLAMP} text-sm`}
+                        >
                           <span className="flex min-w-0 items-center gap-2.5">
                             <ProjectMark projectId={project.id} className="size-6" />
                             <span className="min-w-0">

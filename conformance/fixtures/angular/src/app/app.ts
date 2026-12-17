@@ -1,12 +1,6 @@
 // zitadel-cli: managed-file v1
 import { Component, OnInit } from "@angular/core";
-import {
-  ZitadelLogin,
-  ZitadelSession,
-  configureZitadel,
-} from "@zitadel/sdk-angular";
-// zitadel-ng.cjs writes this module from ZITADEL_PROJECT_ID: npm run dev, build and test run it.
-import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from "./zitadel-project";
+import { ZitadelLogin, ZitadelSession } from "@zitadel/sdk-angular";
 
 @Component({
   selector: "app-root",
@@ -15,11 +9,6 @@ import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from "./zitadel-project";
   templateUrl: "./app.html",
 })
 export class App implements OnInit {
-  protected readonly project = configureZitadel({
-    projectId: ZITADEL_PROJECT_ID,
-    publishableKey: ZITADEL_PUBLISHABLE_KEY,
-    proxyPath: "/__nextgen",
-  });
   protected readonly path = window.location.pathname;
 
   ngOnInit(): void {

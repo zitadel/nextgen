@@ -3,7 +3,7 @@ import type { ZitadelMiddlewareOptions } from "@zitadel/sdk-core/middleware";
 import { useRuntimeConfig } from "#imports";
 
 import { refuseLegacyConfig } from "../lib/legacy";
-import { resolveUrl } from "../lib/settings";
+import { resolveProjectId, resolveUrl } from "../lib/settings";
 import { createZitadelMiddleware } from "./middleware";
 
 /**
@@ -80,7 +80,8 @@ export function middlewareOptions(
     // Sessions are held to this project; with none set, to the public project
     // id the widgets sign users in to, and with neither, to ZITADEL_PROJECT_ID
     // (the middleware's own default).
-    projectId: nonEmptyString(zitadel.projectId) ?? nonEmptyString(publicConfig.zitadelProjectId),
+    projectId:
+      resolveProjectId(zitadel.projectId) ?? resolveProjectId(publicConfig.zitadelProjectId),
     proxyPath: nonEmptyString(zitadel.proxyPath) ?? "/__nextgen",
     loginPath: nonEmptyString(zitadel.loginPath) ?? "/login",
     protectedRoutes: stringList(zitadel.protectedRoutes) ?? [],

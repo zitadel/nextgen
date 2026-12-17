@@ -78,13 +78,13 @@ describe("cliReference", () => {
 
   it("names a command as it is typed and its aliases the same way", () => {
     const reference = cliReference(
-      { "auth-method:sso:enable": aCommand({ aliases: ["sso:on"] }) },
+      { "connection:add": aCommand({ aliases: ["sso:on"] }) },
       "zitadel",
       COMMAND_GROUPS,
     );
 
     expect(reference.commands[0]).toMatchObject({
-      id: "auth-method sso enable",
+      id: "connection add",
       aliases: ["sso on"],
     });
   });
@@ -127,7 +127,7 @@ describe("cliReference", () => {
   it("lists the flags a family adds to the base flags after the command's own", () => {
     const reference = cliReference(
       {
-        "auth-method:sso:enable": aCommand({
+        "connection:add": aCommand({
           baseFlags: { ...BaseCommand.baseFlags, schema: Flags.string({ description: "Schema." }) },
           flags: { provider: Flags.string({ description: "Provider." }) },
         }),
