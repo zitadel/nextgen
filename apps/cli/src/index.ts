@@ -160,6 +160,6 @@ declare module "@/lib/suggestion" {
 
 /**
  * The hand-written commands, then the generated resource commands a
- * hand-written one does not stand in for (`release create`).
+ * hand-written one does not stand in for.
  */
 type CommandTable = typeof WORKFLOW_COMMANDS & Omit<ResourceTable, keyof typeof WORKFLOW_COMMANDS>;

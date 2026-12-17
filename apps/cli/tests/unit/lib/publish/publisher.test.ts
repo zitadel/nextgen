@@ -296,6 +296,22 @@ describe("Publisher.deploy", () => {
     });
   });
 
+  describe("when the content builds back to a revoked configuration", () => {
+    it("refuses, saying it cannot be served again", async ({ server, client }) => {
+      answering(server, "setConfiguration", refusal(409, "rel.revoked"));
+
+      const error = await rejectionOf(() => {
+        return new Publisher(client, PROJECT_ID).deploy({ prepared: PREPARED });
+      });
+
+      expect(error).toBeInstanceOf(ConflictError);
+      expect(error).toMatchObject({
+        message: "This configuration was revoked once and cannot be served again",
+        refused: "backend-configuration-revoked",
+      });
+    });
+  });
+
   describe("when the server refuses with a conflict that is not a race", () => {
     it("fails with it", async ({ server, client }) => {
       answering(server, "setConfiguration", refusal(409, "app.registered"));

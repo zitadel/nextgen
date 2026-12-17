@@ -1,4 +1,4 @@
-import { CfgConflictError } from "@zitadel/api/generated/errors";
+import { CfgConflictError, RelRevokedError } from "@zitadel/api/generated/errors";
 import type {
   GetConfiguration200,
   GetConfiguration200ResourcesItem,
@@ -155,11 +155,26 @@ export class ConfigurationService extends ApiService {
    */
   private async send(input: ApplyInput): Promise<Applied> {
     const { expectedRevision, ...body } = input;
-    const result = await this.client.setConfiguration(this.projectId, {
-      ...body,
-      // Left out, not null: null asks for a project nothing was applied to.
-      ...(expectedRevision === undefined ? {} : { expected_revision: expectedRevision }),
-    });
+    const result = await this.client
+      .setConfiguration(this.projectId, {
+        ...body,
+        // Left out, not null: null asks for a project nothing was applied to.
+        ...(expectedRevision === undefined ? {} : { expected_revision: expectedRevision }),
+      })
+      .catch((error: unknown) => {
+        // Releases revoked before they left the API stay revoked, and this
+        // content builds back to one of them.
+        if (error instanceof ConflictError && error.cause instanceof RelRevokedError) {
+          throw new ConflictError(
+            "This configuration was revoked once and cannot be served again",
+            {
+              refused: "backend-configuration-revoked",
+              cause: error,
+            },
+          );
+        }
+        throw error;
+      });
     if (result.revision === null) {
       // Only a dry run leaves these out, and this asks for none.
       throw new UnavailableError(

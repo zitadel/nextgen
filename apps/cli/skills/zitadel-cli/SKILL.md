@@ -601,6 +601,12 @@ Each invocation prints one JSON object:
   compared the files with what was live; nothing changed, and
   `details.current_revision` is the digest the project serves now. Run
   `deploy` again.
+- **To roll back**, put the earlier files back (`git revert <commit>`) and
+  `deploy`. Each resource reuses its earlier revision when the content
+  matches; a policy gets a new revision with the same rules. There is no
+  rollback command. `E_CONFLICT` "This configuration was revoked once and
+  cannot be served again" means these files match a configuration revoked
+  before revocation was removed: change any file and deploy.
 - When the server refuses the configuration, `deploy` fails with `E_VALIDATION` and
   the `hint` lists each refused resource as `<kind> <handle>: <reason>`, such
   as `schema human-user: …` or `flow default-login: …`. A connection's line

@@ -118,6 +118,9 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
   "backend-rejected": {
     hint: "{rejection}",
   },
+  "backend-configuration-revoked": {
+    hint: "Change any file in .zitadel/ so the deploy carries new content.",
+  },
   "backend-schema-unnamed": {
     hint: "Run `schema list` to see the object types this project has.",
   },

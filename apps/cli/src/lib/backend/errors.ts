@@ -19,6 +19,7 @@ export type BackendReason =
   | "backend-user-lookup-forbidden"
   | "backend-user-unreadable"
   | "backend-preview-unset"
+  | "backend-configuration-revoked"
   | "backend-schema-unnamed"
   | "backend-team-unnamed"
   | "backend-user-ambiguous"
