@@ -571,10 +571,11 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 }
 
 // withPrimaryRuntime puts the project's newest primary deployment on the
-// context for a request that reads whether a sign-in method is on. A project
-// with no primary deployment, or whose newest one has no release or a revoked
-// release, has no release that turns one off, so the request goes on without
-// one and reads it as on.
+// context for a request that reads whether a sign-in method is on, and for one
+// that names providers and clients as the live release does. A project with no
+// primary deployment, or whose newest one has no release or a revoked release,
+// has no release to read from, so the request goes on without one: a sign-in
+// method reads as on, and a name comes from the newest revision.
 //
 // @param ctx the request context.
 // @param projectID the project whose release is read.

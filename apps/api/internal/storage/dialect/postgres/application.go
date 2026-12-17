@@ -241,7 +241,6 @@ func (s applicationStatements) ListApplications(ctx context.Context, opts *datab
 	return &database.ListResult[*domain.Application]{Items: items, NextCursor: nextCursor}, nil
 }
 
-// ListApplicationRevisions implements [service.ApplicationStatements].
 // ListApplicationRevisionsByID implements [service.ApplicationStatements].
 func (s applicationStatements) ListApplicationRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.Application, error) {
 	rows, err := s.client.Query(ctx, listApplicationRevisionsByIDStmt, projectID, revisionIDs)
@@ -255,6 +254,7 @@ func (s applicationStatements) ListApplicationRevisionsByID(ctx context.Context,
 	return applications, nil
 }
 
+// ListApplicationRevisions implements [service.ApplicationStatements].
 func (s applicationStatements) ListApplicationRevisions(ctx context.Context, projectID, applicationID string, limit uint32) ([]*domain.Application, error) {
 	var compiler statementCompiler
 	if err := compileRead(&compiler, applicationQuery, application.RevisionsListOptions(projectID, applicationID, limit), application.Schema); err != nil {
