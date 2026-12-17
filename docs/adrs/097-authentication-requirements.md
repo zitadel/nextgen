@@ -1259,7 +1259,8 @@ result for the user.
    user adds a passkey with `createMyPasskeyRegistration` and
    `completeMyPasskeyRegistration`, which need a check made in the attempt they
    name. An enrollment inside an attempt itself still accepts a copied check of
-   any age. A sign-in whose
+   any age, so a passkey enrolled by the holder of a stolen session can be the
+   proof for a removal. A sign-in whose
    passkey verification runs at the same moment as the removal of that passkey
    can also still finish.
 8. **A caller with `user.write` can enroll a passkey for a user.**
