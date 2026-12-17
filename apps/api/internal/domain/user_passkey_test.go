@@ -197,46 +197,6 @@ func TestVerifyPasskeyChallenge(t *testing.T) {
 	})
 }
 
-func TestVerifyPasskeyRegistration(t *testing.T) {
-	t.Parallel()
-
-	origin, err := url.Parse("https://example.com")
-	require.NoError(t, err)
-
-	tests := []struct {
-		name            string
-		userNotVerified bool
-	}{
-		{name: "accepts an authenticator that verified the user"},
-		{name: "rejects an authenticator that did not verify the user", userNotVerified: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			registration, err := domain.CreatePasskeyRegistrationChallenge("user_01", "alice", "Alice", nil, "example.com", []url.URL{*origin})
-			require.NoError(t, err)
-			options, err := domain.BuildPasskeyCreationOptions(&domain.AuthChallengePasskeyRegistration{PasskeyRegistrationChallenge: registration})
-			require.NoError(t, err)
-			parsed, err := virtualwebauthn.ParseAttestationOptions(string(options))
-			require.NoError(t, err)
-
-			rp := virtualwebauthn.RelyingParty{ID: "example.com", Name: "Example", Origin: origin.String()}
-			authenticator := virtualwebauthn.NewAuthenticatorWithOptions(virtualwebauthn.AuthenticatorOptions{UserNotVerified: tt.userNotVerified})
-			credential := virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
-			authenticator.AddCredential(credential)
-			attestation := virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *parsed)
-
-			created, err := domain.VerifyPasskeyRegistration(registration, []byte(attestation), "")
-			if tt.userNotVerified {
-				require.Error(t, err)
-				return
-			}
-			require.NoError(t, err)
-			assert.True(t, created.UserVerified)
-		})
-	}
-}
-
 func TestPasskeyCredentialName(t *testing.T) {
 	tests := []struct {
 		name           string

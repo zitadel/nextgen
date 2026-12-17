@@ -408,9 +408,7 @@ func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
 			})
 			if !tc.userVerified {
 				assert.Equal(t, "passkey", enrolled.Step.Name)
-				assert.Equal(t, flowengine.StepErrorPasskeyRegistrationInvalid, enrolled.Step.Error.Or(""))
-				assert.False(t, enrolled.HandoffToken.Set, "a refused flow returns no handoff token")
-				assert.Len(t, policyDenials(t, f.project.ID), 1)
+				requireRefused(t, enrolled, 2)
 				return
 			}
 			assert.Equal(t, "done", enrolled.Step.Name)

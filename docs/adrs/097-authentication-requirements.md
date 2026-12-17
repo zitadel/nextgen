@@ -643,9 +643,8 @@ against account takeover via stolen credentials through the following rules:
    Older session checks do not count.
    - **Adding a passkey when the user has one:** The user must verify with a
      passkey using user verification; a password and an SMS code are not enough
-     ([#3202](https://github.com/zitadel/nextgen/issues/3202)). The server
-     registers a passkey only with user verification, so every passkey a user
-     has can give this proof.
+     ([#3202](https://github.com/zitadel/nextgen/issues/3202)). A user whose
+     passkey has no user verification needs admin-authorized enrollment for it.
    - **Lost passkey:** The user follows [§4.4](#44-account-recovery) (see
      [Risks](#risks)).
    - **After enrollment:** The new method counts toward the requirement in the

@@ -455,13 +455,12 @@ func GeneratePasskeyCredentialName(transports []string, backupEligible bool) str
 // PasskeyRegistrationChallenge for use with CreateCredential.
 func registrationSessionData(c *PasskeyRegistrationChallenge) webauthn.SessionData {
 	return webauthn.SessionData{
-		Challenge:        c.Challenge,
-		RelyingPartyID:   c.RPID,
-		UserID:           []byte(c.UserID),
-		Expires:          c.Expires,
-		CredParams:       c.CredParams,
-		Extensions:       c.Extensions.Session(),
-		UserVerification: protocol.VerificationRequired,
+		Challenge:      c.Challenge,
+		RelyingPartyID: c.RPID,
+		UserID:         []byte(c.UserID),
+		Expires:        c.Expires,
+		CredParams:     c.CredParams,
+		Extensions:     c.Extensions.Session(),
 	}
 }
 
@@ -548,7 +547,7 @@ func BuildPasskeyCreationOptions(c *AuthChallengePasskeyRegistration) ([]byte, e
 		Attestation:           protocol.PreferNoAttestation,
 		AuthenticatorSelection: protocol.AuthenticatorSelection{
 			ResidentKey:      protocol.ResidentKeyRequirementRequired,
-			UserVerification: protocol.VerificationRequired,
+			UserVerification: protocol.VerificationPreferred,
 		},
 		Extensions: c.Extensions,
 	}

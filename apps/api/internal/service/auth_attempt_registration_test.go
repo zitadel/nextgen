@@ -264,7 +264,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_CreationOptions(t
 	selection, ok := optMap["authenticatorSelection"].(map[string]any)
 	require.True(t, ok, "creation options must include authenticatorSelection")
 	assert.Equal(t, "required", selection["residentKey"])
-	assert.Equal(t, "required", selection["userVerification"])
+	assert.Equal(t, "preferred", selection["userVerification"])
 	user, ok := optMap["user"].(map[string]any)
 	require.True(t, ok, "creation options must include a user object")
 	assert.Equal(t, "Passkey account", user["name"],

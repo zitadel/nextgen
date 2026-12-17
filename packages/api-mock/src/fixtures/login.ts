@@ -224,7 +224,7 @@ export function registerPasskeyStep(input: StepFixtureInput): CreateFlow201 {
           ],
           timeout: 60000,
           attestation: "none",
-          authenticatorSelection: { residentKey: "required", userVerification: "required" },
+          authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
         },
       },
     },
@@ -383,7 +383,7 @@ export function passkeySetupStep(input: StepFixtureInput): CreateFlow201 {
         authenticatorSelection: {
           authenticatorAttachment: "platform",
           residentKey: "preferred",
-          userVerification: "required",
+          userVerification: "preferred",
         },
       },
     },
