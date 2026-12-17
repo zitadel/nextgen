@@ -37,7 +37,7 @@ post:
 
     Building writes revisions, so besides `release.write` it needs the write
     scope of every kind the bundle carries a resource of: `schema.write`,
-    `flow_definition.write`, `branding.write`, `idp.write`,
+    `flow_definition.write`, `branding.write`, `connection.write`,
     `application.write`, `policy.write` and `oauth_settings.write`, as the
     per-kind create endpoints do. A missing scope answers `403` with
     `rel.permission_denied`, naming the kind. Request a token with that scope.
@@ -111,7 +111,7 @@ post:
                           submit: { target: done }
                       - name: done
                         complete: redirect
-                idps:
+                connections:
                   - slug: google
                     protocol: oidc
                     template: google
@@ -228,7 +228,7 @@ post:
                     revision_id: brnd_01KWH1P4MYS7F0N9WD3P2E4YM5
                   - kind: idp
                     handle: google
-                    revision_id: idprev_01KWHF2XY6RN7F0N9WD3P2E4YM
+                    revision_id: connrev_01KWHF2XY6RN7F0N9WD3P2E4YM
                   - kind: application
                     handle: shop
                     revision_id: apprev_01KWHF3A9QZ27F0N9WD3P2E4YM
@@ -239,9 +239,9 @@ post:
       x-zitadel-error-codes:
         - app.field_immutable
         - app.invalid
+        - conn.field_immutable
         - evt.invalid
         - flowdef.invalid
-        - idp.field_immutable
         - pol.invalid
         - rel.invalid
         - rel.revision_unpinnable

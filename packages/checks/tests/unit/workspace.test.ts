@@ -42,30 +42,30 @@ describe("copyConfiguration", () => {
   it("copies a linked connection as a file, so rewriting the copy leaves the developer's file alone", async () => {
     const shared = join(root, "shared-google.json");
     await writeFile(shared, JSON.stringify(google));
-    await mkdir(join(developer, ".zitadel", "idps"));
-    await symlink(shared, join(developer, ".zitadel", "idps", "google.json"));
+    await mkdir(join(developer, ".zitadel", "connections"));
+    await symlink(shared, join(developer, ".zitadel", "connections", "google.json"));
 
     await copyConfiguration(developer, copy);
     await pointConnectionsAtDouble(join(copy, ".zitadel"), double);
 
-    const copied = join(copy, ".zitadel", "idps", "google.json");
-    expect((await lstat(copied)).isSymbolicLink()).toBe(false);
+    const copied = join(copy, ".zitadel", "connections", "google.json");
     expect(JSON.parse(await readFile(copied, "utf8")).oidc.issuer).toBe(
       "http://127.0.0.1:9999/google",
     );
     expect(JSON.parse(await readFile(shared, "utf8"))).toEqual(google);
+    expect((await lstat(copied)).isSymbolicLink()).toBe(false);
   });
 
   it("copies a linked folder as a folder of files", async () => {
-    const shared = join(root, "shared-idps");
+    const shared = join(root, "shared-connections");
     await mkdir(shared);
     await writeFile(join(shared, "google.json"), JSON.stringify(google));
-    await symlink(shared, join(developer, ".zitadel", "idps"));
+    await symlink(shared, join(developer, ".zitadel", "connections"));
 
     await copyConfiguration(developer, copy);
     await pointConnectionsAtDouble(join(copy, ".zitadel"), double);
 
-    expect((await lstat(join(copy, ".zitadel", "idps"))).isSymbolicLink()).toBe(false);
+    expect((await lstat(join(copy, ".zitadel", "connections"))).isSymbolicLink()).toBe(false);
     expect(JSON.parse(await readFile(join(shared, "google.json"), "utf8"))).toEqual(google);
   });
 

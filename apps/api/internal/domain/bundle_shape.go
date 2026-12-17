@@ -154,12 +154,12 @@ func ValidateBundleShape(input BundleShapeInput) []BundleShapeFailure {
 			failures = append(failures, BundleShapeFailure{
 				Kind:  ReleasePointerKindIDP,
 				Index: idp.Index,
-				Err:   ErrReleaseInvalid("every bundled idp needs a slug", nil),
+				Err:   ErrReleaseInvalid("every bundled connection needs a slug", nil),
 			})
 			continue
 		}
 		if prev, ok := seenIDP[slug]; ok {
-			msg := fmt.Sprintf("idp %q appears twice (indices %d and %d)", slug, prev, idp.Index)
+			msg := fmt.Sprintf("connection %q appears twice (indices %d and %d)", slug, prev, idp.Index)
 			failures = append(failures,
 				BundleShapeFailure{Kind: ReleasePointerKindIDP, Index: prev, Handle: slug, Err: ErrReleaseInvalid(msg, nil)},
 				BundleShapeFailure{Kind: ReleasePointerKindIDP, Index: idp.Index, Handle: slug, Err: ErrReleaseInvalid(msg, nil)},

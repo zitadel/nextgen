@@ -48,8 +48,8 @@ import {
   AddProjectOriginParams,
   AddProjectOriginResponse,
   CompleteProjectClaimResponse,
-  PublishIdpBody,
-  PublishIdpResponse,
+  PublishConnectionBody,
+  PublishConnectionResponse,
   BuildReleaseBody,
   GetConfigurationResponse,
   SetConfigurationBody,
@@ -103,8 +103,8 @@ import {
   GetFlowDefinitionResponse,
   GetApplicationRevisionParams,
   GetApplicationRevisionResponse,
-  GetIdpParams,
-  GetIdpResponse,
+  GetConnectionParams,
+  GetConnectionResponse,
   GetInvitationParams,
   GetInvitationResponse,
   GetPolicyParams,
@@ -140,8 +140,8 @@ import {
   EvaluatePolicyBody,
   EvaluatePolicyResponse,
   PublishPolicyResponse,
-  QueryIdpsBody,
-  QueryIdpsResponse,
+  QueryConnectionsBody,
+  QueryConnectionsResponse,
   QueryUsersBody,
   CreateSessionBody,
   CreateSessionResponse,
@@ -413,7 +413,7 @@ type ClaimRecord = {
  * One identity provider connection, as the CLI's syncer publishes it.
  *
  * Keyed by `id`; `slug` is what dedupes a write. The server files each edit as
- * a revision beneath one connection id, so a second `POST /idps` carrying a
+ * a revision beneath one connection id, so a second `POST /connections` carrying a
  * slug that already exists revises it rather than creating a second row —
  * which is what keeps the CLI's `plan`/`apply` idempotent.
  */
@@ -1690,7 +1690,7 @@ function materializeBundle(
   // A connection is resolved by its slug, as the service does: an unchanged
   // document reuses the revision it already has, a changed one revises the same
   // connection so everything referencing the slug keeps pointing at it.
-  for (const item of asArray(bundle.idps)) {
+  for (const item of asArray(bundle.connections)) {
     const resource = isObject(item) ? item : {};
     const handle = bundleResourceHandle("idp", resource);
     const existing = [...store.idps.values()].find(
@@ -1704,14 +1704,14 @@ function materializeBundle(
       : existing
         ? {
             ...existing,
-            revisionId: `idprev_${shortId()}`,
+            revisionId: `connrev_${shortId()}`,
             updatedAt: now,
             seq: ++store.lastSeq,
             body: resource,
           }
         : {
-            id: `idp_${shortId()}`,
-            revisionId: `idprev_${shortId()}`,
+            id: `conn_${shortId()}`,
+            revisionId: `connrev_${shortId()}`,
             projectId,
             slug: handle,
             createdAt: now,
@@ -1780,7 +1780,7 @@ function bundleIdpFailures(
   bundle: Record<string, unknown>,
 ): Record<string, unknown>[] {
   const failures: Record<string, unknown>[] = [];
-  asArray(bundle.idps).forEach((item, index) => {
+  asArray(bundle.connections).forEach((item, index) => {
     const resource = isObject(item) ? item : {};
     const slug = bundleResourceHandle("idp", resource);
     const existing = [...store.idps.values()].find(
@@ -1792,7 +1792,7 @@ function bundleIdpFailures(
         kind: "idp",
         index,
         handle: slug,
-        code: "idp.field_immutable",
+        code: "conn.field_immutable",
         message: IDP_FIELD_IMMUTABLE_MESSAGE,
         details: { details: { fields } },
       });
@@ -1873,7 +1873,7 @@ function bundleDigestEntries(
   const groups: [string, string][] = [
     ["schemas", "schema"],
     ["flow_definitions", "flow_definition"],
-    ["idps", "idp"],
+    ["connections", "idp"],
     ["applications", "application"],
   ];
   for (const [field, kind] of groups) {
@@ -4376,22 +4376,22 @@ export function setupPlatformHandlers() {
     }),
 
     // --- identity provider connections -----------------------------------
-    // The CLI's connection syncer publishes `.zitadel/idps/*.json` here. These
+    // The CLI's connection syncer publishes `.zitadel/connections/*.json` here. These
     // stand in for the Go service in the CLI specs and the SSO journey, so
     // they mirror its refusals: a CLI check the mock skipped would pass a test
     // the real service fails.
 
-    http.post("*/projects/:project_id/idps", async ({ params, request }) => {
+    http.post("*/projects/:project_id/connections", async ({ params, request }) => {
       const raw = await readJson(request);
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(PublishIdpBody, raw);
+      const body = parse(PublishConnectionBody, raw);
       if (!body.ok) {
         return body.response;
       }
 
-      const definition = body.data.idp as unknown as Record<string, unknown>;
+      const definition = body.data.connection as unknown as Record<string, unknown>;
       // An oidc block names no endpoint or every one it needs. The server
       // refuses anything in between before it looks the slug up, and nests
       // the missing endpoints under details like any domain error's details.
@@ -4399,7 +4399,7 @@ export function setupPlatformHandlers() {
       if (missing.length > 0) {
         return HttpResponse.json(
           errorBody(
-            "idp.endpoints_partial",
+            "conn.endpoints_partial",
             "identity provider connection: the endpoints are partially set",
             { details: { missing } },
           ),
@@ -4418,7 +4418,7 @@ export function setupPlatformHandlers() {
         const fields = immutableFieldsChanged(existing.body, definition);
         if (fields.length > 0) {
           return HttpResponse.json(
-            errorBody("idp.field_immutable", IDP_FIELD_IMMUTABLE_MESSAGE, { details: { fields } }),
+            errorBody("conn.field_immutable", IDP_FIELD_IMMUTABLE_MESSAGE, { details: { fields } }),
             { status: 400 },
           );
         }
@@ -4426,14 +4426,14 @@ export function setupPlatformHandlers() {
       const record: IdpConnectionRecord = existing
         ? {
             ...existing,
-            revisionId: `idprev_${shortId()}`,
+            revisionId: `connrev_${shortId()}`,
             updatedAt: now,
             seq: ++store.lastSeq,
             body: definition,
           }
         : {
-            id: `idp_${shortId()}`,
-            revisionId: `idprev_${shortId()}`,
+            id: `conn_${shortId()}`,
+            revisionId: `connrev_${shortId()}`,
             projectId: pathProject(params),
             slug,
             createdAt: now,
@@ -4444,19 +4444,19 @@ export function setupPlatformHandlers() {
       store.idps.set(record.id, record);
 
       const responseBody = idpResponse(record);
-      const out = parseOut(PublishIdpResponse, responseBody);
+      const out = parseOut(PublishConnectionResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
       return HttpResponse.json(out.data, { status: existing ? 200 : 201 });
     }),
 
-    http.post("*/projects/:project_id/idps/query", async ({ params, request }) => {
+    http.post("*/projects/:project_id/connections/query", async ({ params, request }) => {
       // The body carries filters, sorting and paging. Accepting it unread
       // would let a CLI slug filter appear to work while returning every
       // connection in the project.
       const raw = (await readJson(request)) ?? {};
-      const body = parse(QueryIdpsBody, raw);
+      const body = parse(QueryConnectionsBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -4472,27 +4472,27 @@ export function setupPlatformHandlers() {
           return ascending ? order : -order;
         })
         .slice(0, body.data.limit ?? undefined);
-      const responseBody = { idps: records.map(idpResponse), next_page_token: null };
-      const out = parseOut(QueryIdpsResponse, responseBody);
+      const responseBody = { connections: records.map(idpResponse), next_page_token: null };
+      const out = parseOut(QueryConnectionsResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
       return HttpResponse.json(out.data);
     }),
 
-    http.get("*/projects/:project_id/idps/:idp_id", ({ params }) => {
-      const path = parse(GetIdpParams, params);
+    http.get("*/projects/:project_id/connections/:connection_id", ({ params }) => {
+      const path = parse(GetConnectionParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const record = store.idps.get(path.data.idp_id);
+      const record = store.idps.get(path.data.connection_id);
       if (!record || record.projectId !== pathProject(params)) {
         return HttpResponse.json(
-          errorBody("idp.not_found", "identity provider connection: not found"),
+          errorBody("conn.not_found", "identity provider connection: not found"),
           { status: 404 },
         );
       }
-      const out = parseOut(GetIdpResponse, idpResponse(record));
+      const out = parseOut(GetConnectionResponse, idpResponse(record));
       if (!out.ok) {
         return out.response;
       }

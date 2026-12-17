@@ -246,12 +246,12 @@ put:
       x-zitadel-error-codes:
         - app.field_immutable
         - app.invalid
+        - conn.field_immutable
         - dep.invalid
         - dep.variables_missing
         - dep.variables_not_secret
         - evt.invalid
         - flowdef.invalid
-        - idp.field_immutable
         - pol.invalid
         - rel.invalid
         - rel.revision_unpinnable
@@ -303,8 +303,8 @@ put:
         - app.registered
         - app.revision_conflict
         - cfg.conflict
+        - conn.issuer_taken
         - dep.conflict
-        - idp.issuer_taken
         - pol.revision_conflict
         - rel.revoked
       description: |

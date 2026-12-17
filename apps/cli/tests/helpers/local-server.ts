@@ -25,7 +25,7 @@ export const DYING_WORDS = "no database";
 export const LOGGED_LINES = {
   info: 'time=2026-10-22T07:58:44.765-07:00 level=INFO msg="server listening for requests" address=:8080',
   warning:
-    'time=2026-10-22T07:58:52.102-07:00 level=WARN msg="sso provider unavailable" stream=service project_id=proj_1 slug=acme error="idp.discovery_failed"',
+    'time=2026-10-22T07:58:52.102-07:00 level=WARN msg="sso provider unavailable" stream=service project_id=proj_1 slug=acme error="conn.discovery_failed"',
   // The message carries an OSC sequence, because the server's text is the
   // server's: `logs` has to spell it out rather than let it retitle the window.
   error:

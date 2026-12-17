@@ -543,7 +543,7 @@ export function usePlatformMock(): PlatformMock {
         {
           kind: "idp",
           handle: "google",
-          code: "idp.field_immutable",
+          code: "conn.field_immutable",
           message:
             "identity provider connection: the field is fixed for the life of the connection",
           details: { details: { fields: ["oidc.issuer"] } },
@@ -821,7 +821,7 @@ export function usePlatformMock(): PlatformMock {
 
     cannotReadConnections() {
       server.use(
-        http.get("*/projects/:project_id/idps/:id", () =>
+        http.get("*/projects/:project_id/connections/:id", () =>
           HttpResponse.json({ code: "unavailable", message: "down" }, { status: 503 }),
         ),
       );

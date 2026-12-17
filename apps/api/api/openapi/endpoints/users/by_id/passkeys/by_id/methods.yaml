@@ -1,0 +1,80 @@
+delete:
+  operationId: deleteUserPasskey
+  x-zitadel-availability: both
+  x-zitadel-destructive: true
+  summary: Delete a passkey of a user
+  description: |
+    Removes one passkey of a user, so it no longer signs them in, for example
+    after a lost device. The `passkey_id` is the one `listUserPasskeys`
+    (`GET /users/{user_id}/passkeys`) returns. Unlike `deleteMyPasskey`, no
+    proof is needed and the user's last passkey can be removed. A passkey that
+    does not exist, or belongs to another user, answers `404`
+    `user.passkey_not_found`.
+
+    Removing it ends all of the user's sessions and their personal access
+    tokens, and deletes the user's auth attempts, so a sign-in verified before
+    the removal cannot be handed off or exchanged after it. It emits
+    `auth.factor.passkey.removed` with the caller as the actor, one
+    `session.deleted` per ended session, and `auth.token.revoked` for the
+    tokens that ended. The browser or password manager still holds its copy of
+    the passkey.
+
+    On the platform project a platform admin removes a person's passkey only
+    from their own console session, signed in within the last 15 minutes,
+    and never with a token: otherwise the call answers
+    `auth.sign_in_required` (ADR 098 §3). Sign in again and repeat it.
+
+    Who may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):
+    an admin of the user's project. For a user of the deployment's platform
+    project, the caller must also hold, on every other project, at least each
+    role the user holds there, and be a platform admin when the user is one;
+    a caller who does not answers `403 user.permission_denied` with
+    `details.details.reason` `target_holds_more`, without saying what the user
+    holds. On the reserved platform project another user is a customer account,
+    so only a platform admin may call it there (reason `platform_admins_only`). A
+    user of any other project is that project's to manage, whatever it holds
+    elsewhere, and a user's own account is theirs.
+  tags:
+    - Users
+  parameters:
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
+    - $ref: ../../../../../components/parameters/user-id.yaml
+    - name: passkey_id
+      in: path
+      required: true
+      description: |
+        The ID of a passkey: the `id` that `listUserPasskeys`
+        (`GET /users/{user_id}/passkeys`) returns.
+      schema:
+        $ref: ../../../../../components/schemas/passkey-id.yaml
+      example: upk_01KWH3B5Q8Z6V4N2M0X9C7R1TD
+  security:
+    - oauth2:
+        - user.write
+    - sessionCookie: []
+  responses:
+    '204':
+      description: The passkey was removed.
+    '400':
+      $ref: errors/deleteUserPasskey-bad-request.yaml
+    '401':
+      $ref: ../../../../../components/responses/unauthorized-response.yaml
+      description: Client was not authorized or the session is anonymous.
+    '403':
+      $ref: errors/deleteUserPasskey-forbidden.yaml
+      description: Client does not have the permissions to perform this action.
+    '404':
+      $ref: errors/deleteUserPasskey-not-found.yaml
+      description: No user, or no passkey of the user, was found for the provided IDs.
+    '500':
+      $ref: ../../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../../components/responses/service-unavailable-response.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../../../components/error-details.yaml

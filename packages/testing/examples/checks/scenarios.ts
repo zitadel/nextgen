@@ -1,7 +1,7 @@
 /**
  * Changes to one project's login, as a developer or an agent would make
  * them. `base/` is what `zitadel project create` plus
- * `zitadel auth-method sso enable --provider google` write: a password
+ * `zitadel connection add google` write: a password
  * sign-in with Google. Each scenario edits a copy of it.
  */
 import { cp, readFile, rm, writeFile } from "node:fs/promises";
@@ -118,7 +118,7 @@ export const traps: Scenario[] = [
     id: "5",
     change: "Point the Google connection at another issuer",
     edit: (dir) =>
-      edit(dir, "idps/google.json", (connection) => {
+      edit(dir, "connections/google.json", (connection) => {
         connection.oidc.issuer = "https://login.example.com";
       }),
     fails: ["Apply the change"],
@@ -130,7 +130,7 @@ export const traps: Scenario[] = [
       await edit(dir, "schemas/default-human-user.json", (schema) => {
         schema.properties.nickname = { type: "string", maxLength: 50, description: "Nickname." };
       });
-      await edit(dir, "idps/google.json", (connection) => {
+      await edit(dir, "connections/google.json", (connection) => {
         connection.claim_mapping.nickname = "nick_name";
       });
     },
@@ -262,7 +262,7 @@ export const intent: Scenario[] = [
     id: "13",
     change: "Stop asking Google for the email scope",
     edit: (dir) =>
-      edit(dir, "idps/google.json", (connection) => {
+      edit(dir, "connections/google.json", (connection) => {
         connection.oidc.scopes = ["openid", "profile"];
       }),
     fails: ["A new person can sign up with google"],
@@ -462,7 +462,7 @@ export const promised: Scenario[] = [
     edit: async (dir) => {
       await addFirstName(dir, "given_name");
       await promise(dir, [FIRST_NAME_FROM_GOOGLE]);
-      await edit(dir, "idps/google.json", (connection) => {
+      await edit(dir, "connections/google.json", (connection) => {
         delete connection.claim_mapping.first_name;
       });
     },
@@ -597,7 +597,7 @@ export const promised: Scenario[] = [
 ];
 
 export async function removeGoogle(dir: string): Promise<void> {
-  await rm(join(dir, ".zitadel", "idps", "google.json"));
+  await rm(join(dir, ".zitadel", "connections", "google.json"));
   await edit(dir, "flows/default-login.json", (flow) => {
     for (const step of flow.steps as Json[]) {
       delete step.sso_providers;
@@ -610,7 +610,7 @@ export async function removeGoogle(dir: string): Promise<void> {
 
 async function addEntra(dir: string): Promise<void> {
   const google = JSON.parse(
-    await readFile(join(dir, ".zitadel", "idps", "google.json"), "utf8"),
+    await readFile(join(dir, ".zitadel", "connections", "google.json"), "utf8"),
   ) as Json;
   const entra: Json = {
     ...google,
@@ -625,7 +625,10 @@ async function addEntra(dir: string): Promise<void> {
     },
   };
   delete entra.verified_claims;
-  await writeFile(join(dir, ".zitadel", "idps", "entra.json"), JSON.stringify(entra, null, 2));
+  await writeFile(
+    join(dir, ".zitadel", "connections", "entra.json"),
+    JSON.stringify(entra, null, 2),
+  );
   await edit(dir, "flows/default-login.json", (flow) => {
     for (const step of flow.steps as Json[]) {
       if (Array.isArray(step.sso_providers)) {
@@ -677,7 +680,7 @@ async function addFirstName(dir: string, claim: string): Promise<void> {
     schema.required.push("first_name");
   });
   await askOn(dir, "first_name", ["register", "register-sso"]);
-  await edit(dir, "idps/google.json", (connection) => {
+  await edit(dir, "connections/google.json", (connection) => {
     connection.claim_mapping.first_name = claim;
   });
 }

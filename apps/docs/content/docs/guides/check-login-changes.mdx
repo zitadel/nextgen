@@ -40,7 +40,7 @@ The checks ran on a local server started for them and stopped again. Your projec
 Each line is one check:
 
 - **Apply the change** deploys a copy of `.zitadel/` to a project the run creates, the way `deploy` does. A configuration that `deploy` refuses fails this check with the message `deploy` gives.
-- **A new person** signs up through every way in: with a password, and through each identity provider (IdP) that has a connection file under `.zitadel/idps/`. Then the same person signs in again. Every required property must end up on the user. Every claim a connection maps must arrive in its property.
+- **A new person** signs up through every way in: with a password, and through each identity provider (IdP) that has a connection file under `.zitadel/connections/`. Then the same person signs in again. Every required property must end up on the user. Every claim a connection maps must arrive in its property.
 - **Someone who holds only a password** is a returning user. The run creates one user for each set of credentials the configuration allows, and each must get in ([Returning users](#returning-users-by-what-they-hold)).
 - **Nobody gets in on one factor when MFA is on** appears when the authentication policy sets `mfa_enabled` ([Policies](/docs/concepts/policies)). A sign-in that takes a skip link must be refused by the server.
 

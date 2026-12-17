@@ -60,7 +60,7 @@ reclassified until it is one.
 ```ts
 const platform = usePlatformMock();
 
-describe("auth-method sso enable", () => {
+describe("connection add", () => {
   describe("against an invalid server", () => {
     describe("that is not a zitadel api", () => {
       it("still writes the provider into the project", async () => {
@@ -100,7 +100,7 @@ Three rules make that shape hold:
    subject.
 2. **Observe by running a command.** A spec's subject is how the CLI behaves,
    not how it stores things, so what a command did is checked by running
-   another one: `idp list`, `schema list`, `flow-definition list`,
+   another one: `connection list`, `schema list`, `flow-definition list`,
    `variable list`, `deployment list`. Never `.zitadel/state.json` and
    never the mock's own store — a corrupt file matters only insofar as a later
    command surfaces it, and that surfacing is the assertion.
@@ -157,7 +157,7 @@ A spec body contains a fixture call, a command, and matchers — nothing else:
   that is down. Most fail. Some carry on deliberately, for one of two reasons:
   they never needed the server — `resources` describes the command surface,
   `stop`, `reset` and `eject` act on the machine — or they reach it and
-  tolerate the failure, as `auth-method sso enable` does for publishing the
+  tolerate the failure, as `connection add` does for publishing the
   credentials, and `doctor` and `status` for their probes. Either way it is
   worth stating rather than leaving to be discovered, and each spec's own first
   group is the record, not this sentence. The `--json` and rendered groups

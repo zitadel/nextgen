@@ -26,7 +26,7 @@ const places: Places = {
   flows: new Map(
     ["identifier", "password", "passkey", "register", "register-sso"].map((step) => [step, flow]),
   ),
-  connections: new Map([["google", ".zitadel/idps/google.json"]]),
+  connections: new Map([["google", ".zitadel/connections/google.json"]]),
   schema: ".zitadel/schemas/default-human-user.json",
 };
 
@@ -173,7 +173,7 @@ describe("explainWalk", () => {
     expect(explanation).toContain('the schema requires "terms_accepted"');
     expect(explanation).not.toContain('"email"');
     expect(suggestedFix).toBe(
-      `Add "terms_accepted" to "fields" of step "register-sso" in ${flow}, or map a claim that google sends to it under "claim_mapping" in .zitadel/idps/google.json.`,
+      `Add "terms_accepted" to "fields" of step "register-sso" in ${flow}, or map a claim that google sends to it under "claim_mapping" in .zitadel/connections/google.json.`,
     );
   });
 
@@ -188,7 +188,7 @@ describe("explainWalk", () => {
     expect(gone.explanation).toContain("This configuration has no google connection");
     expect(gone.explanation).toContain('when step "password" asks for a password');
     expect(gone.suggestedFix).toBe(
-      "Keep .zitadel/idps/google.json until these people have another way in.",
+      "Keep .zitadel/connections/google.json until these people have another way in.",
     );
     const hidden = explainWalk(shapes["the provider is not offered"] as WalkFailure);
     expect(hidden.suggestedFix).toBe(
@@ -259,7 +259,7 @@ describe("explainFinding", () => {
       '"first_name" is mapped to the claim "first_name", which google does not send, so google never fills it and the person has to type it on step "register-sso".',
     );
     expect(explained.suggestedFix).toBe(
-      'In .zitadel/idps/google.json, map "first_name" to a claim google sends: email, given_name.',
+      'In .zitadel/connections/google.json, map "first_name" to a claim google sends: email, given_name.',
     );
   });
 
@@ -275,7 +275,7 @@ describe("explainFinding", () => {
     );
     expect(explained.explanation).toContain('only for the "email" scope');
     expect(explained.suggestedFix).toBe(
-      'Add "email" to "oidc.scopes" in .zitadel/idps/google.json.',
+      'Add "email" to "oidc.scopes" in .zitadel/connections/google.json.',
     );
   });
 
@@ -431,7 +431,7 @@ describe("explainPromiseBreak", () => {
       explanation:
         '"first_name" did not come from the provider: the person had to type it on step "register-sso".',
       suggestedFix:
-        'Map a claim the provider sends to "first_name" under "claim_mapping" in .zitadel/idps/google.json.',
+        'Map a claim the provider sends to "first_name" under "claim_mapping" in .zitadel/connections/google.json.',
     });
     expect(
       explainPromiseBreak(
