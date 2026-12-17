@@ -2313,9 +2313,9 @@ type Invoker interface {
 	// the IP address and user agent it began with.
 	//
 	// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
-	// signed in and which of those sessions are still active. Revoking one of them is an administrator's
-	// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
-	// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+	// signed in and which of those sessions are still active. The person ends one of the others with
+	// `revokeSession` (`DELETE /sessions/{session_id}`), and the one the browser holds with
+	// `revokeMySession` (`DELETE /sessions/me`). A session never carries its token here.
 	//
 	// With `project_id`, the sessions are listed only when the session belongs to that project.
 	//
@@ -2373,9 +2373,9 @@ type Invoker interface {
 	// the IP address and user agent it began with.
 	//
 	// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
-	// signed in and which of those sessions are still active. Revoking one of them is an administrator's
-	// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
-	// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+	// signed in and which of those sessions are still active. The person ends one of the others with
+	// `revokeSession` (`DELETE /sessions/{session_id}`), and the one the browser holds with
+	// `revokeMySession` (`DELETE /sessions/me`). A session never carries its token here.
 	//
 	// With `project_id`, the sessions are listed only when the session belongs to that project.
 	//
@@ -3404,11 +3404,15 @@ type Invoker interface {
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
 	// (`GET /sessions/{session_id}`) for it answers `404`.
 	//
-	// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-	// project and to the deployment's platform admins. End-user sign-out with the session cookie is
-	// `DELETE /sessions/me` (`sessionCookie` scheme).
+	// It takes the `session.delete` scope or a session cookie, and is allowed to the session's own user,
+	// to an admin of its project and to the deployment's platform admins. A person signs out another of
+	// their devices with the cookie of the one they are on. A request on the cookie carries the
+	// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. Revoking the
+	// cookie's own session by its id also clears the cookie, as `revokeMySession` (`DELETE /sessions/me`)
+	// does; a cookie that revokes another session gets no `Set-Cookie`.
 	//
-	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
+	// A session that does not exist or was already revoked answers `404` `sess.not_found` on a session
+	// cookie or a person's token. A project secret gets `204` for it, so it can repeat a revoke safely.
 	// After revocation, any tokens derived from the session are invalidated.
 	//
 	// The platform's own `revokeSession`: the same operation for the platform project, whose users are the
@@ -3452,11 +3456,15 @@ type Invoker interface {
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
 	// (`GET /sessions/{session_id}`) for it answers `404`.
 	//
-	// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-	// project and to the deployment's platform admins. End-user sign-out with the session cookie is
-	// `DELETE /sessions/me` (`sessionCookie` scheme).
+	// It takes the `session.delete` scope or a session cookie, and is allowed to the session's own user,
+	// to an admin of its project and to the deployment's platform admins. A person signs out another of
+	// their devices with the cookie of the one they are on. A request on the cookie carries the
+	// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. Revoking the
+	// cookie's own session by its id also clears the cookie, as `revokeMySession` (`DELETE /sessions/me`)
+	// does; a cookie that revokes another session gets no `Set-Cookie`.
 	//
-	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
+	// A session that does not exist or was already revoked answers `404` `sess.not_found` on a session
+	// cookie or a person's token. A project secret gets `204` for it, so it can repeat a revoke safely.
 	// After revocation, any tokens derived from the session are invalidated.
 	//
 	// DELETE /projects/{project_id}/sessions/{session_id}
@@ -24950,9 +24958,9 @@ func (c *Client) sendListMyPlatformPasskeys(ctx context.Context, params ListMyPl
 // the IP address and user agent it began with.
 //
 // Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
-// signed in and which of those sessions are still active. Revoking one of them is an administrator's
-// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
-// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+// signed in and which of those sessions are still active. The person ends one of the others with
+// `revokeSession` (`DELETE /sessions/{session_id}`), and the one the browser holds with
+// `revokeMySession` (`DELETE /sessions/me`). A session never carries its token here.
 //
 // With `project_id`, the sessions are listed only when the session belongs to that project.
 //
@@ -25533,9 +25541,9 @@ func (c *Client) sendListMyProjects(ctx context.Context, params ListMyProjectsPa
 // the IP address and user agent it began with.
 //
 // Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
-// signed in and which of those sessions are still active. Revoking one of them is an administrator's
-// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
-// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+// signed in and which of those sessions are still active. The person ends one of the others with
+// `revokeSession` (`DELETE /sessions/{session_id}`), and the one the browser holds with
+// `revokeMySession` (`DELETE /sessions/me`). A session never carries its token here.
 //
 // With `project_id`, the sessions are listed only when the session belongs to that project.
 //
@@ -36355,11 +36363,15 @@ func (c *Client) sendRevokePlatformDelegation(ctx context.Context, params Revoke
 // Revokes a session by deleting it, immediately and for good. A later `getSession`
 // (`GET /sessions/{session_id}`) for it answers `404`.
 //
-// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-// project and to the deployment's platform admins. End-user sign-out with the session cookie is
-// `DELETE /sessions/me` (`sessionCookie` scheme).
+// It takes the `session.delete` scope or a session cookie, and is allowed to the session's own user,
+// to an admin of its project and to the deployment's platform admins. A person signs out another of
+// their devices with the cookie of the one they are on. A request on the cookie carries the
+// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. Revoking the
+// cookie's own session by its id also clears the cookie, as `revokeMySession` (`DELETE /sessions/me`)
+// does; a cookie that revokes another session gets no `Set-Cookie`.
 //
-// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
+// A session that does not exist or was already revoked answers `404` `sess.not_found` on a session
+// cookie or a person's token. A project secret gets `204` for it, so it can repeat a revoke safely.
 // After revocation, any tokens derived from the session are invalidated.
 //
 // The platform's own `revokeSession`: the same operation for the platform project, whose users are the
@@ -36453,11 +36465,23 @@ func (c *Client) sendRevokePlatformSession(ctx context.Context, params RevokePla
 				return res, errors.Wrap(err, "security \"OAuth2\"")
 			}
 		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, RevokePlatformSessionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
 
 		if ok := func() bool {
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {
@@ -36660,11 +36684,15 @@ func (c *Client) sendRevokePlatformUserConsents(ctx context.Context, params Revo
 // Revokes a session by deleting it, immediately and for good. A later `getSession`
 // (`GET /sessions/{session_id}`) for it answers `404`.
 //
-// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-// project and to the deployment's platform admins. End-user sign-out with the session cookie is
-// `DELETE /sessions/me` (`sessionCookie` scheme).
+// It takes the `session.delete` scope or a session cookie, and is allowed to the session's own user,
+// to an admin of its project and to the deployment's platform admins. A person signs out another of
+// their devices with the cookie of the one they are on. A request on the cookie carries the
+// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. Revoking the
+// cookie's own session by its id also clears the cookie, as `revokeMySession` (`DELETE /sessions/me`)
+// does; a cookie that revokes another session gets no `Set-Cookie`.
 //
-// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
+// A session that does not exist or was already revoked answers `404` `sess.not_found` on a session
+// cookie or a person's token. A project secret gets `204` for it, so it can repeat a revoke safely.
 // After revocation, any tokens derived from the session are invalidated.
 //
 // DELETE /projects/{project_id}/sessions/{session_id}
@@ -36777,11 +36805,23 @@ func (c *Client) sendRevokeSession(ctx context.Context, params RevokeSessionPara
 				return res, errors.Wrap(err, "security \"OAuth2\"")
 			}
 		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, RevokeSessionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
 
 		if ok := func() bool {
 		nextRequirement:
 			for _, requirement := range []bitset{
 				{0b00000001},
+				{0b00000010},
 			} {
 				for i, mask := range requirement {
 					if satisfied[i]&mask != mask {

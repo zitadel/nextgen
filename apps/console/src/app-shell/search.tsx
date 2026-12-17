@@ -91,7 +91,7 @@ export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
         aria-keyshortcuts="Meta+K Control+K"
         className={SEARCH_FIELD}
       >
-        <Search aria-hidden />
+        <Search aria-hidden strokeWidth={1.5} />
         <span className="truncate">Search…</span>
         {/* The shortcut reaches assistive tech through `aria-keyshortcuts`, so the key cap is hidden and the name is the label. */}
         <Kbd aria-hidden className="ml-auto group-data-[collapsible=icon]:hidden">
@@ -374,8 +374,9 @@ function SearchPalette({
         }));
 
     // The project's pages. With none selected, opening one asks for one (D22).
-    // Its Settings row is a list (D40): the list's pages stand in for it,
-    // marked Settings as the root's Settings pages are, then the project.
+    // Its Project settings row is a list (D40): the list's pages stand in for
+    // it, marked with the list's name as the root's Settings pages are, then
+    // the project.
     const inProject = {
       description: where(place ?? CHOOSE_A_PROJECT),
       inProject: projectId !== undefined,
@@ -389,7 +390,10 @@ function SearchPalette({
             pages.filter((item) => item.to !== PROJECT_SETTINGS_PATH),
             inProject,
           ),
-          ...navResults(projectSettings, { ...inProject, list: "Settings" }),
+          ...navResults(projectSettings, {
+            ...inProject,
+            list: pages.find((item) => item.to === PROJECT_SETTINGS_PATH)?.nav.label,
+          }),
         ];
 
     // What the palette does in the selected project: what its list screens'

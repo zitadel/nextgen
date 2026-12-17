@@ -8739,7 +8739,8 @@ func decodeGetPlatformSchemaParams(args [1]string, argsEscaped bool, r *http.Req
 // GetPlatformSessionParams is parameters of getPlatformSession operation.
 type GetPlatformSessionParams struct {
 	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
-	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) lists.
+	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) or
+	// `listMySessions` (`GET /users/me/sessions`) lists.
 	SessionID SessionID
 }
 
@@ -10573,7 +10574,8 @@ type GetSessionParams struct {
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
-	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) lists.
+	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) or
+	// `listMySessions` (`GET /users/me/sessions`) lists.
 	SessionID SessionID
 }
 
@@ -24820,7 +24822,8 @@ func decodeRevokePlatformDelegationParams(args [1]string, argsEscaped bool, r *h
 // RevokePlatformSessionParams is parameters of revokePlatformSession operation.
 type RevokePlatformSessionParams struct {
 	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
-	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) lists.
+	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) or
+	// `listMySessions` (`GET /users/me/sessions`) lists.
 	SessionID SessionID
 }
 
@@ -24987,7 +24990,8 @@ type RevokeSessionParams struct {
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 	// The `session_id` that `createSession` (`POST /sessions`) or `exchangeHandoff`
-	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) lists.
+	// (`POST /sessions/exchange`) returns, or that `querySessions` (`POST /sessions/query`) or
+	// `listMySessions` (`GET /users/me/sessions`) lists.
 	SessionID SessionID
 }
 

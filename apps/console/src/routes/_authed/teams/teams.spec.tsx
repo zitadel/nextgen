@@ -138,7 +138,7 @@ describe("teams screen", () => {
     // its team, rather than with that read still in flight.
     expect(await screen.findByRole("heading", { name: "Acme Web" })).toBeInTheDocument();
     await waitFor(() =>
-      expect(router.state.resolvedLocation?.pathname).toBe(`/teams/${team().id}`),
+      expect(router.state.resolvedLocation?.pathname).toBe(`/teams/${team().id}/users`),
     );
   });
 

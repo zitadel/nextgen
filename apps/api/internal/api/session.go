@@ -343,7 +343,8 @@ func mapQuerySessionsToService(projectID string, req *api.QuerySessionsRequest) 
 // RevokeSession ends a session for whoever holds session#revoker on it (ADR
 // 094 §3): its own user, an admin of its project, or an operator.
 func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionParams) (api.RevokeSessionRes, error) {
-	projectID, err := h.requireResourceAccess(ctx, string(params.SessionID), sessionAccess, opDelete)
+	sessionID := string(params.SessionID)
+	projectID, err := h.requireResourceAccess(ctx, sessionID, sessionAccess, opDelete)
 	if err != nil {
 		if errors.Is(err, errResourceGone) {
 			return &api.RevokeSessionNoContent{}, nil
@@ -352,18 +353,32 @@ func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionPara
 	}
 	input := service.DeleteSessionInput{
 		ProjectID: projectID,
-		SessionID: string(params.SessionID),
+		SessionID: sessionID,
 	}
 
 	err = h.sessionService.Delete(ctx, input)
 	if err != nil {
 		return nil, err
 	}
-	// No Set-Cookie: this operation revokes a session by id on behalf of an
-	// operator, so the caller's own session cookie is unrelated to the revoked
-	// session. Clearing it here signs the operator out. Cookie clearing
-	// belongs to RevokeMySession, which acts on the cookie's own session.
-	return &api.RevokeSessionNoContent{}, nil
+	// The cookie is cleared only when it names the revoked session (the same
+	// session RevokeMySession would sign out). A token, a secret or the cookie
+	// of another session is unrelated to the revoked session, so the caller's
+	// cookie stays as it is.
+	return &api.RevokeSessionNoContent{SetCookie: ownSessionCookieCleared(ctx, sessionID)}, nil
+}
+
+// ownSessionCookieCleared returns the cleared session cookie when the request
+// was authenticated by the session cookie and that session is revoked, and
+// nothing otherwise.
+func ownSessionCookieCleared(ctx context.Context, revokedSessionID string) api.OptString {
+	if _, cookie := sessionCookieFromContext(ctx); !cookie {
+		return api.OptString{}
+	}
+	token, ok := sessionTokenFromContext(ctx)
+	if !ok || gu.Value(token.SessionID) != revokedSessionID {
+		return api.OptString{}
+	}
+	return api.NewOptString(deleteSessionCookie(ctx))
 }
 
 // RevokeMySession deletes the cookie's session and clears the cookie. With
