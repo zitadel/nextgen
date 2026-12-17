@@ -56,6 +56,7 @@ const WHOLE_LISTS = {
   listPlatformAdmins:
     "the deployment's platform admins, a handful, returned whole with the root account first",
   listCells: "the deployment's cells, a handful, returned whole oldest first",
+  listResidencies: "the deployment's active cells, a handful, returned whole by id",
 };
 
 /** Departures by design. */

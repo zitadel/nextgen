@@ -6,6 +6,7 @@ required:
   - preview_secret
   - origins
   - created_at
+  - claimed
 properties:
   id:
     type: string
@@ -40,3 +41,11 @@ properties:
       The team that owns the project: the personal team of the person whose
       token created it. Absent when the request carried no credential, since
       such a project has no owning team until it is claimed.
+  claimed:
+    type: boolean
+    description: |
+      Whether a team holds the project: `true` when `team_id` names it.
+      `false` for a project created without a credential, and for a
+      person's project whose claim the platform refused or could not be
+      reached for; claim it with `createProjectClaim`
+      (`POST /projects/{project_id}/claim/init`) and its project secret.

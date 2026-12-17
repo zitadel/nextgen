@@ -2120,6 +2120,95 @@ func decodeCreatePlatformUserPasskeyRegistrationParams(args [1]string, argsEscap
 	return params, nil
 }
 
+// CreateProjectParams is parameters of createProject operation.
+type CreateProjectParams struct {
+	// The cell to create the project in, one that `listResidencies` (`GET /platform/residencies`) lists.
+	// Only a person who is signed in names one; without it their team's default residency is used. A
+	// project keeps its residency: it never moves to another cell.
+	Residency OptResidencyID `json:",omitempty,omitzero"`
+}
+
+func unpackCreateProjectParams(packed middleware.Parameters) (params CreateProjectParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "residency",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Residency = v.(OptResidencyID)
+		}
+	}
+	return params
+}
+
+func decodeCreateProjectParams(args [0]string, argsEscaped bool, r *http.Request) (params CreateProjectParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: residency.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "residency",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotResidencyVal ResidencyID
+				if err := func() error {
+					var paramsDotResidencyValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotResidencyValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotResidencyVal = ResidencyID(paramsDotResidencyValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Residency.SetTo(paramsDotResidencyVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Residency.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "residency",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // CreateProjectClaimParams is parameters of createProjectClaim operation.
 type CreateProjectClaimParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which

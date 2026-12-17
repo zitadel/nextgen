@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/zitadel/nextgen/internal/audit"
+	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -23,10 +24,18 @@ type ClaimService interface {
 	// Status reports the challenge state. challengeID is the plaintext token
 	// from Init; secretHash must match the initiating secret's hash.
 	Status(ctx context.Context, projectID, challengeID, secretHash string) (*ClaimStatusResult, error)
-	// Complete spends the challenge and attaches the project to userID's
-	// personal team in one transaction. userID comes from the platform-session
-	// check (verifyClaimSession, C2).
-	Complete(ctx context.Context, projectID, challengeID, userID string) (*ClaimCompleteResult, error)
+	// Complete spends the challenge and attaches the project to the
+	// personal team of input's person. In `all` it does both in one
+	// transaction; on a cell (WithPlatformClaims) the platform records the
+	// team first, and the cell then marks the project claimed (ADR 102 §11).
+	Complete(ctx context.Context, input ClaimCompleteInput) (*ClaimCompleteResult, error)
+	// ClaimCreated completes, on the platform, the claim of project, which
+	// this cell has just created for the person credential stands for, and
+	// marks it claimed here (ADR 102 §11). Only a cell claims this way
+	// (WithPlatformClaims); without it, it is domain.ErrInternal. A
+	// credential the platform refuses is cell.ErrRefused; any other error
+	// leaves the project unclaimed, to be claimed later.
+	ClaimCreated(ctx context.Context, project *domain.Project, credential, clientAddress string) (*ClaimCompleteResult, error)
 	// Window reports when the project's claim window closes. Authorized by the
 	// challenge alone, so the claim page can show the deadline before the
 	// developer has signed in.
@@ -52,6 +61,18 @@ type ClaimStatusResult struct {
 	DashboardURL string
 }
 
+// ClaimCompleteInput is a claim's completion: the project and challenge, the
+// person userID the platform session stands for (verifyClaimSession), and,
+// for the platform a cell completes it on, that session's credential and the
+// client's address.
+type ClaimCompleteInput struct {
+	ProjectID     string
+	ChallengeID   string
+	UserID        string
+	Credential    string
+	ClientAddress string
+}
+
 type ClaimCompleteResult struct {
 	ProjectID string
 	TeamID    string
@@ -74,6 +95,27 @@ type claimService struct {
 	// e.g. "https://host/ui/console"; claim and dashboard URLs hang off it.
 	consoleBaseURL    string
 	platformProjectID string
+	// platform, when set, is the platform a cell completes claims on: the
+	// platform records the holding team, and the cell marks the project
+	// claimed in its registry (ADR 102 §11). Nil in `all`, which writes both
+	// in one transaction.
+	platform PlatformClaimer
+}
+
+// PlatformClaimer completes a claim on the platform, as a cell reaches it
+// (ADR 102 §4, §11): cphttp.Client. A credential the platform refuses is
+// cell.ErrRefused; a platform that cannot be reached a server fault.
+type PlatformClaimer interface {
+	CompleteClaim(ctx context.Context, req cell.ClaimCompleteRequest) (*cell.ClaimCompleteResponse, error)
+}
+
+// ClaimServiceOption configures the claim service.
+type ClaimServiceOption func(*claimService)
+
+// WithPlatformClaims has a cell complete claims on platform (ADR 102 §11)
+// instead of writing the holding team itself.
+func WithPlatformClaims(platform PlatformClaimer) ClaimServiceOption {
+	return func(s *claimService) { s.platform = platform }
 }
 
 var _ ClaimService = (*claimService)(nil)
@@ -88,6 +130,7 @@ var _ ClaimService = (*claimService)(nil)
 type claimedProjectStatements interface {
 	GetProjectByID(ctx context.Context, id string) (*domain.Project, error)
 	GetActiveOwningTeamGrant(ctx context.Context, projectID string) (*domain.AuthzAssignment, error)
+	GetProjectRegistryEntry(ctx context.Context, projectID string) (*domain.ProjectRegistryEntry, error)
 }
 
 // claimStatements is the claim service's full statement surface.
@@ -101,13 +144,17 @@ type claimStatements interface {
 
 // NewClaimService builds the claim service. platformProjectID is the project
 // hosting the claiming humans' accounts and personal teams (ADR 046 §2).
-func NewClaimService(v2Pool *DB, consoleBaseURL, platformProjectID string) ClaimService {
-	return &claimService{
+func NewClaimService(v2Pool *DB, consoleBaseURL, platformProjectID string, opts ...ClaimServiceOption) ClaimService {
+	s := &claimService{
 		v2Pool:            v2Pool,
 		access:            NewPlatformAccess(platformProjectID),
 		consoleBaseURL:    consoleBaseURL,
 		platformProjectID: platformProjectID,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 func (s *claimService) Init(ctx context.Context, projectID, secretHash string) (_ *ClaimInitResult, err error) {
@@ -226,59 +273,26 @@ func (s *claimService) Status(ctx context.Context, projectID, challengeID, secre
 	return &ClaimStatusResult{Status: domain.ClaimChallengeStatusPending}, nil
 }
 
-func (s *claimService) Complete(ctx context.Context, projectID, challengeID, userID string) (_ *ClaimCompleteResult, err error) {
+func (s *claimService) Complete(ctx context.Context, input ClaimCompleteInput) (_ *ClaimCompleteResult, err error) {
 	ctx, end := startSpan(ctx, "ClaimService.Complete")
 	defer end(&err)
 
-	challengeIDHash := domain.HashClaimChallengeToken(challengeID)
+	if s.platform != nil {
+		return s.completeOnPlatform(ctx, input)
+	}
+	projectID, userID := input.ProjectID, input.UserID
+	challengeIDHash := domain.HashClaimChallengeToken(input.ChallengeID)
 	var result *ClaimCompleteResult
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		var stmts claimStatements = tx.Statements()
-		challenge, err := stmts.GetChallengeByID(ctx, projectID, challengeIDHash)
-		if err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return domain.ErrClaimChallengeNotFound()
-			}
+		if err := s.claimable(ctx, stmts, projectID, challengeIDHash); err != nil {
 			return err
-		}
-		audit.JoinCorrelation(ctx, challenge.CorrelationID)
-		// The claimed-check runs before both expiry checks and also answers a
-		// re-spent completed challenge: completion wrote the grant in this
-		// same transaction shape, so a completed challenge always reports 409
-		// with the owning team rather than 410 (matching the OpenAPI contract
-		// and the api-mock).
-		//
-		// Two different pending challenges racing on one project cannot
-		// double-write the grant: authz_assignments_one_owning_team keeps at
-		// most one active owning-team row per project (ADR 054 §2), so the
-		// losing insert conflicts and Complete's caller-side handler below
-		// turns it into the same 409.
-		project, grant, err := s.claimedProjectState(ctx, stmts, projectID)
-		if err != nil {
-			return err
-		}
-		if grant != nil {
-			return s.alreadyClaimedErr(projectID, grant.PrincipalID)
-		}
-		// The closed window outranks challenge expiry, matching Status: both
-		// answer 410, but a fresh claim init recovers only from an expired
-		// challenge, so a both-expired complete must report the final refusal.
-		if err := checkClaimWindow(project); err != nil {
-			return err
-		}
-		if challenge.Status == domain.ClaimChallengeStatusPending && time.Now().After(challenge.ExpiresAt) {
-			return domain.ErrProjectClaimExpired()
 		}
 		team, err := s.access.HoldingTeamFor(ctx, tx.Statements(), userID)
 		if err != nil {
 			return err
 		}
-		// Single-use guard: the pending→completed UPDATE serializes concurrent
-		// completes of the same challenge; the loser sees no row and gets 410.
-		if err := stmts.MarkChallengeCompleted(ctx, projectID, challengeIDHash); err != nil {
-			if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-				return domain.ErrProjectClaimExpired()
-			}
+		if err := markChallengeCompleted(ctx, stmts, projectID, challengeIDHash); err != nil {
 			return err
 		}
 		// The platform records the team as holding the project (ADR 102 §4):
@@ -290,41 +304,204 @@ func (s *claimService) Complete(ctx context.Context, projectID, challengeID, use
 		if err != nil {
 			return err
 		}
-		actorType := domain.EventActorTypeHuman
-		teamID := team.ID
-		if err := audit.Emit(ctx, stmts, audit.EmitSpec{
-			Type:       domain.EventTypeClaimCompleted,
-			Category:   domain.EventCategoryAdmin,
-			ProjectID:  projectID,
-			EntityType: "claim_challenge",
-			EntityID:   challengeIDHash,
-			TeamID:     &teamID,
-			UserID:     userID,
-			ActorID:    &userID,
-			ActorType:  &actorType,
-			Payload:    domain.ClaimCompletedPayload{TeamID: teamID},
-		}); err != nil {
+		if err := emitClaimCompleted(ctx, stmts, projectID, challengeIDHash, team.ID, userID); err != nil {
 			return err
 		}
 		result = &ClaimCompleteResult{ProjectID: projectID, TeamID: team.ID, ClaimedAt: asgn.CreatedAt}
 		return nil
 	})
 	if err != nil {
-		err = mapStorageError(err)
-		// A unique violation out of this transaction is the lost cross-challenge
-		// claim race (authz_assignments_one_owning_team): the winner's grant
-		// committed first. Re-read it for the 409's owning-team details.
-		if _, ok := errors.AsType[*database.UniqueError](err); ok {
-			if _, grant, terr := s.claimedProjectState(ctx, s.v2Pool.Statements(), projectID); terr == nil && grant != nil {
-				return nil, s.alreadyClaimedErr(projectID, grant.PrincipalID)
-			}
-		}
-		if de, ok := errors.AsType[domain.Error](err); ok {
-			return nil, de
-		}
-		return nil, domain.ErrInternal(err).WithMessage("failed to complete claim")
+		return nil, s.completeError(ctx, projectID, err)
 	}
 	return result, nil
+}
+
+// completeOnPlatform is Complete on a cell (ADR 102 §11), in two steps:
+// the platform checks the person's credential and records the team that
+// holds the project (its registry entry and the grant); then the cell spends
+// the challenge and marks the project claimed in its own registry. A repeat
+// after the second step failed is answered by the platform as the first.
+func (s *claimService) completeOnPlatform(ctx context.Context, input ClaimCompleteInput) (*ClaimCompleteResult, error) {
+	projectID := input.ProjectID
+	challengeIDHash := domain.HashClaimChallengeToken(input.ChallengeID)
+	// Read, not locked: the platform's answer decides a race between two
+	// claims, and the challenge is spent below.
+	stmts := s.v2Pool.Statements()
+	if err := s.claimable(ctx, stmts, projectID, challengeIDHash); err != nil {
+		return nil, s.completeError(ctx, projectID, err)
+	}
+	project, err := stmts.GetProjectByID(ctx, projectID)
+	if err != nil {
+		return nil, s.completeError(ctx, projectID, err)
+	}
+	held, err := s.claimOnPlatform(ctx, project, input.Credential, input.ClientAddress)
+	if err != nil {
+		return nil, s.completeError(ctx, projectID, err)
+	}
+	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		stmts := tx.Statements()
+		if err := markChallengeCompleted(ctx, stmts, projectID, challengeIDHash); err != nil {
+			return err
+		}
+		if err := markClaimedHere(ctx, stmts, held); err != nil {
+			return err
+		}
+		return emitClaimCompleted(ctx, stmts, projectID, challengeIDHash, held.TeamID, input.UserID)
+	})
+	if err != nil {
+		return nil, s.completeError(ctx, projectID, err)
+	}
+	return &ClaimCompleteResult{ProjectID: projectID, TeamID: held.TeamID, ClaimedAt: held.ClaimedAt}, nil
+}
+
+func (s *claimService) ClaimCreated(ctx context.Context, project *domain.Project, credential, clientAddress string) (_ *ClaimCompleteResult, err error) {
+	ctx, end := startSpan(ctx, "ClaimService.ClaimCreated")
+	defer end(&err)
+
+	if s.platform == nil {
+		return nil, domain.ErrInternal(nil).WithMessage("this server claims a project it creates in the same transaction")
+	}
+	held, err := s.claimOnPlatform(ctx, project, credential, clientAddress)
+	if err != nil {
+		return nil, err
+	}
+	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
+		return markClaimedHere(ctx, tx.Statements(), held)
+	})
+	if err != nil {
+		if de, ok := errors.AsType[domain.Error](mapStorageError(err)); ok {
+			return nil, de
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to mark the project claimed")
+	}
+	return &ClaimCompleteResult{ProjectID: project.ID, TeamID: held.TeamID, ClaimedAt: held.ClaimedAt}, nil
+}
+
+// claimOnPlatform is the platform's step of a claim on a cell (ADR 102 §4,
+// §11): the platform checks credential, records the project in its registry
+// with its summary, and records the person's personal team as holding it.
+func (s *claimService) claimOnPlatform(ctx context.Context, project *domain.Project, credential, clientAddress string) (*cell.ClaimCompleteResponse, error) {
+	return s.platform.CompleteClaim(ctx, cell.ClaimCompleteRequest{
+		Credential:    credential,
+		ClientAddress: clientAddress,
+		Project: cell.ProjectSummary{
+			ProjectID:   project.ID,
+			Name:        project.Name,
+			Origins:     domain.OriginPatterns(project.Origins),
+			OriginKinds: domain.OriginKinds(project.Origins),
+			CreatedAt:   project.CreatedAt,
+			UpdatedAt:   project.UpdatedAt,
+		},
+	})
+}
+
+// markClaimedHere is the cell's step of a claim (ADR 102 §11): its registry
+// of projects records the team the platform said holds the project, which is
+// what the cell reads its claim state from (claimedProjectState).
+func markClaimedHere(ctx context.Context, stmts AllStatements, held *cell.ClaimCompleteResponse) error {
+	if err := stmts.ClaimProjectRegistryEntry(ctx, held.ProjectID, held.TeamID, held.ClaimedAt); err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to record the claim in the registry of projects")
+	}
+	return nil
+}
+
+// claimable refuses a claim of projectID with the challenge challengeIDHash
+// unless it can complete: the challenge exists, the project is unclaimed,
+// its window is open and the challenge has not expired. It joins the
+// challenge's chain.
+func (s *claimService) claimable(ctx context.Context, stmts claimStatements, projectID, challengeIDHash string) error {
+	challenge, err := stmts.GetChallengeByID(ctx, projectID, challengeIDHash)
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return domain.ErrClaimChallengeNotFound()
+		}
+		return err
+	}
+	audit.JoinCorrelation(ctx, challenge.CorrelationID)
+	// The claimed-check runs before both expiry checks and also answers a
+	// re-spent completed challenge: completion wrote the grant in this
+	// same transaction shape, so a completed challenge always reports 409
+	// with the owning team rather than 410 (matching the OpenAPI contract
+	// and the api-mock).
+	//
+	// Two different pending challenges racing on one project cannot
+	// double-write the grant: authz_assignments_one_owning_team keeps at
+	// most one active owning-team row per project (ADR 054 §2), so the
+	// losing insert conflicts and Complete's caller-side handler below
+	// turns it into the same 409.
+	project, grant, err := s.claimedProjectState(ctx, stmts, projectID)
+	if err != nil {
+		return err
+	}
+	if grant != nil {
+		return s.alreadyClaimedErr(projectID, grant.PrincipalID)
+	}
+	// The closed window outranks challenge expiry, matching Status: both
+	// answer 410, but a fresh claim init recovers only from an expired
+	// challenge, so a both-expired complete must report the final refusal.
+	if err := checkClaimWindow(project); err != nil {
+		return err
+	}
+	if challenge.Status == domain.ClaimChallengeStatusPending && time.Now().After(challenge.ExpiresAt) {
+		return domain.ErrProjectClaimExpired()
+	}
+	return nil
+}
+
+// markChallengeCompleted spends the challenge. The pending→completed UPDATE
+// serializes concurrent completes of the same challenge; the loser sees no
+// row and gets 410.
+func markChallengeCompleted(ctx context.Context, stmts claimStatements, projectID, challengeIDHash string) error {
+	if err := stmts.MarkChallengeCompleted(ctx, projectID, challengeIDHash); err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return domain.ErrProjectClaimExpired()
+		}
+		return err
+	}
+	return nil
+}
+
+// emitClaimCompleted records claim.completed in the project's events.
+func emitClaimCompleted(ctx context.Context, stmts claimStatements, projectID, challengeIDHash, teamID, userID string) error {
+	actorType := domain.EventActorTypeHuman
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeClaimCompleted,
+		Category:   domain.EventCategoryAdmin,
+		ProjectID:  projectID,
+		EntityType: "claim_challenge",
+		EntityID:   challengeIDHash,
+		TeamID:     &teamID,
+		UserID:     userID,
+		ActorID:    &userID,
+		ActorType:  &actorType,
+		Payload:    domain.ClaimCompletedPayload{TeamID: teamID},
+	})
+}
+
+// completeError is the answer to a completion that failed with err.
+func (s *claimService) completeError(ctx context.Context, projectID string, err error) error {
+	err = mapStorageError(err)
+	// A unique violation out of this transaction is the lost cross-challenge
+	// claim race (authz_assignments_one_owning_team): the winner's grant
+	// committed first. Re-read it for the 409's owning-team details.
+	if _, ok := errors.AsType[*database.UniqueError](err); ok {
+		if _, grant, terr := s.claimedProjectState(ctx, s.v2Pool.Statements(), projectID); terr == nil && grant != nil {
+			return s.alreadyClaimedErr(projectID, grant.PrincipalID)
+		}
+	}
+	if errors.Is(err, cell.ErrRefused) {
+		return err
+	}
+	if de, ok := errors.AsType[domain.Error](err); ok {
+		// The platform's 409 names the team, not the cell's dashboard.
+		if de.Code == domain.ErrProjectAlreadyClaimed().Code {
+			if details, ok := de.Details.(domain.ClaimConflictDetails); ok && details.DashboardURL == "" {
+				return s.alreadyClaimedErr(projectID, details.TeamID)
+			}
+		}
+		return de
+	}
+	return domain.ErrInternal(err).WithMessage("failed to complete claim")
 }
 
 // Window is the browser-plane read behind the claim page's countdown. It is
@@ -385,12 +562,42 @@ func (s *claimService) claimedProjectState(ctx context.Context, stmts claimedPro
 	}
 	grant, err := s.access.HoldingTeam(ctx, stmts, projectID)
 	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); !ok {
+			return nil, nil, domain.ErrInternal(err).WithMessage("failed to load claim grant for project")
+		}
+		if s.platform == nil {
+			return project, nil, nil
+		}
+		// A cell holds no grant of the platform: its registry of projects
+		// records the team the platform said holds the project (ADR 102
+		// §11), which stands in for the grant here.
+		return s.claimedHere(ctx, stmts, project)
+	}
+	return project, grant, nil
+}
+
+// claimedHere is claimedProjectState on a cell for a project with no grant:
+// claimed when the cell's registry entry names the team holding it.
+func (s *claimService) claimedHere(ctx context.Context, stmts claimedProjectStatements, project *domain.Project) (*domain.Project, *domain.AuthzAssignment, error) {
+	entry, err := stmts.GetProjectRegistryEntry(ctx, project.ID)
+	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			return project, nil, nil
 		}
-		return nil, nil, domain.ErrInternal(err).WithMessage("failed to load claim grant for project")
+		return nil, nil, domain.ErrInternal(err).WithMessage("failed to load the project's registry entry")
 	}
-	return project, grant, nil
+	if entry.HoldingTeamID == "" {
+		return project, nil, nil
+	}
+	held := &domain.AuthzAssignment{
+		ProjectID:     project.ID,
+		PrincipalType: domain.AuthzPrincipalTypeTeam,
+		PrincipalID:   entry.HoldingTeamID,
+	}
+	if entry.ClaimedAt != nil {
+		held.CreatedAt = *entry.ClaimedAt
+	}
+	return project, held, nil
 }
 
 // checkClaimWindow enforces the claim window at claim time: a project older

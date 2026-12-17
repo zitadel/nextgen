@@ -16,22 +16,25 @@ import (
 // CreateProject creates a project for whoever asks. A person's token, the one
 // credential the security handler lets through here, makes it theirs: their
 // personal team owns it from the start (ADR 094 §5). With no credential it is
-// the cloud sign-up's project, unowned until it is claimed.
-func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectRequest) (api.CreateProjectRes, error) {
-	origins, seedDefaults := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true)
+// the cloud sign-up's project, unowned until it is claimed. In a deployment
+// with cells a cell creates it, and claims a person's on the platform
+// (createOnCell, ADR 102 §11).
+func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectRequest, params api.CreateProjectParams) (api.CreateProjectRes, error) {
 	var (
 		project *domain.Project
+		claimed bool
 		err     error
 	)
-	if person, ok := projectCreator(ctx); ok {
-		project, err = h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, person)
+	_, signedIn := projectCreator(ctx)
+	if h.placement.Self != "" {
+		project, claimed, err = h.createOnCell(ctx, req, params)
 	} else {
-		project, err = h.projectService.Create(ctx, req.Name, origins, seedDefaults)
+		project, claimed, err = h.createHere(ctx, req, params)
 	}
 	if err != nil {
 		return nil, err
 	}
-	if project.OwningTeamID == "" {
+	if !signedIn {
 		// The anonymous create; Path A needs the new project_id on the actor
 		// slot so request.api is tenant-scoped after create.
 		audit.BindPublicRequest(ctx, project.ID, "", "")
@@ -54,7 +57,24 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		Origins:       domainOriginsToAPI(project.Origins),
 		CreatedAt:     project.CreatedAt,
 		TeamID:        optTeamID(project.OwningTeamID),
+		Claimed:       claimed,
 	}, nil
+}
+
+// createHere is CreateProject on a server without cells, which keeps every
+// project where it runs: a person's project is owned from the start, in the
+// transaction that creates it, and no residency is taken.
+func (h *Handler) createHere(ctx context.Context, req *api.CreateProjectRequest, params api.CreateProjectParams) (*domain.Project, bool, error) {
+	if params.Residency.IsSet() {
+		return nil, false, domain.ErrProjectResidencyUnsupported()
+	}
+	origins, seedDefaults := apiOriginsToDomain(req.Origins), req.SeedDefaults.Or(true)
+	if person, ok := projectCreator(ctx); ok {
+		project, err := h.projectService.CreateOwned(ctx, req.Name, origins, seedDefaults, h.platformProjectID, person)
+		return project, err == nil, err
+	}
+	project, err := h.projectService.Create(ctx, req.Name, origins, seedDefaults)
+	return project, false, err
 }
 
 // projectCreator is the person a request to create a project is made for: the
@@ -422,7 +442,9 @@ func projectErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		domain.ErrProjectMismatch().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrProjectNameInvalid().Code, domain.ErrProjectMissingID().Code,
-		domain.ErrProjectPasswordHashInvalid().Code:
+		domain.ErrProjectPasswordHashInvalid().Code,
+		domain.ErrProjectResidencyUnknown().Code, domain.ErrProjectResidencyUnsupported().Code,
+		domain.ErrProjectResidencyAnonymous().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	case domain.ErrProjectAlreadyClaimed().Code,
 		domain.ErrProjectLastOwner(nil).Code:

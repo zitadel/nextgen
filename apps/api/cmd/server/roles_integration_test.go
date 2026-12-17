@@ -27,11 +27,23 @@ import (
 // own, as the server command would, and serves it at a test server.
 func startRole(t *testing.T, env map[string]string) (*app, *httptest.Server) {
 	t.Helper()
+	return startRoleWith(t, env, nil)
+}
+
+// startRoleWith is startRole with wrap, when set, in front of the server's
+// handler.
+func startRoleWith(t *testing.T, env map[string]string, wrap func(http.Handler) http.Handler) (*app, *httptest.Server) {
+	t.Helper()
 	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
 	t.Setenv("NEXTGEN_SERVER_CONSOLE_ENABLED", "false")
 	for _, key := range []string{"NEXTGEN_ROLE", "NEXTGEN_CELL_ID", "NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT", "NEXTGEN_CELL_PLATFORM_URL", "NEXTGEN_CELL_JOIN_TOKEN"} {
 		t.Setenv(key, env[key])
 	}
+	pats := env["NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED"]
+	if pats == "" {
+		pats = "false"
+	}
+	t.Setenv("NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED", pats)
 	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
 	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
 	cfg, err := loadConfig(configPath)
@@ -44,7 +56,11 @@ func startRole(t *testing.T, env map[string]string) (*app, *httptest.Server) {
 	sfs.Add(telemetry.Shutdown)
 	a, err := startApp(ctx, cfg, nil, phases{migrate: true, seed: true, serve: true}, telemetry, sfs)
 	require.NoError(t, err)
-	server := httptest.NewServer(a.handler)
+	handler := a.handler
+	if wrap != nil {
+		handler = wrap(handler)
+	}
+	server := httptest.NewServer(handler)
 	t.Cleanup(func() {
 		server.Close()
 		cancel()

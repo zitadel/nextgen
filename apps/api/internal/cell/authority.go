@@ -75,7 +75,9 @@ type Principal struct {
 	Scopes  []string `json:"scopes,omitempty"`
 	Ceiling string   `json:"ceiling,omitempty"`
 	// DefaultResidency is the residency of the principal's team, used when a
-	// signed-in create names none.
+	// signed-in create names none: the cell its personal team's default
+	// residency names, or the platform's built-in cell. Answered only for a
+	// question that names no project (ADR 102 §11).
 	DefaultResidency string `json:"default_residency,omitempty"`
 }
 
@@ -111,6 +113,10 @@ type Answer struct {
 	// accepted, when the platform knows it: a cell never serves the answer
 	// past it, not even a stale one while the platform is down (ADR 102 §6).
 	CredentialExpiresAt *time.Time `json:"credential_expires_at,omitempty"`
+	// Residencies are the cells a project can be created in, the platform's
+	// active cells, for a question about a person that names no project: a
+	// cell checks a create's residency against them (ADR 102 §11).
+	Residencies []string `json:"residencies,omitempty"`
 }
 
 // PlatformAuthority answers who a platform credential is and what it holds
