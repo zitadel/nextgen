@@ -6,6 +6,7 @@ import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
 import { scopedParams } from "@/test/project-of";
+import { appliedConfiguration, NOTHING_APPLIED } from "@/test/configuration.fixture";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -46,46 +47,22 @@ beforeEach(() =>
 const API = "http://localhost/api/v1";
 
 /**
- * The primary origins serving `rel_1`, which pins the password policy at
- * `config` or none at all, and the queries its policy revision was read with.
- * `GET /deployments?live=true&expand=release` carries the release.
+ * The live configuration, which serves the password policy at `config` or
+ * none at all, and the queries its policy revision was read with.
  */
 function stubDeployedPolicy(config: Record<string, unknown> | undefined) {
   const queries: URLSearchParams[] = [];
   server.use(
-    http.get(`${API}/projects/:projectId/deployments`, () =>
-      HttpResponse.json({
-        deployments: [
-          {
-            id: "dep_1",
-            project_id: PROJECT_ID,
-            release_id: "rel_1",
-            kind: "primary",
-            targets: [{ origin: "https://app.acme.com" }],
-            status: "live",
-            deployed_at: "2026-10-20T10:30:00Z",
-            metadata: { reason: "deploy", message: null, rollback_to: null, deployed_by: null },
-            release: {
-              id: "rel_1",
-              project_id: PROJECT_ID,
-              content_hash: `sha256:${"0".repeat(64)}`,
-              metadata: { created_at: "2026-10-20T10:00:00Z" },
-              revoked_at: null,
-              pointers:
-                config === undefined
-                  ? []
-                  : [
-                      {
-                        kind: "policy",
-                        handle: "password",
-                        revision_id: "polrev_1",
-                      },
-                    ],
-            },
-          },
-        ],
-        next_page_token: null,
-      }),
+    http.get(`${API}/projects/:projectId/configuration`, () =>
+      HttpResponse.json(
+        appliedConfiguration({
+          resources:
+            config === undefined
+              ? []
+              : [{ kind: "policy", handle: "password", revision_id: "polrev_1" }],
+          origins: ["https://app.acme.com"],
+        }),
+      ),
     ),
     http.get(`${API}/projects/:projectId/policies/revisions/polrev_1`, ({ request }) => {
       queries.push(scopedParams(request.url));
@@ -112,7 +89,7 @@ async function renderPolicies() {
 }
 
 describe("project policies", () => {
-  it("states the password rules the primary origins' release pins, read for the selected project", async () => {
+  it("states the password rules the live configuration serves, read for the selected project", async () => {
     const queries = stubDeployedPolicy({ min_length: 15, history_depth: 4 });
     const policies = await renderPolicies();
 
@@ -170,8 +147,8 @@ describe("project policies", () => {
 
   it("says nothing is deployed when the primary origins serve nothing", async () => {
     server.use(
-      http.get(`${API}/projects/:projectId/deployments`, () =>
-        HttpResponse.json({ deployments: [], next_page_token: null }),
+      http.get(`${API}/projects/:projectId/configuration`, () =>
+        HttpResponse.json(NOTHING_APPLIED),
       ),
     );
     const policies = await renderPolicies();

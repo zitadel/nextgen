@@ -28,7 +28,7 @@ export interface AuthenticationSearch {
 }
 
 export const Route = createFileRoute("/_authed/authentication/")({
-  // After Deployments, as the design's single-level sidebar places it.
+  // After Branding, as the design's single-level sidebar places it.
   staticData: {
     view: "none",
     scope: "project",

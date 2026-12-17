@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
+import { appliedConfiguration, NOTHING_APPLIED } from "@/test/configuration.fixture";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "@/router";
@@ -17,7 +18,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 
 const API = "http://localhost/api/v1";
 const PROJECT_URL = `${API}/projects/proj_test`;
-const DEPLOYMENTS_URL = `${API}/projects/:projectId/deployments`;
+const CONFIGURATION_URL = `${API}/projects/:projectId/configuration`;
 const EVENTS_URL = `${API}/projects/:projectId/events`;
 const AT = "2026-10-02T14:52:00Z";
 
@@ -36,9 +37,11 @@ function serveProject() {
   );
 }
 
-/** `GET /deployments?live=true`: what is live now. */
-function serveLive(deployments: unknown[]) {
-  server.use(http.get(DEPLOYMENTS_URL, () => HttpResponse.json({ deployments })));
+/** `GET /configuration`: what is live now. */
+function serveLive(
+  configuration: ReturnType<typeof appliedConfiguration> | typeof NOTHING_APPLIED,
+) {
+  server.use(http.get(CONFIGURATION_URL, () => HttpResponse.json(configuration)));
 }
 
 /** `GET /events`, recording what the card asked for. */
@@ -53,18 +56,13 @@ function serveEvents(data: unknown[]): URLSearchParams[] {
   return queries;
 }
 
-function deployment(overrides: Record<string, unknown> = {}) {
-  return {
-    id: "dep_1",
-    project_id: "proj_test",
-    release_id: "rel_1",
-    kind: "primary",
-    targets: [{ origin: "https://app.acme.com" }, { origin: "https://www.acme.com" }],
-    status: "live",
-    deployed_at: AT,
-    metadata: { reason: "deploy", message: "Add phone_number", deployed_by: null },
+function live(overrides: Parameters<typeof appliedConfiguration>[0] = {}) {
+  return appliedConfiguration({
+    applied_at: AT,
+    message: "Add phone_number",
+    origins: ["https://app.acme.com", "https://www.acme.com"],
     ...overrides,
-  };
+  });
 }
 
 function event(id: string, overrides: Record<string, unknown> = {}) {
@@ -106,7 +104,7 @@ function renderOverview() {
 describe("project overview", () => {
   it("heads the project's sidebar and is where the project lands", async () => {
     serveProject();
-    serveLive([deployment()]);
+    serveLive(live());
     serveEvents([]);
     renderOverview();
 
@@ -119,33 +117,46 @@ describe("project overview", () => {
     expect(first).toHaveAttribute("data-active", "true");
   });
 
-  it("shows what the primary origins serve, and hands over to Deployments", async () => {
+  it("shows what the primary origins serve and the commit it came from", async () => {
     serveProject();
-    serveLive([deployment()]);
+    serveLive(
+      live({
+        revision: `sha256:1ec73a9f04b2${"0".repeat(52)}`,
+        git_sha: "4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7",
+        git_dirty: true,
+      }),
+    );
     serveEvents([]);
     renderOverview();
 
     const card = within(await screen.findByRole("region", { name: "Production" }));
-    expect(card.getByRole("link", { name: /rel_1/ })).toHaveAttribute(
-      "href",
-      scopedPath("/releases/rel_1"),
-    );
-    expect(card.getByText("Live")).toBeInTheDocument();
+    expect(card.getByText("1ec73a9f04b2")).toBeInTheDocument();
+    expect(card.getByText("4a5b6c7")).toBeInTheDocument();
+    expect(card.getByText("with uncommitted changes")).toBeInTheDocument();
     expect(card.getByText("Add phone_number")).toBeInTheDocument();
     expect(card.getByRole("link", { name: "https://app.acme.com" })).toHaveAttribute(
       "href",
       "https://app.acme.com",
     );
     expect(card.getByRole("link", { name: "https://www.acme.com" })).toBeInTheDocument();
-    expect(card.getByRole("link", { name: "Deployments" })).toHaveAttribute(
-      "href",
-      scopedPath("/deployments"),
-    );
+    // Its history is in git: there is no deployments page to hand over to.
+    expect(card.queryByRole("link", { name: "Deployments" })).toBeNull();
+  });
+
+  it("leaves out the commit when the apply named none", async () => {
+    serveProject();
+    serveLive(live());
+    serveEvents([]);
+    renderOverview();
+
+    const card = within(await screen.findByRole("region", { name: "Production" }));
+    expect(await card.findByText("Add phone_number")).toBeInTheDocument();
+    expect(card.queryByText("Commit")).toBeNull();
   });
 
   it("lists the newest audit events, each opening, and hands over to Events", async () => {
     serveProject();
-    serveLive([]);
+    serveLive(NOTHING_APPLIED);
     const queries = serveEvents([
       event("evt_2", { event_type: "user.created", entity_id: "user_new" }),
       event("evt_1"),
@@ -169,7 +180,7 @@ describe("project overview", () => {
 
   it("says when nothing is live and nothing has happened", async () => {
     serveProject();
-    serveLive([]);
+    serveLive(NOTHING_APPLIED);
     serveEvents([]);
     renderOverview();
 
@@ -184,11 +195,11 @@ describe("project overview", () => {
   it("keeps the page when one card's read is refused", async () => {
     serveProject();
     server.use(
-      http.get(DEPLOYMENTS_URL, () =>
+      http.get(CONFIGURATION_URL, () =>
         HttpResponse.json(
           {
             code: "user.permission_denied",
-            message: "You may not read this project's deployments.",
+            message: "You may not read this project's configuration.",
           },
           { status: 403 },
         ),
@@ -199,7 +210,7 @@ describe("project overview", () => {
 
     const production = within(await screen.findByRole("region", { name: "Production" }));
     expect(
-      production.getByText("You may not read this project's deployments."),
+      production.getByText("You may not read this project's configuration."),
     ).toBeInTheDocument();
     const activity = within(screen.getByRole("region", { name: "Recent activity" }));
     expect(activity.getByRole("link", { name: "user.deleted" })).toBeInTheDocument();

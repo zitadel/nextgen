@@ -14,8 +14,8 @@ import { formatDate } from "@/lib/date";
  * Overview: the project's landing, and the first row of its sidebar, where
  * Projects stands above every project (D35). As Vercel's project Overview, it
  * says what the project is and what it is doing, and hands each part over to
- * the screen it summarizes: what the primary origins serve now (Deployments)
- * and the newest audit events (Events).
+ * the screen it summarizes: what the primary origins serve now, and the
+ * newest audit events (Events).
  *
  * It holds no figures: the API's lists return pages, with no count or
  * aggregate behind them (D5). Every block here is a read a screen already

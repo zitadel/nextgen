@@ -4,7 +4,7 @@ import { SlidersHorizontal } from "lucide-react";
 import { api } from "@/api/zitadel";
 import { DETAIL_STACK } from "@/components/detail-page";
 import { RenameCard } from "@/components/rename-card";
-import { livePrimaryDeployment } from "@/features/deployments/deployment";
+import { readLiveConfiguration } from "@/features/configuration/configuration";
 import { readDeployedPasswordPolicy, readOriginIssuers } from "@/features/project-settings/api";
 import { ProjectOrigins } from "@/features/project-settings/components/project-origins";
 import {
@@ -32,13 +32,14 @@ export const Route = createFileRoute("/_authed/project/general")({
     const projectId = requireProjectScope(deps.project);
     // Read once: the password policy and the issuers both come from what the
     // primary origins serve now.
-    const live = livePrimaryDeployment(projectId);
+    const live = readLiveConfiguration(projectId);
     const [variables, passwordPolicy, issuers] = await Promise.all([
       // No kind: every name with its value per kind, which is what the table
       // shows side by side.
       api.listVariables(projectId),
       // The password policy the primary origins enforce, which is the one
-      // their release pins rather than the newest published revision.
+      // the live configuration serves rather than the newest published
+      // revision.
       // Read-only, so a failed read costs the card its row, not the page its
       // editable sections.
       readDeployedPasswordPolicy(projectId, live).then(

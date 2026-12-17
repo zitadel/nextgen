@@ -9,8 +9,7 @@ import {
 
 /**
  * The accordion a detail card's row opens its values in: one row per item,
- * each opening to its own content, as a release's pinned revisions and an
- * application's clients. It is a `DetailRow`'s value (`align="control"`), so
+ * each opening to its own content, as an application's clients. It is a `DetailRow`'s value (`align="control"`), so
  * the first row's title sits level with the row's label.
  *
  * Its measurements live in "Resource detail layout" in `docs/styling.md`,

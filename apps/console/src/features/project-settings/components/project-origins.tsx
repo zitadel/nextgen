@@ -24,10 +24,9 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { useSubmit } from "@/hooks/use-submit";
 import { describeError } from "@/lib/api-error";
-import { KIND_LABEL } from "@/features/deployments/deployment";
-import { IssuerLossAlert } from "@/features/deployments/components/issuer-loss-alert";
-import { OAUTH_SERVER, OAuthStatusBadge } from "@/features/deployments/components/oauth-status";
-import { type OAuthState, type OriginIssuer, originIssuer } from "@/features/deployments/oauth";
+import { IssuerLossAlert } from "@/features/configuration/components/issuer-loss-alert";
+import { OAUTH_SERVER, OAuthStatusBadge } from "@/features/configuration/components/oauth-status";
+import { type OAuthState, type OriginIssuer, originIssuer } from "@/features/configuration/oauth";
 import type { OriginIssuersRead } from "@/features/project-settings/api";
 import { isOAuthServerEnabled } from "@/runtime/runtime";
 
@@ -36,6 +35,12 @@ type OriginKind = Origin["kind"];
 
 /** The kinds in the order the form offers them and the rows take. */
 const KINDS: OriginKind[] = ["primary", "preview"];
+
+/** What each kind is called, as a row's label and a box's title. */
+const KIND_LABEL: Record<OriginKind, string> = {
+  primary: "Primary",
+  preview: "Preview",
+};
 
 /** What each kind is for, on its box. */
 const KIND_SUMMARY: Record<OriginKind, string> = {
@@ -68,10 +73,11 @@ const KIND_HINT: Record<OriginKind, string> = {
  * the form sends what was typed and shows the refusal's own message inline
  * (ADR 030), so the console never forks the validation.
  *
- * **OAuth is the live release's setting**, one for every primary origin, so
- * it is a row of its own over them, and nothing here changes it. A primary
- * origin shows the issuer URL the SDK proxy serves and its metadata while the
- * live deployment serves it with OAuth on, or that it has no live deployment.
+ * **OAuth is the live configuration's setting**, one for every primary
+ * origin, so it is a row of its own over them, and nothing here changes it. A
+ * primary origin shows the issuer URL the SDK proxy serves and its metadata
+ * while the live configuration is served on it with OAuth on, or that it is
+ * not served until the next deploy.
  * An edit or a remove that ends an issuer says so before it is confirmed. A
  * preview origin is never an issuer.
  *
@@ -157,10 +163,11 @@ export function ProjectOrigins({
 }
 
 /**
- * The OAuth setting of the live primary release, while it serves a primary
- * origin the project lists: a renamed or removed origin stays on the live
- * deployment. `undefined` for a project with no primary origin, and for the
- * platform project. While the server runs without OAuth, that stands in for it.
+ * The OAuth setting of the live configuration, while it is served on a
+ * primary origin the project lists: a renamed or removed origin stays among
+ * the origins the last apply reached. `undefined` for a project with no
+ * primary origin, and for the platform project. While the server runs
+ * without OAuth, that stands in for it.
  */
 function oauthStatus(
   origins: Origin[],
@@ -404,7 +411,7 @@ function OriginForm({
             issuer={issuer.issuer}
             reason={
               next.kind === "primary"
-                ? "the new URL has no live deployment until the next deploy."
+                ? "the new URL serves nothing until the next deploy."
                 : "a preview origin is not an issuer."
             }
           />
@@ -527,11 +534,12 @@ function hostOf(origin: string): string {
 
 /**
  * A primary origin's issuer under its URL, with a copy that shows on hover and
- * focus, and its metadata; or that nothing is deployed to the origin.
+ * focus, and its metadata; or that the origin serves nothing until the next
+ * deploy.
  */
 function IssuerLine({ origin, issuer }: { origin: string; issuer: OriginIssuer }) {
   if (issuer.state === "not_deployed") {
-    return <p className={DETAIL_VALUE_EMPTY}>No live deployment</p>;
+    return <p className={DETAIL_VALUE_EMPTY}>Not served until the next deploy</p>;
   }
   return (
     <dl className="flex min-w-0 flex-col gap-1 text-sm leading-5">

@@ -1,49 +1,51 @@
 import { api } from "@/api/zitadel";
-import type { Deployment } from "@/features/deployments/deployment";
+import type { LiveConfiguration } from "@/features/configuration/configuration";
 import {
   hasOriginIssuers,
   type ProjectIssuers,
   readProjectIssuers,
-} from "@/features/deployments/oauth";
+} from "@/features/configuration/oauth";
 import { MAX_PAGE_SIZE, readAllPages } from "@/lib/paging";
 
 import type { RoleAssignment, Member } from "./members";
 import type { PasswordPolicyConfig } from "./password-policy";
 
-/** The name of the password policy, which is the handle a release pins it under. */
+/** The name of the password policy, which is the handle the configuration serves it under. */
 const PASSWORD_SET = "password";
 
 /**
- * The password policy the project enforces: the revision the release on its
- * primary origins pins, which `setUserPassword` from the console and a sign-in
+ * The password policy the project enforces: the revision the live
+ * configuration serves, which `setUserPassword` from the console and a sign-in
  * there apply (root ADR 085). A revision published since serves nothing until
- * a release that pins it is deployed, so the newest one is not read.
+ * the next apply, so the newest one is not read.
  *
- * `live` is the live primary deployment (`livePrimaryDeployment`). The
- * result is `undefined` when nothing is deployed to a primary origin; `config`
- * is `undefined` when that release pins no password policy, which enforces
+ * `live` is the live configuration (`readLiveConfiguration`). The result is
+ * `undefined` when nothing has been applied to the project; `config` is
+ * `undefined` when the configuration holds no password policy, which enforces
  * none.
  */
 export async function readDeployedPasswordPolicy(
   projectId: string,
-  live: Promise<Deployment | undefined>,
+  live: Promise<LiveConfiguration | undefined>,
 ): Promise<{ config: PasswordPolicyConfig | undefined } | undefined> {
-  const deployment = await live;
-  if (deployment === undefined) {
+  const configuration = await live;
+  if (configuration === undefined) {
     return undefined;
   }
-  // `livePrimaryDeployment` asks for the release embedded.
-  const pointer = deployment.release?.pointers.find(
+  const resource = configuration.resources.find(
     (candidate) => candidate.kind === "policy" && candidate.handle === PASSWORD_SET,
   );
-  if (pointer === undefined) {
+  if (resource === undefined) {
     return { config: undefined };
   }
-  const revision = await api.getPolicyRevision(projectId, pointer.revision_id);
-  // The release pins it under the password policy's name, so another policy's
-  // revision is a server fault, not a project without a password policy.
+  const revision = await api.getPolicyRevision(projectId, resource.revision_id);
+  // The configuration serves it under the password policy's name, so another
+  // policy's revision is a server fault, not a project without a password
+  // policy.
   if (revision.policy !== PASSWORD_SET) {
-    throw new Error(`the release pins a ${revision.policy} revision as the password policy`);
+    throw new Error(
+      `the configuration serves a ${revision.policy} revision as the password policy`,
+    );
   }
   return { config: revision.config };
 }
@@ -57,11 +59,11 @@ export type OriginIssuersRead = ProjectIssuers | "unreadable" | "platform";
 
 /**
  * What the project's primary origins answer as OAuth issuers, from the live
- * primary deployment (`livePrimaryDeployment`).
+ * configuration (`readLiveConfiguration`).
  */
 export async function readOriginIssuers(
   projectId: string,
-  live: Promise<Deployment | undefined>,
+  live: Promise<LiveConfiguration | undefined>,
 ): Promise<OriginIssuersRead> {
   if (!hasOriginIssuers(projectId)) return "platform";
   try {

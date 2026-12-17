@@ -6,7 +6,6 @@ import { StatusBadge, statusOptions, statusTone } from "./status-badge";
 describe("status tones", () => {
   it("gives a status the tone of what it means", () => {
     expect(statusTone("active")).toBe("positive");
-    expect(statusTone("live")).toBe("positive");
     expect(statusTone("suspended")).toBe("caution");
     expect(statusTone("pending_purge")).toBe("critical");
     for (const off of ["deactivated", "inactive", "draft"]) {

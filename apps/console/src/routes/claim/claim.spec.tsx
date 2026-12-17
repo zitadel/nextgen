@@ -10,6 +10,7 @@ import { _setRuntimeForTesting } from "../../runtime/runtime";
 import { createAppRouter } from "../../router";
 import { _resetClaimAttemptsForTesting } from "@/features/claim/api";
 import { server } from "@/test/msw";
+import { NOTHING_APPLIED } from "@/test/configuration.fixture";
 
 /**
  * The claim page (#615): `claim/init` hands the CLI a URL of the form
@@ -162,8 +163,8 @@ describe("claim page", () => {
           owning_team_id: "team_personal",
         }),
       ),
-      http.get("*/api/v1/projects/:project_id/deployments", () =>
-        HttpResponse.json({ deployments: [] }),
+      http.get("*/api/v1/projects/:project_id/configuration", () =>
+        HttpResponse.json(NOTHING_APPLIED),
       ),
       http.get("*/api/v1/projects/:project_id/events", () => HttpResponse.json({ events: [] })),
     );

@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { _setRuntimeForTesting } from "@/runtime/runtime";
 import { scopedPath } from "@/test/project-scope.fixture";
+import { appliedConfiguration, NOTHING_APPLIED } from "@/test/configuration.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
 
@@ -44,8 +45,8 @@ beforeEach(() =>
       HttpResponse.json({ members: [] }),
     ),
     http.get(`http://localhost/api/v1/projects/:projectId/variables`, () => HttpResponse.json({})),
-    http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
-      HttpResponse.json({ deployments: [], next_page_token: null }),
+    http.get(`http://localhost/api/v1/projects/:projectId/configuration`, () =>
+      HttpResponse.json(NOTHING_APPLIED),
     ),
     http.get("http://localhost/api/v1/platform/users/me/projects", () =>
       HttpResponse.json({ projects: [{ id: PROJECT_ID, name: "River" }] }),
@@ -404,35 +405,17 @@ describe("OAuth issuers", () => {
   beforeEach(() => _setRuntimeForTesting({ mode: "standalone", oauth_enabled: true }));
 
   /**
-   * The live primary deployment serves `served`, its release (embedded, as
-   * `expand=release` carries it) with OAuth `enabled`.
+   * The live configuration is served on `served`, with OAuth `enabled`.
    */
   function serveLive(served: Origin[], enabled: boolean) {
     server.use(
-      http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
-        HttpResponse.json({
-          deployments: [
-            {
-              id: "dep_live",
-              project_id: PROJECT_ID,
-              release_id: "rel_1",
-              kind: "primary",
-              targets: served.map((origin) => ({ origin: origin.pattern })),
-              status: "live",
-              deployed_at: "2026-07-08T09:00:00Z",
-              metadata: { reason: "deploy", message: null, rollback_to: null, deployed_by: null },
-              release: {
-                id: "rel_1",
-                project_id: PROJECT_ID,
-                content_hash: `sha256:${"0".repeat(64)}`,
-                metadata: { created_at: "2026-07-08T09:00:00Z" },
-                revoked_at: null,
-                pointers: [{ kind: "oauth", handle: "default", revision_id: "oauthset_1" }],
-              },
-            },
-          ],
-          next_page_token: null,
-        }),
+      http.get(`http://localhost/api/v1/projects/:projectId/configuration`, () =>
+        HttpResponse.json(
+          appliedConfiguration({
+            resources: [{ kind: "oauth", handle: "default", revision_id: "oauthset_1" }],
+            origins: served.map((origin) => origin.pattern),
+          }),
+        ),
       ),
       http.get(`http://localhost/api/v1/projects/:projectId/oauth_settings/oauthset_1`, () =>
         HttpResponse.json({
@@ -489,14 +472,16 @@ describe("OAuth issuers", () => {
     expect((await status())?.closest("li")).toBeNull();
   });
 
-  it("says Disabled with OAuth off, and No live deployment for an origin nothing serves", async () => {
+  it("says Disabled with OAuth off, and not served for an origin the configuration is not on", async () => {
     stubProject([PRIMARY, NOT_SERVED]);
     serveLive([PRIMARY], false);
     await renderProject();
 
     expect(await status()).toHaveTextContent("Disabled");
-    expect((await row(NOT_SERVED)).getByText("No live deployment")).toBeInTheDocument();
-    expect((await row(PRIMARY)).queryByText("No live deployment")).toBeNull();
+    expect(
+      (await row(NOT_SERVED)).getByText("Not served until the next deploy"),
+    ).toBeInTheDocument();
+    expect((await row(PRIMARY)).queryByText("Not served until the next deploy")).toBeNull();
     expect(screen.queryByText(/__nextgen/)).toBeNull();
   });
 
@@ -507,25 +492,29 @@ describe("OAuth issuers", () => {
     await renderProject();
 
     expect(await status()).toHaveTextContent("Off on this server");
-    expect(screen.queryByText("No live deployment")).toBeNull();
+    expect(screen.queryByText("Not served until the next deploy")).toBeNull();
     expect(screen.queryByText(/__nextgen/)).toBeNull();
     expect(screen.queryByRole("link", { name: /OAuth metadata/ })).toBeNull();
   });
 
-  it("says No live deployment and no status while nothing is deployed", async () => {
+  it("says not served and no status while nothing has been applied", async () => {
     stubProject([PRIMARY]);
     await renderProject();
 
-    expect(await (await row(PRIMARY)).findByText("No live deployment")).toBeInTheDocument();
+    expect(
+      await (await row(PRIMARY)).findByText("Not served until the next deploy"),
+    ).toBeInTheDocument();
     expect(screen.queryByText("OAuth authorization server")).toBeNull();
   });
 
-  it("says no status while the live deployment serves none of the listed origins", async () => {
+  it("says no status while the configuration is served on none of the listed origins", async () => {
     stubProject([NOT_SERVED]);
     serveLive([PRIMARY], true);
     await renderProject();
 
-    expect(await (await row(NOT_SERVED)).findByText("No live deployment")).toBeInTheDocument();
+    expect(
+      await (await row(NOT_SERVED)).findByText("Not served until the next deploy"),
+    ).toBeInTheDocument();
     expect(screen.queryByText("OAuth authorization server")).toBeNull();
   });
 
@@ -538,20 +527,20 @@ describe("OAuth issuers", () => {
     expect(screen.queryByText("OAuth authorization server")).toBeNull();
   });
 
-  it("says Unknown, and nothing of the origins, when the deployment cannot be read", async () => {
+  it("says Unknown, and nothing of the origins, when the configuration cannot be read", async () => {
     stubProject([PRIMARY]);
     server.use(
-      http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/configuration`, () =>
         HttpResponse.json({ code: "internal", message: "down" }, { status: 500 }),
       ),
     );
     await renderProject();
 
     expect(await status()).toHaveTextContent("Unknown");
-    expect(screen.queryByText("No live deployment")).toBeNull();
+    expect(screen.queryByText("Not served until the next deploy")).toBeNull();
   });
 
-  it("says Unknown, and what is not deployed, when the settings cannot be read", async () => {
+  it("says Unknown, and what is not served, when the settings cannot be read", async () => {
     stubProject([PRIMARY, STAGING]);
     serveLive([PRIMARY], true);
     server.use(
@@ -562,8 +551,8 @@ describe("OAuth issuers", () => {
     await renderProject();
 
     expect(await status()).toHaveTextContent("Unknown");
-    expect((await row(PRIMARY)).queryByText("No live deployment")).toBeNull();
-    expect((await row(STAGING)).getByText("No live deployment")).toBeInTheDocument();
+    expect((await row(PRIMARY)).queryByText("Not served until the next deploy")).toBeNull();
+    expect((await row(STAGING)).getByText("Not served until the next deploy")).toBeInTheDocument();
     expect(screen.queryByText(/__nextgen/)).toBeNull();
   });
 
@@ -592,7 +581,7 @@ describe("OAuth issuers", () => {
     await userEvent.type(dialog.getByRole("textbox", { name: "URL" }), "x");
     expect(
       within(dialog.getByRole("alert")).getByText(issuer(PRIMARY)).parentElement,
-    ).toHaveTextContent("the new URL has no live deployment until the next deploy.");
+    ).toHaveTextContent("the new URL serves nothing until the next deploy.");
   });
 
   it("names the issuer a remove ends", async () => {
