@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { constants, readFileSync, readdirSync } from "node:fs";
 import { open, realpath } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { basename, dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { buffer } from "node:stream/consumers";
 
@@ -14,7 +14,12 @@ import { errorMessage } from "@/lib/errors";
 import { LocalServerError } from "../local-server-error";
 import { isErrno } from "@/lib/errno";
 import { File, Folder } from "@/lib/folder";
-import { EMPTY_ENV, type ResolvedEnv, envSummary } from "@/lib/server/local/env-vars";
+import {
+  EMPTY_ENV,
+  LOCAL_DEFAULTS,
+  type ResolvedEnv,
+  envSummary,
+} from "@/lib/server/local/env-vars";
 import type { BinaryRuntimeMetadata } from "@/lib/server/local/runtime";
 import type { LogSink } from "@/lib/server/local/server-log";
 import { type Clock, SystemClock } from "@/lib/clock";
@@ -48,6 +53,11 @@ export type BinaryLaunchSpec = Readonly<{
   env?: ResolvedEnv;
   /** Bootstrap user document for the local admin, passed as `--user-file`. */
   userFile?: string;
+  /**
+   * Start a server that reads nothing of the developer's: see {@link sealedServer}.
+   * For a throwaway server, whose data must never land anywhere but its own data directory.
+   */
+  sealed?: boolean;
 }>;
 
 export type StopBinaryRuntimeResult = Readonly<{
@@ -174,15 +184,18 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
         userFileArgs.push("--user-file", spec.userFile);
         bootstrapEnv.NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT = "true";
       }
-      const args = withMigrateFlag([...command.args, ...userFileArgs]);
+      const sealed = spec.sealed === true ? await sealedServer(spec.dataDir) : undefined;
+      const args = withMigrateFlag([...command.args, ...userFileArgs, ...(sealed?.args ?? [])]);
       const child = spawn(command.command, args, {
         detached: true,
         // On Windows a detached process otherwise opens a console window.
         windowsHide: true,
+        ...(sealed ? { cwd: sealed.cwd } : {}),
         env: {
-          ...process.env,
+          ...(sealed?.env ?? process.env),
           // Declared project variables ride the child's environment, never argv.
-          ...env.values,
+          // None of them reaches a sealed server's configuration.
+          ...(sealed ? withoutServerVariables(env.values) : env.values),
           // Loopback only, as Docker publishes its port: the network cannot reach the server.
           NEXTGEN_SERVER_ADDRESS: `127.0.0.1:${String(target.port)}`,
           NEXTGEN_SERVER_DATA_DIR: spec.dataDir,
@@ -909,6 +922,57 @@ async function waitForExit(pid: number, timeoutMs: number): Promise<boolean> {
 /**
  * The server applies schema migrations only when asked, and a local server must.
  */
+/** The prefix of every variable the server reads its configuration from. */
+const SERVER_VARIABLE = /^NEXTGEN_/i;
+
+/** The configuration file a sealed server reads, in its data directory. */
+const SEALED_CONFIG = "sealed-server.json";
+
+/**
+ * How to start a server that reads nothing of the developer's, so its data
+ * can land nowhere but its own data directory. The server reads its
+ * configuration from `NEXTGEN_*` variables and from a `nextgen.yaml` in the
+ * folder it starts in, in `./config` or in `/etc/nextgen`: any of them can
+ * point it at another database, which it then migrates and writes to. So it
+ * gets the shell without a single `NEXTGEN_*` variable, starts in its data
+ * directory, and reads only a file written for it there. The file pins its
+ * database to the SQLite file in that directory, turns its console off, which
+ * nobody opens on a throwaway server, and lets it reach this machine's
+ * loopback as every local server may (`LOCAL_DEFAULTS`), where the identity
+ * provider the checks stand in with listens.
+ *
+ * @param dataDir - The server's data directory.
+ * @returns The arguments to add, the folder to start in and the environment to start with.
+ */
+async function sealedServer(
+  dataDir: string,
+): Promise<{ args: string[]; cwd: string; env: NodeJS.ProcessEnv }> {
+  const folder = await Folder.create(dataDir, { private: true });
+  const config = {
+    database: { sqlite: { path: join(dataDir, "zitadel.db") } },
+    server: { console_enabled: false },
+    httpclient: { allow_list: LOCAL_DEFAULTS.NEXTGEN_HTTPCLIENT_ALLOW_LIST?.split(",") ?? [] },
+  };
+  await folder.writeText(SEALED_CONFIG, `${JSON.stringify(config, null, 2)}\n`);
+  return {
+    args: ["--config", join(dataDir, SEALED_CONFIG)],
+    cwd: dataDir,
+    env: withoutServerVariables(process.env),
+  };
+}
+
+/**
+ * An environment without the variables the server reads its configuration from.
+ *
+ * @param env - The environment.
+ * @returns The same, less every `NEXTGEN_*` variable, in any case.
+ */
+function withoutServerVariables<T extends string | undefined>(
+  env: Readonly<Record<string, T>>,
+): Record<string, T> {
+  return Object.fromEntries(Object.entries(env).filter(([name]) => !SERVER_VARIABLE.test(name)));
+}
+
 function withMigrateFlag(args: string[]): string[] {
   if (args.includes(MIGRATE_FLAG)) {
     return args;

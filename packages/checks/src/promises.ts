@@ -203,13 +203,19 @@ export interface DeclaredPromise {
   promise: CheckPromise;
   /** Said of a promise that is not in the change's own file as it stands. */
   origin?: string;
+  /**
+   * Set on a promise the change drops from `checks.json`. Dropping one is a
+   * change of its own: it fails, even while it still holds, until it is
+   * accepted by name, so a reviewer sees it.
+   */
+  dropped?: true;
 }
 
 /**
  * The promises a run checks: the change's, and the ones the configuration
  * before it made. A change cannot get out of a promise by editing the file:
- * one it drops is still checked, and one it rewrites is checked in both
- * wordings. Getting out takes an `accept` by name.
+ * one it drops is still checked, and fails until it is accepted by name; one
+ * it rewrites is checked in both wordings.
  */
 export function declaredPromises(
   before: readonly CheckPromise[] | undefined,
@@ -226,6 +232,7 @@ export function declaredPromises(
         id: `promise:${promise.name}`,
         promise,
         origin: "the change removes this promise from checks.json",
+        dropped: true,
       });
     } else if (!same(now, promise)) {
       declared.push({
