@@ -85,13 +85,13 @@ git revert <commit>
 npx @zitadel/cli@latest deploy -m "Revert <what the commit changed>"
 ```
 
-The server reuses a revision whose content matches a revision the project already holds. So deploying the earlier files serves the earlier revisions again, and the project serves the same `revision` it served before that commit.
+The server reuses a revision whose content matches one of the project's recent revisions of the same resource. So deploying the earlier files serves the earlier revisions again, and the project serves the same `revision` it served before that commit. A policy is the exception: it reuses only its newest revision, so a policy changed back gets a new revision with the same rules, and `revision` differs from the earlier one although the same rules apply.
 
 A rollback restores configuration, not user data. Users keep the schema revision and attributes they have, including users you migrated to a newer revision.
 
 ## Find who changed what
 
-`git log -- .zitadel` lists each change to your configuration, with its author and message. `api getConfiguration` names the commit the live configuration came from (`git_sha`) and the `message` it was deployed with. A deploy authenticates with the project secret, so the project's events name no person: `git log` on `git_sha` does ([Find out who changed the configuration](/docs/guides/investigate-with-events#find-out-who-changed-the-configuration)).
+`git log -- .zitadel` lists each change to your configuration, with its author and message. `api getConfiguration` names the commit (`git_sha`) and the `message` of the deploy that made the live configuration live; a revert deploy names the revert. A deploy authenticates with the project secret, so the project's events name no person: `git log` on `git_sha` does ([Find out who changed the configuration](/docs/guides/investigate-with-events#find-out-who-changed-the-configuration)).
 
 ## Messages
 

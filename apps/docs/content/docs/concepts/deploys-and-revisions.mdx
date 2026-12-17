@@ -13,7 +13,7 @@ A deploy also records a message saying why, the commit the files came from (`git
 
 ## Revisions
 
-Each schema, login flow, policy, identity provider connection, application, branding and OAuth setting has revisions. A revision never changes. When you deploy a file, the server compares it with the revisions the project holds of the same resource: a match reuses that revision, and new content gets a new one.
+Each schema, login flow, policy, identity provider connection, application, branding and OAuth setting has revisions. A revision never changes. When you deploy a file, the server compares it with the project's recent revisions of the same resource: a match reuses that revision, and new content gets a new one. A policy is compared with its newest revision only, so a policy changed back gets a new revision with the same rules.
 
 What the project serves as a whole has a revision too: `sha256:` and 64 hex digits, a digest of the resource revisions it serves. Deploying unchanged files serves the same revision and changes nothing.
 
@@ -27,6 +27,6 @@ A deploy freezes the project's [variables](/docs/concepts/repo-config#variables)
 
 ## Rollback
 
-Your repository holds the history. To roll back, deploy the earlier files, for example after `git revert`. Because matching content reuses its revision, the project serves the same revisions it served then. A rollback changes only configuration: users keep their data and schema revision.
+Your repository holds the history. To roll back, deploy the earlier files, for example after `git revert`. Because matching content reuses its revision, the project serves the same revisions it served then, and the same rules for a policy. A rollback changes only configuration: users keep their data and schema revision.
 
 Every origin of a project shares the same users and sessions. Users that must stay apart, such as staging's, belong in a second project: a separate [environment](/docs/concepts/repo-config#environments).

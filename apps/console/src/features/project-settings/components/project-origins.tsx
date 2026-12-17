@@ -45,7 +45,7 @@ const KIND_LABEL: Record<OriginKind, string> = {
 /** What each kind is for, on its box. */
 const KIND_SUMMARY: Record<OriginKind, string> = {
   primary: "Your app's live URL",
-  preview: "A pattern for preview deployments",
+  preview: "A pattern for preview URLs, which deploys do not reach",
 };
 
 const KIND_PLACEHOLDER: Record<OriginKind, string> = {

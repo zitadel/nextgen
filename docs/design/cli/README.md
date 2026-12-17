@@ -225,7 +225,6 @@ Examples include:
 ```text
 deploy
 promote
-deployment rollback
 reset
 eject
 <resource> delete

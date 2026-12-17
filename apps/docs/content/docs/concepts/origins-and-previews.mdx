@@ -20,6 +20,6 @@ A loopback origin, such as `http://localhost:3000`, is always admitted. It is al
 
 ## Previews
 
-A preview pattern, such as `https://*-acme.vercel.app`, matches the URLs a hosting platform gives each pull-request build. `zitadel origin add <pattern> --kind preview` adds one. A preview pattern serves nothing: `zitadel deploy` serves primary origins only.
+A preview pattern, such as `https://*-acme.vercel.app`, matches the URLs a hosting platform gives each pull-request build. `zitadel origin add <pattern> --kind preview` adds one. A preview pattern serves nothing new: `zitadel deploy` serves primary origins only. A preview deployed before deploys became one step keeps serving until it expires; to end it sooner, remove the preview pattern.
 
 To try a change to `.zitadel/` before it reaches users, deploy it to a second project, a separate [environment](/docs/concepts/repo-config#environments), and point the build at that project. Its users and sessions stay apart from production's.
