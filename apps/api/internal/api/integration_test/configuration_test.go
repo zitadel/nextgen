@@ -166,6 +166,61 @@ func TestSetConfiguration(t *testing.T) {
 	assert.Equal(t, second.Revision.Value, fixture.get(t).Revision.Value)
 }
 
+// TestGetConfigurationDescribesTheLiveApply reads the commit and message of
+// the apply that made the configuration live, not of the first apply of the
+// same content, and lists only the origins the project still has.
+func TestGetConfigurationDescribesTheLiveApply(t *testing.T) {
+	t.Parallel()
+
+	const second = "https://second.acme.test"
+	fixture := newConfigurationFixture(t, primaryOriginFixture(), domain.Origin{Pattern: second, Kind: domain.OriginKindPrimary})
+	apply := func(t *testing.T, template, sha string, dirty bool, message string) *api.SetConfigurationResult {
+		t.Helper()
+		return fixture.applied(t, &api.SetConfigurationRequest{
+			Bundle:   brandingBundle(template),
+			Message:  api.NewOptString(message),
+			GitSha:   api.NewOptString(sha),
+			GitDirty: api.NewOptBool(dirty),
+		})
+	}
+	const (
+		dirtySHA  = "1111111111111111111111111111111111111111"
+		cleanSHA  = "2222222222222222222222222222222222222222"
+		laterSHA  = "3333333333333333333333333333333333333333"
+		changeSHA = "4444444444444444444444444444444444444444"
+		revertSHA = "5555555555555555555555555555555555555555"
+	)
+
+	first := apply(t, configurationTemplate, dirtySHA, true, "from a dirty tree")
+	require.True(t, first.Changed)
+	assert.True(t, fixture.get(t).GitDirty)
+
+	committed := apply(t, configurationTemplate, cleanSHA, false, "committed")
+	assert.True(t, committed.Changed, "a committed tree replaces the record of a dirty one")
+	assert.Equal(t, first.Revision, committed.Revision, "the configuration is the same")
+	live := fixture.get(t)
+	assert.Equal(t, cleanSHA, live.GitSha.Value)
+	assert.False(t, live.GitDirty)
+	assert.Equal(t, "committed", live.Message.Value)
+
+	later := apply(t, configurationTemplate, laterSHA, false, "a later commit, same files")
+	assert.False(t, later.Changed, "a later clean commit of the same files records nothing")
+	assert.Equal(t, cleanSHA, fixture.get(t).GitSha.Value)
+
+	require.True(t, apply(t, configurationTemplateOther, changeSHA, false, "change").Changed)
+
+	reverted := apply(t, configurationTemplate, revertSHA, false, "revert the change")
+	assert.True(t, reverted.Changed)
+	assert.Equal(t, first.Revision, reverted.Revision, "the earlier files serve the earlier revision")
+	live = fixture.get(t)
+	assert.Equal(t, revertSHA, live.GitSha.Value, "the revert is the apply that made it live")
+	assert.Equal(t, "revert the change", live.Message.Value)
+	assert.Equal(t, []api.Origin{primaryOriginForTests, second}, live.Origins)
+
+	require.NoError(t, harness.EnsureProjectService(t).RemoveOrigin(t.Context(), fixture.project.ID, second))
+	assert.Equal(t, []api.Origin{primaryOriginForTests}, fixture.get(t).Origins, "a removed origin serves nothing")
+}
+
 // TestSetConfigurationExpectedRevision refuses an apply when the project
 // serves another revision than the caller expects, and says which.
 func TestSetConfigurationExpectedRevision(t *testing.T) {

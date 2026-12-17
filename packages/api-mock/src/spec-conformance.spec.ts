@@ -2036,6 +2036,27 @@ describe("api-mock configuration", () => {
     });
   });
 
+  test("records the same files again from a committed tree after a dirty one", async () => {
+    const project = await aProjectToApplyTo("configuration-committed");
+    const dirty = "1111111111111111111111111111111111111111";
+    const clean = "2222222222222222222222222222222222222222";
+    await setConfiguration(project, { bundle: bundleOf("login"), git_sha: dirty, git_dirty: true });
+
+    const committed = await setConfiguration(project, {
+      bundle: bundleOf("login"),
+      git_sha: clean,
+      git_dirty: false,
+    });
+    const later = await setConfiguration(project, {
+      bundle: bundleOf("login"),
+      git_sha: "3333333333333333333333333333333333333333",
+    });
+
+    expect((await committed.json()) as unknown).toMatchObject({ changed: true, changes: [] });
+    expect((await later.json()) as unknown).toMatchObject({ changed: false });
+    expect(await getConfiguration(project)).toMatchObject({ git_sha: clean, git_dirty: false });
+  });
+
   test("applies the same files again once a primary variable changed", async () => {
     const project = await aProjectToApplyTo("configuration-variables");
     await setVariables(project, { HOST: "app.acme.com" });

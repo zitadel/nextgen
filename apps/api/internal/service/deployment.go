@@ -323,7 +323,7 @@ func (s *DeploymentService) createOn(ctx context.Context, stmts AllStatements, i
 	if err := domain.CheckExpectedDeployment(current, input.ExpectedDeploymentID); err != nil {
 		return nil, entity, err
 	}
-	if domain.DeploymentsEqual(entity, current, set.Hash, currentHash) {
+	if domain.DeploymentsEqual(entity, current, set.Hash, currentHash) && !current.Metadata.CleanerProvenance(metadata) {
 		return &CreateDeploymentOutput{Deployment: current}, entity, nil
 	}
 

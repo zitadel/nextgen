@@ -43,9 +43,9 @@ func (h *Handler) GetConfiguration(ctx context.Context, params api.GetConfigurat
 	} else {
 		resp.Message.SetToNull()
 	}
-	if sha := live.Release.Metadata.GitSHA; sha != nil {
+	if sha := live.Deployment.Metadata.GitSHA; sha != nil {
 		resp.GitSha = api.NewNilString(*sha)
-		resp.GitDirty = live.Release.Metadata.GitDirty
+		resp.GitDirty = live.Deployment.Metadata.GitDirty
 	} else {
 		resp.GitSha.SetToNull()
 	}
@@ -60,10 +60,8 @@ func (h *Handler) GetConfiguration(ctx context.Context, params api.GetConfigurat
 	slices.SortFunc(resp.Resources, func(a, b api.ServedResource) int {
 		return cmp.Or(cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Handle, b.Handle))
 	})
-	origins := live.Deployment.Origins()
-	slices.Sort(origins)
-	resp.Origins = make([]api.Origin, len(origins))
-	for i, origin := range origins {
+	resp.Origins = make([]api.Origin, len(live.Origins))
+	for i, origin := range live.Origins {
 		resp.Origins[i] = api.Origin(origin)
 	}
 	return resp, nil

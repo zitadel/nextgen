@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -30,7 +31,9 @@ type ApplyConfigurationOutput struct {
 	// Previous is the content hash they served before it, nil for none.
 	Previous *string
 	// Changed reports that the apply replaced what the primary origins
-	// serve: another release, other origins or other variable values.
+	// serve: another release, other origins or other variable values, or the
+	// same from a committed tree where the live apply named none or a dirty
+	// one.
 	Changed bool
 	DryRun  bool
 	Changes []domain.ConfigurationChange
@@ -48,6 +51,10 @@ type ApplyConfigurationOutput struct {
 type LiveConfiguration struct {
 	Deployment *domain.Deployment
 	Release    *domain.Release
+	// Origins are the deployment's origins the project still has as primary
+	// origins, sorted. One removed since the apply is refused at the gate, so
+	// it serves nothing although the deployment named it.
+	Origins []string
 }
 
 // ConfigurationService makes a bundle live in one step and reads what is
@@ -95,6 +102,8 @@ func (s *ConfigurationService) Apply(ctx context.Context, input ApplyConfigurati
 		Message:        input.Bundle.Message,
 		DeployedBy:     actor.ActorID,
 		DeployedByType: actor.ActorType,
+		GitSHA:         input.Bundle.GitSHA,
+		GitDirty:       input.Bundle.GitDirty,
 	}
 
 	for attempt := 1; ; attempt++ {
@@ -240,7 +249,7 @@ func (s *ConfigurationService) Get(ctx context.Context, projectID string) (_ *Li
 	if s.v2Pool == nil {
 		return nil, domain.ErrInternal(nil).WithMessage("the configuration service has no database")
 	}
-	_, deployment, release, err := s.v2Pool.Statements().GetPrimaryRuntime(ctx, projectID)
+	project, deployment, release, err := s.v2Pool.Statements().GetPrimaryRuntime(ctx, projectID)
 	if err != nil {
 		if isNoRowFound(err) {
 			return nil, domain.ErrProjectNotFound()
@@ -250,5 +259,26 @@ func (s *ConfigurationService) Get(ctx context.Context, projectID string) (_ *Li
 	if deployment == nil || release == nil {
 		return &LiveConfiguration{}, nil
 	}
-	return &LiveConfiguration{Deployment: deployment, Release: release}, nil
+	return &LiveConfiguration{Deployment: deployment, Release: release, Origins: stillServed(project, deployment)}, nil
+}
+
+// stillServed is the deployment's origins that are still primary origins of
+// the project, sorted.
+func stillServed(project *domain.Project, deployment *domain.Deployment) []string {
+	held := make(map[string]bool)
+	if project != nil {
+		for _, origin := range project.Origins {
+			if origin.Kind == domain.OriginKindPrimary {
+				held[origin.Pattern] = true
+			}
+		}
+	}
+	served := []string{}
+	for _, origin := range deployment.Origins() {
+		if held[origin] {
+			served = append(served, origin)
+		}
+	}
+	slices.Sort(served)
+	return served
 }

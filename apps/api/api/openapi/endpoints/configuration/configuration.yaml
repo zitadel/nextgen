@@ -21,7 +21,9 @@ properties:
       - $ref: ../../components/schemas/release-content-hash.yaml
       - type: 'null'
   applied_at:
-    description: When that revision went live. Null when nothing has been applied.
+    description: |
+      When the apply that made this revision live ran. Null when nothing
+      has been applied.
     oneOf:
       - type: string
         format: date-time
@@ -34,10 +36,10 @@ properties:
       - type: 'null'
   git_sha:
     description: |
-      The commit the files the project serves came from, when an apply of
-      them named one: they are kept in a repository, and the next apply from
-      it replaces a change made anywhere else. Null when no apply of these
-      files named a commit.
+      The commit the apply that made this revision live sent its files
+      from, when it named one: they are kept in a repository, and the next
+      apply from it replaces a change made anywhere else. Null when that
+      apply named no commit.
     oneOf:
       - type: string
         maxLength: 64
@@ -47,7 +49,8 @@ properties:
     description: |
       Whether the apply that named `git_sha` sent files that differ from
       that commit, so the commit does not hold exactly what the project
-      serves. False when no apply named a commit.
+      serves. Applying the same files from a commit without changes replaces
+      the record. False when no apply named a commit.
   resources:
     type: array
     description: |
@@ -59,7 +62,7 @@ properties:
     type: array
     description: |
       The primary origins that serve this revision, sorted. An origin added
-      since the last apply serves nothing until the next apply. Empty when
-      nothing has been applied.
+      since the last apply serves nothing until the next apply, and one
+      removed since is not listed. Empty when nothing has been applied.
     items:
       $ref: ../../components/schemas/origin.yaml

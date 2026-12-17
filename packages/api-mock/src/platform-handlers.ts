@@ -489,6 +489,9 @@ type DeploymentRecord = {
   /** The primary origins it made the release live on, sorted. */
   origins: string[];
   message: string | null;
+  /** The commit the apply sent its files from, and whether they differed from it. */
+  gitSha: string | null;
+  gitDirty: boolean;
   deployedAt: string;
   seq: number;
   /** The primary variables it froze, keyed by name, in the wire shape. */
@@ -2501,13 +2504,16 @@ function buildRelease(project: ProjectRecord, data: Record<string, unknown>): St
  *
  * @param project - The project.
  * @param release - The release.
- * @param message - The apply's message.
+ * @param apply - The apply's message and commit.
+ * @param apply.message - The message.
+ * @param apply.gitSha - The commit, null for none.
+ * @param apply.gitDirty - Whether the files differed from it.
  * @returns The deployment and whether it is new, or the refusal.
  */
 function deployToPrimary(
   project: ProjectRecord,
   release: ReleaseRecord,
-  message: string | null,
+  apply: { message: string | null; gitSha: string | null; gitDirty: boolean },
 ): Step<{ deployment: DeploymentRecord; created: boolean }> {
   const origins = primaryOrigins(project);
   if (origins.length === 0) {
@@ -2520,13 +2526,20 @@ function deployToPrimary(
     };
   }
   // Idempotent on what is served: when the newest deployment has this
-  // release and these origins it is kept.
+  // release and these origins it is kept, unless this apply comes from a
+  // committed tree and the kept one named no commit or a dirty one.
   const newest = newestPrimaryDeployment(project.id);
   const variables = frozenVariables(store.variables, project.id, "primary");
+  const cleaner =
+    newest !== undefined &&
+    apply.gitSha !== null &&
+    !apply.gitDirty &&
+    (newest.gitSha === null || newest.gitDirty);
   if (
     newest &&
     repeats(newest, release.id, origins) &&
-    JSON.stringify(newest.variables) === JSON.stringify(variables)
+    JSON.stringify(newest.variables) === JSON.stringify(variables) &&
+    !cleaner
   ) {
     return { ok: true, value: { deployment: newest, created: false } };
   }
@@ -2535,7 +2548,9 @@ function deployToPrimary(
     projectId: project.id,
     releaseId: release.id,
     origins,
-    message,
+    message: apply.message,
+    gitSha: apply.gitSha,
+    gitDirty: apply.gitSha !== null && apply.gitDirty,
     deployedAt: nowIso(),
     seq: ++store.lastSeq,
     variables,
@@ -2777,12 +2792,15 @@ export function setupPlatformHandlers() {
         revision: live === undefined ? null : revisionOf(live.release),
         applied_at: live?.deployment.deployedAt ?? null,
         message: live?.deployment.message ?? null,
-        git_sha: live?.release.gitSha ?? null,
-        git_dirty: live?.release.gitSha != null && live.release.gitDirty,
+        git_sha: live?.deployment.gitSha ?? null,
+        git_dirty: live?.deployment.gitDirty ?? false,
         resources: [...(live?.release.pointers ?? [])].sort(
           byKindThenHandle,
         ) as GetConfiguration200["resources"],
-        origins: [...(live?.deployment.origins ?? [])].sort(),
+        // A removed origin serves nothing, so only those the project still has.
+        origins: (live?.deployment.origins ?? [])
+          .filter((origin) => primaryOrigins(project).includes(origin))
+          .sort(),
       };
       const out = parseOut(GetConfigurationResponse, body);
       if (!out.ok) {
@@ -2829,11 +2847,11 @@ export function setupPlatformHandlers() {
         return built.response;
       }
       const release = built.value;
-      const deployed = deployToPrimary(
-        project,
-        release,
-        typeof data.message === "string" ? data.message : null,
-      );
+      const deployed = deployToPrimary(project, release, {
+        message: typeof data.message === "string" ? data.message : null,
+        gitSha: typeof data.git_sha === "string" ? data.git_sha : null,
+        gitDirty: data.git_dirty === true,
+      });
       if (!deployed.ok) {
         store = kept;
         return deployed.response;

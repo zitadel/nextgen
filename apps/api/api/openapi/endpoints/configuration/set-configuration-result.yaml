@@ -34,7 +34,10 @@ properties:
     description: |
       Whether the apply replaced what the project serves. False when it
       already served this bundle on the same origins with the same variable
-      values, and then nothing was written.
+      values, and then nothing was written. An apply of the same bundle from
+      a commit without changes, where the live one named no commit or sent
+      changed files, is still recorded, so `git_sha` names a commit to diff
+      against.
   dry_run:
     type: boolean
     description: Whether this was a dry run, which writes nothing.
