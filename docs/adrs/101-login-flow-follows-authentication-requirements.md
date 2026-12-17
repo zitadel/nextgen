@@ -606,10 +606,11 @@ instance, a flow from a passkey enrollment link displays the
 
 **Consent.** The `consent` step always appears after
 `authentication_requirements`, never before it. Because the engine evaluates
-consent only upon reaching a terminal step (`completeFlow` in
-[`completion.go`](../../apps/api/internal/flowengine/completion.go)), and
-`authentication_requirements` defers that terminal step until the attempt is
-complete ([§1](#1-the-engine-provides-the-step-for-the-missing-checks)), users
+consent only when it completes a flow (`completeFlow` in
+[`completion.go`](../../apps/api/internal/flowengine/completion.go)), and a
+flow on the `authentication_requirements` step completes only once the attempt
+is complete ([§1](#1-the-engine-provides-the-step-for-the-missing-checks),
+[§3](#3-a-flow-for-a-known-user)), users
 are prompted for consent only after all required checks succeed. Consequently,
 a user who cannot complete any method
 ([§5](#5-a-user-who-can-complete-no-method)) is never asked for consent.
