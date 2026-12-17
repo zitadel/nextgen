@@ -1067,6 +1067,9 @@ func (s *userService) nameIdentityLinks(ctx context.Context, projectID string, p
 	}
 	pinned, err := s.v2Pool.Statements().ListIDPConnectionRevisionsByID(ctx, projectID, revisionIDs)
 	if err != nil {
+		if mapped := mapStorageError(err); mapped != err {
+			return mapped
+		}
 		return domain.ErrInternal(err).WithMessage("failed to read the connections the release pins")
 	}
 	names := make(map[string]string, len(pinned))

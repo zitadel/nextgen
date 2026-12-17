@@ -1549,6 +1549,29 @@ func TestUserService_ListIdentityLinksReadsNoConnectionForAnEmptyPage(t *testing
 	assert.Empty(t, links)
 }
 
+// A connection read the database cannot serve right now is unavailable, not an
+// internal fault.
+func TestUserService_ListIdentityLinksReportsAnUnavailableConnectionRead(t *testing.T) {
+	t.Parallel()
+
+	svc, stmts := newMockedUserService(t)
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
+		Release: &domain.Release{ID: "rel_1", ProjectID: "proj_1", Pointers: []domain.ReleasePointer{{
+			Kind:       domain.ReleasePointerKindIDP,
+			Handle:     "google",
+			RevisionID: "idprev_old",
+		}}},
+	})
+	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{
+		Items: []*domain.IDPIdentityLink{{ID: "link_1", ConnectionID: "idp_1"}},
+	}, nil)
+	stmts.EXPECT().ListIDPConnectionRevisionsByID(gomock.Any(), "proj_1", []string{"idprev_old"}).
+		Return(nil, database.NewUnavailableError(errors.New("connection refused")))
+
+	_, _, err := svc.ListIdentityLinks(ctx, service.ListIdentityLinksInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.ErrorIs(t, err, domain.ErrUnavailable())
+}
+
 func TestUserService_SubResourceReadsSkipUserExistsWhenVerified(t *testing.T) {
 	t.Parallel()
 
