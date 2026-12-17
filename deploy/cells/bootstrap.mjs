@@ -106,7 +106,7 @@ async function enroll() {
       return;
     }
     throw new Error(
-      `${CELL.id} is added but has not joined, and its one-time join token is gone: reset the stack (docker compose down -v)`,
+      `${CELL.id} is added but has not joined, and its one-time join token is gone: start the stack over (docker compose down, then rm -rf deploy/cells/.data)`,
     );
   }
   const created = await session.call("POST", "/api/v1/platform/cells", {

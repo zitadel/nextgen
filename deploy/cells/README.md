@@ -27,11 +27,12 @@ commands to try. Print them again with
 
 | Service | What it is | Port |
 | --- | --- | --- |
+| `data` | one-shot: makes the stack's directories under `deploy/cells/.data/` | — |
 | `root` | one-shot: mints the root account's password and the document the platform imports ([`bootstrap.mjs`](bootstrap.mjs) `root`) | — |
-| `platform` | `NEXTGEN_ROLE=platform` with the built-in cell `eu1`, SQLite in the `platform-data` volume, the console at `/console` | `127.0.0.1:8081` |
+| `platform` | `NEXTGEN_ROLE=platform` with the built-in cell `eu1`, SQLite in `.data/platform/zitadel.db`, the console at `/console` | `127.0.0.1:8081` |
 | `router` | `cmd/cloud-router` with `router.json`: the one public origin | `8080` |
-| `enroll` | one-shot: signs the root in, adds `us1` (`POST /api/v1/platform/cells`) and leaves its join token in the `state` volume | — |
-| `us1` | `NEXTGEN_ROLE=cell`, SQLite in the `us1-data` volume; joins the platform with that token at its first start | `127.0.0.1:8082` |
+| `enroll` | one-shot: signs the root in, adds `us1` (`POST /api/v1/platform/cells`) and leaves its join token in `.data/state/` | — |
+| `us1` | `NEXTGEN_ROLE=cell`, SQLite in `.data/us1/zitadel.db`; joins the platform with that token at its first start | `127.0.0.1:8082` |
 | `bootstrap` | one-shot: gives the root's personal team the default residency `us1`, mints the root a personal access token, prints what next | — |
 
 Every server's public base is `http://localhost:8080`, the router's origin:
@@ -56,20 +57,29 @@ with the root's personal access token, as `ZITADEL_TOKEN` for the CLI or
 `Authorization: Bearer` for the API, or as `bootstrap.mjs` does: the
 platform's login flow with the publishable key from `/console/runtime.json`,
 then `POST /api/v1/platform/sessions/exchange` for a session cookie. The
-root's login and token stay in the `state` volume:
+root's login and token stay in `deploy/cells/.data/state/`:
 
 ```sh
-docker compose -f deploy/cells/docker-compose.yaml run --rm --no-deps \
-  --entrypoint cat bootstrap /state/root.json /state/root.pat
+cat deploy/cells/.data/state/root.json deploy/cells/.data/state/root.pat
 ```
 
-The steps are idempotent: `up` again reuses the volumes and changes nothing.
+The stack keeps everything it writes on your disk, under
+`deploy/cells/.data/` (`CELLS_DATA_DIR` moves it), so you can open the
+databases while it runs:
+
+```sh
+sqlite3 deploy/cells/.data/platform/zitadel.db   # the platform and eu1
+sqlite3 deploy/cells/.data/us1/zitadel.db        # us1
+```
+
+The steps are idempotent: `up` again reuses `.data/` and changes nothing.
 Stop with `docker compose -f deploy/cells/docker-compose.yaml down`
-(`pnpm cells:down`); add `-v` to delete the databases and the root account
-and start over. `stop platform` and `start platform` (or `us1`) take one
-server away and back. A stack whose `us1` never joined after `enroll` added it
-cannot recover the one-time join token (valid 15 minutes): reset it with
-`down -v`.
+(`pnpm cells:down`). To start over, delete the databases and the root
+account with it: `down`, then `rm -rf deploy/cells/.data` (files the servers
+wrote may need `sudo` on Linux). `stop platform` and `start platform` (or
+`us1`) take one server away and back. A stack whose `us1` never joined after
+`enroll` added it cannot recover the one-time join token (valid 15 minutes):
+start over.
 
 ## Running the router
 
