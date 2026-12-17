@@ -1,3 +1,12 @@
+import {
+  NESTED_CONTENT,
+  describeSessionComponents,
+  SIGNED_IN_CONTENT,
+  SIGNED_OUT_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components";
+import { sessionStore } from "@zitadel/sdk-core/session";
+import { applySession } from "@zitadel/api-mock";
+import { ZitadelSignedIn, ZitadelSignedOut } from "../index";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
@@ -76,6 +85,76 @@ function titleOf(root: ParentNode): string {
       ?.textContent?.trim() ?? ""
   );
 }
+
+const SignedInText = () => {
+  return <>{SIGNED_IN_CONTENT}</>;
+};
+
+const SignedOutText = () => {
+  return <>{SIGNED_OUT_CONTENT}</>;
+};
+
+describeSessionComponents({
+  it,
+  applySession,
+  store: sessionStore,
+  mount: async () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const { container, unmount } = render(
+      <table>
+        <tbody>
+          <ZitadelSignedIn>
+            <tr>
+              <td>
+                <SignedInText />
+                <ZitadelSignedOut>{NESTED_CONTENT}</ZitadelSignedOut>
+              </td>
+            </tr>
+          </ZitadelSignedIn>
+          <ZitadelSignedOut>
+            <tr>
+              <td>
+                <SignedOutText />
+                <ZitadelSignedIn>{NESTED_CONTENT}</ZitadelSignedIn>
+              </td>
+            </tr>
+          </ZitadelSignedOut>
+        </tbody>
+      </table>,
+    );
+    return {
+      root: container,
+      text: () => {
+        return container.textContent ?? "";
+      },
+      unmount,
+    };
+  },
+  mountReading: async (read) => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const { container, unmount } = render(
+      <>
+        <ZitadelSignedIn>
+          {() => {
+            return read(SIGNED_IN_CONTENT);
+          }}
+        </ZitadelSignedIn>
+        <ZitadelSignedOut>
+          {() => {
+            return read(SIGNED_OUT_CONTENT);
+          }}
+        </ZitadelSignedOut>
+      </>,
+    );
+    return {
+      root: container,
+      text: () => {
+        return container.textContent ?? "";
+      },
+      unmount,
+    };
+  },
+});
 
 describeSharedConfigHelpers(sdk);
 

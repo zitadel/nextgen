@@ -7,6 +7,13 @@ import {
 } from "./provider.js";
 import type { ConnectionSlug, DisplayName, Issuer, Scopes } from "./types.js";
 
+/** The `oidc` settings a template may set beyond the engine's defaults. */
+export interface OidcSettings {
+  readonly id_token_mapping?: boolean;
+  readonly token_endpoint_auth_method?: "client_secret_basic" | "client_secret_post";
+  readonly pkce_enabled?: boolean;
+}
+
 /**
  * The parts of a connection document every OIDC provider composes the same way.
  *
@@ -50,6 +57,13 @@ export abstract class OidcProvider implements IdpProvider {
   /** Parameters the vendor wants on every authorization request. */
   protected readonly staticAuthorizeParameters: Readonly<Record<string, string>> = {};
 
+  /**
+   * Protocol settings the vendor needs in the `oidc` block beyond the
+   * engine's defaults, such as `id_token_mapping` for a provider with no
+   * userinfo endpoint, or the token endpoint's client authentication.
+   */
+  protected readonly oidcSettings: Readonly<OidcSettings> = {};
+
   claimMapping(schemaProperties: Iterable<string>): Record<string, string> {
     const defined = new Set(schemaProperties);
     return Object.fromEntries(
@@ -59,7 +73,7 @@ export abstract class OidcProvider implements IdpProvider {
 
   /**
    * Compose the connection document. Pure: it returns the object the caller
-   * writes to `.zitadel/idps/<slug>.json`, and performs no IO.
+   * writes to `.zitadel/connections/<slug>.json`, and performs no IO.
    *
    * Neither credential is written into it. Both are `${{ NAME }}` references to
    * project variables: the secret because the document is committed and a
@@ -95,6 +109,7 @@ export abstract class OidcProvider implements IdpProvider {
       provisioning: { creation: "auto" },
       oidc: {
         issuer: issuer !== undefined && issuer !== "" ? issuer : this.issuer,
+        ...this.oidcSettings,
         scopes: [...this.scopes],
         ...(Object.keys(this.staticAuthorizeParameters).length > 0
           ? { static_authorize_parameters: { ...this.staticAuthorizeParameters } }

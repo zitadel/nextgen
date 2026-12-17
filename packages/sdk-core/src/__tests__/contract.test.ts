@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 /**
  * The `packages/` directory, located from this file rather than from the process's working
@@ -624,6 +624,22 @@ describe("SDK specs ↔ the contract packages", () => {
         "sdk-solid/src/__tests__/index.ssr.test.tsx",
         "sdk-qwik/src/__tests__/index.ssr.test.tsx",
       ],
+      "describeSessionComponents(": [
+        "sdk-react/src/__tests__/index.test.tsx",
+        "sdk-vue/src/__tests__/components.test.ts",
+        "sdk-angular/src/__tests__/lib/components.test.ts",
+        "sdk-svelte/src/__tests__/index.test.ts",
+        "sdk-solid/src/__tests__/index.test.tsx",
+        "sdk-qwik/src/__tests__/index.test.tsx",
+      ],
+      "describeSessionComponentsServerRender(": [
+        "sdk-react/src/__tests__/index.ssr.test.tsx",
+        "sdk-vue/src/__tests__/components.ssr.test.ts",
+        "sdk-angular/src/__tests__/lib/components.test.ts",
+        "sdk-svelte/src/__tests__/index.ssr.test.ts",
+        "sdk-solid/src/__tests__/index.ssr.test.tsx",
+        "sdk-qwik/src/__tests__/index.ssr.test.tsx",
+      ],
       "describeSharedConfigHelpers(": [
         "sdk-react/src/__tests__/index.test.tsx",
         "sdk-vue/src/__tests__/components.test.ts",
@@ -719,7 +735,13 @@ describe("SDK public API ↔ the standard", () => {
     readonly entries: Readonly<Record<string, EntryDeclaration>>;
   }
 
-  const COMPONENTS = ["ZitadelLogin", "ZitadelLogout", "ZitadelSession"];
+  const COMPONENTS = [
+    "ZitadelLogin",
+    "ZitadelLogout",
+    "ZitadelSession",
+    "ZitadelSignedIn",
+    "ZitadelSignedOut",
+  ];
   const WIDGET_TYPES = [
     "ZitadelLoginProps",
     "ZitadelLogoutProps",
@@ -755,6 +777,10 @@ describe("SDK public API ↔ the standard", () => {
     "ZitadelSessionStore",
     "ZitadelClientSession",
   ];
+  /**
+   * The session actions every UI SDK and every widget entry exports (ADR 090, "Signing in and out").
+   */
+  const ACTION_NAMES = ["signIn", "signOut", "ZitadelSignInOptions", "ZitadelSignOutOptions"];
   /**
    * The user names every UI SDK exports (ADR 090, "Reading the session").
    */
@@ -808,9 +834,10 @@ describe("SDK public API ↔ the standard", () => {
           "businessLocales",
           ...SESSION_NAMES,
           ...USER_NAMES,
+          ...ACTION_NAMES,
         ];
       case "widgets":
-        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES, ...USER_NAMES];
+        return [...components, ...WIDGET_TYPES, ...SESSION_NAMES, ...USER_NAMES, ...ACTION_NAMES];
       case "client":
         return [...SETUP, ...(entry.widgets ? ["businessLocales"] : [])];
       case "server":
@@ -824,8 +851,11 @@ describe("SDK public API ↔ the standard", () => {
     }
   }
 
-  /** The names a source file exports, read with the package's own compiler options. */
-  function exportsOf(dir: string, source: string): string[] {
+  /**
+   * Check all entries with one TypeScript program per SDK. Keep only the names
+   * so the compiler can release the dependency graph between SDKs.
+   */
+  function readExports(dir: string, entries: PublicApi["entries"]): Map<string, string[]> {
     const configPath = `${packagesDir}${dir}/tsconfig.lib.json`;
     const config = ts.readConfigFile(configPath, ts.sys.readFile);
     const options = ts.parseJsonConfigFileContent(
@@ -833,21 +863,22 @@ describe("SDK public API ↔ the standard", () => {
       ts.sys,
       `${packagesDir}${dir}`,
     ).options;
-    const entryFile = `${packagesDir}${dir}/${source}`;
-    const program = ts.createProgram([entryFile], {
+    const sources = Object.values(entries).map(({ source }) => source);
+    const entryFile = (source: string) => `${packagesDir}${dir}/${source}`;
+    const program = ts.createProgram(sources.map(entryFile), {
       ...options,
       noEmit: true,
       skipLibCheck: true,
     });
     const checker = program.getTypeChecker();
-    const file = program.getSourceFile(entryFile);
-    const symbol = file ? checker.getSymbolAtLocation(file) : undefined;
-    return symbol
-      ? checker
-          .getExportsOfModule(symbol)
-          .map((exported) => exported.name)
-          .sort()
-      : [];
+    const names = new Map<string, string[]>();
+    for (const source of sources) {
+      const file = program.getSourceFile(entryFile(source));
+      const symbol = file ? checker.getSymbolAtLocation(file) : undefined;
+      const exported = symbol ? checker.getExportsOfModule(symbol) : [];
+      names.set(source, exported.map((item) => item.name).sort());
+    }
+    return names;
   }
 
   const read = (dir: string): PublicApi =>
@@ -886,21 +917,24 @@ describe("SDK public API ↔ the standard", () => {
 
   describe.each(sdkDirs)("%s", (dir) => {
     const api = existsSync(`${packagesDir}${dir}/public-api.json`) ? read(dir) : { entries: {} };
+    let exportsBySource: Map<string, string[]>;
+    beforeAll(() => {
+      exportsBySource = readExports(dir, api.entries);
+    }, 120_000);
+
     it.each(Object.entries(api.entries))(
       "entry %s exports the standard and its declared extras, nothing else",
       (_entry, declaration) => {
         const expected = [...required(declaration), ...(declaration.extras ?? [])].sort();
-        expect(exportsOf(dir, declaration.source)).toEqual(expected);
+        expect(exportsBySource.get(declaration.source)).toEqual(expected);
       },
-      120_000,
     );
     it.each(Object.entries(api.entries).filter(([, declaration]) => declaration.kind === "ui"))(
       "entry %s exports none of the names a changeset removed",
       (_entry, declaration) => {
-        const exported = exportsOf(dir, declaration.source);
+        const exported = exportsBySource.get(declaration.source) ?? [];
         expect(REMOVED_FROM_UI.filter((name) => exported.includes(name))).toEqual([]);
       },
-      120_000,
     );
   });
 });

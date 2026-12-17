@@ -82,6 +82,10 @@ const flagDisableMasterKeyGeneration = "disable-master-key-generation"
 // by hand has no deploy step that seeded its database.
 const flagSeed = "seed"
 
+// flagRequireSchema makes a start fail on a database that lacks a migration
+// the build ships, instead of serving queries the schema cannot answer.
+const flagRequireSchema = "require-schema"
+
 // clientDocumentCacheSize is how many client metadata documents the server
 // keeps. Each is a client that signs people in, of which a deployment sees a
 // handful; the bound is for the URLs anyone can make it fetch.
@@ -113,7 +117,7 @@ const consoleRuntimeCacheTTL = 30 * time.Second
 func NewCommand() *cobra.Command {
 	var configPath string
 	var userFiles []string
-	var applyMigrations bool
+	var applyMigrations, requireSchema bool
 	seedAtStart := true
 
 	runServer := func(cmd *cobra.Command, _ []string) error {
@@ -128,7 +132,7 @@ func NewCommand() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		return run(cmd.Context(), cfg, userFiles, phases{migrate: applyMigrations, seed: seedAtStart, serve: true})
+		return run(cmd.Context(), cfg, userFiles, phases{migrate: applyMigrations, requireSchema: requireSchema, seed: seedAtStart, serve: true})
 	}
 
 	root := &cobra.Command{
@@ -139,7 +143,7 @@ func NewCommand() *cobra.Command {
 		RunE:          runServer,
 	}
 	root.PersistentFlags().StringVarP(&configPath, "config", "c", "", "Path to YAML configuration file")
-	addServerFlags(root, &applyMigrations, &seedAtStart, &userFiles)
+	addServerFlags(root, &applyMigrations, &requireSchema, &seedAtStart, &userFiles)
 
 	serverCmd := &cobra.Command{
 		Use:           "server",
@@ -149,7 +153,7 @@ func NewCommand() *cobra.Command {
 		SilenceErrors: true,
 		RunE:          runServer,
 	}
-	addServerFlags(serverCmd, &applyMigrations, &seedAtStart, &userFiles)
+	addServerFlags(serverCmd, &applyMigrations, &requireSchema, &seedAtStart, &userFiles)
 
 	root.AddCommand(serverCmd)
 	root.AddCommand(newMigrateCommand(&configPath))
@@ -187,8 +191,10 @@ func noArguments(_ *cobra.Command, args []string) error {
 	return fmt.Errorf("unexpected argument %q: this command takes no arguments, and a boolean flag takes its value after \"=\" (--flag=false)", args[0])
 }
 
-func addServerFlags(cmd *cobra.Command, applyMigrations, seedAtStart *bool, userFiles *[]string) {
+func addServerFlags(cmd *cobra.Command, applyMigrations, requireSchema, seedAtStart *bool, userFiles *[]string) {
 	cmd.Flags().BoolVar(applyMigrations, "migrate", false, "Apply database migrations before serving")
+	cmd.Flags().BoolVar(requireSchema, flagRequireSchema, false,
+		"Fail the start when the database lacks a migration this build ships; for a deployment whose release job migrates before the server rolls (with --migrate, the server migrates instead)")
 	cmd.Flags().BoolVar(seedAtStart, flagSeed, true, "Seed the database before serving; false for a server whose deployment ran the seed command")
 	cmd.Flags().StringArrayVar(userFiles, "user-file", nil, "Bootstrap user JSON file (repeatable)")
 	cmd.Flags().Bool(flagDisableMasterKeyGeneration, false,
@@ -202,9 +208,15 @@ func addServerFlags(cmd *cobra.Command, applyMigrations, seedAtStart *bool, user
 type phases struct {
 	// migrate applies the database migrations.
 	migrate bool
+	// requireSchema refuses to start on a database that lacks a migration
+	// this build ships. A deployment that migrates in a release job before
+	// it rolls the server sets it: a server that started anyway would run
+	// queries against tables and columns that are not there yet, while the
+	// previous revision, which the failed start leaves serving, is fine.
+	requireSchema bool
 	// seed writes what the configuration asks the database to hold: the
 	// platform project and the release the server ships for it, the bootstrap
-	// users, and the platform operators.
+	// users, and the platform admins.
 	seed bool
 	// serve listens for requests; without it the run ends once it has seeded.
 	serve bool
@@ -261,6 +273,12 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	pool, err := startDatabase(ctx, cfg, do.migrate)
 	if err != nil {
 		return err
+	}
+	if do.requireSchema && !do.migrate {
+		if err := pool.CheckSchema(ctx); err != nil {
+			_ = pool.Close(ctx)
+			return fmt.Errorf("check the database schema: %w", err)
+		}
 	}
 	sfs.Add(func(ctx context.Context) error {
 		if err := pool.Close(ctx); err != nil {
@@ -341,6 +359,11 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	if err != nil {
 		return fmt.Errorf("failed to build crypter cache: %w", err)
 	}
+	encryptionKeyCache, err := cache.NewMeteredLRU[service.CrypterCacheKey, domain.EncryptionKey](
+		cache.NameEncryptionKey, cfg.Keys.CrypterLRUCacheSize, cacheMeter)
+	if err != nil {
+		return fmt.Errorf("failed to build encryption key cache: %w", err)
+	}
 	projectEncryptionKeyCache, err := cache.NewMeteredLRU[service.ProjectEncryptionKeyCacheKey, domain.EncryptionKey](
 		cache.NameProjectEncryptionKey, cfg.Keys.CrypterLRUCacheSize, cacheMeter)
 	if err != nil {
@@ -364,6 +387,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 		crypterCache,
 		signingKeyCache,
 		publicSigningKeyCache,
+		service.WithEncryptionKeyCache(encryptionKeyCache),
 		service.WithProjectEncryptionKeyCache(projectEncryptionKeyCache),
 	)
 
@@ -403,8 +427,8 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// without a project's say: past a load balancer any caller sends one.
 	httputil.SetKnownOrigins(consoleHosts)
 	claimService := service.NewClaimService(serviceDBPool, consoleBase, cfg.Platform.ResolvedProjectID())
-	grantService := service.NewGrantService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
-	invitationService := service.NewInvitationService(serviceDBPool, keyService, grantService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
+	roleAssignmentService := service.NewRoleAssignmentService(serviceDBPool, userRefs, cfg.Platform.ResolvedProjectID())
+	invitationService := service.NewInvitationService(serviceDBPool, keyService, roleAssignmentService, userRefs, api.ProjectRoleCheck(cfg.Platform.ResolvedProjectID()), consoleBase, cfg.Platform.ResolvedProjectID())
 	brandingRevisionCache, err := cache.NewMeteredLRU[service.BrandingRevisionKey, *domain.Branding](cache.NameBrandingRevision, brandingRevisionCacheSize, cacheMeter)
 	if err != nil {
 		return fmt.Errorf("failed to build branding revision cache: %w", err)
@@ -577,7 +601,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	// policy. The platform project's comes from oauth.client_document_hosts,
 	// which the configuration's own validation holds to the policy's
 	// template.
-	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, releaseService, consoleHosts...)
+	runtimeResolver := service.NewRuntimeResolver(serviceDBPool, consoleHosts...)
 	clientAdmission, err := service.NewClientAdmissionPolicy(policyEngine, policyService, runtimeResolver)
 	if err != nil {
 		return fmt.Errorf("failed to build the client admission policy: %w", err)
@@ -687,7 +711,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 	defer pinger.Close()
 
 	// The same platform project the handler resolves: sessions homed there
-	// can reach the platform operator path (ADR 075).
+	// can reach the platform admin path (ADR 075).
 	securityHandler := api.NewSecurityHandler(tokenService).WithPlatformProject(cfg.Platform.ResolvedProjectID())
 	// Personal access tokens belong to the people of the reserved platform
 	// project, and live there (ADR 095 §1). A deployment without it serves
@@ -717,7 +741,7 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			tokenService,
 			keyService,
 			claimService,
-			grantService,
+			roleAssignmentService,
 			variableService,
 			serviceDBPool,
 			// Resolved, not the raw pin: in bootstrap mode project_id is empty
@@ -730,7 +754,6 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			WithPolicyService(policyService).
 			WithOAuthSettingsService(oauthSettingsService).
 			WithInvitationService(invitationService).
-			WithPlatformOperatorsNamed(len(cfg.Platform.Admins()) > 0).
 			WithRootAccount(cfg.Platform.RootAccount()).
 			WithPersonalAccessTokenService(personalAccessTokens).
 			WithReadinessCheck(pool),
@@ -740,6 +763,13 @@ func run(ctx context.Context, cfg Config, userFiles []string, do phases) (err er
 			cmp.Or(cfg.PasswordHasher.Concurrency.MaxWait, crypto.DefaultHashMaxWait))...)
 	if err != nil {
 		return fmt.Errorf("failed to build api servers: %w", err)
+	}
+	// The platform answers at /platform, never at its project path.
+	apiServers.PlatformProjectID = cfg.Platform.ResolvedProjectID()
+	// The platform project has no admins of its own (ADR 099 §3): without
+	// platform admins nobody deletes its users or sets their credentials.
+	if cfg.Platform.ResolvedProjectID() == domain.PlatformProjectID && len(cfg.Platform.Admins()) == 0 {
+		slog.Warn("no platform admins configured: nobody can manage the platform project's users; name them in platform.root_user_id and platform.operators")
 	}
 
 	// The OAuth authorization server (ADR 081), behind oauth.enabled. A
@@ -1236,7 +1266,7 @@ func readConfig(configPath string, overrides ...configOverride) (Config, error) 
 	// opts in (#605).
 	v.SetDefault("platform.project_id", "")
 	v.SetDefault("platform.bootstrap_project", false)
-	// Empty: nobody is a platform operator (ADR 075).
+	// Empty: nobody is a platform admin (ADR 075).
 	v.SetDefault("platform.operators", []string{})
 	// Empty: the deployment has no root account (ADR 098).
 	v.SetDefault("platform.root_user_id", "")
@@ -1659,13 +1689,15 @@ func mountMCP(security *api.SecurityHandler, discovery *mcp.Discovery) muxMount 
 			MountPath:  mcp.Path,
 			// Marked as the endpoint's own, so a token issued for the
 			// endpoint is taken on these calls and on no other.
-			API: api.ThroughEndpoint(chain(servers.API)),
+			// The path's project goes into the context as the API's mount
+			// puts it there (api.PathProject).
+			API: api.ThroughEndpoint(chain(api.WithToolPathProjects(servers.API, servers.PlatformProjectID))),
 			// The API says what the bearer is and which scopes it carries,
 			// by the rule it checks a scope with, so the endpoint holds no
 			// rule of its own.
 			Authenticate: func(ctx context.Context, bearer string) (mcp.Credential, bool, error) {
 				credential, ok, err := security.CredentialOfBearer(api.ThroughEndpointContext(ctx), bearer)
-				return mcp.Credential{ProjectID: credential.ProjectID, Covers: credential.Covers, Enrich: credential.AttachContext}, ok, err
+				return mcp.Credential{ProjectID: credential.ProjectID, Person: credential.Person(), Covers: credential.Covers, Enrich: credential.AttachContext}, ok, err
 			},
 			// What the client says it is, on the call's request.api event.
 			Annotate:  annotateMCPCall,

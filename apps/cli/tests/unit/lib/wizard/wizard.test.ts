@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { ZitadelLibError } from "@/lib/lib-error";
 import { EndStep, Wizard, WizardDefinitionError, WizardStep } from "@/lib/wizard";
 
 /**
@@ -492,5 +493,18 @@ describe("Wizard", () => {
 
       expect(finished).toEqual([]);
     });
+  });
+});
+
+describe("WizardDefinitionError", () => {
+  it("is a ZitadelLibError named for itself, with the code and reason of a definition that is invalid", () => {
+    const error = new WizardDefinitionError("two steps are named the same");
+
+    expect([error.name, error.code, error.reason]).toEqual([
+      "WizardDefinitionError",
+      "E_VALIDATION",
+      "wizard-definition-invalid",
+    ]);
+    expect(error).toBeInstanceOf(ZitadelLibError);
   });
 });

@@ -245,7 +245,7 @@ data "zitadel_project" "this" {
 				ImportState:  true,
 				ImportStateIdFunc: func(s *terraform.State) (string, error) {
 					m := s.RootModule().Resources["zitadel_team_membership.ada_ops"].Primary.Attributes
-					return m["team_id"] + ":" + m["user_id"], nil
+					return m["project_id"] + ":" + m["team_id"] + ":" + m["user_id"], nil
 				},
 				ImportStateVerify:                    true,
 				ImportStateVerifyIdentifierAttribute: "user_id",

@@ -225,3 +225,11 @@ describe("wordOf", () => {
     ]);
   });
 });
+
+describe("parseJsonObject on a root that is not an object", () => {
+  it.each(["[]", "1", "null"])("fails with a reason the CLI words, for %s", (contents) => {
+    expect(() => {
+      return parseJsonObject(contents, "config.json");
+    }).toThrow(expect.objectContaining({ reason: "json-not-an-object", path: "config.json" }));
+  });
+});

@@ -23,7 +23,7 @@ type SecurityHandler struct {
 	tokenService service.TokenService
 	// platformProjectID is the deployment's platform project (ADR 075). A
 	// session of a user homed there carries it in ScopeContext, which is what
-	// opens the platform operator path; empty opens it for nobody.
+	// opens the platform admin path; empty opens it for nobody.
 	platformProjectID string
 	// accessTokens verifies an access token a client presents for a person
 	// (ADR 036, amendment of 2026-11-25). Nil refuses every such token, as
@@ -111,6 +111,11 @@ func (s SecurityHandler) HandleOAuth2(ctx context.Context, operationName api.Ope
 	}
 	if !payload.Type.IsProjectSecret() {
 		return nil, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
+	// A secret acts on its own project only: a path naming another is
+	// refused here, before any lookup could answer from the secret's own.
+	if pathProject, ok := PathProject(ctx); ok && pathProject != payload.ProjectID {
+		return nil, domain.ErrAuthProjectMismatch()
 	}
 
 	scope := ScopeContext{
@@ -428,6 +433,10 @@ func (c BearerCredential) AttachContext(ctx context.Context) context.Context {
 	return withVerifiedBearer(ctx, c.verified)
 }
 
+// Person reports whether the credential is a person's: a token issued for
+// them or one of their personal access tokens.
+func (c BearerCredential) Person() bool { return c.person }
+
 // Covers reports whether the credential may be used on an operation that
 // names scopes, by the rules the API checks one with: a secret by its scopes,
 // a person's token by its scopes and only where a Console session may call.
@@ -590,6 +599,8 @@ var personOwnOperations = map[api.OperationName]bool{
 // answers as a refused or missing cookie does, byte for byte, so no answer
 // tells a deactivated user from an anonymous session.
 var sessionCookieOperations = map[api.OperationName]bool{
+	api.CreatePlatformAdminOperation:   true,
+	api.DeletePlatformAdminOperation:   true,
 	api.GetMySessionOperation:          true,
 	api.GetMySessionCsrfTokenOperation: true,
 	api.RevokeMySessionOperation:       true,
@@ -602,6 +613,8 @@ var sessionCookieOperations = map[api.OperationName]bool{
 	api.ListMyPasskeysOperation:        true,
 	api.ListMyIdentityLinksOperation:   true,
 	api.GetMyPasswordStateOperation:    true,
+	api.DeleteMyPasskeyOperation:       true,
+	api.UpdateMyPasskeyOperation:       true,
 	api.ListMySessionsOperation:        true,
 	api.ListMyConsentsOperation:        true,
 	api.RevokeMyConsentOperation:       true,
@@ -616,56 +629,64 @@ var sessionCookieOperations = map[api.OperationName]bool{
 // session-only operation nothing else can satisfy, so the skip becomes the 401
 // the contract declares.
 var userBoundSessionOperations = map[api.OperationName]bool{
-	api.CreateGrantOperation:         true,
-	api.GetGrantOperation:            true,
-	api.DeleteGrantOperation:         true,
-	api.QueryGrantsOperation:         true,
-	api.QueryUsersOperation:          true,
-	api.QueryTeamsOperation:          true,
-	api.SearchOperation:              true,
-	api.GetTeamOperation:             true,
-	api.GetMyUserOperation:           true,
-	api.UpdateMyUserOperation:        true,
-	api.ListMyProjectsOperation:      true,
-	api.GetMyUserSchemaOperation:     true,
-	api.ListMyTeamsOperation:         true,
-	api.ListMyPasskeysOperation:      true,
-	api.ListMyIdentityLinksOperation: true,
-	api.GetMyPasswordStateOperation:  true,
-	api.ListMySessionsOperation:      true,
-	api.ListMyConsentsOperation:      true,
-	api.RevokeMyConsentOperation:     true,
-	api.RevokeMyConsentsOperation:    true,
-	api.GetProjectOperation:          true,
-	api.UpdateProjectOperation:       true,
-	api.ListProjectMembersOperation:  true,
-	api.LookupInvitationOperation:    true,
-	api.AcceptInvitationOperation:    true,
-	api.RejectInvitationOperation:    true,
+	api.ListPlatformAdminsOperation:   true,
+	api.CreatePlatformAdminOperation:  true,
+	api.DeletePlatformAdminOperation:  true,
+	api.CreateRoleAssignmentOperation: true,
+	api.GetRoleAssignmentOperation:    true,
+	api.DeleteRoleAssignmentOperation: true,
+	api.QueryRoleAssignmentsOperation: true,
+	api.QueryUsersOperation:           true,
+	api.QueryTeamsOperation:           true,
+	api.SearchOperation:               true,
+	api.GetTeamOperation:              true,
+	api.GetMyUserOperation:            true,
+	api.UpdateMyUserOperation:         true,
+	api.ListMyProjectsOperation:       true,
+	api.GetMyUserSchemaOperation:      true,
+	api.ListMyTeamsOperation:          true,
+	api.ListMyPasskeysOperation:       true,
+	api.ListMyIdentityLinksOperation:  true,
+	api.GetMyPasswordStateOperation:   true,
+	api.DeleteMyPasskeyOperation:      true,
+	api.UpdateMyPasskeyOperation:      true,
+	api.ListMySessionsOperation:       true,
+	api.ListMyConsentsOperation:       true,
+	api.RevokeMyConsentOperation:      true,
+	api.RevokeMyConsentsOperation:     true,
+	api.GetProjectOperation:           true,
+	api.UpdateProjectOperation:        true,
+	api.ListProjectMembersOperation:   true,
+	api.LookupInvitationOperation:     true,
+	api.AcceptInvitationOperation:     true,
+	api.RejectInvitationOperation:     true,
 	// Console management screens (#1300 §1). Their writes need the CSRF token
 	// (ADR 053 §5, csrf.go).
-	api.CreateUserOperation:            true,
-	api.GetUserOperation:               true,
-	api.UpdateUserOperation:            true,
-	api.ListUserTeamsOperation:         true,
-	api.ListUserPasskeysOperation:      true,
-	api.GetUserPasswordStateOperation:  true,
-	api.ListUserIdentityLinksOperation: true,
-	api.DeleteUserOperation:            true,
-	api.CreateTeamOperation:            true,
-	api.UpdateTeamOperation:            true,
-	api.CreateTeamMembershipOperation:  true,
-	api.DeleteTeamMembershipOperation:  true,
-	api.ListSchemasOperation:           true,
-	api.GetSchemaOperation:             true,
-	api.ListFlowDefinitionsOperation:   true,
-	api.GetFlowDefinitionOperation:     true,
-	api.ListBrandingOperation:          true,
-	api.GetBrandingOperation:           true,
-	api.GetOAuthSettingsOperation:      true,
-	api.QueryIdpsOperation:             true,
-	api.GetIdpOperation:                true,
-	api.GetIdpRevisionOperation:        true,
+	api.CreateUserOperation:             true,
+	api.GetUserOperation:                true,
+	api.UpdateUserOperation:             true,
+	api.ListUserTeamsOperation:          true,
+	api.ListUserPasskeysOperation:       true,
+	api.GetUserPasswordStateOperation:   true,
+	api.ListUserIdentityLinksOperation:  true,
+	api.DeleteUserOperation:             true,
+	api.CreateTeamOperation:             true,
+	api.UpdateTeamOperation:             true,
+	api.CreateTeamMembershipOperation:   true,
+	api.DeleteTeamMembershipOperation:   true,
+	api.GetPlatformTeamRoleOperation:    true,
+	api.SetPlatformTeamRoleOperation:    true,
+	api.DeletePlatformTeamRoleOperation: true,
+	api.ListSchemasOperation:            true,
+	api.GetSchemaOperation:              true,
+	api.ListFlowDefinitionsOperation:    true,
+	api.GetFlowDefinitionOperation:      true,
+	api.ListBrandingOperation:           true,
+	api.GetBrandingOperation:            true,
+	api.GetOAuthSettingsOperation:       true,
+	api.QueryConnectionsOperation:       true,
+	api.GetConnectionOperation:          true,
+	api.GetConnectionRevisionOperation:  true,
 	// The application detail page reads one application; the list is for the
 	// console's application list, not built yet.
 	api.QueryApplicationsOperation: true,
@@ -732,13 +753,14 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.PublishFlowDefinitionOperation:         true,
 	api.PublishBrandingOperation:               true,
 	api.PublishPolicyOperation:                 true,
-	api.PublishIdpOperation:                    true,
-	api.ListIdpRevisionsOperation:              true,
+	api.PublishConnectionOperation:             true,
+	api.ListConnectionRevisionsOperation:       true,
 	api.PublishApplicationOperation:            true,
 	api.RotateApplicationClientSecretOperation: true,
 	api.CreateReleaseOperation:                 true,
 	api.BuildReleaseOperation:                  true,
 	api.SetUserPasswordOperation:               true,
+	api.DeleteUserPasskeyOperation:             true,
 	api.DeactivateTeamOperation:                true,
 	// A project admin reads and revokes the project's delegations, which
 	// client acts for which user, through the agent they signed in to the
@@ -794,7 +816,7 @@ func sessionTokenFromContext(ctx context.Context) (*domain.Token, bool) {
 // is in (holdSessionToProject). Any other refusal answers like a missing
 // session, so it never tells a caller that its cookie is genuine but its user
 // is gone (#553).
-func requireSelf(ctx context.Context, projectID api.OptProjectID) (domain.Self, error) {
+func requireSelf(ctx context.Context, projectID string) (domain.Self, error) {
 	token, ok := sessionTokenFromContext(ctx)
 	if ok {
 		if err := holdSessionToProject(token, projectID); err != nil {
@@ -941,7 +963,7 @@ type ScopeContext struct {
 	// TeamID is the token team for sk_team_ principals (resolver ConstraintTeamID).
 	TeamID string
 	// PlatformProjectID is the deployment's platform project when this is a
-	// session of a user homed there (ADR 075), which adds the platform operator
+	// session of a user homed there (ADR 075), which adds the platform admin
 	// path to every Check. Empty for every other credential.
 	PlatformProjectID string
 	// SecretHash is domain.HashSecret of the presented bearer string: the

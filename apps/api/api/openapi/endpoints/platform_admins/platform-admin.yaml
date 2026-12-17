@@ -1,0 +1,38 @@
+type: object
+title: PlatformAdmin
+description: |
+  A platform admin: a user of the platform project who holds `admin` on the
+  platform, and so on every team and project of the deployment.
+additionalProperties: false
+required:
+  - user_id
+  - root
+  - grantor
+  - role_assignment_id
+  - created_at
+properties:
+  user_id:
+    type: string
+    description: The user, in the platform project.
+    example: user_01JQ8B4M6V5H2T9X0K3N7R1C4D
+  root:
+    type: boolean
+    description: |
+      Whether this is the root account, the deployment's last-resort
+      platform admin that configuration names in `platform.root_user_id`.
+  grantor:
+    type: string
+    enum:
+      - config
+      - user
+    description: |
+      `config`: the deployment's configuration names them, and only it
+      removes them. `user`: a platform admin made them one through the API;
+      the `role_assignment.created` event names who.
+  role_assignment_id:
+    type: string
+    description: The role assignment that makes them a platform admin.
+  created_at:
+    type: string
+    format: date-time
+    description: When they became a platform admin.

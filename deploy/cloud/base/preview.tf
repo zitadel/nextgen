@@ -9,6 +9,7 @@ resource "google_project_service" "preview" {
     "run.googleapis.com",
     "secretmanager.googleapis.com",
     "sqladmin.googleapis.com",
+    "telemetry.googleapis.com", # the containers' OTLP export
   ])
 
   project            = local.preview.id
@@ -30,6 +31,10 @@ resource "google_project_iam_member" "preview_run" {
     "roles/cloudsql.client",
     # The preview project holds preview secrets only.
     "roles/secretmanager.secretAccessor",
+    # Each container sends its spans and metrics straight to Google.
+    "roles/cloudtrace.agent",
+    "roles/monitoring.metricWriter",
+    "roles/logging.logWriter",
   ])
 
   project = local.preview.id
@@ -56,11 +61,35 @@ resource "google_service_account_iam_member" "gh_preview_deploy_acts_as_preview_
   member             = google_service_account.gh_preview_deploy.member
 }
 
-# The migrator's URL. Its value is set by set-preview-db-password.sh, never
+# The migrator's URL. Its value is set by set-secrets.sh preview, never
 # by OpenTofu, so the state never holds it.
 resource "google_secret_manager_secret" "preview_db_migrator_url" {
   project   = local.preview.id
   secret_id = "preview-db-migrator-url"
+
+  replication {
+    user_managed {
+      replicas {
+        location = local.region
+      }
+    }
+  }
+
+  depends_on = [google_project_service.preview]
+}
+
+# What every preview server starts with. set-secrets.sh preview sets the
+# values, never OpenTofu. Previews share them: any PR's code can read them,
+# so they protect nothing but test data.
+resource "google_secret_manager_secret" "preview_app" {
+  for_each = toset([
+    "preview-master-key",    # MASTER_KEY_PEM_B64
+    "preview-master-key-id", # MASTER_KEY_ID
+    "preview-admin-user",    # BOOTSTRAP_ADMIN_USER_JSON_B64: a hash, never the password
+  ])
+
+  project   = local.preview.id
+  secret_id = each.value
 
   replication {
     user_managed {

@@ -53,7 +53,7 @@ type ArgReference = {
 type ExampleReference = { command: string; description?: string };
 
 type CommandReference = {
-  /** The command as typed after the bin: `auth-method sso enable`. */
+  /** The command as typed after the bin: `connection add`. */
   id: string;
   group: string;
   description: string;
@@ -198,7 +198,7 @@ function groupOf(id: string, command: ReferencedCommand, groups: readonly string
  * The reference of one command. The global flags are listed once, for every
  * command, so each command must take all of them. Its own flags come first,
  * then those its family adds to the base flags, such as the `--schema` of every
- * `auth-method` command.
+ * `sign-in` and `connection` command.
  *
  * @param id - The command's id, spelled with spaces.
  * @param command - The command class.

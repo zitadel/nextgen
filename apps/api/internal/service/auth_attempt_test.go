@@ -664,10 +664,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 	// they were created under while the flow runs on the newest one.
 	lineage := []string{"sch_v1", "sch_v2"}
 	expectLineage := func(stmts *mocks.MockAllStatements) {
-		stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", "sch_v2").Return(&domain.JSONSchema{URL: "sch_v2", ObjectType: new("human-user")}, nil)
-		stmts.EXPECT().ListJSONSchemas(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.JSONSchema]{
-			Items: []*domain.JSONSchema{{URL: "sch_v1"}, {URL: "sch_v2"}},
-		}, nil)
+		stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj", "sch_v2").Return(lineage, nil)
 	}
 
 	t.Run("verifies user proof and persists success", func(t *testing.T) {
@@ -679,7 +676,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
 			return newUserChallengeAttempt(), nil
 		})
-		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) error {
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _, _ string) error {
 			succeededFactor = factor
 			return nil
 		})
@@ -705,7 +702,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
 			return newUserChallengeAttempt(), nil
 		})
-		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 		expectLineage(stmts)
 		users.EXPECT().GetByAttributes(gomock.Any(), "proj", lineage, []domain.Attribute{{Key: "email", Value: "u@example.com"}}).Return(&domain.User{ID: "user-1"}, nil)
 
@@ -725,7 +722,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 			return newUserChallengeAttempt(), nil
 		})
 		// No AuthAttemptChallengeFailed: a server-side inconsistency is not a failed check.
-		stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), "proj", "sch_v2").Return(nil, new(database.NoRowFoundError))
+		stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj", "sch_v2").Return(nil, new(database.NoRowFoundError))
 
 		svc := newAuthAttemptSvc(ctrl, stmts, nil, users)
 		got, err := svc.VerifyProof(t.Context(), service.VerifyProofInput{
@@ -831,7 +828,7 @@ func TestAuthAttemptService_VerifyProof(t *testing.T) {
 			return newUserChallengeAttempt(), nil
 		})
 		// ChallengeFailed must not be called: a persistence failure is not a proof rejection.
-		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string, domain.AuthFactor, string) error {
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string, domain.AuthFactor, string, string) error {
 			return succeedErr
 		})
 		expectLineage(stmts)
@@ -897,7 +894,7 @@ func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
 			if tt.wantStore {
 				stmts.EXPECT().UpdateUserPasswordHash(gomock.Any(), password, tt.updated).Return(tt.storeErr)
 			}
-			stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) error {
+			stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _, _ string) error {
 				succeededFactor = factor
 				return nil
 			})
@@ -931,7 +928,7 @@ func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
 		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: "encoded"}, nil)
 		hashers.EXPECT().HasherForProject(gomock.Any(), "proj").Return(nil, errors.New("policy unavailable"))
 		defaultVerifier.EXPECT().VerifyHash(gomock.Any(), "encoded", "secret").Return(nil)
-		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) error {
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _, _ string) error {
 			succeededFactor = factor
 			return nil
 		})
@@ -1449,7 +1446,7 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
 			return attempt, nil
 		})
-		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) error {
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _, _ string) error {
 			succeededFactor = factor
 			return nil
 		})
@@ -1512,4 +1509,53 @@ func TestAuthAttemptService_VerifyPasskeyProof(t *testing.T) {
 
 		assert.ErrorIs(t, err, domain.ErrAuthAttemptProofRejected(nil))
 	})
+}
+
+// Within one Submit the flow asks whether the attempt completed and then
+// hands it off, both on the request's cached attempt. The report-only check
+// must not decide for the handoff: the handoff evaluates again and records
+// the denial it refuses on, exactly once.
+func TestAuthAttemptService_HandoffAfterCompletedRecordsTheDenialWithTheAttemptCache(t *testing.T) {
+	const releaseID, policyRevID = "rel-1", "polrev-1"
+	ctrl := gomock.NewController(t)
+	stmts := mocks.NewMockAllStatements(ctrl)
+	var denials int
+	// Registered before the services' catch-all InsertEvent so it sees every event.
+	stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+		if ev.EventType == domain.EventTypePolicyEvaluateDenied {
+			denials++
+		}
+		return nil
+	}).AnyTimes()
+	// One read: Completed and Handoff share the cached attempt.
+	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").
+		Return(&domain.AuthAttempt{ProjectID: "proj", ID: "att-1", ReleaseID: releaseID, Checks: []domain.AuthCheck{&domain.AuthFactorPassword{}}}, nil).
+		Times(1)
+	stmts.EXPECT().GetReleaseByID(gomock.Any(), "proj", releaseID).Return(&domain.Release{ID: releaseID, Pointers: []domain.ReleasePointer{
+		{Kind: domain.ReleasePointerKindPolicy, Handle: domain.PolicyAuthentication, RevisionID: policyRevID},
+	}}, nil).AnyTimes()
+	stmts.EXPECT().GetPolicyRevision(gomock.Any(), "proj", policyRevID).
+		Return(&domain.Policy{ID: "pol-1", Name: domain.PolicyAuthentication, RevisionID: policyRevID, Config: []byte(`{"mfa_enabled": true}`)}, nil).AnyTimes()
+
+	pool := mocks.NewMockPool(ctrl)
+	pool.EXPECT().Statements().Return(stmts).AnyTimes()
+	db := service.NewPool(pool)
+	engine, err := policy.New()
+	require.NoError(t, err)
+	recorder := service.NewPolicyDecisionRecorder(service.PolicyEventsConfig{Decisions: service.PolicyDecisionsDeny}, db)
+	requirements, err := service.NewAuthenticationPolicy(service.NewPolicyGates(engine, service.NewPolicyService(db, engine), recorder), domain.OperationAuthAttemptHandOff)
+	require.NoError(t, err)
+	attempts := service.NewAuthAttemptService(db, nil, nil, nil, nil, requirements)
+	flowAttempts := service.NewFlowAuthAttempts(attempts, db, nil, nil)
+
+	ctx := service.WithRequestAttemptCache(t.Context())
+	completed, err := flowAttempts.Completed(ctx, "proj", "att-1")
+	require.NoError(t, err)
+	assert.False(t, completed, "a password alone does not meet mfa_enabled")
+	assert.Zero(t, denials, "a report-only check records nothing")
+
+	got, err := attempts.Handoff(ctx, service.HandoffInput{ProjectID: "proj", AttemptID: "att-1"})
+	assert.Nil(t, got)
+	require.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+	assert.Equal(t, 1, denials, "the handoff records the denial it refuses on")
 }

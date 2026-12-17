@@ -23,7 +23,7 @@ import type { ForceOptions } from "@/lib/zitadel/resources/schemas";
 import { CONFIG_DIRECTORIES } from "@/lib/zitadel/types";
 
 /**
- * The identity-provider connections under `.zitadel/idps/`, in path order,
+ * The identity-provider connections under `.zitadel/connections/`, in path order,
  * and offering one as a way to sign in.
  *
  * @remarks
@@ -86,7 +86,7 @@ export class Connections extends Collection<Connection> {
       throw new ConflictError(
         `More than one ${candidate.displayName} connection exists: ${matches.paths.join(", ")}`,
         {
-          hint: "Keep the one this project should use and remove the others, then run the command again.",
+          reason: "duplicate-connection-file",
           details: { provider: candidate.slug, files: matches.paths },
         },
       );
@@ -126,7 +126,7 @@ export class Connections extends Collection<Connection> {
       throw new ConflictError(
         `More than one connection is named ${slug}: ${holders.paths.join(", ")}`,
         {
-          hint: "A slug names one connection. Remove or rename all but one, then run the command again.",
+          reason: "duplicate-connection-slug",
           details: { slug, files: holders.paths },
         },
       );
@@ -220,9 +220,9 @@ export class Connections extends Collection<Connection> {
    *
    * @remarks
    * The schema no longer lists it, and no flow that runs against the schema
-   * offers it. The connection file stays, so enabling the provider again does
+   * offers it. The connection file stays, so adding the provider again does
    * not ask for its credentials, and so do the steps the provider's sign-in
-   * used. Disabling a provider again is a no-op.
+   * used. Removing a provider again is a no-op.
    *
    * @param schema - The schema.
    * @param slug - The provider, as typed: a typo is refused, not guessed at.
@@ -256,7 +256,7 @@ export class Connections extends Collection<Connection> {
       .map((flow): Notice => {
         return {
           severity: "info",
-          message: `The steps ${new Intl.ListFormat("en", { type: "conjunction" }).format(flow.generatedSsoSteps)} stay in ${flow.path} for the next provider you enable.`,
+          message: `The steps ${new Intl.ListFormat("en", { type: "conjunction" }).format(flow.generatedSsoSteps)} stay in ${flow.path} for the next provider you add.`,
         };
       });
     return new Change({
@@ -503,7 +503,7 @@ export class Connections extends Collection<Connection> {
       {
         severity: "info",
         message:
-          `${kept} stay, so enabling ${slug} again does not ask for its credentials. ` +
+          `${kept} stay, so adding ${slug} again does not ask for its credentials. ` +
           "Deploys publish the connection until you delete the file; the server keeps it either way, " +
           "as deleting a connection is not supported yet.",
       },
@@ -533,11 +533,10 @@ export class Connections extends Collection<Connection> {
       return;
     }
     const offered = schema.providers;
-    const offeredList = offered.join(", ") || "none";
-    const connectionList = connections.join(", ") || "none";
     throw new NotFoundError(`${schema.name} has no provider named ${slug}`, {
-      hint: `${schema.name} offers: ${offeredList}. Connections under ${CONFIG_DIRECTORIES.connections}/: ${connectionList}.`,
+      reason: "no-provider",
       details: { requested: slug, offered, connections },
+      advice: { schema: schema.name },
     });
   }
 
@@ -607,7 +606,7 @@ export class Connections extends Collection<Connection> {
     if (taken) {
       const path: ConnectionPath = `${CONFIG_DIRECTORIES.connections}/${slug}.json`;
       throw new ConflictError(`${path} already exists and is not the ${slug} connection`, {
-        hint: this.renameHint(slug),
+        reason: Connections.inCatalog(slug) ? "slug-taken-by-catalog-file" : "slug-taken-by-file",
         details: { file: path, slug },
       });
     }
@@ -619,23 +618,19 @@ export class Connections extends Collection<Connection> {
   }
 
   /**
-   * How to get past a connection file that is in the way of a slug.
+   * Whether a slug is the name of a provider the catalog offers.
    *
    * @remarks
-   * A catalog provider's slug is the provider's own name, which
-   * `--provider` names and no flag changes, so only the file can move.
+   * A catalog provider's slug is the provider's own name, which `connection add`
+   * names and no flag changes, so only a file in its way can move.
    *
-   * @param slug - The slug the file is in the way of.
-   * @returns The hint.
+   * @param slug - The slug.
+   * @returns Whether the catalog has a provider of that name.
    */
-  private renameHint(slug: string): string {
-    const inCatalog = IDP_PROVIDERS.some((provider) => {
+  private static inCatalog(slug: string): boolean {
+    return IDP_PROVIDERS.some((provider) => {
       return provider === slug;
     });
-    if (inCatalog) {
-      return "Rename or remove that file, then run the command again.";
-    }
-    return "Rename or remove that file, or choose another slug, then run the command again.";
   }
 
   /**
@@ -657,7 +652,7 @@ export class Connections extends Collection<Connection> {
       throw new ConflictError(
         `${candidate.path} is a connection called ${candidate.slug}, but not to ${candidate.displayName}: its issuer is not ${issuer}`,
         {
-          hint: "Point it at the provider if it is that connection. Otherwise change its slug, in the file and in the schemas and flows that name it, then run the command again.",
+          reason: "slug-taken-elsewhere",
           details: { file: candidate.path, slug: candidate.slug },
         },
       );
@@ -665,7 +660,9 @@ export class Connections extends Collection<Connection> {
     throw new ConflictError(
       `${candidate.path} already exists and is not the ${candidate.slug} connection`,
       {
-        hint: this.renameHint(candidate.slug),
+        reason: Connections.inCatalog(candidate.slug)
+          ? "slug-taken-by-catalog-file"
+          : "slug-taken-by-file",
         details: { file: candidate.path, slug: occupied.slug },
       },
     );
@@ -690,9 +687,7 @@ export class Connections extends Collection<Connection> {
         ? `is not an OIDC connection to ${issuer}`
         : `connects to ${connection.issuer}, not ${issuer}`;
     throw new ConflictError(`${connection.path} is already named ${slug} and ${found}`, {
-      hint:
-        "An applied connection keeps its issuer, and the server compares it exactly, so even a trailing slash names another provider. " +
-        "Choose another slug for this connection, then move the schemas and flows that name the old one to it.",
+      reason: "slug-taken",
       details: {
         file: connection.path,
         slug,
@@ -723,7 +718,7 @@ export class Connections extends Collection<Connection> {
     });
     if (doubled !== undefined) {
       throw new ConflictError(`This connection points both credentials at ${doubled}`, {
-        hint: "Give client_id and client_secret separate ${{ NAME }} references, then run the command again.",
+        reason: "shared-credentials",
         details: { slug, variable: doubled },
       });
     }
@@ -737,7 +732,7 @@ export class Connections extends Collection<Connection> {
       });
       if (shared !== undefined) {
         throw new ConflictError(`${connection.path} and ${slug} both use ${shared}`, {
-          hint: "Point one of them at a variable of its own, then run the command again.",
+          reason: "shared-variable",
           details: { file: connection.path, slug, other_slug: connection.slug, variable: shared },
         });
       }
@@ -749,7 +744,7 @@ export class Connections extends Collection<Connection> {
    *
    * @remarks
    * A connection with no `oidc` block leaves both to the variables its slug
-   * derives, which is where enabling it publishes them.
+   * derives, which is where adding it publishes them.
    *
    * @param connection - The connection.
    * @returns The variables, client id first; none for a credential held as a

@@ -110,11 +110,11 @@ Each needs a transition with the action's name:
 ```
 
 A step offers social sign-in through `sso_providers`, which
-`zitadel auth-method sso enable` writes.
+`zitadel connection add` writes.
 
 The schema must enable the method as well: run
-`zitadel auth-method password|passkey enable`. Before
-`zitadel auth-method password|passkey disable`, remove the method from
+`zitadel sign-in password|passkey enable`. Before
+`zitadel sign-in password|passkey disable`, remove the method from
 the flow: the steps that collect `x-auth-methods#password` (removing only
 the field leaves a step that signs nobody in), or the passkey actions.
 Retarget every transition that targets a removed step, or remove it
@@ -153,7 +153,7 @@ user has no passkey, and point the `submit` of the step with
 `"on_success": "create_user"` at it. `--preset password-passkey` scaffolds
 both steps.
 
-In a flow from `--preset password-passkey`, `zitadel auth-method sso enable`
+In a flow from `--preset password-passkey`, `zitadel connection add`
 sends provider sign-ins to the passkey steps:
 
 | The user | Step and outcome | Goes to |
@@ -244,7 +244,7 @@ error instead (`error.user_not_found`, `error.user_already_exists`); the
 warns about a removed one and still deploys, except on a step that
 offers a provider that creates users: there a provider's sign-in raises
 `user_already_exists` too, so `deploy` requires it (and
-`sso_user_not_found`), and `auth-method sso enable` points it at the
+`sso_user_not_found`), and `connection add` points it at the
 step that resolves the collision. To serve only one purpose, list only
 it in `purposes`.
 
@@ -262,6 +262,17 @@ example a kiosk login). See
 [Multiple flow definitions](#multiple-flow-definitions) for how it gets
 selected at runtime, and give it an `audience` before its first deploy
 unless it should become the project default.
+
+## Warnings when MFA is required
+
+With `"mfa_enabled": true` in the `authentication` policy, `deploy`,
+`deploy --dry-run`, `preview`, `release create` and `doctor` warn about each flow
+with a transition that ends it without a passkey action. The warning names the
+step and the action or outcome, such as `"skip" on step "passkey"`. The command
+still succeeds. Only that last transition is checked: a user who used a passkey
+earlier is not refused, but a user who has not used one by then is, once the
+policy is enforced. To close such a route, remove its `skip` action or send it
+to a step that offers `passkey` or `passkey_register`.
 
 ## Multiple flow definitions
 

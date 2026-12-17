@@ -478,12 +478,12 @@ func TestAuthAttemptService_VerifyProof_DiscoverableLoginPersistsUserFactor(t *t
 	stmts.EXPECT().UpdateUserPasskey(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 
 	var pinnedUser domain.AuthFactor
-	stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), "proj", "att-1", gomock.Any()).
-		DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor) (string, error) {
+	stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), "proj", "att-1", gomock.Any(), gomock.Any()).
+		DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) (string, error) {
 			pinnedUser = factor
 			return "ch-user-1", nil
 		})
-	stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), "proj", "att-1", gomock.Any(), "ch-pk-1").Return(nil)
+	stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), "proj", "att-1", gomock.Any(), "ch-pk-1", gomock.Any()).Return(nil)
 
 	rawChallenge, err := base64.RawURLEncoding.DecodeString(challenge.Challenge)
 	require.NoError(t, err)
@@ -534,13 +534,13 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 					createdPasskey = p
 					return nil
 				}),
-			stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), "proj", "att-1", gomock.Any()).
-				DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor) (string, error) {
+			stmts.EXPECT().SetAuthAttemptFactor(gomock.Any(), "proj", "att-1", gomock.Any(), gomock.Any()).
+				DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) (string, error) {
 					userFactor = factor
 					return "ch-user-1", nil
 				}),
-			stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), "proj", "att-1", gomock.Any(), "ch-reg-1").
-				DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _ string) error {
+			stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), "proj", "att-1", gomock.Any(), "ch-reg-1", gomock.Any()).
+				DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _, _ string) error {
 					succeededFactor = factor
 					return nil
 				}),
@@ -622,7 +622,7 @@ func TestAuthAttemptService_VerifyProof_PasskeyRegistration(t *testing.T) {
 			})
 		// No SetAuthAttemptFactor expectation: the user factor is proof-backed
 		// and must not be rewritten (nor re-emitted) by an enrollment.
-		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), "proj", "att-1", gomock.Any(), "ch-reg-1").Return(nil)
+		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), "proj", "att-1", gomock.Any(), "ch-reg-1", gomock.Any()).Return(nil)
 
 		// No Prepare/Apply expectations: applying it would fail the test.
 		createUser := mocks.NewMockUserAction(ctrl)

@@ -242,7 +242,7 @@ func TestAuthAttempt_CheckPayloadIncludesAttemptID(t *testing.T) {
 		},
 	)
 	stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), "proj", "att-1").Return(attempt, nil)
-	stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), "proj", "att-1", gomock.Any(), "ch-1").Return(nil)
+	stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), "proj", "att-1", gomock.Any(), "ch-1", gomock.Any()).Return(nil)
 	expectListUserPasskeys(stmts, []*domain.UserPasskey{f.passkey})
 	stmts.EXPECT().UpdateUserPasskey(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil)
 

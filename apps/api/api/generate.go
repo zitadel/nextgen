@@ -1,6 +1,8 @@
 package openapi
 
 //go:generate corepack pnpm exec tsx ../../../scripts/generate-meta-schemas.ts
+// The platform's operations come from the project's, before anything reads the spec.
+//go:generate go run ./cmd/gen_platform_paths
 //go:generate go run ./cmd/gen_error_schemas
 //go:generate go run ./cmd/gen_event_schemas
 //go:generate go run ./cmd/gen_openapi_errors

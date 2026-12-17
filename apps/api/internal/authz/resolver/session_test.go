@@ -96,7 +96,7 @@ func TestCheckPath_Session(t *testing.T) {
 		d, path, err := resolver.New().CheckPath(t.Context(), stmts, operator)
 		require.NoError(t, err)
 		assert.Equal(t, resolver.DecisionAllow, d)
-		assert.Equal(t, resolver.PathPlatformOperator, path, "an operator reads every session")
+		assert.Equal(t, resolver.PathPlatformAdmin, path, "an operator reads every session")
 	})
 
 	t.Run("the session user relation has no admin arm", func(t *testing.T) {

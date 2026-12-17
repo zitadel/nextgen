@@ -27,8 +27,8 @@ export const Route = createFileRoute("/_authed/teams/$teamId")({
   staticData: { scope: "project", resource: "team" },
   loaderDeps: projectScopeDeps,
   loader: async ({ params, deps }) => {
-    requireProjectScope(deps.project);
-    return { team: await api.getTeam(params.teamId) };
+    const projectId = requireProjectScope(deps.project);
+    return { team: await api.getTeam(projectId, params.teamId) };
   },
   component: TeamLayout,
 });
