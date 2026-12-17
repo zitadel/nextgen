@@ -1671,7 +1671,9 @@ describe("nested bodies", () => {
   };
 
   /** Capture the connection `POST /connections` receives. */
-  const capturingConnections = (server: SetupServer): { connection?: Record<string, unknown> }[] => {
+  const capturingConnections = (
+    server: SetupServer,
+  ): { connection?: Record<string, unknown> }[] => {
     const seen: { connection?: Record<string, unknown> }[] = [];
     server.use(
       http.post(`${SERVER}/api/v1/projects/:projectId/connections`, async ({ request }) => {
