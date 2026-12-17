@@ -18,19 +18,21 @@ import { getAuth } from "../auth.js";
 import { zitadelMiddleware } from "../middleware";
 
 const mockHeaders = vi.hoisted(() => new Map<string, string>());
-const loadNextHeaders = vi.hoisted(() =>
-  vi.fn(() => ({
-    headers: async () => ({ get: (name: string) => mockHeaders.get(name) ?? null }),
-  })),
-);
 
-vi.mock("next/headers", loadNextHeaders);
+vi.mock("next/headers", () => ({
+  headers: vi.fn(() => Promise.resolve({ get: (name: string) => mockHeaders.get(name) ?? null })),
+}));
 
-// getAuth imports next/headers. Loading it inside readAuth can spend the first
-// middleware case's entire five-second timeout on the cold module graph.
+// A cold import of auth.ts inside readAuth can consume the first test's entire timeout.
+const loadAuth = vi.hoisted(() => vi.fn());
+vi.mock("../auth.js", async (importOriginal) => {
+  loadAuth();
+  return importOriginal();
+});
+
 beforeAll(() => {
   expect(
-    loadNextHeaders,
+    loadAuth,
     "Import getAuth at module scope before the middleware tests run",
   ).toHaveBeenCalled();
 });
