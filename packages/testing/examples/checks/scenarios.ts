@@ -561,6 +561,39 @@ export const promised: Scenario[] = [
     fails: [],
     passes: ["Nobody gets in on one factor when MFA is on", "Promised (two-factors)"],
   },
+  {
+    id: "24",
+    change: "Drop a promise that still holds, and change nothing else",
+    before: async (dir) => {
+      await requireMfa(dir, { enrollment: true });
+      await removeGoogle(dir);
+      await promise(dir, [CAN_ENROLL]);
+    },
+    edit: async (dir) => {
+      await requireMfa(dir, { enrollment: true });
+      await removeGoogle(dir);
+      await promise(dir, []);
+    },
+    // A promise that goes is a change of its own, whether or not it holds.
+    fails: ["Promised (password-holders-can-enroll)"],
+  },
+  {
+    id: "24a",
+    change: "Drop that promise on purpose (--accept promise:password-holders-can-enroll)",
+    before: async (dir) => {
+      await requireMfa(dir, { enrollment: true });
+      await removeGoogle(dir);
+      await promise(dir, [CAN_ENROLL]);
+    },
+    edit: async (dir) => {
+      await requireMfa(dir, { enrollment: true });
+      await removeGoogle(dir);
+      await promise(dir, []);
+    },
+    accept: ["promise:password-holders-can-enroll"],
+    fails: [],
+    accepted: ["promise:password-holders-can-enroll"],
+  },
 ];
 
 export async function removeGoogle(dir: string): Promise<void> {

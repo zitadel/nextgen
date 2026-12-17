@@ -6,7 +6,7 @@ export {
   readLocalAdmin,
 } from "./admin-credential";
 export type { LocalAdmin } from "./admin-credential";
-export { EMPTY_SUMMARY, loadProjectEnv } from "./env-vars";
+export { EMPTY_ENV, EMPTY_SUMMARY, loadProjectEnv } from "./env-vars";
 export type { ResolvedEnv } from "./env-vars";
 export type { DestroyPermit } from "./destroy-permit";
 export { listenersForPort, systemRun, workingDirectories } from "./ports";

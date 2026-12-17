@@ -657,12 +657,14 @@ Each invocation prints one JSON object:
   those people locked out. Tell the developer which check fails and why, add
   the flag only when they say so, and name each accept in the pull request. An
   accept nothing needs fails the run. It runs only on a server of this
-  machine: with no `--server` it starts one for the run, `--server local` uses
+  machine: with no `--server` it starts one for the run that reads none of the
+  developer's `NEXTGEN_*` settings or `nextgen.yaml`, `--server local` uses
   the one `start` runs and leaves a project named `outcome-check-<time>`
   there, and a remote server is refused. `--baseline` takes `git:<ref>` or a
   folder path, and `--revert` (with `--baseline`) also checks the way back.
   What the project promises lives in `.zitadel/checks.json`, which `deploy`
-  ignores:
+  ignores; a promise a change removes fails as `promise:<name>` until it is
+  accepted:
   <https://preview.zitadel.com/docs/guides/check-login-changes.md> has the
   format and every check.
 - `preview` is `deploy` for a pull-request build: it deploys the release to the

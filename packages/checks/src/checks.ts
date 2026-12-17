@@ -18,6 +18,7 @@ import {
   explainNobodyBefore,
   explainNobodyToSeed,
   explainRemoval,
+  explainRemovedPromise,
   explainRevertedConnection,
   explainStaleAccept,
   explainWalk,
@@ -279,9 +280,22 @@ function declared(
   revert: boolean,
   places: Places,
 ): CheckResult[] {
-  return promises.map(({ id, promise, origin }) => {
+  return promises.map(({ id, promise, origin, dropped }) => {
     const verdict = judgePromise({ promise, results, revert, places });
     const passed = verdict.status === "passed";
+    if (dropped && passed) {
+      return {
+        id,
+        group: "declared",
+        title: `Promised (${promise.name}): ${describePromise(promise)}`,
+        status: "failed",
+        trail: [],
+        reason: `the change removes this promise from checks.json; it still holds, and dropping it takes --accept ${id}`,
+        ...explainRemovedPromise(promise.name),
+        notes: [verdict.note].filter((note) => note !== undefined),
+        warnings: [],
+      };
+    }
     return {
       id,
       group: "declared",

@@ -239,6 +239,8 @@ export class Checks {
    *
    * A throwaway server keeps the developer's own local server and its data
    * out of it, and takes the project the checks create with it when it goes.
+   * It is started sealed, so no setting of theirs can point it at a database
+   * outside its folder.
    * It is the server binary this CLI ships, never a container: the provider
    * the checks stand in for listens on this machine's loopback, which a
    * container does not reach, and a check must not need Docker.
@@ -281,7 +283,9 @@ export class Checks {
       try {
         this.host.progress("Starting a server for the checks");
         const started = await runtime
-          .launch({ backend: "binary", shell: this.host.env, signal })
+          // Sealed: nothing of the developer's, such as a database named in
+          // their shell, reaches it, so the checks write nowhere else.
+          .launch({ backend: "binary", shell: this.host.env, signal, sealed: true })
           .catch((error: unknown) => {
             // A start that Ctrl-C stopped did not fail: the run was cancelled.
             signal.throwIfAborted();
