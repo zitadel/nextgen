@@ -89,7 +89,7 @@
     "test:checks": {
       "dependsOn": ["@zitadel/cli#build", "@zitadel/server#build"],
       "inputs": ["checks/**"],
-      "env": ["TURBO_SCM_BASE", "ZITADEL_*", "NEXTGEN_*", "!ZITADEL_TELEMETRY*"],
+      "env": ["TURBO_SCM_BASE", "ZITADEL_*", "!ZITADEL_TELEMETRY*"],
       "passThroughEnv": ["ZITADEL_TELEMETRY*", "DEBUG"],
       "outputs": []
     },

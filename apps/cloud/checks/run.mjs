@@ -46,10 +46,10 @@ const result = spawnSync(process.execPath, [join(root, "apps/cli/bin/run.js"), .
   stdio: "inherit",
   env: {
     ...process.env,
-    // The repository's own server build, which turbo builds first, without
-    // the console: the checks walk the Flow API, not a page.
+    // The repository's own server build, which turbo builds first. The
+    // server `check` starts reads none of the NEXTGEN_* settings and runs
+    // without its console, so the build needs none.
     ZITADEL_SERVER_BINARY: process.env.ZITADEL_SERVER_BINARY ?? join(root, "dist/server/nextgen"),
-    NEXTGEN_SERVER_CONSOLE_ENABLED: process.env.NEXTGEN_SERVER_CONSOLE_ENABLED ?? "false",
   },
 });
 process.exit(result.status ?? 1);
