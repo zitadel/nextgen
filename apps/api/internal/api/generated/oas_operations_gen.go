@@ -285,6 +285,7 @@ const (
 	PreviewRemovedOperation                          OperationName = "PreviewRemoved"
 	ProjectCreatedOperation                          OperationName = "ProjectCreated"
 	ProjectDeletedOperation                          OperationName = "ProjectDeleted"
+	ProjectExpiredOperation                          OperationName = "ProjectExpired"
 	ProjectUpdatedOperation                          OperationName = "ProjectUpdated"
 	ReleaseCreatedOperation                          OperationName = "ReleaseCreated"
 	ReleaseRevokedOperation                          OperationName = "ReleaseRevoked"

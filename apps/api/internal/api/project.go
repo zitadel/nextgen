@@ -49,7 +49,7 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		return nil, err
 	}
 
-	return &api.CreateProjectResponse{
+	res := &api.CreateProjectResponse{
 		ID:            project.ID,
 		Name:          project.Name,
 		ProjectSecret: projectSecret,
@@ -58,7 +58,14 @@ func (h *Handler) CreateProject(ctx context.Context, req *api.CreateProjectReque
 		CreatedAt:     project.CreatedAt,
 		TeamID:        optTeamID(project.OwningTeamID),
 		Claimed:       claimed,
-	}, nil
+	}
+	if !claimed {
+		// An unclaimed project, a person's whose claim did not go through
+		// included, can be claimed until its window closes; on a cell it is
+		// deleted after (ADR 046, amendment of 2026-12-16).
+		res.ClaimDeadline = api.NewOptDateTime(domain.ClaimDeadline(project.CreatedAt))
+	}
+	return res, nil
 }
 
 // createHere is CreateProject on a server without cells, which keeps every

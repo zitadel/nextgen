@@ -21,6 +21,7 @@ var livePathBProducers = map[domain.EventType]string{
 	domain.EventTypeProjectCreated:                 "internal/service",
 	domain.EventTypeProjectUpdated:                 "internal/service",
 	domain.EventTypeProjectDeleted:                 "internal/service",
+	domain.EventTypeProjectExpired:                 "internal/service",
 	domain.EventTypeUserDeactivated:                "internal/service",
 	domain.EventTypeAuthConsentGranted:             "internal/service",
 	domain.EventTypeAuthRequestRefused:             "internal/service",

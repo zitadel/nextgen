@@ -53,6 +53,7 @@ oneOf:
   - $ref: types/preview-removed-event.yaml
   - $ref: types/project-created-event.yaml
   - $ref: types/project-deleted-event.yaml
+  - $ref: types/project-expired-event.yaml
   - $ref: types/project-updated-event.yaml
   - $ref: types/release-created-event.yaml
   - $ref: types/release-revoked-event.yaml
@@ -126,6 +127,7 @@ discriminator:
     preview.removed: types/preview-removed-event.yaml
     project.created: types/project-created-event.yaml
     project.deleted: types/project-deleted-event.yaml
+    project.expired: types/project-expired-event.yaml
     project.updated: types/project-updated-event.yaml
     release.created: types/release-created-event.yaml
     release.revoked: types/release-revoked-event.yaml

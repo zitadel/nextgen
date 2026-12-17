@@ -97,6 +97,9 @@ const (
 	EventTypeProjectCreated EventType = "project.created"
 	EventTypeProjectUpdated EventType = "project.updated"
 	EventTypeProjectDeleted EventType = "project.deleted"
+	// The claim window of an unclaimed project closed, and the cell that
+	// holds it deleted it (ADR 046, amendment of 2026-12-16).
+	EventTypeProjectExpired EventType = "project.expired"
 
 	EventTypeUserCreated      EventType = "user.created"
 	EventTypeUserCreateFailed EventType = "user.create.failed"

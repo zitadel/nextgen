@@ -6,6 +6,8 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -175,6 +177,7 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		require.Equal(t, http.StatusCreated, got.status, got.body)
 		assert.Equal(t, false, got.body["claimed"])
 		assert.Nil(t, got.body["team_id"])
+		assertClaimDeadline(t, got)
 		id, secret := got.body["id"].(string), got.body["project_secret"].(string)
 		require.True(t, strings.HasPrefix(id, "proj_us1_"), id)
 
@@ -209,6 +212,7 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		require.Equal(t, http.StatusCreated, got.status, got.body)
 		assert.Equal(t, true, got.body["claimed"])
 		assert.Equal(t, ada.teamID, got.body["team_id"])
+		assert.NotContains(t, got.body, "claim_deadline", "a claimed project has no deadline")
 		id := got.body["id"].(string)
 		require.True(t, strings.HasPrefix(id, "proj_us1_"), id)
 		held, err := platform.db.Statements().GetProjectRegistryEntry(ctx, id)
@@ -290,6 +294,9 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		assert.Empty(t, projects.Items, "the project was not kept")
 	})
 
+	// notClaimedThere is the person's project the platform could not be
+	// reached for: the window covers it as it covers an anonymous one.
+	var notClaimedThere string
 	t.Run("a platform that cannot be reached leaves the project unclaimed, and kept", func(t *testing.T) {
 		token, _ := ada.pat(t, platform)
 		got := create(t, us1Server, token, "?residency=us1")
@@ -301,11 +308,89 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		require.Equal(t, http.StatusCreated, got.status, got.body)
 		assert.Equal(t, false, got.body["claimed"])
 		assert.Nil(t, got.body["team_id"])
+		assertClaimDeadline(t, got)
 		id, secret := got.body["id"].(string), got.body["project_secret"].(string)
+		notClaimedThere = id
 		kept := call(t, us1Server, http.MethodGet, "/api/v1/projects/"+id, secret, "")
 		assert.Equal(t, http.StatusOK, kept.status, kept.body)
 		_, err := platform.db.Statements().GetProjectRegistryEntry(ctx, id)
 		var notFound *database.NoRowFoundError
 		assert.ErrorAs(t, err, &notFound, "the platform holds it for nobody")
 	})
+
+	t.Run("the cell deletes the projects nobody claimed once the window closed, and the platform drops them", func(t *testing.T) {
+		// Nobody claims this one.
+		got := create(t, us1Server, "", "")
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+		unclaimed := got.body["id"].(string)
+		// The platform holds this one for ada, but the cell did not learn
+		// of it (it failed after the platform's step): the cell's job
+		// deletes it, and the platform has to drop it too.
+		got = create(t, us1Server, "", "")
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+		heldThere := got.body["id"].(string)
+		init := call(t, us1Server, http.MethodPost, "/api/v1/projects/"+heldThere+"/claim/init", got.body["project_secret"].(string), `{}`)
+		require.Equal(t, http.StatusCreated, init.status, init.body)
+		completed := withCookie(t, us1Server, http.MethodPost, "/api/v1/projects/"+heldThere+"/claim/complete", ada.cookie,
+			`{"challenge_id":"`+init.body["challenge_id"].(string)+`"}`)
+		require.Equal(t, http.StatusOK, completed.status, completed.body)
+		entry, err := us1.db.Statements().GetProjectRegistryEntry(ctx, heldThere)
+		require.NoError(t, err)
+		entry.HoldingTeamID, entry.ClaimedAt = "", nil
+		require.NoError(t, us1.db.Statements().PutProjectRegistryEntry(ctx, entry))
+		// And this one is claimed, and stays.
+		token, _ := ada.pat(t, platform)
+		got = create(t, us1Server, token, "?residency=us1")
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+		claimed := got.body["id"].(string)
+
+		sync := service.CellOutbox{PlatformProjectID: domain.PlatformProjectID}
+		at := func(d time.Duration) func() time.Time { return func() time.Time { return time.Now().Add(d) } }
+		report, err := service.NewUnclaimedDeletionWithClock(us1.db, sync, "us1", service.UnclaimedDeletionConfig{}, at(13*24*time.Hour)).Perform(ctx)
+		require.NoError(t, err)
+		assert.Empty(t, report.Deleted, "nothing goes before the window closes")
+
+		report, err = service.NewUnclaimedDeletionWithClock(us1.db, sync, "us1", service.UnclaimedDeletionConfig{}, at(15*24*time.Hour)).Perform(ctx)
+		require.NoError(t, err)
+		var deleted []string
+		for _, project := range report.Deleted {
+			deleted = append(deleted, project.ProjectID)
+		}
+		assert.Contains(t, deleted, unclaimed)
+		assert.Contains(t, deleted, heldThere)
+		assert.Contains(t, deleted, notClaimedThere, "a person's create the platform did not claim goes too")
+		assert.NotContains(t, deleted, claimed)
+		_, err = us1.db.Statements().GetProjectByID(ctx, unclaimed)
+		var notFound *database.NoRowFoundError
+		assert.ErrorAs(t, err, &notFound, "the cell deleted it")
+		_, err = us1.db.Statements().GetProjectByID(ctx, claimed)
+		assert.NoError(t, err, "a claimed project stays")
+
+		// The cell's outbox tells the platform, which drops the project.
+		require.Eventually(t, func() bool {
+			_, err := us1.jobs.RunDueOnce(ctx, 10)
+			require.NoError(t, err)
+			_, err = platform.db.Statements().GetProjectRegistryEntry(ctx, heldThere)
+			return errors.As(err, &notFound)
+		}, 20*time.Second, 200*time.Millisecond, "the platform dropped the registry entry")
+		_, err = platform.db.Statements().GetProjectByID(ctx, heldThere)
+		assert.ErrorAs(t, err, &notFound, "and its placeholder")
+		listed := withCookie(t, platformServer, http.MethodGet, "/api/v1/platform/users/me/projects", ada.cookie, "")
+		require.Equal(t, http.StatusOK, listed.status, listed.body)
+		assert.NotContains(t, fmt.Sprint(listed.body), heldThere, "ada's projects no longer list it")
+		assert.Contains(t, fmt.Sprint(listed.body), claimed)
+	})
+}
+
+// assertClaimDeadline checks that a create answered claim_deadline 14 days
+// after created_at.
+func assertClaimDeadline(t *testing.T, got answer) {
+	t.Helper()
+	created, err := time.Parse(time.RFC3339Nano, got.body["created_at"].(string))
+	require.NoError(t, err)
+	deadline, ok := got.body["claim_deadline"].(string)
+	require.True(t, ok, "an unclaimed project answers its claim_deadline: %v", got.body)
+	at, err := time.Parse(time.RFC3339Nano, deadline)
+	require.NoError(t, err)
+	assert.Equal(t, created.Add(domain.ClaimWindow), at)
 }

@@ -49,3 +49,13 @@ properties:
       person's project whose claim the platform refused or could not be
       reached for; claim it with `createProjectClaim`
       (`POST /projects/{project_id}/claim/init`) and its project secret.
+  claim_deadline:
+    type: string
+    format: date-time
+    description: |
+      When the project's claim window closes, 14 days after `created_at`:
+      set only when `claimed` is `false`. After it the project can no longer
+      be claimed, and in a deployment with cells the cell that holds it
+      deletes it. `getProjectClaimWindow`
+      (`GET /projects/{project_id}/claim/window`) reports the same instant as
+      `expires_at`.

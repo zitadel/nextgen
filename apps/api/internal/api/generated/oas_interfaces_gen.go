@@ -845,6 +845,10 @@ type ProjectDeletedRes interface {
 	projectDeletedRes()
 }
 
+type ProjectExpiredRes interface {
+	projectExpiredRes()
+}
+
 type ProjectUpdatedRes interface {
 	projectUpdatedRes()
 }
