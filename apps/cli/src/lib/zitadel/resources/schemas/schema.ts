@@ -512,9 +512,7 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
     }
     if (method === "password" && !this.hasIdentifier) {
       throw new RefusedEditError(`${this.path} has no x-identifier for password`, {
-        hint:
-          "A password is checked against the user found by the schema's identifier. " +
-          'Set "x-identifier" to the property users sign in with, e.g. "email", then run the command again.',
+        reason: "password-needs-identifier",
         details: { file: this.path, method: "password" },
       });
     }
@@ -641,9 +639,7 @@ export class UserSchema extends ConfigDocument<SchemaValue> {
       return;
     }
     throw new RefusedEditError(`${this.path} points at an external schema`, {
-      hint:
-        "Its sign-in methods live in the schema at its url, which the server fetches. " +
-        "Edit x-auth-methods there instead.",
+      reason: "external-schema",
       details: { file: this.path },
     });
   }

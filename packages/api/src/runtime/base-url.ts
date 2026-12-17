@@ -1,6 +1,7 @@
 /**
  * The path the server serves the resource API under (ADR 077). An operation's
- * path in the spec, such as `/users/me`, follows it: `/api/v1/users/me`.
+ * path in the spec, such as `/projects/{project_id}/users/me`, follows it:
+ * `/api/v1/projects/{project_id}/users/me`.
  */
 export const API_PREFIX = "/api/v1";
 

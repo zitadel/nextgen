@@ -12,6 +12,7 @@ required:
   - id
   - name
   - membership_status
+  - personal
   - created_at
   - updated_at
 properties:
@@ -30,6 +31,21 @@ properties:
       - pending
       - active
       - inactive
+  personal:
+    type: boolean
+    description: |
+      Whether the team is the user's personal team: the team their first
+      sign-in made for them, which holds what they create and claim. Only a
+      platform admin adds anyone else to it. It holds whatever the
+      membership's status.
+  role:
+    $ref: ../../../platform_team_roles/team-role-name.yaml
+    description: |
+      The role the user holds on this team, absent when they hold none. It
+      is reported whatever the membership's status, so a client deciding
+      what the user may do on the team also checks `membership_status`. Only
+      the team lists (`listUserTeams`, `listMyTeams`) carry it; the teams a
+      user read embeds with `expand: ["teams"]` leave it out.
   created_at:
     type: string
     format: date-time

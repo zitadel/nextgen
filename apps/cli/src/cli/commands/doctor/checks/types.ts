@@ -1,6 +1,14 @@
+import { wordedError } from "@/cli/core/advice";
 import type { Consent, Gate } from "@/lib/consent";
 import type { Folder } from "@/lib/folder";
-import { errorMessage, ZitadelError, type ZitadelErrorCode } from "@/lib/errors";
+import {
+  errorMessage,
+  toZitadelError,
+  ZitadelError,
+  type ZitadelErrorCode,
+  ZitadelLibError,
+} from "@/lib/errors";
+import { ProjectError } from "@/lib/project/errors";
 import type { Suggest, SuggestedCommand } from "@/lib/suggestion";
 
 /**
@@ -151,15 +159,18 @@ export abstract class AbstractSanityCheck implements SanityCheck {
         path: this.path,
       };
     } catch (error) {
+      const worded = wordedError(error, ctx.folder.rootDir);
+      const failure = worded instanceof ZitadelLibError ? toZitadelError(worded) : worded;
+
       return {
         name: this.name,
         status: "fail",
         message: isMissingFile(error) ? `${this.path} was not found` : errorMessage(error),
         path: this.path,
-        ...(error instanceof ZitadelError
+        ...(failure instanceof ZitadelError
           ? {
-              code: error.code,
-              ...(error.hint === undefined ? {} : { hint: error.hint }),
+              ...(decidesExitCode(error) ? { code: failure.code } : {}),
+              ...(failure.hint === undefined ? {} : { hint: failure.hint }),
             }
           : {}),
       };
@@ -193,6 +204,18 @@ export async function outcomeOf(check: SanityCheck, ctx: CheckContext): Promise<
       message: errorMessage(error),
     };
   }
+}
+
+/**
+ * Whether a check's failure may decide the code `doctor` ends with. Only the
+ * failures named here do; any other, including an error class added later,
+ * fails its check and leaves `doctor` its own `E_VALIDATION`.
+ *
+ * @param error - What the check threw, before it was worded.
+ * @returns Whether the failure's code is reported as the check's.
+ */
+function decidesExitCode(error: unknown): boolean {
+  return error instanceof ZitadelError || error instanceof ProjectError;
 }
 
 /** A read that found no file: named by the check's own path, not the system's error and absolute path. */

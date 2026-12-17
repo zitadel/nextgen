@@ -1,5 +1,5 @@
 import {
-  PublishIdpBody,
+  PublishConnectionBody,
   CreateUserBody,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { describe, expect, it } from "vitest";
@@ -15,8 +15,8 @@ import {
 import { fragmentOf } from "@/cli/core/crud/assign";
 import type { ZodLike } from "@/cli/core/crud/zod";
 
-const connection = documentSchemaOf(PublishIdpBody, "idp");
-const connectionFields = describeBody(PublishIdpBody, { root: "idp" });
+const connection = documentSchemaOf(PublishConnectionBody, "connection");
+const connectionFields = describeBody(PublishConnectionBody, { root: "connection" });
 const user = documentSchemaOf(CreateUserBody);
 const userFields = describeBody(CreateUserBody);
 const set = (raw: string) => readAssignment(raw, connection, connectionFields);

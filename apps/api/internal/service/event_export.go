@@ -17,7 +17,7 @@ type EventExportAdapter struct {
 }
 
 // ListProjectIDs returns every project, the ones the shipper's deployment
-// sinks export: they are the platform operators', who see every project's
+// sinks export: they are the platform admins', who see every project's
 // events, claimed or not (ADR 049 §4).
 func (a EventExportAdapter) ListProjectIDs(ctx context.Context) (_ []string, err error) {
 	ctx, end := startSpan(ctx, "EventExportAdapter.ListProjectIDs")
@@ -95,7 +95,7 @@ func (a EventExportAdapter) ListEventsAfterCursor(ctx context.Context, projectID
 	return a.Pool.Statements().ListEventsAfterCursor(ctx, projectID, afterCreatedAt, afterID, uint32(limit))
 }
 
-// InsertEvents persists a Path A batch in one transaction.
+// InsertEvents persists a Path A batch atomically in a single statement.
 func (a EventExportAdapter) InsertEvents(ctx context.Context, events []*domain.Event) (err error) {
 	ctx, end := startSpan(ctx, "EventExportAdapter.InsertEvents")
 	defer end(&err)
@@ -103,15 +103,7 @@ func (a EventExportAdapter) InsertEvents(ctx context.Context, events []*domain.E
 	if len(events) == 0 {
 		return nil
 	}
-	return a.Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		stmts := tx.Statements()
-		for _, ev := range events {
-			if err := stmts.InsertEvent(ctx, ev); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	return a.Pool.Statements().InsertEvents(ctx, events)
 }
 
 var (

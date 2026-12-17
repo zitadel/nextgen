@@ -65,6 +65,11 @@ func (p *Pool) Migrate(ctx context.Context) error {
 	return err
 }
 
+// CheckSchema implements [database.Pool].
+func (p *Pool) CheckSchema(ctx context.Context) error {
+	return migration.CheckCurrent(ctx, p.sqlDB)
+}
+
 // Statements implements [service.Statementer].
 func (p *Pool) Statements() service.AllStatements {
 	return newStatements(db{sqlDB: p.sqlDB})

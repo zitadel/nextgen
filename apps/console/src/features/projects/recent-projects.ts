@@ -9,7 +9,7 @@ import type { SelectedProject } from "./project-scope";
  * The projects a person opened last, most recent first, kept in this browser
  * for each person signed in to it. The project switcher opens on them, so the
  * projects in use are one click away however many the person can act on:
- * every project of the deployment, for a platform operator (ADR 075).
+ * every project of the deployment, for a platform admin (ADR 075).
  *
  * A convenience, not a record: storage can be unavailable, cleared or edited,
  * so every access may fail quietly, what is read is checked, and nothing but

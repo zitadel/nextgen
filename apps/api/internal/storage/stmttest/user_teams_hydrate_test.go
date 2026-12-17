@@ -70,6 +70,8 @@ func TestUserStatements_ListUsersHydratesTeams(t *testing.T) {
 		}
 		addMembership(t, d, projectID, teamA.ID, onBoth, domain.MembershipStatusActive)
 		addMembership(t, d, projectID, teamB.ID, onBoth, domain.MembershipStatusPending)
+		// teamA is onBoth's personal team: the embed marks it so.
+		require.NoError(t, d.stmts.AdoptPersonalTeam(t.Context(), projectID, onBoth, teamA.Name))
 
 		byID := map[string]*domain.User{}
 		for _, u := range listUsersWithTeams(t, d, projectID, service.UserQueryOptions{}) {
@@ -84,7 +86,9 @@ func TestUserStatements_ListUsersHydratesTeams(t *testing.T) {
 		assert.Equal(t, teamA.ID, both.Teams[0].TeamID)
 		assert.Equal(t, teamA.Name, both.Teams[0].TeamName)
 		assert.Equal(t, domain.MembershipStatusActive, both.Teams[0].Status)
+		assert.True(t, both.Teams[0].Personal, "the embed marks the user's personal team")
 		assert.Equal(t, teamB.ID, both.Teams[1].TeamID)
+		assert.False(t, both.Teams[1].Personal)
 		// Pending still counts as a membership: not yet accepted, but not gone.
 		assert.Equal(t, domain.MembershipStatusPending, both.Teams[1].Status)
 		assert.False(t, both.TeamsTruncated)

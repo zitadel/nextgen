@@ -99,7 +99,7 @@ export function customFetch(client: ZitadelClient, operation: string) {
     if (!res.ok) {
       const message =
         res.status === 404 && apiErrorCode(parsed) === ROUTE_NOT_FOUND
-          ? `${options.method ?? "GET"} ${url} returned 404 (${ROUTE_NOT_FOUND}): the server has no such operation; a server older than this client does not serve the API under ${API_PREFIX}`
+          ? `${options.method ?? "GET"} ${url} returned 404 (${ROUTE_NOT_FOUND}): the server has no such operation; the client and the server are likely different versions: a server older than this client does not serve the API under ${API_PREFIX}, and a client older than the server can call a path the server has since moved`
           : `${options.method ?? "GET"} ${url} returned ${res.status}`;
       throw createApiError(
         res.status,
