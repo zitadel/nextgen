@@ -22,10 +22,12 @@ import {
   type CheckRequest,
   Checks,
   ChecksError,
+  type ListRequest,
 } from "@/lib/checks";
 import { DiskStore } from "@/lib/zitadel";
 import { it } from "@tests/fixtures";
 import type { Daemons } from "@tests/fixtures/daemon";
+import { aPasswordLoginIn, CHECKED_SCHEMA } from "@tests/helpers/checked-configuration";
 import {
   answering,
   answeringPages,
@@ -633,6 +635,164 @@ describe("Checks.run", () => {
 
         expect(unwound).toEqual(["after the server stopped"]);
       });
+    });
+  });
+});
+
+describe("Checks.list", () => {
+  /**
+   * The ids of the checks a list holds.
+   *
+   * @param request - What the list is asked for.
+   * @param dir - The folder being checked.
+   * @param engine - The engine a run would use, which a list must leave alone.
+   * @returns The ids, in the list's order.
+   */
+  async function listed(
+    dir: string,
+    request: ListRequest,
+    engine: Engine = anEngine().engine,
+  ): Promise<string[]> {
+    const checks = await checksOf(dir, engine).list(request);
+    return checks.map((check) => {
+      return check.id;
+    });
+  }
+
+  it("lists the checks a run of the folder's configuration makes, in its order", async ({
+    dir,
+  }) => {
+    const ids = await listed(await aPasswordLoginIn(dir), { revert: false });
+
+    expect(ids).toEqual(["apply:change", "signup:password", "signin:password", "profile:password"]);
+  });
+
+  it("says of each check what it asserts, in the configuration's own names", async ({ dir }) => {
+    const checks = await checksOf(await aPasswordLoginIn(dir), anEngine().engine).list({
+      revert: false,
+    });
+
+    expect(checks[1]).toMatchObject({
+      id: "signup:password",
+      asserts: [
+        "They get a session, proven with a password.",
+        `The user holds a value for every property ${CHECKED_SCHEMA} requires: email.`,
+      ],
+    });
+  });
+
+  it("runs nothing", async ({ dir }) => {
+    const { engine, asked } = anEngine();
+
+    await listed(await aPasswordLoginIn(dir), { revert: false }, engine);
+
+    expect(asked).toEqual([]);
+  });
+
+  it("refuses a folder that holds no configuration", async ({ dir }) => {
+    const error = await rejectionOf(() => {
+      return listed(dir, { revert: false });
+    });
+
+    expect(error).toBeInstanceOf(ChecksError);
+    expect(error).toMatchObject({
+      reason: "checks-no-configuration",
+      message: "This directory holds no .zitadel/ folder to check",
+    });
+  });
+
+  describe("with a folder as the baseline", () => {
+    it("lists the checks of the people from before the change too", async ({ dir, other }) => {
+      await aPasswordLoginIn(other);
+
+      const ids = await listed(await aPasswordLoginIn(dir), {
+        baseline: { folder: other },
+        revert: false,
+      });
+
+      expect(ids).toEqual([
+        "apply:before",
+        "apply:change",
+        "signup:password",
+        "signin:password",
+        "existing:password",
+        "profile:password",
+      ]);
+    });
+
+    it("lists the way back when the run would check it", async ({ dir, other }) => {
+      await aPasswordLoginIn(other);
+
+      const ids = await listed(await aPasswordLoginIn(dir), {
+        baseline: { folder: other },
+        revert: true,
+      });
+
+      expect(ids).toEqual(
+        expect.arrayContaining([
+          "apply:revert",
+          "revert:existing:password",
+          "revert:profile:password",
+          "revert:new:password",
+        ]),
+      );
+    });
+
+    it("refuses a folder that holds no configuration", async ({ dir, other }) => {
+      const error = await rejectionOf(async () => {
+        return listed(await aPasswordLoginIn(dir), { baseline: { folder: other }, revert: false });
+      });
+
+      expect(error).toBeInstanceOf(ChecksError);
+      expect(error).toMatchObject({
+        reason: "checks-no-baseline",
+        message: `The baseline cannot be read: ${other} holds no .zitadel/ folder`,
+      });
+    });
+  });
+
+  describe("with a commit as the baseline", () => {
+    beforeEach(() => {
+      isolateGit();
+    });
+
+    it("lists against the configuration as the commit has it", async () => {
+      const dir = await scratch.committed({ [FLOW]: "{}\n" });
+      await aPasswordLoginIn(dir);
+
+      const ids = await listed(dir, { baseline: { commit: "HEAD" }, revert: false });
+
+      expect(ids).toContain("existing:password");
+    });
+  });
+
+  describe("with a file it cannot read", () => {
+    it("refuses, naming a file of the change by its path in the folder", async ({ dir }) => {
+      await write(await aPasswordLoginIn(dir), { [PROMISES]: "{" });
+
+      const error = await rejectionOf(() => {
+        return listed(dir, { revert: false });
+      });
+
+      expect(error).toBeInstanceOf(ChecksError);
+      expect(error).toMatchObject({ reason: "checks-unreadable", code: "E_VALIDATION" });
+      expect((error as Error).message).toContain(`The checks cannot read ${PROMISES}: `);
+    });
+
+    it("refuses, naming a file of a baseline folder by its path in that folder", async ({
+      dir,
+      other,
+    }) => {
+      await write(await aPasswordLoginIn(other), { [PROMISES]: "{" });
+
+      const error = await rejectionOf(async () => {
+        return listed(await aPasswordLoginIn(dir), { baseline: { folder: other }, revert: false });
+      });
+
+      expect(error).toMatchObject({ reason: "checks-unreadable" });
+      expect((error as Error).message).toContain(
+        `The checks cannot read ${join(other, PROMISES)}: `,
+      );
     });
   });
 });

@@ -663,6 +663,13 @@ Each invocation prints one JSON object:
   the one `start` runs and leaves a project named `outcome-check-<time>`
   there, and a remote server is refused. `--baseline` takes `git:<ref>` or a
   folder path, and `--revert` (with `--baseline`) also checks the way back.
+  `check --list` runs nothing and needs no server: it emits `data.checks` as
+  one entry per check a run with the same flags would make, each with its
+  `id`, `title`, `asserts` (what must hold for it to pass, in the names of the
+  developer's files) and `notes` (who the person is, when it runs, what it
+  only warns about). Use it to answer "what does this check?" and to tell the
+  developer what a change will be held to before you run it; it takes no
+  `--accept`.
   What the project promises lives in `.zitadel/checks.json`, which `deploy`
   ignores; a promise a change removes fails as `promise:<name>` until it is
   accepted:

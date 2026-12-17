@@ -17,8 +17,10 @@ export {
   type CheckResult,
 } from "./checks";
 export { SoftwareAuthenticator } from "./authenticator";
+export type { CheckName } from "./catalog";
 export { ConfigurationError, externalReferencedFiles } from "./configuration";
 export { IdpDouble } from "./idp";
+export { listChecks, type ListedCheck, type ListOptions } from "./list";
 export {
   Person,
   walk,

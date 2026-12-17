@@ -10,6 +10,8 @@ import {
   type CheckReport,
   ConfigurationError,
   externalReferencedFiles,
+  type ListedCheck,
+  listChecks,
   runChecks,
 } from "@zitadel/checks";
 
@@ -49,6 +51,14 @@ export type CheckRequest = Readonly<{
   accept: readonly string[];
   /** A server on this machine to run on; a throwaway one is started when there is none. */
   server?: string;
+}>;
+
+/** Which checks a list is asked for: the ones a run of the same request would make. */
+export type ListRequest = Readonly<{
+  /** What the configuration is compared with, as a run takes it. */
+  baseline?: Baseline;
+  /** Whether the checks of the way back are listed too. */
+  revert: boolean;
 }>;
 
 /** What one run of the checks found, and where it ran. */
@@ -131,12 +141,7 @@ export class Checks {
    * @throws {BackendError} When the server the checks run on does not answer as a Zitadel server.
    */
   async run(request: CheckRequest): Promise<CheckRun> {
-    if (!(await holdsConfiguration(this.dir))) {
-      throw new ChecksError(
-        "checks-no-configuration",
-        `This directory holds no ${CONFIGURATION}/ folder to check`,
-      );
-    }
+    await this.expectConfiguration();
     const engine = this.host.engine ?? runChecks;
     return this.withBaseline(request.baseline, (baselineDir) => {
       return this.onServer(request.server, async (baseUrl) => {
@@ -153,16 +158,52 @@ export class Checks {
             revert: request.revert,
           });
         } catch (error) {
-          if (error instanceof ConfigurationError) {
-            throw new ChecksError(
-              "checks-unreadable",
-              `The checks cannot read ${fileOf(error, request.baseline)}: ${error.problem}`,
-            );
-          }
-          throw translateFailure(error);
+          throw unreadable(error, request.baseline) ?? translateFailure(error);
         }
       });
     });
+  }
+
+  /**
+   * Lists the checks a run of the same request would make, each with what it
+   * asserts, without running any.
+   *
+   * The list is read from the files alone: the folder's configuration, and
+   * the baseline's where there is one. No server is started or reached, and
+   * nothing is applied anywhere.
+   *
+   * @param request - What a run would compare with, and whether it would check the way back.
+   * @returns The checks, in the order a run makes them.
+   * @throws {ChecksError} When the folder has no configuration, the baseline cannot be found,
+   *   or a file of either cannot be read.
+   */
+  async list(request: ListRequest): Promise<readonly ListedCheck[]> {
+    await this.expectConfiguration();
+    return this.withBaseline(request.baseline, async (baselineDir) => {
+      try {
+        return await listChecks({
+          configDir: this.dir,
+          ...(baselineDir === undefined ? {} : { baselineDir }),
+          revert: request.revert,
+        });
+      } catch (error) {
+        throw unreadable(error, request.baseline) ?? error;
+      }
+    });
+  }
+
+  /**
+   * Refuses a folder that holds no configuration.
+   *
+   * @throws {ChecksError} `checks-no-configuration` when the folder has no `.zitadel/`.
+   */
+  private async expectConfiguration(): Promise<void> {
+    if (!(await holdsConfiguration(this.dir))) {
+      throw new ChecksError(
+        "checks-no-configuration",
+        `This directory holds no ${CONFIGURATION}/ folder to check`,
+      );
+    }
   }
 
   /**
@@ -366,6 +407,23 @@ export class Checks {
       throw new ApplyRefusal(refused.message, refused.fix);
     }
   }
+}
+
+/**
+ * What the engine threw, as the failure of a file the checks cannot read.
+ *
+ * @param error - What the engine threw.
+ * @param baseline - What the run compares with, if anything.
+ * @returns The failure to throw, or nothing when the engine threw something else.
+ */
+function unreadable(error: unknown, baseline: Baseline | undefined): ChecksError | undefined {
+  if (!(error instanceof ConfigurationError)) {
+    return undefined;
+  }
+  return new ChecksError(
+    "checks-unreadable",
+    `The checks cannot read ${fileOf(error, baseline)}: ${error.problem}`,
+  );
 }
 
 /**

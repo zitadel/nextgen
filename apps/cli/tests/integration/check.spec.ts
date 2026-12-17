@@ -18,6 +18,15 @@ describe("check", () => {
 
         expect(result).toFailWith("E_VALIDATION");
       });
+
+      it("lists its checks all the same, since a list reaches no server", async () => {
+        const app = await aSetUpApp();
+        platform.isNotZitadel();
+
+        const result = await app.checkLogin(["--list", "--json"]);
+
+        expect(result).toSucceed();
+      });
     });
 
     describe("that is down", () => {
@@ -28,6 +37,26 @@ describe("check", () => {
         const result = await app.checkLogin(["--json"]);
 
         expect(result).toFailWith("E_VALIDATION");
+      });
+
+      it("lists its checks all the same, since a list reaches no server", async () => {
+        const app = await aSetUpApp();
+        platform.isUnavailable();
+
+        const result = await app.checkLogin(["--list", "--json"]);
+
+        expect(result).toSucceed();
+      });
+
+      it("lists its checks without starting a server for it", async ({ daemon }) => {
+        const app = await aSetUpApp();
+
+        const result = await app.checkLoginOnItsOwnServer("dying", daemon.pidLog(), [
+          "--list",
+          "--json",
+        ]);
+
+        expect(result).toSucceed();
       });
 
       it("refuses when the server it starts for the run does not come up", async ({ daemon }) => {
@@ -69,6 +98,22 @@ describe("check", () => {
         expect(result).toSuggestOnly(`check --cwd ${app.path}`);
       });
 
+      it("lists the checks a run would make, without running any", async () => {
+        const app = await aSetUpApp();
+
+        const result = await app.checkLogin(["--list", "--json"]);
+
+        expect(result).toSucceed();
+      });
+
+      it("refuses to list and to accept a check in one run", async () => {
+        const app = await aSetUpApp();
+
+        const result = await app.checkLogin(["--list", "--accept", "signup:password", "--json"]);
+
+        expect(result).toFailWith("E_VALIDATION");
+      });
+
       it("refuses to check the way back without a baseline to go back to", async () => {
         const app = await aSetUpApp();
 
@@ -87,6 +132,16 @@ describe("check", () => {
         });
 
         expect(result).toSay(`check --cwd ${app.path}`);
+      });
+
+      it("lists each check by its title and the id that accepts it", async () => {
+        const app = await aSetUpApp();
+
+        const result = await asTerminal(() => {
+          return app.checkLogin(["--list"]);
+        });
+
+        expect(result).toSay("A new person can sign up with a password (signup:password)");
       });
     });
   });
