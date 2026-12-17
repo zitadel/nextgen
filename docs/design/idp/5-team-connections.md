@@ -161,7 +161,7 @@ belongs to one customer, not to the developer's configuration.
   retired connection on again.
 
 The price: a team connection has no pull request and no `deploy --dry-run`
-preview. `zitadel idp list` and the Console show it. A development Project
+preview. `zitadel connection list` and the Console show it. A development Project
 and a production Project each get their own team connections, each created by
 its own call.
 
@@ -696,7 +696,7 @@ deployed to both Projects without a change.
 
 A Team can be deactivated after its connection was written. The connection
 stays stored and is no longer offered, because the button needs a Team that
-is active. `zitadel idp list` and the Console still show it.
+is active. `zitadel connection list` and the Console still show it.
 
 Deactivation is final: a deactivated Team cannot be activated again. A new
 Team needs a new connection. The users of the old connection are deactivated
@@ -711,7 +711,7 @@ with the Team, because the Team owns them.
 | A person who works with two customers cannot use the second customer's provider. | The same. | The same. |
 | A Team that changes its provider locks out its existing users. | See [What a provider change costs today](#what-a-provider-change-costs-today). | Later: "Existing-account linking". |
 | Deactivating a Team is final, and it deactivates the users of its connection. | The Team owns these users, and a deactivated Team cannot be activated again. | A new Team and a new connection, for new people only. |
-| A team connection is not in the config folder. It has no pull request and no `deploy --dry-run` preview. | It is written through the API, see [Why a team connection is not a file](#why-a-team-connection-is-not-a-file). | `zitadel idp list` and the Console show it. |
+| A team connection is not in the config folder. It has no pull request and no `deploy --dry-run` preview. | It is written through the API, see [Why a team connection is not a file](#why-a-team-connection-is-not-a-file). | `zitadel connection list` and the Console show it. |
 | A provider change is two writes. Between them, the Team's page shows no provider of the Team. | Only one connection per Team is enabled, and the server checks this at each write. | Do the two writes one after the other. |
 | A Team's page with SSO only has nothing to click while its connection is off. | A step with only the switch is valid. | `deploy` warns about such a step. |
 | A Team cannot show less than the page of an app that has its own flow definition. | An app's flow definition wins over a Team's. | None in this epic. |

@@ -2,4 +2,4 @@
 summary: conn.subject_invalid
 value:
   code: conn.subject_invalid
-  message: 'identity provider connection: the subject claim is absent or not a string or number'
+  message: 'connection: the subject claim is absent or not a string or number'

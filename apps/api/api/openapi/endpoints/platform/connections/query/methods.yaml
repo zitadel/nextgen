@@ -3,10 +3,10 @@ post:
   operationId: queryPlatformConnections
   x-zitadel-availability: platform
   x-zitadel-read-only: true
-  summary: Query identity providers on the platform
+  summary: Query connections on the platform
   description: |
-    Returns the identity providers of a project, external sign-ins such as
-    Google, paginated with a cursor. Each identity provider appears once, with
+    Returns the connections of a project, external sign-ins such as
+    Google, paginated with a cursor. Each connection appears once, with
     its newest revision.
 
     The platform's own `queryConnections`: the same operation for the platform project, which signs in
@@ -18,7 +18,7 @@ post:
         - connection.read
     - sessionCookie: []
   requestBody:
-    description: Request to query the identity providers of a project.
+    description: Request to query the connections of a project.
     required: true
     content:
       application/json:
@@ -26,7 +26,7 @@ post:
           $ref: ../../../connections/query/query-connections-request.yaml
         examples:
           firstPage:
-            summary: The first page, newest identity provider first
+            summary: The first page, newest connection first
             value:
               limit: 2
               sorting:

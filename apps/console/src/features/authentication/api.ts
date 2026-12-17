@@ -5,7 +5,7 @@ import { readAllPages } from "@/lib/paging";
 import type { IdpConnection, UserIdentityLink, Passkey } from "./model";
 
 /**
- * Every connection in the project, newest first: the Identity providers list
+ * Every connection in the project, newest first: the Connections list
  * as shown, and the slugs schemas and flows reference resolved from it. Or
  * `null` when the caller may not read them.
  *

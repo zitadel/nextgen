@@ -240,7 +240,7 @@ function checkedUnder<T>(name: string, parsed: Parsed<T>): T {
   if (!parsed.ok) {
     throw new IdpError(`${name}: ${parsed.problem}`, {
       code: "E_VALIDATION",
-      reason: "idp-setting-invalid",
+      reason: "connection-setting-invalid",
       details: { flag: name },
     });
   }
@@ -312,7 +312,8 @@ export function selectionFromFlags(
     if (given.length > 0) {
       throw new IdpError(`${given.join(", ")} only applies to a custom connection`, {
         code: "E_VALIDATION",
-        reason: given.length === 1 ? "idp-setting-needs-custom" : "idp-settings-need-custom",
+        reason:
+          given.length === 1 ? "connection-setting-needs-oidc" : "connection-settings-need-oidc",
         details: { flags: given, provider: flag.provider },
       });
     }
@@ -321,7 +322,7 @@ export function selectionFromFlags(
       const known = [...IDP_PROVIDERS, CUSTOM_PROVIDER];
       throw new IdpError(`Unknown provider ${provider}`, {
         code: "E_VALIDATION",
-        reason: "idp-provider-unknown",
+        reason: "connection-provider-unknown",
         details: { known },
       });
     }
@@ -336,7 +337,7 @@ export function selectionFromFlags(
     });
     throw new IdpError(`A custom connection needs ${missing.join(", ")}`, {
       code: "E_VALIDATION",
-      reason: "idp-custom-incomplete",
+      reason: "connection-oidc-incomplete",
       details: { missing, example },
     });
   }

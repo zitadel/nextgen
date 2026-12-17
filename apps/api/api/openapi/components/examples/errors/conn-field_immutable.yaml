@@ -2,4 +2,4 @@
 summary: conn.field_immutable
 value:
   code: conn.field_immutable
-  message: 'identity provider connection: the field is fixed for the life of the connection'
+  message: 'connection: the field is fixed for the life of the connection'

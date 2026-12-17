@@ -16,7 +16,7 @@ import { dryRunResult } from "@/cli/core/crud/shared";
  * not.
  */
 const NAME_PROVIDER_REFUSAL = {
-  message: "Name the provider to remove",
+  message: "Name the connection to remove",
   hint: "Name it after remove, as in `zitadel connection remove {example}`. {schema} offers: {offered}.",
 } as const satisfies Refusal;
 

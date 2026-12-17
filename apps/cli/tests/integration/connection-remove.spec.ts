@@ -86,7 +86,7 @@ const WOULD_LEAVE_NONE_WARNING =
  */
 const STEPS_STAY_NOTICE = {
   severity: "info",
-  message: `The steps register-sso and sso-conflict stay in ${FLOW_FILE} for the next provider you enable.`,
+  message: `The steps register-sso and sso-conflict stay in ${FLOW_FILE} for the next provider you add.`,
 };
 
 /**
@@ -335,7 +335,7 @@ describe("connection remove", () => {
           command: "connection:remove",
           source: "",
           code: "E_VALIDATION",
-          message: "Name the provider to remove",
+          message: "Name the connection to remove",
           hint: `Name it after remove, as in ${expectedPublicCliCommand("connection remove google")}. default-human-user offers: google.`,
         });
       });

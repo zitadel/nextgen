@@ -1,6 +1,6 @@
 type: object
 description: |
-  Paginated list of the revisions of one identity provider, newest first.
+  Paginated list of the revisions of one connection, newest first.
 required:
   - revisions
 properties:

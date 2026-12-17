@@ -40,7 +40,7 @@ import { Route as AuthedTeamsIndexRouteImport } from './routes/_authed/teams/ind
 import { Route as AuthedTeamsTeamIdRouteRouteImport } from './routes/_authed/teams/$teamId/route'
 import { Route as AuthedUsersIndexRouteImport } from './routes/_authed/users/index'
 import { Route as AuthedUsersUserIdRouteImport } from './routes/_authed/users/$userId'
-import { Route as AuthedAuthenticationIdpsIdpIdRouteImport } from './routes/_authed/authentication/idps/$idpId'
+import { Route as AuthedAuthenticationConnectionsConnectionIdRouteImport } from './routes/_authed/authentication/connections/$connectionId'
 import { Route as AuthedTeamsTeamIdIndexRouteImport } from './routes/_authed/teams/$teamId/index'
 import { Route as AuthedTeamsTeamIdUsersRouteImport } from './routes/_authed/teams/$teamId/users'
 
@@ -202,10 +202,10 @@ const AuthedUsersUserIdRoute = AuthedUsersUserIdRouteImport.update({
   path: '/users/$userId',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedAuthenticationIdpsIdpIdRoute =
-  AuthedAuthenticationIdpsIdpIdRouteImport.update({
-    id: '/authentication/idps/$idpId',
-    path: '/authentication/idps/$idpId',
+const AuthedAuthenticationConnectionsConnectionIdRoute =
+  AuthedAuthenticationConnectionsConnectionIdRouteImport.update({
+    id: '/authentication/connections/$connectionId',
+    path: '/authentication/connections/$connectionId',
     getParentRoute: () => AuthedRoute,
   } as any)
 const AuthedTeamsTeamIdIndexRoute = AuthedTeamsTeamIdIndexRouteImport.update({
@@ -250,7 +250,7 @@ export interface FileRoutesByFullPath {
   '/system/': typeof AuthedSystemIndexRoute
   '/teams/': typeof AuthedTeamsIndexRoute
   '/users/': typeof AuthedUsersIndexRoute
-  '/authentication/idps/$idpId': typeof AuthedAuthenticationIdpsIdpIdRoute
+  '/authentication/connections/$connectionId': typeof AuthedAuthenticationConnectionsConnectionIdRoute
   '/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
   '/teams/$teamId/': typeof AuthedTeamsTeamIdIndexRoute
 }
@@ -282,7 +282,7 @@ export interface FileRoutesByTo {
   '/system': typeof AuthedSystemIndexRoute
   '/teams': typeof AuthedTeamsIndexRoute
   '/users': typeof AuthedUsersIndexRoute
-  '/authentication/idps/$idpId': typeof AuthedAuthenticationIdpsIdpIdRoute
+  '/authentication/connections/$connectionId': typeof AuthedAuthenticationConnectionsConnectionIdRoute
   '/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
   '/teams/$teamId': typeof AuthedTeamsTeamIdIndexRoute
 }
@@ -319,7 +319,7 @@ export interface FileRoutesById {
   '/_authed/system/': typeof AuthedSystemIndexRoute
   '/_authed/teams/': typeof AuthedTeamsIndexRoute
   '/_authed/users/': typeof AuthedUsersIndexRoute
-  '/_authed/authentication/idps/$idpId': typeof AuthedAuthenticationIdpsIdpIdRoute
+  '/_authed/authentication/connections/$connectionId': typeof AuthedAuthenticationConnectionsConnectionIdRoute
   '/_authed/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
   '/_authed/teams/$teamId/': typeof AuthedTeamsTeamIdIndexRoute
 }
@@ -356,7 +356,7 @@ export interface FileRouteTypes {
     | '/system/'
     | '/teams/'
     | '/users/'
-    | '/authentication/idps/$idpId'
+    | '/authentication/connections/$connectionId'
     | '/teams/$teamId/users'
     | '/teams/$teamId/'
   fileRoutesByTo: FileRoutesByTo
@@ -388,7 +388,7 @@ export interface FileRouteTypes {
     | '/system'
     | '/teams'
     | '/users'
-    | '/authentication/idps/$idpId'
+    | '/authentication/connections/$connectionId'
     | '/teams/$teamId/users'
     | '/teams/$teamId'
   id:
@@ -424,7 +424,7 @@ export interface FileRouteTypes {
     | '/_authed/system/'
     | '/_authed/teams/'
     | '/_authed/users/'
-    | '/_authed/authentication/idps/$idpId'
+    | '/_authed/authentication/connections/$connectionId'
     | '/_authed/teams/$teamId/users'
     | '/_authed/teams/$teamId/'
   fileRoutesById: FileRoutesById
@@ -655,11 +655,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedUsersUserIdRouteImport
       parentRoute: typeof AuthedRoute
     }
-    '/_authed/authentication/idps/$idpId': {
-      id: '/_authed/authentication/idps/$idpId'
-      path: '/authentication/idps/$idpId'
-      fullPath: '/authentication/idps/$idpId'
-      preLoaderRoute: typeof AuthedAuthenticationIdpsIdpIdRouteImport
+    '/_authed/authentication/connections/$connectionId': {
+      id: '/_authed/authentication/connections/$connectionId'
+      path: '/authentication/connections/$connectionId'
+      fullPath: '/authentication/connections/$connectionId'
+      preLoaderRoute: typeof AuthedAuthenticationConnectionsConnectionIdRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/teams/$teamId/': {
@@ -746,7 +746,7 @@ interface AuthedRouteChildren {
   AuthedSystemIndexRoute: typeof AuthedSystemIndexRoute
   AuthedTeamsIndexRoute: typeof AuthedTeamsIndexRoute
   AuthedUsersIndexRoute: typeof AuthedUsersIndexRoute
-  AuthedAuthenticationIdpsIdpIdRoute: typeof AuthedAuthenticationIdpsIdpIdRoute
+  AuthedAuthenticationConnectionsConnectionIdRoute: typeof AuthedAuthenticationConnectionsConnectionIdRoute
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
@@ -773,7 +773,8 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedSystemIndexRoute: AuthedSystemIndexRoute,
   AuthedTeamsIndexRoute: AuthedTeamsIndexRoute,
   AuthedUsersIndexRoute: AuthedUsersIndexRoute,
-  AuthedAuthenticationIdpsIdpIdRoute: AuthedAuthenticationIdpsIdpIdRoute,
+  AuthedAuthenticationConnectionsConnectionIdRoute:
+    AuthedAuthenticationConnectionsConnectionIdRoute,
 }
 
 const AuthedRouteWithChildren =

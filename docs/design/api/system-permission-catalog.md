@@ -569,7 +569,7 @@ MUST NEVER:
                                      (team administration stays human/team_admin;
                                       own-team team.read is under MAY)
   billing.*
-  idp.*
+  connection.*
   application.*
   app_group.*
   role_assignment.*

@@ -1485,8 +1485,8 @@ describe("api-mock idp connections and variables", () => {
     expect(res.status).toBe(201);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.slug).toBe("google");
-    expect(String(body.id)).toMatch(/^idp_/);
-    expect(String(body.revision_id)).toMatch(/^idprev_/);
+    expect(String(body.id)).toMatch(/^conn_/);
+    expect(String(body.revision_id)).toMatch(/^connrev_/);
   });
 
   test("a second write of the same slug revises it under one id", async () => {

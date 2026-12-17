@@ -80,7 +80,7 @@ func (r *releaseResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			"changing only `message`, `git_sha` or `git_dirty` builds no new release: the release keeps the " +
 			"`message` it was built with, and its `id` and `revision_ids` do not change.\n\n" +
 			"Documents reference each other by handle: a flow's `user_schema` names a schema by its `objectType`, " +
-			"and a flow step's `sso_providers` names IdPs by `slug`. A handle the release does not carry resolves " +
+			"and a flow step's `sso_providers` names connections by `slug`. A handle the release does not carry resolves " +
 			"to the project's newest revision of it. A document references a `zitadel_variable` as " +
 			"`${{ NAME }}`; inside a Terraform string, write it as `$${{ NAME }}`.\n\n" +
 			"Changing any document builds a new release, which gets a new `id`. Releases are kept as the project's " +

@@ -2,9 +2,9 @@ get:
   operationId: getConnection
   x-zitadel-cli: connection get
   x-zitadel-availability: both
-  summary: Get an identity provider by ID
+  summary: Get a connection by ID
   description: |
-    Returns an identity provider, an external sign-in such as Google, by ID at
+    Returns a connection, an external sign-in such as Google, by ID at
     its newest revision. `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists
     every revision of it.
 
@@ -20,14 +20,14 @@ get:
     - $ref: ../../../components/parameters/connection-id.yaml
   responses:
     '200':
-      description: The identity provider.
+      description: The connection.
       content:
         application/json:
           schema:
             $ref: ../connection-response.yaml
           examples:
             revised:
-              summary: An identity provider that has been revised since it was created.
+              summary: A connection that has been revised since it was created.
               value:
                 id: conn_01KWH3B72K7M7F0N9WD3P2E4YM
                 revision_id: connrev_01KWHF2XY6RN7F0N9WD3P2E4YM

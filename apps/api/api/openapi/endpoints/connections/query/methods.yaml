@@ -3,10 +3,10 @@ post:
   x-zitadel-cli: connection list
   x-zitadel-availability: both
   x-zitadel-read-only: true
-  summary: Query identity providers
+  summary: Query connections
   description: |
-    Returns the identity providers of a project, external sign-ins such as
-    Google, paginated with a cursor. Each identity provider appears once, with
+    Returns the connections of a project, external sign-ins such as
+    Google, paginated with a cursor. Each connection appears once, with
     its newest revision.
   tags:
     - Connections
@@ -17,7 +17,7 @@ post:
   parameters:
     - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
-    description: Request to query the identity providers of a project.
+    description: Request to query the connections of a project.
     required: true
     content:
       application/json:
@@ -25,7 +25,7 @@ post:
           $ref: query-connections-request.yaml
         examples:
           firstPage:
-            summary: The first page, newest identity provider first
+            summary: The first page, newest connection first
             value:
               limit: 2
               sorting:
