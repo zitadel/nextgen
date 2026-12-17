@@ -213,6 +213,19 @@ describe("createPageSession()", () => {
     ]);
   });
 
+  it("answers a refresh whose read never answers with the read that replaced it", async ({
+    backend,
+    session,
+  }) => {
+    const never = backend.holdRead();
+    const first = session.refresh();
+    await never.arrived;
+
+    await session.refresh();
+
+    expect((await first).status).toBe("authenticated");
+  });
+
   it("reads again when another tab changes the session", async ({ backend, events, session }) => {
     await session.settled();
     backend.answer("signed-out");

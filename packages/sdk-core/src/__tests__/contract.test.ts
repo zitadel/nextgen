@@ -528,7 +528,11 @@ describe("a flow that finishes before the callbacks attach", () => {
 
   it("covers every SDK that implements the widgets itself", () => {
     const implementors = readdirSync(packagesDir).filter((dir) => {
-      if (!dir.startsWith("sdk-") || !existsSync(`${packagesDir}${dir}/package.json`)) {
+      if (
+        !dir.startsWith("sdk-") ||
+        dir === "sdk-core" ||
+        !existsSync(`${packagesDir}${dir}/package.json`)
+      ) {
         return false;
       }
       const deps: Record<string, string> =

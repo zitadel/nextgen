@@ -147,6 +147,19 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
   let answered = 0;
   let signedOutAt = 0;
   let running: Promise<void> | undefined;
+  let wake = (): void => {};
+  let replaced = new Promise<void>((resolve) => {
+    wake = resolve;
+  });
+
+  function drop(): void {
+    const waiting = wake;
+    replaced = new Promise<void>((resolve) => {
+      wake = resolve;
+    });
+    running = undefined;
+    waiting();
+  }
 
   function publish(next: PageSessionState): void {
     if (
@@ -168,6 +181,7 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
   }
 
   function read(): void {
+    drop();
     clock += 1;
     const ticket = clock;
     newestRead = ticket;
@@ -207,7 +221,7 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
 
   async function newest(): Promise<PageSessionState> {
     while (running) {
-      await running;
+      await Promise.race([running, replaced]);
     }
     return state;
   }
@@ -244,7 +258,7 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
       if (ended) {
         const overlapped = newestRead > asked;
         newestRead = clock;
-        running = undefined;
+        drop();
         signedOutAt = clock;
         publish(signedOutState);
         SessionBroadcast.shared()?.announce("signed-out");
@@ -258,7 +272,7 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
       }
       if (newestRead < asked) {
         newestRead = clock;
-        running = undefined;
+        drop();
       }
       signedOutAt = clock;
       publish({ ...signedOutState, isRefreshing: running !== undefined });

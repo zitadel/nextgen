@@ -277,11 +277,11 @@ function settledUser(snapshot: ZitadelSessionSnapshot): string | null | undefine
  * @internal
  */
 export function followSession(
-  session: Pick<ZitadelStore<ZitadelSessionSnapshot>, "subscribe">,
+  session: Pick<ZitadelStore<ZitadelSessionSnapshot>, "getSnapshot" | "subscribe">,
   stores: () => Iterable<Pick<AnyAccountStore, "refresh">>,
 ): () => void {
   const seen: { user: string | null | undefined } = { user: undefined };
-  return session.subscribe((snapshot) => {
+  const stop = session.subscribe((snapshot) => {
     const user = settledUser(snapshot);
     if (user === undefined) {
       return;
@@ -295,6 +295,10 @@ export function followSession(
       void store.refresh();
     }
   });
+  // A widget can have read the session before this store first subscribed, and nothing is
+  // published for an answer that was already there.
+  seen.user ??= settledUser(session.getSnapshot());
+  return stop;
 }
 
 /**
