@@ -26,6 +26,7 @@ get:
     - oauth2:
         - release.read
         - deployment.read
+    - sessionCookie: []
   responses:
     '200':
       description: What the project serves.
@@ -40,6 +41,7 @@ get:
                 revision: sha256:9f2c1a7b4e83d05f6c2b19ae7d430f821c6b5de90a4f73829f2c1a7b4e83d05f
                 applied_at: '2026-10-02T15:03:00Z'
                 message: add phone_number to human-user
+                git_sha: 4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7
                 resources:
                   - kind: branding
                     handle: default
@@ -56,6 +58,7 @@ get:
                 revision: null
                 applied_at: null
                 message: null
+                git_sha: null
                 resources: []
     '400':
       $ref: ../../../components/responses/bad-request-response.yaml
@@ -100,8 +103,8 @@ put:
     A handle that resolves neither in the bundle nor in the project answers
     `rel.unresolved_reference`. A variable the bundle references and the
     project holds no value for answers `dep.variables_missing`, naming the
-    variables. The apply freezes the values of the variables it references,
-    as a deployment does.
+    variables. The apply freezes the values of the variables it references:
+    a later change to a variable is served after the next apply.
 
     The request answers `200` with the `revision` the project now serves
     and the resources the apply added, changed or removed. Applying the
@@ -216,8 +219,6 @@ put:
                     change: changed
                 origins:
                   - https://app.acme.com
-                release_id: rel_01KX4SB9C8E1F0N9WD3P2E4YM5
-                deployment_id: dep_01KX4SB9C8E1F0N9WD3P2E4YM5
             unchanged:
               summary: The project already served this bundle
               value:
@@ -228,8 +229,6 @@ put:
                 changes: []
                 origins:
                   - https://app.acme.com
-                release_id: rel_01KX4SB9C8E1F0N9WD3P2E4YM5
-                deployment_id: dep_01KX4SB9C8E1F0N9WD3P2E4YM5
             dry_run:
               summary: A dry run of a bundle the project has not held
               value:
@@ -243,8 +242,6 @@ put:
                     change: changed
                 origins:
                   - https://app.acme.com
-                release_id: null
-                deployment_id: null
     '400':
       x-zitadel-error-codes:
         - app.field_immutable

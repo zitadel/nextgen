@@ -11,6 +11,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -68,10 +69,9 @@ func (f configurationFixture) get(t *testing.T) *api.Configuration {
 
 func (f configurationFixture) releaseCount(t *testing.T) int {
 	t.Helper()
-	resp, err := f.client.ListReleases(t.Context(), api.ListReleasesParams{ProjectID: api.ProjectID(f.project.ID)})
+	listed, err := harness.EnsureReleaseService(t).List(service.WithAuthzListUnrestricted(t.Context()), service.ListReleasesInput{ProjectID: f.project.ID, Limit: 100})
 	require.NoError(t, err)
-	require.IsType(t, &api.ListReleasesResponse{}, resp, helpers.MustMarshal(t, resp))
-	return len(resp.(*api.ListReleasesResponse).Releases)
+	return len(listed.Items)
 }
 
 const (
@@ -91,6 +91,7 @@ func TestSetConfiguration(t *testing.T) {
 	assert.True(t, empty.Revision.Null, helpers.MustMarshal(t, empty))
 	assert.True(t, empty.AppliedAt.Null)
 	assert.True(t, empty.Message.Null)
+	assert.True(t, empty.GitSha.Null)
 	assert.Empty(t, empty.Resources)
 
 	dry := fixture.applied(t, &api.SetConfigurationRequest{
@@ -105,28 +106,26 @@ func TestSetConfiguration(t *testing.T) {
 	}, dry.Changes)
 	assert.True(t, dry.Revision.Null, "the project never held this bundle, so its revision is not fixed yet")
 	assert.Equal(t, []api.Origin{primaryOriginForTests}, dry.Origins, "a dry run names where the bundle would be served")
-	assert.True(t, dry.ReleaseID.Null, "a dry run writes no release to name")
-	assert.True(t, dry.DeploymentID.Null, "a dry run writes no deployment to name")
 	assert.True(t, fixture.get(t).Revision.Null, "a dry run makes nothing live")
 	assert.Zero(t, fixture.releaseCount(t), "a dry run writes no release")
 
 	first := fixture.applied(t, &api.SetConfigurationRequest{
 		Bundle:  brandingBundle(configurationTemplate),
 		Message: api.NewOptString("first apply"),
+		GitSha:  api.NewOptString("4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7"),
 	})
 	assert.False(t, first.DryRun)
 	assert.True(t, first.Changed)
 	assert.True(t, first.PreviousRevision.Null)
 	assert.Regexp(t, `^sha256:[0-9a-f]{64}$`, string(first.Revision.Value))
 	assert.Equal(t, []api.Origin{primaryOriginForTests}, first.Origins)
-	assert.Regexp(t, `^rel_`, string(first.ReleaseID.Value))
-	assert.Regexp(t, `^dep_`, string(first.DeploymentID.Value))
 	assert.Equal(t, dry.Changes, first.Changes)
 
 	live := fixture.get(t)
 	assert.Equal(t, first.Revision.Value, live.Revision.Value)
 	assert.False(t, live.AppliedAt.Null)
 	assert.Equal(t, "first apply", live.Message.Value)
+	assert.Equal(t, "4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7", live.GitSha.Value, "the files came from a repository")
 	require.Len(t, live.Resources, 1)
 	assert.Equal(t, api.ReleasePointerKindBranding, live.Resources[0].Kind)
 	assert.Equal(t, "default", live.Resources[0].Handle)
@@ -138,8 +137,6 @@ func TestSetConfiguration(t *testing.T) {
 	assert.False(t, again.Changed)
 	assert.Equal(t, first.Revision, again.Revision)
 	assert.Equal(t, first.Revision.Value, again.PreviousRevision.Value)
-	assert.Equal(t, first.ReleaseID, again.ReleaseID)
-	assert.Equal(t, first.DeploymentID, again.DeploymentID, "an unchanged apply names the deployment that already serves the bundle")
 	assert.Empty(t, again.Changes)
 	assert.Equal(t, "first apply", fixture.get(t).Message.Value, "an unchanged apply records nothing")
 	assert.Equal(t, 1, fixture.releaseCount(t))
@@ -157,7 +154,6 @@ func TestSetConfiguration(t *testing.T) {
 	})
 	assert.True(t, second.Changed)
 	assert.NotEqual(t, first.Revision, second.Revision)
-	assert.NotEqual(t, first.DeploymentID, second.DeploymentID)
 	assert.Equal(t, first.Revision.Value, second.PreviousRevision.Value)
 	assert.Equal(t, []api.ConfigurationChange{
 		{Kind: api.ReleasePointerKindBranding, Handle: "default", Change: api.ConfigurationChangeChangeChanged},
@@ -256,7 +252,7 @@ func TestSetConfigurationRefusals(t *testing.T) {
 		require.IsType(t, &api.SetConfigurationBadRequest{}, refused, helpers.MustMarshal(t, refused))
 		missing := refused.(*api.SetConfigurationBadRequest)
 		assert.Equal(t, api.ErrorCode("dep.variables_missing"), missing.Code)
-		assert.Equal(t, api.DeploymentKindPrimary, missing.Details.Value.Kind.Value)
+		assert.Equal(t, api.SetConfigurationBadRequestDetailsKindPrimary, missing.Details.Value.Kind.Value)
 		assert.Equal(t, []string{"GONE", "ZEBRA"}, missing.Details.Value.Names)
 		assert.True(t, fixture.get(t).Revision.Null)
 		assert.Zero(t, fixture.releaseCount(t))

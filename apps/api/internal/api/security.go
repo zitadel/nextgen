@@ -687,15 +687,8 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	// console's application list, not built yet.
 	api.QueryApplicationsOperation: true,
 	api.GetApplicationOperation:    true,
-	// The Releases screens read a project's releases and where each went,
-	// deploy one, roll a deployment back and revoke a release.
-	api.ListReleasesOperation:       true,
-	api.GetReleaseOperation:         true,
-	api.ListDeploymentsOperation:    true,
-	api.GetDeploymentOperation:      true,
-	api.CreateDeploymentOperation:   true,
-	api.RollbackDeploymentOperation: true,
-	api.RevokeReleaseOperation:      true,
+	// The overview reads what a project serves.
+	api.GetConfigurationOperation: true,
 	// The Project settings page adds and removes origins and reads variables
 	// (#2320).
 	api.AddProjectOriginOperation:    true,
@@ -731,18 +724,14 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	// session cookie is taken on it yet: the Console does not create one.
 	api.CreateProjectOperation: true,
 	// What else ADR 094 §5 opens to a person, each at the gate its handler
-	// asks: the project's sessions (§3); its previews and a deployment's
-	// resolved variables; its variables; its sign-in configuration, which on
-	// the platform project only operators write (resourceAccess.signsIn); a
-	// user's password, at admin and the cover check (§4); and a team's
-	// deactivation (§7). A claim stays with the secret that starts it, and
+	// asks: the project's sessions (§3); its variables; its sign-in
+	// configuration, which on the platform project only operators write
+	// (resourceAccess.signsIn); a user's password, at admin and the cover
+	// check (§4); and a team's deactivation (§7). A claim stays with the secret that starts it, and
 	// queryProjects with the secret: listMyProjects is a person's list.
 	api.QuerySessionsOperation:                 true,
 	api.GetSessionOperation:                    true,
 	api.RevokeSessionOperation:                 true,
-	api.ListProjectPreviewsOperation:           true,
-	api.RemoveProjectPreviewOperation:          true,
-	api.ListDeploymentVariablesOperation:       true,
 	api.SetVariablesOperation:                  true,
 	api.DeleteVariableOperation:                true,
 	api.PublishSchemaOperation:                 true,
@@ -753,9 +742,6 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.ListIdpRevisionsOperation:              true,
 	api.PublishApplicationOperation:            true,
 	api.RotateApplicationClientSecretOperation: true,
-	api.CreateReleaseOperation:                 true,
-	api.BuildReleaseOperation:                  true,
-	api.GetConfigurationOperation:              true,
 	api.SetConfigurationOperation:              true,
 	api.SetUserPasswordOperation:               true,
 	api.DeactivateTeamOperation:                true,

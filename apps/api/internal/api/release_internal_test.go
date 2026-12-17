@@ -79,10 +79,10 @@ func TestReleaseAccessRow(t *testing.T) {
 	})
 }
 
-// Pins the request contract of POST /releases/build at the decoder: a closed
+// Pins the request contract of PUT /configuration at the decoder: a closed
 // bundle with a single branding. A generator or schema change that loosens it
 // fails here rather than reaching the handler.
-func TestBuildReleaseRequestShape(t *testing.T) {
+func TestSetConfigurationRequestShape(t *testing.T) {
 	t.Parallel()
 
 	accepted := map[string]string{
@@ -96,7 +96,7 @@ func TestBuildReleaseRequestShape(t *testing.T) {
 	for name, body := range accepted {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := decodeBuildReleaseRequest(body)
+			_, err := decodeSetConfigurationRequest(body)
 			require.NoError(t, err)
 		})
 	}
@@ -117,16 +117,16 @@ func TestBuildReleaseRequestShape(t *testing.T) {
 	for name, body := range refused {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := decodeBuildReleaseRequest(body)
+			_, err := decodeSetConfigurationRequest(body)
 			assert.Error(t, err)
 		})
 	}
 }
 
-// decodeBuildReleaseRequest runs what the server runs on a request body:
+// decodeSetConfigurationRequest runs what the server runs on a request body:
 // decode, then validate.
-func decodeBuildReleaseRequest(body string) (api.BuildReleaseRequest, error) {
-	var req api.BuildReleaseRequest
+func decodeSetConfigurationRequest(body string) (api.SetConfigurationRequest, error) {
+	var req api.SetConfigurationRequest
 	if err := req.Decode(jx.DecodeStr(body)); err != nil {
 		return req, err
 	}
@@ -139,27 +139,6 @@ func TestReleaseErrorResponseConflicts(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, releaseErrorResponse(domain.ErrReleaseNotDeployed(nil)).StatusCode)
 	assert.Equal(t, http.StatusConflict, releaseErrorResponse(domain.ErrReleaseNoDefault()).StatusCode)
 	assert.Equal(t, http.StatusConflict, releaseErrorResponse(domain.ErrReleaseInUse(domain.ReleaseInUseDetails{})).StatusCode)
-}
-
-// The 409 names every origin still serving the release and its kind, so the
-// caller can deploy, roll back or remove the preview before revoking again.
-func TestReleaseInUseResponseCarriesOrigins(t *testing.T) {
-	resp, ok := releaseInUseResponse(t.Context(), domain.ErrReleaseInUse(domain.ReleaseInUseDetails{Origins: []domain.ReleaseInUseOrigin{
-		{Origin: "https://app.acme.com", DeploymentID: "dep_1", Kind: domain.DeploymentOriginKindPrimary},
-		{Origin: "https://pr-1-acme.vercel.app", DeploymentID: "dep_2", Kind: domain.DeploymentOriginKindPreview},
-	}}))
-	require.True(t, ok)
-	assert.Equal(t, api.ErrorCode(domain.ErrReleaseInUse(domain.ReleaseInUseDetails{}).Code), resp.Code)
-	assert.Equal(t, []api.RevokeReleaseConflictDetailsOriginsItem{
-		{Origin: "https://app.acme.com", DeploymentID: "dep_1", Kind: api.DeploymentKindPrimary},
-		{Origin: "https://pr-1-acme.vercel.app", DeploymentID: "dep_2", Kind: api.DeploymentKindPreview},
-	}, resp.Details.Origins)
-}
-
-// Without the origins the 409 cannot name them, so the generic envelope answers.
-func TestReleaseInUseResponseNeedsOrigins(t *testing.T) {
-	_, ok := releaseInUseResponse(t.Context(), domain.ErrReleaseInUse(domain.ReleaseInUseDetails{}).WithDetails(nil))
-	assert.False(t, ok)
 }
 
 func TestRequireBuildKindScopes(t *testing.T) {
@@ -266,10 +245,10 @@ func TestRequireBuildKindScopes(t *testing.T) {
 
 // The bundle's oauth singleton maps onto the build input under the project
 // the path names, so the service can validate it like branding.
-func TestMapBuildReleaseRequestMapsOAuth(t *testing.T) {
+func TestMapConfigurationBundleMapsOAuth(t *testing.T) {
 	t.Parallel()
 
-	input, err := mapBuildReleaseRequest("proj_1", &api.BuildReleaseRequest{
+	input, err := mapConfigurationBundle("proj_1", &api.SetConfigurationRequest{
 		Bundle: api.ConfigurationBundle{OAuth: api.NewOptOAuthSettings(api.OAuthSettings{Enabled: true})},
 	})
 	require.NoError(t, err)
@@ -277,7 +256,7 @@ func TestMapBuildReleaseRequestMapsOAuth(t *testing.T) {
 	assert.Equal(t, "proj_1", input.OAuth.ProjectID)
 	assert.True(t, input.OAuth.Enabled)
 
-	without, err := mapBuildReleaseRequest("proj_1", &api.BuildReleaseRequest{})
+	without, err := mapConfigurationBundle("proj_1", &api.SetConfigurationRequest{})
 	require.NoError(t, err)
 	assert.Nil(t, without.OAuth)
 }

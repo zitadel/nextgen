@@ -1345,59 +1345,6 @@ func (s *AppPermissionDeniedDetails) init() AppPermissionDeniedDetails {
 
 // Merged schema.
 // Ref: #
-type AppRegistered struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptAppRegisteredDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *AppRegistered) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *AppRegistered) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *AppRegistered) GetDetails() OptAppRegisteredDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *AppRegistered) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *AppRegistered) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *AppRegistered) SetDetails(val OptAppRegisteredDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type AppRegisteredDetails map[string]jx.Raw
-
-func (s *AppRegisteredDetails) init() AppRegisteredDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
 type AppRevisionConflict struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -14025,112 +13972,100 @@ func NewReqInvalidBadRequestResponse(v ReqInvalid) BadRequestResponse {
 	return s
 }
 
-func (*BadRequestResponse) getApplicationRes()                  {}
-func (*BadRequestResponse) getApplicationRevisionRes()          {}
-func (*BadRequestResponse) getAuthAttemptRes()                  {}
-func (*BadRequestResponse) getBrandingRes()                     {}
-func (*BadRequestResponse) getConfigurationRes()                {}
-func (*BadRequestResponse) getDelegationRes()                   {}
-func (*BadRequestResponse) getDeploymentRes()                   {}
-func (*BadRequestResponse) getIdpRes()                          {}
-func (*BadRequestResponse) getIdpRevisionRes()                  {}
-func (*BadRequestResponse) getInvitationRes()                   {}
-func (*BadRequestResponse) getLiveRes()                         {}
-func (*BadRequestResponse) getMyPasswordStateRes()              {}
-func (*BadRequestResponse) getMyPlatformPasswordStateRes()      {}
-func (*BadRequestResponse) getMyPlatformSessionCsrfTokenRes()   {}
-func (*BadRequestResponse) getMyPlatformSessionRes()            {}
-func (*BadRequestResponse) getMyPlatformUserRes()               {}
-func (*BadRequestResponse) getMyPlatformUserSchemaRes()         {}
-func (*BadRequestResponse) getMySessionCsrfTokenRes()           {}
-func (*BadRequestResponse) getMySessionRes()                    {}
-func (*BadRequestResponse) getMyUserRes()                       {}
-func (*BadRequestResponse) getMyUserSchemaRes()                 {}
-func (*BadRequestResponse) getOAuthSettingsRes()                {}
-func (*BadRequestResponse) getPlatformApplicationRes()          {}
-func (*BadRequestResponse) getPlatformApplicationRevisionRes()  {}
-func (*BadRequestResponse) getPlatformAuthAttemptRes()          {}
-func (*BadRequestResponse) getPlatformBrandingRes()             {}
-func (*BadRequestResponse) getPlatformConfigurationRes()        {}
-func (*BadRequestResponse) getPlatformDelegationRes()           {}
-func (*BadRequestResponse) getPlatformDeploymentRes()           {}
-func (*BadRequestResponse) getPlatformIdpRes()                  {}
-func (*BadRequestResponse) getPlatformIdpRevisionRes()          {}
-func (*BadRequestResponse) getPlatformOAuthSettingsRes()        {}
-func (*BadRequestResponse) getPlatformPolicyRes()               {}
-func (*BadRequestResponse) getPlatformPolicyRevisionRes()       {}
-func (*BadRequestResponse) getPlatformReleaseRes()              {}
-func (*BadRequestResponse) getPlatformRes()                     {}
-func (*BadRequestResponse) getPlatformSchemaRes()               {}
-func (*BadRequestResponse) getPlatformSessionRes()              {}
-func (*BadRequestResponse) getPlatformTeamRes()                 {}
-func (*BadRequestResponse) getPlatformTeamRoleRes()             {}
-func (*BadRequestResponse) getPlatformUserPasswordStateRes()    {}
-func (*BadRequestResponse) getPlatformUserRes()                 {}
-func (*BadRequestResponse) getPlatformVariableRes()             {}
-func (*BadRequestResponse) getPolicyRes()                       {}
-func (*BadRequestResponse) getPolicyRevisionRes()               {}
-func (*BadRequestResponse) getProjectClaimStatusRes()           {}
-func (*BadRequestResponse) getProjectClaimWindowRes()           {}
-func (*BadRequestResponse) getProjectRes()                      {}
-func (*BadRequestResponse) getReadyRes()                        {}
-func (*BadRequestResponse) getReleaseRes()                      {}
-func (*BadRequestResponse) getRoleAssignmentRes()               {}
-func (*BadRequestResponse) getSchemaRes()                       {}
-func (*BadRequestResponse) getSessionRes()                      {}
-func (*BadRequestResponse) getTeamRes()                         {}
-func (*BadRequestResponse) getUserPasswordStateRes()            {}
-func (*BadRequestResponse) getUserRes()                         {}
-func (*BadRequestResponse) getVariableRes()                     {}
-func (*BadRequestResponse) listBrandingRes()                    {}
-func (*BadRequestResponse) listDeploymentVariablesRes()         {}
-func (*BadRequestResponse) listDeploymentsRes()                 {}
-func (*BadRequestResponse) listIdpRevisionsRes()                {}
-func (*BadRequestResponse) listInvitationsRes()                 {}
-func (*BadRequestResponse) listMyConsentsRes()                  {}
-func (*BadRequestResponse) listMyIdentityLinksRes()             {}
-func (*BadRequestResponse) listMyPasskeysRes()                  {}
-func (*BadRequestResponse) listMyPersonalAccessTokensRes()      {}
-func (*BadRequestResponse) listMyPlatformConsentsRes()          {}
-func (*BadRequestResponse) listMyPlatformIdentityLinksRes()     {}
-func (*BadRequestResponse) listMyPlatformPasskeysRes()          {}
-func (*BadRequestResponse) listMyPlatformTeamsRes()             {}
-func (*BadRequestResponse) listMyProjectsRes()                  {}
-func (*BadRequestResponse) listMyTeamsRes()                     {}
-func (*BadRequestResponse) listPlatformAdminsRes()              {}
-func (*BadRequestResponse) listPlatformBrandingRes()            {}
-func (*BadRequestResponse) listPlatformDeploymentVariablesRes() {}
-func (*BadRequestResponse) listPlatformDeploymentsRes()         {}
-func (*BadRequestResponse) listPlatformIdpRevisionsRes()        {}
-func (*BadRequestResponse) listPlatformPoliciesRes()            {}
-func (*BadRequestResponse) listPlatformPolicyRevisionsRes()     {}
-func (*BadRequestResponse) listPlatformPreviewsRes()            {}
-func (*BadRequestResponse) listPlatformReleasesRes()            {}
-func (*BadRequestResponse) listPlatformSchemasRes()             {}
-func (*BadRequestResponse) listPlatformUserIdentityLinksRes()   {}
-func (*BadRequestResponse) listPlatformUserPasskeysRes()        {}
-func (*BadRequestResponse) listPlatformUserTeamsRes()           {}
-func (*BadRequestResponse) listPlatformVariablesRes()           {}
-func (*BadRequestResponse) listPoliciesRes()                    {}
-func (*BadRequestResponse) listPolicyRevisionsRes()             {}
-func (*BadRequestResponse) listProjectPreviewsRes()             {}
-func (*BadRequestResponse) listReleasesRes()                    {}
-func (*BadRequestResponse) listSchemasRes()                     {}
-func (*BadRequestResponse) listUserIdentityLinksRes()           {}
-func (*BadRequestResponse) listUserPasskeysRes()                {}
-func (*BadRequestResponse) listUserTeamsRes()                   {}
-func (*BadRequestResponse) listVariablesRes()                   {}
-func (*BadRequestResponse) lookupInvitationRes()                {}
-func (*BadRequestResponse) queryApplicationsRes()               {}
-func (*BadRequestResponse) queryDelegationsRes()                {}
-func (*BadRequestResponse) queryIdpsRes()                       {}
-func (*BadRequestResponse) queryPlatformApplicationsRes()       {}
-func (*BadRequestResponse) queryPlatformDelegationsRes()        {}
-func (*BadRequestResponse) queryPlatformIdpsRes()               {}
-func (*BadRequestResponse) queryPlatformTeamsRes()              {}
-func (*BadRequestResponse) queryPlatformUsersRes()              {}
-func (*BadRequestResponse) queryTeamsRes()                      {}
-func (*BadRequestResponse) queryUsersRes()                      {}
+func (*BadRequestResponse) getApplicationRes()                 {}
+func (*BadRequestResponse) getApplicationRevisionRes()         {}
+func (*BadRequestResponse) getAuthAttemptRes()                 {}
+func (*BadRequestResponse) getBrandingRes()                    {}
+func (*BadRequestResponse) getConfigurationRes()               {}
+func (*BadRequestResponse) getDelegationRes()                  {}
+func (*BadRequestResponse) getIdpRes()                         {}
+func (*BadRequestResponse) getIdpRevisionRes()                 {}
+func (*BadRequestResponse) getInvitationRes()                  {}
+func (*BadRequestResponse) getLiveRes()                        {}
+func (*BadRequestResponse) getMyPasswordStateRes()             {}
+func (*BadRequestResponse) getMyPlatformPasswordStateRes()     {}
+func (*BadRequestResponse) getMyPlatformSessionCsrfTokenRes()  {}
+func (*BadRequestResponse) getMyPlatformSessionRes()           {}
+func (*BadRequestResponse) getMyPlatformUserRes()              {}
+func (*BadRequestResponse) getMyPlatformUserSchemaRes()        {}
+func (*BadRequestResponse) getMySessionCsrfTokenRes()          {}
+func (*BadRequestResponse) getMySessionRes()                   {}
+func (*BadRequestResponse) getMyUserRes()                      {}
+func (*BadRequestResponse) getMyUserSchemaRes()                {}
+func (*BadRequestResponse) getOAuthSettingsRes()               {}
+func (*BadRequestResponse) getPlatformApplicationRes()         {}
+func (*BadRequestResponse) getPlatformApplicationRevisionRes() {}
+func (*BadRequestResponse) getPlatformAuthAttemptRes()         {}
+func (*BadRequestResponse) getPlatformBrandingRes()            {}
+func (*BadRequestResponse) getPlatformConfigurationRes()       {}
+func (*BadRequestResponse) getPlatformDelegationRes()          {}
+func (*BadRequestResponse) getPlatformIdpRes()                 {}
+func (*BadRequestResponse) getPlatformIdpRevisionRes()         {}
+func (*BadRequestResponse) getPlatformOAuthSettingsRes()       {}
+func (*BadRequestResponse) getPlatformPolicyRes()              {}
+func (*BadRequestResponse) getPlatformPolicyRevisionRes()      {}
+func (*BadRequestResponse) getPlatformRes()                    {}
+func (*BadRequestResponse) getPlatformSchemaRes()              {}
+func (*BadRequestResponse) getPlatformSessionRes()             {}
+func (*BadRequestResponse) getPlatformTeamRes()                {}
+func (*BadRequestResponse) getPlatformTeamRoleRes()            {}
+func (*BadRequestResponse) getPlatformUserPasswordStateRes()   {}
+func (*BadRequestResponse) getPlatformUserRes()                {}
+func (*BadRequestResponse) getPlatformVariableRes()            {}
+func (*BadRequestResponse) getPolicyRes()                      {}
+func (*BadRequestResponse) getPolicyRevisionRes()              {}
+func (*BadRequestResponse) getProjectClaimStatusRes()          {}
+func (*BadRequestResponse) getProjectClaimWindowRes()          {}
+func (*BadRequestResponse) getProjectRes()                     {}
+func (*BadRequestResponse) getReadyRes()                       {}
+func (*BadRequestResponse) getRoleAssignmentRes()              {}
+func (*BadRequestResponse) getSchemaRes()                      {}
+func (*BadRequestResponse) getSessionRes()                     {}
+func (*BadRequestResponse) getTeamRes()                        {}
+func (*BadRequestResponse) getUserPasswordStateRes()           {}
+func (*BadRequestResponse) getUserRes()                        {}
+func (*BadRequestResponse) getVariableRes()                    {}
+func (*BadRequestResponse) listBrandingRes()                   {}
+func (*BadRequestResponse) listIdpRevisionsRes()               {}
+func (*BadRequestResponse) listInvitationsRes()                {}
+func (*BadRequestResponse) listMyConsentsRes()                 {}
+func (*BadRequestResponse) listMyIdentityLinksRes()            {}
+func (*BadRequestResponse) listMyPasskeysRes()                 {}
+func (*BadRequestResponse) listMyPersonalAccessTokensRes()     {}
+func (*BadRequestResponse) listMyPlatformConsentsRes()         {}
+func (*BadRequestResponse) listMyPlatformIdentityLinksRes()    {}
+func (*BadRequestResponse) listMyPlatformPasskeysRes()         {}
+func (*BadRequestResponse) listMyPlatformTeamsRes()            {}
+func (*BadRequestResponse) listMyProjectsRes()                 {}
+func (*BadRequestResponse) listMyTeamsRes()                    {}
+func (*BadRequestResponse) listPlatformAdminsRes()             {}
+func (*BadRequestResponse) listPlatformBrandingRes()           {}
+func (*BadRequestResponse) listPlatformIdpRevisionsRes()       {}
+func (*BadRequestResponse) listPlatformPoliciesRes()           {}
+func (*BadRequestResponse) listPlatformPolicyRevisionsRes()    {}
+func (*BadRequestResponse) listPlatformSchemasRes()            {}
+func (*BadRequestResponse) listPlatformUserIdentityLinksRes()  {}
+func (*BadRequestResponse) listPlatformUserPasskeysRes()       {}
+func (*BadRequestResponse) listPlatformUserTeamsRes()          {}
+func (*BadRequestResponse) listPlatformVariablesRes()          {}
+func (*BadRequestResponse) listPoliciesRes()                   {}
+func (*BadRequestResponse) listPolicyRevisionsRes()            {}
+func (*BadRequestResponse) listSchemasRes()                    {}
+func (*BadRequestResponse) listUserIdentityLinksRes()          {}
+func (*BadRequestResponse) listUserPasskeysRes()               {}
+func (*BadRequestResponse) listUserTeamsRes()                  {}
+func (*BadRequestResponse) listVariablesRes()                  {}
+func (*BadRequestResponse) lookupInvitationRes()               {}
+func (*BadRequestResponse) queryApplicationsRes()              {}
+func (*BadRequestResponse) queryDelegationsRes()               {}
+func (*BadRequestResponse) queryIdpsRes()                      {}
+func (*BadRequestResponse) queryPlatformApplicationsRes()      {}
+func (*BadRequestResponse) queryPlatformDelegationsRes()       {}
+func (*BadRequestResponse) queryPlatformIdpsRes()              {}
+func (*BadRequestResponse) queryPlatformTeamsRes()             {}
+func (*BadRequestResponse) queryPlatformUsersRes()             {}
+func (*BadRequestResponse) queryTeamsRes()                     {}
+func (*BadRequestResponse) queryUsersRes()                     {}
 
 // The request body for beginning a WebAuthn registration ceremony for the user.
 //
@@ -15792,582 +15727,6 @@ func (s *BrndPermissionDeniedDetails) init() BrndPermissionDeniedDetails {
 		*s = m
 	}
 	return m
-}
-
-type BuildPlatformReleaseCreated Release
-
-func (*BuildPlatformReleaseCreated) buildPlatformReleaseRes() {}
-
-type BuildPlatformReleaseOK Release
-
-func (*BuildPlatformReleaseOK) buildPlatformReleaseRes() {}
-
-// Merged schema.
-// Ref: #
-type BuildReleaseBadRequest struct {
-	Code ErrorCode `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Merged property.
-	Details OptBuildReleaseBadRequestDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *BuildReleaseBadRequest) GetCode() ErrorCode {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *BuildReleaseBadRequest) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *BuildReleaseBadRequest) GetDetails() OptBuildReleaseBadRequestDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *BuildReleaseBadRequest) SetCode(val ErrorCode) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *BuildReleaseBadRequest) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *BuildReleaseBadRequest) SetDetails(val OptBuildReleaseBadRequestDetails) {
-	s.Details = val
-}
-
-func (*BuildReleaseBadRequest) buildPlatformReleaseRes() {}
-func (*BuildReleaseBadRequest) buildReleaseRes()         {}
-
-// Merged schema.
-type BuildReleaseBadRequestDetails struct {
-	// Every bundle resource that failed validation.
-	Resources       []BundleResourceError `json:"resources"`
-	AdditionalProps BuildReleaseBadRequestDetailsAdditional
-}
-
-// GetResources returns the value of Resources.
-func (s *BuildReleaseBadRequestDetails) GetResources() []BundleResourceError {
-	return s.Resources
-}
-
-// GetAdditionalProps returns the value of AdditionalProps.
-func (s *BuildReleaseBadRequestDetails) GetAdditionalProps() BuildReleaseBadRequestDetailsAdditional {
-	return s.AdditionalProps
-}
-
-// SetResources sets the value of Resources.
-func (s *BuildReleaseBadRequestDetails) SetResources(val []BundleResourceError) {
-	s.Resources = val
-}
-
-// SetAdditionalProps sets the value of AdditionalProps.
-func (s *BuildReleaseBadRequestDetails) SetAdditionalProps(val BuildReleaseBadRequestDetailsAdditional) {
-	s.AdditionalProps = val
-}
-
-type BuildReleaseBadRequestDetailsAdditional map[string]jx.Raw
-
-func (s *BuildReleaseBadRequestDetailsAdditional) init() BuildReleaseBadRequestDetailsAdditional {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// BuildReleaseConflict represents sum type.
-type BuildReleaseConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                BuildReleaseConflictType
-	AppRegistered       AppRegistered
-	AppRevisionConflict AppRevisionConflict
-	IdpIssuerTaken      IdpIssuerTaken
-	PolRevisionConflict PolRevisionConflict
-}
-
-// BuildReleaseConflictType is oneOf type of BuildReleaseConflict.
-type BuildReleaseConflictType string
-
-// Possible values for BuildReleaseConflictType.
-const (
-	AppRegisteredBuildReleaseConflict       BuildReleaseConflictType = "app.registered"
-	AppRevisionConflictBuildReleaseConflict BuildReleaseConflictType = "app.revision_conflict"
-	IdpIssuerTakenBuildReleaseConflict      BuildReleaseConflictType = "idp.issuer_taken"
-	PolRevisionConflictBuildReleaseConflict BuildReleaseConflictType = "pol.revision_conflict"
-)
-
-// IsAppRegistered reports whether BuildReleaseConflict is AppRegistered.
-func (s BuildReleaseConflict) IsAppRegistered() bool {
-	return s.Type == AppRegisteredBuildReleaseConflict
-}
-
-// IsAppRevisionConflict reports whether BuildReleaseConflict is AppRevisionConflict.
-func (s BuildReleaseConflict) IsAppRevisionConflict() bool {
-	return s.Type == AppRevisionConflictBuildReleaseConflict
-}
-
-// IsIdpIssuerTaken reports whether BuildReleaseConflict is IdpIssuerTaken.
-func (s BuildReleaseConflict) IsIdpIssuerTaken() bool {
-	return s.Type == IdpIssuerTakenBuildReleaseConflict
-}
-
-// IsPolRevisionConflict reports whether BuildReleaseConflict is PolRevisionConflict.
-func (s BuildReleaseConflict) IsPolRevisionConflict() bool {
-	return s.Type == PolRevisionConflictBuildReleaseConflict
-}
-
-// SetAppRegistered sets BuildReleaseConflict to AppRegistered.
-func (s *BuildReleaseConflict) SetAppRegistered(v AppRegistered) {
-	s.Type = AppRegisteredBuildReleaseConflict
-	s.AppRegistered = v
-}
-
-// GetAppRegistered returns AppRegistered and true boolean if BuildReleaseConflict is AppRegistered.
-func (s BuildReleaseConflict) GetAppRegistered() (v AppRegistered, ok bool) {
-	if !s.IsAppRegistered() {
-		return v, false
-	}
-	return s.AppRegistered, true
-}
-
-// NewAppRegisteredBuildReleaseConflict returns new BuildReleaseConflict from AppRegistered.
-func NewAppRegisteredBuildReleaseConflict(v AppRegistered) BuildReleaseConflict {
-	var s BuildReleaseConflict
-	s.SetAppRegistered(v)
-	return s
-}
-
-// SetAppRevisionConflict sets BuildReleaseConflict to AppRevisionConflict.
-func (s *BuildReleaseConflict) SetAppRevisionConflict(v AppRevisionConflict) {
-	s.Type = AppRevisionConflictBuildReleaseConflict
-	s.AppRevisionConflict = v
-}
-
-// GetAppRevisionConflict returns AppRevisionConflict and true boolean if BuildReleaseConflict is AppRevisionConflict.
-func (s BuildReleaseConflict) GetAppRevisionConflict() (v AppRevisionConflict, ok bool) {
-	if !s.IsAppRevisionConflict() {
-		return v, false
-	}
-	return s.AppRevisionConflict, true
-}
-
-// NewAppRevisionConflictBuildReleaseConflict returns new BuildReleaseConflict from AppRevisionConflict.
-func NewAppRevisionConflictBuildReleaseConflict(v AppRevisionConflict) BuildReleaseConflict {
-	var s BuildReleaseConflict
-	s.SetAppRevisionConflict(v)
-	return s
-}
-
-// SetIdpIssuerTaken sets BuildReleaseConflict to IdpIssuerTaken.
-func (s *BuildReleaseConflict) SetIdpIssuerTaken(v IdpIssuerTaken) {
-	s.Type = IdpIssuerTakenBuildReleaseConflict
-	s.IdpIssuerTaken = v
-}
-
-// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if BuildReleaseConflict is IdpIssuerTaken.
-func (s BuildReleaseConflict) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
-	if !s.IsIdpIssuerTaken() {
-		return v, false
-	}
-	return s.IdpIssuerTaken, true
-}
-
-// NewIdpIssuerTakenBuildReleaseConflict returns new BuildReleaseConflict from IdpIssuerTaken.
-func NewIdpIssuerTakenBuildReleaseConflict(v IdpIssuerTaken) BuildReleaseConflict {
-	var s BuildReleaseConflict
-	s.SetIdpIssuerTaken(v)
-	return s
-}
-
-// SetPolRevisionConflict sets BuildReleaseConflict to PolRevisionConflict.
-func (s *BuildReleaseConflict) SetPolRevisionConflict(v PolRevisionConflict) {
-	s.Type = PolRevisionConflictBuildReleaseConflict
-	s.PolRevisionConflict = v
-}
-
-// GetPolRevisionConflict returns PolRevisionConflict and true boolean if BuildReleaseConflict is PolRevisionConflict.
-func (s BuildReleaseConflict) GetPolRevisionConflict() (v PolRevisionConflict, ok bool) {
-	if !s.IsPolRevisionConflict() {
-		return v, false
-	}
-	return s.PolRevisionConflict, true
-}
-
-// NewPolRevisionConflictBuildReleaseConflict returns new BuildReleaseConflict from PolRevisionConflict.
-func NewPolRevisionConflictBuildReleaseConflict(v PolRevisionConflict) BuildReleaseConflict {
-	var s BuildReleaseConflict
-	s.SetPolRevisionConflict(v)
-	return s
-}
-
-func (*BuildReleaseConflict) buildPlatformReleaseRes() {}
-func (*BuildReleaseConflict) buildReleaseRes()         {}
-
-type BuildReleaseCreated Release
-
-func (*BuildReleaseCreated) buildReleaseRes() {}
-
-// BuildReleaseForbidden represents sum type.
-type BuildReleaseForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  BuildReleaseForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	RelPermissionDenied   RelPermissionDenied
-}
-
-// BuildReleaseForbiddenType is oneOf type of BuildReleaseForbidden.
-type BuildReleaseForbiddenType string
-
-// Possible values for BuildReleaseForbiddenType.
-const (
-	AuthProjectMismatchBuildReleaseForbidden   BuildReleaseForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientBuildReleaseForbidden BuildReleaseForbiddenType = "auth.scope_insufficient"
-	RelPermissionDeniedBuildReleaseForbidden   BuildReleaseForbiddenType = "rel.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether BuildReleaseForbidden is AuthProjectMismatch.
-func (s BuildReleaseForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchBuildReleaseForbidden
-}
-
-// IsAuthScopeInsufficient reports whether BuildReleaseForbidden is AuthScopeInsufficient.
-func (s BuildReleaseForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientBuildReleaseForbidden
-}
-
-// IsRelPermissionDenied reports whether BuildReleaseForbidden is RelPermissionDenied.
-func (s BuildReleaseForbidden) IsRelPermissionDenied() bool {
-	return s.Type == RelPermissionDeniedBuildReleaseForbidden
-}
-
-// SetAuthProjectMismatch sets BuildReleaseForbidden to AuthProjectMismatch.
-func (s *BuildReleaseForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchBuildReleaseForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if BuildReleaseForbidden is AuthProjectMismatch.
-func (s BuildReleaseForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchBuildReleaseForbidden returns new BuildReleaseForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchBuildReleaseForbidden(v AuthProjectMismatch) BuildReleaseForbidden {
-	var s BuildReleaseForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets BuildReleaseForbidden to AuthScopeInsufficient.
-func (s *BuildReleaseForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientBuildReleaseForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if BuildReleaseForbidden is AuthScopeInsufficient.
-func (s BuildReleaseForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientBuildReleaseForbidden returns new BuildReleaseForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientBuildReleaseForbidden(v AuthScopeInsufficient) BuildReleaseForbidden {
-	var s BuildReleaseForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetRelPermissionDenied sets BuildReleaseForbidden to RelPermissionDenied.
-func (s *BuildReleaseForbidden) SetRelPermissionDenied(v RelPermissionDenied) {
-	s.Type = RelPermissionDeniedBuildReleaseForbidden
-	s.RelPermissionDenied = v
-}
-
-// GetRelPermissionDenied returns RelPermissionDenied and true boolean if BuildReleaseForbidden is RelPermissionDenied.
-func (s BuildReleaseForbidden) GetRelPermissionDenied() (v RelPermissionDenied, ok bool) {
-	if !s.IsRelPermissionDenied() {
-		return v, false
-	}
-	return s.RelPermissionDenied, true
-}
-
-// NewRelPermissionDeniedBuildReleaseForbidden returns new BuildReleaseForbidden from RelPermissionDenied.
-func NewRelPermissionDeniedBuildReleaseForbidden(v RelPermissionDenied) BuildReleaseForbidden {
-	var s BuildReleaseForbidden
-	s.SetRelPermissionDenied(v)
-	return s
-}
-
-func (*BuildReleaseForbidden) buildPlatformReleaseRes() {}
-func (*BuildReleaseForbidden) buildReleaseRes()         {}
-
-// BuildReleaseInternalServerError represents sum type.
-type BuildReleaseInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                     BuildReleaseInternalServerErrorType
-	Internal                 Internal
-	FlowdefSchemaFetchFailed FlowdefSchemaFetchFailed
-}
-
-// BuildReleaseInternalServerErrorType is oneOf type of BuildReleaseInternalServerError.
-type BuildReleaseInternalServerErrorType string
-
-// Possible values for BuildReleaseInternalServerErrorType.
-const (
-	InternalBuildReleaseInternalServerError                 BuildReleaseInternalServerErrorType = "internal"
-	FlowdefSchemaFetchFailedBuildReleaseInternalServerError BuildReleaseInternalServerErrorType = "flowdef.schema_fetch_failed"
-)
-
-// IsInternal reports whether BuildReleaseInternalServerError is Internal.
-func (s BuildReleaseInternalServerError) IsInternal() bool {
-	return s.Type == InternalBuildReleaseInternalServerError
-}
-
-// IsFlowdefSchemaFetchFailed reports whether BuildReleaseInternalServerError is FlowdefSchemaFetchFailed.
-func (s BuildReleaseInternalServerError) IsFlowdefSchemaFetchFailed() bool {
-	return s.Type == FlowdefSchemaFetchFailedBuildReleaseInternalServerError
-}
-
-// SetInternal sets BuildReleaseInternalServerError to Internal.
-func (s *BuildReleaseInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalBuildReleaseInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if BuildReleaseInternalServerError is Internal.
-func (s BuildReleaseInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalBuildReleaseInternalServerError returns new BuildReleaseInternalServerError from Internal.
-func NewInternalBuildReleaseInternalServerError(v Internal) BuildReleaseInternalServerError {
-	var s BuildReleaseInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-// SetFlowdefSchemaFetchFailed sets BuildReleaseInternalServerError to FlowdefSchemaFetchFailed.
-func (s *BuildReleaseInternalServerError) SetFlowdefSchemaFetchFailed(v FlowdefSchemaFetchFailed) {
-	s.Type = FlowdefSchemaFetchFailedBuildReleaseInternalServerError
-	s.FlowdefSchemaFetchFailed = v
-}
-
-// GetFlowdefSchemaFetchFailed returns FlowdefSchemaFetchFailed and true boolean if BuildReleaseInternalServerError is FlowdefSchemaFetchFailed.
-func (s BuildReleaseInternalServerError) GetFlowdefSchemaFetchFailed() (v FlowdefSchemaFetchFailed, ok bool) {
-	if !s.IsFlowdefSchemaFetchFailed() {
-		return v, false
-	}
-	return s.FlowdefSchemaFetchFailed, true
-}
-
-// NewFlowdefSchemaFetchFailedBuildReleaseInternalServerError returns new BuildReleaseInternalServerError from FlowdefSchemaFetchFailed.
-func NewFlowdefSchemaFetchFailedBuildReleaseInternalServerError(v FlowdefSchemaFetchFailed) BuildReleaseInternalServerError {
-	var s BuildReleaseInternalServerError
-	s.SetFlowdefSchemaFetchFailed(v)
-	return s
-}
-
-func (*BuildReleaseInternalServerError) buildPlatformReleaseRes() {}
-func (*BuildReleaseInternalServerError) buildReleaseRes()         {}
-
-// BuildReleaseNotFound represents sum type.
-type BuildReleaseNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type               BuildReleaseNotFoundType
-	IdpNotFound        IdpNotFound
-	SchNotFound        SchNotFound
-	RelNotFound        RelNotFound
-	RelProjectNotFound RelProjectNotFound
-}
-
-// BuildReleaseNotFoundType is oneOf type of BuildReleaseNotFound.
-type BuildReleaseNotFoundType string
-
-// Possible values for BuildReleaseNotFoundType.
-const (
-	IdpNotFoundBuildReleaseNotFound        BuildReleaseNotFoundType = "idp.not_found"
-	SchNotFoundBuildReleaseNotFound        BuildReleaseNotFoundType = "sch.not_found"
-	RelNotFoundBuildReleaseNotFound        BuildReleaseNotFoundType = "rel.not_found"
-	RelProjectNotFoundBuildReleaseNotFound BuildReleaseNotFoundType = "rel.project_not_found"
-)
-
-// IsIdpNotFound reports whether BuildReleaseNotFound is IdpNotFound.
-func (s BuildReleaseNotFound) IsIdpNotFound() bool { return s.Type == IdpNotFoundBuildReleaseNotFound }
-
-// IsSchNotFound reports whether BuildReleaseNotFound is SchNotFound.
-func (s BuildReleaseNotFound) IsSchNotFound() bool { return s.Type == SchNotFoundBuildReleaseNotFound }
-
-// IsRelNotFound reports whether BuildReleaseNotFound is RelNotFound.
-func (s BuildReleaseNotFound) IsRelNotFound() bool { return s.Type == RelNotFoundBuildReleaseNotFound }
-
-// IsRelProjectNotFound reports whether BuildReleaseNotFound is RelProjectNotFound.
-func (s BuildReleaseNotFound) IsRelProjectNotFound() bool {
-	return s.Type == RelProjectNotFoundBuildReleaseNotFound
-}
-
-// SetIdpNotFound sets BuildReleaseNotFound to IdpNotFound.
-func (s *BuildReleaseNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundBuildReleaseNotFound
-	s.IdpNotFound = v
-}
-
-// GetIdpNotFound returns IdpNotFound and true boolean if BuildReleaseNotFound is IdpNotFound.
-func (s BuildReleaseNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
-		return v, false
-	}
-	return s.IdpNotFound, true
-}
-
-// NewIdpNotFoundBuildReleaseNotFound returns new BuildReleaseNotFound from IdpNotFound.
-func NewIdpNotFoundBuildReleaseNotFound(v IdpNotFound) BuildReleaseNotFound {
-	var s BuildReleaseNotFound
-	s.SetIdpNotFound(v)
-	return s
-}
-
-// SetSchNotFound sets BuildReleaseNotFound to SchNotFound.
-func (s *BuildReleaseNotFound) SetSchNotFound(v SchNotFound) {
-	s.Type = SchNotFoundBuildReleaseNotFound
-	s.SchNotFound = v
-}
-
-// GetSchNotFound returns SchNotFound and true boolean if BuildReleaseNotFound is SchNotFound.
-func (s BuildReleaseNotFound) GetSchNotFound() (v SchNotFound, ok bool) {
-	if !s.IsSchNotFound() {
-		return v, false
-	}
-	return s.SchNotFound, true
-}
-
-// NewSchNotFoundBuildReleaseNotFound returns new BuildReleaseNotFound from SchNotFound.
-func NewSchNotFoundBuildReleaseNotFound(v SchNotFound) BuildReleaseNotFound {
-	var s BuildReleaseNotFound
-	s.SetSchNotFound(v)
-	return s
-}
-
-// SetRelNotFound sets BuildReleaseNotFound to RelNotFound.
-func (s *BuildReleaseNotFound) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundBuildReleaseNotFound
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if BuildReleaseNotFound is RelNotFound.
-func (s BuildReleaseNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundBuildReleaseNotFound returns new BuildReleaseNotFound from RelNotFound.
-func NewRelNotFoundBuildReleaseNotFound(v RelNotFound) BuildReleaseNotFound {
-	var s BuildReleaseNotFound
-	s.SetRelNotFound(v)
-	return s
-}
-
-// SetRelProjectNotFound sets BuildReleaseNotFound to RelProjectNotFound.
-func (s *BuildReleaseNotFound) SetRelProjectNotFound(v RelProjectNotFound) {
-	s.Type = RelProjectNotFoundBuildReleaseNotFound
-	s.RelProjectNotFound = v
-}
-
-// GetRelProjectNotFound returns RelProjectNotFound and true boolean if BuildReleaseNotFound is RelProjectNotFound.
-func (s BuildReleaseNotFound) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
-	if !s.IsRelProjectNotFound() {
-		return v, false
-	}
-	return s.RelProjectNotFound, true
-}
-
-// NewRelProjectNotFoundBuildReleaseNotFound returns new BuildReleaseNotFound from RelProjectNotFound.
-func NewRelProjectNotFoundBuildReleaseNotFound(v RelProjectNotFound) BuildReleaseNotFound {
-	var s BuildReleaseNotFound
-	s.SetRelProjectNotFound(v)
-	return s
-}
-
-func (*BuildReleaseNotFound) buildPlatformReleaseRes() {}
-func (*BuildReleaseNotFound) buildReleaseRes()         {}
-
-type BuildReleaseOK Release
-
-func (*BuildReleaseOK) buildReleaseRes() {}
-
-// The resources to build a release from, plus the metadata to record alongside it.
-//
-// `created_at` and `created_by` are derived server-side from the caller's authentication context and
-// are not accepted here.
-// Ref: #
-type BuildReleaseRequest struct {
-	Bundle ConfigurationBundle `json:"bundle"`
-	// A short summary of what the release changes, analogous to a git commit message. Recorded on the
-	// release and shown when listing releases.
-	Message OptString `json:"message"`
-	// The source commit the caller was operating from.
-	GitSha OptString `json:"git_sha"`
-	// Set when the working tree had uncommitted changes, so the release content does not correspond
-	// exactly to `git_sha`.
-	GitDirty OptBool `json:"git_dirty"`
-}
-
-// GetBundle returns the value of Bundle.
-func (s *BuildReleaseRequest) GetBundle() ConfigurationBundle {
-	return s.Bundle
-}
-
-// GetMessage returns the value of Message.
-func (s *BuildReleaseRequest) GetMessage() OptString {
-	return s.Message
-}
-
-// GetGitSha returns the value of GitSha.
-func (s *BuildReleaseRequest) GetGitSha() OptString {
-	return s.GitSha
-}
-
-// GetGitDirty returns the value of GitDirty.
-func (s *BuildReleaseRequest) GetGitDirty() OptBool {
-	return s.GitDirty
-}
-
-// SetBundle sets the value of Bundle.
-func (s *BuildReleaseRequest) SetBundle(val ConfigurationBundle) {
-	s.Bundle = val
-}
-
-// SetMessage sets the value of Message.
-func (s *BuildReleaseRequest) SetMessage(val OptString) {
-	s.Message = val
-}
-
-// SetGitSha sets the value of GitSha.
-func (s *BuildReleaseRequest) SetGitSha(val OptString) {
-	s.GitSha = val
-}
-
-// SetGitDirty sets the value of GitDirty.
-func (s *BuildReleaseRequest) SetGitDirty(val OptBool) {
-	s.GitDirty = val
 }
 
 // Merged schema.
@@ -19820,6 +19179,10 @@ type Configuration struct {
 	AppliedAt NilDateTime `json:"applied_at"`
 	// The message the apply recorded. Null when it recorded none.
 	Message NilString `json:"message"`
+	// The commit the files the project serves came from, when an apply of them named one: they are kept in
+	// a repository, and the next apply from it replaces a change made anywhere else. Null when no apply of
+	// these files named a commit.
+	GitSha NilString `json:"git_sha"`
 	// Every resource the project serves and the revision of it, sorted by kind and then by handle.
 	Resources []ReleasePointer `json:"resources"`
 }
@@ -19837,6 +19200,11 @@ func (s *Configuration) GetAppliedAt() NilDateTime {
 // GetMessage returns the value of Message.
 func (s *Configuration) GetMessage() NilString {
 	return s.Message
+}
+
+// GetGitSha returns the value of GitSha.
+func (s *Configuration) GetGitSha() NilString {
+	return s.GitSha
 }
 
 // GetResources returns the value of Resources.
@@ -19859,6 +19227,11 @@ func (s *Configuration) SetMessage(val NilString) {
 	s.Message = val
 }
 
+// SetGitSha sets the value of GitSha.
+func (s *Configuration) SetGitSha(val NilString) {
+	s.GitSha = val
+}
+
 // SetResources sets the value of Resources.
 func (s *Configuration) SetResources(val []ReleasePointer) {
 	s.Resources = val
@@ -19872,11 +19245,11 @@ func (*Configuration) getPlatformConfigurationRes() {}
 // Resources reference each other by handle. A flow definition's `user_schema` names a schema by its
 // `objectType`. A flow step's `sso_providers`, like a schema's `x-auth-methods.sso.providers`, name
 // identity provider (IdP) connections by `slug`. A reference resolves to the resource with that handle
-// in this bundle. Failing that, it resolves to the project's newest revision of it, which the release
-// then pins as well. A handle that neither holds refuses the release, naming the pointer and the
-// handle. A bundle that references only resources it carries builds the same release on any project.
+// in this bundle. Failing that, it resolves to the project's newest revision of it, which the project
+// then serves as well. A handle that neither holds refuses the apply, naming the pointer and the
+// handle. A bundle that references only resources it carries applies the same way to any project.
 //
-// A handle names one resource of its kind in a bundle. The server refuses the release with
+// A handle names one resource of its kind in a bundle. The server refuses the apply with
 // `rel.invalid`, with an entry for each such resource, when the bundle holds:
 //
 //   - two schemas with the same `objectType`;
@@ -19889,9 +19262,9 @@ func (*Configuration) getPlatformConfigurationRes() {}
 // Each kind is optional, and the arrays may be empty: a project that never ejected its branding omits
 // `branding`, and one that never turned on its OAuth authorization server omits `oauth`. `branding`
 // and `oauth` are single objects, because a project has one of each. The bundle carries at least one
-// resource. The release it builds pins at most 50 resources, which counts the resources the bundle
-// carries plus those resolved from the project. The server refuses anything outside that with
-// `rel.invalid`. Unknown keys are refused.
+// resource. The project serves at most 50 resources, which counts the resources the bundle carries
+// plus those resolved from the project. The server refuses anything outside that with `rel.invalid`.
+// Unknown keys are refused.
 // Ref: #
 type ConfigurationBundle struct {
 	// User schemas, one per `.zitadel/schemas/*.json`, in either form `POST /schemas` takes.
@@ -19901,7 +19274,7 @@ type ConfigurationBundle struct {
 	// `rel.invalid` entry.
 	//
 	// A `schema-url` entry's handle is the `objectType` of the document the URL serves. Its revision is
-	// identified by the URL, so the release reuses the project's revision for a URL the project already
+	// identified by the URL, so the apply reuses the project's revision for a URL the project already
 	// holds and fetches the document only for a URL it does not.
 	Schemas []ConfigurationBundleSchemasItem `json:"schemas"`
 	// Flow definitions, one per `.zitadel/flows/*.json`.
@@ -19911,14 +19284,14 @@ type ConfigurationBundle struct {
 	// bundle carries no credentials.
 	Idps []IdpConnection `json:"idps"`
 	// Declared applications, one per `.zitadel/applications/<slug>.json`, each the document
-	// `POST /applications` takes as `application`. The handle is `slug`. A release is the only writer of a
-	// declared application: the build refuses a slug an application registered through
-	// `POST /applications` holds, with an `app.registered` entry.
+	// `POST /applications` takes as `application`. The handle is `slug`. The apply is the only writer of a
+	// declared application: it refuses a slug an application registered through `POST /applications`
+	// holds, with an `app.registered` entry.
 	//
 	// A declared application differs from a registered one in three ways, each refused with an
 	// `app.invalid` entry naming the setting:
 	//
-	//  - every client sets its `client_id`, so the id is known before any deploy;
+	//  - every client sets its `client_id`, so the id is known before any apply;
 	//  - every confidential client names its secret as a `${{ NAME }}` reference to a variable in
 	//    `secret`, and no two clients in the bundle name the same variable;
 	//  - no two clients in the bundle share a `client_id`. Every client on either side of such a clash is
@@ -19927,11 +19300,10 @@ type ConfigurationBundle struct {
 	// A `client_id` another client of the project holds, or once held, gets an `app.client_id_taken`
 	// entry, and a variable another client of the project names, or once named, an `app.invalid` entry: a
 	// variable stays the client's that first named it, so no other client is handed its secret. A revision
-	// may not change a client's `client_id` (`app.field_immutable`), even for a client an earlier release
-	// dropped. Unlike on `POST /applications`, a revision may drop a client: the deployments of that
-	// release stop serving it. A deploy is refused while a variable a client names has no value for the
-	// target (`dep.variables_missing`), or holds a plain value instead of a secret
-	// (`dep.variables_not_secret`).
+	// may not change a client's `client_id` (`app.field_immutable`), even for a client an earlier apply
+	// dropped. Unlike on `POST /applications`, a revision may drop a client: the project stops serving it.
+	// An apply is refused while a variable a client names has no value (`dep.variables_missing`), or holds
+	// a plain value instead of a secret (`dep.variables_not_secret`).
 	//
 	// A declared application's clients are first-party unless their `first_party` says otherwise.
 	Applications []Application `json:"applications"`
@@ -19941,16 +19313,16 @@ type ConfigurationBundle struct {
 	// `details.resources`. A config the policy template refuses beyond that, such as settings that
 	// contradict each other, gets a `rel.invalid` entry.
 	//
-	// A request served this release reads the policy revision it pins for the operation, as it reads the
-	// user schema, branding and identity providers. That holds once the release pins a flow. A release
-	// that pins a flow and no policy for an operation means no policy for it.
+	// A request reads the policy revision the project serves for the operation, as it reads the user
+	// schema, branding and identity providers. That holds once the project serves a flow. A bundle with a
+	// flow and no policy for an operation means no policy for it.
 	Policies []PublishPolicyRequest `json:"policies"`
 	// The descriptor from `.zitadel/branding/branding.json` with its template inlined, exactly as
 	// `POST /branding` takes it. A project has one branding, so this is a single object.
 	Branding OptBranding `json:"branding"`
 	// The project's OAuth settings. A project has one set of them, so this is a single object, and the
-	// release is its only writer: there is no per-kind create endpoint. Omit it to leave the project's
-	// OAuth authorization server off.
+	// apply is its only writer: there is no per-kind create endpoint. Omit it to leave the project's OAuth
+	// authorization server off.
 	OAuth OptOAuthSettings `json:"oauth"`
 }
 
@@ -21594,647 +20966,6 @@ func (s *CreateAuthAttemptRequest) SetSessionID(val OptNilSessionID) {
 // SetSessionToken sets the value of SessionToken.
 func (s *CreateAuthAttemptRequest) SetSessionToken(val OptSessionProofToken) {
 	s.SessionToken = val
-}
-
-// The deployment cannot be made, told apart by `code`; `req.invalid` is a request the schema rejects.
-// Ref: #
-// CreateDeploymentBadRequest represents sum type.
-type CreateDeploymentBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                         CreateDeploymentBadRequestType
-	DepInvalid                   DepInvalid
-	DeploymentVariablesMissing   DeploymentVariablesMissing
-	DeploymentVariablesNotSecret DeploymentVariablesNotSecret
-	ReqInvalid                   ReqInvalid
-	EvtInvalid                   EvtInvalid
-	VarDocumentTooDeep           VarDocumentTooDeep
-}
-
-// CreateDeploymentBadRequestType is oneOf type of CreateDeploymentBadRequest.
-type CreateDeploymentBadRequestType string
-
-// Possible values for CreateDeploymentBadRequestType.
-const (
-	DepInvalidCreateDeploymentBadRequest                   CreateDeploymentBadRequestType = "dep.invalid"
-	DeploymentVariablesMissingCreateDeploymentBadRequest   CreateDeploymentBadRequestType = "dep.variables_missing"
-	DeploymentVariablesNotSecretCreateDeploymentBadRequest CreateDeploymentBadRequestType = "dep.variables_not_secret"
-	ReqInvalidCreateDeploymentBadRequest                   CreateDeploymentBadRequestType = "req.invalid"
-	EvtInvalidCreateDeploymentBadRequest                   CreateDeploymentBadRequestType = "evt.invalid"
-	VarDocumentTooDeepCreateDeploymentBadRequest           CreateDeploymentBadRequestType = "var.document_too_deep"
-)
-
-// IsDepInvalid reports whether CreateDeploymentBadRequest is DepInvalid.
-func (s CreateDeploymentBadRequest) IsDepInvalid() bool {
-	return s.Type == DepInvalidCreateDeploymentBadRequest
-}
-
-// IsDeploymentVariablesMissing reports whether CreateDeploymentBadRequest is DeploymentVariablesMissing.
-func (s CreateDeploymentBadRequest) IsDeploymentVariablesMissing() bool {
-	return s.Type == DeploymentVariablesMissingCreateDeploymentBadRequest
-}
-
-// IsDeploymentVariablesNotSecret reports whether CreateDeploymentBadRequest is DeploymentVariablesNotSecret.
-func (s CreateDeploymentBadRequest) IsDeploymentVariablesNotSecret() bool {
-	return s.Type == DeploymentVariablesNotSecretCreateDeploymentBadRequest
-}
-
-// IsReqInvalid reports whether CreateDeploymentBadRequest is ReqInvalid.
-func (s CreateDeploymentBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidCreateDeploymentBadRequest
-}
-
-// IsEvtInvalid reports whether CreateDeploymentBadRequest is EvtInvalid.
-func (s CreateDeploymentBadRequest) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidCreateDeploymentBadRequest
-}
-
-// IsVarDocumentTooDeep reports whether CreateDeploymentBadRequest is VarDocumentTooDeep.
-func (s CreateDeploymentBadRequest) IsVarDocumentTooDeep() bool {
-	return s.Type == VarDocumentTooDeepCreateDeploymentBadRequest
-}
-
-// SetDepInvalid sets CreateDeploymentBadRequest to DepInvalid.
-func (s *CreateDeploymentBadRequest) SetDepInvalid(v DepInvalid) {
-	s.Type = DepInvalidCreateDeploymentBadRequest
-	s.DepInvalid = v
-}
-
-// GetDepInvalid returns DepInvalid and true boolean if CreateDeploymentBadRequest is DepInvalid.
-func (s CreateDeploymentBadRequest) GetDepInvalid() (v DepInvalid, ok bool) {
-	if !s.IsDepInvalid() {
-		return v, false
-	}
-	return s.DepInvalid, true
-}
-
-// NewDepInvalidCreateDeploymentBadRequest returns new CreateDeploymentBadRequest from DepInvalid.
-func NewDepInvalidCreateDeploymentBadRequest(v DepInvalid) CreateDeploymentBadRequest {
-	var s CreateDeploymentBadRequest
-	s.SetDepInvalid(v)
-	return s
-}
-
-// SetDeploymentVariablesMissing sets CreateDeploymentBadRequest to DeploymentVariablesMissing.
-func (s *CreateDeploymentBadRequest) SetDeploymentVariablesMissing(v DeploymentVariablesMissing) {
-	s.Type = DeploymentVariablesMissingCreateDeploymentBadRequest
-	s.DeploymentVariablesMissing = v
-}
-
-// GetDeploymentVariablesMissing returns DeploymentVariablesMissing and true boolean if CreateDeploymentBadRequest is DeploymentVariablesMissing.
-func (s CreateDeploymentBadRequest) GetDeploymentVariablesMissing() (v DeploymentVariablesMissing, ok bool) {
-	if !s.IsDeploymentVariablesMissing() {
-		return v, false
-	}
-	return s.DeploymentVariablesMissing, true
-}
-
-// NewDeploymentVariablesMissingCreateDeploymentBadRequest returns new CreateDeploymentBadRequest from DeploymentVariablesMissing.
-func NewDeploymentVariablesMissingCreateDeploymentBadRequest(v DeploymentVariablesMissing) CreateDeploymentBadRequest {
-	var s CreateDeploymentBadRequest
-	s.SetDeploymentVariablesMissing(v)
-	return s
-}
-
-// SetDeploymentVariablesNotSecret sets CreateDeploymentBadRequest to DeploymentVariablesNotSecret.
-func (s *CreateDeploymentBadRequest) SetDeploymentVariablesNotSecret(v DeploymentVariablesNotSecret) {
-	s.Type = DeploymentVariablesNotSecretCreateDeploymentBadRequest
-	s.DeploymentVariablesNotSecret = v
-}
-
-// GetDeploymentVariablesNotSecret returns DeploymentVariablesNotSecret and true boolean if CreateDeploymentBadRequest is DeploymentVariablesNotSecret.
-func (s CreateDeploymentBadRequest) GetDeploymentVariablesNotSecret() (v DeploymentVariablesNotSecret, ok bool) {
-	if !s.IsDeploymentVariablesNotSecret() {
-		return v, false
-	}
-	return s.DeploymentVariablesNotSecret, true
-}
-
-// NewDeploymentVariablesNotSecretCreateDeploymentBadRequest returns new CreateDeploymentBadRequest from DeploymentVariablesNotSecret.
-func NewDeploymentVariablesNotSecretCreateDeploymentBadRequest(v DeploymentVariablesNotSecret) CreateDeploymentBadRequest {
-	var s CreateDeploymentBadRequest
-	s.SetDeploymentVariablesNotSecret(v)
-	return s
-}
-
-// SetReqInvalid sets CreateDeploymentBadRequest to ReqInvalid.
-func (s *CreateDeploymentBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidCreateDeploymentBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if CreateDeploymentBadRequest is ReqInvalid.
-func (s CreateDeploymentBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidCreateDeploymentBadRequest returns new CreateDeploymentBadRequest from ReqInvalid.
-func NewReqInvalidCreateDeploymentBadRequest(v ReqInvalid) CreateDeploymentBadRequest {
-	var s CreateDeploymentBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-// SetEvtInvalid sets CreateDeploymentBadRequest to EvtInvalid.
-func (s *CreateDeploymentBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidCreateDeploymentBadRequest
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if CreateDeploymentBadRequest is EvtInvalid.
-func (s CreateDeploymentBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidCreateDeploymentBadRequest returns new CreateDeploymentBadRequest from EvtInvalid.
-func NewEvtInvalidCreateDeploymentBadRequest(v EvtInvalid) CreateDeploymentBadRequest {
-	var s CreateDeploymentBadRequest
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetVarDocumentTooDeep sets CreateDeploymentBadRequest to VarDocumentTooDeep.
-func (s *CreateDeploymentBadRequest) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
-	s.Type = VarDocumentTooDeepCreateDeploymentBadRequest
-	s.VarDocumentTooDeep = v
-}
-
-// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if CreateDeploymentBadRequest is VarDocumentTooDeep.
-func (s CreateDeploymentBadRequest) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
-	if !s.IsVarDocumentTooDeep() {
-		return v, false
-	}
-	return s.VarDocumentTooDeep, true
-}
-
-// NewVarDocumentTooDeepCreateDeploymentBadRequest returns new CreateDeploymentBadRequest from VarDocumentTooDeep.
-func NewVarDocumentTooDeepCreateDeploymentBadRequest(v VarDocumentTooDeep) CreateDeploymentBadRequest {
-	var s CreateDeploymentBadRequest
-	s.SetVarDocumentTooDeep(v)
-	return s
-}
-
-func (*CreateDeploymentBadRequest) createDeploymentRes()         {}
-func (*CreateDeploymentBadRequest) createPlatformDeploymentRes() {}
-
-type CreateDeploymentCreated Deployment
-
-func (*CreateDeploymentCreated) createDeploymentRes() {}
-
-// CreateDeploymentForbidden represents sum type.
-type CreateDeploymentForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  CreateDeploymentForbiddenType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	DepPermissionDenied   DepPermissionDenied
-	ProjOriginNotAllowed  ProjOriginNotAllowed
-}
-
-// CreateDeploymentForbiddenType is oneOf type of CreateDeploymentForbidden.
-type CreateDeploymentForbiddenType string
-
-// Possible values for CreateDeploymentForbiddenType.
-const (
-	AuthCsrfInvalidCreateDeploymentForbidden       CreateDeploymentForbiddenType = "auth.csrf_invalid"
-	AuthProjectMismatchCreateDeploymentForbidden   CreateDeploymentForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientCreateDeploymentForbidden CreateDeploymentForbiddenType = "auth.scope_insufficient"
-	DepPermissionDeniedCreateDeploymentForbidden   CreateDeploymentForbiddenType = "dep.permission_denied"
-	ProjOriginNotAllowedCreateDeploymentForbidden  CreateDeploymentForbiddenType = "proj.origin_not_allowed"
-)
-
-// IsAuthCsrfInvalid reports whether CreateDeploymentForbidden is AuthCsrfInvalid.
-func (s CreateDeploymentForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidCreateDeploymentForbidden
-}
-
-// IsAuthProjectMismatch reports whether CreateDeploymentForbidden is AuthProjectMismatch.
-func (s CreateDeploymentForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchCreateDeploymentForbidden
-}
-
-// IsAuthScopeInsufficient reports whether CreateDeploymentForbidden is AuthScopeInsufficient.
-func (s CreateDeploymentForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientCreateDeploymentForbidden
-}
-
-// IsDepPermissionDenied reports whether CreateDeploymentForbidden is DepPermissionDenied.
-func (s CreateDeploymentForbidden) IsDepPermissionDenied() bool {
-	return s.Type == DepPermissionDeniedCreateDeploymentForbidden
-}
-
-// IsProjOriginNotAllowed reports whether CreateDeploymentForbidden is ProjOriginNotAllowed.
-func (s CreateDeploymentForbidden) IsProjOriginNotAllowed() bool {
-	return s.Type == ProjOriginNotAllowedCreateDeploymentForbidden
-}
-
-// SetAuthCsrfInvalid sets CreateDeploymentForbidden to AuthCsrfInvalid.
-func (s *CreateDeploymentForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidCreateDeploymentForbidden
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if CreateDeploymentForbidden is AuthCsrfInvalid.
-func (s CreateDeploymentForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidCreateDeploymentForbidden returns new CreateDeploymentForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidCreateDeploymentForbidden(v AuthCsrfInvalid) CreateDeploymentForbidden {
-	var s CreateDeploymentForbidden
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthProjectMismatch sets CreateDeploymentForbidden to AuthProjectMismatch.
-func (s *CreateDeploymentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchCreateDeploymentForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateDeploymentForbidden is AuthProjectMismatch.
-func (s CreateDeploymentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchCreateDeploymentForbidden returns new CreateDeploymentForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchCreateDeploymentForbidden(v AuthProjectMismatch) CreateDeploymentForbidden {
-	var s CreateDeploymentForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets CreateDeploymentForbidden to AuthScopeInsufficient.
-func (s *CreateDeploymentForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientCreateDeploymentForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateDeploymentForbidden is AuthScopeInsufficient.
-func (s CreateDeploymentForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientCreateDeploymentForbidden returns new CreateDeploymentForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientCreateDeploymentForbidden(v AuthScopeInsufficient) CreateDeploymentForbidden {
-	var s CreateDeploymentForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetDepPermissionDenied sets CreateDeploymentForbidden to DepPermissionDenied.
-func (s *CreateDeploymentForbidden) SetDepPermissionDenied(v DepPermissionDenied) {
-	s.Type = DepPermissionDeniedCreateDeploymentForbidden
-	s.DepPermissionDenied = v
-}
-
-// GetDepPermissionDenied returns DepPermissionDenied and true boolean if CreateDeploymentForbidden is DepPermissionDenied.
-func (s CreateDeploymentForbidden) GetDepPermissionDenied() (v DepPermissionDenied, ok bool) {
-	if !s.IsDepPermissionDenied() {
-		return v, false
-	}
-	return s.DepPermissionDenied, true
-}
-
-// NewDepPermissionDeniedCreateDeploymentForbidden returns new CreateDeploymentForbidden from DepPermissionDenied.
-func NewDepPermissionDeniedCreateDeploymentForbidden(v DepPermissionDenied) CreateDeploymentForbidden {
-	var s CreateDeploymentForbidden
-	s.SetDepPermissionDenied(v)
-	return s
-}
-
-// SetProjOriginNotAllowed sets CreateDeploymentForbidden to ProjOriginNotAllowed.
-func (s *CreateDeploymentForbidden) SetProjOriginNotAllowed(v ProjOriginNotAllowed) {
-	s.Type = ProjOriginNotAllowedCreateDeploymentForbidden
-	s.ProjOriginNotAllowed = v
-}
-
-// GetProjOriginNotAllowed returns ProjOriginNotAllowed and true boolean if CreateDeploymentForbidden is ProjOriginNotAllowed.
-func (s CreateDeploymentForbidden) GetProjOriginNotAllowed() (v ProjOriginNotAllowed, ok bool) {
-	if !s.IsProjOriginNotAllowed() {
-		return v, false
-	}
-	return s.ProjOriginNotAllowed, true
-}
-
-// NewProjOriginNotAllowedCreateDeploymentForbidden returns new CreateDeploymentForbidden from ProjOriginNotAllowed.
-func NewProjOriginNotAllowedCreateDeploymentForbidden(v ProjOriginNotAllowed) CreateDeploymentForbidden {
-	var s CreateDeploymentForbidden
-	s.SetProjOriginNotAllowed(v)
-	return s
-}
-
-func (*CreateDeploymentForbidden) createDeploymentRes()         {}
-func (*CreateDeploymentForbidden) createPlatformDeploymentRes() {}
-
-// CreateDeploymentInternalServerError represents sum type.
-type CreateDeploymentInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                CreateDeploymentInternalServerErrorType
-	VarDecryptionFailed VarDecryptionFailed
-	Internal            Internal
-}
-
-// CreateDeploymentInternalServerErrorType is oneOf type of CreateDeploymentInternalServerError.
-type CreateDeploymentInternalServerErrorType string
-
-// Possible values for CreateDeploymentInternalServerErrorType.
-const (
-	VarDecryptionFailedCreateDeploymentInternalServerError CreateDeploymentInternalServerErrorType = "var.decryption_failed"
-	InternalCreateDeploymentInternalServerError            CreateDeploymentInternalServerErrorType = "internal"
-)
-
-// IsVarDecryptionFailed reports whether CreateDeploymentInternalServerError is VarDecryptionFailed.
-func (s CreateDeploymentInternalServerError) IsVarDecryptionFailed() bool {
-	return s.Type == VarDecryptionFailedCreateDeploymentInternalServerError
-}
-
-// IsInternal reports whether CreateDeploymentInternalServerError is Internal.
-func (s CreateDeploymentInternalServerError) IsInternal() bool {
-	return s.Type == InternalCreateDeploymentInternalServerError
-}
-
-// SetVarDecryptionFailed sets CreateDeploymentInternalServerError to VarDecryptionFailed.
-func (s *CreateDeploymentInternalServerError) SetVarDecryptionFailed(v VarDecryptionFailed) {
-	s.Type = VarDecryptionFailedCreateDeploymentInternalServerError
-	s.VarDecryptionFailed = v
-}
-
-// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if CreateDeploymentInternalServerError is VarDecryptionFailed.
-func (s CreateDeploymentInternalServerError) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
-	if !s.IsVarDecryptionFailed() {
-		return v, false
-	}
-	return s.VarDecryptionFailed, true
-}
-
-// NewVarDecryptionFailedCreateDeploymentInternalServerError returns new CreateDeploymentInternalServerError from VarDecryptionFailed.
-func NewVarDecryptionFailedCreateDeploymentInternalServerError(v VarDecryptionFailed) CreateDeploymentInternalServerError {
-	var s CreateDeploymentInternalServerError
-	s.SetVarDecryptionFailed(v)
-	return s
-}
-
-// SetInternal sets CreateDeploymentInternalServerError to Internal.
-func (s *CreateDeploymentInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalCreateDeploymentInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if CreateDeploymentInternalServerError is Internal.
-func (s CreateDeploymentInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalCreateDeploymentInternalServerError returns new CreateDeploymentInternalServerError from Internal.
-func NewInternalCreateDeploymentInternalServerError(v Internal) CreateDeploymentInternalServerError {
-	var s CreateDeploymentInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*CreateDeploymentInternalServerError) createDeploymentRes()         {}
-func (*CreateDeploymentInternalServerError) createPlatformDeploymentRes() {}
-
-// CreateDeploymentNotFound represents sum type.
-type CreateDeploymentNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type               CreateDeploymentNotFoundType
-	DepNotFound        DepNotFound
-	EnvProjectNotFound EnvProjectNotFound
-	ProjNotFound       ProjNotFound
-	RelNotFound        RelNotFound
-}
-
-// CreateDeploymentNotFoundType is oneOf type of CreateDeploymentNotFound.
-type CreateDeploymentNotFoundType string
-
-// Possible values for CreateDeploymentNotFoundType.
-const (
-	DepNotFoundCreateDeploymentNotFound        CreateDeploymentNotFoundType = "dep.not_found"
-	EnvProjectNotFoundCreateDeploymentNotFound CreateDeploymentNotFoundType = "env.project_not_found"
-	ProjNotFoundCreateDeploymentNotFound       CreateDeploymentNotFoundType = "proj.not_found"
-	RelNotFoundCreateDeploymentNotFound        CreateDeploymentNotFoundType = "rel.not_found"
-)
-
-// IsDepNotFound reports whether CreateDeploymentNotFound is DepNotFound.
-func (s CreateDeploymentNotFound) IsDepNotFound() bool {
-	return s.Type == DepNotFoundCreateDeploymentNotFound
-}
-
-// IsEnvProjectNotFound reports whether CreateDeploymentNotFound is EnvProjectNotFound.
-func (s CreateDeploymentNotFound) IsEnvProjectNotFound() bool {
-	return s.Type == EnvProjectNotFoundCreateDeploymentNotFound
-}
-
-// IsProjNotFound reports whether CreateDeploymentNotFound is ProjNotFound.
-func (s CreateDeploymentNotFound) IsProjNotFound() bool {
-	return s.Type == ProjNotFoundCreateDeploymentNotFound
-}
-
-// IsRelNotFound reports whether CreateDeploymentNotFound is RelNotFound.
-func (s CreateDeploymentNotFound) IsRelNotFound() bool {
-	return s.Type == RelNotFoundCreateDeploymentNotFound
-}
-
-// SetDepNotFound sets CreateDeploymentNotFound to DepNotFound.
-func (s *CreateDeploymentNotFound) SetDepNotFound(v DepNotFound) {
-	s.Type = DepNotFoundCreateDeploymentNotFound
-	s.DepNotFound = v
-}
-
-// GetDepNotFound returns DepNotFound and true boolean if CreateDeploymentNotFound is DepNotFound.
-func (s CreateDeploymentNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
-	if !s.IsDepNotFound() {
-		return v, false
-	}
-	return s.DepNotFound, true
-}
-
-// NewDepNotFoundCreateDeploymentNotFound returns new CreateDeploymentNotFound from DepNotFound.
-func NewDepNotFoundCreateDeploymentNotFound(v DepNotFound) CreateDeploymentNotFound {
-	var s CreateDeploymentNotFound
-	s.SetDepNotFound(v)
-	return s
-}
-
-// SetEnvProjectNotFound sets CreateDeploymentNotFound to EnvProjectNotFound.
-func (s *CreateDeploymentNotFound) SetEnvProjectNotFound(v EnvProjectNotFound) {
-	s.Type = EnvProjectNotFoundCreateDeploymentNotFound
-	s.EnvProjectNotFound = v
-}
-
-// GetEnvProjectNotFound returns EnvProjectNotFound and true boolean if CreateDeploymentNotFound is EnvProjectNotFound.
-func (s CreateDeploymentNotFound) GetEnvProjectNotFound() (v EnvProjectNotFound, ok bool) {
-	if !s.IsEnvProjectNotFound() {
-		return v, false
-	}
-	return s.EnvProjectNotFound, true
-}
-
-// NewEnvProjectNotFoundCreateDeploymentNotFound returns new CreateDeploymentNotFound from EnvProjectNotFound.
-func NewEnvProjectNotFoundCreateDeploymentNotFound(v EnvProjectNotFound) CreateDeploymentNotFound {
-	var s CreateDeploymentNotFound
-	s.SetEnvProjectNotFound(v)
-	return s
-}
-
-// SetProjNotFound sets CreateDeploymentNotFound to ProjNotFound.
-func (s *CreateDeploymentNotFound) SetProjNotFound(v ProjNotFound) {
-	s.Type = ProjNotFoundCreateDeploymentNotFound
-	s.ProjNotFound = v
-}
-
-// GetProjNotFound returns ProjNotFound and true boolean if CreateDeploymentNotFound is ProjNotFound.
-func (s CreateDeploymentNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
-	if !s.IsProjNotFound() {
-		return v, false
-	}
-	return s.ProjNotFound, true
-}
-
-// NewProjNotFoundCreateDeploymentNotFound returns new CreateDeploymentNotFound from ProjNotFound.
-func NewProjNotFoundCreateDeploymentNotFound(v ProjNotFound) CreateDeploymentNotFound {
-	var s CreateDeploymentNotFound
-	s.SetProjNotFound(v)
-	return s
-}
-
-// SetRelNotFound sets CreateDeploymentNotFound to RelNotFound.
-func (s *CreateDeploymentNotFound) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundCreateDeploymentNotFound
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if CreateDeploymentNotFound is RelNotFound.
-func (s CreateDeploymentNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundCreateDeploymentNotFound returns new CreateDeploymentNotFound from RelNotFound.
-func NewRelNotFoundCreateDeploymentNotFound(v RelNotFound) CreateDeploymentNotFound {
-	var s CreateDeploymentNotFound
-	s.SetRelNotFound(v)
-	return s
-}
-
-func (*CreateDeploymentNotFound) createDeploymentRes()         {}
-func (*CreateDeploymentNotFound) createPlatformDeploymentRes() {}
-
-type CreateDeploymentOK Deployment
-
-func (*CreateDeploymentOK) createDeploymentRes() {}
-
-// The release to make live, named by exactly one of `release_id` or `content_hash`, and the targets to
-// make it live on.
-// Ref: #
-type CreateDeploymentRequest struct {
-	// The release to make live.
-	ReleaseID OptReleaseID `json:"release_id"`
-	// The content digest of the release to make live, in full with its `sha256:` prefix.
-	ContentHash OptReleaseContentHash    `json:"content_hash"`
-	Targets     DeploymentTargetsRequest `json:"targets"`
-	// Preview URLs only. How long each preview stays live from this deployment; omitted, 7 days (`P7D`).
-	TTL OptPreviewTTL `json:"ttl"`
-	// Why this deployment happens. Omitted, the server records `deploy`.
-	Reason OptDeploymentReason `json:"reason"`
-	// A short free-form summary of why this deployment happened, recorded on its metadata.
-	Message OptString `json:"message"`
-	// Deploy only if the deployment this write replaces is this one: the project's newest primary
-	// deployment, or the newest deployment to any of the preview URLs. Otherwise the request fails with
-	// `409 dep.conflict` and nothing changes. Not stored.
-	ExpectedDeploymentID OptDeploymentID `json:"expected_deployment_id"`
-}
-
-// GetReleaseID returns the value of ReleaseID.
-func (s *CreateDeploymentRequest) GetReleaseID() OptReleaseID {
-	return s.ReleaseID
-}
-
-// GetContentHash returns the value of ContentHash.
-func (s *CreateDeploymentRequest) GetContentHash() OptReleaseContentHash {
-	return s.ContentHash
-}
-
-// GetTargets returns the value of Targets.
-func (s *CreateDeploymentRequest) GetTargets() DeploymentTargetsRequest {
-	return s.Targets
-}
-
-// GetTTL returns the value of TTL.
-func (s *CreateDeploymentRequest) GetTTL() OptPreviewTTL {
-	return s.TTL
-}
-
-// GetReason returns the value of Reason.
-func (s *CreateDeploymentRequest) GetReason() OptDeploymentReason {
-	return s.Reason
-}
-
-// GetMessage returns the value of Message.
-func (s *CreateDeploymentRequest) GetMessage() OptString {
-	return s.Message
-}
-
-// GetExpectedDeploymentID returns the value of ExpectedDeploymentID.
-func (s *CreateDeploymentRequest) GetExpectedDeploymentID() OptDeploymentID {
-	return s.ExpectedDeploymentID
-}
-
-// SetReleaseID sets the value of ReleaseID.
-func (s *CreateDeploymentRequest) SetReleaseID(val OptReleaseID) {
-	s.ReleaseID = val
-}
-
-// SetContentHash sets the value of ContentHash.
-func (s *CreateDeploymentRequest) SetContentHash(val OptReleaseContentHash) {
-	s.ContentHash = val
-}
-
-// SetTargets sets the value of Targets.
-func (s *CreateDeploymentRequest) SetTargets(val DeploymentTargetsRequest) {
-	s.Targets = val
-}
-
-// SetTTL sets the value of TTL.
-func (s *CreateDeploymentRequest) SetTTL(val OptPreviewTTL) {
-	s.TTL = val
-}
-
-// SetReason sets the value of Reason.
-func (s *CreateDeploymentRequest) SetReason(val OptDeploymentReason) {
-	s.Reason = val
-}
-
-// SetMessage sets the value of Message.
-func (s *CreateDeploymentRequest) SetMessage(val OptString) {
-	s.Message = val
-}
-
-// SetExpectedDeploymentID sets the value of ExpectedDeploymentID.
-func (s *CreateDeploymentRequest) SetExpectedDeploymentID(val OptDeploymentID) {
-	s.ExpectedDeploymentID = val
 }
 
 // CreateFlowBadRequest represents sum type.
@@ -25539,22 +24270,6 @@ func (s *CreatePlatformAdminRequest) SetUserID(val string) {
 	s.UserID = val
 }
 
-type CreatePlatformDeploymentCreated Deployment
-
-func (*CreatePlatformDeploymentCreated) createPlatformDeploymentRes() {}
-
-type CreatePlatformDeploymentOK Deployment
-
-func (*CreatePlatformDeploymentOK) createPlatformDeploymentRes() {}
-
-type CreatePlatformReleaseCreated Release
-
-func (*CreatePlatformReleaseCreated) createPlatformReleaseRes() {}
-
-type CreatePlatformReleaseOK Release
-
-func (*CreatePlatformReleaseOK) createPlatformReleaseRes() {}
-
 // CreateProjectBadRequest represents sum type.
 type CreateProjectBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -26366,513 +25081,6 @@ func (s *CreateProjectResponse) SetTeamID(val OptTeamID) {
 }
 
 func (*CreateProjectResponse) createProjectRes() {}
-
-// CreateReleaseBadRequest represents sum type.
-type CreateReleaseBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                   CreateReleaseBadRequestType
-	EvtInvalid             EvtInvalid
-	RelInvalid             RelInvalid
-	RelRevisionNotFound    RelRevisionNotFound
-	RelRevisionUnpinnable  RelRevisionUnpinnable
-	RelUnresolvedReference RelUnresolvedReference
-	ReqInvalid             ReqInvalid
-}
-
-// CreateReleaseBadRequestType is oneOf type of CreateReleaseBadRequest.
-type CreateReleaseBadRequestType string
-
-// Possible values for CreateReleaseBadRequestType.
-const (
-	EvtInvalidCreateReleaseBadRequest             CreateReleaseBadRequestType = "evt.invalid"
-	RelInvalidCreateReleaseBadRequest             CreateReleaseBadRequestType = "rel.invalid"
-	RelRevisionNotFoundCreateReleaseBadRequest    CreateReleaseBadRequestType = "rel.revision_not_found"
-	RelRevisionUnpinnableCreateReleaseBadRequest  CreateReleaseBadRequestType = "rel.revision_unpinnable"
-	RelUnresolvedReferenceCreateReleaseBadRequest CreateReleaseBadRequestType = "rel.unresolved_reference"
-	ReqInvalidCreateReleaseBadRequest             CreateReleaseBadRequestType = "req.invalid"
-)
-
-// IsEvtInvalid reports whether CreateReleaseBadRequest is EvtInvalid.
-func (s CreateReleaseBadRequest) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidCreateReleaseBadRequest
-}
-
-// IsRelInvalid reports whether CreateReleaseBadRequest is RelInvalid.
-func (s CreateReleaseBadRequest) IsRelInvalid() bool {
-	return s.Type == RelInvalidCreateReleaseBadRequest
-}
-
-// IsRelRevisionNotFound reports whether CreateReleaseBadRequest is RelRevisionNotFound.
-func (s CreateReleaseBadRequest) IsRelRevisionNotFound() bool {
-	return s.Type == RelRevisionNotFoundCreateReleaseBadRequest
-}
-
-// IsRelRevisionUnpinnable reports whether CreateReleaseBadRequest is RelRevisionUnpinnable.
-func (s CreateReleaseBadRequest) IsRelRevisionUnpinnable() bool {
-	return s.Type == RelRevisionUnpinnableCreateReleaseBadRequest
-}
-
-// IsRelUnresolvedReference reports whether CreateReleaseBadRequest is RelUnresolvedReference.
-func (s CreateReleaseBadRequest) IsRelUnresolvedReference() bool {
-	return s.Type == RelUnresolvedReferenceCreateReleaseBadRequest
-}
-
-// IsReqInvalid reports whether CreateReleaseBadRequest is ReqInvalid.
-func (s CreateReleaseBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidCreateReleaseBadRequest
-}
-
-// SetEvtInvalid sets CreateReleaseBadRequest to EvtInvalid.
-func (s *CreateReleaseBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidCreateReleaseBadRequest
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if CreateReleaseBadRequest is EvtInvalid.
-func (s CreateReleaseBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidCreateReleaseBadRequest returns new CreateReleaseBadRequest from EvtInvalid.
-func NewEvtInvalidCreateReleaseBadRequest(v EvtInvalid) CreateReleaseBadRequest {
-	var s CreateReleaseBadRequest
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetRelInvalid sets CreateReleaseBadRequest to RelInvalid.
-func (s *CreateReleaseBadRequest) SetRelInvalid(v RelInvalid) {
-	s.Type = RelInvalidCreateReleaseBadRequest
-	s.RelInvalid = v
-}
-
-// GetRelInvalid returns RelInvalid and true boolean if CreateReleaseBadRequest is RelInvalid.
-func (s CreateReleaseBadRequest) GetRelInvalid() (v RelInvalid, ok bool) {
-	if !s.IsRelInvalid() {
-		return v, false
-	}
-	return s.RelInvalid, true
-}
-
-// NewRelInvalidCreateReleaseBadRequest returns new CreateReleaseBadRequest from RelInvalid.
-func NewRelInvalidCreateReleaseBadRequest(v RelInvalid) CreateReleaseBadRequest {
-	var s CreateReleaseBadRequest
-	s.SetRelInvalid(v)
-	return s
-}
-
-// SetRelRevisionNotFound sets CreateReleaseBadRequest to RelRevisionNotFound.
-func (s *CreateReleaseBadRequest) SetRelRevisionNotFound(v RelRevisionNotFound) {
-	s.Type = RelRevisionNotFoundCreateReleaseBadRequest
-	s.RelRevisionNotFound = v
-}
-
-// GetRelRevisionNotFound returns RelRevisionNotFound and true boolean if CreateReleaseBadRequest is RelRevisionNotFound.
-func (s CreateReleaseBadRequest) GetRelRevisionNotFound() (v RelRevisionNotFound, ok bool) {
-	if !s.IsRelRevisionNotFound() {
-		return v, false
-	}
-	return s.RelRevisionNotFound, true
-}
-
-// NewRelRevisionNotFoundCreateReleaseBadRequest returns new CreateReleaseBadRequest from RelRevisionNotFound.
-func NewRelRevisionNotFoundCreateReleaseBadRequest(v RelRevisionNotFound) CreateReleaseBadRequest {
-	var s CreateReleaseBadRequest
-	s.SetRelRevisionNotFound(v)
-	return s
-}
-
-// SetRelRevisionUnpinnable sets CreateReleaseBadRequest to RelRevisionUnpinnable.
-func (s *CreateReleaseBadRequest) SetRelRevisionUnpinnable(v RelRevisionUnpinnable) {
-	s.Type = RelRevisionUnpinnableCreateReleaseBadRequest
-	s.RelRevisionUnpinnable = v
-}
-
-// GetRelRevisionUnpinnable returns RelRevisionUnpinnable and true boolean if CreateReleaseBadRequest is RelRevisionUnpinnable.
-func (s CreateReleaseBadRequest) GetRelRevisionUnpinnable() (v RelRevisionUnpinnable, ok bool) {
-	if !s.IsRelRevisionUnpinnable() {
-		return v, false
-	}
-	return s.RelRevisionUnpinnable, true
-}
-
-// NewRelRevisionUnpinnableCreateReleaseBadRequest returns new CreateReleaseBadRequest from RelRevisionUnpinnable.
-func NewRelRevisionUnpinnableCreateReleaseBadRequest(v RelRevisionUnpinnable) CreateReleaseBadRequest {
-	var s CreateReleaseBadRequest
-	s.SetRelRevisionUnpinnable(v)
-	return s
-}
-
-// SetRelUnresolvedReference sets CreateReleaseBadRequest to RelUnresolvedReference.
-func (s *CreateReleaseBadRequest) SetRelUnresolvedReference(v RelUnresolvedReference) {
-	s.Type = RelUnresolvedReferenceCreateReleaseBadRequest
-	s.RelUnresolvedReference = v
-}
-
-// GetRelUnresolvedReference returns RelUnresolvedReference and true boolean if CreateReleaseBadRequest is RelUnresolvedReference.
-func (s CreateReleaseBadRequest) GetRelUnresolvedReference() (v RelUnresolvedReference, ok bool) {
-	if !s.IsRelUnresolvedReference() {
-		return v, false
-	}
-	return s.RelUnresolvedReference, true
-}
-
-// NewRelUnresolvedReferenceCreateReleaseBadRequest returns new CreateReleaseBadRequest from RelUnresolvedReference.
-func NewRelUnresolvedReferenceCreateReleaseBadRequest(v RelUnresolvedReference) CreateReleaseBadRequest {
-	var s CreateReleaseBadRequest
-	s.SetRelUnresolvedReference(v)
-	return s
-}
-
-// SetReqInvalid sets CreateReleaseBadRequest to ReqInvalid.
-func (s *CreateReleaseBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidCreateReleaseBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if CreateReleaseBadRequest is ReqInvalid.
-func (s CreateReleaseBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidCreateReleaseBadRequest returns new CreateReleaseBadRequest from ReqInvalid.
-func NewReqInvalidCreateReleaseBadRequest(v ReqInvalid) CreateReleaseBadRequest {
-	var s CreateReleaseBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*CreateReleaseBadRequest) createPlatformReleaseRes() {}
-func (*CreateReleaseBadRequest) createReleaseRes()         {}
-
-// CreateReleaseConflict represents sum type.
-type CreateReleaseConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type          CreateReleaseConflictType
-	AppRegistered AppRegistered
-}
-
-// CreateReleaseConflictType is oneOf type of CreateReleaseConflict.
-type CreateReleaseConflictType string
-
-// Possible values for CreateReleaseConflictType.
-const (
-	AppRegisteredCreateReleaseConflict CreateReleaseConflictType = "app.registered"
-)
-
-// IsAppRegistered reports whether CreateReleaseConflict is AppRegistered.
-func (s CreateReleaseConflict) IsAppRegistered() bool {
-	return s.Type == AppRegisteredCreateReleaseConflict
-}
-
-// SetAppRegistered sets CreateReleaseConflict to AppRegistered.
-func (s *CreateReleaseConflict) SetAppRegistered(v AppRegistered) {
-	s.Type = AppRegisteredCreateReleaseConflict
-	s.AppRegistered = v
-}
-
-// GetAppRegistered returns AppRegistered and true boolean if CreateReleaseConflict is AppRegistered.
-func (s CreateReleaseConflict) GetAppRegistered() (v AppRegistered, ok bool) {
-	if !s.IsAppRegistered() {
-		return v, false
-	}
-	return s.AppRegistered, true
-}
-
-// NewAppRegisteredCreateReleaseConflict returns new CreateReleaseConflict from AppRegistered.
-func NewAppRegisteredCreateReleaseConflict(v AppRegistered) CreateReleaseConflict {
-	var s CreateReleaseConflict
-	s.SetAppRegistered(v)
-	return s
-}
-
-func (*CreateReleaseConflict) createPlatformReleaseRes() {}
-func (*CreateReleaseConflict) createReleaseRes()         {}
-
-type CreateReleaseCreated Release
-
-func (*CreateReleaseCreated) createReleaseRes() {}
-
-// CreateReleaseForbidden represents sum type.
-type CreateReleaseForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  CreateReleaseForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	RelPermissionDenied   RelPermissionDenied
-}
-
-// CreateReleaseForbiddenType is oneOf type of CreateReleaseForbidden.
-type CreateReleaseForbiddenType string
-
-// Possible values for CreateReleaseForbiddenType.
-const (
-	AuthProjectMismatchCreateReleaseForbidden   CreateReleaseForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientCreateReleaseForbidden CreateReleaseForbiddenType = "auth.scope_insufficient"
-	RelPermissionDeniedCreateReleaseForbidden   CreateReleaseForbiddenType = "rel.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether CreateReleaseForbidden is AuthProjectMismatch.
-func (s CreateReleaseForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchCreateReleaseForbidden
-}
-
-// IsAuthScopeInsufficient reports whether CreateReleaseForbidden is AuthScopeInsufficient.
-func (s CreateReleaseForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientCreateReleaseForbidden
-}
-
-// IsRelPermissionDenied reports whether CreateReleaseForbidden is RelPermissionDenied.
-func (s CreateReleaseForbidden) IsRelPermissionDenied() bool {
-	return s.Type == RelPermissionDeniedCreateReleaseForbidden
-}
-
-// SetAuthProjectMismatch sets CreateReleaseForbidden to AuthProjectMismatch.
-func (s *CreateReleaseForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchCreateReleaseForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if CreateReleaseForbidden is AuthProjectMismatch.
-func (s CreateReleaseForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchCreateReleaseForbidden returns new CreateReleaseForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchCreateReleaseForbidden(v AuthProjectMismatch) CreateReleaseForbidden {
-	var s CreateReleaseForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets CreateReleaseForbidden to AuthScopeInsufficient.
-func (s *CreateReleaseForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientCreateReleaseForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if CreateReleaseForbidden is AuthScopeInsufficient.
-func (s CreateReleaseForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientCreateReleaseForbidden returns new CreateReleaseForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientCreateReleaseForbidden(v AuthScopeInsufficient) CreateReleaseForbidden {
-	var s CreateReleaseForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetRelPermissionDenied sets CreateReleaseForbidden to RelPermissionDenied.
-func (s *CreateReleaseForbidden) SetRelPermissionDenied(v RelPermissionDenied) {
-	s.Type = RelPermissionDeniedCreateReleaseForbidden
-	s.RelPermissionDenied = v
-}
-
-// GetRelPermissionDenied returns RelPermissionDenied and true boolean if CreateReleaseForbidden is RelPermissionDenied.
-func (s CreateReleaseForbidden) GetRelPermissionDenied() (v RelPermissionDenied, ok bool) {
-	if !s.IsRelPermissionDenied() {
-		return v, false
-	}
-	return s.RelPermissionDenied, true
-}
-
-// NewRelPermissionDeniedCreateReleaseForbidden returns new CreateReleaseForbidden from RelPermissionDenied.
-func NewRelPermissionDeniedCreateReleaseForbidden(v RelPermissionDenied) CreateReleaseForbidden {
-	var s CreateReleaseForbidden
-	s.SetRelPermissionDenied(v)
-	return s
-}
-
-func (*CreateReleaseForbidden) createPlatformReleaseRes() {}
-func (*CreateReleaseForbidden) createReleaseRes()         {}
-
-// CreateReleaseNotFound represents sum type.
-type CreateReleaseNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type               CreateReleaseNotFoundType
-	RelNotFound        RelNotFound
-	RelProjectNotFound RelProjectNotFound
-}
-
-// CreateReleaseNotFoundType is oneOf type of CreateReleaseNotFound.
-type CreateReleaseNotFoundType string
-
-// Possible values for CreateReleaseNotFoundType.
-const (
-	RelNotFoundCreateReleaseNotFound        CreateReleaseNotFoundType = "rel.not_found"
-	RelProjectNotFoundCreateReleaseNotFound CreateReleaseNotFoundType = "rel.project_not_found"
-)
-
-// IsRelNotFound reports whether CreateReleaseNotFound is RelNotFound.
-func (s CreateReleaseNotFound) IsRelNotFound() bool {
-	return s.Type == RelNotFoundCreateReleaseNotFound
-}
-
-// IsRelProjectNotFound reports whether CreateReleaseNotFound is RelProjectNotFound.
-func (s CreateReleaseNotFound) IsRelProjectNotFound() bool {
-	return s.Type == RelProjectNotFoundCreateReleaseNotFound
-}
-
-// SetRelNotFound sets CreateReleaseNotFound to RelNotFound.
-func (s *CreateReleaseNotFound) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundCreateReleaseNotFound
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if CreateReleaseNotFound is RelNotFound.
-func (s CreateReleaseNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundCreateReleaseNotFound returns new CreateReleaseNotFound from RelNotFound.
-func NewRelNotFoundCreateReleaseNotFound(v RelNotFound) CreateReleaseNotFound {
-	var s CreateReleaseNotFound
-	s.SetRelNotFound(v)
-	return s
-}
-
-// SetRelProjectNotFound sets CreateReleaseNotFound to RelProjectNotFound.
-func (s *CreateReleaseNotFound) SetRelProjectNotFound(v RelProjectNotFound) {
-	s.Type = RelProjectNotFoundCreateReleaseNotFound
-	s.RelProjectNotFound = v
-}
-
-// GetRelProjectNotFound returns RelProjectNotFound and true boolean if CreateReleaseNotFound is RelProjectNotFound.
-func (s CreateReleaseNotFound) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
-	if !s.IsRelProjectNotFound() {
-		return v, false
-	}
-	return s.RelProjectNotFound, true
-}
-
-// NewRelProjectNotFoundCreateReleaseNotFound returns new CreateReleaseNotFound from RelProjectNotFound.
-func NewRelProjectNotFoundCreateReleaseNotFound(v RelProjectNotFound) CreateReleaseNotFound {
-	var s CreateReleaseNotFound
-	s.SetRelProjectNotFound(v)
-	return s
-}
-
-func (*CreateReleaseNotFound) createPlatformReleaseRes() {}
-func (*CreateReleaseNotFound) createReleaseRes()         {}
-
-type CreateReleaseOK Release
-
-func (*CreateReleaseOK) createReleaseRes() {}
-
-// One revision to pin. The handle is not supplied: it is the resource's own identifying field, so the
-// server reads it from the revision being pinned and records it on the release.
-// Ref: #
-type CreateReleasePointer struct {
-	Kind ReleasePointerKind `json:"kind"`
-	// The revision of that resource to pin. It must already exist in the project: this operation pins
-	// revisions, it does not create them.
-	//
-	// Not constrained to a prefixed ID. For `kind: schema` this is the schema's `$id`, a URL whenever the
-	// document supplied one and otherwise a generated `sch_*` value.
-	RevisionID string `json:"revision_id"`
-}
-
-// GetKind returns the value of Kind.
-func (s *CreateReleasePointer) GetKind() ReleasePointerKind {
-	return s.Kind
-}
-
-// GetRevisionID returns the value of RevisionID.
-func (s *CreateReleasePointer) GetRevisionID() string {
-	return s.RevisionID
-}
-
-// SetKind sets the value of Kind.
-func (s *CreateReleasePointer) SetKind(val ReleasePointerKind) {
-	s.Kind = val
-}
-
-// SetRevisionID sets the value of RevisionID.
-func (s *CreateReleasePointer) SetRevisionID(val string) {
-	s.RevisionID = val
-}
-
-// The set of revisions to bundle into a release, plus the metadata to record alongside it.
-//
-// `created_at` and `created_by` are derived server-side from the caller's authentication context and
-// are not accepted here.
-// Ref: #
-type CreateReleaseRequest struct {
-	// The revisions to pin. Must not be empty.
-	//
-	// A kind usually appears more than once: a project has several user schemas and several flow
-	// definitions, and each is pinned on its own. What a release cannot do is pin two revisions of the
-	// same resource. A second revision of the `human-user` schema is rejected rather than ordered, since a
-	// release describes one state of the project.
-	//
-	// The upper bound counts resources, not revisions, because one release pins at most one revision of
-	// each. It limits how much a project configures, not how often it changes.
-	Pointers []CreateReleasePointer `json:"pointers"`
-	// A short summary of what the release changes, analogous to a git commit message. Recorded on the
-	// release and shown when listing releases.
-	Message OptString `json:"message"`
-	// The source commit the caller was operating from.
-	GitSha OptString `json:"git_sha"`
-	// Set when the working tree had uncommitted changes, so the release content does not correspond
-	// exactly to `git_sha`.
-	GitDirty OptBool `json:"git_dirty"`
-}
-
-// GetPointers returns the value of Pointers.
-func (s *CreateReleaseRequest) GetPointers() []CreateReleasePointer {
-	return s.Pointers
-}
-
-// GetMessage returns the value of Message.
-func (s *CreateReleaseRequest) GetMessage() OptString {
-	return s.Message
-}
-
-// GetGitSha returns the value of GitSha.
-func (s *CreateReleaseRequest) GetGitSha() OptString {
-	return s.GitSha
-}
-
-// GetGitDirty returns the value of GitDirty.
-func (s *CreateReleaseRequest) GetGitDirty() OptBool {
-	return s.GitDirty
-}
-
-// SetPointers sets the value of Pointers.
-func (s *CreateReleaseRequest) SetPointers(val []CreateReleasePointer) {
-	s.Pointers = val
-}
-
-// SetMessage sets the value of Message.
-func (s *CreateReleaseRequest) SetMessage(val OptString) {
-	s.Message = val
-}
-
-// SetGitSha sets the value of GitSha.
-func (s *CreateReleaseRequest) SetGitSha(val OptString) {
-	s.GitSha = val
-}
-
-// SetGitDirty sets the value of GitDirty.
-func (s *CreateReleaseRequest) SetGitDirty(val OptBool) {
-	s.GitDirty = val
-}
 
 // CreateRoleAssignmentAccepted is response for CreateRoleAssignment operation.
 type CreateRoleAssignmentAccepted struct{}
@@ -31796,59 +30004,6 @@ func (*DeleteVariableNotFound) deleteVariableRes()         {}
 
 // Merged schema.
 // Ref: #
-type DepInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptDepInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *DepInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *DepInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *DepInvalid) GetDetails() OptDepInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *DepInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *DepInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *DepInvalid) SetDetails(val OptDepInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type DepInvalidDetails map[string]jx.Raw
-
-func (s *DepInvalidDetails) init() DepInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
 type DepNotFound struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -31952,314 +30107,6 @@ func (s *DepPermissionDeniedDetails) init() DepPermissionDeniedDetails {
 	}
 	return m
 }
-
-// Merged schema.
-// Ref: #
-type DepVariablesMissing struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptDepVariablesMissingDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *DepVariablesMissing) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *DepVariablesMissing) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *DepVariablesMissing) GetDetails() OptDepVariablesMissingDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *DepVariablesMissing) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *DepVariablesMissing) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *DepVariablesMissing) SetDetails(val OptDepVariablesMissingDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type DepVariablesMissingDetails map[string]jx.Raw
-
-func (s *DepVariablesMissingDetails) init() DepVariablesMissingDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type DepVariablesNotSecret struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptDepVariablesNotSecretDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *DepVariablesNotSecret) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *DepVariablesNotSecret) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *DepVariablesNotSecret) GetDetails() OptDepVariablesNotSecretDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *DepVariablesNotSecret) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *DepVariablesNotSecret) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *DepVariablesNotSecret) SetDetails(val OptDepVariablesNotSecretDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type DepVariablesNotSecretDetails map[string]jx.Raw
-
-func (s *DepVariablesNotSecretDetails) init() DepVariablesNotSecretDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// An immutable record of a release made live on a set of origins. A release is a snapshot of the
-// project's configuration, and a deployment freezes the project's variable values with it. Deploying
-// and rolling back each append one, so the history is the audit trail.
-//
-// A primary origin serves the project's newest primary deployment if that deployment names it, so one
-// added later serves nothing until the next deployment to `primary`. Requests with no origin get the
-// same deployment. A preview URL serves the newest deployment to it while its preview is live.
-//
-// Every field is fixed at creation except `status`, which is read as of now.
-// Ref: #
-type Deployment struct {
-	// The deployment ID, opaque and immutable, assigned at creation.
-	ID DeploymentID `json:"id"`
-	// The project this deployment belongs to.
-	ProjectID ProjectID `json:"project_id"`
-	// The release this deployment made live. Always the release ID, also when the request named the
-	// release by `content_hash`.
-	ReleaseID ReleaseID      `json:"release_id"`
-	Kind      DeploymentKind `json:"kind"`
-	// The resolved origins, sorted. For `primary`, the project's primary origins at creation. The live
-	// view lists only the targets still served.
-	Targets []DeploymentTarget `json:"targets"`
-	Status  DeploymentStatus   `json:"status"`
-	// When the deployment was created.
-	DeployedAt time.Time          `json:"deployed_at"`
-	Metadata   DeploymentMetadata `json:"metadata"`
-	// The release named by `release_id`, present only when the request asked for it with
-	// `expand: ["release"]`, in the same representation `GET /releases/{release_id}` serves. Absent means
-	// it was not requested.
-	Release OptRelease `json:"release"`
-}
-
-// GetID returns the value of ID.
-func (s *Deployment) GetID() DeploymentID {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *Deployment) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
-// GetReleaseID returns the value of ReleaseID.
-func (s *Deployment) GetReleaseID() ReleaseID {
-	return s.ReleaseID
-}
-
-// GetKind returns the value of Kind.
-func (s *Deployment) GetKind() DeploymentKind {
-	return s.Kind
-}
-
-// GetTargets returns the value of Targets.
-func (s *Deployment) GetTargets() []DeploymentTarget {
-	return s.Targets
-}
-
-// GetStatus returns the value of Status.
-func (s *Deployment) GetStatus() DeploymentStatus {
-	return s.Status
-}
-
-// GetDeployedAt returns the value of DeployedAt.
-func (s *Deployment) GetDeployedAt() time.Time {
-	return s.DeployedAt
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *Deployment) GetMetadata() DeploymentMetadata {
-	return s.Metadata
-}
-
-// GetRelease returns the value of Release.
-func (s *Deployment) GetRelease() OptRelease {
-	return s.Release
-}
-
-// SetID sets the value of ID.
-func (s *Deployment) SetID(val DeploymentID) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *Deployment) SetProjectID(val ProjectID) {
-	s.ProjectID = val
-}
-
-// SetReleaseID sets the value of ReleaseID.
-func (s *Deployment) SetReleaseID(val ReleaseID) {
-	s.ReleaseID = val
-}
-
-// SetKind sets the value of Kind.
-func (s *Deployment) SetKind(val DeploymentKind) {
-	s.Kind = val
-}
-
-// SetTargets sets the value of Targets.
-func (s *Deployment) SetTargets(val []DeploymentTarget) {
-	s.Targets = val
-}
-
-// SetStatus sets the value of Status.
-func (s *Deployment) SetStatus(val DeploymentStatus) {
-	s.Status = val
-}
-
-// SetDeployedAt sets the value of DeployedAt.
-func (s *Deployment) SetDeployedAt(val time.Time) {
-	s.DeployedAt = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *Deployment) SetMetadata(val DeploymentMetadata) {
-	s.Metadata = val
-}
-
-// SetRelease sets the value of Release.
-func (s *Deployment) SetRelease(val OptRelease) {
-	s.Release = val
-}
-
-func (*Deployment) getDeploymentRes()         {}
-func (*Deployment) getPlatformDeploymentRes() {}
-
-// The deployment conflicts with the project, told apart by `code`: `dep.conflict` (guard mismatch) or
-// `rel.revoked`.
-// Ref: #
-// DeploymentConflict represents sum type.
-type DeploymentConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                    DeploymentConflictType
-	DeploymentGuardConflict DeploymentGuardConflict
-	ReleaseRevokedConflict  ReleaseRevokedConflict
-}
-
-// DeploymentConflictType is oneOf type of DeploymentConflict.
-type DeploymentConflictType string
-
-// Possible values for DeploymentConflictType.
-const (
-	DeploymentGuardConflictDeploymentConflict DeploymentConflictType = "dep.conflict"
-	ReleaseRevokedConflictDeploymentConflict  DeploymentConflictType = "rel.revoked"
-)
-
-// IsDeploymentGuardConflict reports whether DeploymentConflict is DeploymentGuardConflict.
-func (s DeploymentConflict) IsDeploymentGuardConflict() bool {
-	return s.Type == DeploymentGuardConflictDeploymentConflict
-}
-
-// IsReleaseRevokedConflict reports whether DeploymentConflict is ReleaseRevokedConflict.
-func (s DeploymentConflict) IsReleaseRevokedConflict() bool {
-	return s.Type == ReleaseRevokedConflictDeploymentConflict
-}
-
-// SetDeploymentGuardConflict sets DeploymentConflict to DeploymentGuardConflict.
-func (s *DeploymentConflict) SetDeploymentGuardConflict(v DeploymentGuardConflict) {
-	s.Type = DeploymentGuardConflictDeploymentConflict
-	s.DeploymentGuardConflict = v
-}
-
-// GetDeploymentGuardConflict returns DeploymentGuardConflict and true boolean if DeploymentConflict is DeploymentGuardConflict.
-func (s DeploymentConflict) GetDeploymentGuardConflict() (v DeploymentGuardConflict, ok bool) {
-	if !s.IsDeploymentGuardConflict() {
-		return v, false
-	}
-	return s.DeploymentGuardConflict, true
-}
-
-// NewDeploymentGuardConflictDeploymentConflict returns new DeploymentConflict from DeploymentGuardConflict.
-func NewDeploymentGuardConflictDeploymentConflict(v DeploymentGuardConflict) DeploymentConflict {
-	var s DeploymentConflict
-	s.SetDeploymentGuardConflict(v)
-	return s
-}
-
-// SetReleaseRevokedConflict sets DeploymentConflict to ReleaseRevokedConflict.
-func (s *DeploymentConflict) SetReleaseRevokedConflict(v ReleaseRevokedConflict) {
-	s.Type = ReleaseRevokedConflictDeploymentConflict
-	s.ReleaseRevokedConflict = v
-}
-
-// GetReleaseRevokedConflict returns ReleaseRevokedConflict and true boolean if DeploymentConflict is ReleaseRevokedConflict.
-func (s DeploymentConflict) GetReleaseRevokedConflict() (v ReleaseRevokedConflict, ok bool) {
-	if !s.IsReleaseRevokedConflict() {
-		return v, false
-	}
-	return s.ReleaseRevokedConflict, true
-}
-
-// NewReleaseRevokedConflictDeploymentConflict returns new DeploymentConflict from ReleaseRevokedConflict.
-func NewReleaseRevokedConflictDeploymentConflict(v ReleaseRevokedConflict) DeploymentConflict {
-	var s DeploymentConflict
-	s.SetReleaseRevokedConflict(v)
-	return s
-}
-
-func (*DeploymentConflict) createDeploymentRes()           {}
-func (*DeploymentConflict) createPlatformDeploymentRes()   {}
-func (*DeploymentConflict) rollbackDeploymentRes()         {}
-func (*DeploymentConflict) rollbackPlatformDeploymentRes() {}
 
 // Merged schema.
 // Ref: #
@@ -32814,622 +30661,6 @@ func (s *DeploymentCreatedPayload) SetRollbackTo(val OptString) {
 	s.RollbackTo = val
 }
 
-// A related object to embed on each returned deployment.
-//
-//   - `release`: the release this deployment made live, as `release` on each deployment, in the same
-//     representation `GET /releases/{release_id}` serves. The property is omitted when not requested,
-//     so "did not ask" is distinguishable from asked-for content. There is one release per deployment,
-//     so there is no cap and no truncation flag.
-//     Requires `release.read` in addition to `deployment.read`.
-//
-// Ref: #
-type DeploymentExpand string
-
-const (
-	DeploymentExpandRelease DeploymentExpand = "release"
-)
-
-// AllValues returns all DeploymentExpand values.
-func (DeploymentExpand) AllValues() []DeploymentExpand {
-	return []DeploymentExpand{
-		DeploymentExpandRelease,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s DeploymentExpand) MarshalText() ([]byte, error) {
-	switch s {
-	case DeploymentExpandRelease:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *DeploymentExpand) UnmarshalText(data []byte) error {
-	switch DeploymentExpand(data) {
-	case DeploymentExpandRelease:
-		*s = DeploymentExpandRelease
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// `expected_deployment_id` is not the deployment this write replaces.
-// Ref: #
-type DeploymentGuardConflict struct {
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string                         `json:"message"`
-	Details DeploymentGuardConflictDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *DeploymentGuardConflict) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *DeploymentGuardConflict) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *DeploymentGuardConflict) GetDetails() DeploymentGuardConflictDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *DeploymentGuardConflict) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *DeploymentGuardConflict) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *DeploymentGuardConflict) SetDetails(val DeploymentGuardConflictDetails) {
-	s.Details = val
-}
-
-type DeploymentGuardConflictDetails struct {
-	// The deployment this write replaces, null when there is none. Retry with its ID as
-	// `expected_deployment_id`.
-	Deployment NilDeployment `json:"deployment"`
-}
-
-// GetDeployment returns the value of Deployment.
-func (s *DeploymentGuardConflictDetails) GetDeployment() NilDeployment {
-	return s.Deployment
-}
-
-// SetDeployment sets the value of Deployment.
-func (s *DeploymentGuardConflictDetails) SetDeployment(val NilDeployment) {
-	s.Deployment = val
-}
-
-type DeploymentID string
-
-// `primary` for the project's primary origins, `preview` for preview URLs.
-// Ref: #
-type DeploymentKind string
-
-const (
-	DeploymentKindPrimary DeploymentKind = "primary"
-	DeploymentKindPreview DeploymentKind = "preview"
-)
-
-// AllValues returns all DeploymentKind values.
-func (DeploymentKind) AllValues() []DeploymentKind {
-	return []DeploymentKind{
-		DeploymentKindPrimary,
-		DeploymentKindPreview,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s DeploymentKind) MarshalText() ([]byte, error) {
-	switch s {
-	case DeploymentKindPrimary:
-		return []byte(s), nil
-	case DeploymentKindPreview:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *DeploymentKind) UnmarshalText(data []byte) error {
-	switch DeploymentKind(data) {
-	case DeploymentKindPrimary:
-		*s = DeploymentKindPrimary
-		return nil
-	case DeploymentKindPreview:
-		*s = DeploymentKindPreview
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Why the release went live and who made it happen.
-// Ref: #
-type DeploymentMetadata struct {
-	Reason DeploymentReason `json:"reason"`
-	// The caller-supplied summary of why this deployment happened, analogous to a git commit message.
-	Message OptNilString `json:"message"`
-	// The deployment a rollback went back to; null otherwise.
-	RollbackTo OptNilDeploymentID `json:"rollback_to"`
-	// The identity that created the deployment. Null when the caller is a machine principal carrying no
-	// user identity, as from CI.
-	DeployedBy OptNilString `json:"deployed_by"`
-	// What kind of principal `deployed_by` names.
-	DeployedByType OptNilDeploymentMetadataDeployedByType `json:"deployed_by_type"`
-}
-
-// GetReason returns the value of Reason.
-func (s *DeploymentMetadata) GetReason() DeploymentReason {
-	return s.Reason
-}
-
-// GetMessage returns the value of Message.
-func (s *DeploymentMetadata) GetMessage() OptNilString {
-	return s.Message
-}
-
-// GetRollbackTo returns the value of RollbackTo.
-func (s *DeploymentMetadata) GetRollbackTo() OptNilDeploymentID {
-	return s.RollbackTo
-}
-
-// GetDeployedBy returns the value of DeployedBy.
-func (s *DeploymentMetadata) GetDeployedBy() OptNilString {
-	return s.DeployedBy
-}
-
-// GetDeployedByType returns the value of DeployedByType.
-func (s *DeploymentMetadata) GetDeployedByType() OptNilDeploymentMetadataDeployedByType {
-	return s.DeployedByType
-}
-
-// SetReason sets the value of Reason.
-func (s *DeploymentMetadata) SetReason(val DeploymentReason) {
-	s.Reason = val
-}
-
-// SetMessage sets the value of Message.
-func (s *DeploymentMetadata) SetMessage(val OptNilString) {
-	s.Message = val
-}
-
-// SetRollbackTo sets the value of RollbackTo.
-func (s *DeploymentMetadata) SetRollbackTo(val OptNilDeploymentID) {
-	s.RollbackTo = val
-}
-
-// SetDeployedBy sets the value of DeployedBy.
-func (s *DeploymentMetadata) SetDeployedBy(val OptNilString) {
-	s.DeployedBy = val
-}
-
-// SetDeployedByType sets the value of DeployedByType.
-func (s *DeploymentMetadata) SetDeployedByType(val OptNilDeploymentMetadataDeployedByType) {
-	s.DeployedByType = val
-}
-
-type DeploymentMetadataDeployedByType string
-
-const (
-	DeploymentMetadataDeployedByTypeHuman   DeploymentMetadataDeployedByType = "human"
-	DeploymentMetadataDeployedByTypeService DeploymentMetadataDeployedByType = "service"
-	DeploymentMetadataDeployedByTypeSystem  DeploymentMetadataDeployedByType = "system"
-	DeploymentMetadataDeployedByTypeAgent   DeploymentMetadataDeployedByType = "agent"
-)
-
-// AllValues returns all DeploymentMetadataDeployedByType values.
-func (DeploymentMetadataDeployedByType) AllValues() []DeploymentMetadataDeployedByType {
-	return []DeploymentMetadataDeployedByType{
-		DeploymentMetadataDeployedByTypeHuman,
-		DeploymentMetadataDeployedByTypeService,
-		DeploymentMetadataDeployedByTypeSystem,
-		DeploymentMetadataDeployedByTypeAgent,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s DeploymentMetadataDeployedByType) MarshalText() ([]byte, error) {
-	switch s {
-	case DeploymentMetadataDeployedByTypeHuman:
-		return []byte(s), nil
-	case DeploymentMetadataDeployedByTypeService:
-		return []byte(s), nil
-	case DeploymentMetadataDeployedByTypeSystem:
-		return []byte(s), nil
-	case DeploymentMetadataDeployedByTypeAgent:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *DeploymentMetadataDeployedByType) UnmarshalText(data []byte) error {
-	switch DeploymentMetadataDeployedByType(data) {
-	case DeploymentMetadataDeployedByTypeHuman:
-		*s = DeploymentMetadataDeployedByTypeHuman
-		return nil
-	case DeploymentMetadataDeployedByTypeService:
-		*s = DeploymentMetadataDeployedByTypeService
-		return nil
-	case DeploymentMetadataDeployedByTypeSystem:
-		*s = DeploymentMetadataDeployedByTypeSystem
-		return nil
-	case DeploymentMetadataDeployedByTypeAgent:
-		*s = DeploymentMetadataDeployedByTypeAgent
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type DeploymentPreviewUrls []string
-
-// Every primary origin of the project, and every request with no `Origin`.
-// Ref: #
-type DeploymentPrimaryTarget string
-
-const (
-	DeploymentPrimaryTargetPrimary DeploymentPrimaryTarget = "primary"
-)
-
-// AllValues returns all DeploymentPrimaryTarget values.
-func (DeploymentPrimaryTarget) AllValues() []DeploymentPrimaryTarget {
-	return []DeploymentPrimaryTarget{
-		DeploymentPrimaryTargetPrimary,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s DeploymentPrimaryTarget) MarshalText() ([]byte, error) {
-	switch s {
-	case DeploymentPrimaryTargetPrimary:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *DeploymentPrimaryTarget) UnmarshalText(data []byte) error {
-	switch DeploymentPrimaryTarget(data) {
-	case DeploymentPrimaryTargetPrimary:
-		*s = DeploymentPrimaryTargetPrimary
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Why the deployment was created: `deploy`, or `rollback` when an earlier release goes live again. The
-// rollback operation always records `rollback`; `POST /deployments` may too, and then `rollback_to` is
-// null.
-// Ref: #
-type DeploymentReason string
-
-const (
-	DeploymentReasonDeploy   DeploymentReason = "deploy"
-	DeploymentReasonRollback DeploymentReason = "rollback"
-)
-
-// AllValues returns all DeploymentReason values.
-func (DeploymentReason) AllValues() []DeploymentReason {
-	return []DeploymentReason{
-		DeploymentReasonDeploy,
-		DeploymentReasonRollback,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s DeploymentReason) MarshalText() ([]byte, error) {
-	switch s {
-	case DeploymentReasonDeploy:
-		return []byte(s), nil
-	case DeploymentReasonRollback:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *DeploymentReason) UnmarshalText(data []byte) error {
-	switch DeploymentReason(data) {
-	case DeploymentReasonDeploy:
-		*s = DeploymentReasonDeploy
-		return nil
-	case DeploymentReasonRollback:
-		*s = DeploymentReasonRollback
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Whether the deployment serves its release now.
-//
-//   - `live`: the project's newest primary deployment, or a preview deployment that one of its preview
-//     URLs still serves.
-//   - `inactive`: a later deployment replaced it, or its previews expired or were removed.
-//
-// Ref: #
-type DeploymentStatus string
-
-const (
-	DeploymentStatusLive     DeploymentStatus = "live"
-	DeploymentStatusInactive DeploymentStatus = "inactive"
-)
-
-// AllValues returns all DeploymentStatus values.
-func (DeploymentStatus) AllValues() []DeploymentStatus {
-	return []DeploymentStatus{
-		DeploymentStatusLive,
-		DeploymentStatusInactive,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s DeploymentStatus) MarshalText() ([]byte, error) {
-	switch s {
-	case DeploymentStatusLive:
-		return []byte(s), nil
-	case DeploymentStatusInactive:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *DeploymentStatus) UnmarshalText(data []byte) error {
-	switch DeploymentStatus(data) {
-	case DeploymentStatusLive:
-		*s = DeploymentStatusLive
-		return nil
-	case DeploymentStatusInactive:
-		*s = DeploymentStatusInactive
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// One origin a deployment made its release live on.
-// Ref: #
-type DeploymentTarget struct {
-	Origin Origin `json:"origin"`
-}
-
-// GetOrigin returns the value of Origin.
-func (s *DeploymentTarget) GetOrigin() Origin {
-	return s.Origin
-}
-
-// SetOrigin sets the value of Origin.
-func (s *DeploymentTarget) SetOrigin(val Origin) {
-	s.Origin = val
-}
-
-// Where the release goes live: `primary`, every primary origin of the project, or a list of preview
-// URLs.
-// Ref: #
-// DeploymentTargetsRequest represents sum type.
-type DeploymentTargetsRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                    DeploymentTargetsRequestType
-	DeploymentPrimaryTarget DeploymentPrimaryTarget
-	DeploymentPreviewUrls   DeploymentPreviewUrls
-}
-
-// DeploymentTargetsRequestType is oneOf type of DeploymentTargetsRequest.
-type DeploymentTargetsRequestType string
-
-// Possible values for DeploymentTargetsRequestType.
-const (
-	DeploymentPrimaryTargetDeploymentTargetsRequest DeploymentTargetsRequestType = "DeploymentPrimaryTarget"
-	DeploymentPreviewUrlsDeploymentTargetsRequest   DeploymentTargetsRequestType = "DeploymentPreviewUrls"
-)
-
-// IsDeploymentPrimaryTarget reports whether DeploymentTargetsRequest is DeploymentPrimaryTarget.
-func (s DeploymentTargetsRequest) IsDeploymentPrimaryTarget() bool {
-	return s.Type == DeploymentPrimaryTargetDeploymentTargetsRequest
-}
-
-// IsDeploymentPreviewUrls reports whether DeploymentTargetsRequest is DeploymentPreviewUrls.
-func (s DeploymentTargetsRequest) IsDeploymentPreviewUrls() bool {
-	return s.Type == DeploymentPreviewUrlsDeploymentTargetsRequest
-}
-
-// SetDeploymentPrimaryTarget sets DeploymentTargetsRequest to DeploymentPrimaryTarget.
-func (s *DeploymentTargetsRequest) SetDeploymentPrimaryTarget(v DeploymentPrimaryTarget) {
-	s.Type = DeploymentPrimaryTargetDeploymentTargetsRequest
-	s.DeploymentPrimaryTarget = v
-}
-
-// GetDeploymentPrimaryTarget returns DeploymentPrimaryTarget and true boolean if DeploymentTargetsRequest is DeploymentPrimaryTarget.
-func (s DeploymentTargetsRequest) GetDeploymentPrimaryTarget() (v DeploymentPrimaryTarget, ok bool) {
-	if !s.IsDeploymentPrimaryTarget() {
-		return v, false
-	}
-	return s.DeploymentPrimaryTarget, true
-}
-
-// NewDeploymentPrimaryTargetDeploymentTargetsRequest returns new DeploymentTargetsRequest from DeploymentPrimaryTarget.
-func NewDeploymentPrimaryTargetDeploymentTargetsRequest(v DeploymentPrimaryTarget) DeploymentTargetsRequest {
-	var s DeploymentTargetsRequest
-	s.SetDeploymentPrimaryTarget(v)
-	return s
-}
-
-// SetDeploymentPreviewUrls sets DeploymentTargetsRequest to DeploymentPreviewUrls.
-func (s *DeploymentTargetsRequest) SetDeploymentPreviewUrls(v DeploymentPreviewUrls) {
-	s.Type = DeploymentPreviewUrlsDeploymentTargetsRequest
-	s.DeploymentPreviewUrls = v
-}
-
-// GetDeploymentPreviewUrls returns DeploymentPreviewUrls and true boolean if DeploymentTargetsRequest is DeploymentPreviewUrls.
-func (s DeploymentTargetsRequest) GetDeploymentPreviewUrls() (v DeploymentPreviewUrls, ok bool) {
-	if !s.IsDeploymentPreviewUrls() {
-		return v, false
-	}
-	return s.DeploymentPreviewUrls, true
-}
-
-// NewDeploymentPreviewUrlsDeploymentTargetsRequest returns new DeploymentTargetsRequest from DeploymentPreviewUrls.
-func NewDeploymentPreviewUrlsDeploymentTargetsRequest(v DeploymentPreviewUrls) DeploymentTargetsRequest {
-	var s DeploymentTargetsRequest
-	s.SetDeploymentPreviewUrls(v)
-	return s
-}
-
-// The release references variables the project holds no value for.
-// Ref: #
-type DeploymentVariablesMissing struct {
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string                            `json:"message"`
-	Details DeploymentVariablesMissingDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *DeploymentVariablesMissing) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *DeploymentVariablesMissing) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *DeploymentVariablesMissing) GetDetails() DeploymentVariablesMissingDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *DeploymentVariablesMissing) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *DeploymentVariablesMissing) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *DeploymentVariablesMissing) SetDetails(val DeploymentVariablesMissingDetails) {
-	s.Details = val
-}
-
-type DeploymentVariablesMissingDetails struct {
-	// The kind whose variable values the deployment would freeze.
-	Kind DeploymentKind `json:"kind"`
-	// Every variable the release references with no value stored for that kind, sorted.
-	Names []string `json:"names"`
-}
-
-// GetKind returns the value of Kind.
-func (s *DeploymentVariablesMissingDetails) GetKind() DeploymentKind {
-	return s.Kind
-}
-
-// GetNames returns the value of Names.
-func (s *DeploymentVariablesMissingDetails) GetNames() []string {
-	return s.Names
-}
-
-// SetKind sets the value of Kind.
-func (s *DeploymentVariablesMissingDetails) SetKind(val DeploymentKind) {
-	s.Kind = val
-}
-
-// SetNames sets the value of Names.
-func (s *DeploymentVariablesMissingDetails) SetNames(val []string) {
-	s.Names = val
-}
-
-// The release names variables as a client secret, of an application client or an identity provider,
-// that the project holds as plain values, or as secrets that are not a non-empty string.
-// Ref: #
-type DeploymentVariablesNotSecret struct {
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string                              `json:"message"`
-	Details DeploymentVariablesNotSecretDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *DeploymentVariablesNotSecret) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *DeploymentVariablesNotSecret) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *DeploymentVariablesNotSecret) GetDetails() DeploymentVariablesNotSecretDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *DeploymentVariablesNotSecret) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *DeploymentVariablesNotSecret) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *DeploymentVariablesNotSecret) SetDetails(val DeploymentVariablesNotSecretDetails) {
-	s.Details = val
-}
-
-type DeploymentVariablesNotSecretDetails struct {
-	// The kind whose variable values the deployment would freeze.
-	Kind DeploymentKind `json:"kind"`
-	// Every variable the release names as a client secret that is stored for that kind as a plain value,
-	// or as a secret that is not a non-empty string, sorted.
-	Names []string `json:"names"`
-}
-
-// GetKind returns the value of Kind.
-func (s *DeploymentVariablesNotSecretDetails) GetKind() DeploymentKind {
-	return s.Kind
-}
-
-// GetNames returns the value of Names.
-func (s *DeploymentVariablesNotSecretDetails) GetNames() []string {
-	return s.Names
-}
-
-// SetKind sets the value of Kind.
-func (s *DeploymentVariablesNotSecretDetails) SetKind(val DeploymentKind) {
-	s.Kind = val
-}
-
-// SetNames sets the value of Names.
-func (s *DeploymentVariablesNotSecretDetails) SetNames(val []string) {
-	s.Names = val
-}
-
 // Merged schema.
 // Ref: #
 type DlgNotFound struct {
@@ -33902,8 +31133,6 @@ func (s *ErrorDetailsStatusCode) SetResponse(val ErrorDetails) {
 func (*ErrorDetailsStatusCode) acceptInvitationRes()                        {}
 func (*ErrorDetailsStatusCode) addPlatformOriginRes()                       {}
 func (*ErrorDetailsStatusCode) addProjectOriginRes()                        {}
-func (*ErrorDetailsStatusCode) buildPlatformReleaseRes()                    {}
-func (*ErrorDetailsStatusCode) buildReleaseRes()                            {}
 func (*ErrorDetailsStatusCode) cancelInvitationRes()                        {}
 func (*ErrorDetailsStatusCode) completePlatformUserPasskeyRegistrationRes() {}
 func (*ErrorDetailsStatusCode) completeProjectClaimRes()                    {}
@@ -33911,7 +31140,6 @@ func (*ErrorDetailsStatusCode) completeUserPasskeyRegistrationRes()         {}
 func (*ErrorDetailsStatusCode) createAuthAttemptChallengeRes()              {}
 func (*ErrorDetailsStatusCode) createAuthAttemptHandoffRes()                {}
 func (*ErrorDetailsStatusCode) createAuthAttemptRes()                       {}
-func (*ErrorDetailsStatusCode) createDeploymentRes()                        {}
 func (*ErrorDetailsStatusCode) createFlowRes()                              {}
 func (*ErrorDetailsStatusCode) createInvitationRes()                        {}
 func (*ErrorDetailsStatusCode) createMyPersonalAccessTokenRes()             {}
@@ -33919,9 +31147,7 @@ func (*ErrorDetailsStatusCode) createPlatformAdminRes()                     {}
 func (*ErrorDetailsStatusCode) createPlatformAuthAttemptChallengeRes()      {}
 func (*ErrorDetailsStatusCode) createPlatformAuthAttemptHandoffRes()        {}
 func (*ErrorDetailsStatusCode) createPlatformAuthAttemptRes()               {}
-func (*ErrorDetailsStatusCode) createPlatformDeploymentRes()                {}
 func (*ErrorDetailsStatusCode) createPlatformFlowRes()                      {}
-func (*ErrorDetailsStatusCode) createPlatformReleaseRes()                   {}
 func (*ErrorDetailsStatusCode) createPlatformSessionRes()                   {}
 func (*ErrorDetailsStatusCode) createPlatformTeamMembershipRes()            {}
 func (*ErrorDetailsStatusCode) createPlatformTeamRes()                      {}
@@ -33929,7 +31155,6 @@ func (*ErrorDetailsStatusCode) createPlatformUserPasskeyRegistrationRes()   {}
 func (*ErrorDetailsStatusCode) createPlatformUserRes()                      {}
 func (*ErrorDetailsStatusCode) createProjectClaimRes()                      {}
 func (*ErrorDetailsStatusCode) createProjectRes()                           {}
-func (*ErrorDetailsStatusCode) createReleaseRes()                           {}
 func (*ErrorDetailsStatusCode) createRoleAssignmentRes()                    {}
 func (*ErrorDetailsStatusCode) createSessionRes()                           {}
 func (*ErrorDetailsStatusCode) createTeamMembershipRes()                    {}
@@ -33957,7 +31182,6 @@ func (*ErrorDetailsStatusCode) getAuthAttemptRes()                          {}
 func (*ErrorDetailsStatusCode) getBrandingRes()                             {}
 func (*ErrorDetailsStatusCode) getConfigurationRes()                        {}
 func (*ErrorDetailsStatusCode) getDelegationRes()                           {}
-func (*ErrorDetailsStatusCode) getDeploymentRes()                           {}
 func (*ErrorDetailsStatusCode) getEventRes()                                {}
 func (*ErrorDetailsStatusCode) getFlowDefinitionRes()                       {}
 func (*ErrorDetailsStatusCode) getFlowStepRes()                             {}
@@ -33982,7 +31206,6 @@ func (*ErrorDetailsStatusCode) getPlatformAuthAttemptRes()                  {}
 func (*ErrorDetailsStatusCode) getPlatformBrandingRes()                     {}
 func (*ErrorDetailsStatusCode) getPlatformConfigurationRes()                {}
 func (*ErrorDetailsStatusCode) getPlatformDelegationRes()                   {}
-func (*ErrorDetailsStatusCode) getPlatformDeploymentRes()                   {}
 func (*ErrorDetailsStatusCode) getPlatformEventRes()                        {}
 func (*ErrorDetailsStatusCode) getPlatformFlowDefinitionRes()               {}
 func (*ErrorDetailsStatusCode) getPlatformFlowStepRes()                     {}
@@ -33991,7 +31214,6 @@ func (*ErrorDetailsStatusCode) getPlatformIdpRevisionRes()                  {}
 func (*ErrorDetailsStatusCode) getPlatformOAuthSettingsRes()                {}
 func (*ErrorDetailsStatusCode) getPlatformPolicyRes()                       {}
 func (*ErrorDetailsStatusCode) getPlatformPolicyRevisionRes()               {}
-func (*ErrorDetailsStatusCode) getPlatformReleaseRes()                      {}
 func (*ErrorDetailsStatusCode) getPlatformRes()                             {}
 func (*ErrorDetailsStatusCode) getPlatformSchemaRes()                       {}
 func (*ErrorDetailsStatusCode) getPlatformSessionRes()                      {}
@@ -34006,7 +31228,6 @@ func (*ErrorDetailsStatusCode) getProjectClaimStatusRes()                   {}
 func (*ErrorDetailsStatusCode) getProjectClaimWindowRes()                   {}
 func (*ErrorDetailsStatusCode) getProjectRes()                              {}
 func (*ErrorDetailsStatusCode) getReadyRes()                                {}
-func (*ErrorDetailsStatusCode) getReleaseRes()                              {}
 func (*ErrorDetailsStatusCode) getRoleAssignmentRes()                       {}
 func (*ErrorDetailsStatusCode) getSchemaRes()                               {}
 func (*ErrorDetailsStatusCode) getSessionRes()                              {}
@@ -34015,8 +31236,6 @@ func (*ErrorDetailsStatusCode) getUserPasswordStateRes()                    {}
 func (*ErrorDetailsStatusCode) getUserRes()                                 {}
 func (*ErrorDetailsStatusCode) getVariableRes()                             {}
 func (*ErrorDetailsStatusCode) listBrandingRes()                            {}
-func (*ErrorDetailsStatusCode) listDeploymentVariablesRes()                 {}
-func (*ErrorDetailsStatusCode) listDeploymentsRes()                         {}
 func (*ErrorDetailsStatusCode) listEventsRes()                              {}
 func (*ErrorDetailsStatusCode) listFlowDefinitionsRes()                     {}
 func (*ErrorDetailsStatusCode) listIdpRevisionsRes()                        {}
@@ -34035,15 +31254,11 @@ func (*ErrorDetailsStatusCode) listMySessionsRes()                          {}
 func (*ErrorDetailsStatusCode) listMyTeamsRes()                             {}
 func (*ErrorDetailsStatusCode) listPlatformAdminsRes()                      {}
 func (*ErrorDetailsStatusCode) listPlatformBrandingRes()                    {}
-func (*ErrorDetailsStatusCode) listPlatformDeploymentVariablesRes()         {}
-func (*ErrorDetailsStatusCode) listPlatformDeploymentsRes()                 {}
 func (*ErrorDetailsStatusCode) listPlatformEventsRes()                      {}
 func (*ErrorDetailsStatusCode) listPlatformFlowDefinitionsRes()             {}
 func (*ErrorDetailsStatusCode) listPlatformIdpRevisionsRes()                {}
 func (*ErrorDetailsStatusCode) listPlatformPoliciesRes()                    {}
 func (*ErrorDetailsStatusCode) listPlatformPolicyRevisionsRes()             {}
-func (*ErrorDetailsStatusCode) listPlatformPreviewsRes()                    {}
-func (*ErrorDetailsStatusCode) listPlatformReleasesRes()                    {}
 func (*ErrorDetailsStatusCode) listPlatformSchemasRes()                     {}
 func (*ErrorDetailsStatusCode) listPlatformUserIdentityLinksRes()           {}
 func (*ErrorDetailsStatusCode) listPlatformUserPasskeysRes()                {}
@@ -34052,8 +31267,6 @@ func (*ErrorDetailsStatusCode) listPlatformVariablesRes()                   {}
 func (*ErrorDetailsStatusCode) listPoliciesRes()                            {}
 func (*ErrorDetailsStatusCode) listPolicyRevisionsRes()                     {}
 func (*ErrorDetailsStatusCode) listProjectMembersRes()                      {}
-func (*ErrorDetailsStatusCode) listProjectPreviewsRes()                     {}
-func (*ErrorDetailsStatusCode) listReleasesRes()                            {}
 func (*ErrorDetailsStatusCode) listSchemasRes()                             {}
 func (*ErrorDetailsStatusCode) listUserIdentityLinksRes()                   {}
 func (*ErrorDetailsStatusCode) listUserPasskeysRes()                        {}
@@ -34088,9 +31301,7 @@ func (*ErrorDetailsStatusCode) queryTeamsRes()                              {}
 func (*ErrorDetailsStatusCode) queryUsersRes()                              {}
 func (*ErrorDetailsStatusCode) rejectInvitationRes()                        {}
 func (*ErrorDetailsStatusCode) removePlatformOriginRes()                    {}
-func (*ErrorDetailsStatusCode) removePlatformPreviewRes()                   {}
 func (*ErrorDetailsStatusCode) removeProjectOriginRes()                     {}
-func (*ErrorDetailsStatusCode) removeProjectPreviewRes()                    {}
 func (*ErrorDetailsStatusCode) revokeDelegationRes()                        {}
 func (*ErrorDetailsStatusCode) revokeMyConsentRes()                         {}
 func (*ErrorDetailsStatusCode) revokeMyConsentsRes()                        {}
@@ -34100,14 +31311,10 @@ func (*ErrorDetailsStatusCode) revokeMyPlatformConsentsRes()                {}
 func (*ErrorDetailsStatusCode) revokeMyPlatformSessionRes()                 {}
 func (*ErrorDetailsStatusCode) revokeMySessionRes()                         {}
 func (*ErrorDetailsStatusCode) revokePlatformDelegationRes()                {}
-func (*ErrorDetailsStatusCode) revokePlatformReleaseRes()                   {}
 func (*ErrorDetailsStatusCode) revokePlatformSessionRes()                   {}
 func (*ErrorDetailsStatusCode) revokePlatformUserConsentsRes()              {}
-func (*ErrorDetailsStatusCode) revokeReleaseRes()                           {}
 func (*ErrorDetailsStatusCode) revokeSessionRes()                           {}
 func (*ErrorDetailsStatusCode) revokeUserConsentsRes()                      {}
-func (*ErrorDetailsStatusCode) rollbackDeploymentRes()                      {}
-func (*ErrorDetailsStatusCode) rollbackPlatformDeploymentRes()              {}
 func (*ErrorDetailsStatusCode) rotateApplicationClientSecretRes()           {}
 func (*ErrorDetailsStatusCode) rotatePlatformApplicationClientSecretRes()   {}
 func (*ErrorDetailsStatusCode) searchRes()                                  {}
@@ -45344,150 +42551,6 @@ func NewDlgNotFoundGetDelegationNotFound(v DlgNotFound) GetDelegationNotFound {
 func (*GetDelegationNotFound) getDelegationRes()         {}
 func (*GetDelegationNotFound) getPlatformDelegationRes() {}
 
-// GetDeploymentForbidden represents sum type.
-type GetDeploymentForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  GetDeploymentForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	DepPermissionDenied   DepPermissionDenied
-}
-
-// GetDeploymentForbiddenType is oneOf type of GetDeploymentForbidden.
-type GetDeploymentForbiddenType string
-
-// Possible values for GetDeploymentForbiddenType.
-const (
-	AuthProjectMismatchGetDeploymentForbidden   GetDeploymentForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientGetDeploymentForbidden GetDeploymentForbiddenType = "auth.scope_insufficient"
-	DepPermissionDeniedGetDeploymentForbidden   GetDeploymentForbiddenType = "dep.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether GetDeploymentForbidden is AuthProjectMismatch.
-func (s GetDeploymentForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchGetDeploymentForbidden
-}
-
-// IsAuthScopeInsufficient reports whether GetDeploymentForbidden is AuthScopeInsufficient.
-func (s GetDeploymentForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientGetDeploymentForbidden
-}
-
-// IsDepPermissionDenied reports whether GetDeploymentForbidden is DepPermissionDenied.
-func (s GetDeploymentForbidden) IsDepPermissionDenied() bool {
-	return s.Type == DepPermissionDeniedGetDeploymentForbidden
-}
-
-// SetAuthProjectMismatch sets GetDeploymentForbidden to AuthProjectMismatch.
-func (s *GetDeploymentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchGetDeploymentForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetDeploymentForbidden is AuthProjectMismatch.
-func (s GetDeploymentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchGetDeploymentForbidden returns new GetDeploymentForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchGetDeploymentForbidden(v AuthProjectMismatch) GetDeploymentForbidden {
-	var s GetDeploymentForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets GetDeploymentForbidden to AuthScopeInsufficient.
-func (s *GetDeploymentForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientGetDeploymentForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetDeploymentForbidden is AuthScopeInsufficient.
-func (s GetDeploymentForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientGetDeploymentForbidden returns new GetDeploymentForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientGetDeploymentForbidden(v AuthScopeInsufficient) GetDeploymentForbidden {
-	var s GetDeploymentForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetDepPermissionDenied sets GetDeploymentForbidden to DepPermissionDenied.
-func (s *GetDeploymentForbidden) SetDepPermissionDenied(v DepPermissionDenied) {
-	s.Type = DepPermissionDeniedGetDeploymentForbidden
-	s.DepPermissionDenied = v
-}
-
-// GetDepPermissionDenied returns DepPermissionDenied and true boolean if GetDeploymentForbidden is DepPermissionDenied.
-func (s GetDeploymentForbidden) GetDepPermissionDenied() (v DepPermissionDenied, ok bool) {
-	if !s.IsDepPermissionDenied() {
-		return v, false
-	}
-	return s.DepPermissionDenied, true
-}
-
-// NewDepPermissionDeniedGetDeploymentForbidden returns new GetDeploymentForbidden from DepPermissionDenied.
-func NewDepPermissionDeniedGetDeploymentForbidden(v DepPermissionDenied) GetDeploymentForbidden {
-	var s GetDeploymentForbidden
-	s.SetDepPermissionDenied(v)
-	return s
-}
-
-func (*GetDeploymentForbidden) getDeploymentRes()         {}
-func (*GetDeploymentForbidden) getPlatformDeploymentRes() {}
-
-// GetDeploymentNotFound represents sum type.
-type GetDeploymentNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetDeploymentNotFoundType
-	DepNotFound DepNotFound
-}
-
-// GetDeploymentNotFoundType is oneOf type of GetDeploymentNotFound.
-type GetDeploymentNotFoundType string
-
-// Possible values for GetDeploymentNotFoundType.
-const (
-	DepNotFoundGetDeploymentNotFound GetDeploymentNotFoundType = "dep.not_found"
-)
-
-// IsDepNotFound reports whether GetDeploymentNotFound is DepNotFound.
-func (s GetDeploymentNotFound) IsDepNotFound() bool {
-	return s.Type == DepNotFoundGetDeploymentNotFound
-}
-
-// SetDepNotFound sets GetDeploymentNotFound to DepNotFound.
-func (s *GetDeploymentNotFound) SetDepNotFound(v DepNotFound) {
-	s.Type = DepNotFoundGetDeploymentNotFound
-	s.DepNotFound = v
-}
-
-// GetDepNotFound returns DepNotFound and true boolean if GetDeploymentNotFound is DepNotFound.
-func (s GetDeploymentNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
-	if !s.IsDepNotFound() {
-		return v, false
-	}
-	return s.DepNotFound, true
-}
-
-// NewDepNotFoundGetDeploymentNotFound returns new GetDeploymentNotFound from DepNotFound.
-func NewDepNotFoundGetDeploymentNotFound(v DepNotFound) GetDeploymentNotFound {
-	var s GetDeploymentNotFound
-	s.SetDepNotFound(v)
-	return s
-}
-
-func (*GetDeploymentNotFound) getDeploymentRes()         {}
-func (*GetDeploymentNotFound) getPlatformDeploymentRes() {}
-
 // GetEventBadRequest represents sum type.
 type GetEventBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -48499,148 +45562,6 @@ func (s GetReadyServiceUnavailable) Read(p []byte) (n int, err error) {
 }
 
 func (*GetReadyServiceUnavailable) getReadyRes() {}
-
-// GetReleaseForbidden represents sum type.
-type GetReleaseForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  GetReleaseForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	RelPermissionDenied   RelPermissionDenied
-}
-
-// GetReleaseForbiddenType is oneOf type of GetReleaseForbidden.
-type GetReleaseForbiddenType string
-
-// Possible values for GetReleaseForbiddenType.
-const (
-	AuthProjectMismatchGetReleaseForbidden   GetReleaseForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientGetReleaseForbidden GetReleaseForbiddenType = "auth.scope_insufficient"
-	RelPermissionDeniedGetReleaseForbidden   GetReleaseForbiddenType = "rel.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether GetReleaseForbidden is AuthProjectMismatch.
-func (s GetReleaseForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchGetReleaseForbidden
-}
-
-// IsAuthScopeInsufficient reports whether GetReleaseForbidden is AuthScopeInsufficient.
-func (s GetReleaseForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientGetReleaseForbidden
-}
-
-// IsRelPermissionDenied reports whether GetReleaseForbidden is RelPermissionDenied.
-func (s GetReleaseForbidden) IsRelPermissionDenied() bool {
-	return s.Type == RelPermissionDeniedGetReleaseForbidden
-}
-
-// SetAuthProjectMismatch sets GetReleaseForbidden to AuthProjectMismatch.
-func (s *GetReleaseForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchGetReleaseForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetReleaseForbidden is AuthProjectMismatch.
-func (s GetReleaseForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchGetReleaseForbidden returns new GetReleaseForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchGetReleaseForbidden(v AuthProjectMismatch) GetReleaseForbidden {
-	var s GetReleaseForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets GetReleaseForbidden to AuthScopeInsufficient.
-func (s *GetReleaseForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientGetReleaseForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetReleaseForbidden is AuthScopeInsufficient.
-func (s GetReleaseForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientGetReleaseForbidden returns new GetReleaseForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientGetReleaseForbidden(v AuthScopeInsufficient) GetReleaseForbidden {
-	var s GetReleaseForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetRelPermissionDenied sets GetReleaseForbidden to RelPermissionDenied.
-func (s *GetReleaseForbidden) SetRelPermissionDenied(v RelPermissionDenied) {
-	s.Type = RelPermissionDeniedGetReleaseForbidden
-	s.RelPermissionDenied = v
-}
-
-// GetRelPermissionDenied returns RelPermissionDenied and true boolean if GetReleaseForbidden is RelPermissionDenied.
-func (s GetReleaseForbidden) GetRelPermissionDenied() (v RelPermissionDenied, ok bool) {
-	if !s.IsRelPermissionDenied() {
-		return v, false
-	}
-	return s.RelPermissionDenied, true
-}
-
-// NewRelPermissionDeniedGetReleaseForbidden returns new GetReleaseForbidden from RelPermissionDenied.
-func NewRelPermissionDeniedGetReleaseForbidden(v RelPermissionDenied) GetReleaseForbidden {
-	var s GetReleaseForbidden
-	s.SetRelPermissionDenied(v)
-	return s
-}
-
-func (*GetReleaseForbidden) getPlatformReleaseRes() {}
-func (*GetReleaseForbidden) getReleaseRes()         {}
-
-// GetReleaseNotFound represents sum type.
-type GetReleaseNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetReleaseNotFoundType
-	RelNotFound RelNotFound
-}
-
-// GetReleaseNotFoundType is oneOf type of GetReleaseNotFound.
-type GetReleaseNotFoundType string
-
-// Possible values for GetReleaseNotFoundType.
-const (
-	RelNotFoundGetReleaseNotFound GetReleaseNotFoundType = "rel.not_found"
-)
-
-// IsRelNotFound reports whether GetReleaseNotFound is RelNotFound.
-func (s GetReleaseNotFound) IsRelNotFound() bool { return s.Type == RelNotFoundGetReleaseNotFound }
-
-// SetRelNotFound sets GetReleaseNotFound to RelNotFound.
-func (s *GetReleaseNotFound) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundGetReleaseNotFound
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if GetReleaseNotFound is RelNotFound.
-func (s GetReleaseNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundGetReleaseNotFound returns new GetReleaseNotFound from RelNotFound.
-func NewRelNotFoundGetReleaseNotFound(v RelNotFound) GetReleaseNotFound {
-	var s GetReleaseNotFound
-	s.SetRelNotFound(v)
-	return s
-}
-
-func (*GetReleaseNotFound) getPlatformReleaseRes() {}
-func (*GetReleaseNotFound) getReleaseRes()         {}
 
 // GetRoleAssignmentForbidden represents sum type.
 type GetRoleAssignmentForbidden struct {
@@ -52722,13 +49643,11 @@ func (*InternalServerErrorResponse) createAuthAttemptHandoffRes()               
 func (*InternalServerErrorResponse) createPlatformAdminRes()                     {}
 func (*InternalServerErrorResponse) createPlatformAuthAttemptChallengeRes()      {}
 func (*InternalServerErrorResponse) createPlatformAuthAttemptHandoffRes()        {}
-func (*InternalServerErrorResponse) createPlatformReleaseRes()                   {}
 func (*InternalServerErrorResponse) createPlatformTeamMembershipRes()            {}
 func (*InternalServerErrorResponse) createPlatformTeamRes()                      {}
 func (*InternalServerErrorResponse) createPlatformUserPasskeyRegistrationRes()   {}
 func (*InternalServerErrorResponse) createPlatformUserRes()                      {}
 func (*InternalServerErrorResponse) createProjectClaimRes()                      {}
-func (*InternalServerErrorResponse) createReleaseRes()                           {}
 func (*InternalServerErrorResponse) createRoleAssignmentRes()                    {}
 func (*InternalServerErrorResponse) createTeamMembershipRes()                    {}
 func (*InternalServerErrorResponse) createTeamRes()                              {}
@@ -52753,7 +49672,6 @@ func (*InternalServerErrorResponse) getAuthAttemptRes()                         
 func (*InternalServerErrorResponse) getBrandingRes()                             {}
 func (*InternalServerErrorResponse) getConfigurationRes()                        {}
 func (*InternalServerErrorResponse) getDelegationRes()                           {}
-func (*InternalServerErrorResponse) getDeploymentRes()                           {}
 func (*InternalServerErrorResponse) getEventRes()                                {}
 func (*InternalServerErrorResponse) getFlowDefinitionRes()                       {}
 func (*InternalServerErrorResponse) getIdpRes()                                  {}
@@ -52777,7 +49695,6 @@ func (*InternalServerErrorResponse) getPlatformAuthAttemptRes()                 
 func (*InternalServerErrorResponse) getPlatformBrandingRes()                     {}
 func (*InternalServerErrorResponse) getPlatformConfigurationRes()                {}
 func (*InternalServerErrorResponse) getPlatformDelegationRes()                   {}
-func (*InternalServerErrorResponse) getPlatformDeploymentRes()                   {}
 func (*InternalServerErrorResponse) getPlatformEventRes()                        {}
 func (*InternalServerErrorResponse) getPlatformFlowDefinitionRes()               {}
 func (*InternalServerErrorResponse) getPlatformIdpRes()                          {}
@@ -52785,7 +49702,6 @@ func (*InternalServerErrorResponse) getPlatformIdpRevisionRes()                 
 func (*InternalServerErrorResponse) getPlatformOAuthSettingsRes()                {}
 func (*InternalServerErrorResponse) getPlatformPolicyRes()                       {}
 func (*InternalServerErrorResponse) getPlatformPolicyRevisionRes()               {}
-func (*InternalServerErrorResponse) getPlatformReleaseRes()                      {}
 func (*InternalServerErrorResponse) getPlatformRes()                             {}
 func (*InternalServerErrorResponse) getPlatformSchemaRes()                       {}
 func (*InternalServerErrorResponse) getPlatformSessionRes()                      {}
@@ -52800,7 +49716,6 @@ func (*InternalServerErrorResponse) getProjectClaimStatusRes()                  
 func (*InternalServerErrorResponse) getProjectClaimWindowRes()                   {}
 func (*InternalServerErrorResponse) getProjectRes()                              {}
 func (*InternalServerErrorResponse) getReadyRes()                                {}
-func (*InternalServerErrorResponse) getReleaseRes()                              {}
 func (*InternalServerErrorResponse) getRoleAssignmentRes()                       {}
 func (*InternalServerErrorResponse) getSchemaRes()                               {}
 func (*InternalServerErrorResponse) getSessionRes()                              {}
@@ -52809,8 +49724,6 @@ func (*InternalServerErrorResponse) getUserPasswordStateRes()                   
 func (*InternalServerErrorResponse) getUserRes()                                 {}
 func (*InternalServerErrorResponse) getVariableRes()                             {}
 func (*InternalServerErrorResponse) listBrandingRes()                            {}
-func (*InternalServerErrorResponse) listDeploymentVariablesRes()                 {}
-func (*InternalServerErrorResponse) listDeploymentsRes()                         {}
 func (*InternalServerErrorResponse) listEventsRes()                              {}
 func (*InternalServerErrorResponse) listFlowDefinitionsRes()                     {}
 func (*InternalServerErrorResponse) listIdpRevisionsRes()                        {}
@@ -52829,15 +49742,11 @@ func (*InternalServerErrorResponse) listMySessionsRes()                         
 func (*InternalServerErrorResponse) listMyTeamsRes()                             {}
 func (*InternalServerErrorResponse) listPlatformAdminsRes()                      {}
 func (*InternalServerErrorResponse) listPlatformBrandingRes()                    {}
-func (*InternalServerErrorResponse) listPlatformDeploymentVariablesRes()         {}
-func (*InternalServerErrorResponse) listPlatformDeploymentsRes()                 {}
 func (*InternalServerErrorResponse) listPlatformEventsRes()                      {}
 func (*InternalServerErrorResponse) listPlatformFlowDefinitionsRes()             {}
 func (*InternalServerErrorResponse) listPlatformIdpRevisionsRes()                {}
 func (*InternalServerErrorResponse) listPlatformPoliciesRes()                    {}
 func (*InternalServerErrorResponse) listPlatformPolicyRevisionsRes()             {}
-func (*InternalServerErrorResponse) listPlatformPreviewsRes()                    {}
-func (*InternalServerErrorResponse) listPlatformReleasesRes()                    {}
 func (*InternalServerErrorResponse) listPlatformSchemasRes()                     {}
 func (*InternalServerErrorResponse) listPlatformUserIdentityLinksRes()           {}
 func (*InternalServerErrorResponse) listPlatformUserPasskeysRes()                {}
@@ -52846,8 +49755,6 @@ func (*InternalServerErrorResponse) listPlatformVariablesRes()                  
 func (*InternalServerErrorResponse) listPoliciesRes()                            {}
 func (*InternalServerErrorResponse) listPolicyRevisionsRes()                     {}
 func (*InternalServerErrorResponse) listProjectMembersRes()                      {}
-func (*InternalServerErrorResponse) listProjectPreviewsRes()                     {}
-func (*InternalServerErrorResponse) listReleasesRes()                            {}
 func (*InternalServerErrorResponse) listSchemasRes()                             {}
 func (*InternalServerErrorResponse) listUserIdentityLinksRes()                   {}
 func (*InternalServerErrorResponse) listUserPasskeysRes()                        {}
@@ -52880,9 +49787,7 @@ func (*InternalServerErrorResponse) queryTeamsRes()                             
 func (*InternalServerErrorResponse) queryUsersRes()                              {}
 func (*InternalServerErrorResponse) rejectInvitationRes()                        {}
 func (*InternalServerErrorResponse) removePlatformOriginRes()                    {}
-func (*InternalServerErrorResponse) removePlatformPreviewRes()                   {}
 func (*InternalServerErrorResponse) removeProjectOriginRes()                     {}
-func (*InternalServerErrorResponse) removeProjectPreviewRes()                    {}
 func (*InternalServerErrorResponse) revokeDelegationRes()                        {}
 func (*InternalServerErrorResponse) revokeMyConsentRes()                         {}
 func (*InternalServerErrorResponse) revokeMyConsentsRes()                        {}
@@ -52892,10 +49797,8 @@ func (*InternalServerErrorResponse) revokeMyPlatformConsentsRes()               
 func (*InternalServerErrorResponse) revokeMyPlatformSessionRes()                 {}
 func (*InternalServerErrorResponse) revokeMySessionRes()                         {}
 func (*InternalServerErrorResponse) revokePlatformDelegationRes()                {}
-func (*InternalServerErrorResponse) revokePlatformReleaseRes()                   {}
 func (*InternalServerErrorResponse) revokePlatformSessionRes()                   {}
 func (*InternalServerErrorResponse) revokePlatformUserConsentsRes()              {}
-func (*InternalServerErrorResponse) revokeReleaseRes()                           {}
 func (*InternalServerErrorResponse) revokeSessionRes()                           {}
 func (*InternalServerErrorResponse) revokeUserConsentsRes()                      {}
 func (*InternalServerErrorResponse) rotateApplicationClientSecretRes()           {}
@@ -57887,382 +54790,6 @@ func (s *ListBrandingResponse) SetNextPageToken(val OptNilPageToken) {
 func (*ListBrandingResponse) listBrandingRes()         {}
 func (*ListBrandingResponse) listPlatformBrandingRes() {}
 
-// ListDeploymentVariablesForbidden represents sum type.
-type ListDeploymentVariablesForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  ListDeploymentVariablesForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	DepPermissionDenied   DepPermissionDenied
-	VarPermissionDenied   VarPermissionDenied
-}
-
-// ListDeploymentVariablesForbiddenType is oneOf type of ListDeploymentVariablesForbidden.
-type ListDeploymentVariablesForbiddenType string
-
-// Possible values for ListDeploymentVariablesForbiddenType.
-const (
-	AuthProjectMismatchListDeploymentVariablesForbidden   ListDeploymentVariablesForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientListDeploymentVariablesForbidden ListDeploymentVariablesForbiddenType = "auth.scope_insufficient"
-	DepPermissionDeniedListDeploymentVariablesForbidden   ListDeploymentVariablesForbiddenType = "dep.permission_denied"
-	VarPermissionDeniedListDeploymentVariablesForbidden   ListDeploymentVariablesForbiddenType = "var.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether ListDeploymentVariablesForbidden is AuthProjectMismatch.
-func (s ListDeploymentVariablesForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchListDeploymentVariablesForbidden
-}
-
-// IsAuthScopeInsufficient reports whether ListDeploymentVariablesForbidden is AuthScopeInsufficient.
-func (s ListDeploymentVariablesForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientListDeploymentVariablesForbidden
-}
-
-// IsDepPermissionDenied reports whether ListDeploymentVariablesForbidden is DepPermissionDenied.
-func (s ListDeploymentVariablesForbidden) IsDepPermissionDenied() bool {
-	return s.Type == DepPermissionDeniedListDeploymentVariablesForbidden
-}
-
-// IsVarPermissionDenied reports whether ListDeploymentVariablesForbidden is VarPermissionDenied.
-func (s ListDeploymentVariablesForbidden) IsVarPermissionDenied() bool {
-	return s.Type == VarPermissionDeniedListDeploymentVariablesForbidden
-}
-
-// SetAuthProjectMismatch sets ListDeploymentVariablesForbidden to AuthProjectMismatch.
-func (s *ListDeploymentVariablesForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchListDeploymentVariablesForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListDeploymentVariablesForbidden is AuthProjectMismatch.
-func (s ListDeploymentVariablesForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchListDeploymentVariablesForbidden returns new ListDeploymentVariablesForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchListDeploymentVariablesForbidden(v AuthProjectMismatch) ListDeploymentVariablesForbidden {
-	var s ListDeploymentVariablesForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets ListDeploymentVariablesForbidden to AuthScopeInsufficient.
-func (s *ListDeploymentVariablesForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientListDeploymentVariablesForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListDeploymentVariablesForbidden is AuthScopeInsufficient.
-func (s ListDeploymentVariablesForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientListDeploymentVariablesForbidden returns new ListDeploymentVariablesForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientListDeploymentVariablesForbidden(v AuthScopeInsufficient) ListDeploymentVariablesForbidden {
-	var s ListDeploymentVariablesForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetDepPermissionDenied sets ListDeploymentVariablesForbidden to DepPermissionDenied.
-func (s *ListDeploymentVariablesForbidden) SetDepPermissionDenied(v DepPermissionDenied) {
-	s.Type = DepPermissionDeniedListDeploymentVariablesForbidden
-	s.DepPermissionDenied = v
-}
-
-// GetDepPermissionDenied returns DepPermissionDenied and true boolean if ListDeploymentVariablesForbidden is DepPermissionDenied.
-func (s ListDeploymentVariablesForbidden) GetDepPermissionDenied() (v DepPermissionDenied, ok bool) {
-	if !s.IsDepPermissionDenied() {
-		return v, false
-	}
-	return s.DepPermissionDenied, true
-}
-
-// NewDepPermissionDeniedListDeploymentVariablesForbidden returns new ListDeploymentVariablesForbidden from DepPermissionDenied.
-func NewDepPermissionDeniedListDeploymentVariablesForbidden(v DepPermissionDenied) ListDeploymentVariablesForbidden {
-	var s ListDeploymentVariablesForbidden
-	s.SetDepPermissionDenied(v)
-	return s
-}
-
-// SetVarPermissionDenied sets ListDeploymentVariablesForbidden to VarPermissionDenied.
-func (s *ListDeploymentVariablesForbidden) SetVarPermissionDenied(v VarPermissionDenied) {
-	s.Type = VarPermissionDeniedListDeploymentVariablesForbidden
-	s.VarPermissionDenied = v
-}
-
-// GetVarPermissionDenied returns VarPermissionDenied and true boolean if ListDeploymentVariablesForbidden is VarPermissionDenied.
-func (s ListDeploymentVariablesForbidden) GetVarPermissionDenied() (v VarPermissionDenied, ok bool) {
-	if !s.IsVarPermissionDenied() {
-		return v, false
-	}
-	return s.VarPermissionDenied, true
-}
-
-// NewVarPermissionDeniedListDeploymentVariablesForbidden returns new ListDeploymentVariablesForbidden from VarPermissionDenied.
-func NewVarPermissionDeniedListDeploymentVariablesForbidden(v VarPermissionDenied) ListDeploymentVariablesForbidden {
-	var s ListDeploymentVariablesForbidden
-	s.SetVarPermissionDenied(v)
-	return s
-}
-
-func (*ListDeploymentVariablesForbidden) listDeploymentVariablesRes()         {}
-func (*ListDeploymentVariablesForbidden) listPlatformDeploymentVariablesRes() {}
-
-// ListDeploymentVariablesNotFound represents sum type.
-type ListDeploymentVariablesNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListDeploymentVariablesNotFoundType
-	DepNotFound DepNotFound
-	VarNotFound VarNotFound
-}
-
-// ListDeploymentVariablesNotFoundType is oneOf type of ListDeploymentVariablesNotFound.
-type ListDeploymentVariablesNotFoundType string
-
-// Possible values for ListDeploymentVariablesNotFoundType.
-const (
-	DepNotFoundListDeploymentVariablesNotFound ListDeploymentVariablesNotFoundType = "dep.not_found"
-	VarNotFoundListDeploymentVariablesNotFound ListDeploymentVariablesNotFoundType = "var.not_found"
-)
-
-// IsDepNotFound reports whether ListDeploymentVariablesNotFound is DepNotFound.
-func (s ListDeploymentVariablesNotFound) IsDepNotFound() bool {
-	return s.Type == DepNotFoundListDeploymentVariablesNotFound
-}
-
-// IsVarNotFound reports whether ListDeploymentVariablesNotFound is VarNotFound.
-func (s ListDeploymentVariablesNotFound) IsVarNotFound() bool {
-	return s.Type == VarNotFoundListDeploymentVariablesNotFound
-}
-
-// SetDepNotFound sets ListDeploymentVariablesNotFound to DepNotFound.
-func (s *ListDeploymentVariablesNotFound) SetDepNotFound(v DepNotFound) {
-	s.Type = DepNotFoundListDeploymentVariablesNotFound
-	s.DepNotFound = v
-}
-
-// GetDepNotFound returns DepNotFound and true boolean if ListDeploymentVariablesNotFound is DepNotFound.
-func (s ListDeploymentVariablesNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
-	if !s.IsDepNotFound() {
-		return v, false
-	}
-	return s.DepNotFound, true
-}
-
-// NewDepNotFoundListDeploymentVariablesNotFound returns new ListDeploymentVariablesNotFound from DepNotFound.
-func NewDepNotFoundListDeploymentVariablesNotFound(v DepNotFound) ListDeploymentVariablesNotFound {
-	var s ListDeploymentVariablesNotFound
-	s.SetDepNotFound(v)
-	return s
-}
-
-// SetVarNotFound sets ListDeploymentVariablesNotFound to VarNotFound.
-func (s *ListDeploymentVariablesNotFound) SetVarNotFound(v VarNotFound) {
-	s.Type = VarNotFoundListDeploymentVariablesNotFound
-	s.VarNotFound = v
-}
-
-// GetVarNotFound returns VarNotFound and true boolean if ListDeploymentVariablesNotFound is VarNotFound.
-func (s ListDeploymentVariablesNotFound) GetVarNotFound() (v VarNotFound, ok bool) {
-	if !s.IsVarNotFound() {
-		return v, false
-	}
-	return s.VarNotFound, true
-}
-
-// NewVarNotFoundListDeploymentVariablesNotFound returns new ListDeploymentVariablesNotFound from VarNotFound.
-func NewVarNotFoundListDeploymentVariablesNotFound(v VarNotFound) ListDeploymentVariablesNotFound {
-	var s ListDeploymentVariablesNotFound
-	s.SetVarNotFound(v)
-	return s
-}
-
-func (*ListDeploymentVariablesNotFound) listDeploymentVariablesRes()         {}
-func (*ListDeploymentVariablesNotFound) listPlatformDeploymentVariablesRes() {}
-
-// ListDeploymentsForbidden represents sum type.
-type ListDeploymentsForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  ListDeploymentsForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	DepPermissionDenied   DepPermissionDenied
-}
-
-// ListDeploymentsForbiddenType is oneOf type of ListDeploymentsForbidden.
-type ListDeploymentsForbiddenType string
-
-// Possible values for ListDeploymentsForbiddenType.
-const (
-	AuthProjectMismatchListDeploymentsForbidden   ListDeploymentsForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientListDeploymentsForbidden ListDeploymentsForbiddenType = "auth.scope_insufficient"
-	DepPermissionDeniedListDeploymentsForbidden   ListDeploymentsForbiddenType = "dep.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether ListDeploymentsForbidden is AuthProjectMismatch.
-func (s ListDeploymentsForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchListDeploymentsForbidden
-}
-
-// IsAuthScopeInsufficient reports whether ListDeploymentsForbidden is AuthScopeInsufficient.
-func (s ListDeploymentsForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientListDeploymentsForbidden
-}
-
-// IsDepPermissionDenied reports whether ListDeploymentsForbidden is DepPermissionDenied.
-func (s ListDeploymentsForbidden) IsDepPermissionDenied() bool {
-	return s.Type == DepPermissionDeniedListDeploymentsForbidden
-}
-
-// SetAuthProjectMismatch sets ListDeploymentsForbidden to AuthProjectMismatch.
-func (s *ListDeploymentsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchListDeploymentsForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListDeploymentsForbidden is AuthProjectMismatch.
-func (s ListDeploymentsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchListDeploymentsForbidden returns new ListDeploymentsForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchListDeploymentsForbidden(v AuthProjectMismatch) ListDeploymentsForbidden {
-	var s ListDeploymentsForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets ListDeploymentsForbidden to AuthScopeInsufficient.
-func (s *ListDeploymentsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientListDeploymentsForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListDeploymentsForbidden is AuthScopeInsufficient.
-func (s ListDeploymentsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientListDeploymentsForbidden returns new ListDeploymentsForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientListDeploymentsForbidden(v AuthScopeInsufficient) ListDeploymentsForbidden {
-	var s ListDeploymentsForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetDepPermissionDenied sets ListDeploymentsForbidden to DepPermissionDenied.
-func (s *ListDeploymentsForbidden) SetDepPermissionDenied(v DepPermissionDenied) {
-	s.Type = DepPermissionDeniedListDeploymentsForbidden
-	s.DepPermissionDenied = v
-}
-
-// GetDepPermissionDenied returns DepPermissionDenied and true boolean if ListDeploymentsForbidden is DepPermissionDenied.
-func (s ListDeploymentsForbidden) GetDepPermissionDenied() (v DepPermissionDenied, ok bool) {
-	if !s.IsDepPermissionDenied() {
-		return v, false
-	}
-	return s.DepPermissionDenied, true
-}
-
-// NewDepPermissionDeniedListDeploymentsForbidden returns new ListDeploymentsForbidden from DepPermissionDenied.
-func NewDepPermissionDeniedListDeploymentsForbidden(v DepPermissionDenied) ListDeploymentsForbidden {
-	var s ListDeploymentsForbidden
-	s.SetDepPermissionDenied(v)
-	return s
-}
-
-func (*ListDeploymentsForbidden) listDeploymentsRes()         {}
-func (*ListDeploymentsForbidden) listPlatformDeploymentsRes() {}
-
-// ListDeploymentsNotFound represents sum type.
-type ListDeploymentsNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListDeploymentsNotFoundType
-	DepNotFound DepNotFound
-}
-
-// ListDeploymentsNotFoundType is oneOf type of ListDeploymentsNotFound.
-type ListDeploymentsNotFoundType string
-
-// Possible values for ListDeploymentsNotFoundType.
-const (
-	DepNotFoundListDeploymentsNotFound ListDeploymentsNotFoundType = "dep.not_found"
-)
-
-// IsDepNotFound reports whether ListDeploymentsNotFound is DepNotFound.
-func (s ListDeploymentsNotFound) IsDepNotFound() bool {
-	return s.Type == DepNotFoundListDeploymentsNotFound
-}
-
-// SetDepNotFound sets ListDeploymentsNotFound to DepNotFound.
-func (s *ListDeploymentsNotFound) SetDepNotFound(v DepNotFound) {
-	s.Type = DepNotFoundListDeploymentsNotFound
-	s.DepNotFound = v
-}
-
-// GetDepNotFound returns DepNotFound and true boolean if ListDeploymentsNotFound is DepNotFound.
-func (s ListDeploymentsNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
-	if !s.IsDepNotFound() {
-		return v, false
-	}
-	return s.DepNotFound, true
-}
-
-// NewDepNotFoundListDeploymentsNotFound returns new ListDeploymentsNotFound from DepNotFound.
-func NewDepNotFoundListDeploymentsNotFound(v DepNotFound) ListDeploymentsNotFound {
-	var s ListDeploymentsNotFound
-	s.SetDepNotFound(v)
-	return s
-}
-
-func (*ListDeploymentsNotFound) listDeploymentsRes()         {}
-func (*ListDeploymentsNotFound) listPlatformDeploymentsRes() {}
-
-// One page of deployments, ordered as the operation describes.
-// Ref: #
-type ListDeploymentsResponse struct {
-	Deployments []Deployment `json:"deployments"`
-	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
-	// no more results.
-	NextPageToken OptNilPageToken `json:"next_page_token"`
-}
-
-// GetDeployments returns the value of Deployments.
-func (s *ListDeploymentsResponse) GetDeployments() []Deployment {
-	return s.Deployments
-}
-
-// GetNextPageToken returns the value of NextPageToken.
-func (s *ListDeploymentsResponse) GetNextPageToken() OptNilPageToken {
-	return s.NextPageToken
-}
-
-// SetDeployments sets the value of Deployments.
-func (s *ListDeploymentsResponse) SetDeployments(val []Deployment) {
-	s.Deployments = val
-}
-
-// SetNextPageToken sets the value of NextPageToken.
-func (s *ListDeploymentsResponse) SetNextPageToken(val OptNilPageToken) {
-	s.NextPageToken = val
-}
-
-func (*ListDeploymentsResponse) listDeploymentsRes()         {}
-func (*ListDeploymentsResponse) listPlatformDeploymentsRes() {}
-
 // ListEventsBadRequest represents sum type.
 type ListEventsBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -61391,38 +57918,6 @@ func (s *ListPolicyRevisionsResponse) SetNextPageToken(val OptNilPageToken) {
 func (*ListPolicyRevisionsResponse) listPlatformPolicyRevisionsRes() {}
 func (*ListPolicyRevisionsResponse) listPolicyRevisionsRes()         {}
 
-// The project's live previews, newest first.
-// Ref: #
-type ListPreviewsResponse struct {
-	Previews []Preview `json:"previews"`
-	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
-	// no more results.
-	NextPageToken OptNilPageToken `json:"next_page_token"`
-}
-
-// GetPreviews returns the value of Previews.
-func (s *ListPreviewsResponse) GetPreviews() []Preview {
-	return s.Previews
-}
-
-// GetNextPageToken returns the value of NextPageToken.
-func (s *ListPreviewsResponse) GetNextPageToken() OptNilPageToken {
-	return s.NextPageToken
-}
-
-// SetPreviews sets the value of Previews.
-func (s *ListPreviewsResponse) SetPreviews(val []Preview) {
-	s.Previews = val
-}
-
-// SetNextPageToken sets the value of NextPageToken.
-func (s *ListPreviewsResponse) SetNextPageToken(val OptNilPageToken) {
-	s.NextPageToken = val
-}
-
-func (*ListPreviewsResponse) listPlatformPreviewsRes() {}
-func (*ListPreviewsResponse) listProjectPreviewsRes()  {}
-
 // ListProjectMembersBadRequest represents sum type.
 type ListProjectMembersBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -61714,324 +58209,6 @@ func (s *ListProjectMembersRole) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
-
-// ListProjectPreviewsForbidden represents sum type.
-type ListProjectPreviewsForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  ListProjectPreviewsForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	DepPermissionDenied   DepPermissionDenied
-}
-
-// ListProjectPreviewsForbiddenType is oneOf type of ListProjectPreviewsForbidden.
-type ListProjectPreviewsForbiddenType string
-
-// Possible values for ListProjectPreviewsForbiddenType.
-const (
-	AuthProjectMismatchListProjectPreviewsForbidden   ListProjectPreviewsForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientListProjectPreviewsForbidden ListProjectPreviewsForbiddenType = "auth.scope_insufficient"
-	DepPermissionDeniedListProjectPreviewsForbidden   ListProjectPreviewsForbiddenType = "dep.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether ListProjectPreviewsForbidden is AuthProjectMismatch.
-func (s ListProjectPreviewsForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchListProjectPreviewsForbidden
-}
-
-// IsAuthScopeInsufficient reports whether ListProjectPreviewsForbidden is AuthScopeInsufficient.
-func (s ListProjectPreviewsForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientListProjectPreviewsForbidden
-}
-
-// IsDepPermissionDenied reports whether ListProjectPreviewsForbidden is DepPermissionDenied.
-func (s ListProjectPreviewsForbidden) IsDepPermissionDenied() bool {
-	return s.Type == DepPermissionDeniedListProjectPreviewsForbidden
-}
-
-// SetAuthProjectMismatch sets ListProjectPreviewsForbidden to AuthProjectMismatch.
-func (s *ListProjectPreviewsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchListProjectPreviewsForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListProjectPreviewsForbidden is AuthProjectMismatch.
-func (s ListProjectPreviewsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchListProjectPreviewsForbidden returns new ListProjectPreviewsForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchListProjectPreviewsForbidden(v AuthProjectMismatch) ListProjectPreviewsForbidden {
-	var s ListProjectPreviewsForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets ListProjectPreviewsForbidden to AuthScopeInsufficient.
-func (s *ListProjectPreviewsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientListProjectPreviewsForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListProjectPreviewsForbidden is AuthScopeInsufficient.
-func (s ListProjectPreviewsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientListProjectPreviewsForbidden returns new ListProjectPreviewsForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientListProjectPreviewsForbidden(v AuthScopeInsufficient) ListProjectPreviewsForbidden {
-	var s ListProjectPreviewsForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetDepPermissionDenied sets ListProjectPreviewsForbidden to DepPermissionDenied.
-func (s *ListProjectPreviewsForbidden) SetDepPermissionDenied(v DepPermissionDenied) {
-	s.Type = DepPermissionDeniedListProjectPreviewsForbidden
-	s.DepPermissionDenied = v
-}
-
-// GetDepPermissionDenied returns DepPermissionDenied and true boolean if ListProjectPreviewsForbidden is DepPermissionDenied.
-func (s ListProjectPreviewsForbidden) GetDepPermissionDenied() (v DepPermissionDenied, ok bool) {
-	if !s.IsDepPermissionDenied() {
-		return v, false
-	}
-	return s.DepPermissionDenied, true
-}
-
-// NewDepPermissionDeniedListProjectPreviewsForbidden returns new ListProjectPreviewsForbidden from DepPermissionDenied.
-func NewDepPermissionDeniedListProjectPreviewsForbidden(v DepPermissionDenied) ListProjectPreviewsForbidden {
-	var s ListProjectPreviewsForbidden
-	s.SetDepPermissionDenied(v)
-	return s
-}
-
-func (*ListProjectPreviewsForbidden) listPlatformPreviewsRes() {}
-func (*ListProjectPreviewsForbidden) listProjectPreviewsRes()  {}
-
-// ListProjectPreviewsNotFound represents sum type.
-type ListProjectPreviewsNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListProjectPreviewsNotFoundType
-	DepNotFound DepNotFound
-}
-
-// ListProjectPreviewsNotFoundType is oneOf type of ListProjectPreviewsNotFound.
-type ListProjectPreviewsNotFoundType string
-
-// Possible values for ListProjectPreviewsNotFoundType.
-const (
-	DepNotFoundListProjectPreviewsNotFound ListProjectPreviewsNotFoundType = "dep.not_found"
-)
-
-// IsDepNotFound reports whether ListProjectPreviewsNotFound is DepNotFound.
-func (s ListProjectPreviewsNotFound) IsDepNotFound() bool {
-	return s.Type == DepNotFoundListProjectPreviewsNotFound
-}
-
-// SetDepNotFound sets ListProjectPreviewsNotFound to DepNotFound.
-func (s *ListProjectPreviewsNotFound) SetDepNotFound(v DepNotFound) {
-	s.Type = DepNotFoundListProjectPreviewsNotFound
-	s.DepNotFound = v
-}
-
-// GetDepNotFound returns DepNotFound and true boolean if ListProjectPreviewsNotFound is DepNotFound.
-func (s ListProjectPreviewsNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
-	if !s.IsDepNotFound() {
-		return v, false
-	}
-	return s.DepNotFound, true
-}
-
-// NewDepNotFoundListProjectPreviewsNotFound returns new ListProjectPreviewsNotFound from DepNotFound.
-func NewDepNotFoundListProjectPreviewsNotFound(v DepNotFound) ListProjectPreviewsNotFound {
-	var s ListProjectPreviewsNotFound
-	s.SetDepNotFound(v)
-	return s
-}
-
-func (*ListProjectPreviewsNotFound) listPlatformPreviewsRes() {}
-func (*ListProjectPreviewsNotFound) listProjectPreviewsRes()  {}
-
-// ListReleasesForbidden represents sum type.
-type ListReleasesForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  ListReleasesForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	RelPermissionDenied   RelPermissionDenied
-}
-
-// ListReleasesForbiddenType is oneOf type of ListReleasesForbidden.
-type ListReleasesForbiddenType string
-
-// Possible values for ListReleasesForbiddenType.
-const (
-	AuthProjectMismatchListReleasesForbidden   ListReleasesForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientListReleasesForbidden ListReleasesForbiddenType = "auth.scope_insufficient"
-	RelPermissionDeniedListReleasesForbidden   ListReleasesForbiddenType = "rel.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether ListReleasesForbidden is AuthProjectMismatch.
-func (s ListReleasesForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchListReleasesForbidden
-}
-
-// IsAuthScopeInsufficient reports whether ListReleasesForbidden is AuthScopeInsufficient.
-func (s ListReleasesForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientListReleasesForbidden
-}
-
-// IsRelPermissionDenied reports whether ListReleasesForbidden is RelPermissionDenied.
-func (s ListReleasesForbidden) IsRelPermissionDenied() bool {
-	return s.Type == RelPermissionDeniedListReleasesForbidden
-}
-
-// SetAuthProjectMismatch sets ListReleasesForbidden to AuthProjectMismatch.
-func (s *ListReleasesForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchListReleasesForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListReleasesForbidden is AuthProjectMismatch.
-func (s ListReleasesForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchListReleasesForbidden returns new ListReleasesForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchListReleasesForbidden(v AuthProjectMismatch) ListReleasesForbidden {
-	var s ListReleasesForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets ListReleasesForbidden to AuthScopeInsufficient.
-func (s *ListReleasesForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientListReleasesForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListReleasesForbidden is AuthScopeInsufficient.
-func (s ListReleasesForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientListReleasesForbidden returns new ListReleasesForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientListReleasesForbidden(v AuthScopeInsufficient) ListReleasesForbidden {
-	var s ListReleasesForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetRelPermissionDenied sets ListReleasesForbidden to RelPermissionDenied.
-func (s *ListReleasesForbidden) SetRelPermissionDenied(v RelPermissionDenied) {
-	s.Type = RelPermissionDeniedListReleasesForbidden
-	s.RelPermissionDenied = v
-}
-
-// GetRelPermissionDenied returns RelPermissionDenied and true boolean if ListReleasesForbidden is RelPermissionDenied.
-func (s ListReleasesForbidden) GetRelPermissionDenied() (v RelPermissionDenied, ok bool) {
-	if !s.IsRelPermissionDenied() {
-		return v, false
-	}
-	return s.RelPermissionDenied, true
-}
-
-// NewRelPermissionDeniedListReleasesForbidden returns new ListReleasesForbidden from RelPermissionDenied.
-func NewRelPermissionDeniedListReleasesForbidden(v RelPermissionDenied) ListReleasesForbidden {
-	var s ListReleasesForbidden
-	s.SetRelPermissionDenied(v)
-	return s
-}
-
-func (*ListReleasesForbidden) listPlatformReleasesRes() {}
-func (*ListReleasesForbidden) listReleasesRes()         {}
-
-// ListReleasesNotFound represents sum type.
-type ListReleasesNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListReleasesNotFoundType
-	RelNotFound RelNotFound
-}
-
-// ListReleasesNotFoundType is oneOf type of ListReleasesNotFound.
-type ListReleasesNotFoundType string
-
-// Possible values for ListReleasesNotFoundType.
-const (
-	RelNotFoundListReleasesNotFound ListReleasesNotFoundType = "rel.not_found"
-)
-
-// IsRelNotFound reports whether ListReleasesNotFound is RelNotFound.
-func (s ListReleasesNotFound) IsRelNotFound() bool { return s.Type == RelNotFoundListReleasesNotFound }
-
-// SetRelNotFound sets ListReleasesNotFound to RelNotFound.
-func (s *ListReleasesNotFound) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundListReleasesNotFound
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if ListReleasesNotFound is RelNotFound.
-func (s ListReleasesNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundListReleasesNotFound returns new ListReleasesNotFound from RelNotFound.
-func NewRelNotFoundListReleasesNotFound(v RelNotFound) ListReleasesNotFound {
-	var s ListReleasesNotFound
-	s.SetRelNotFound(v)
-	return s
-}
-
-func (*ListReleasesNotFound) listPlatformReleasesRes() {}
-func (*ListReleasesNotFound) listReleasesRes()         {}
-
-// A page of the project's releases, newest first.
-// Ref: #
-type ListReleasesResponse struct {
-	Releases []ReleaseSummary `json:"releases"`
-	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
-	// no more results.
-	NextPageToken OptNilPageToken `json:"next_page_token"`
-}
-
-// GetReleases returns the value of Releases.
-func (s *ListReleasesResponse) GetReleases() []ReleaseSummary {
-	return s.Releases
-}
-
-// GetNextPageToken returns the value of NextPageToken.
-func (s *ListReleasesResponse) GetNextPageToken() OptNilPageToken {
-	return s.NextPageToken
-}
-
-// SetReleases sets the value of Releases.
-func (s *ListReleasesResponse) SetReleases(val []ReleaseSummary) {
-	s.Releases = val
-}
-
-// SetNextPageToken sets the value of NextPageToken.
-func (s *ListReleasesResponse) SetNextPageToken(val OptNilPageToken) {
-	s.NextPageToken = val
-}
-
-func (*ListReleasesResponse) listPlatformReleasesRes() {}
-func (*ListReleasesResponse) listReleasesRes()         {}
 
 // ListSchemasForbidden represents sum type.
 type ListSchemasForbidden struct {
@@ -63239,96 +59416,6 @@ func (o NilDateTime) Or(d time.Time) time.Time {
 	return d
 }
 
-// NewNilDeployment returns new NilDeployment with value set to v.
-func NewNilDeployment(v Deployment) NilDeployment {
-	return NilDeployment{
-		Value: v,
-	}
-}
-
-// NilDeployment is nullable Deployment.
-type NilDeployment struct {
-	Value Deployment
-	Null  bool
-}
-
-// SetTo sets value to v.
-func (o *NilDeployment) SetTo(v Deployment) {
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o NilDeployment) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *NilDeployment) SetToNull() {
-	o.Null = true
-	var v Deployment
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o NilDeployment) Get() (v Deployment, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o NilDeployment) Or(d Deployment) Deployment {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewNilDeploymentID returns new NilDeploymentID with value set to v.
-func NewNilDeploymentID(v DeploymentID) NilDeploymentID {
-	return NilDeploymentID{
-		Value: v,
-	}
-}
-
-// NilDeploymentID is nullable DeploymentID.
-type NilDeploymentID struct {
-	Value DeploymentID
-	Null  bool
-}
-
-// SetTo sets value to v.
-func (o *NilDeploymentID) SetTo(v DeploymentID) {
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o NilDeploymentID) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *NilDeploymentID) SetToNull() {
-	o.Null = true
-	var v DeploymentID
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o NilDeploymentID) Get() (v DeploymentID, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o NilDeploymentID) Or(d DeploymentID) DeploymentID {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewNilReleaseContentHash returns new NilReleaseContentHash with value set to v.
 func NewNilReleaseContentHash(v ReleaseContentHash) NilReleaseContentHash {
 	return NilReleaseContentHash{
@@ -63368,51 +59455,6 @@ func (o NilReleaseContentHash) Get() (v ReleaseContentHash, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o NilReleaseContentHash) Or(d ReleaseContentHash) ReleaseContentHash {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewNilReleaseID returns new NilReleaseID with value set to v.
-func NewNilReleaseID(v ReleaseID) NilReleaseID {
-	return NilReleaseID{
-		Value: v,
-	}
-}
-
-// NilReleaseID is nullable ReleaseID.
-type NilReleaseID struct {
-	Value ReleaseID
-	Null  bool
-}
-
-// SetTo sets value to v.
-func (o *NilReleaseID) SetTo(v ReleaseID) {
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o NilReleaseID) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *NilReleaseID) SetToNull() {
-	o.Null = true
-	var v ReleaseID
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o NilReleaseID) Get() (v ReleaseID, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o NilReleaseID) Or(d ReleaseID) ReleaseID {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -63608,8 +59650,6 @@ func NewNotImplementedNotImplementedResponse(v NotImplemented) NotImplementedRes
 func (*NotImplementedResponse) acceptInvitationRes()                        {}
 func (*NotImplementedResponse) addPlatformOriginRes()                       {}
 func (*NotImplementedResponse) addProjectOriginRes()                        {}
-func (*NotImplementedResponse) buildPlatformReleaseRes()                    {}
-func (*NotImplementedResponse) buildReleaseRes()                            {}
 func (*NotImplementedResponse) cancelInvitationRes()                        {}
 func (*NotImplementedResponse) completePlatformUserPasskeyRegistrationRes() {}
 func (*NotImplementedResponse) completeProjectClaimRes()                    {}
@@ -63617,16 +59657,13 @@ func (*NotImplementedResponse) completeUserPasskeyRegistrationRes()         {}
 func (*NotImplementedResponse) createAuthAttemptChallengeRes()              {}
 func (*NotImplementedResponse) createAuthAttemptHandoffRes()                {}
 func (*NotImplementedResponse) createAuthAttemptRes()                       {}
-func (*NotImplementedResponse) createDeploymentRes()                        {}
 func (*NotImplementedResponse) createFlowRes()                              {}
 func (*NotImplementedResponse) createMyPersonalAccessTokenRes()             {}
 func (*NotImplementedResponse) createPlatformAdminRes()                     {}
 func (*NotImplementedResponse) createPlatformAuthAttemptChallengeRes()      {}
 func (*NotImplementedResponse) createPlatformAuthAttemptHandoffRes()        {}
 func (*NotImplementedResponse) createPlatformAuthAttemptRes()               {}
-func (*NotImplementedResponse) createPlatformDeploymentRes()                {}
 func (*NotImplementedResponse) createPlatformFlowRes()                      {}
-func (*NotImplementedResponse) createPlatformReleaseRes()                   {}
 func (*NotImplementedResponse) createPlatformSessionRes()                   {}
 func (*NotImplementedResponse) createPlatformTeamMembershipRes()            {}
 func (*NotImplementedResponse) createPlatformTeamRes()                      {}
@@ -63634,7 +59671,6 @@ func (*NotImplementedResponse) createPlatformUserPasskeyRegistrationRes()   {}
 func (*NotImplementedResponse) createPlatformUserRes()                      {}
 func (*NotImplementedResponse) createProjectClaimRes()                      {}
 func (*NotImplementedResponse) createProjectRes()                           {}
-func (*NotImplementedResponse) createReleaseRes()                           {}
 func (*NotImplementedResponse) createRoleAssignmentRes()                    {}
 func (*NotImplementedResponse) createSessionRes()                           {}
 func (*NotImplementedResponse) createTeamMembershipRes()                    {}
@@ -63662,7 +59698,6 @@ func (*NotImplementedResponse) getAuthAttemptRes()                          {}
 func (*NotImplementedResponse) getBrandingRes()                             {}
 func (*NotImplementedResponse) getConfigurationRes()                        {}
 func (*NotImplementedResponse) getDelegationRes()                           {}
-func (*NotImplementedResponse) getDeploymentRes()                           {}
 func (*NotImplementedResponse) getEventRes()                                {}
 func (*NotImplementedResponse) getFlowDefinitionRes()                       {}
 func (*NotImplementedResponse) getFlowStepRes()                             {}
@@ -63686,7 +59721,6 @@ func (*NotImplementedResponse) getPlatformAuthAttemptRes()                  {}
 func (*NotImplementedResponse) getPlatformBrandingRes()                     {}
 func (*NotImplementedResponse) getPlatformConfigurationRes()                {}
 func (*NotImplementedResponse) getPlatformDelegationRes()                   {}
-func (*NotImplementedResponse) getPlatformDeploymentRes()                   {}
 func (*NotImplementedResponse) getPlatformEventRes()                        {}
 func (*NotImplementedResponse) getPlatformFlowDefinitionRes()               {}
 func (*NotImplementedResponse) getPlatformFlowStepRes()                     {}
@@ -63695,7 +59729,6 @@ func (*NotImplementedResponse) getPlatformIdpRevisionRes()                  {}
 func (*NotImplementedResponse) getPlatformOAuthSettingsRes()                {}
 func (*NotImplementedResponse) getPlatformPolicyRes()                       {}
 func (*NotImplementedResponse) getPlatformPolicyRevisionRes()               {}
-func (*NotImplementedResponse) getPlatformReleaseRes()                      {}
 func (*NotImplementedResponse) getPlatformRes()                             {}
 func (*NotImplementedResponse) getPlatformSchemaRes()                       {}
 func (*NotImplementedResponse) getPlatformSessionRes()                      {}
@@ -63708,7 +59741,6 @@ func (*NotImplementedResponse) getPolicyRes()                               {}
 func (*NotImplementedResponse) getPolicyRevisionRes()                       {}
 func (*NotImplementedResponse) getProjectClaimStatusRes()                   {}
 func (*NotImplementedResponse) getProjectRes()                              {}
-func (*NotImplementedResponse) getReleaseRes()                              {}
 func (*NotImplementedResponse) getRoleAssignmentRes()                       {}
 func (*NotImplementedResponse) getSchemaRes()                               {}
 func (*NotImplementedResponse) getSessionRes()                              {}
@@ -63717,8 +59749,6 @@ func (*NotImplementedResponse) getUserPasswordStateRes()                    {}
 func (*NotImplementedResponse) getUserRes()                                 {}
 func (*NotImplementedResponse) getVariableRes()                             {}
 func (*NotImplementedResponse) listBrandingRes()                            {}
-func (*NotImplementedResponse) listDeploymentVariablesRes()                 {}
-func (*NotImplementedResponse) listDeploymentsRes()                         {}
 func (*NotImplementedResponse) listEventsRes()                              {}
 func (*NotImplementedResponse) listFlowDefinitionsRes()                     {}
 func (*NotImplementedResponse) listIdpRevisionsRes()                        {}
@@ -63737,15 +59767,11 @@ func (*NotImplementedResponse) listMySessionsRes()                          {}
 func (*NotImplementedResponse) listMyTeamsRes()                             {}
 func (*NotImplementedResponse) listPlatformAdminsRes()                      {}
 func (*NotImplementedResponse) listPlatformBrandingRes()                    {}
-func (*NotImplementedResponse) listPlatformDeploymentVariablesRes()         {}
-func (*NotImplementedResponse) listPlatformDeploymentsRes()                 {}
 func (*NotImplementedResponse) listPlatformEventsRes()                      {}
 func (*NotImplementedResponse) listPlatformFlowDefinitionsRes()             {}
 func (*NotImplementedResponse) listPlatformIdpRevisionsRes()                {}
 func (*NotImplementedResponse) listPlatformPoliciesRes()                    {}
 func (*NotImplementedResponse) listPlatformPolicyRevisionsRes()             {}
-func (*NotImplementedResponse) listPlatformPreviewsRes()                    {}
-func (*NotImplementedResponse) listPlatformReleasesRes()                    {}
 func (*NotImplementedResponse) listPlatformSchemasRes()                     {}
 func (*NotImplementedResponse) listPlatformUserIdentityLinksRes()           {}
 func (*NotImplementedResponse) listPlatformUserPasskeysRes()                {}
@@ -63754,8 +59780,6 @@ func (*NotImplementedResponse) listPlatformVariablesRes()                   {}
 func (*NotImplementedResponse) listPoliciesRes()                            {}
 func (*NotImplementedResponse) listPolicyRevisionsRes()                     {}
 func (*NotImplementedResponse) listProjectMembersRes()                      {}
-func (*NotImplementedResponse) listProjectPreviewsRes()                     {}
-func (*NotImplementedResponse) listReleasesRes()                            {}
 func (*NotImplementedResponse) listSchemasRes()                             {}
 func (*NotImplementedResponse) listUserIdentityLinksRes()                   {}
 func (*NotImplementedResponse) listUserPasskeysRes()                        {}
@@ -63790,9 +59814,7 @@ func (*NotImplementedResponse) queryTeamsRes()                              {}
 func (*NotImplementedResponse) queryUsersRes()                              {}
 func (*NotImplementedResponse) rejectInvitationRes()                        {}
 func (*NotImplementedResponse) removePlatformOriginRes()                    {}
-func (*NotImplementedResponse) removePlatformPreviewRes()                   {}
 func (*NotImplementedResponse) removeProjectOriginRes()                     {}
-func (*NotImplementedResponse) removeProjectPreviewRes()                    {}
 func (*NotImplementedResponse) revokeDelegationRes()                        {}
 func (*NotImplementedResponse) revokeMyConsentRes()                         {}
 func (*NotImplementedResponse) revokeMyConsentsRes()                        {}
@@ -63802,14 +59824,10 @@ func (*NotImplementedResponse) revokeMyPlatformConsentsRes()                {}
 func (*NotImplementedResponse) revokeMyPlatformSessionRes()                 {}
 func (*NotImplementedResponse) revokeMySessionRes()                         {}
 func (*NotImplementedResponse) revokePlatformDelegationRes()                {}
-func (*NotImplementedResponse) revokePlatformReleaseRes()                   {}
 func (*NotImplementedResponse) revokePlatformSessionRes()                   {}
 func (*NotImplementedResponse) revokePlatformUserConsentsRes()              {}
-func (*NotImplementedResponse) revokeReleaseRes()                           {}
 func (*NotImplementedResponse) revokeSessionRes()                           {}
 func (*NotImplementedResponse) revokeUserConsentsRes()                      {}
-func (*NotImplementedResponse) rollbackDeploymentRes()                      {}
-func (*NotImplementedResponse) rollbackPlatformDeploymentRes()              {}
 func (*NotImplementedResponse) rotateApplicationClientSecretRes()           {}
 func (*NotImplementedResponse) rotatePlatformApplicationClientSecretRes()   {}
 func (*NotImplementedResponse) searchRes()                                  {}
@@ -64918,52 +60936,6 @@ func (o OptAppPermissionDeniedDetails) Get() (v AppPermissionDeniedDetails, ok b
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAppPermissionDeniedDetails) Or(d AppPermissionDeniedDetails) AppPermissionDeniedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptAppRegisteredDetails returns new OptAppRegisteredDetails with value set to v.
-func NewOptAppRegisteredDetails(v AppRegisteredDetails) OptAppRegisteredDetails {
-	return OptAppRegisteredDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptAppRegisteredDetails is optional AppRegisteredDetails.
-type OptAppRegisteredDetails struct {
-	Value AppRegisteredDetails
-	Set   bool
-}
-
-// IsSet returns true if OptAppRegisteredDetails was set.
-func (o OptAppRegisteredDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptAppRegisteredDetails) Reset() {
-	var v AppRegisteredDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptAppRegisteredDetails) SetTo(v AppRegisteredDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptAppRegisteredDetails) Get() (v AppRegisteredDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptAppRegisteredDetails) Or(d AppRegisteredDetails) AppRegisteredDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -67592,52 +63564,6 @@ func (o OptBrndPermissionDeniedDetails) Or(d BrndPermissionDeniedDetails) BrndPe
 	return d
 }
 
-// NewOptBuildReleaseBadRequestDetails returns new OptBuildReleaseBadRequestDetails with value set to v.
-func NewOptBuildReleaseBadRequestDetails(v BuildReleaseBadRequestDetails) OptBuildReleaseBadRequestDetails {
-	return OptBuildReleaseBadRequestDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptBuildReleaseBadRequestDetails is optional BuildReleaseBadRequestDetails.
-type OptBuildReleaseBadRequestDetails struct {
-	Value BuildReleaseBadRequestDetails
-	Set   bool
-}
-
-// IsSet returns true if OptBuildReleaseBadRequestDetails was set.
-func (o OptBuildReleaseBadRequestDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptBuildReleaseBadRequestDetails) Reset() {
-	var v BuildReleaseBadRequestDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptBuildReleaseBadRequestDetails) SetTo(v BuildReleaseBadRequestDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptBuildReleaseBadRequestDetails) Get() (v BuildReleaseBadRequestDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptBuildReleaseBadRequestDetails) Or(d BuildReleaseBadRequestDetails) BuildReleaseBadRequestDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptBundleResourceErrorDetails returns new OptBundleResourceErrorDetails with value set to v.
 func NewOptBundleResourceErrorDetails(v BundleResourceErrorDetails) OptBundleResourceErrorDetails {
 	return OptBundleResourceErrorDetails{
@@ -68282,52 +64208,6 @@ func (o OptDateTime) Or(d time.Time) time.Time {
 	return d
 }
 
-// NewOptDepInvalidDetails returns new OptDepInvalidDetails with value set to v.
-func NewOptDepInvalidDetails(v DepInvalidDetails) OptDepInvalidDetails {
-	return OptDepInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDepInvalidDetails is optional DepInvalidDetails.
-type OptDepInvalidDetails struct {
-	Value DepInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptDepInvalidDetails was set.
-func (o OptDepInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDepInvalidDetails) Reset() {
-	var v DepInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDepInvalidDetails) SetTo(v DepInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDepInvalidDetails) Get() (v DepInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDepInvalidDetails) Or(d DepInvalidDetails) DepInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptDepNotFoundDetails returns new OptDepNotFoundDetails with value set to v.
 func NewOptDepNotFoundDetails(v DepNotFoundDetails) OptDepNotFoundDetails {
 	return OptDepNotFoundDetails{
@@ -68420,98 +64300,6 @@ func (o OptDepPermissionDeniedDetails) Or(d DepPermissionDeniedDetails) DepPermi
 	return d
 }
 
-// NewOptDepVariablesMissingDetails returns new OptDepVariablesMissingDetails with value set to v.
-func NewOptDepVariablesMissingDetails(v DepVariablesMissingDetails) OptDepVariablesMissingDetails {
-	return OptDepVariablesMissingDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDepVariablesMissingDetails is optional DepVariablesMissingDetails.
-type OptDepVariablesMissingDetails struct {
-	Value DepVariablesMissingDetails
-	Set   bool
-}
-
-// IsSet returns true if OptDepVariablesMissingDetails was set.
-func (o OptDepVariablesMissingDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDepVariablesMissingDetails) Reset() {
-	var v DepVariablesMissingDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDepVariablesMissingDetails) SetTo(v DepVariablesMissingDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDepVariablesMissingDetails) Get() (v DepVariablesMissingDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDepVariablesMissingDetails) Or(d DepVariablesMissingDetails) DepVariablesMissingDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDepVariablesNotSecretDetails returns new OptDepVariablesNotSecretDetails with value set to v.
-func NewOptDepVariablesNotSecretDetails(v DepVariablesNotSecretDetails) OptDepVariablesNotSecretDetails {
-	return OptDepVariablesNotSecretDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDepVariablesNotSecretDetails is optional DepVariablesNotSecretDetails.
-type OptDepVariablesNotSecretDetails struct {
-	Value DepVariablesNotSecretDetails
-	Set   bool
-}
-
-// IsSet returns true if OptDepVariablesNotSecretDetails was set.
-func (o OptDepVariablesNotSecretDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDepVariablesNotSecretDetails) Reset() {
-	var v DepVariablesNotSecretDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDepVariablesNotSecretDetails) SetTo(v DepVariablesNotSecretDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDepVariablesNotSecretDetails) Get() (v DepVariablesNotSecretDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDepVariablesNotSecretDetails) Or(d DepVariablesNotSecretDetails) DepVariablesNotSecretDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptDeploymentCreatedEventDelegationType returns new OptDeploymentCreatedEventDelegationType with value set to v.
 func NewOptDeploymentCreatedEventDelegationType(v DeploymentCreatedEventDelegationType) OptDeploymentCreatedEventDelegationType {
 	return OptDeploymentCreatedEventDelegationType{
@@ -68552,144 +64340,6 @@ func (o OptDeploymentCreatedEventDelegationType) Get() (v DeploymentCreatedEvent
 
 // Or returns value if set, or given parameter if does not.
 func (o OptDeploymentCreatedEventDelegationType) Or(d DeploymentCreatedEventDelegationType) DeploymentCreatedEventDelegationType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDeploymentID returns new OptDeploymentID with value set to v.
-func NewOptDeploymentID(v DeploymentID) OptDeploymentID {
-	return OptDeploymentID{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDeploymentID is optional DeploymentID.
-type OptDeploymentID struct {
-	Value DeploymentID
-	Set   bool
-}
-
-// IsSet returns true if OptDeploymentID was set.
-func (o OptDeploymentID) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDeploymentID) Reset() {
-	var v DeploymentID
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDeploymentID) SetTo(v DeploymentID) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDeploymentID) Get() (v DeploymentID, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDeploymentID) Or(d DeploymentID) DeploymentID {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDeploymentKind returns new OptDeploymentKind with value set to v.
-func NewOptDeploymentKind(v DeploymentKind) OptDeploymentKind {
-	return OptDeploymentKind{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDeploymentKind is optional DeploymentKind.
-type OptDeploymentKind struct {
-	Value DeploymentKind
-	Set   bool
-}
-
-// IsSet returns true if OptDeploymentKind was set.
-func (o OptDeploymentKind) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDeploymentKind) Reset() {
-	var v DeploymentKind
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDeploymentKind) SetTo(v DeploymentKind) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDeploymentKind) Get() (v DeploymentKind, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDeploymentKind) Or(d DeploymentKind) DeploymentKind {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDeploymentReason returns new OptDeploymentReason with value set to v.
-func NewOptDeploymentReason(v DeploymentReason) OptDeploymentReason {
-	return OptDeploymentReason{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDeploymentReason is optional DeploymentReason.
-type OptDeploymentReason struct {
-	Value DeploymentReason
-	Set   bool
-}
-
-// IsSet returns true if OptDeploymentReason was set.
-func (o OptDeploymentReason) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDeploymentReason) Reset() {
-	var v DeploymentReason
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDeploymentReason) SetTo(v DeploymentReason) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDeploymentReason) Get() (v DeploymentReason, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDeploymentReason) Or(d DeploymentReason) DeploymentReason {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -76190,142 +71840,6 @@ func (o OptNilDeploymentCreatedEventActorType) Or(d DeploymentCreatedEventActorT
 	return d
 }
 
-// NewOptNilDeploymentID returns new OptNilDeploymentID with value set to v.
-func NewOptNilDeploymentID(v DeploymentID) OptNilDeploymentID {
-	return OptNilDeploymentID{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilDeploymentID is optional nullable DeploymentID.
-type OptNilDeploymentID struct {
-	Value DeploymentID
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilDeploymentID was set.
-func (o OptNilDeploymentID) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilDeploymentID) Reset() {
-	var v DeploymentID
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilDeploymentID) SetTo(v DeploymentID) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilDeploymentID) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilDeploymentID) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v DeploymentID
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilDeploymentID) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilDeploymentID) Get() (v DeploymentID, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilDeploymentID) Or(d DeploymentID) DeploymentID {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilDeploymentMetadataDeployedByType returns new OptNilDeploymentMetadataDeployedByType with value set to v.
-func NewOptNilDeploymentMetadataDeployedByType(v DeploymentMetadataDeployedByType) OptNilDeploymentMetadataDeployedByType {
-	return OptNilDeploymentMetadataDeployedByType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilDeploymentMetadataDeployedByType is optional nullable DeploymentMetadataDeployedByType.
-type OptNilDeploymentMetadataDeployedByType struct {
-	Value DeploymentMetadataDeployedByType
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilDeploymentMetadataDeployedByType was set.
-func (o OptNilDeploymentMetadataDeployedByType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilDeploymentMetadataDeployedByType) Reset() {
-	var v DeploymentMetadataDeployedByType
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilDeploymentMetadataDeployedByType) SetTo(v DeploymentMetadataDeployedByType) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilDeploymentMetadataDeployedByType) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilDeploymentMetadataDeployedByType) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v DeploymentMetadataDeployedByType
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilDeploymentMetadataDeployedByType) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilDeploymentMetadataDeployedByType) Get() (v DeploymentMetadataDeployedByType, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilDeploymentMetadataDeployedByType) Or(d DeploymentMetadataDeployedByType) DeploymentMetadataDeployedByType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptNilFlowDefinitionStepTransitionsItemAction returns new OptNilFlowDefinitionStepTransitionsItemAction with value set to v.
 func NewOptNilFlowDefinitionStepTransitionsItemAction(v FlowDefinitionStepTransitionsItemAction) OptNilFlowDefinitionStepTransitionsItemAction {
 	return OptNilFlowDefinitionStepTransitionsItemAction{
@@ -78706,74 +74220,6 @@ func (o OptNilReleaseCreatedEventActorType) Or(d ReleaseCreatedEventActorType) R
 	return d
 }
 
-// NewOptNilReleaseMetadataCreatedByType returns new OptNilReleaseMetadataCreatedByType with value set to v.
-func NewOptNilReleaseMetadataCreatedByType(v ReleaseMetadataCreatedByType) OptNilReleaseMetadataCreatedByType {
-	return OptNilReleaseMetadataCreatedByType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilReleaseMetadataCreatedByType is optional nullable ReleaseMetadataCreatedByType.
-type OptNilReleaseMetadataCreatedByType struct {
-	Value ReleaseMetadataCreatedByType
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilReleaseMetadataCreatedByType was set.
-func (o OptNilReleaseMetadataCreatedByType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilReleaseMetadataCreatedByType) Reset() {
-	var v ReleaseMetadataCreatedByType
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilReleaseMetadataCreatedByType) SetTo(v ReleaseMetadataCreatedByType) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilReleaseMetadataCreatedByType) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilReleaseMetadataCreatedByType) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v ReleaseMetadataCreatedByType
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilReleaseMetadataCreatedByType) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilReleaseMetadataCreatedByType) Get() (v ReleaseMetadataCreatedByType, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilReleaseMetadataCreatedByType) Or(d ReleaseMetadataCreatedByType) ReleaseMetadataCreatedByType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptNilReleaseRevokedEventActorType returns new OptNilReleaseRevokedEventActorType with value set to v.
 func NewOptNilReleaseRevokedEventActorType(v ReleaseRevokedEventActorType) OptNilReleaseRevokedEventActorType {
 	return OptNilReleaseRevokedEventActorType{
@@ -80908,52 +76354,6 @@ func (o OptOauthsetPermissionDeniedDetails) Or(d OauthsetPermissionDeniedDetails
 	return d
 }
 
-// NewOptOrigin returns new OptOrigin with value set to v.
-func NewOptOrigin(v Origin) OptOrigin {
-	return OptOrigin{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptOrigin is optional Origin.
-type OptOrigin struct {
-	Value Origin
-	Set   bool
-}
-
-// IsSet returns true if OptOrigin was set.
-func (o OptOrigin) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptOrigin) Reset() {
-	var v Origin
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptOrigin) SetTo(v Origin) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptOrigin) Get() (v Origin, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptOrigin) Or(d Origin) Origin {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptOriginAddedEventDelegationType returns new OptOriginAddedEventDelegationType with value set to v.
 func NewOptOriginAddedEventDelegationType(v OriginAddedEventDelegationType) OptOriginAddedEventDelegationType {
 	return OptOriginAddedEventDelegationType{
@@ -82380,52 +77780,6 @@ func (o OptPreviewRemovedEventDelegationType) Or(d PreviewRemovedEventDelegation
 	return d
 }
 
-// NewOptPreviewTTL returns new OptPreviewTTL with value set to v.
-func NewOptPreviewTTL(v PreviewTTL) OptPreviewTTL {
-	return OptPreviewTTL{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptPreviewTTL is optional PreviewTTL.
-type OptPreviewTTL struct {
-	Value PreviewTTL
-	Set   bool
-}
-
-// IsSet returns true if OptPreviewTTL was set.
-func (o OptPreviewTTL) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptPreviewTTL) Reset() {
-	var v PreviewTTL
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptPreviewTTL) SetTo(v PreviewTTL) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptPreviewTTL) Get() (v PreviewTTL, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptPreviewTTL) Or(d PreviewTTL) PreviewTTL {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptProjClaimExpiredDetails returns new OptProjClaimExpiredDetails with value set to v.
 func NewOptProjClaimExpiredDetails(v ProjClaimExpiredDetails) OptProjClaimExpiredDetails {
 	return OptProjClaimExpiredDetails{
@@ -83484,52 +78838,6 @@ func (o OptQueryUsersRequestSorting) Or(d QueryUsersRequestSorting) QueryUsersRe
 	return d
 }
 
-// NewOptRelInvalidDetails returns new OptRelInvalidDetails with value set to v.
-func NewOptRelInvalidDetails(v RelInvalidDetails) OptRelInvalidDetails {
-	return OptRelInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRelInvalidDetails is optional RelInvalidDetails.
-type OptRelInvalidDetails struct {
-	Value RelInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptRelInvalidDetails was set.
-func (o OptRelInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRelInvalidDetails) Reset() {
-	var v RelInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRelInvalidDetails) SetTo(v RelInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRelInvalidDetails) Get() (v RelInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRelInvalidDetails) Or(d RelInvalidDetails) RelInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptRelNoDefaultDetails returns new OptRelNoDefaultDetails with value set to v.
 func NewOptRelNoDefaultDetails(v RelNoDefaultDetails) OptRelNoDefaultDetails {
 	return OptRelNoDefaultDetails{
@@ -83760,98 +79068,6 @@ func (o OptRelProjectNotFoundDetails) Or(d RelProjectNotFoundDetails) RelProject
 	return d
 }
 
-// NewOptRelRevisionNotFoundDetails returns new OptRelRevisionNotFoundDetails with value set to v.
-func NewOptRelRevisionNotFoundDetails(v RelRevisionNotFoundDetails) OptRelRevisionNotFoundDetails {
-	return OptRelRevisionNotFoundDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRelRevisionNotFoundDetails is optional RelRevisionNotFoundDetails.
-type OptRelRevisionNotFoundDetails struct {
-	Value RelRevisionNotFoundDetails
-	Set   bool
-}
-
-// IsSet returns true if OptRelRevisionNotFoundDetails was set.
-func (o OptRelRevisionNotFoundDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRelRevisionNotFoundDetails) Reset() {
-	var v RelRevisionNotFoundDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRelRevisionNotFoundDetails) SetTo(v RelRevisionNotFoundDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRelRevisionNotFoundDetails) Get() (v RelRevisionNotFoundDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRelRevisionNotFoundDetails) Or(d RelRevisionNotFoundDetails) RelRevisionNotFoundDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRelRevisionUnpinnableDetails returns new OptRelRevisionUnpinnableDetails with value set to v.
-func NewOptRelRevisionUnpinnableDetails(v RelRevisionUnpinnableDetails) OptRelRevisionUnpinnableDetails {
-	return OptRelRevisionUnpinnableDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRelRevisionUnpinnableDetails is optional RelRevisionUnpinnableDetails.
-type OptRelRevisionUnpinnableDetails struct {
-	Value RelRevisionUnpinnableDetails
-	Set   bool
-}
-
-// IsSet returns true if OptRelRevisionUnpinnableDetails was set.
-func (o OptRelRevisionUnpinnableDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRelRevisionUnpinnableDetails) Reset() {
-	var v RelRevisionUnpinnableDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRelRevisionUnpinnableDetails) SetTo(v RelRevisionUnpinnableDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRelRevisionUnpinnableDetails) Get() (v RelRevisionUnpinnableDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRelRevisionUnpinnableDetails) Or(d RelRevisionUnpinnableDetails) RelRevisionUnpinnableDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptRelRevokedDetails returns new OptRelRevokedDetails with value set to v.
 func NewOptRelRevokedDetails(v RelRevokedDetails) OptRelRevokedDetails {
 	return OptRelRevokedDetails{
@@ -83898,144 +79114,6 @@ func (o OptRelRevokedDetails) Or(d RelRevokedDetails) RelRevokedDetails {
 	return d
 }
 
-// NewOptRelUnresolvedReferenceDetails returns new OptRelUnresolvedReferenceDetails with value set to v.
-func NewOptRelUnresolvedReferenceDetails(v RelUnresolvedReferenceDetails) OptRelUnresolvedReferenceDetails {
-	return OptRelUnresolvedReferenceDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRelUnresolvedReferenceDetails is optional RelUnresolvedReferenceDetails.
-type OptRelUnresolvedReferenceDetails struct {
-	Value RelUnresolvedReferenceDetails
-	Set   bool
-}
-
-// IsSet returns true if OptRelUnresolvedReferenceDetails was set.
-func (o OptRelUnresolvedReferenceDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRelUnresolvedReferenceDetails) Reset() {
-	var v RelUnresolvedReferenceDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRelUnresolvedReferenceDetails) SetTo(v RelUnresolvedReferenceDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRelUnresolvedReferenceDetails) Get() (v RelUnresolvedReferenceDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRelUnresolvedReferenceDetails) Or(d RelUnresolvedReferenceDetails) RelUnresolvedReferenceDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRelease returns new OptRelease with value set to v.
-func NewOptRelease(v Release) OptRelease {
-	return OptRelease{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRelease is optional Release.
-type OptRelease struct {
-	Value Release
-	Set   bool
-}
-
-// IsSet returns true if OptRelease was set.
-func (o OptRelease) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRelease) Reset() {
-	var v Release
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRelease) SetTo(v Release) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRelease) Get() (v Release, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRelease) Or(d Release) Release {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptReleaseContentHash returns new OptReleaseContentHash with value set to v.
-func NewOptReleaseContentHash(v ReleaseContentHash) OptReleaseContentHash {
-	return OptReleaseContentHash{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptReleaseContentHash is optional ReleaseContentHash.
-type OptReleaseContentHash struct {
-	Value ReleaseContentHash
-	Set   bool
-}
-
-// IsSet returns true if OptReleaseContentHash was set.
-func (o OptReleaseContentHash) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptReleaseContentHash) Reset() {
-	var v ReleaseContentHash
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptReleaseContentHash) SetTo(v ReleaseContentHash) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptReleaseContentHash) Get() (v ReleaseContentHash, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptReleaseContentHash) Or(d ReleaseContentHash) ReleaseContentHash {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptReleaseCreatedEventDelegationType returns new OptReleaseCreatedEventDelegationType with value set to v.
 func NewOptReleaseCreatedEventDelegationType(v ReleaseCreatedEventDelegationType) OptReleaseCreatedEventDelegationType {
 	return OptReleaseCreatedEventDelegationType{
@@ -84076,52 +79154,6 @@ func (o OptReleaseCreatedEventDelegationType) Get() (v ReleaseCreatedEventDelega
 
 // Or returns value if set, or given parameter if does not.
 func (o OptReleaseCreatedEventDelegationType) Or(d ReleaseCreatedEventDelegationType) ReleaseCreatedEventDelegationType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptReleaseID returns new OptReleaseID with value set to v.
-func NewOptReleaseID(v ReleaseID) OptReleaseID {
-	return OptReleaseID{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptReleaseID is optional ReleaseID.
-type OptReleaseID struct {
-	Value ReleaseID
-	Set   bool
-}
-
-// IsSet returns true if OptReleaseID was set.
-func (o OptReleaseID) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptReleaseID) Reset() {
-	var v ReleaseID
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptReleaseID) SetTo(v ReleaseID) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptReleaseID) Get() (v ReleaseID, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptReleaseID) Or(d ReleaseID) ReleaseID {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -84766,52 +79798,6 @@ func (o OptRoleAssignmentUser) Get() (v RoleAssignmentUser, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptRoleAssignmentUser) Or(d RoleAssignmentUser) RoleAssignmentUser {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRollbackDeploymentRequest returns new OptRollbackDeploymentRequest with value set to v.
-func NewOptRollbackDeploymentRequest(v RollbackDeploymentRequest) OptRollbackDeploymentRequest {
-	return OptRollbackDeploymentRequest{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRollbackDeploymentRequest is optional RollbackDeploymentRequest.
-type OptRollbackDeploymentRequest struct {
-	Value RollbackDeploymentRequest
-	Set   bool
-}
-
-// IsSet returns true if OptRollbackDeploymentRequest was set.
-func (o OptRollbackDeploymentRequest) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRollbackDeploymentRequest) Reset() {
-	var v RollbackDeploymentRequest
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRollbackDeploymentRequest) SetTo(v RollbackDeploymentRequest) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRollbackDeploymentRequest) Get() (v RollbackDeploymentRequest, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRollbackDeploymentRequest) Or(d RollbackDeploymentRequest) RollbackDeploymentRequest {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -86100,6 +81086,52 @@ func (o OptSetConfigurationBadRequestDetails) Get() (v SetConfigurationBadReques
 
 // Or returns value if set, or given parameter if does not.
 func (o OptSetConfigurationBadRequestDetails) Or(d SetConfigurationBadRequestDetails) SetConfigurationBadRequestDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSetConfigurationBadRequestDetailsKind returns new OptSetConfigurationBadRequestDetailsKind with value set to v.
+func NewOptSetConfigurationBadRequestDetailsKind(v SetConfigurationBadRequestDetailsKind) OptSetConfigurationBadRequestDetailsKind {
+	return OptSetConfigurationBadRequestDetailsKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSetConfigurationBadRequestDetailsKind is optional SetConfigurationBadRequestDetailsKind.
+type OptSetConfigurationBadRequestDetailsKind struct {
+	Value SetConfigurationBadRequestDetailsKind
+	Set   bool
+}
+
+// IsSet returns true if OptSetConfigurationBadRequestDetailsKind was set.
+func (o OptSetConfigurationBadRequestDetailsKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSetConfigurationBadRequestDetailsKind) Reset() {
+	var v SetConfigurationBadRequestDetailsKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSetConfigurationBadRequestDetailsKind) SetTo(v SetConfigurationBadRequestDetailsKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSetConfigurationBadRequestDetailsKind) Get() (v SetConfigurationBadRequestDetailsKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSetConfigurationBadRequestDetailsKind) Or(d SetConfigurationBadRequestDetailsKind) SetConfigurationBadRequestDetailsKind {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -88722,52 +83754,6 @@ func (o OptVarDecryptionFailedDetails) Get() (v VarDecryptionFailedDetails, ok b
 
 // Or returns value if set, or given parameter if does not.
 func (o OptVarDecryptionFailedDetails) Or(d VarDecryptionFailedDetails) VarDecryptionFailedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptVarDocumentTooDeepDetails returns new OptVarDocumentTooDeepDetails with value set to v.
-func NewOptVarDocumentTooDeepDetails(v VarDocumentTooDeepDetails) OptVarDocumentTooDeepDetails {
-	return OptVarDocumentTooDeepDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptVarDocumentTooDeepDetails is optional VarDocumentTooDeepDetails.
-type OptVarDocumentTooDeepDetails struct {
-	Value VarDocumentTooDeepDetails
-	Set   bool
-}
-
-// IsSet returns true if OptVarDocumentTooDeepDetails was set.
-func (o OptVarDocumentTooDeepDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptVarDocumentTooDeepDetails) Reset() {
-	var v VarDocumentTooDeepDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptVarDocumentTooDeepDetails) SetTo(v VarDocumentTooDeepDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptVarDocumentTooDeepDetails) Get() (v VarDocumentTooDeepDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptVarDocumentTooDeepDetails) Or(d VarDocumentTooDeepDetails) VarDocumentTooDeepDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -94906,53 +89892,6 @@ func (s *PowChallenge) SetExpiresAt(val time.Time) {
 	s.ExpiresAt = val
 }
 
-// A preview URL that is live: an origin matching one of the project's preview patterns, with something
-// deployed to it, until it expires.
-//
-// There is no create operation. A deployment whose targets are preview URLs creates the preview for
-// each of them, or renews it when it exists. So a preview with nothing deployed to it cannot exist. A
-// preview ends when it expires or is removed with `POST /projects/{project_id}/previews/remove`. The
-// deployments to it stay in the history either way.
-// Ref: #
-type Preview struct {
-	// The preview URL, as scheme and host.
-	Origin Origin `json:"origin"`
-	// When the preview stops being served. Every deployment to it sets this again from its `ttl`.
-	ExpiresAt time.Time `json:"expires_at"`
-	// When the first deployment to the URL created the preview.
-	CreatedAt time.Time `json:"created_at"`
-}
-
-// GetOrigin returns the value of Origin.
-func (s *Preview) GetOrigin() Origin {
-	return s.Origin
-}
-
-// GetExpiresAt returns the value of ExpiresAt.
-func (s *Preview) GetExpiresAt() time.Time {
-	return s.ExpiresAt
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *Preview) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// SetOrigin sets the value of Origin.
-func (s *Preview) SetOrigin(val Origin) {
-	s.Origin = val
-}
-
-// SetExpiresAt sets the value of ExpiresAt.
-func (s *Preview) SetExpiresAt(val time.Time) {
-	s.ExpiresAt = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *Preview) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
 // Merged schema.
 // Ref: #
 type PreviewRemovedEvent struct {
@@ -95443,8 +90382,6 @@ func (s *PreviewRemovedEventDelegationType) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
-
-type PreviewTTL ogenx.ISODuration
 
 // Merged schema.
 // Ref: #
@@ -103480,59 +98417,6 @@ func (*RejectInvitationNotFound) rejectInvitationRes() {}
 
 // Merged schema.
 // Ref: #
-type RelInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptRelInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *RelInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *RelInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *RelInvalid) GetDetails() OptRelInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *RelInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *RelInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *RelInvalid) SetDetails(val OptRelInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type RelInvalidDetails map[string]jx.Raw
-
-func (s *RelInvalidDetails) init() RelInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
 type RelNoDefault struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -103798,112 +98682,6 @@ func (s *RelProjectNotFoundDetails) init() RelProjectNotFoundDetails {
 
 // Merged schema.
 // Ref: #
-type RelRevisionNotFound struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptRelRevisionNotFoundDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *RelRevisionNotFound) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *RelRevisionNotFound) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *RelRevisionNotFound) GetDetails() OptRelRevisionNotFoundDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *RelRevisionNotFound) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *RelRevisionNotFound) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *RelRevisionNotFound) SetDetails(val OptRelRevisionNotFoundDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type RelRevisionNotFoundDetails map[string]jx.Raw
-
-func (s *RelRevisionNotFoundDetails) init() RelRevisionNotFoundDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type RelRevisionUnpinnable struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptRelRevisionUnpinnableDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *RelRevisionUnpinnable) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *RelRevisionUnpinnable) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *RelRevisionUnpinnable) GetDetails() OptRelRevisionUnpinnableDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *RelRevisionUnpinnable) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *RelRevisionUnpinnable) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *RelRevisionUnpinnable) SetDetails(val OptRelRevisionUnpinnableDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type RelRevisionUnpinnableDetails map[string]jx.Raw
-
-func (s *RelRevisionUnpinnableDetails) init() RelRevisionUnpinnableDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
 type RelRevoked struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -103954,157 +98732,6 @@ func (s *RelRevokedDetails) init() RelRevokedDetails {
 	}
 	return m
 }
-
-// Merged schema.
-// Ref: #
-type RelUnresolvedReference struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptRelUnresolvedReferenceDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *RelUnresolvedReference) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *RelUnresolvedReference) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *RelUnresolvedReference) GetDetails() OptRelUnresolvedReferenceDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *RelUnresolvedReference) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *RelUnresolvedReference) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *RelUnresolvedReference) SetDetails(val OptRelUnresolvedReferenceDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type RelUnresolvedReferenceDetails map[string]jx.Raw
-
-func (s *RelUnresolvedReferenceDetails) init() RelUnresolvedReferenceDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// An immutable snapshot of a project's configuration. It pins one revision of every resource it
-// includes.
-//
-// A release owns pointers and metadata, not content: it records which revisions belong together. To
-// get the resource bytes, resolve each `revision_id` through the per-kind read endpoints
-// (`GET /schemas/{schema_id}`, `GET /flow_definitions/{flow_definition_id}`, …).
-//
-// A release exists on its own and is not tied to an origin. Deploying it is a separate call
-// (`createDeployment` (`POST /deployments`)).
-//
-// A release has two identifiers. `id` is the one paths and `release_id` fields take. `content_hash` is
-// the digest of the content the release pins. The CLI prints it, builds pin it, and fields that name
-// it look a release up by it.
-// Ref: #
-type Release struct {
-	// The release ID, opaque and immutable, assigned when the release is assembled.
-	ID ReleaseID `json:"id"`
-	// The project this release belongs to.
-	ProjectID ProjectID `json:"project_id"`
-	// The digest of the pinned content. Identical for two releases with the same content, which is why a
-	// project never holds two such releases.
-	ContentHash ReleaseContentHash `json:"content_hash"`
-	Metadata    ReleaseMetadata    `json:"metadata"`
-	// When the release was revoked, or null while it is not. A revoked release cannot be deployed. Every
-	// path that would serve it refuses it, including a build that pins its digest. No origin serves a
-	// revoked release, since a release an origin still serves cannot be revoked. Earlier deployments that
-	// named it stay in the history.
-	RevokedAt NilDateTime `json:"revoked_at"`
-	// The revisions this release pins, one entry per `(kind, handle)`. Never empty, because a release must
-	// contain at least one resource, and never longer than the set `POST /releases` accepts.
-	Pointers []ReleasePointer `json:"pointers"`
-}
-
-// GetID returns the value of ID.
-func (s *Release) GetID() ReleaseID {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *Release) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
-// GetContentHash returns the value of ContentHash.
-func (s *Release) GetContentHash() ReleaseContentHash {
-	return s.ContentHash
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *Release) GetMetadata() ReleaseMetadata {
-	return s.Metadata
-}
-
-// GetRevokedAt returns the value of RevokedAt.
-func (s *Release) GetRevokedAt() NilDateTime {
-	return s.RevokedAt
-}
-
-// GetPointers returns the value of Pointers.
-func (s *Release) GetPointers() []ReleasePointer {
-	return s.Pointers
-}
-
-// SetID sets the value of ID.
-func (s *Release) SetID(val ReleaseID) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *Release) SetProjectID(val ProjectID) {
-	s.ProjectID = val
-}
-
-// SetContentHash sets the value of ContentHash.
-func (s *Release) SetContentHash(val ReleaseContentHash) {
-	s.ContentHash = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *Release) SetMetadata(val ReleaseMetadata) {
-	s.Metadata = val
-}
-
-// SetRevokedAt sets the value of RevokedAt.
-func (s *Release) SetRevokedAt(val NilDateTime) {
-	s.RevokedAt = val
-}
-
-// SetPointers sets the value of Pointers.
-func (s *Release) SetPointers(val []ReleasePointer) {
-	s.Pointers = val
-}
-
-func (*Release) getPlatformReleaseRes()    {}
-func (*Release) getReleaseRes()            {}
-func (*Release) revokePlatformReleaseRes() {}
-func (*Release) revokeReleaseRes()         {}
 
 type ReleaseContentHash string
 
@@ -104699,145 +99326,6 @@ func (s *ReleaseCreatedPayloadPointersItem) SetRevisionID(val OptString) {
 	s.RevisionID = val
 }
 
-type ReleaseID string
-
-// Who assembled the release, when, and from what source. Set when the release is assembled and never
-// mutated afterwards.
-// Ref: #
-type ReleaseMetadata struct {
-	// A short caller-supplied summary of what the release changes, analogous to a git commit message.
-	Message OptNilString `json:"message"`
-	// The source commit the caller was operating from. Recording it on two releases lets you diff them at
-	// field level in the source repository they were built from.
-	GitSha OptNilString `json:"git_sha"`
-	// True when the working tree had uncommitted changes when the release was assembled. `git_sha` still
-	// points at HEAD, but the release content does not correspond to that commit exactly, so skip a git
-	// diff when either side is dirty.
-	GitDirty bool `json:"git_dirty"`
-	// When the release was assembled.
-	CreatedAt time.Time `json:"created_at"`
-	// The identity that assembled the release. Absent when the caller is a machine principal carrying no
-	// user identity, which is the common case for releases assembled from CI or the CLI.
-	CreatedBy OptNilString `json:"created_by"`
-	// What kind of principal `created_by` names.
-	CreatedByType OptNilReleaseMetadataCreatedByType `json:"created_by_type"`
-}
-
-// GetMessage returns the value of Message.
-func (s *ReleaseMetadata) GetMessage() OptNilString {
-	return s.Message
-}
-
-// GetGitSha returns the value of GitSha.
-func (s *ReleaseMetadata) GetGitSha() OptNilString {
-	return s.GitSha
-}
-
-// GetGitDirty returns the value of GitDirty.
-func (s *ReleaseMetadata) GetGitDirty() bool {
-	return s.GitDirty
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *ReleaseMetadata) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetCreatedBy returns the value of CreatedBy.
-func (s *ReleaseMetadata) GetCreatedBy() OptNilString {
-	return s.CreatedBy
-}
-
-// GetCreatedByType returns the value of CreatedByType.
-func (s *ReleaseMetadata) GetCreatedByType() OptNilReleaseMetadataCreatedByType {
-	return s.CreatedByType
-}
-
-// SetMessage sets the value of Message.
-func (s *ReleaseMetadata) SetMessage(val OptNilString) {
-	s.Message = val
-}
-
-// SetGitSha sets the value of GitSha.
-func (s *ReleaseMetadata) SetGitSha(val OptNilString) {
-	s.GitSha = val
-}
-
-// SetGitDirty sets the value of GitDirty.
-func (s *ReleaseMetadata) SetGitDirty(val bool) {
-	s.GitDirty = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *ReleaseMetadata) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetCreatedBy sets the value of CreatedBy.
-func (s *ReleaseMetadata) SetCreatedBy(val OptNilString) {
-	s.CreatedBy = val
-}
-
-// SetCreatedByType sets the value of CreatedByType.
-func (s *ReleaseMetadata) SetCreatedByType(val OptNilReleaseMetadataCreatedByType) {
-	s.CreatedByType = val
-}
-
-type ReleaseMetadataCreatedByType string
-
-const (
-	ReleaseMetadataCreatedByTypeHuman   ReleaseMetadataCreatedByType = "human"
-	ReleaseMetadataCreatedByTypeService ReleaseMetadataCreatedByType = "service"
-	ReleaseMetadataCreatedByTypeSystem  ReleaseMetadataCreatedByType = "system"
-	ReleaseMetadataCreatedByTypeAgent   ReleaseMetadataCreatedByType = "agent"
-)
-
-// AllValues returns all ReleaseMetadataCreatedByType values.
-func (ReleaseMetadataCreatedByType) AllValues() []ReleaseMetadataCreatedByType {
-	return []ReleaseMetadataCreatedByType{
-		ReleaseMetadataCreatedByTypeHuman,
-		ReleaseMetadataCreatedByTypeService,
-		ReleaseMetadataCreatedByTypeSystem,
-		ReleaseMetadataCreatedByTypeAgent,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ReleaseMetadataCreatedByType) MarshalText() ([]byte, error) {
-	switch s {
-	case ReleaseMetadataCreatedByTypeHuman:
-		return []byte(s), nil
-	case ReleaseMetadataCreatedByTypeService:
-		return []byte(s), nil
-	case ReleaseMetadataCreatedByTypeSystem:
-		return []byte(s), nil
-	case ReleaseMetadataCreatedByTypeAgent:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ReleaseMetadataCreatedByType) UnmarshalText(data []byte) error {
-	switch ReleaseMetadataCreatedByType(data) {
-	case ReleaseMetadataCreatedByTypeHuman:
-		*s = ReleaseMetadataCreatedByTypeHuman
-		return nil
-	case ReleaseMetadataCreatedByTypeService:
-		*s = ReleaseMetadataCreatedByTypeService
-		return nil
-	case ReleaseMetadataCreatedByTypeSystem:
-		*s = ReleaseMetadataCreatedByTypeSystem
-		return nil
-	case ReleaseMetadataCreatedByTypeAgent:
-		*s = ReleaseMetadataCreatedByTypeAgent
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // One entry of the set a release pins: the revision of a single resource that this release includes.
 // Ref: #
 type ReleasePointer struct {
@@ -104982,34 +99470,6 @@ func (s *ReleasePointerKind) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
-}
-
-// The release is revoked and cannot be deployed.
-// Ref: #
-type ReleaseRevokedConflict struct {
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-}
-
-// GetCode returns the value of Code.
-func (s *ReleaseRevokedConflict) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *ReleaseRevokedConflict) GetMessage() string {
-	return s.Message
-}
-
-// SetCode sets the value of Code.
-func (s *ReleaseRevokedConflict) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *ReleaseRevokedConflict) SetMessage(val string) {
-	s.Message = val
 }
 
 // Merged schema.
@@ -105522,73 +99982,6 @@ func (s *ReleaseRevokedPayload) SetContentHash(val ReleaseContentHash) {
 	s.ContentHash = val
 }
 
-// A release without its pinned set: the shape `GET /releases` returns.
-//
-// Pointers are omitted rather than optional, so a list entry can never be mistaken for a release that
-// pins nothing. Fetch them with `GET /releases/{release_id}`.
-// Ref: #
-type ReleaseSummary struct {
-	// The release ID, opaque and immutable, assigned when the release is assembled.
-	ID ReleaseID `json:"id"`
-	// The project this release belongs to.
-	ProjectID ProjectID `json:"project_id"`
-	// The digest of the pinned content.
-	ContentHash ReleaseContentHash `json:"content_hash"`
-	Metadata    ReleaseMetadata    `json:"metadata"`
-	// When the release was revoked, or null while it is not.
-	RevokedAt NilDateTime `json:"revoked_at"`
-}
-
-// GetID returns the value of ID.
-func (s *ReleaseSummary) GetID() ReleaseID {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *ReleaseSummary) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
-// GetContentHash returns the value of ContentHash.
-func (s *ReleaseSummary) GetContentHash() ReleaseContentHash {
-	return s.ContentHash
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *ReleaseSummary) GetMetadata() ReleaseMetadata {
-	return s.Metadata
-}
-
-// GetRevokedAt returns the value of RevokedAt.
-func (s *ReleaseSummary) GetRevokedAt() NilDateTime {
-	return s.RevokedAt
-}
-
-// SetID sets the value of ID.
-func (s *ReleaseSummary) SetID(val ReleaseID) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *ReleaseSummary) SetProjectID(val ProjectID) {
-	s.ProjectID = val
-}
-
-// SetContentHash sets the value of ContentHash.
-func (s *ReleaseSummary) SetContentHash(val ReleaseContentHash) {
-	s.ContentHash = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *ReleaseSummary) SetMetadata(val ReleaseMetadata) {
-	s.Metadata = val
-}
-
-// SetRevokedAt sets the value of RevokedAt.
-func (s *ReleaseSummary) SetRevokedAt(val NilDateTime) {
-	s.RevokedAt = val
-}
-
 // RemovePlatformOriginNoContent is response for RemovePlatformOrigin operation.
 type RemovePlatformOriginNoContent struct{}
 
@@ -105609,29 +100002,6 @@ func (s *RemovePlatformOriginReq) GetPattern() string {
 // SetPattern sets the value of Pattern.
 func (s *RemovePlatformOriginReq) SetPattern(val string) {
 	s.Pattern = val
-}
-
-// RemovePlatformPreviewNoContent is response for RemovePlatformPreview operation.
-type RemovePlatformPreviewNoContent struct{}
-
-func (*RemovePlatformPreviewNoContent) removePlatformPreviewRes() {}
-
-// The preview to remove.
-// Ref: #
-type RemovePreviewRequest struct {
-	// The preview URL, exactly as `listProjectPreviews` (`GET /projects/{project_id}/previews`) returns it
-	// in `origin`.
-	Origin Origin `json:"origin"`
-}
-
-// GetOrigin returns the value of Origin.
-func (s *RemovePreviewRequest) GetOrigin() Origin {
-	return s.Origin
-}
-
-// SetOrigin sets the value of Origin.
-func (s *RemovePreviewRequest) SetOrigin(val Origin) {
-	s.Origin = val
 }
 
 // RemoveProjectOriginBadRequest represents sum type.
@@ -105955,255 +100325,6 @@ func (s *RemoveProjectOriginReq) GetPattern() string {
 func (s *RemoveProjectOriginReq) SetPattern(val string) {
 	s.Pattern = val
 }
-
-// RemoveProjectPreviewBadRequest represents sum type.
-type RemoveProjectPreviewBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       RemoveProjectPreviewBadRequestType
-	EvtInvalid EvtInvalid
-	ReqInvalid ReqInvalid
-}
-
-// RemoveProjectPreviewBadRequestType is oneOf type of RemoveProjectPreviewBadRequest.
-type RemoveProjectPreviewBadRequestType string
-
-// Possible values for RemoveProjectPreviewBadRequestType.
-const (
-	EvtInvalidRemoveProjectPreviewBadRequest RemoveProjectPreviewBadRequestType = "evt.invalid"
-	ReqInvalidRemoveProjectPreviewBadRequest RemoveProjectPreviewBadRequestType = "req.invalid"
-)
-
-// IsEvtInvalid reports whether RemoveProjectPreviewBadRequest is EvtInvalid.
-func (s RemoveProjectPreviewBadRequest) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidRemoveProjectPreviewBadRequest
-}
-
-// IsReqInvalid reports whether RemoveProjectPreviewBadRequest is ReqInvalid.
-func (s RemoveProjectPreviewBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidRemoveProjectPreviewBadRequest
-}
-
-// SetEvtInvalid sets RemoveProjectPreviewBadRequest to EvtInvalid.
-func (s *RemoveProjectPreviewBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidRemoveProjectPreviewBadRequest
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if RemoveProjectPreviewBadRequest is EvtInvalid.
-func (s RemoveProjectPreviewBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidRemoveProjectPreviewBadRequest returns new RemoveProjectPreviewBadRequest from EvtInvalid.
-func NewEvtInvalidRemoveProjectPreviewBadRequest(v EvtInvalid) RemoveProjectPreviewBadRequest {
-	var s RemoveProjectPreviewBadRequest
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetReqInvalid sets RemoveProjectPreviewBadRequest to ReqInvalid.
-func (s *RemoveProjectPreviewBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidRemoveProjectPreviewBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if RemoveProjectPreviewBadRequest is ReqInvalid.
-func (s RemoveProjectPreviewBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidRemoveProjectPreviewBadRequest returns new RemoveProjectPreviewBadRequest from ReqInvalid.
-func NewReqInvalidRemoveProjectPreviewBadRequest(v ReqInvalid) RemoveProjectPreviewBadRequest {
-	var s RemoveProjectPreviewBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*RemoveProjectPreviewBadRequest) removePlatformPreviewRes() {}
-func (*RemoveProjectPreviewBadRequest) removeProjectPreviewRes()  {}
-
-// RemoveProjectPreviewForbidden represents sum type.
-type RemoveProjectPreviewForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  RemoveProjectPreviewForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	DepPermissionDenied   DepPermissionDenied
-}
-
-// RemoveProjectPreviewForbiddenType is oneOf type of RemoveProjectPreviewForbidden.
-type RemoveProjectPreviewForbiddenType string
-
-// Possible values for RemoveProjectPreviewForbiddenType.
-const (
-	AuthProjectMismatchRemoveProjectPreviewForbidden   RemoveProjectPreviewForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientRemoveProjectPreviewForbidden RemoveProjectPreviewForbiddenType = "auth.scope_insufficient"
-	DepPermissionDeniedRemoveProjectPreviewForbidden   RemoveProjectPreviewForbiddenType = "dep.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether RemoveProjectPreviewForbidden is AuthProjectMismatch.
-func (s RemoveProjectPreviewForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchRemoveProjectPreviewForbidden
-}
-
-// IsAuthScopeInsufficient reports whether RemoveProjectPreviewForbidden is AuthScopeInsufficient.
-func (s RemoveProjectPreviewForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientRemoveProjectPreviewForbidden
-}
-
-// IsDepPermissionDenied reports whether RemoveProjectPreviewForbidden is DepPermissionDenied.
-func (s RemoveProjectPreviewForbidden) IsDepPermissionDenied() bool {
-	return s.Type == DepPermissionDeniedRemoveProjectPreviewForbidden
-}
-
-// SetAuthProjectMismatch sets RemoveProjectPreviewForbidden to AuthProjectMismatch.
-func (s *RemoveProjectPreviewForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchRemoveProjectPreviewForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RemoveProjectPreviewForbidden is AuthProjectMismatch.
-func (s RemoveProjectPreviewForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchRemoveProjectPreviewForbidden returns new RemoveProjectPreviewForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchRemoveProjectPreviewForbidden(v AuthProjectMismatch) RemoveProjectPreviewForbidden {
-	var s RemoveProjectPreviewForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets RemoveProjectPreviewForbidden to AuthScopeInsufficient.
-func (s *RemoveProjectPreviewForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientRemoveProjectPreviewForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if RemoveProjectPreviewForbidden is AuthScopeInsufficient.
-func (s RemoveProjectPreviewForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientRemoveProjectPreviewForbidden returns new RemoveProjectPreviewForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientRemoveProjectPreviewForbidden(v AuthScopeInsufficient) RemoveProjectPreviewForbidden {
-	var s RemoveProjectPreviewForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetDepPermissionDenied sets RemoveProjectPreviewForbidden to DepPermissionDenied.
-func (s *RemoveProjectPreviewForbidden) SetDepPermissionDenied(v DepPermissionDenied) {
-	s.Type = DepPermissionDeniedRemoveProjectPreviewForbidden
-	s.DepPermissionDenied = v
-}
-
-// GetDepPermissionDenied returns DepPermissionDenied and true boolean if RemoveProjectPreviewForbidden is DepPermissionDenied.
-func (s RemoveProjectPreviewForbidden) GetDepPermissionDenied() (v DepPermissionDenied, ok bool) {
-	if !s.IsDepPermissionDenied() {
-		return v, false
-	}
-	return s.DepPermissionDenied, true
-}
-
-// NewDepPermissionDeniedRemoveProjectPreviewForbidden returns new RemoveProjectPreviewForbidden from DepPermissionDenied.
-func NewDepPermissionDeniedRemoveProjectPreviewForbidden(v DepPermissionDenied) RemoveProjectPreviewForbidden {
-	var s RemoveProjectPreviewForbidden
-	s.SetDepPermissionDenied(v)
-	return s
-}
-
-func (*RemoveProjectPreviewForbidden) removePlatformPreviewRes() {}
-func (*RemoveProjectPreviewForbidden) removeProjectPreviewRes()  {}
-
-// RemoveProjectPreviewNoContent is response for RemoveProjectPreview operation.
-type RemoveProjectPreviewNoContent struct{}
-
-func (*RemoveProjectPreviewNoContent) removeProjectPreviewRes() {}
-
-// RemoveProjectPreviewNotFound represents sum type.
-type RemoveProjectPreviewNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type               RemoveProjectPreviewNotFoundType
-	DepNotFound        DepNotFound
-	EnvProjectNotFound EnvProjectNotFound
-}
-
-// RemoveProjectPreviewNotFoundType is oneOf type of RemoveProjectPreviewNotFound.
-type RemoveProjectPreviewNotFoundType string
-
-// Possible values for RemoveProjectPreviewNotFoundType.
-const (
-	DepNotFoundRemoveProjectPreviewNotFound        RemoveProjectPreviewNotFoundType = "dep.not_found"
-	EnvProjectNotFoundRemoveProjectPreviewNotFound RemoveProjectPreviewNotFoundType = "env.project_not_found"
-)
-
-// IsDepNotFound reports whether RemoveProjectPreviewNotFound is DepNotFound.
-func (s RemoveProjectPreviewNotFound) IsDepNotFound() bool {
-	return s.Type == DepNotFoundRemoveProjectPreviewNotFound
-}
-
-// IsEnvProjectNotFound reports whether RemoveProjectPreviewNotFound is EnvProjectNotFound.
-func (s RemoveProjectPreviewNotFound) IsEnvProjectNotFound() bool {
-	return s.Type == EnvProjectNotFoundRemoveProjectPreviewNotFound
-}
-
-// SetDepNotFound sets RemoveProjectPreviewNotFound to DepNotFound.
-func (s *RemoveProjectPreviewNotFound) SetDepNotFound(v DepNotFound) {
-	s.Type = DepNotFoundRemoveProjectPreviewNotFound
-	s.DepNotFound = v
-}
-
-// GetDepNotFound returns DepNotFound and true boolean if RemoveProjectPreviewNotFound is DepNotFound.
-func (s RemoveProjectPreviewNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
-	if !s.IsDepNotFound() {
-		return v, false
-	}
-	return s.DepNotFound, true
-}
-
-// NewDepNotFoundRemoveProjectPreviewNotFound returns new RemoveProjectPreviewNotFound from DepNotFound.
-func NewDepNotFoundRemoveProjectPreviewNotFound(v DepNotFound) RemoveProjectPreviewNotFound {
-	var s RemoveProjectPreviewNotFound
-	s.SetDepNotFound(v)
-	return s
-}
-
-// SetEnvProjectNotFound sets RemoveProjectPreviewNotFound to EnvProjectNotFound.
-func (s *RemoveProjectPreviewNotFound) SetEnvProjectNotFound(v EnvProjectNotFound) {
-	s.Type = EnvProjectNotFoundRemoveProjectPreviewNotFound
-	s.EnvProjectNotFound = v
-}
-
-// GetEnvProjectNotFound returns EnvProjectNotFound and true boolean if RemoveProjectPreviewNotFound is EnvProjectNotFound.
-func (s RemoveProjectPreviewNotFound) GetEnvProjectNotFound() (v EnvProjectNotFound, ok bool) {
-	if !s.IsEnvProjectNotFound() {
-		return v, false
-	}
-	return s.EnvProjectNotFound, true
-}
-
-// NewEnvProjectNotFoundRemoveProjectPreviewNotFound returns new RemoveProjectPreviewNotFound from EnvProjectNotFound.
-func NewEnvProjectNotFoundRemoveProjectPreviewNotFound(v EnvProjectNotFound) RemoveProjectPreviewNotFound {
-	var s RemoveProjectPreviewNotFound
-	s.SetEnvProjectNotFound(v)
-	return s
-}
-
-func (*RemoveProjectPreviewNotFound) removePlatformPreviewRes() {}
-func (*RemoveProjectPreviewNotFound) removeProjectPreviewRes()  {}
 
 // Merged schema.
 // Ref: #
@@ -107941,374 +102062,6 @@ func (*RevokePlatformSessionNoContent) revokePlatformSessionRes() {}
 type RevokePlatformUserConsentsNoContent struct{}
 
 func (*RevokePlatformUserConsentsNoContent) revokePlatformUserConsentsRes() {}
-
-// RevokeReleaseBadRequest represents sum type.
-type RevokeReleaseBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type       RevokeReleaseBadRequestType
-	EvtInvalid EvtInvalid
-	ReqInvalid ReqInvalid
-}
-
-// RevokeReleaseBadRequestType is oneOf type of RevokeReleaseBadRequest.
-type RevokeReleaseBadRequestType string
-
-// Possible values for RevokeReleaseBadRequestType.
-const (
-	EvtInvalidRevokeReleaseBadRequest RevokeReleaseBadRequestType = "evt.invalid"
-	ReqInvalidRevokeReleaseBadRequest RevokeReleaseBadRequestType = "req.invalid"
-)
-
-// IsEvtInvalid reports whether RevokeReleaseBadRequest is EvtInvalid.
-func (s RevokeReleaseBadRequest) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidRevokeReleaseBadRequest
-}
-
-// IsReqInvalid reports whether RevokeReleaseBadRequest is ReqInvalid.
-func (s RevokeReleaseBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidRevokeReleaseBadRequest
-}
-
-// SetEvtInvalid sets RevokeReleaseBadRequest to EvtInvalid.
-func (s *RevokeReleaseBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidRevokeReleaseBadRequest
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if RevokeReleaseBadRequest is EvtInvalid.
-func (s RevokeReleaseBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidRevokeReleaseBadRequest returns new RevokeReleaseBadRequest from EvtInvalid.
-func NewEvtInvalidRevokeReleaseBadRequest(v EvtInvalid) RevokeReleaseBadRequest {
-	var s RevokeReleaseBadRequest
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetReqInvalid sets RevokeReleaseBadRequest to ReqInvalid.
-func (s *RevokeReleaseBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidRevokeReleaseBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if RevokeReleaseBadRequest is ReqInvalid.
-func (s RevokeReleaseBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidRevokeReleaseBadRequest returns new RevokeReleaseBadRequest from ReqInvalid.
-func NewReqInvalidRevokeReleaseBadRequest(v ReqInvalid) RevokeReleaseBadRequest {
-	var s RevokeReleaseBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*RevokeReleaseBadRequest) revokePlatformReleaseRes() {}
-func (*RevokeReleaseBadRequest) revokeReleaseRes()         {}
-
-// The release cannot be revoked because origins still serve it.
-// Ref: #
-type RevokeReleaseConflict struct {
-	Code ErrorCode `json:"code"`
-	// Human-readable explanation of the error.
-	Message string                       `json:"message"`
-	Details RevokeReleaseConflictDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *RevokeReleaseConflict) GetCode() ErrorCode {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *RevokeReleaseConflict) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *RevokeReleaseConflict) GetDetails() RevokeReleaseConflictDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *RevokeReleaseConflict) SetCode(val ErrorCode) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *RevokeReleaseConflict) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *RevokeReleaseConflict) SetDetails(val RevokeReleaseConflictDetails) {
-	s.Details = val
-}
-
-func (*RevokeReleaseConflict) revokePlatformReleaseRes() {}
-func (*RevokeReleaseConflict) revokeReleaseRes()         {}
-
-type RevokeReleaseConflictDetails struct {
-	// Every origin that still serves the release.
-	Origins []RevokeReleaseConflictDetailsOriginsItem `json:"origins"`
-}
-
-// GetOrigins returns the value of Origins.
-func (s *RevokeReleaseConflictDetails) GetOrigins() []RevokeReleaseConflictDetailsOriginsItem {
-	return s.Origins
-}
-
-// SetOrigins sets the value of Origins.
-func (s *RevokeReleaseConflictDetails) SetOrigins(val []RevokeReleaseConflictDetailsOriginsItem) {
-	s.Origins = val
-}
-
-type RevokeReleaseConflictDetailsOriginsItem struct {
-	Origin Origin `json:"origin"`
-	// The newest deployment to the origin, which pins the release.
-	DeploymentID DeploymentID `json:"deployment_id"`
-	// Whether the origin serves the release as a primary origin or as a preview. A deploy or a rollback
-	// frees a primary origin; removing the preview frees a preview.
-	Kind DeploymentKind `json:"kind"`
-}
-
-// GetOrigin returns the value of Origin.
-func (s *RevokeReleaseConflictDetailsOriginsItem) GetOrigin() Origin {
-	return s.Origin
-}
-
-// GetDeploymentID returns the value of DeploymentID.
-func (s *RevokeReleaseConflictDetailsOriginsItem) GetDeploymentID() DeploymentID {
-	return s.DeploymentID
-}
-
-// GetKind returns the value of Kind.
-func (s *RevokeReleaseConflictDetailsOriginsItem) GetKind() DeploymentKind {
-	return s.Kind
-}
-
-// SetOrigin sets the value of Origin.
-func (s *RevokeReleaseConflictDetailsOriginsItem) SetOrigin(val Origin) {
-	s.Origin = val
-}
-
-// SetDeploymentID sets the value of DeploymentID.
-func (s *RevokeReleaseConflictDetailsOriginsItem) SetDeploymentID(val DeploymentID) {
-	s.DeploymentID = val
-}
-
-// SetKind sets the value of Kind.
-func (s *RevokeReleaseConflictDetailsOriginsItem) SetKind(val DeploymentKind) {
-	s.Kind = val
-}
-
-// RevokeReleaseForbidden represents sum type.
-type RevokeReleaseForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  RevokeReleaseForbiddenType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	RelPermissionDenied   RelPermissionDenied
-}
-
-// RevokeReleaseForbiddenType is oneOf type of RevokeReleaseForbidden.
-type RevokeReleaseForbiddenType string
-
-// Possible values for RevokeReleaseForbiddenType.
-const (
-	AuthCsrfInvalidRevokeReleaseForbidden       RevokeReleaseForbiddenType = "auth.csrf_invalid"
-	AuthProjectMismatchRevokeReleaseForbidden   RevokeReleaseForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientRevokeReleaseForbidden RevokeReleaseForbiddenType = "auth.scope_insufficient"
-	RelPermissionDeniedRevokeReleaseForbidden   RevokeReleaseForbiddenType = "rel.permission_denied"
-)
-
-// IsAuthCsrfInvalid reports whether RevokeReleaseForbidden is AuthCsrfInvalid.
-func (s RevokeReleaseForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidRevokeReleaseForbidden
-}
-
-// IsAuthProjectMismatch reports whether RevokeReleaseForbidden is AuthProjectMismatch.
-func (s RevokeReleaseForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchRevokeReleaseForbidden
-}
-
-// IsAuthScopeInsufficient reports whether RevokeReleaseForbidden is AuthScopeInsufficient.
-func (s RevokeReleaseForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientRevokeReleaseForbidden
-}
-
-// IsRelPermissionDenied reports whether RevokeReleaseForbidden is RelPermissionDenied.
-func (s RevokeReleaseForbidden) IsRelPermissionDenied() bool {
-	return s.Type == RelPermissionDeniedRevokeReleaseForbidden
-}
-
-// SetAuthCsrfInvalid sets RevokeReleaseForbidden to AuthCsrfInvalid.
-func (s *RevokeReleaseForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidRevokeReleaseForbidden
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if RevokeReleaseForbidden is AuthCsrfInvalid.
-func (s RevokeReleaseForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidRevokeReleaseForbidden returns new RevokeReleaseForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidRevokeReleaseForbidden(v AuthCsrfInvalid) RevokeReleaseForbidden {
-	var s RevokeReleaseForbidden
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthProjectMismatch sets RevokeReleaseForbidden to AuthProjectMismatch.
-func (s *RevokeReleaseForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchRevokeReleaseForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RevokeReleaseForbidden is AuthProjectMismatch.
-func (s RevokeReleaseForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchRevokeReleaseForbidden returns new RevokeReleaseForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchRevokeReleaseForbidden(v AuthProjectMismatch) RevokeReleaseForbidden {
-	var s RevokeReleaseForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets RevokeReleaseForbidden to AuthScopeInsufficient.
-func (s *RevokeReleaseForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientRevokeReleaseForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if RevokeReleaseForbidden is AuthScopeInsufficient.
-func (s RevokeReleaseForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientRevokeReleaseForbidden returns new RevokeReleaseForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientRevokeReleaseForbidden(v AuthScopeInsufficient) RevokeReleaseForbidden {
-	var s RevokeReleaseForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetRelPermissionDenied sets RevokeReleaseForbidden to RelPermissionDenied.
-func (s *RevokeReleaseForbidden) SetRelPermissionDenied(v RelPermissionDenied) {
-	s.Type = RelPermissionDeniedRevokeReleaseForbidden
-	s.RelPermissionDenied = v
-}
-
-// GetRelPermissionDenied returns RelPermissionDenied and true boolean if RevokeReleaseForbidden is RelPermissionDenied.
-func (s RevokeReleaseForbidden) GetRelPermissionDenied() (v RelPermissionDenied, ok bool) {
-	if !s.IsRelPermissionDenied() {
-		return v, false
-	}
-	return s.RelPermissionDenied, true
-}
-
-// NewRelPermissionDeniedRevokeReleaseForbidden returns new RevokeReleaseForbidden from RelPermissionDenied.
-func NewRelPermissionDeniedRevokeReleaseForbidden(v RelPermissionDenied) RevokeReleaseForbidden {
-	var s RevokeReleaseForbidden
-	s.SetRelPermissionDenied(v)
-	return s
-}
-
-func (*RevokeReleaseForbidden) revokePlatformReleaseRes() {}
-func (*RevokeReleaseForbidden) revokeReleaseRes()         {}
-
-// RevokeReleaseNotFound represents sum type.
-type RevokeReleaseNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type               RevokeReleaseNotFoundType
-	RelNotFound        RelNotFound
-	RelProjectNotFound RelProjectNotFound
-}
-
-// RevokeReleaseNotFoundType is oneOf type of RevokeReleaseNotFound.
-type RevokeReleaseNotFoundType string
-
-// Possible values for RevokeReleaseNotFoundType.
-const (
-	RelNotFoundRevokeReleaseNotFound        RevokeReleaseNotFoundType = "rel.not_found"
-	RelProjectNotFoundRevokeReleaseNotFound RevokeReleaseNotFoundType = "rel.project_not_found"
-)
-
-// IsRelNotFound reports whether RevokeReleaseNotFound is RelNotFound.
-func (s RevokeReleaseNotFound) IsRelNotFound() bool {
-	return s.Type == RelNotFoundRevokeReleaseNotFound
-}
-
-// IsRelProjectNotFound reports whether RevokeReleaseNotFound is RelProjectNotFound.
-func (s RevokeReleaseNotFound) IsRelProjectNotFound() bool {
-	return s.Type == RelProjectNotFoundRevokeReleaseNotFound
-}
-
-// SetRelNotFound sets RevokeReleaseNotFound to RelNotFound.
-func (s *RevokeReleaseNotFound) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundRevokeReleaseNotFound
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if RevokeReleaseNotFound is RelNotFound.
-func (s RevokeReleaseNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundRevokeReleaseNotFound returns new RevokeReleaseNotFound from RelNotFound.
-func NewRelNotFoundRevokeReleaseNotFound(v RelNotFound) RevokeReleaseNotFound {
-	var s RevokeReleaseNotFound
-	s.SetRelNotFound(v)
-	return s
-}
-
-// SetRelProjectNotFound sets RevokeReleaseNotFound to RelProjectNotFound.
-func (s *RevokeReleaseNotFound) SetRelProjectNotFound(v RelProjectNotFound) {
-	s.Type = RelProjectNotFoundRevokeReleaseNotFound
-	s.RelProjectNotFound = v
-}
-
-// GetRelProjectNotFound returns RelProjectNotFound and true boolean if RevokeReleaseNotFound is RelProjectNotFound.
-func (s RevokeReleaseNotFound) GetRelProjectNotFound() (v RelProjectNotFound, ok bool) {
-	if !s.IsRelProjectNotFound() {
-		return v, false
-	}
-	return s.RelProjectNotFound, true
-}
-
-// NewRelProjectNotFoundRevokeReleaseNotFound returns new RevokeReleaseNotFound from RelProjectNotFound.
-func NewRelProjectNotFoundRevokeReleaseNotFound(v RelProjectNotFound) RevokeReleaseNotFound {
-	var s RevokeReleaseNotFound
-	s.SetRelProjectNotFound(v)
-	return s
-}
-
-func (*RevokeReleaseNotFound) revokePlatformReleaseRes() {}
-func (*RevokeReleaseNotFound) revokeReleaseRes()         {}
 
 // RevokeSessionBadRequest represents sum type.
 type RevokeSessionBadRequest struct {
@@ -110697,564 +104450,6 @@ func (s *RoleAssignmentUser) SetAttributes(val OptUserAttributes) {
 func (s *RoleAssignmentUser) SetMetadata(val OptUserMetadata) {
 	s.Metadata = val
 }
-
-// RollbackDeploymentBadRequest represents sum type.
-type RollbackDeploymentBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  RollbackDeploymentBadRequestType
-	DepInvalid            DepInvalid
-	DepVariablesMissing   DepVariablesMissing
-	DepVariablesNotSecret DepVariablesNotSecret
-	EvtInvalid            EvtInvalid
-	ReqInvalid            ReqInvalid
-	VarDocumentTooDeep    VarDocumentTooDeep
-}
-
-// RollbackDeploymentBadRequestType is oneOf type of RollbackDeploymentBadRequest.
-type RollbackDeploymentBadRequestType string
-
-// Possible values for RollbackDeploymentBadRequestType.
-const (
-	DepInvalidRollbackDeploymentBadRequest            RollbackDeploymentBadRequestType = "dep.invalid"
-	DepVariablesMissingRollbackDeploymentBadRequest   RollbackDeploymentBadRequestType = "dep.variables_missing"
-	DepVariablesNotSecretRollbackDeploymentBadRequest RollbackDeploymentBadRequestType = "dep.variables_not_secret"
-	EvtInvalidRollbackDeploymentBadRequest            RollbackDeploymentBadRequestType = "evt.invalid"
-	ReqInvalidRollbackDeploymentBadRequest            RollbackDeploymentBadRequestType = "req.invalid"
-	VarDocumentTooDeepRollbackDeploymentBadRequest    RollbackDeploymentBadRequestType = "var.document_too_deep"
-)
-
-// IsDepInvalid reports whether RollbackDeploymentBadRequest is DepInvalid.
-func (s RollbackDeploymentBadRequest) IsDepInvalid() bool {
-	return s.Type == DepInvalidRollbackDeploymentBadRequest
-}
-
-// IsDepVariablesMissing reports whether RollbackDeploymentBadRequest is DepVariablesMissing.
-func (s RollbackDeploymentBadRequest) IsDepVariablesMissing() bool {
-	return s.Type == DepVariablesMissingRollbackDeploymentBadRequest
-}
-
-// IsDepVariablesNotSecret reports whether RollbackDeploymentBadRequest is DepVariablesNotSecret.
-func (s RollbackDeploymentBadRequest) IsDepVariablesNotSecret() bool {
-	return s.Type == DepVariablesNotSecretRollbackDeploymentBadRequest
-}
-
-// IsEvtInvalid reports whether RollbackDeploymentBadRequest is EvtInvalid.
-func (s RollbackDeploymentBadRequest) IsEvtInvalid() bool {
-	return s.Type == EvtInvalidRollbackDeploymentBadRequest
-}
-
-// IsReqInvalid reports whether RollbackDeploymentBadRequest is ReqInvalid.
-func (s RollbackDeploymentBadRequest) IsReqInvalid() bool {
-	return s.Type == ReqInvalidRollbackDeploymentBadRequest
-}
-
-// IsVarDocumentTooDeep reports whether RollbackDeploymentBadRequest is VarDocumentTooDeep.
-func (s RollbackDeploymentBadRequest) IsVarDocumentTooDeep() bool {
-	return s.Type == VarDocumentTooDeepRollbackDeploymentBadRequest
-}
-
-// SetDepInvalid sets RollbackDeploymentBadRequest to DepInvalid.
-func (s *RollbackDeploymentBadRequest) SetDepInvalid(v DepInvalid) {
-	s.Type = DepInvalidRollbackDeploymentBadRequest
-	s.DepInvalid = v
-}
-
-// GetDepInvalid returns DepInvalid and true boolean if RollbackDeploymentBadRequest is DepInvalid.
-func (s RollbackDeploymentBadRequest) GetDepInvalid() (v DepInvalid, ok bool) {
-	if !s.IsDepInvalid() {
-		return v, false
-	}
-	return s.DepInvalid, true
-}
-
-// NewDepInvalidRollbackDeploymentBadRequest returns new RollbackDeploymentBadRequest from DepInvalid.
-func NewDepInvalidRollbackDeploymentBadRequest(v DepInvalid) RollbackDeploymentBadRequest {
-	var s RollbackDeploymentBadRequest
-	s.SetDepInvalid(v)
-	return s
-}
-
-// SetDepVariablesMissing sets RollbackDeploymentBadRequest to DepVariablesMissing.
-func (s *RollbackDeploymentBadRequest) SetDepVariablesMissing(v DepVariablesMissing) {
-	s.Type = DepVariablesMissingRollbackDeploymentBadRequest
-	s.DepVariablesMissing = v
-}
-
-// GetDepVariablesMissing returns DepVariablesMissing and true boolean if RollbackDeploymentBadRequest is DepVariablesMissing.
-func (s RollbackDeploymentBadRequest) GetDepVariablesMissing() (v DepVariablesMissing, ok bool) {
-	if !s.IsDepVariablesMissing() {
-		return v, false
-	}
-	return s.DepVariablesMissing, true
-}
-
-// NewDepVariablesMissingRollbackDeploymentBadRequest returns new RollbackDeploymentBadRequest from DepVariablesMissing.
-func NewDepVariablesMissingRollbackDeploymentBadRequest(v DepVariablesMissing) RollbackDeploymentBadRequest {
-	var s RollbackDeploymentBadRequest
-	s.SetDepVariablesMissing(v)
-	return s
-}
-
-// SetDepVariablesNotSecret sets RollbackDeploymentBadRequest to DepVariablesNotSecret.
-func (s *RollbackDeploymentBadRequest) SetDepVariablesNotSecret(v DepVariablesNotSecret) {
-	s.Type = DepVariablesNotSecretRollbackDeploymentBadRequest
-	s.DepVariablesNotSecret = v
-}
-
-// GetDepVariablesNotSecret returns DepVariablesNotSecret and true boolean if RollbackDeploymentBadRequest is DepVariablesNotSecret.
-func (s RollbackDeploymentBadRequest) GetDepVariablesNotSecret() (v DepVariablesNotSecret, ok bool) {
-	if !s.IsDepVariablesNotSecret() {
-		return v, false
-	}
-	return s.DepVariablesNotSecret, true
-}
-
-// NewDepVariablesNotSecretRollbackDeploymentBadRequest returns new RollbackDeploymentBadRequest from DepVariablesNotSecret.
-func NewDepVariablesNotSecretRollbackDeploymentBadRequest(v DepVariablesNotSecret) RollbackDeploymentBadRequest {
-	var s RollbackDeploymentBadRequest
-	s.SetDepVariablesNotSecret(v)
-	return s
-}
-
-// SetEvtInvalid sets RollbackDeploymentBadRequest to EvtInvalid.
-func (s *RollbackDeploymentBadRequest) SetEvtInvalid(v EvtInvalid) {
-	s.Type = EvtInvalidRollbackDeploymentBadRequest
-	s.EvtInvalid = v
-}
-
-// GetEvtInvalid returns EvtInvalid and true boolean if RollbackDeploymentBadRequest is EvtInvalid.
-func (s RollbackDeploymentBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
-	if !s.IsEvtInvalid() {
-		return v, false
-	}
-	return s.EvtInvalid, true
-}
-
-// NewEvtInvalidRollbackDeploymentBadRequest returns new RollbackDeploymentBadRequest from EvtInvalid.
-func NewEvtInvalidRollbackDeploymentBadRequest(v EvtInvalid) RollbackDeploymentBadRequest {
-	var s RollbackDeploymentBadRequest
-	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetReqInvalid sets RollbackDeploymentBadRequest to ReqInvalid.
-func (s *RollbackDeploymentBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidRollbackDeploymentBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if RollbackDeploymentBadRequest is ReqInvalid.
-func (s RollbackDeploymentBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidRollbackDeploymentBadRequest returns new RollbackDeploymentBadRequest from ReqInvalid.
-func NewReqInvalidRollbackDeploymentBadRequest(v ReqInvalid) RollbackDeploymentBadRequest {
-	var s RollbackDeploymentBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-// SetVarDocumentTooDeep sets RollbackDeploymentBadRequest to VarDocumentTooDeep.
-func (s *RollbackDeploymentBadRequest) SetVarDocumentTooDeep(v VarDocumentTooDeep) {
-	s.Type = VarDocumentTooDeepRollbackDeploymentBadRequest
-	s.VarDocumentTooDeep = v
-}
-
-// GetVarDocumentTooDeep returns VarDocumentTooDeep and true boolean if RollbackDeploymentBadRequest is VarDocumentTooDeep.
-func (s RollbackDeploymentBadRequest) GetVarDocumentTooDeep() (v VarDocumentTooDeep, ok bool) {
-	if !s.IsVarDocumentTooDeep() {
-		return v, false
-	}
-	return s.VarDocumentTooDeep, true
-}
-
-// NewVarDocumentTooDeepRollbackDeploymentBadRequest returns new RollbackDeploymentBadRequest from VarDocumentTooDeep.
-func NewVarDocumentTooDeepRollbackDeploymentBadRequest(v VarDocumentTooDeep) RollbackDeploymentBadRequest {
-	var s RollbackDeploymentBadRequest
-	s.SetVarDocumentTooDeep(v)
-	return s
-}
-
-func (*RollbackDeploymentBadRequest) rollbackDeploymentRes()         {}
-func (*RollbackDeploymentBadRequest) rollbackPlatformDeploymentRes() {}
-
-type RollbackDeploymentCreated Deployment
-
-func (*RollbackDeploymentCreated) rollbackDeploymentRes() {}
-
-// RollbackDeploymentForbidden represents sum type.
-type RollbackDeploymentForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  RollbackDeploymentForbiddenType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	DepPermissionDenied   DepPermissionDenied
-}
-
-// RollbackDeploymentForbiddenType is oneOf type of RollbackDeploymentForbidden.
-type RollbackDeploymentForbiddenType string
-
-// Possible values for RollbackDeploymentForbiddenType.
-const (
-	AuthCsrfInvalidRollbackDeploymentForbidden       RollbackDeploymentForbiddenType = "auth.csrf_invalid"
-	AuthProjectMismatchRollbackDeploymentForbidden   RollbackDeploymentForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientRollbackDeploymentForbidden RollbackDeploymentForbiddenType = "auth.scope_insufficient"
-	DepPermissionDeniedRollbackDeploymentForbidden   RollbackDeploymentForbiddenType = "dep.permission_denied"
-)
-
-// IsAuthCsrfInvalid reports whether RollbackDeploymentForbidden is AuthCsrfInvalid.
-func (s RollbackDeploymentForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidRollbackDeploymentForbidden
-}
-
-// IsAuthProjectMismatch reports whether RollbackDeploymentForbidden is AuthProjectMismatch.
-func (s RollbackDeploymentForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchRollbackDeploymentForbidden
-}
-
-// IsAuthScopeInsufficient reports whether RollbackDeploymentForbidden is AuthScopeInsufficient.
-func (s RollbackDeploymentForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientRollbackDeploymentForbidden
-}
-
-// IsDepPermissionDenied reports whether RollbackDeploymentForbidden is DepPermissionDenied.
-func (s RollbackDeploymentForbidden) IsDepPermissionDenied() bool {
-	return s.Type == DepPermissionDeniedRollbackDeploymentForbidden
-}
-
-// SetAuthCsrfInvalid sets RollbackDeploymentForbidden to AuthCsrfInvalid.
-func (s *RollbackDeploymentForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidRollbackDeploymentForbidden
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if RollbackDeploymentForbidden is AuthCsrfInvalid.
-func (s RollbackDeploymentForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidRollbackDeploymentForbidden returns new RollbackDeploymentForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidRollbackDeploymentForbidden(v AuthCsrfInvalid) RollbackDeploymentForbidden {
-	var s RollbackDeploymentForbidden
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthProjectMismatch sets RollbackDeploymentForbidden to AuthProjectMismatch.
-func (s *RollbackDeploymentForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchRollbackDeploymentForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if RollbackDeploymentForbidden is AuthProjectMismatch.
-func (s RollbackDeploymentForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchRollbackDeploymentForbidden returns new RollbackDeploymentForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchRollbackDeploymentForbidden(v AuthProjectMismatch) RollbackDeploymentForbidden {
-	var s RollbackDeploymentForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets RollbackDeploymentForbidden to AuthScopeInsufficient.
-func (s *RollbackDeploymentForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientRollbackDeploymentForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if RollbackDeploymentForbidden is AuthScopeInsufficient.
-func (s RollbackDeploymentForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientRollbackDeploymentForbidden returns new RollbackDeploymentForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientRollbackDeploymentForbidden(v AuthScopeInsufficient) RollbackDeploymentForbidden {
-	var s RollbackDeploymentForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetDepPermissionDenied sets RollbackDeploymentForbidden to DepPermissionDenied.
-func (s *RollbackDeploymentForbidden) SetDepPermissionDenied(v DepPermissionDenied) {
-	s.Type = DepPermissionDeniedRollbackDeploymentForbidden
-	s.DepPermissionDenied = v
-}
-
-// GetDepPermissionDenied returns DepPermissionDenied and true boolean if RollbackDeploymentForbidden is DepPermissionDenied.
-func (s RollbackDeploymentForbidden) GetDepPermissionDenied() (v DepPermissionDenied, ok bool) {
-	if !s.IsDepPermissionDenied() {
-		return v, false
-	}
-	return s.DepPermissionDenied, true
-}
-
-// NewDepPermissionDeniedRollbackDeploymentForbidden returns new RollbackDeploymentForbidden from DepPermissionDenied.
-func NewDepPermissionDeniedRollbackDeploymentForbidden(v DepPermissionDenied) RollbackDeploymentForbidden {
-	var s RollbackDeploymentForbidden
-	s.SetDepPermissionDenied(v)
-	return s
-}
-
-func (*RollbackDeploymentForbidden) rollbackDeploymentRes()         {}
-func (*RollbackDeploymentForbidden) rollbackPlatformDeploymentRes() {}
-
-// RollbackDeploymentInternalServerError represents sum type.
-type RollbackDeploymentInternalServerError struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                RollbackDeploymentInternalServerErrorType
-	VarDecryptionFailed VarDecryptionFailed
-	Internal            Internal
-}
-
-// RollbackDeploymentInternalServerErrorType is oneOf type of RollbackDeploymentInternalServerError.
-type RollbackDeploymentInternalServerErrorType string
-
-// Possible values for RollbackDeploymentInternalServerErrorType.
-const (
-	VarDecryptionFailedRollbackDeploymentInternalServerError RollbackDeploymentInternalServerErrorType = "var.decryption_failed"
-	InternalRollbackDeploymentInternalServerError            RollbackDeploymentInternalServerErrorType = "internal"
-)
-
-// IsVarDecryptionFailed reports whether RollbackDeploymentInternalServerError is VarDecryptionFailed.
-func (s RollbackDeploymentInternalServerError) IsVarDecryptionFailed() bool {
-	return s.Type == VarDecryptionFailedRollbackDeploymentInternalServerError
-}
-
-// IsInternal reports whether RollbackDeploymentInternalServerError is Internal.
-func (s RollbackDeploymentInternalServerError) IsInternal() bool {
-	return s.Type == InternalRollbackDeploymentInternalServerError
-}
-
-// SetVarDecryptionFailed sets RollbackDeploymentInternalServerError to VarDecryptionFailed.
-func (s *RollbackDeploymentInternalServerError) SetVarDecryptionFailed(v VarDecryptionFailed) {
-	s.Type = VarDecryptionFailedRollbackDeploymentInternalServerError
-	s.VarDecryptionFailed = v
-}
-
-// GetVarDecryptionFailed returns VarDecryptionFailed and true boolean if RollbackDeploymentInternalServerError is VarDecryptionFailed.
-func (s RollbackDeploymentInternalServerError) GetVarDecryptionFailed() (v VarDecryptionFailed, ok bool) {
-	if !s.IsVarDecryptionFailed() {
-		return v, false
-	}
-	return s.VarDecryptionFailed, true
-}
-
-// NewVarDecryptionFailedRollbackDeploymentInternalServerError returns new RollbackDeploymentInternalServerError from VarDecryptionFailed.
-func NewVarDecryptionFailedRollbackDeploymentInternalServerError(v VarDecryptionFailed) RollbackDeploymentInternalServerError {
-	var s RollbackDeploymentInternalServerError
-	s.SetVarDecryptionFailed(v)
-	return s
-}
-
-// SetInternal sets RollbackDeploymentInternalServerError to Internal.
-func (s *RollbackDeploymentInternalServerError) SetInternal(v Internal) {
-	s.Type = InternalRollbackDeploymentInternalServerError
-	s.Internal = v
-}
-
-// GetInternal returns Internal and true boolean if RollbackDeploymentInternalServerError is Internal.
-func (s RollbackDeploymentInternalServerError) GetInternal() (v Internal, ok bool) {
-	if !s.IsInternal() {
-		return v, false
-	}
-	return s.Internal, true
-}
-
-// NewInternalRollbackDeploymentInternalServerError returns new RollbackDeploymentInternalServerError from Internal.
-func NewInternalRollbackDeploymentInternalServerError(v Internal) RollbackDeploymentInternalServerError {
-	var s RollbackDeploymentInternalServerError
-	s.SetInternal(v)
-	return s
-}
-
-func (*RollbackDeploymentInternalServerError) rollbackDeploymentRes()         {}
-func (*RollbackDeploymentInternalServerError) rollbackPlatformDeploymentRes() {}
-
-// RollbackDeploymentNotFound represents sum type.
-type RollbackDeploymentNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type               RollbackDeploymentNotFoundType
-	DepNotFound        DepNotFound
-	EnvProjectNotFound EnvProjectNotFound
-	ProjNotFound       ProjNotFound
-	RelNotFound        RelNotFound
-}
-
-// RollbackDeploymentNotFoundType is oneOf type of RollbackDeploymentNotFound.
-type RollbackDeploymentNotFoundType string
-
-// Possible values for RollbackDeploymentNotFoundType.
-const (
-	DepNotFoundRollbackDeploymentNotFound        RollbackDeploymentNotFoundType = "dep.not_found"
-	EnvProjectNotFoundRollbackDeploymentNotFound RollbackDeploymentNotFoundType = "env.project_not_found"
-	ProjNotFoundRollbackDeploymentNotFound       RollbackDeploymentNotFoundType = "proj.not_found"
-	RelNotFoundRollbackDeploymentNotFound        RollbackDeploymentNotFoundType = "rel.not_found"
-)
-
-// IsDepNotFound reports whether RollbackDeploymentNotFound is DepNotFound.
-func (s RollbackDeploymentNotFound) IsDepNotFound() bool {
-	return s.Type == DepNotFoundRollbackDeploymentNotFound
-}
-
-// IsEnvProjectNotFound reports whether RollbackDeploymentNotFound is EnvProjectNotFound.
-func (s RollbackDeploymentNotFound) IsEnvProjectNotFound() bool {
-	return s.Type == EnvProjectNotFoundRollbackDeploymentNotFound
-}
-
-// IsProjNotFound reports whether RollbackDeploymentNotFound is ProjNotFound.
-func (s RollbackDeploymentNotFound) IsProjNotFound() bool {
-	return s.Type == ProjNotFoundRollbackDeploymentNotFound
-}
-
-// IsRelNotFound reports whether RollbackDeploymentNotFound is RelNotFound.
-func (s RollbackDeploymentNotFound) IsRelNotFound() bool {
-	return s.Type == RelNotFoundRollbackDeploymentNotFound
-}
-
-// SetDepNotFound sets RollbackDeploymentNotFound to DepNotFound.
-func (s *RollbackDeploymentNotFound) SetDepNotFound(v DepNotFound) {
-	s.Type = DepNotFoundRollbackDeploymentNotFound
-	s.DepNotFound = v
-}
-
-// GetDepNotFound returns DepNotFound and true boolean if RollbackDeploymentNotFound is DepNotFound.
-func (s RollbackDeploymentNotFound) GetDepNotFound() (v DepNotFound, ok bool) {
-	if !s.IsDepNotFound() {
-		return v, false
-	}
-	return s.DepNotFound, true
-}
-
-// NewDepNotFoundRollbackDeploymentNotFound returns new RollbackDeploymentNotFound from DepNotFound.
-func NewDepNotFoundRollbackDeploymentNotFound(v DepNotFound) RollbackDeploymentNotFound {
-	var s RollbackDeploymentNotFound
-	s.SetDepNotFound(v)
-	return s
-}
-
-// SetEnvProjectNotFound sets RollbackDeploymentNotFound to EnvProjectNotFound.
-func (s *RollbackDeploymentNotFound) SetEnvProjectNotFound(v EnvProjectNotFound) {
-	s.Type = EnvProjectNotFoundRollbackDeploymentNotFound
-	s.EnvProjectNotFound = v
-}
-
-// GetEnvProjectNotFound returns EnvProjectNotFound and true boolean if RollbackDeploymentNotFound is EnvProjectNotFound.
-func (s RollbackDeploymentNotFound) GetEnvProjectNotFound() (v EnvProjectNotFound, ok bool) {
-	if !s.IsEnvProjectNotFound() {
-		return v, false
-	}
-	return s.EnvProjectNotFound, true
-}
-
-// NewEnvProjectNotFoundRollbackDeploymentNotFound returns new RollbackDeploymentNotFound from EnvProjectNotFound.
-func NewEnvProjectNotFoundRollbackDeploymentNotFound(v EnvProjectNotFound) RollbackDeploymentNotFound {
-	var s RollbackDeploymentNotFound
-	s.SetEnvProjectNotFound(v)
-	return s
-}
-
-// SetProjNotFound sets RollbackDeploymentNotFound to ProjNotFound.
-func (s *RollbackDeploymentNotFound) SetProjNotFound(v ProjNotFound) {
-	s.Type = ProjNotFoundRollbackDeploymentNotFound
-	s.ProjNotFound = v
-}
-
-// GetProjNotFound returns ProjNotFound and true boolean if RollbackDeploymentNotFound is ProjNotFound.
-func (s RollbackDeploymentNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
-	if !s.IsProjNotFound() {
-		return v, false
-	}
-	return s.ProjNotFound, true
-}
-
-// NewProjNotFoundRollbackDeploymentNotFound returns new RollbackDeploymentNotFound from ProjNotFound.
-func NewProjNotFoundRollbackDeploymentNotFound(v ProjNotFound) RollbackDeploymentNotFound {
-	var s RollbackDeploymentNotFound
-	s.SetProjNotFound(v)
-	return s
-}
-
-// SetRelNotFound sets RollbackDeploymentNotFound to RelNotFound.
-func (s *RollbackDeploymentNotFound) SetRelNotFound(v RelNotFound) {
-	s.Type = RelNotFoundRollbackDeploymentNotFound
-	s.RelNotFound = v
-}
-
-// GetRelNotFound returns RelNotFound and true boolean if RollbackDeploymentNotFound is RelNotFound.
-func (s RollbackDeploymentNotFound) GetRelNotFound() (v RelNotFound, ok bool) {
-	if !s.IsRelNotFound() {
-		return v, false
-	}
-	return s.RelNotFound, true
-}
-
-// NewRelNotFoundRollbackDeploymentNotFound returns new RollbackDeploymentNotFound from RelNotFound.
-func NewRelNotFoundRollbackDeploymentNotFound(v RelNotFound) RollbackDeploymentNotFound {
-	var s RollbackDeploymentNotFound
-	s.SetRelNotFound(v)
-	return s
-}
-
-func (*RollbackDeploymentNotFound) rollbackDeploymentRes()         {}
-func (*RollbackDeploymentNotFound) rollbackPlatformDeploymentRes() {}
-
-type RollbackDeploymentOK Deployment
-
-func (*RollbackDeploymentOK) rollbackDeploymentRes() {}
-
-// What to record alongside the rollback; the release, variable values and targets are not chosen here.
-// Ref: #
-type RollbackDeploymentRequest struct {
-	// A short free-form summary of why the rollback happened. Recorded on the new deployment's metadata.
-	Message OptString `json:"message"`
-	// Roll back only if the project's newest primary deployment is this one. Otherwise the request fails
-	// with `409 dep.conflict` and nothing changes. Not stored.
-	ExpectedDeploymentID OptDeploymentID `json:"expected_deployment_id"`
-}
-
-// GetMessage returns the value of Message.
-func (s *RollbackDeploymentRequest) GetMessage() OptString {
-	return s.Message
-}
-
-// GetExpectedDeploymentID returns the value of ExpectedDeploymentID.
-func (s *RollbackDeploymentRequest) GetExpectedDeploymentID() OptDeploymentID {
-	return s.ExpectedDeploymentID
-}
-
-// SetMessage sets the value of Message.
-func (s *RollbackDeploymentRequest) SetMessage(val OptString) {
-	s.Message = val
-}
-
-// SetExpectedDeploymentID sets the value of ExpectedDeploymentID.
-func (s *RollbackDeploymentRequest) SetExpectedDeploymentID(val OptDeploymentID) {
-	s.ExpectedDeploymentID = val
-}
-
-type RollbackPlatformDeploymentCreated Deployment
-
-func (*RollbackPlatformDeploymentCreated) rollbackPlatformDeploymentRes() {}
-
-type RollbackPlatformDeploymentOK Deployment
-
-func (*RollbackPlatformDeploymentOK) rollbackPlatformDeploymentRes() {}
 
 // RotateApplicationClientSecretBadRequest represents sum type.
 type RotateApplicationClientSecretBadRequest struct {
@@ -113861,8 +107056,6 @@ func NewUnavailableServiceUnavailableResponse(v Unavailable) ServiceUnavailableR
 func (*ServiceUnavailableResponse) acceptInvitationRes()                        {}
 func (*ServiceUnavailableResponse) addPlatformOriginRes()                       {}
 func (*ServiceUnavailableResponse) addProjectOriginRes()                        {}
-func (*ServiceUnavailableResponse) buildPlatformReleaseRes()                    {}
-func (*ServiceUnavailableResponse) buildReleaseRes()                            {}
 func (*ServiceUnavailableResponse) cancelInvitationRes()                        {}
 func (*ServiceUnavailableResponse) completePlatformUserPasskeyRegistrationRes() {}
 func (*ServiceUnavailableResponse) completeProjectClaimRes()                    {}
@@ -113870,7 +107063,6 @@ func (*ServiceUnavailableResponse) completeUserPasskeyRegistrationRes()         
 func (*ServiceUnavailableResponse) createAuthAttemptChallengeRes()              {}
 func (*ServiceUnavailableResponse) createAuthAttemptHandoffRes()                {}
 func (*ServiceUnavailableResponse) createAuthAttemptRes()                       {}
-func (*ServiceUnavailableResponse) createDeploymentRes()                        {}
 func (*ServiceUnavailableResponse) createFlowRes()                              {}
 func (*ServiceUnavailableResponse) createInvitationRes()                        {}
 func (*ServiceUnavailableResponse) createMyPersonalAccessTokenRes()             {}
@@ -113878,9 +107070,7 @@ func (*ServiceUnavailableResponse) createPlatformAdminRes()                     
 func (*ServiceUnavailableResponse) createPlatformAuthAttemptChallengeRes()      {}
 func (*ServiceUnavailableResponse) createPlatformAuthAttemptHandoffRes()        {}
 func (*ServiceUnavailableResponse) createPlatformAuthAttemptRes()               {}
-func (*ServiceUnavailableResponse) createPlatformDeploymentRes()                {}
 func (*ServiceUnavailableResponse) createPlatformFlowRes()                      {}
-func (*ServiceUnavailableResponse) createPlatformReleaseRes()                   {}
 func (*ServiceUnavailableResponse) createPlatformSessionRes()                   {}
 func (*ServiceUnavailableResponse) createPlatformTeamMembershipRes()            {}
 func (*ServiceUnavailableResponse) createPlatformTeamRes()                      {}
@@ -113888,7 +107078,6 @@ func (*ServiceUnavailableResponse) createPlatformUserPasskeyRegistrationRes()   
 func (*ServiceUnavailableResponse) createPlatformUserRes()                      {}
 func (*ServiceUnavailableResponse) createProjectClaimRes()                      {}
 func (*ServiceUnavailableResponse) createProjectRes()                           {}
-func (*ServiceUnavailableResponse) createReleaseRes()                           {}
 func (*ServiceUnavailableResponse) createRoleAssignmentRes()                    {}
 func (*ServiceUnavailableResponse) createSessionRes()                           {}
 func (*ServiceUnavailableResponse) createTeamMembershipRes()                    {}
@@ -113916,7 +107105,6 @@ func (*ServiceUnavailableResponse) getAuthAttemptRes()                          
 func (*ServiceUnavailableResponse) getBrandingRes()                             {}
 func (*ServiceUnavailableResponse) getConfigurationRes()                        {}
 func (*ServiceUnavailableResponse) getDelegationRes()                           {}
-func (*ServiceUnavailableResponse) getDeploymentRes()                           {}
 func (*ServiceUnavailableResponse) getEventRes()                                {}
 func (*ServiceUnavailableResponse) getFlowDefinitionRes()                       {}
 func (*ServiceUnavailableResponse) getFlowStepRes()                             {}
@@ -113940,7 +107128,6 @@ func (*ServiceUnavailableResponse) getPlatformAuthAttemptRes()                  
 func (*ServiceUnavailableResponse) getPlatformBrandingRes()                     {}
 func (*ServiceUnavailableResponse) getPlatformConfigurationRes()                {}
 func (*ServiceUnavailableResponse) getPlatformDelegationRes()                   {}
-func (*ServiceUnavailableResponse) getPlatformDeploymentRes()                   {}
 func (*ServiceUnavailableResponse) getPlatformEventRes()                        {}
 func (*ServiceUnavailableResponse) getPlatformFlowDefinitionRes()               {}
 func (*ServiceUnavailableResponse) getPlatformFlowStepRes()                     {}
@@ -113949,7 +107136,6 @@ func (*ServiceUnavailableResponse) getPlatformIdpRevisionRes()                  
 func (*ServiceUnavailableResponse) getPlatformOAuthSettingsRes()                {}
 func (*ServiceUnavailableResponse) getPlatformPolicyRes()                       {}
 func (*ServiceUnavailableResponse) getPlatformPolicyRevisionRes()               {}
-func (*ServiceUnavailableResponse) getPlatformReleaseRes()                      {}
 func (*ServiceUnavailableResponse) getPlatformRes()                             {}
 func (*ServiceUnavailableResponse) getPlatformSchemaRes()                       {}
 func (*ServiceUnavailableResponse) getPlatformSessionRes()                      {}
@@ -113962,7 +107148,6 @@ func (*ServiceUnavailableResponse) getPolicyRes()                               
 func (*ServiceUnavailableResponse) getPolicyRevisionRes()                       {}
 func (*ServiceUnavailableResponse) getProjectClaimStatusRes()                   {}
 func (*ServiceUnavailableResponse) getProjectRes()                              {}
-func (*ServiceUnavailableResponse) getReleaseRes()                              {}
 func (*ServiceUnavailableResponse) getRoleAssignmentRes()                       {}
 func (*ServiceUnavailableResponse) getSchemaRes()                               {}
 func (*ServiceUnavailableResponse) getSessionRes()                              {}
@@ -113971,8 +107156,6 @@ func (*ServiceUnavailableResponse) getUserPasswordStateRes()                    
 func (*ServiceUnavailableResponse) getUserRes()                                 {}
 func (*ServiceUnavailableResponse) getVariableRes()                             {}
 func (*ServiceUnavailableResponse) listBrandingRes()                            {}
-func (*ServiceUnavailableResponse) listDeploymentVariablesRes()                 {}
-func (*ServiceUnavailableResponse) listDeploymentsRes()                         {}
 func (*ServiceUnavailableResponse) listEventsRes()                              {}
 func (*ServiceUnavailableResponse) listFlowDefinitionsRes()                     {}
 func (*ServiceUnavailableResponse) listIdpRevisionsRes()                        {}
@@ -113991,15 +107174,11 @@ func (*ServiceUnavailableResponse) listMySessionsRes()                          
 func (*ServiceUnavailableResponse) listMyTeamsRes()                             {}
 func (*ServiceUnavailableResponse) listPlatformAdminsRes()                      {}
 func (*ServiceUnavailableResponse) listPlatformBrandingRes()                    {}
-func (*ServiceUnavailableResponse) listPlatformDeploymentVariablesRes()         {}
-func (*ServiceUnavailableResponse) listPlatformDeploymentsRes()                 {}
 func (*ServiceUnavailableResponse) listPlatformEventsRes()                      {}
 func (*ServiceUnavailableResponse) listPlatformFlowDefinitionsRes()             {}
 func (*ServiceUnavailableResponse) listPlatformIdpRevisionsRes()                {}
 func (*ServiceUnavailableResponse) listPlatformPoliciesRes()                    {}
 func (*ServiceUnavailableResponse) listPlatformPolicyRevisionsRes()             {}
-func (*ServiceUnavailableResponse) listPlatformPreviewsRes()                    {}
-func (*ServiceUnavailableResponse) listPlatformReleasesRes()                    {}
 func (*ServiceUnavailableResponse) listPlatformSchemasRes()                     {}
 func (*ServiceUnavailableResponse) listPlatformUserIdentityLinksRes()           {}
 func (*ServiceUnavailableResponse) listPlatformUserPasskeysRes()                {}
@@ -114008,8 +107187,6 @@ func (*ServiceUnavailableResponse) listPlatformVariablesRes()                   
 func (*ServiceUnavailableResponse) listPoliciesRes()                            {}
 func (*ServiceUnavailableResponse) listPolicyRevisionsRes()                     {}
 func (*ServiceUnavailableResponse) listProjectMembersRes()                      {}
-func (*ServiceUnavailableResponse) listProjectPreviewsRes()                     {}
-func (*ServiceUnavailableResponse) listReleasesRes()                            {}
 func (*ServiceUnavailableResponse) listSchemasRes()                             {}
 func (*ServiceUnavailableResponse) listUserIdentityLinksRes()                   {}
 func (*ServiceUnavailableResponse) listUserPasskeysRes()                        {}
@@ -114044,9 +107221,7 @@ func (*ServiceUnavailableResponse) queryTeamsRes()                              
 func (*ServiceUnavailableResponse) queryUsersRes()                              {}
 func (*ServiceUnavailableResponse) rejectInvitationRes()                        {}
 func (*ServiceUnavailableResponse) removePlatformOriginRes()                    {}
-func (*ServiceUnavailableResponse) removePlatformPreviewRes()                   {}
 func (*ServiceUnavailableResponse) removeProjectOriginRes()                     {}
-func (*ServiceUnavailableResponse) removeProjectPreviewRes()                    {}
 func (*ServiceUnavailableResponse) revokeDelegationRes()                        {}
 func (*ServiceUnavailableResponse) revokeMyConsentRes()                         {}
 func (*ServiceUnavailableResponse) revokeMyConsentsRes()                        {}
@@ -114056,14 +107231,10 @@ func (*ServiceUnavailableResponse) revokeMyPlatformConsentsRes()                
 func (*ServiceUnavailableResponse) revokeMyPlatformSessionRes()                 {}
 func (*ServiceUnavailableResponse) revokeMySessionRes()                         {}
 func (*ServiceUnavailableResponse) revokePlatformDelegationRes()                {}
-func (*ServiceUnavailableResponse) revokePlatformReleaseRes()                   {}
 func (*ServiceUnavailableResponse) revokePlatformSessionRes()                   {}
 func (*ServiceUnavailableResponse) revokePlatformUserConsentsRes()              {}
-func (*ServiceUnavailableResponse) revokeReleaseRes()                           {}
 func (*ServiceUnavailableResponse) revokeSessionRes()                           {}
 func (*ServiceUnavailableResponse) revokeUserConsentsRes()                      {}
-func (*ServiceUnavailableResponse) rollbackDeploymentRes()                      {}
-func (*ServiceUnavailableResponse) rollbackPlatformDeploymentRes()              {}
 func (*ServiceUnavailableResponse) rotateApplicationClientSecretRes()           {}
 func (*ServiceUnavailableResponse) rotatePlatformApplicationClientSecretRes()   {}
 func (*ServiceUnavailableResponse) searchRes()                                  {}
@@ -116671,8 +109842,8 @@ func (*SetConfigurationBadRequest) setPlatformConfigurationRes() {}
 type SetConfigurationBadRequestDetails struct {
 	// Every bundle resource that failed validation.
 	Resources []BundleResourceError `json:"resources"`
-	// The kind whose variable values the apply would freeze, always `primary`.
-	Kind OptDeploymentKind `json:"kind"`
+	// The origins whose variable values the apply would freeze, always `primary`.
+	Kind OptSetConfigurationBadRequestDetailsKind `json:"kind"`
 	// Every variable the bundle references that the project holds no usable value for, sorted.
 	Names           []string `json:"names"`
 	AdditionalProps SetConfigurationBadRequestDetailsAdditional
@@ -116684,7 +109855,7 @@ func (s *SetConfigurationBadRequestDetails) GetResources() []BundleResourceError
 }
 
 // GetKind returns the value of Kind.
-func (s *SetConfigurationBadRequestDetails) GetKind() OptDeploymentKind {
+func (s *SetConfigurationBadRequestDetails) GetKind() OptSetConfigurationBadRequestDetailsKind {
 	return s.Kind
 }
 
@@ -116704,7 +109875,7 @@ func (s *SetConfigurationBadRequestDetails) SetResources(val []BundleResourceErr
 }
 
 // SetKind sets the value of Kind.
-func (s *SetConfigurationBadRequestDetails) SetKind(val OptDeploymentKind) {
+func (s *SetConfigurationBadRequestDetails) SetKind(val OptSetConfigurationBadRequestDetailsKind) {
 	s.Kind = val
 }
 
@@ -116727,6 +109898,41 @@ func (s *SetConfigurationBadRequestDetailsAdditional) init() SetConfigurationBad
 		*s = m
 	}
 	return m
+}
+
+// The origins whose variable values the apply would freeze, always `primary`.
+type SetConfigurationBadRequestDetailsKind string
+
+const (
+	SetConfigurationBadRequestDetailsKindPrimary SetConfigurationBadRequestDetailsKind = "primary"
+)
+
+// AllValues returns all SetConfigurationBadRequestDetailsKind values.
+func (SetConfigurationBadRequestDetailsKind) AllValues() []SetConfigurationBadRequestDetailsKind {
+	return []SetConfigurationBadRequestDetailsKind{
+		SetConfigurationBadRequestDetailsKindPrimary,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SetConfigurationBadRequestDetailsKind) MarshalText() ([]byte, error) {
+	switch s {
+	case SetConfigurationBadRequestDetailsKindPrimary:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SetConfigurationBadRequestDetailsKind) UnmarshalText(data []byte) error {
+	switch SetConfigurationBadRequestDetailsKind(data) {
+	case SetConfigurationBadRequestDetailsKindPrimary:
+		*s = SetConfigurationBadRequestDetailsKindPrimary
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // SetConfigurationForbidden represents sum type.
@@ -117279,12 +110485,6 @@ type SetConfigurationResult struct {
 	// The project's primary origins, sorted, which serve the bundle after the apply. On a dry run, the
 	// origins that would serve it.
 	Origins []Origin `json:"origins"`
-	// The release that holds the bundle, which the release operations take. Null on a dry run.
-	ReleaseID NilReleaseID `json:"release_id"`
-	// The deployment that makes the bundle live: the one this apply created, or when `changed` is false
-	// the one that already served it. The deployment operations take it, for example to roll back to it.
-	// Null on a dry run.
-	DeploymentID NilDeploymentID `json:"deployment_id"`
 }
 
 // GetRevision returns the value of Revision.
@@ -117317,16 +110517,6 @@ func (s *SetConfigurationResult) GetOrigins() []Origin {
 	return s.Origins
 }
 
-// GetReleaseID returns the value of ReleaseID.
-func (s *SetConfigurationResult) GetReleaseID() NilReleaseID {
-	return s.ReleaseID
-}
-
-// GetDeploymentID returns the value of DeploymentID.
-func (s *SetConfigurationResult) GetDeploymentID() NilDeploymentID {
-	return s.DeploymentID
-}
-
 // SetRevision sets the value of Revision.
 func (s *SetConfigurationResult) SetRevision(val NilReleaseContentHash) {
 	s.Revision = val
@@ -117355,16 +110545,6 @@ func (s *SetConfigurationResult) SetChanges(val []ConfigurationChange) {
 // SetOrigins sets the value of Origins.
 func (s *SetConfigurationResult) SetOrigins(val []Origin) {
 	s.Origins = val
-}
-
-// SetReleaseID sets the value of ReleaseID.
-func (s *SetConfigurationResult) SetReleaseID(val NilReleaseID) {
-	s.ReleaseID = val
-}
-
-// SetDeploymentID sets the value of DeploymentID.
-func (s *SetConfigurationResult) SetDeploymentID(val NilDeploymentID) {
-	s.DeploymentID = val
 }
 
 func (*SetConfigurationResult) setConfigurationRes()         {}
@@ -124006,23 +117186,18 @@ func NewAuthUnauthorizedUnauthorizedResponse(v AuthUnauthorized) UnauthorizedRes
 func (*UnauthorizedResponse) acceptInvitationRes()                        {}
 func (*UnauthorizedResponse) addPlatformOriginRes()                       {}
 func (*UnauthorizedResponse) addProjectOriginRes()                        {}
-func (*UnauthorizedResponse) buildPlatformReleaseRes()                    {}
-func (*UnauthorizedResponse) buildReleaseRes()                            {}
 func (*UnauthorizedResponse) cancelInvitationRes()                        {}
 func (*UnauthorizedResponse) completePlatformUserPasskeyRegistrationRes() {}
 func (*UnauthorizedResponse) completeUserPasskeyRegistrationRes()         {}
 func (*UnauthorizedResponse) createAuthAttemptChallengeRes()              {}
 func (*UnauthorizedResponse) createAuthAttemptHandoffRes()                {}
 func (*UnauthorizedResponse) createAuthAttemptRes()                       {}
-func (*UnauthorizedResponse) createDeploymentRes()                        {}
 func (*UnauthorizedResponse) createInvitationRes()                        {}
 func (*UnauthorizedResponse) createMyPersonalAccessTokenRes()             {}
 func (*UnauthorizedResponse) createPlatformAdminRes()                     {}
 func (*UnauthorizedResponse) createPlatformAuthAttemptChallengeRes()      {}
 func (*UnauthorizedResponse) createPlatformAuthAttemptHandoffRes()        {}
 func (*UnauthorizedResponse) createPlatformAuthAttemptRes()               {}
-func (*UnauthorizedResponse) createPlatformDeploymentRes()                {}
-func (*UnauthorizedResponse) createPlatformReleaseRes()                   {}
 func (*UnauthorizedResponse) createPlatformSessionRes()                   {}
 func (*UnauthorizedResponse) createPlatformTeamMembershipRes()            {}
 func (*UnauthorizedResponse) createPlatformTeamRes()                      {}
@@ -124030,7 +117205,6 @@ func (*UnauthorizedResponse) createPlatformUserPasskeyRegistrationRes()   {}
 func (*UnauthorizedResponse) createPlatformUserRes()                      {}
 func (*UnauthorizedResponse) createProjectClaimRes()                      {}
 func (*UnauthorizedResponse) createProjectRes()                           {}
-func (*UnauthorizedResponse) createReleaseRes()                           {}
 func (*UnauthorizedResponse) createRoleAssignmentRes()                    {}
 func (*UnauthorizedResponse) createSessionRes()                           {}
 func (*UnauthorizedResponse) createTeamMembershipRes()                    {}
@@ -124058,7 +117232,6 @@ func (*UnauthorizedResponse) getAuthAttemptRes()                          {}
 func (*UnauthorizedResponse) getBrandingRes()                             {}
 func (*UnauthorizedResponse) getConfigurationRes()                        {}
 func (*UnauthorizedResponse) getDelegationRes()                           {}
-func (*UnauthorizedResponse) getDeploymentRes()                           {}
 func (*UnauthorizedResponse) getEventRes()                                {}
 func (*UnauthorizedResponse) getFlowDefinitionRes()                       {}
 func (*UnauthorizedResponse) getIdpRes()                                  {}
@@ -124073,7 +117246,6 @@ func (*UnauthorizedResponse) getPlatformAuthAttemptRes()                  {}
 func (*UnauthorizedResponse) getPlatformBrandingRes()                     {}
 func (*UnauthorizedResponse) getPlatformConfigurationRes()                {}
 func (*UnauthorizedResponse) getPlatformDelegationRes()                   {}
-func (*UnauthorizedResponse) getPlatformDeploymentRes()                   {}
 func (*UnauthorizedResponse) getPlatformEventRes()                        {}
 func (*UnauthorizedResponse) getPlatformFlowDefinitionRes()               {}
 func (*UnauthorizedResponse) getPlatformIdpRes()                          {}
@@ -124081,7 +117253,6 @@ func (*UnauthorizedResponse) getPlatformIdpRevisionRes()                  {}
 func (*UnauthorizedResponse) getPlatformOAuthSettingsRes()                {}
 func (*UnauthorizedResponse) getPlatformPolicyRes()                       {}
 func (*UnauthorizedResponse) getPlatformPolicyRevisionRes()               {}
-func (*UnauthorizedResponse) getPlatformReleaseRes()                      {}
 func (*UnauthorizedResponse) getPlatformRes()                             {}
 func (*UnauthorizedResponse) getPlatformSchemaRes()                       {}
 func (*UnauthorizedResponse) getPlatformSessionRes()                      {}
@@ -124094,7 +117265,6 @@ func (*UnauthorizedResponse) getPolicyRes()                               {}
 func (*UnauthorizedResponse) getPolicyRevisionRes()                       {}
 func (*UnauthorizedResponse) getProjectClaimStatusRes()                   {}
 func (*UnauthorizedResponse) getProjectRes()                              {}
-func (*UnauthorizedResponse) getReleaseRes()                              {}
 func (*UnauthorizedResponse) getRoleAssignmentRes()                       {}
 func (*UnauthorizedResponse) getSchemaRes()                               {}
 func (*UnauthorizedResponse) getSessionRes()                              {}
@@ -124103,8 +117273,6 @@ func (*UnauthorizedResponse) getUserPasswordStateRes()                    {}
 func (*UnauthorizedResponse) getUserRes()                                 {}
 func (*UnauthorizedResponse) getVariableRes()                             {}
 func (*UnauthorizedResponse) listBrandingRes()                            {}
-func (*UnauthorizedResponse) listDeploymentVariablesRes()                 {}
-func (*UnauthorizedResponse) listDeploymentsRes()                         {}
 func (*UnauthorizedResponse) listEventsRes()                              {}
 func (*UnauthorizedResponse) listFlowDefinitionsRes()                     {}
 func (*UnauthorizedResponse) listIdpRevisionsRes()                        {}
@@ -124112,15 +117280,11 @@ func (*UnauthorizedResponse) listInvitationsRes()                         {}
 func (*UnauthorizedResponse) listMyPersonalAccessTokensRes()              {}
 func (*UnauthorizedResponse) listPlatformAdminsRes()                      {}
 func (*UnauthorizedResponse) listPlatformBrandingRes()                    {}
-func (*UnauthorizedResponse) listPlatformDeploymentVariablesRes()         {}
-func (*UnauthorizedResponse) listPlatformDeploymentsRes()                 {}
 func (*UnauthorizedResponse) listPlatformEventsRes()                      {}
 func (*UnauthorizedResponse) listPlatformFlowDefinitionsRes()             {}
 func (*UnauthorizedResponse) listPlatformIdpRevisionsRes()                {}
 func (*UnauthorizedResponse) listPlatformPoliciesRes()                    {}
 func (*UnauthorizedResponse) listPlatformPolicyRevisionsRes()             {}
-func (*UnauthorizedResponse) listPlatformPreviewsRes()                    {}
-func (*UnauthorizedResponse) listPlatformReleasesRes()                    {}
 func (*UnauthorizedResponse) listPlatformSchemasRes()                     {}
 func (*UnauthorizedResponse) listPlatformUserIdentityLinksRes()           {}
 func (*UnauthorizedResponse) listPlatformUserPasskeysRes()                {}
@@ -124129,8 +117293,6 @@ func (*UnauthorizedResponse) listPlatformVariablesRes()                   {}
 func (*UnauthorizedResponse) listPoliciesRes()                            {}
 func (*UnauthorizedResponse) listPolicyRevisionsRes()                     {}
 func (*UnauthorizedResponse) listProjectMembersRes()                      {}
-func (*UnauthorizedResponse) listProjectPreviewsRes()                     {}
-func (*UnauthorizedResponse) listReleasesRes()                            {}
 func (*UnauthorizedResponse) listSchemasRes()                             {}
 func (*UnauthorizedResponse) listUserIdentityLinksRes()                   {}
 func (*UnauthorizedResponse) listUserPasskeysRes()                        {}
@@ -124165,20 +117327,14 @@ func (*UnauthorizedResponse) queryTeamsRes()                              {}
 func (*UnauthorizedResponse) queryUsersRes()                              {}
 func (*UnauthorizedResponse) rejectInvitationRes()                        {}
 func (*UnauthorizedResponse) removePlatformOriginRes()                    {}
-func (*UnauthorizedResponse) removePlatformPreviewRes()                   {}
 func (*UnauthorizedResponse) removeProjectOriginRes()                     {}
-func (*UnauthorizedResponse) removeProjectPreviewRes()                    {}
 func (*UnauthorizedResponse) revokeDelegationRes()                        {}
 func (*UnauthorizedResponse) revokeMyPersonalAccessTokenRes()             {}
 func (*UnauthorizedResponse) revokePlatformDelegationRes()                {}
-func (*UnauthorizedResponse) revokePlatformReleaseRes()                   {}
 func (*UnauthorizedResponse) revokePlatformSessionRes()                   {}
 func (*UnauthorizedResponse) revokePlatformUserConsentsRes()              {}
-func (*UnauthorizedResponse) revokeReleaseRes()                           {}
 func (*UnauthorizedResponse) revokeSessionRes()                           {}
 func (*UnauthorizedResponse) revokeUserConsentsRes()                      {}
-func (*UnauthorizedResponse) rollbackDeploymentRes()                      {}
-func (*UnauthorizedResponse) rollbackPlatformDeploymentRes()              {}
 func (*UnauthorizedResponse) rotateApplicationClientSecretRes()           {}
 func (*UnauthorizedResponse) rotatePlatformApplicationClientSecretRes()   {}
 func (*UnauthorizedResponse) setConfigurationRes()                        {}
@@ -130328,59 +123484,6 @@ func (s *VarDecryptionFailedDetails) init() VarDecryptionFailedDetails {
 
 // Merged schema.
 // Ref: #
-type VarDocumentTooDeep struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptVarDocumentTooDeepDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *VarDocumentTooDeep) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *VarDocumentTooDeep) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *VarDocumentTooDeep) GetDetails() OptVarDocumentTooDeepDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *VarDocumentTooDeep) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *VarDocumentTooDeep) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *VarDocumentTooDeep) SetDetails(val OptVarDocumentTooDeepDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type VarDocumentTooDeepDetails map[string]jx.Raw
-
-func (s *VarDocumentTooDeepDetails) init() VarDocumentTooDeepDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
 type VarInvalidName struct {
 	// Merged property.
 	Code string `json:"code"`
@@ -132160,24 +125263,6 @@ func (s *VariableSetPayloadKind) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
-
-// The variables a deployment froze, keyed by name.
-//
-// An empty object is an ordinary answer, not an error.
-// Ref: #
-type Variables map[string]Variable
-
-func (s *Variables) init() Variables {
-	m := *s
-	if m == nil {
-		m = map[string]Variable{}
-		*s = m
-	}
-	return m
-}
-
-func (*Variables) listDeploymentVariablesRes()         {}
-func (*Variables) listPlatformDeploymentVariablesRes() {}
 
 // The project's variables, keyed by name, each with its value per kind.
 //

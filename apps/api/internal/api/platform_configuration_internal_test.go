@@ -75,12 +75,11 @@ var platformUnlistedWrites = []gateRow{
 var platformAdminOnlyOperations = []string{
 	"PublishApplication", "RotateApplicationClientSecret",
 	"PublishBranding",
-	"CreateDeployment", "RollbackDeployment", "RemoveProjectPreview",
 	"PublishFlowDefinition",
 	"PublishIdp",
 	"PublishPolicy",
 	"AddProjectOrigin",
-	"CreateRelease", "BuildRelease", "RevokeRelease", "SetConfiguration",
+	"SetConfiguration",
 	"PublishSchema",
 	"SetVariables", "DeleteVariable",
 }

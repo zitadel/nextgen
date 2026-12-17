@@ -420,11 +420,11 @@ func TestPasswordPolicyEnforced(t *testing.T) {
 	})
 }
 
-// TestPasswordPolicyFollowsTheRelease runs register flows the way a browser on
-// the project's origin does, so each resolves the release deployed there, and
-// reads the minimum the password step shows, which comes from the same
-// resolver the gate uses.
-func TestPasswordPolicyFollowsTheRelease(t *testing.T) {
+// TestPasswordPolicyFollowsTheConfiguration runs register flows the way a
+// browser on the project's origin does, so each resolves the configuration
+// applied there, and reads the minimum the password step shows, which comes
+// from the same resolver the gate uses.
+func TestPasswordPolicyFollowsTheConfiguration(t *testing.T) {
 	t.Parallel()
 
 	const origin = "https://policy.acme.test"
@@ -464,29 +464,22 @@ func TestPasswordPolicyFollowsTheRelease(t *testing.T) {
 	}
 
 	deploy(t, minimum(12))
-	assert.Equal(t, 12, shownMinimum(t), "the deployed release's policy applies")
+	assert.Equal(t, 12, shownMinimum(t), "the applied configuration's policy applies")
 
-	// Building without deploying, or publishing on the side, changes the
-	// newest revision but not what the deployed release serves.
-	_, err = client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
-		Bundle: api.ConfigurationBundle{
-			FlowDefinitions: []api.FlowDefinition{passwordRegisterFlowDefinition("human-user")},
-			Policies:        []api.PublishPolicyRequest{minimum(16)},
-		},
-	}, api.BuildReleaseParams{ProjectID: api.ProjectID(project.ID)})
-	require.NoError(t, err)
+	// Publishing on the side changes the newest revision but not what the
+	// applied configuration serves.
 	passwordSetPolicy(t, publishPolicy(t, client, project.ID, api.PasswordSetConfig{MinLength: api.NewOptInt(20)}))
-	assert.Equal(t, 12, shownMinimum(t), "a release that was only built does not apply")
+	assert.Equal(t, 12, shownMinimum(t), "a revision no configuration pins does not apply")
 
 	deploy(t)
-	assert.Equal(t, 0, shownMinimum(t), "a release without the policy means no policy, not the newest")
+	assert.Equal(t, 0, shownMinimum(t), "a configuration without the policy means no policy, not the newest")
 
 	deploy(t, minimum(12))
-	assert.Equal(t, 12, shownMinimum(t), "deploying it again brings it back")
+	assert.Equal(t, 12, shownMinimum(t), "applying it again brings it back")
 }
 
-// TestPasswordPolicyFollowsTheNewestPrimaryDeployment deploys a release with
-// the policy and then one without it. A password set through the API follows
+// TestPasswordPolicyFollowsTheNewestPrimaryDeployment applies a configuration
+// with the policy and then one without it. A password set through the API follows
 // the newest.
 func TestPasswordPolicyFollowsTheNewestPrimaryDeployment(t *testing.T) {
 	t.Parallel()
@@ -536,11 +529,16 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
+	// The strict configuration goes to the preview and the one without a
+	// policy to primary: the apply serves primary only, so the strict one is
+	// applied first and its release deployed to the preview by hand.
+	deployPolicies(t, client, project.ID, passwordPolicyRequest(api.PasswordSetConfig{MinLength: api.NewOptInt(12)}))
+	strict, _, err := harness.EnsureServiceDB(t).Statements().GetLiveDeploymentWithRelease(t.Context(), project.ID, primaryOrigin, time.Now())
+	require.NoError(t, err)
 	deployPolicies(t, client, project.ID)
-	strict := buildPolicies(t, client, project.ID, passwordPolicyRequest(api.PasswordSetConfig{MinLength: api.NewOptInt(12)}))
 	_, err = service.NewDeploymentService(harness.EnsureServiceDB(t), harness.EnsureVariableService(t)).Create(t.Context(), service.CreateDeploymentInput{
 		ProjectID:  project.ID,
-		ReleaseID:  string(strict),
+		ReleaseID:  strict.ReleaseID,
 		OriginKind: domain.DeploymentOriginKindPreview,
 		Origins:    []string{previewURL},
 		Reason:     domain.DeploymentReasonDeploy,
@@ -597,43 +595,18 @@ func TestPasswordPolicyFollowsTheCallersOrigin(t *testing.T) {
 	require.IsType(t, &api.SetUserPasswordForbidden{}, unlisted, helpers.MustMarshal(t, unlisted))
 }
 
-// deployPolicies builds a release of the register flow and policies and deploys
-// it to the primary origins.
+// deployPolicies applies a configuration of the register flow and policies,
+// which the primary origins then serve.
 func deployPolicies(t *testing.T, client *helpers.ApiClient, projectID string, policies ...api.PublishPolicyRequest) {
 	t.Helper()
-	releaseID := buildPolicies(t, client, projectID, policies...)
-	resp, err := client.CreateDeployment(t.Context(), &api.CreateDeploymentRequest{
-		ReleaseID: api.NewOptReleaseID(releaseID),
-		Targets:   primaryTargets(),
-	}, api.CreateDeploymentParams{ProjectID: api.ProjectID(projectID)})
-	require.NoError(t, err)
-	switch resp.(type) {
-	case *api.CreateDeploymentCreated, *api.CreateDeploymentOK:
-	default:
-		require.Fail(t, "deploy refused", helpers.MustMarshal(t, resp))
-	}
-}
-
-// buildPolicies builds a release of the register flow and policies.
-func buildPolicies(t *testing.T, client *helpers.ApiClient, projectID string, policies ...api.PublishPolicyRequest) api.ReleaseID {
-	t.Helper()
-	built, err := client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
+	resp, err := client.SetConfiguration(t.Context(), &api.SetConfigurationRequest{
 		Bundle: api.ConfigurationBundle{
 			FlowDefinitions: []api.FlowDefinition{passwordRegisterFlowDefinition("human-user")},
 			Policies:        policies,
 		},
-	}, api.BuildReleaseParams{ProjectID: api.ProjectID(projectID)})
+	}, api.SetConfigurationParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
-	var releaseID api.ReleaseID
-	switch r := built.(type) {
-	case *api.BuildReleaseCreated:
-		releaseID = r.ID
-	case *api.BuildReleaseOK:
-		releaseID = r.ID
-	default:
-		require.Fail(t, "build refused", helpers.MustMarshal(t, built))
-	}
-	return releaseID
+	require.IsType(t, &api.SetConfigurationResult{}, resp, helpers.MustMarshal(t, resp))
 }
 
 func evaluatePasswordPolicy(t *testing.T, client *helpers.ApiClient, projectID string, config api.PasswordSetConfig, password string, facts api.OptPasswordSetEvaluateFacts) api.EvaluatePolicyRes {

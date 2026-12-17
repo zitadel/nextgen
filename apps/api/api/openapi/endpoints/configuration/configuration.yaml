@@ -7,6 +7,7 @@ required:
   - revision
   - applied_at
   - message
+  - git_sha
   - resources
 properties:
   revision:
@@ -29,10 +30,20 @@ properties:
       - type: string
         maxLength: 1024
       - type: 'null'
+  git_sha:
+    description: |
+      The commit the files the project serves came from, when an apply of
+      them named one: they are kept in a repository, and the next apply from
+      it replaces a change made anywhere else. Null when no apply of these
+      files named a commit.
+    oneOf:
+      - type: string
+        maxLength: 64
+      - type: 'null'
   resources:
     type: array
     description: |
       Every resource the project serves and the revision of it, sorted by
       kind and then by handle.
     items:
-      $ref: ../releases/release-pointer.yaml
+      $ref: release-pointer.yaml

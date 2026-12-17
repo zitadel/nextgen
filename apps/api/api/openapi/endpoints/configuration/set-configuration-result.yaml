@@ -10,8 +10,6 @@ required:
   - dry_run
   - changes
   - origins
-  - release_id
-  - deployment_id
 properties:
   revision:
     description: |
@@ -55,19 +53,3 @@ properties:
       apply. On a dry run, the origins that would serve it.
     items:
       $ref: ../../components/schemas/origin.yaml
-  release_id:
-    description: |
-      The release that holds the bundle, which the release operations take.
-      Null on a dry run.
-    oneOf:
-      - $ref: ../../components/schemas/release-id.yaml
-      - type: 'null'
-  deployment_id:
-    description: |
-      The deployment that makes the bundle live: the one this apply created,
-      or when `changed` is false the one that already served it. The
-      deployment operations take it, for example to roll back to it. Null on
-      a dry run.
-    oneOf:
-      - $ref: ../../components/schemas/deployment-id.yaml
-      - type: 'null'

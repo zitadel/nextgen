@@ -171,14 +171,19 @@ func TestApplicationAccess(t *testing.T) {
 	})
 }
 
-// TestQueryApplications lists a project holding one application a release
-// declares and one registered through the API.
+// TestQueryApplications lists a project holding one application its
+// configuration declares and one registered through the API.
 func TestQueryApplications(t *testing.T) {
 	t.Parallel()
-	release := newDeploymentFixture(t)
-	built := release.build(t, shopApplication(declaredClient("web", "shop-web", "SHOP_WEB_SECRET")))
-	require.IsType(t, &api.BuildReleaseCreated{}, built, helpers.MustMarshal(t, built))
-	f := applicationFixture{project: &domain.Project{ID: release.project}, client: release.client}
+	configured := newDeploymentFixture(t)
+	configured.setPrimaryVariables(t, api.UpdateVariablesRequest{
+		"SHOP_WEB_SECRET": api.NewSecretVariableInputVariableInput(api.SecretVariableInput{
+			Value:  api.NewStringVariableScalar("s3cr3t"),
+			Secret: true,
+		}),
+	})
+	requireApplied(t, configured.applyApplications(t, shopApplication(declaredClient("web", "shop-web", "SHOP_WEB_SECRET"))), true)
+	f := applicationFixture{project: &domain.Project{ID: configured.project}, client: configured.client}
 	registered := f.create(t, api.Application{Slug: "crm", Name: "CRM", Clients: []api.ApplicationClient{webClient("web", "")}})
 	require.Len(t, registered.ClientSecrets, 1)
 

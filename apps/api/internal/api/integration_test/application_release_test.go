@@ -3,7 +3,6 @@
 package integration_test
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/url"
@@ -19,22 +18,38 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
-// TestDeclaredApplication follows an application a release declares from its
-// build to the deployment that serves it: the release is its one writer, a
-// deploy needs the variable its secret names, and the client lookup reads the
-// revision each deployment pins.
+// TestDeclaredApplication follows an application a configuration declares
+// from its apply to the deployment that serves it: the apply is its one
+// writer, it needs the variable its secret names, and the client lookup reads
+// the revision each deployment pins.
 func TestDeclaredApplication(t *testing.T) {
 	t.Parallel()
 	f := newDeploymentFixture(t)
 
 	shop := shopApplication(declaredClient("web", "shop-web", "SHOP_WEB_SECRET"))
-	first := f.build(t, shop)
-	require.IsType(t, &api.BuildReleaseCreated{}, first, helpers.MustMarshal(t, first))
-	v1 := api.Release(*first.(*api.BuildReleaseCreated))
+	t.Run("an apply is refused while the secret's variable has no value", func(t *testing.T) {
+		refused := f.applyApplications(t, shop)
+		require.IsType(t, &api.SetConfigurationBadRequest{}, refused, helpers.MustMarshal(t, refused))
+		missing := refused.(*api.SetConfigurationBadRequest)
+		assert.Equal(t, api.ErrorCode(domain.ErrDeploymentVariablesMissing(domain.DeploymentOriginKindPrimary, nil).Code), missing.Code)
+		assert.Equal(t, []string{"SHOP_WEB_SECRET"}, missing.Details.Value.Names)
+		_, err := harness.EnsureServiceDB(t).Statements().GetApplicationClientByClientID(t.Context(), f.project, "shop-web")
+		require.Error(t, err, "a refused apply stores no application")
+	})
+
+	f.setPrimaryVariables(t, api.UpdateVariablesRequest{
+		"SHOP_WEB_SECRET": api.NewSecretVariableInputVariableInput(api.SecretVariableInput{
+			Value:  api.NewStringVariableScalar("s3cr3t"),
+			Secret: true,
+		}),
+	})
+	requireApplied(t, f.applyApplications(t, shop), true)
+	v1 := served(t, f.client, f.project)
 	require.Len(t, v1.Pointers, 1)
 	assert.Equal(t, api.ReleasePointerKindApplication, v1.Pointers[0].Kind)
 	assert.Equal(t, "shop", v1.Pointers[0].Handle)
 	assert.True(t, domain.PrefixApplicationRevision.Matches(v1.Pointers[0].RevisionID), v1.Pointers[0].RevisionID)
+	deployedV1 := f.live(t)
 
 	stored, err := harness.EnsureServiceDB(t).Statements().GetApplicationClientByClientID(t.Context(), f.project, "shop-web")
 	require.NoError(t, err)
@@ -50,7 +65,7 @@ func TestDeclaredApplication(t *testing.T) {
 		assert.Equal(t, api.NewOptBool(true), app.Definition.Clients[0].FirstParty, "a declared client is first-party by default")
 	})
 
-	t.Run("the revision the release pins reads back by its id", func(t *testing.T) {
+	t.Run("the revision the configuration pins reads back by its id", func(t *testing.T) {
 		resp, err := f.client.GetApplicationRevision(t.Context(), api.GetApplicationRevisionParams{ProjectID: api.ProjectID(f.project), RevisionID: api.ApplicationRevisionID(v1.Pointers[0].RevisionID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.ApplicationResponse{}, resp, helpers.MustMarshal(t, resp))
@@ -65,10 +80,10 @@ func TestDeclaredApplication(t *testing.T) {
 		assert.Equal(t, api.ErrorCode(domain.ErrApplicationNotFound().Code), api.ErrorCode(missing.(*api.GetApplicationRevisionNotFound).Type))
 	})
 
-	t.Run("the same files build the same release", func(t *testing.T) {
-		again := f.build(t, shop)
-		require.IsType(t, &api.BuildReleaseOK{}, again, helpers.MustMarshal(t, again))
-		assert.Equal(t, v1.ID, api.Release(*again.(*api.BuildReleaseOK)).ID)
+	t.Run("the same files change nothing", func(t *testing.T) {
+		requireApplied(t, f.applyApplications(t, shop), false)
+		assert.Equal(t, v1.ID, served(t, f.client, f.project).ID)
+		assert.Equal(t, deployedV1.ID, f.live(t).ID)
 	})
 
 	t.Run("the API may not revise a declared application", func(t *testing.T) {
@@ -79,23 +94,7 @@ func TestDeclaredApplication(t *testing.T) {
 		assert.Equal(t, api.ErrorCode(domain.ErrApplicationDeclared().Code), api.ErrorCode(resp.(*api.PublishApplicationConflict).Type))
 	})
 
-	t.Run("a deploy is refused while the secret's variable has no value", func(t *testing.T) {
-		refused := f.deploy(t, v1.ID)
-		require.IsType(t, &api.CreateDeploymentBadRequest{}, refused, helpers.MustMarshal(t, refused))
-		missing, ok := refused.(*api.CreateDeploymentBadRequest).GetDeploymentVariablesMissing()
-		require.True(t, ok, helpers.MustMarshal(t, refused))
-		assert.Equal(t, []string{"SHOP_WEB_SECRET"}, missing.Details.Names)
-	})
-
-	f.setPrimaryVariables(t, api.UpdateVariablesRequest{
-		"SHOP_WEB_SECRET": api.NewSecretVariableInputVariableInput(api.SecretVariableInput{
-			Value:  api.NewStringVariableScalar("s3cr3t"),
-			Secret: true,
-		}),
-	})
-	deployedV1 := f.deploy(t, v1.ID)
-	require.IsType(t, &api.CreateDeploymentCreated{}, deployedV1, helpers.MustMarshal(t, deployedV1))
-	servedByV1 := f.servedBy(t, string(deployedV1.(*api.CreateDeploymentCreated).ID))
+	servedByV1 := f.servedBy(t, deployedV1.ID)
 	applications := harness.EnsureApplicationService(t)
 
 	t.Run("the deployment authenticates the client against the variable", func(t *testing.T) {
@@ -111,7 +110,7 @@ func TestDeclaredApplication(t *testing.T) {
 	// and the token endpoint checks the client's secret against that
 	// deployment's variable.
 	t.Run("the token endpoint authenticates the client against its code's deployment", func(t *testing.T) {
-		deploymentID := string(deployedV1.(*api.CreateDeploymentCreated).ID)
+		deploymentID := deployedV1.ID
 		requests := service.NewAuthRequestService(harness.EnsureServiceDB(t), harness.EnsureKeyService(t))
 		issueAt := func(t *testing.T, deploymentID string) string {
 			t.Helper()
@@ -124,7 +123,7 @@ func TestDeclaredApplication(t *testing.T) {
 				State:        "xyz",
 				Issuer:       "https://web.example.com/oauth/" + f.project,
 				DeploymentID: deploymentID,
-				ReleaseID:    string(v1.ID),
+				ReleaseID:    deployedV1.ReleaseID,
 			}
 			_, err := requests.Create(t.Context(), request)
 			require.NoError(t, err)
@@ -171,17 +170,20 @@ func TestDeclaredApplication(t *testing.T) {
 			assert.Equal(t, `Basic realm="oauth"`, resp.Header.Get("WWW-Authenticate"))
 		}
 
-		// A second deployment froze another value of the same variable. Each
-		// code is checked against its own deployment's value only.
+		// The same files applied after the variable changed froze its new
+		// value in a second deployment. Each code is checked against its own
+		// deployment's value only.
 		f.setPrimaryVariables(t, api.UpdateVariablesRequest{
 			"SHOP_WEB_SECRET": api.NewSecretVariableInputVariableInput(api.SecretVariableInput{
 				Value:  api.NewStringVariableScalar("s3cr3t-2"),
 				Secret: true,
 			}),
 		})
-		deployedAgain := f.deploy(t, v1.ID)
-		require.IsType(t, &api.CreateDeploymentCreated{}, deployedAgain, helpers.MustMarshal(t, deployedAgain))
-		secondID := string(deployedAgain.(*api.CreateDeploymentCreated).ID)
+		again := f.applyApplications(t, shop)
+		requireApplied(t, again, true)
+		assert.Equal(t, v1.ID, again.(*api.SetConfigurationResult).Revision.Value, "the files did not change")
+		secondID := f.live(t).ID
+		require.NotEqual(t, deploymentID, secondID)
 		for _, tc := range []struct {
 			deploymentID, secret string
 			wantStatus           int
@@ -198,55 +200,54 @@ func TestDeclaredApplication(t *testing.T) {
 
 	moved := shopApplication(declaredClient("web", "shop-web", "SHOP_WEB_SECRET"))
 	moved.Clients[0].RedirectUris = []string{"https://shop.example.com/auth/callback"}
-	second := f.build(t, moved)
-	require.IsType(t, &api.BuildReleaseCreated{}, second, helpers.MustMarshal(t, second))
-	v2 := api.Release(*second.(*api.BuildReleaseCreated))
+	requireApplied(t, f.applyApplications(t, moved), true)
+	v2 := served(t, f.client, f.project)
 
-	t.Run("each deployment serves the revision its release pins", func(t *testing.T) {
+	t.Run("each deployment serves the revision its configuration pins", func(t *testing.T) {
 		assert.NotEqual(t, v1.Pointers[0].RevisionID, v2.Pointers[0].RevisionID)
 		served, err := applications.ServedClient(servedByV1, f.project, "shop-web")
 		require.NoError(t, err)
 		assert.Equal(t, v1.Pointers[0].RevisionID, served.Application.RevisionID)
 		assert.Equal(t, []string{"https://web.example.com/callback"}, served.Document.RedirectURIs)
 
-		deployedV2 := f.deploy(t, v2.ID)
-		require.IsType(t, &api.CreateDeploymentCreated{}, deployedV2, helpers.MustMarshal(t, deployedV2))
-		served, err = applications.ServedClient(f.servedBy(t, string(deployedV2.(*api.CreateDeploymentCreated).ID)), f.project, "shop-web")
+		served, err = applications.ServedClient(f.servedBy(t, f.live(t).ID), f.project, "shop-web")
 		require.NoError(t, err)
 		assert.Equal(t, []string{"https://shop.example.com/auth/callback"}, served.Document.RedirectURIs)
 	})
 
-	t.Run("rebuilding an older bundle reuses its revision and release", func(t *testing.T) {
-		again := f.build(t, shop)
-		require.IsType(t, &api.BuildReleaseOK{}, again, helpers.MustMarshal(t, again))
-		rebuilt := api.Release(*again.(*api.BuildReleaseOK))
-		assert.Equal(t, v1.ID, rebuilt.ID)
-		assert.Equal(t, v1.Pointers[0].RevisionID, rebuilt.Pointers[0].RevisionID)
+	t.Run("applying an older bundle again reuses its revision", func(t *testing.T) {
+		requireApplied(t, f.applyApplications(t, shop), true)
+		again := served(t, f.client, f.project)
+		assert.Equal(t, v1.ID, again.ID)
+		assert.Equal(t, v1.Pointers[0].RevisionID, again.Pointers[0].RevisionID)
 	})
 
 	t.Run("a deployment whose release does not pin the application does not serve its client", func(t *testing.T) {
-		deployed := f.deploy(t, f.release.ID)
-		require.IsType(t, &api.CreateDeploymentCreated{}, deployed, helpers.MustMarshal(t, deployed))
-		_, err := applications.ServedClient(f.servedBy(t, string(deployed.(*api.CreateDeploymentCreated).ID)), f.project, "shop-web")
+		deployed := f.deploy(t, f.releaseID)
+		_, err := applications.ServedClient(f.servedBy(t, deployed.ID), f.project, "shop-web")
 		assert.ErrorIs(t, err, domain.ErrApplicationClientNotFound())
 	})
 
+	f.setPrimaryVariables(t, api.UpdateVariablesRequest{
+		"SHOP_API_SECRET": api.NewSecretVariableInputVariableInput(api.SecretVariableInput{
+			Value:  api.NewStringVariableScalar("api-s3cr3t"),
+			Secret: true,
+		}),
+	})
 	withAPI := shopApplication(declaredClient("web", "shop-web", "SHOP_WEB_SECRET"), declaredClient("api", "shop-api", "SHOP_API_SECRET"))
-	added := f.build(t, withAPI)
-	require.IsType(t, &api.BuildReleaseCreated{}, added, helpers.MustMarshal(t, added))
+	requireApplied(t, f.applyApplications(t, withAPI), true)
 
-	t.Run("a release may drop a client an earlier build added", func(t *testing.T) {
-		dropped := f.build(t, moved)
-		require.IsType(t, &api.BuildReleaseOK{}, dropped, helpers.MustMarshal(t, dropped))
-		assert.Equal(t, v2.ID, api.Release(*dropped.(*api.BuildReleaseOK)).ID, "the revision without the client is reused")
+	t.Run("a configuration may drop a client an earlier apply added", func(t *testing.T) {
+		requireApplied(t, f.applyApplications(t, moved), true)
+		assert.Equal(t, v2.ID, served(t, f.client, f.project).ID, "the revision without the client is reused")
 	})
 
 	t.Run("a dropped client keeps its client_id and its variable", func(t *testing.T) {
 		renamed := shopApplication(declaredClient("web", "shop-web", "SHOP_WEB_SECRET"), declaredClient("api", "shop-api-2", "SHOP_API_SECRET"))
 		blog := api.Application{Slug: "blog", Name: "Blog", Clients: []api.ApplicationClient{declaredClient("web", "blog-web", "SHOP_API_SECRET")}}
-		refused := f.build(t, renamed, blog)
-		require.IsType(t, &api.BuildReleaseBadRequest{}, refused, helpers.MustMarshal(t, refused))
-		resources := refused.(*api.BuildReleaseBadRequest).Details.Value.Resources
+		refused := f.applyApplications(t, renamed, blog)
+		require.IsType(t, &api.SetConfigurationBadRequest{}, refused, helpers.MustMarshal(t, refused))
+		resources := refused.(*api.SetConfigurationBadRequest).Details.Value.Resources
 		require.Len(t, resources, 4, helpers.MustMarshal(t, refused))
 		// The bundle's two clients naming one variable are both refused.
 		assert.Equal(t, api.ErrorCode(domain.ErrApplicationInvalid(nil, nil).Code), resources[0].Code)
@@ -259,17 +260,17 @@ func TestDeclaredApplication(t *testing.T) {
 		assert.Equal(t, 1, resources[3].Index)
 		assert.JSONEq(t, `{"/clients/0/secret":"another client in the project names this variable"}`, string(resources[3].Details.Value["details"]))
 
-		alone := f.build(t, blog)
-		require.IsType(t, &api.BuildReleaseBadRequest{}, alone, helpers.MustMarshal(t, alone))
-		resources = alone.(*api.BuildReleaseBadRequest).Details.Value.Resources
+		alone := f.applyApplications(t, blog)
+		require.IsType(t, &api.SetConfigurationBadRequest{}, alone, helpers.MustMarshal(t, alone))
+		resources = alone.(*api.SetConfigurationBadRequest).Details.Value.Resources
 		require.Len(t, resources, 1, helpers.MustMarshal(t, alone))
 		assert.Equal(t, api.ErrorCode(domain.ErrApplicationInvalid(nil, nil).Code), resources[0].Code)
 		assert.JSONEq(t, `{"/clients/0/secret":"another client in the project names this variable"}`, string(resources[0].Details.Value["details"]),
-			"a variable stays the client's that first named it, though no release serves that client")
+			"a variable stays the client's that first named it, though no deployment serves that client")
 	})
 }
 
-// TestDeclaredApplicationDeployVariables covers which variables a deploy
+// TestDeclaredApplicationDeployVariables covers which variables an apply
 // needs of a declared application: only its clients' secrets, each stored as
 // a secret holding a non-empty string.
 func TestDeclaredApplicationDeployVariables(t *testing.T) {
@@ -277,18 +278,14 @@ func TestDeclaredApplicationDeployVariables(t *testing.T) {
 	f := newDeploymentFixture(t)
 
 	blog := api.Application{Slug: "blog", Name: "Blog ${{ BRAND }}", Clients: []api.ApplicationClient{declaredClient("web", "blog-web", "BLOG_WEB_SECRET")}}
-	built := f.build(t, blog)
-	require.IsType(t, &api.BuildReleaseCreated{}, built, helpers.MustMarshal(t, built))
-	release := api.Release(*built.(*api.BuildReleaseCreated))
-
 	f.setPrimaryVariables(t, api.UpdateVariablesRequest{
 		"BLOG_WEB_SECRET": api.NewVariableScalarVariableInput(api.NewStringVariableScalar("s3cr3t")),
 	})
-	refused := f.deploy(t, release.ID)
-	require.IsType(t, &api.CreateDeploymentBadRequest{}, refused, helpers.MustMarshal(t, refused))
-	plain, ok := refused.(*api.CreateDeploymentBadRequest).GetDeploymentVariablesNotSecret()
-	require.True(t, ok, helpers.MustMarshal(t, refused))
-	assert.Equal(t, []string{"BLOG_WEB_SECRET"}, plain.Details.Names)
+	refused := f.applyApplications(t, blog)
+	require.IsType(t, &api.SetConfigurationBadRequest{}, refused, helpers.MustMarshal(t, refused))
+	plain := refused.(*api.SetConfigurationBadRequest)
+	assert.Equal(t, api.ErrorCode(domain.ErrDeploymentVariablesNotSecret(domain.DeploymentOriginKindPrimary, nil).Code), plain.Code)
+	assert.Equal(t, []string{"BLOG_WEB_SECRET"}, plain.Details.Value.Names)
 
 	for name, value := range map[string]api.VariableScalar{
 		"an empty secret":     api.NewStringVariableScalar(""),
@@ -297,11 +294,11 @@ func TestDeclaredApplicationDeployVariables(t *testing.T) {
 		f.setPrimaryVariables(t, api.UpdateVariablesRequest{
 			"BLOG_WEB_SECRET": api.NewSecretVariableInputVariableInput(api.SecretVariableInput{Value: value, Secret: true}),
 		})
-		refused := f.deploy(t, release.ID)
-		require.IsType(t, &api.CreateDeploymentBadRequest{}, refused, name+": "+helpers.MustMarshal(t, refused))
-		unusable, ok := refused.(*api.CreateDeploymentBadRequest).GetDeploymentVariablesNotSecret()
-		require.True(t, ok, name+": "+helpers.MustMarshal(t, refused))
-		assert.Equal(t, []string{"BLOG_WEB_SECRET"}, unusable.Details.Names, name)
+		refused := f.applyApplications(t, blog)
+		require.IsType(t, &api.SetConfigurationBadRequest{}, refused, name+": "+helpers.MustMarshal(t, refused))
+		unusable := refused.(*api.SetConfigurationBadRequest)
+		assert.Equal(t, api.ErrorCode(domain.ErrDeploymentVariablesNotSecret(domain.DeploymentOriginKindPrimary, nil).Code), unusable.Code, name)
+		assert.Equal(t, []string{"BLOG_WEB_SECRET"}, unusable.Details.Value.Names, name)
 	}
 
 	f.setPrimaryVariables(t, api.UpdateVariablesRequest{
@@ -310,9 +307,7 @@ func TestDeclaredApplicationDeployVariables(t *testing.T) {
 			Secret: true,
 		}),
 	})
-	deployed := f.deploy(t, release.ID)
-	require.IsType(t, &api.CreateDeploymentCreated{}, deployed, helpers.MustMarshal(t, deployed),
-		"a ${{ NAME }} outside a client's secret is served as written and needs no variable")
+	requireApplied(t, f.applyApplications(t, blog), true)
 }
 
 // TestRegisteredApplicationClient finds a registered client at its
@@ -336,8 +331,9 @@ func TestRegisteredApplicationClient(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrApplicationClientNotFound())
 }
 
-// TestDeclaredApplicationRefusals covers what a release build refuses of the
-// applications it declares, each named by its entry in the bundle.
+// TestDeclaredApplicationRefusals covers what an apply refuses of the
+// applications a configuration declares, each named by its entry in the
+// bundle.
 func TestDeclaredApplicationRefusals(t *testing.T) {
 	t.Parallel()
 	f := newDeploymentFixture(t)
@@ -402,9 +398,9 @@ func TestDeclaredApplicationRefusals(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			refused := f.build(t, tt.applications...)
-			require.IsType(t, &api.BuildReleaseBadRequest{}, refused, helpers.MustMarshal(t, refused))
-			resources := refused.(*api.BuildReleaseBadRequest).Details.Value.Resources
+			refused := f.applyApplications(t, tt.applications...)
+			require.IsType(t, &api.SetConfigurationBadRequest{}, refused, helpers.MustMarshal(t, refused))
+			resources := refused.(*api.SetConfigurationBadRequest).Details.Value.Resources
 			require.Len(t, resources, len(tt.want), helpers.MustMarshal(t, refused))
 			for i, want := range tt.want {
 				assert.Equal(t, api.ReleasePointerKindApplication, resources[i].Kind)
@@ -419,28 +415,13 @@ func TestDeclaredApplicationRefusals(t *testing.T) {
 	}
 }
 
-func (f deploymentFixture) build(t *testing.T, applications ...api.Application) api.BuildReleaseRes {
+// applyApplications applies a configuration of applications alone.
+func (f deploymentFixture) applyApplications(t *testing.T, applications ...api.Application) api.SetConfigurationRes {
 	t.Helper()
-	resp, err := f.client.BuildRelease(t.Context(), &api.BuildReleaseRequest{
-		Bundle: api.ConfigurationBundle{Applications: applications},
-	}, api.BuildReleaseParams{ProjectID: api.ProjectID(f.project)})
-	require.NoError(t, err)
-	return resp
+	return f.apply(t, api.ConfigurationBundle{Applications: applications})
 }
 
-// servedBy is a context resolved to deploymentID, as a request to its origin
-// would be.
-func (f deploymentFixture) servedBy(t *testing.T, deploymentID string) context.Context {
-	t.Helper()
-	stmts := harness.EnsureServiceDB(t).Statements()
-	deployment, err := stmts.GetDeploymentByID(t.Context(), f.project, deploymentID)
-	require.NoError(t, err)
-	release, err := stmts.GetReleaseByID(t.Context(), f.project, deployment.ReleaseID)
-	require.NoError(t, err)
-	return service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{Deployment: deployment, Release: release})
-}
-
-// declaredClient is webClient as a release declares it: with its client_id
+// declaredClient is webClient as a configuration declares it: with its client_id
 // and the variable holding its secret.
 func declaredClient(slug, clientID, variable string) api.ApplicationClient {
 	client := webClient(slug, clientID)

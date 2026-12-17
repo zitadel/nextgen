@@ -33,6 +33,7 @@ func (h *Handler) GetConfiguration(ctx context.Context, params api.GetConfigurat
 		resp.Revision.SetToNull()
 		resp.AppliedAt.SetToNull()
 		resp.Message.SetToNull()
+		resp.GitSha.SetToNull()
 		return resp, nil
 	}
 	resp.Revision = api.NewNilReleaseContentHash(toAPIReleaseContentHash(live.Release.ContentHash))
@@ -41,6 +42,11 @@ func (h *Handler) GetConfiguration(ctx context.Context, params api.GetConfigurat
 		resp.Message = api.NewNilString(*message)
 	} else {
 		resp.Message.SetToNull()
+	}
+	if sha := live.Release.Metadata.GitSHA; sha != nil {
+		resp.GitSha = api.NewNilString(*sha)
+	} else {
+		resp.GitSha.SetToNull()
 	}
 	resp.Resources = make([]api.ReleasePointer, len(live.Release.Pointers))
 	for i, pointer := range live.Release.Pointers {
@@ -56,9 +62,9 @@ func (h *Handler) GetConfiguration(ctx context.Context, params api.GetConfigurat
 	return resp, nil
 }
 
-// SetConfiguration builds the bundle's release and deploys it to the
-// project's primary origins in one transaction. It does what buildRelease and
-// createDeployment do together, so it asks for what both ask for.
+// SetConfiguration builds the bundle and makes it what the project's
+// primary origins serve, in one transaction. It writes a release and a
+// deployment inside, so it asks for what both ask for.
 func (h *Handler) SetConfiguration(ctx context.Context, req *api.SetConfigurationRequest, params api.SetConfigurationParams) (api.SetConfigurationRes, error) {
 	projectID := string(params.ProjectID)
 	if err := h.requireProjectAccess(ctx, projectID, releaseAccess, opWrite); err != nil {
@@ -70,12 +76,7 @@ func (h *Handler) SetConfiguration(ctx context.Context, req *api.SetConfiguratio
 	if err := requireBuildKindScopes(ctx, req.Bundle); err != nil {
 		return nil, err
 	}
-	bundle, err := mapBuildReleaseRequest(projectID, &api.BuildReleaseRequest{
-		Bundle:   req.Bundle,
-		Message:  req.Message,
-		GitSha:   req.GitSha,
-		GitDirty: req.GitDirty,
-	})
+	bundle, err := mapConfigurationBundle(projectID, req)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +94,7 @@ func (h *Handler) SetConfiguration(ctx context.Context, req *api.SetConfiguratio
 	output, err := h.configurationService.Apply(ctx, input)
 	if err != nil {
 		if bundleErr, ok := errors.AsType[*service.BundleValidationError](err); ok {
-			return setConfigurationBundleBadRequest(ctx, bundleErr), nil
+			return bundleValidationBadRequest(ctx, bundleErr), nil
 		}
 		if resp, ok := setConfigurationVariablesBadRequest(ctx, err); ok {
 			return resp, nil
@@ -123,13 +124,6 @@ func (h *Handler) SetConfiguration(ctx context.Context, req *api.SetConfiguratio
 	} else {
 		resp.PreviousRevision.SetToNull()
 	}
-	if output.DryRun {
-		resp.ReleaseID.SetToNull()
-		resp.DeploymentID.SetToNull()
-	} else {
-		resp.ReleaseID = api.NewNilReleaseID(api.ReleaseID(output.ReleaseID))
-		resp.DeploymentID = api.NewNilDeploymentID(api.DeploymentID(output.DeploymentID))
-	}
 	for i, change := range output.Changes {
 		resp.Changes[i] = api.ConfigurationChange{
 			Kind:   api.ReleasePointerKind(change.Kind.String()),
@@ -146,23 +140,9 @@ func fromAPIReleaseContentHash(hash api.ReleaseContentHash) string {
 	return strings.TrimPrefix(string(hash), releaseContentHashWirePrefix)
 }
 
-// setConfigurationBundleBadRequest answers a bundle the service refused as
-// buildRelease does, one item per rejected resource.
-func setConfigurationBundleBadRequest(ctx context.Context, err *service.BundleValidationError) *api.SetConfigurationBadRequest {
-	built := bundleValidationBadRequest(ctx, err)
-	return &api.SetConfigurationBadRequest{
-		Code:    built.Code,
-		Message: built.Message,
-		Details: api.NewOptSetConfigurationBadRequestDetails(api.SetConfigurationBadRequestDetails{
-			Resources: built.Details.Value.Resources,
-		}),
-	}
-}
-
 // setConfigurationVariablesBadRequest answers dep.variables_missing and
-// dep.variables_not_secret with details.kind and details.names on the body,
-// as createDeployment does. Through NewError they would nest under
-// details.details.
+// dep.variables_not_secret with details.kind and details.names on the body.
+// Through NewError they would nest under details.details.
 func setConfigurationVariablesBadRequest(ctx context.Context, err error) (*api.SetConfigurationBadRequest, bool) {
 	de, ok := errors.AsType[domain.Error](err)
 	if !ok {
@@ -177,7 +157,7 @@ func setConfigurationVariablesBadRequest(ctx context.Context, err error) (*api.S
 		Code:    api.ErrorCode(de.Code),
 		Message: de.Message,
 		Details: api.NewOptSetConfigurationBadRequestDetails(api.SetConfigurationBadRequestDetails{
-			Kind:  api.NewOptDeploymentKind(api.DeploymentKind(details.Kind)),
+			Kind:  api.NewOptSetConfigurationBadRequestDetailsKind(api.SetConfigurationBadRequestDetailsKind(details.Kind)),
 			Names: details.Names,
 		}),
 	}, true

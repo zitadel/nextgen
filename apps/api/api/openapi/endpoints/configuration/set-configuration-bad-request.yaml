@@ -24,10 +24,12 @@ allOf:
             type: array
             description: Every bundle resource that failed validation.
             items:
-              $ref: ../releases/build/bundle-resource-error.yaml
+              $ref: bundle-resource-error.yaml
           kind:
-            $ref: ../deployments/deployment-kind.yaml
-            description: The kind whose variable values the apply would freeze, always `primary`.
+            type: string
+            enum:
+              - primary
+            description: The origins whose variable values the apply would freeze, always `primary`.
           names:
             type: array
             description: |

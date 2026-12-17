@@ -11,7 +11,7 @@ required:
 additionalProperties: false
 properties:
   bundle:
-    $ref: ../releases/build/configuration-bundle.yaml
+    $ref: configuration-bundle.yaml
   message:
     type: string
     maxLength: 1024

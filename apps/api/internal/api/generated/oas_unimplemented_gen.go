@@ -79,93 +79,6 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 	return r, ht.ErrNotImplemented
 }
 
-// BuildPlatformRelease implements buildPlatformRelease operation.
-//
-// Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
-// transaction.
-//
-// A release is a snapshot of the project's configuration. A failure anywhere leaves no revision and no
-// release. The caller records nothing. The CLI's `release create` command builds its release with this
-// operation.
-//
-// If the project already holds a release with the same content, the same `content_hash`, the request
-// answers `200` with that release and allocates nothing, however long ago it was built. Metadata is
-// excluded from the comparison, so the same content under a different `message` is the same release.
-//
-// Otherwise every resource is compared with the project's newest revision of the same handle.
-// Unchanged content reuses that revision, and changed content allocates a new one. The request answers
-// `201` with the new release. A policy whose config matches only an older revision allocates a new one
-// too, so the policy reads back as the config the build carried.
-//
-// A structurally malformed request is refused while decoding with `req.invalid`, naming the offending
-// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
-// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
-// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
-// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
-// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
-// Add the missing resource to the bundle.
-//
-// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
-// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-// token with that scope. An empty kind needs no scope.
-//
-// Building a release does not deploy it. A release is not tied to an origin, and the same release can
-// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
-// (`POST /deployments`).
-//
-// The platform's own `buildRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/releases/build
-func (UnimplementedHandler) BuildPlatformRelease(ctx context.Context, req *BuildReleaseRequest) (r BuildPlatformReleaseRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// BuildRelease implements buildRelease operation.
-//
-// Builds a release from the resources in `.zitadel/` as authored on disk, grouped by kind, in one
-// transaction.
-//
-// A release is a snapshot of the project's configuration. A failure anywhere leaves no revision and no
-// release. The caller records nothing. The CLI's `release create` command builds its release with this
-// operation.
-//
-// If the project already holds a release with the same content, the same `content_hash`, the request
-// answers `200` with that release and allocates nothing, however long ago it was built. Metadata is
-// excluded from the comparison, so the same content under a different `message` is the same release.
-//
-// Otherwise every resource is compared with the project's newest revision of the same handle.
-// Unchanged content reuses that revision, and changed content allocates a new one. The request answers
-// `201` with the new release. A policy whose config matches only an older revision allocates a new one
-// too, so the policy reads back as the config the build carried.
-//
-// A structurally malformed request is refused while decoding with `req.invalid`, naming the offending
-// fields. A well-formed bundle is then checked resource by resource, as each kind's create endpoint
-// checks it, and every failure is reported at once. The request answers `400` with `rel.invalid`, and
-// `details.resources` lists each resource that failed. Fix each listed resource and build again. The
-// `mfa_enabled` check that `createRelease` (`POST /releases`) describes runs on the whole release: it
-// answers `rel.invalid` with one message and no `details.resources`. A handle that resolves neither in
-// the bundle nor in the project answers `rel.unresolved_reference`, naming the pointer and the handle.
-// Add the missing resource to the bundle.
-//
-// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
-// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-// token with that scope. An empty kind needs no scope.
-//
-// Building a release does not deploy it. A release is not tied to an origin, and the same release can
-// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
-// (`POST /deployments`).
-//
-// POST /projects/{project_id}/releases/build
-func (UnimplementedHandler) BuildRelease(ctx context.Context, req *BuildReleaseRequest, params BuildReleaseParams) (r BuildReleaseRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CancelInvitation implements cancelInvitation operation.
 //
 // Deletes a pending, expired or rejected invitation, with its metadata. A pending invitation's link
@@ -334,59 +247,6 @@ func (UnimplementedHandler) CreateAuthAttemptChallenge(ctx context.Context, req 
 //
 // POST /projects/{project_id}/auth_attempts/{attempt_id}/handoff
 func (UnimplementedHandler) CreateAuthAttemptHandoff(ctx context.Context, params CreateAuthAttemptHandoffParams) (r CreateAuthAttemptHandoffRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// CreateDeployment implements createDeployment operation.
-//
-// Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
-//
-// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-// and freezes the project's variable values for its kind, with no fallback between primary and preview
-// values. The call is atomic: on success every target serves the release and the deployment is
-// recorded, and it records a `deployment.created` event. On failure nothing changes and nothing is
-// recorded.
-//
-// Name the release by exactly one of `release_id` or `content_hash`. Take the release ID from the `id`
-// that `createRelease` (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases`
-// (`GET /releases`) returns. The release must already exist in the project. `targets` is `primary`,
-// which means every primary origin, or a list of preview URLs. `["primary"]`, which clients released
-// before this shape send, still deploys to every primary origin until 1.0.0; its answer carries a
-// `Deprecation` header (RFC 9745) and a `Link` to these docs.
-//
-// The project's newest primary deployment also serves every request with no `Origin`, such as a
-// backend, a native app or the CLI, and the console's login preview of a project that does not list
-// the console's origin. A preview URL serves only itself.
-//
-// `primary` records the project's current primary origins. One added later serves nothing until the
-// next deployment to `primary`; one removed stops being served at once.
-//
-// A deployment to `primary` changes nothing when the project's newest primary deployment has the same
-// release and frozen values and covers exactly the current primary origins. The call then answers
-// `200` with that deployment. Any other request writes a new deployment and answers `201`. For preview
-// URLs, that deployment renews their previews.
-//
-// If the request is refused, fix the cause and send it again:
-//
-//   - `400 dep.invalid`: the request names both or neither of `release_id` and `content_hash`, names a
-//     primary origin among the preview URLs, sends `primary` for a project with no primary origin,
-//     sends `ttl` with `primary`, or sends a `ttl` above 365 days (`P365D`). Correct the request.
-//   - `400 dep.variables_missing`: a variable the release references has no value for the kind.
-//     `details` names the kind and every missing variable. Set each one for that kind with
-//     `setVariables` (`PATCH /variables`), then deploy again.
-//   - `403 proj.origin_not_allowed`: a preview URL matches no preview pattern of the project, or is a
-//     loopback URL. Use a URL that matches a pattern.
-//   - `404 rel.not_found`: the release ID or digest names no release in this project. List the
-//     project's releases with `listReleases`.
-//   - `409 dep.conflict`: `expected_deployment_id` is not the deployment this write replaces, and
-//     `details.deployment` is that deployment. Inspect it, then retry with its ID as
-//     `expected_deployment_id`, or stop.
-//   - `409 rel.revoked`: the release is revoked and cannot be deployed. Change the configuration and
-//     build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
-//     returns the same revoked release.
-//
-// POST /projects/{project_id}/deployments
-func (UnimplementedHandler) CreateDeployment(ctx context.Context, req *CreateDeploymentRequest, params CreateDeploymentParams) (r CreateDeploymentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -614,62 +474,6 @@ func (UnimplementedHandler) CreatePlatformAuthAttemptHandoff(ctx context.Context
 	return r, ht.ErrNotImplemented
 }
 
-// CreatePlatformDeployment implements createPlatformDeployment operation.
-//
-// Creates a deployment: it makes a release live on the project's primary origins or on preview URLs.
-//
-// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-// and freezes the project's variable values for its kind, with no fallback between primary and preview
-// values. The call is atomic: on success every target serves the release and the deployment is
-// recorded, and it records a `deployment.created` event. On failure nothing changes and nothing is
-// recorded.
-//
-// Name the release by exactly one of `release_id` or `content_hash`. Take the release ID from the `id`
-// that `createRelease` (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases`
-// (`GET /releases`) returns. The release must already exist in the project. `targets` is `primary`,
-// which means every primary origin, or a list of preview URLs. `["primary"]`, which clients released
-// before this shape send, still deploys to every primary origin until 1.0.0; its answer carries a
-// `Deprecation` header (RFC 9745) and a `Link` to these docs.
-//
-// The project's newest primary deployment also serves every request with no `Origin`, such as a
-// backend, a native app or the CLI, and the console's login preview of a project that does not list
-// the console's origin. A preview URL serves only itself.
-//
-// `primary` records the project's current primary origins. One added later serves nothing until the
-// next deployment to `primary`; one removed stops being served at once.
-//
-// A deployment to `primary` changes nothing when the project's newest primary deployment has the same
-// release and frozen values and covers exactly the current primary origins. The call then answers
-// `200` with that deployment. Any other request writes a new deployment and answers `201`. For preview
-// URLs, that deployment renews their previews.
-//
-// If the request is refused, fix the cause and send it again:
-//
-//   - `400 dep.invalid`: the request names both or neither of `release_id` and `content_hash`, names a
-//     primary origin among the preview URLs, sends `primary` for a project with no primary origin,
-//     sends `ttl` with `primary`, or sends a `ttl` above 365 days (`P365D`). Correct the request.
-//   - `400 dep.variables_missing`: a variable the release references has no value for the kind.
-//     `details` names the kind and every missing variable. Set each one for that kind with
-//     `setVariables` (`PATCH /variables`), then deploy again.
-//   - `403 proj.origin_not_allowed`: a preview URL matches no preview pattern of the project, or is a
-//     loopback URL. Use a URL that matches a pattern.
-//   - `404 rel.not_found`: the release ID or digest names no release in this project. List the
-//     project's releases with `listReleases`.
-//   - `409 dep.conflict`: `expected_deployment_id` is not the deployment this write replaces, and
-//     `details.deployment` is that deployment. Inspect it, then retry with its ID as
-//     `expected_deployment_id`, or stop.
-//   - `409 rel.revoked`: the release is revoked and cannot be deployed. Change the configuration and
-//     build a new release, or deploy a release that is not revoked. Rebuilding unchanged content
-//     returns the same revoked release.
-//
-// The platform's own `createDeployment`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/deployments
-func (UnimplementedHandler) CreatePlatformDeployment(ctx context.Context, req *CreateDeploymentRequest) (r CreatePlatformDeploymentRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CreatePlatformFlow implements createPlatformFlow operation.
 //
 // Starts a flow: resolves a flow definition from the request's purpose and audience, and returns the
@@ -725,51 +529,6 @@ func (UnimplementedHandler) CreatePlatformDeployment(ctx context.Context, req *C
 //
 // POST /platform/flows
 func (UnimplementedHandler) CreatePlatformFlow(ctx context.Context, req *CreateFlowRequest, params CreatePlatformFlowParams) (r CreatePlatformFlowRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// CreatePlatformRelease implements createPlatformRelease operation.
-//
-// Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
-// files on disk, use `buildRelease` (`POST /releases/build`) (`POST /releases/build`).
-//
-// A release is a snapshot of the project's configuration: it pins one revision of each resource it
-// includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
-// `publishFlowDefinition` (`POST /flow_definitions`) returns.
-//
-// Each revision must exist in the project and is recorded under the handle it declares. The release
-// must be complete and consistent:
-//
-//   - Every handle its revisions name must be in the release: a flow's `user_schema`, and the identity
-//     provider (IdP) connections named by a flow step's `sso_providers` or a schema's
-//     `x-auth-methods.sso.providers`. A missing one answers `rel.unresolved_reference`, naming the
-//     resource and the handle, for example `flow_definition default-login: user_schema
-//     human-user not found`. Add the missing revision to the request.
-//   - Every flow is validated as on save, against the user schema revision in the release. A flow that
-//     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
-//     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
-//     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
-//     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
-//     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
-//     Each flow of such a schema must also reach a step with a `passkey` action under its `login`
-//     purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
-//     flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
-//     fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
-//     that count in `details`.
-//
-// The call is idempotent on the set of revisions: the same revisions with a different `message` answer
-// `200` with the existing release. A new release answers `201`.
-//
-// Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
-// (`POST /deployments`) to make the release live.
-//
-// The platform's own `createRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/releases
-func (UnimplementedHandler) CreatePlatformRelease(ctx context.Context, req *CreateReleaseRequest) (r CreatePlatformReleaseRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -968,48 +727,6 @@ func (UnimplementedHandler) CreateProject(ctx context.Context, req *CreateProjec
 //
 // POST /projects/{project_id}/claim/init
 func (UnimplementedHandler) CreateProjectClaim(ctx context.Context, params CreateProjectClaimParams) (r CreateProjectClaimRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// CreateRelease implements createRelease operation.
-//
-// Creates a release from existing revisions, given as `(kind, revision_id)` pairs. To build one from
-// files on disk, use `buildRelease` (`POST /releases/build`) (`POST /releases/build`).
-//
-// A release is a snapshot of the project's configuration: it pins one revision of each resource it
-// includes, and it is not tied to an origin. Take each `revision_id` from the operation that created
-// the revision, for example the `id` that `publishBranding` (`POST /branding`) or
-// `publishFlowDefinition` (`POST /flow_definitions`) returns.
-//
-// Each revision must exist in the project and is recorded under the handle it declares. The release
-// must be complete and consistent:
-//
-//   - Every handle its revisions name must be in the release: a flow's `user_schema`, and the identity
-//     provider (IdP) connections named by a flow step's `sso_providers` or a schema's
-//     `x-auth-methods.sso.providers`. A missing one answers `rel.unresolved_reference`, naming the
-//     resource and the handle, for example `flow_definition default-login: user_schema
-//     human-user not found`. Add the missing revision to the request.
-//   - Every flow is validated as on save, against the user schema revision in the release. A flow that
-//     fails answers `rel.invalid`, with the reason in `details`. Fix the flow and send the request
-//     again.
-//   - With `mfa_enabled: true` in the `authentication` policy, the `factor_enrollment` policy must set
-//     `first_enrollment`, and every user schema whose users sign in must enable `passkey` in
-//     `x-auth-methods`. A release that fails answers `rel.invalid` with the message
-//     `policy factor_enrollment: invalid` or `schema <object type>: invalid`, and the fix in `details`.
-//     Each flow of such a schema must also reach a step with a `passkey` action under its `login`
-//     purpose and a step with a `passkey_register` action under its `register` purpose. A purpose the
-//     flow does not serve, or one that reaches only steps with `complete`, is not checked. A flow that
-//     fails answers `rel.invalid` with the message `flow_definition <name>: invalid`, and the steps
-//     that count in `details`.
-//
-// The call is idempotent on the set of revisions: the same revisions with a different `message` answer
-// `200` with the existing release. A new release answers `201`.
-//
-// Creating a release does not deploy it. Pass the returned `id` to `createDeployment`
-// (`POST /deployments`) to make the release live.
-//
-// POST /projects/{project_id}/releases
-func (UnimplementedHandler) CreateRelease(ctx context.Context, req *CreateReleaseRequest, params CreateReleaseParams) (r CreateReleaseRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1679,23 +1396,6 @@ func (UnimplementedHandler) GetDelegation(ctx context.Context, params GetDelegat
 	return r, ht.ErrNotImplemented
 }
 
-// GetDeployment implements getDeployment operation.
-//
-// Returns one deployment: the release it made live, the origins it made it live on, and whether they
-// still serve it.
-//
-// Pass the `id` that `createDeployment` (`POST /deployments`), `rollbackDeployment`
-// (`POST /deployments/{deployment_id}/rollback`) or `listDeployments` (`GET /deployments`) returns.
-//
-// The lookup is scoped to the project in `project_id`. A deployment ID belonging to another project
-// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-// deployments in projects the caller cannot read.
-//
-// GET /projects/{project_id}/deployments/{deployment_id}
-func (UnimplementedHandler) GetDeployment(ctx context.Context, params GetDeploymentParams) (r GetDeploymentRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetEvent implements getEvent operation.
 //
 // Returns one event of a project by its ID. Requires `events.read`.
@@ -2104,26 +1804,6 @@ func (UnimplementedHandler) GetPlatformDelegation(ctx context.Context, params Ge
 	return r, ht.ErrNotImplemented
 }
 
-// GetPlatformDeployment implements getPlatformDeployment operation.
-//
-// Returns one deployment: the release it made live, the origins it made it live on, and whether they
-// still serve it.
-//
-// Pass the `id` that `createDeployment` (`POST /deployments`), `rollbackDeployment`
-// (`POST /deployments/{deployment_id}/rollback`) or `listDeployments` (`GET /deployments`) returns.
-//
-// The lookup is scoped to the project in `project_id`. A deployment ID belonging to another project
-// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-// deployments in projects the caller cannot read.
-//
-// The platform's own `getDeployment`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/deployments/{deployment_id}
-func (UnimplementedHandler) GetPlatformDeployment(ctx context.Context, params GetPlatformDeploymentParams) (r GetPlatformDeploymentRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetPlatformEvent implements getPlatformEvent operation.
 //
 // Returns one event of a project by its ID. Requires `events.read`.
@@ -2270,31 +1950,6 @@ func (UnimplementedHandler) GetPlatformPolicy(ctx context.Context, params GetPla
 //
 // GET /platform/policies/revisions/{revision_id}
 func (UnimplementedHandler) GetPlatformPolicyRevision(ctx context.Context, params GetPlatformPolicyRevisionParams) (r GetPlatformPolicyRevisionRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetPlatformRelease implements getPlatformRelease operation.
-//
-// Returns one release: its digest, its metadata, whether it was revoked, and the
-// `(kind, handle, revision_id)` tuples it pins. A release is a snapshot of the project's
-// configuration.
-//
-// The path takes the `rel_` ID only: the `id` that `createRelease` (`POST /releases`), `buildRelease`
-// (`POST /releases/build`) or `listReleases` (`GET /releases`) returns. To find a release from its
-// digest, list with the `content_hash` filter and read the matched entry's `id`.
-//
-// The response does not embed resource content. Resolve each `revision_id` through the per-kind read
-// endpoints when the bytes are needed.
-//
-// The lookup is scoped to the project in `project_id`. A release ID belonging to another project
-// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-// releases in projects the caller cannot read.
-//
-// The platform's own `getRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/releases/{release_id}
-func (UnimplementedHandler) GetPlatformRelease(ctx context.Context, params GetPlatformReleaseParams) (r GetPlatformReleaseRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2518,28 +2173,6 @@ func (UnimplementedHandler) GetReady(ctx context.Context) (r GetReadyRes, _ erro
 	return r, ht.ErrNotImplemented
 }
 
-// GetRelease implements getRelease operation.
-//
-// Returns one release: its digest, its metadata, whether it was revoked, and the
-// `(kind, handle, revision_id)` tuples it pins. A release is a snapshot of the project's
-// configuration.
-//
-// The path takes the `rel_` ID only: the `id` that `createRelease` (`POST /releases`), `buildRelease`
-// (`POST /releases/build`) or `listReleases` (`GET /releases`) returns. To find a release from its
-// digest, list with the `content_hash` filter and read the matched entry's `id`.
-//
-// The response does not embed resource content. Resolve each `revision_id` through the per-kind read
-// endpoints when the bytes are needed.
-//
-// The lookup is scoped to the project in `project_id`. A release ID belonging to another project
-// answers not found exactly as an unknown ID does, so the endpoint cannot be used to probe for
-// releases in projects the caller cannot read.
-//
-// GET /projects/{project_id}/releases/{release_id}
-func (UnimplementedHandler) GetRelease(ctx context.Context, params GetReleaseParams) (r GetReleaseRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetRoleAssignment implements getRoleAssignment operation.
 //
 // Returns a role assignment by ID, when this API manages it and it has not been revoked.
@@ -2657,49 +2290,6 @@ func (UnimplementedHandler) GetVariable(ctx context.Context, params GetVariableP
 //
 // GET /projects/{project_id}/branding
 func (UnimplementedHandler) ListBranding(ctx context.Context, params ListBrandingParams) (r ListBrandingRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListDeploymentVariables implements listDeploymentVariables operation.
-//
-// Returns the variable values the deployment froze when it was made. Later changes to the project's
-// variables do not affect them. A secret reads back as `{"secret": true}`.
-//
-// Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
-// (`GET /deployments`) returns.
-//
-// GET /projects/{project_id}/deployments/{deployment_id}/variables
-func (UnimplementedHandler) ListDeploymentVariables(ctx context.Context, params ListDeploymentVariablesParams) (r ListDeploymentVariablesRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListDeployments implements listDeployments operation.
-//
-// Lists the project's deployments: the history of what ran where and when, or with `live=true` what is
-// served now.
-//
-// A deployment makes a release live on origins. By default the list is the history, newest first:
-// every deployment of the project, with every target it made the release live on. With `origin`, it is
-// the history of that origin alone. With `release_id`, it is every deployment of that release,
-// superseded ones included.
-//
-// With `live=true`, the list is what is served now, newest first. It holds the project's newest
-// primary deployment with every origin it names, an origin the project no longer lists included: that
-// deployment also serves requests with no `Origin`, so it stays live. It also holds the newest
-// deployment to each live preview URL, narrowed to the URLs it still serves. Combined with `origin`,
-// it is the one deployment that origin serves, or empty, as it is for an origin the project no longer
-// lists. Combined with `release_id`, it is the deployments of the live view that serve that release:
-// the primary deployment only when it is of that release, and the previews serving it.
-//
-// The `id` of an entry is the deployment ID that `getDeployment` (`GET /deployments/{deployment_id}`),
-// `listDeploymentVariables` (`GET /deployments/{deployment_id}/variables`) and `rollbackDeployment`
-// (`POST /deployments/{deployment_id}/rollback`) take.
-//
-// `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
-// does not change the ordering or the page tokens.
-//
-// GET /projects/{project_id}/deployments
-func (UnimplementedHandler) ListDeployments(ctx context.Context, params ListDeploymentsParams) (r ListDeploymentsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3042,55 +2632,6 @@ func (UnimplementedHandler) ListPlatformBranding(ctx context.Context, params Lis
 	return r, ht.ErrNotImplemented
 }
 
-// ListPlatformDeploymentVariables implements listPlatformDeploymentVariables operation.
-//
-// Returns the variable values the deployment froze when it was made. Later changes to the project's
-// variables do not affect them. A secret reads back as `{"secret": true}`.
-//
-// Pass the `id` that `createDeployment` (`POST /deployments`) or `listDeployments`
-// (`GET /deployments`) returns.
-//
-// The platform's own `listDeploymentVariables`: the same operation for the platform project, which
-// signs in the people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/deployments/{deployment_id}/variables
-func (UnimplementedHandler) ListPlatformDeploymentVariables(ctx context.Context, params ListPlatformDeploymentVariablesParams) (r ListPlatformDeploymentVariablesRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListPlatformDeployments implements listPlatformDeployments operation.
-//
-// Lists the project's deployments: the history of what ran where and when, or with `live=true` what is
-// served now.
-//
-// A deployment makes a release live on origins. By default the list is the history, newest first:
-// every deployment of the project, with every target it made the release live on. With `origin`, it is
-// the history of that origin alone. With `release_id`, it is every deployment of that release,
-// superseded ones included.
-//
-// With `live=true`, the list is what is served now, newest first. It holds the project's newest
-// primary deployment with every origin it names, an origin the project no longer lists included: that
-// deployment also serves requests with no `Origin`, so it stays live. It also holds the newest
-// deployment to each live preview URL, narrowed to the URLs it still serves. Combined with `origin`,
-// it is the one deployment that origin serves, or empty, as it is for an origin the project no longer
-// lists. Combined with `release_id`, it is the deployments of the live view that serve that release:
-// the primary deployment only when it is of that release, and the previews serving it.
-//
-// The `id` of an entry is the deployment ID that `getDeployment` (`GET /deployments/{deployment_id}`),
-// `listDeploymentVariables` (`GET /deployments/{deployment_id}/variables`) and `rollbackDeployment`
-// (`POST /deployments/{deployment_id}/rollback`) take.
-//
-// `expand: ["release"]` embeds the release each deployment made live. It requires `release.read` and
-// does not change the ordering or the page tokens.
-//
-// The platform's own `listDeployments`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/deployments
-func (UnimplementedHandler) ListPlatformDeployments(ctx context.Context, params ListPlatformDeploymentsParams) (r ListPlatformDeploymentsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // ListPlatformEvents implements listPlatformEvents operation.
 //
 // Lists a project's audit events, newest first. Pass `order=asc` for oldest first. Requires
@@ -3194,44 +2735,6 @@ func (UnimplementedHandler) ListPlatformPolicies(ctx context.Context, params Lis
 //
 // GET /platform/policies/{policy_id}/revisions
 func (UnimplementedHandler) ListPlatformPolicyRevisions(ctx context.Context, params ListPlatformPolicyRevisionsParams) (r ListPlatformPolicyRevisionsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListPlatformPreviews implements listPlatformPreviews operation.
-//
-// Lists the project's live previews, newest first by `created_at`.
-//
-// A preview is a URL with a deployment on it, served until it expires. An expired or removed preview
-// is not listed. What was deployed to it stays in `GET /deployments`.
-//
-// The platform's own `listProjectPreviews`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/previews
-func (UnimplementedHandler) ListPlatformPreviews(ctx context.Context, params ListPlatformPreviewsParams) (r ListPlatformPreviewsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListPlatformReleases implements listPlatformReleases operation.
-//
-// Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
-//
-// Entries carry the digest, the metadata and `revoked_at`. The pinned set is omitted: read one release
-// with `getRelease` (`GET /releases/{release_id}`) to get its pointers.
-//
-// The `id` of an entry is the release ID that `getRelease`, `revokeRelease`
-// (`POST /releases/{release_id}/revoke`) and `createDeployment` (`POST /deployments`) take.
-//
-// `content_hash` looks a release up by its content, as the CLI does when a person types the digest a
-// transcript printed. The project holds at most one release per digest, so the filtered list has one
-// entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
-// only, so use the matched entry's `id` there.
-//
-// The platform's own `listReleases`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/releases
-func (UnimplementedHandler) ListPlatformReleases(ctx context.Context, params ListPlatformReleasesParams) (r ListPlatformReleasesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3382,38 +2885,6 @@ func (UnimplementedHandler) ListPolicyRevisions(ctx context.Context, params List
 //
 // GET /projects/{project_id}/members
 func (UnimplementedHandler) ListProjectMembers(ctx context.Context, params ListProjectMembersParams) (r ListProjectMembersRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListProjectPreviews implements listProjectPreviews operation.
-//
-// Lists the project's live previews, newest first by `created_at`.
-//
-// A preview is a URL with a deployment on it, served until it expires. An expired or removed preview
-// is not listed. What was deployed to it stays in `GET /deployments`.
-//
-// GET /projects/{project_id}/previews
-func (UnimplementedHandler) ListProjectPreviews(ctx context.Context, params ListProjectPreviewsParams) (r ListProjectPreviewsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListReleases implements listReleases operation.
-//
-// Lists the project's releases, newest first. A release is a snapshot of the project's configuration.
-//
-// Entries carry the digest, the metadata and `revoked_at`. The pinned set is omitted: read one release
-// with `getRelease` (`GET /releases/{release_id}`) to get its pointers.
-//
-// The `id` of an entry is the release ID that `getRelease`, `revokeRelease`
-// (`POST /releases/{release_id}/revoke`) and `createDeployment` (`POST /deployments`) take.
-//
-// `content_hash` looks a release up by its content, as the CLI does when a person types the digest a
-// transcript printed. The project holds at most one release per digest, so the filtered list has one
-// entry or none. An unknown digest is an empty list rather than an error. Paths take the `rel_` ID
-// only, so use the matched entry's `id` there.
-//
-// GET /projects/{project_id}/releases
-func (UnimplementedHandler) ListReleases(ctx context.Context, params ListReleasesParams) (r ListReleasesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4118,25 +3589,6 @@ func (UnimplementedHandler) RemovePlatformOrigin(ctx context.Context, req *Remov
 	return r, ht.ErrNotImplemented
 }
 
-// RemovePlatformPreview implements removePlatformPreview operation.
-//
-// Ends a preview before it expires: the URL stops being served at once.
-//
-// The deployments to it stay in the history. The call is idempotent. A URL with no live preview
-// answers `204` too. That includes one that expired or was removed before, so a cleanup that races the
-// expiry still succeeds.
-//
-// The URL travels in the body rather than the path because an origin contains `/`. Take it from
-// `listProjectPreviews` (`GET /projects/{project_id}/previews`).
-//
-// The platform's own `removeProjectPreview`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/previews/remove
-func (UnimplementedHandler) RemovePlatformPreview(ctx context.Context, req *RemovePreviewRequest) (r RemovePlatformPreviewRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // RemoveProjectOrigin implements removeProjectOrigin operation.
 //
 // Removes one origin pattern from the project's origins.
@@ -4149,22 +3601,6 @@ func (UnimplementedHandler) RemovePlatformPreview(ctx context.Context, req *Remo
 //
 // POST /projects/{project_id}/origins/remove
 func (UnimplementedHandler) RemoveProjectOrigin(ctx context.Context, req *RemoveProjectOriginReq, params RemoveProjectOriginParams) (r RemoveProjectOriginRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// RemoveProjectPreview implements removeProjectPreview operation.
-//
-// Ends a preview before it expires: the URL stops being served at once.
-//
-// The deployments to it stay in the history. The call is idempotent. A URL with no live preview
-// answers `204` too. That includes one that expired or was removed before, so a cleanup that races the
-// expiry still succeeds.
-//
-// The URL travels in the body rather than the path because an origin contains `/`. Take it from
-// `listProjectPreviews` (`GET /projects/{project_id}/previews`).
-//
-// POST /projects/{project_id}/previews/remove
-func (UnimplementedHandler) RemoveProjectPreview(ctx context.Context, req *RemovePreviewRequest, params RemoveProjectPreviewParams) (r RemoveProjectPreviewRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4341,37 +3777,6 @@ func (UnimplementedHandler) RevokePlatformDelegation(ctx context.Context, params
 	return r, ht.ErrNotImplemented
 }
 
-// RevokePlatformRelease implements revokePlatformRelease operation.
-//
-// Revokes a release, so that its content is never served again. Pass the `id` that `createRelease`
-// (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`)
-// returns. It records a `release.revoked` event.
-//
-// From then on the release cannot be deployed. Every path that would serve it refuses it with
-// `rel.revoked`, including a build that pins its digest.
-//
-// A release that any origin still serves cannot be revoked. An origin serves the release of the newest
-// deployment to it, so the call answers `409` with `rel.in_use`, naming each such origin, that
-// deployment and whether the origin is primary or a preview. Deploy another release to a primary
-// origin or roll it back, and remove a preview, then revoke. Revoking therefore never takes an origin
-// down. Deployments that named the release earlier stay in the history.
-//
-// The call is idempotent: revoking a release that is already revoked answers `200` with the release
-// unchanged, and `revoked_at` still names the first revocation. There is no un-revoke. To serve that
-// configuration again, change it and build a new release: rebuilding unchanged content returns the
-// same revoked release.
-//
-// The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
-// another project answers not found exactly as an unknown ID does.
-//
-// The platform's own `revokeRelease`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/releases/{release_id}/revoke
-func (UnimplementedHandler) RevokePlatformRelease(ctx context.Context, params RevokePlatformReleaseParams) (r RevokePlatformReleaseRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // RevokePlatformSession implements revokePlatformSession operation.
 //
 // Revokes a session by deleting it, immediately and for good. A later `getSession`
@@ -4426,34 +3831,6 @@ func (UnimplementedHandler) RevokePlatformUserConsents(ctx context.Context, para
 	return r, ht.ErrNotImplemented
 }
 
-// RevokeRelease implements revokeRelease operation.
-//
-// Revokes a release, so that its content is never served again. Pass the `id` that `createRelease`
-// (`POST /releases`), `buildRelease` (`POST /releases/build`) or `listReleases` (`GET /releases`)
-// returns. It records a `release.revoked` event.
-//
-// From then on the release cannot be deployed. Every path that would serve it refuses it with
-// `rel.revoked`, including a build that pins its digest.
-//
-// A release that any origin still serves cannot be revoked. An origin serves the release of the newest
-// deployment to it, so the call answers `409` with `rel.in_use`, naming each such origin, that
-// deployment and whether the origin is primary or a preview. Deploy another release to a primary
-// origin or roll it back, and remove a preview, then revoke. Revoking therefore never takes an origin
-// down. Deployments that named the release earlier stay in the history.
-//
-// The call is idempotent: revoking a release that is already revoked answers `200` with the release
-// unchanged, and `revoked_at` still names the first revocation. There is no un-revoke. To serve that
-// configuration again, change it and build a new release: rebuilding unchanged content returns the
-// same revoked release.
-//
-// The call takes no body. The lookup is scoped to the project in `project_id`, so a release ID of
-// another project answers not found exactly as an unknown ID does.
-//
-// POST /projects/{project_id}/releases/{release_id}/revoke
-func (UnimplementedHandler) RevokeRelease(ctx context.Context, params RevokeReleaseParams) (r RevokeReleaseRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // RevokeSession implements revokeSession operation.
 //
 // Revokes a session by deleting it, immediately and for good. A later `getSession`
@@ -4499,91 +3876,6 @@ func (UnimplementedHandler) RevokeSession(ctx context.Context, params RevokeSess
 //
 // [ADR 094]: https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md
 func (UnimplementedHandler) RevokeUserConsents(ctx context.Context, params RevokeUserConsentsParams) (r RevokeUserConsentsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// RollbackDeployment implements rollbackDeployment operation.
-//
-// Rolls back to an earlier deployment by deploying its release again to the same origins, with the
-// same variable values. A listed primary origin that deployment left out serves nothing until the next
-// deployment to `primary`, and one it named serves its release again, even when the live deployment
-// left it out.
-//
-// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-// and freezes the project's variable values with it.
-//
-// The deployment ID in the path is the deployment to return to, not the one to undo. Take it from the
-// `id` that `listDeployments` (`GET /deployments`) returns, which lists the newest deployment first.
-//
-// A rollback is a new deployment, not an undo. It has `reason: rollback`, and its `rollback_to` names
-// the deployment you returned to. It uses the variable values that deployment froze, not the project's
-// current ones, and creates no release.
-//
-// To guard against a deployment that landed since you looked, set `expected_deployment_id` in the
-// request body to the newest primary deployment, the one live now. The call then fails with
-// `409 dep.conflict` if another deployment has replaced it.
-//
-// A rollback is idempotent like a deployment to `primary`. When nothing would change, it answers `200`
-// with the newest primary deployment.
-//
-// If the request is refused:
-//
-//   - `400 dep.invalid`: the deployment went to preview URLs, which cannot be rolled back. Deploy to
-//     the preview again with `createDeployment` (`POST /deployments`).
-//   - `404 dep.not_found`: no deployment of the project has that ID, or that deployment recorded no
-//     variables to restore, so it cannot be a rollback target. List them with `listDeployments` and
-//     pick another.
-//   - `409 dep.conflict`: `expected_deployment_id` is not the project's newest primary deployment, and
-//     `details.deployment` is that deployment. Inspect it, then retry with its ID, or stop.
-//   - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
-//     a deployment of a release that is not revoked.
-//
-// POST /projects/{project_id}/deployments/{deployment_id}/rollback
-func (UnimplementedHandler) RollbackDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackDeploymentParams) (r RollbackDeploymentRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// RollbackPlatformDeployment implements rollbackPlatformDeployment operation.
-//
-// Rolls back to an earlier deployment by deploying its release again to the same origins, with the
-// same variable values. A listed primary origin that deployment left out serves nothing until the next
-// deployment to `primary`, and one it named serves its release again, even when the live deployment
-// left it out.
-//
-// A release is a snapshot of the project's configuration. A deployment makes a release live on origins
-// and freezes the project's variable values with it.
-//
-// The deployment ID in the path is the deployment to return to, not the one to undo. Take it from the
-// `id` that `listDeployments` (`GET /deployments`) returns, which lists the newest deployment first.
-//
-// A rollback is a new deployment, not an undo. It has `reason: rollback`, and its `rollback_to` names
-// the deployment you returned to. It uses the variable values that deployment froze, not the project's
-// current ones, and creates no release.
-//
-// To guard against a deployment that landed since you looked, set `expected_deployment_id` in the
-// request body to the newest primary deployment, the one live now. The call then fails with
-// `409 dep.conflict` if another deployment has replaced it.
-//
-// A rollback is idempotent like a deployment to `primary`. When nothing would change, it answers `200`
-// with the newest primary deployment.
-//
-// If the request is refused:
-//
-//   - `400 dep.invalid`: the deployment went to preview URLs, which cannot be rolled back. Deploy to
-//     the preview again with `createDeployment` (`POST /deployments`).
-//   - `404 dep.not_found`: no deployment of the project has that ID, or that deployment recorded no
-//     variables to restore, so it cannot be a rollback target. List them with `listDeployments` and
-//     pick another.
-//   - `409 dep.conflict`: `expected_deployment_id` is not the project's newest primary deployment, and
-//     `details.deployment` is that deployment. Inspect it, then retry with its ID, or stop.
-//   - `409 rel.revoked`: the release of that deployment is revoked and cannot be deployed. Roll back to
-//     a deployment of a release that is not revoked.
-//
-// The platform's own `rollbackDeployment`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/deployments/{deployment_id}/rollback
-func (UnimplementedHandler) RollbackPlatformDeployment(ctx context.Context, req OptRollbackDeploymentRequest, params RollbackPlatformDeploymentParams) (r RollbackPlatformDeploymentRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4722,7 +4014,7 @@ func (UnimplementedHandler) Search(ctx context.Context, req *SearchRequest, para
 // failed. A handle that resolves neither in the bundle nor in the project answers
 // `rel.unresolved_reference`. A variable the bundle references and the project holds no value for
 // answers `dep.variables_missing`, naming the variables. The apply freezes the values of the variables
-// it references, as a deployment does.
+// it references: a later change to a variable is served after the next apply.
 //
 // The request answers `200` with the `revision` the project now serves and the resources the apply
 // added, changed or removed. Applying the bundle a project already serves answers `200` with
@@ -4762,7 +4054,7 @@ func (UnimplementedHandler) SetConfiguration(ctx context.Context, req *SetConfig
 // failed. A handle that resolves neither in the bundle nor in the project answers
 // `rel.unresolved_reference`. A variable the bundle references and the project holds no value for
 // answers `dep.variables_missing`, naming the variables. The apply freezes the values of the variables
-// it references, as a deployment does.
+// it references: a later change to a variable is served after the next apply.
 //
 // The request answers `200` with the `revision` the project now serves and the resources the apply
 // added, changed or removed. Applying the bundle a project already serves answers `200` with

@@ -108,16 +108,14 @@ func TestNoOriginServesNewestPrimaryDeployment(t *testing.T) {
 		if pinned[definition.ID] {
 			continue
 		}
-		pointers = append(pointers, api.CreateReleasePointer{
-			Kind:       api.ReleasePointerKindFlowDefinition,
+		pointers = append(pointers, service.CreateReleasePointer{
+			Kind:       domain.ReleasePointerKindFlowDefinition,
 			RevisionID: definition.ID,
 		})
 		pinned[definition.ID] = true
 	}
-	created := fixture.create(t, &api.CreateReleaseRequest{Pointers: pointers})
-	deployed := fixture.deploy(t, releaseID(t, created))
-	require.IsType(t, &api.CreateDeploymentCreated{}, deployed, helpers.MustMarshal(t, deployed))
-	assert.Equal(t, []string{appOrigin, wwwOrigin}, origins(deployed.(*api.CreateDeploymentCreated).Targets))
+	deployed := fixture.deploy(t, fixture.createRelease(t, pointers))
+	assert.Equal(t, []string{appOrigin, wwwOrigin}, deployed.Origins())
 
 	for _, origin := range []string{"", helpers.ConsoleOrigin, appOrigin} {
 		resp, body := openFlow(t, fixture.project, origin)
@@ -157,21 +155,6 @@ func TestDeploymentFreezesOrigins(t *testing.T) {
 	assertFlowCode(t, fixture.project, appOrigin, domain.ErrReleaseNotDeployed(nil).Code)
 }
 
-// releaseID is the id of a created release. The same pointer set answers 200
-// with the release that already pins it.
-func releaseID(t *testing.T, resp api.CreateReleaseRes) api.ReleaseID {
-	t.Helper()
-	switch created := resp.(type) {
-	case *api.CreateReleaseCreated:
-		return created.ID
-	case *api.CreateReleaseOK:
-		return created.ID
-	default:
-		require.FailNow(t, "create release refused", helpers.MustMarshal(t, resp))
-		return ""
-	}
-}
-
 func assertFlowCode(t *testing.T, projectID, origin, code string) {
 	t.Helper()
 	resp, body := openFlow(t, projectID, origin)
@@ -186,7 +169,7 @@ func TestFlowSubmitFromLivePreview(t *testing.T) {
 	t.Parallel()
 
 	fixture := newDeploymentFixture(t)
-	fixture.deployPreview(t, fixture.release.ID)
+	fixture.deployPreview(t, fixture.releaseID)
 
 	resp, body := openFlow(t, fixture.project, previewOrigin)
 	require.Equal(t, http.StatusCreated, resp.StatusCode, string(body))

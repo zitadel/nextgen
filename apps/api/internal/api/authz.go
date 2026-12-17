@@ -852,7 +852,6 @@ func requireExpandScope(ctx context.Context, scope string, denied func() domain.
 // ceiling their grants do not lift (ADR 092 §8). A test holds the keys to the
 // spec's expands, so a new expand names its scope here.
 var expandScopes = map[string]string{
-	"deployment-expand/release":          "release.read",
 	"flow-definition-expand/user_schema": "schema.read",
 	"role-assignment-expand/principal":   "user.read",
 	"invitation-expand/inviter":          "user.read",
@@ -939,11 +938,6 @@ func requireMembershipRead(ctx context.Context) error {
 func requireTeamRead(ctx context.Context) error {
 	return requireExpandScope(ctx, "team.read", domain.ErrUserPermissionDenied,
 		"expanding a user's lifecycle owner team requires team.read")
-}
-
-func requireReleaseRead(ctx context.Context) error {
-	return requireExpandScope(ctx, "release.read", domain.ErrDeploymentPermissionDenied,
-		"expanding a deployment's release requires release.read")
 }
 
 func mapAuthzDecision(dec resolver.Decision, res resourceAccess, op accessOp) error {

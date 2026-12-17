@@ -4,8 +4,9 @@ description: >-
   Work with a Zitadel project through this MCP server's tools alone, without a
   shell: find out which project and which person the connection acts as,
   find out why a user could not sign in by reading the project's events,
-  change and publish what sign-in collects (schemas, login flows, policies,
-  branding, identity providers, applications) as a release, invite people to
+  change what sign-in collects (schemas, login flows, policies, branding,
+  identity providers, applications) by applying the project's configuration,
+  invite people to
   the project, let a Claude organization's people read Zitadel from Claude,
   and know where the login UI of an app is built. Use it for any
   task about the Zitadel project this server answers for.
@@ -31,8 +32,8 @@ it answers the same request over HTTP.
   `["id", "event_type", "occurred_at", "correlation_id"]`. Name them before
   you read a list of events or users.
 - **Ask before you write.** Confirm with the user before any tool that
-  creates, changes or deletes. A tool that deletes, revokes, rolls back,
-  deploys or replaces a password asks the user itself; when their client
+  creates, changes or deletes. A tool that deletes, revokes, replaces the
+  configuration or replaces a password asks the user itself; when their client
   cannot ask, the call is refused and nothing is sent. Then tell them to run
   it from the Zitadel CLI or the console.
 - **A credential in an answer goes to the user.** `publishApplication`
@@ -58,9 +59,9 @@ it answers the same request over HTTP.
    the text a person would type. Without `project_id`, a person's token reads
    only their 10 newest projects: `searched_project_ids` names the ones it
    read, and `more_projects` says there are more.
-4. `listDeployments` with `live: true` and `expand: ["release"]` says which
-   release each origin serves now. `listProjectMembers` says who can act on
-   the project.
+4. `getConfiguration` says what the project serves now: its `revision` and
+   one `(kind, handle, revision_id)` per resource. `listProjectMembers` says
+   who can act on the project.
 
 ## Let people of a Claude organization read Zitadel from Claude
 
@@ -122,36 +123,37 @@ Report what you found to the user with the event IDs, so they can check it.
 
 ## Change what sign-in collects or how it works
 
-A project's configuration is published as revisions. A release pins one
-revision of each resource, and a deployment makes a release live on the
-project's origins. Nothing a user sees changes until the deployment.
+A project serves one configuration: every schema, login flow, policy,
+branding, identity provider and application it has, applied together by
+`setConfiguration`. Nothing a user sees changes until an apply. A tool that
+publishes one resource (`publishSchema`, `publishPolicy` and the others)
+stores a revision of it that no user is served.
 
-First check who owns the configuration. `getRelease` on the live release:
-when its `metadata.git_sha` is set, the release was built from the files of a
-repository (`.zitadel/` in the app). The next deploy from that repository
-replaces whatever you publish here, so tell the user to change those files
-instead, and stop.
+First check who owns the configuration. `getConfiguration`: when its
+`git_sha` is set, the files it serves came from a repository (`.zitadel/` in
+the app). The next apply from that repository replaces whatever you apply
+here, so tell the user to change those files instead, and stop.
 
 Otherwise:
 
-1. Read what is live: `listDeployments` with `live: true` and `expand:
-   ["release"]`, then the release's `pointers`, one `(kind, revision_id)` per
-   resource. Read each one you change with its own tool (`getSchema`,
-   `getFlowDefinition`, `getPolicy`, `getBranding`, `getIdp`,
-   `getApplication`).
-2. Publish the new revision with the matching tool: `publishSchema`,
-   `publishFlowDefinition`, `publishPolicy`, `publishBranding`, `publishIdp`
-   or `publishApplication`. Its answer's `id` is the new `revision_id`.
-3. `createRelease` with every pointer of the live release, the new revision
-   in place of the old one. It checks the whole set: a flow is validated
-   against the user schema in the release, and a handle no revision answers
-   is refused with what is missing. Fix what it names and send it again.
-4. Try it first where you can: `createDeployment` with `targets` set to a
-   preview URL serves the release there alone.
-5. `createDeployment` with `release_id` and `targets: "primary"` makes it
-   live. It asks the user first.
-6. If sign-in breaks, `rollbackDeployment` to the deployment that served
-   before. It asks the user too.
+1. Read what is live: `getConfiguration` answers the `revision` and the
+   `resources`, one `(kind, handle, revision_id)` per resource. Read each one
+   with its own tool (`getSchema`, `getFlowDefinition`, `getPolicy`,
+   `getBranding`, `getIdp`, `getApplication`): the apply takes every
+   resource whole, and one you leave out is no longer served.
+2. Write the bundle: every resource you read, with your change in place of
+   the one it changes. Keep the bundle you read: applying it again is how
+   you go back.
+3. `setConfiguration` with the bundle, `expected_revision` set to the
+   revision you read, and `dry_run: true`. It checks the whole bundle, such
+   as a flow against the user schema it names, and answers what would
+   change in `changes`, or every resource it refuses with what is wrong.
+   Fix what it names and send it again. It is listed only where the URL
+   names its set, `set_configuration`.
+4. The same call without `dry_run` makes it live. It asks the user first.
+   `409 cfg.conflict` means someone applied since you read: read again.
+5. If sign-in breaks, apply the bundle you read in step 1. It asks the user
+   too.
 
 A secret a connection or an application needs, such as an identity
 provider's client secret, is a variable: `setVariables` with `secret: true`.
