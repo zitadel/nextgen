@@ -141,6 +141,7 @@ export class Session {
       project.projectId,
       (project.proxyPath ?? "").replace(/\/+$/, ""),
       project.platform === true,
+      project.publishableKey ?? "",
     ]);
     const known = sessions.get(key);
     if (known) {

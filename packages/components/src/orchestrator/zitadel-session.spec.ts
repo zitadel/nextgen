@@ -461,10 +461,12 @@ describe("<zitadel-session>", () => {
     await flush(element);
 
     activate(shadowQuery(element, "zl-button"));
-    await flush(element);
-    await flush(element);
 
-    expect(element.shadowRoot?.querySelector("zl-button")).toBeNull();
+    await expect
+      .poll(() => {
+        return element.shadowRoot?.querySelector("zl-button") ?? null;
+      })
+      .toBeNull();
   });
 
   it.each([

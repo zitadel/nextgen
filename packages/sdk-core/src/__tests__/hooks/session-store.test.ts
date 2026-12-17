@@ -191,6 +191,25 @@ describe("createSessionStore()", () => {
     expect(snapshot).toMatchObject({ status: "authenticated", session: { display: "Bob" } });
   });
 
+  test.for([
+    {
+      attributes: "every attribute",
+      user: { display: "Bob", identifier: "bob@example.com", identifier_property: "email" },
+      shown: { display: "Bob", identifier: "bob@example.com", identifierProperty: "email" },
+    },
+    {
+      attributes: "no attributes",
+      user: {},
+      shown: { display: null, identifier: null, identifierProperty: null },
+    },
+  ])("shows a user with $attributes", async ({ user, shown }, { store }) => {
+    applySession({ ...BOB, user: { user_id: "user-1", ...user } });
+
+    const snapshot = await store.refresh();
+
+    expect(snapshot.session).toEqual({ userId: "user-1", ...shown });
+  });
+
   test("keeps the same session object when a refresh finds the same user", async ({ store }) => {
     applySession(BOB);
     const unsubscribe = store.subscribe(() => {});

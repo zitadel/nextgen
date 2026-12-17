@@ -209,6 +209,27 @@ describe("Session", () => {
   });
 });
 
+describe("Session.of", () => {
+  it.for([
+    { other: "the same project", project: {}, same: true },
+    {
+      other: "a trailing slash on the proxy path",
+      project: { proxyPath: `${PROJECT.proxyPath}/` },
+      same: true,
+    },
+    { other: "another project id", project: { projectId: "another" }, same: false },
+    {
+      other: "another proxy path",
+      project: { proxyPath: "http://localhost/elsewhere" },
+      same: false,
+    },
+    { other: "another publishable key", project: { publishableKey: "pk_other" }, same: false },
+    { other: "the platform session", project: { platform: true }, same: false },
+  ])("returns the same session for $other: $same", ({ project, same }) => {
+    expect(Session.of({ ...PROJECT, ...project }) === Session.of(PROJECT)).toBe(same);
+  });
+});
+
 describe("Session.signOut", () => {
   it("shows nobody once it ended the session", async ({ session }) => {
     await session.settled();

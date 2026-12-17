@@ -38,7 +38,8 @@ export interface ZitadelSignOutOptions {
  * listener for it can call `signOut()` without starting a loop. This differs from the sign-out
  * button of `<zitadel-logout>` and `<zitadel-session>`, which fires the event on every click.
  *
- * Afterwards the session hooks and the widgets on the page show the user as signed out. A call that
+ * Afterwards the session hooks and the widgets on the page show the user as signed out, unless
+ * `redirectTo` leaves the page: they then keep what they showed until the page is gone. A call that
  * ends nothing gets there without reading the session, so a call from a session subscriber does not
  * loop, also not while the session cannot be read.
  *
