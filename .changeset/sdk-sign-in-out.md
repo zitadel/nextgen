@@ -19,3 +19,5 @@
 Every SDK now exports `signIn()` and `signOut()`, plain functions that send the browser to your login page and end the session from your own buttons. When `signOut()` ends a session, it fires `zitadel-signout` on `document`, the event the sign-out buttons fire. See [Session, user and account hooks](https://preview.zitadel.com/docs/sdks/hooks).
 
 The session hooks, `signOut()` and the `<zitadel-session>` and `<zitadel-logout>` widgets now share one session per page, so a sign-out through any of them shows in all of them at once. Dispatching `zitadel-signout` yourself no longer makes them read the session again; call `refresh()` for that.
+
+`@zitadel/sdk-core/session` no longer exports `getSession` and `ZitadelGetSessionOptions`; read the session with `sessionStore()` or `useSession()`.

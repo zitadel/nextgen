@@ -116,7 +116,7 @@ class MissingConfigurationError extends Error {
 
 /**
  * The request options of every self-scoped read. The session cookie is sent even when `proxyPath`
- * is an absolute URL on another origin, as `getSession()` sends it.
+ * is an absolute URL on another origin.
  */
 const SELF_READ_INIT: RequestInit = { credentials: "include" };
 

@@ -1,14 +1,18 @@
 /**
  * The browser's view of the current session.
  *
- * It holds {@link getSession}, one read of `GET /projects/{project_id}/sessions/me`, {@link sessionStore}, the shared
- * and subscribable read that the single-page-application SDKs bind their hooks and composables to,
+ * It holds {@link sessionStore}, the shared and subscribable read of
+ * `GET /projects/{project_id}/sessions/me` that the SDKs bind their hooks and composables to,
  * and {@link userStore}, the same read viewed as the signed-in user. Beside the reads it holds the
  * two actions, {@link signIn} and {@link signOut}.
  *
  * @packageDocumentation
  */
-export * from "./session-read.js";
+export type {
+  ZitadelClientAuthResult,
+  ZitadelClientAuthState,
+  ZitadelClientSession,
+} from "./middleware.js";
 export {
   createSessionStore,
   sessionGate,
