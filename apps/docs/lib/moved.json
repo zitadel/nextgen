@@ -110,5 +110,9 @@
   "/docs/reference/api/platform/listPlatformReleases": "/docs/reference/api/configuration",
   "/docs/reference/api/platform/removePlatformPreview": "/docs/reference/api/configuration",
   "/docs/reference/api/platform/revokePlatformRelease": "/docs/reference/api/configuration",
-  "/docs/reference/api/platform/rollbackPlatformDeployment": "/docs/reference/api/configuration"
+  "/docs/reference/api/platform/rollbackPlatformDeployment": "/docs/reference/api/configuration",
+  "/docs/concepts/releases-and-deployments": "/docs/concepts/deploys-and-revisions",
+  "/docs/reference/api/releases": "/docs/reference/api/configuration",
+  "/docs/reference/api/deployments": "/docs/reference/api/configuration",
+  "/docs/reference/api/previews": "/docs/reference/api/configuration"
 }
