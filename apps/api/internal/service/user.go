@@ -1389,24 +1389,14 @@ func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswo
 	if user.SchemaURL == "" {
 		return true, nil
 	}
-	objectType, err := userSchemaObjectType(ctx, stmts, input.ProjectID, user.SchemaURL)
-	if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
+	document, _, err := pinnedUserSchema(ctx, stmts, pins, input.ProjectID, user.SchemaURL)
+	if err != nil {
+		return false, err
+	}
+	// A schema that declares no objectType, and a release that pins none of it,
+	// both leave the document nil and turn nothing off.
+	if document == nil {
 		return true, nil
-	}
-	if err != nil {
-		return false, domain.ErrInternal(err).WithMessage("failed to get the user schema")
-	}
-	pin, ok := pins[objectType]
-	if !ok {
-		return true, nil
-	}
-	schema, err := stmts.GetJSONSchemaByID(ctx, input.ProjectID, pin.RevisionID)
-	if err != nil {
-		return false, domain.ErrInternal(err).WithMessage("failed to get the user schema the release pins")
-	}
-	document, err := schema.Document()
-	if err != nil {
-		return false, domain.ErrInternal(err).WithMessage("failed to parse the user schema the release pins")
 	}
 	authMethods, err := domain.NewSchemaReader(document).AuthMethods()
 	if err != nil {
