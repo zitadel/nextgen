@@ -277,7 +277,9 @@ describe("team detail", () => {
     stubUsers(() => HttpResponse.json({ users: [] }));
     await renderDetail(`${USERS_PATH}?relation=owned`);
 
-    expect(await screen.findByText("This team owns no users.")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "No team-owned users yet" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Owned" })).toHaveAttribute("aria-selected", "true");
   });
 
@@ -296,13 +298,20 @@ describe("team detail", () => {
     expect(bodies.map((body) => "expand" in body)).toEqual([true, false]);
   });
 
-  it("keeps the team's pages when its members may not be read", async () => {
+  it.each([
+    { path: USERS_PATH, refusal: "You don't have permission to view this team's members." },
+    {
+      path: `${USERS_PATH}?relation=owned`,
+      refusal: "You don't have permission to view the users this team owns.",
+    },
+  ])("keeps the toolbar when a list may not be read: $refusal", async ({ path, refusal }) => {
     stubUsers(denied);
-    await renderDetail(USERS_PATH);
+    await renderDetail(path);
 
-    expect(
-      await screen.findByText("Your access does not include this team's members."),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Access restricted" })).toBeInTheDocument();
+    expect(screen.getByText(refusal)).toBeInTheDocument();
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Add user" })).toBeInTheDocument();
   });
 
   it.each([
@@ -344,6 +353,10 @@ describe("team detail", () => {
       const router = await renderDetail(path);
 
       await userEvent.click(await screen.findByRole("button", { name: "Add user" }));
+      // Owned opens the drawer; Members asks first which user is meant.
+      if (relation === "members") {
+        await userEvent.click(await screen.findByRole("menuitem", { name: "Create new user" }));
+      }
       // The team is shown, and is not a choice.
       // By role: the sidebar's list is labelled Team too.
       const teamField = await screen.findByRole("textbox", { name: field });
@@ -380,6 +393,13 @@ describe("team detail", () => {
     });
   }
 
+  /** Opens the Members menu's dialog for a user the project already has. */
+  async function openAddExistingUser() {
+    await userEvent.click(await screen.findByRole("button", { name: "Add user" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add existing user" }));
+    return within(await screen.findByRole("dialog", { name: "Add existing user" }));
+  }
+
   it("adds an existing user of the project as a member, and lists them", async () => {
     const katherine = user("user_5", "Katherine Johnson");
     let added: unknown;
@@ -392,8 +412,7 @@ describe("team detail", () => {
     );
     await renderDetail(USERS_PATH);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Add member" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Add member" }));
+    const dialog = await openAddExistingUser();
     const submit = dialog.getByRole("button", { name: "Add member" });
     expect(submit).toBeDisabled();
 
@@ -413,7 +432,21 @@ describe("team detail", () => {
     expect(await screen.findByRole("link", { name: "Katherine Johnson" })).toBeInTheDocument();
   });
 
-  it("leaves the team's members out of the Add member picker", async () => {
+  it("hands focus back to Add user when its dialog or drawer closes", async () => {
+    stubMembers(() => []);
+    server.use(http.get(SCHEMAS_URL, () => HttpResponse.json({ schemas: [] })));
+    await renderDetail(USERS_PATH);
+
+    for (const item of ["Add existing user", "Create new user"]) {
+      await userEvent.click(await screen.findByRole("button", { name: "Add user" }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+      await screen.findByRole("dialog");
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.getByRole("button", { name: "Add user" })).toHaveFocus());
+    }
+  });
+
+  it("leaves the team's members out of the Add existing user picker", async () => {
     const membership = (id: string, status: string) => ({
       teams: [{ id, name: "A team", membership_status: status }],
     });
@@ -428,8 +461,7 @@ describe("team detail", () => {
     );
     await renderDetail(USERS_PATH);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Add member" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Add member" }));
+    const dialog = await openAddExistingUser();
     await userEvent.click(dialog.getByRole("combobox", { name: "User" }));
 
     expect(await screen.findByRole("option", { name: /Grace Hopper/ })).toBeInTheDocument();
@@ -451,8 +483,7 @@ describe("team detail", () => {
     );
     await renderDetail(USERS_PATH);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Add member" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Add member" }));
+    const dialog = await openAddExistingUser();
     await userEvent.click(dialog.getByRole("combobox", { name: "User" }));
 
     expect(
@@ -482,7 +513,7 @@ describe("team detail", () => {
     expect(removed).toBe(false);
     await userEvent.click(dialog.getByRole("button", { name: "Remove" }));
 
-    expect(await screen.findByText("No members yet.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No members yet" })).toBeInTheDocument();
     expect(removed).toBe(true);
   });
 
@@ -507,7 +538,7 @@ describe("team detail", () => {
     expect(screen.getByRole("link", { name: "Ada Lovelace", hidden: true })).toBeInTheDocument();
   });
 
-  it("offers neither action on the users the team owns", async () => {
+  it("offers no existing user and no removal on the users the team owns", async () => {
     stubUsers(() =>
       HttpResponse.json({
         users: [user("user_3", "Alan Turing", { lifecycle_owner_team_id: TEAM_ID })],
@@ -516,8 +547,11 @@ describe("team detail", () => {
     await renderDetail(`${USERS_PATH}?relation=owned`);
 
     await screen.findByRole("link", { name: "Alan Turing" });
-    // No endpoint changes a lifecycle owner, so Owned adds and removes nobody.
-    expect(screen.queryByRole("button", { name: "Add member" })).not.toBeInTheDocument();
+    // No endpoint changes a lifecycle owner, so Owned only creates users.
+    expect(screen.getByRole("button", { name: "Add user" })).not.toHaveAttribute(
+      "aria-haspopup",
+      "menu",
+    );
     expect(screen.queryByRole("button", { name: /^Actions for/ })).not.toBeInTheDocument();
   });
 });
