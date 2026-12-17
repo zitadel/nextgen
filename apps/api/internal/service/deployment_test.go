@@ -90,8 +90,18 @@ func expectDeploymentSet(statements *servicemocks.MockAllStatements, id string, 
 // release and origins match.
 func expectServing(statements *servicemocks.MockAllStatements, serving *domain.Deployment) []domain.OriginDeployment {
 	statements.EXPECT().GetReleaseByID(gomock.Any(), "proj_1", "rel_1").Return(&domain.Release{ID: "rel_1"}, nil)
+	expectNoUsers(statements)
 	expectLiveVariables(statements, domain.DeploymentOriginKindPrimary)
 	return expectServedPrimary(statements, serving)
+}
+
+// expectNoUsers answers the lockout check's scan of a project that holds no
+// users: a primary deploy reads every credential kind and the users.
+func expectNoUsers(statements *servicemocks.MockAllStatements) {
+	statements.EXPECT().ListUserPasswords(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserPassword]{}, nil)
+	statements.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserPasskey]{}, nil)
+	statements.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
+	statements.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.User]{}, nil)
 }
 
 // expectRollbackServing is expectServing for a rollback: the set comes from
@@ -270,6 +280,7 @@ func TestDeploymentServiceCreateChangedSetWrites(t *testing.T) {
 	expectPrimaryLock(statements)
 	serving := servingDeployment("rel_1")
 	statements.EXPECT().GetReleaseByID(gomock.Any(), "proj_1", "rel_1").Return(&domain.Release{ID: "rel_1"}, nil)
+	expectNoUsers(statements)
 	live := variableSet(t, "GOOGLE_CLIENT_ID", "client")
 	variable := live.Variables()["GOOGLE_CLIENT_ID"]
 	statements.EXPECT().GetVariables(gomock.Any(), domain.VariableOwner{ProjectID: "proj_1"}, domain.DeploymentOriginKindPrimary).
@@ -294,6 +305,7 @@ func TestDeploymentServiceCreateMissingVariableWritesNothing(t *testing.T) {
 			Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_1",
 		}},
 	}, nil)
+	expectNoUsers(statements)
 	expectLiveVariables(statements, domain.DeploymentOriginKindPrimary)
 	statements.EXPECT().GetIDPConnectionRevision(gomock.Any(), "proj_1", "connrev_1").
 		Return(&domain.IDPConnection{Document: []byte(`{"client_secret":"${{ MISSING }}"}`)}, nil)
@@ -317,6 +329,7 @@ func TestDeploymentServiceCreatePlainIDPClientSecretWritesNothing(t *testing.T) 
 			Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_1",
 		}},
 	}, nil)
+	expectNoUsers(statements)
 	statements.EXPECT().GetVariables(gomock.Any(), domain.VariableOwner{ProjectID: "proj_1"}, domain.DeploymentOriginKindPrimary).
 		Return([]*domain.Variable{
 			{Name: "GOOGLE_CLIENT_ID", Value: "client"},
@@ -345,9 +358,10 @@ func TestDeploymentServiceCreateScansPolicyConfig(t *testing.T) {
 			Kind: domain.ReleasePointerKindPolicy, Handle: domain.PolicyPassword, RevisionID: "polrev_1",
 		}},
 	}, nil)
+	expectNoUsers(statements)
 	expectLiveVariables(statements, domain.DeploymentOriginKindPrimary)
 	statements.EXPECT().GetPolicyRevision(gomock.Any(), "proj_1", "polrev_1").
-		Return(&domain.Policy{Config: []byte(`{"note":"${{ MISSING }}"}`)}, nil)
+		Return(&domain.Policy{Config: []byte(`{"note":"${{ MISSING }}"}`)}, nil).Times(2)
 
 	_, err := svc.Create(t.Context(), deploymentInput())
 	de := assertServiceDomainCode(t, err, domain.ErrDeploymentVariablesMissing(domain.DeploymentOriginKindPrimary, nil).Code)
