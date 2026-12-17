@@ -25,15 +25,17 @@ root's email and password, a personal access token, and the CLI and `curl`
 commands to try. Print them again with
 `docker compose -f deploy/cells/docker-compose.yaml run --rm bootstrap`.
 
-| Service     | What it is                                                                                                                     | Port             |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
-| `data`      | one-shot: makes `deploy/cells/.data/state/`, where the bootstrap keeps the root's login and tokens                             | —                |
-| `root`      | one-shot: mints the root account's password and the document the platform imports ([`bootstrap.mjs`](bootstrap.mjs) `root`)    | —                |
-| `platform`  | `NEXTGEN_ROLE=platform` with the built-in cell `eu1`, SQLite in the volume `platform-data`, the console at `/console`          | `127.0.0.1:8081` |
-| `router`    | `cmd/cloud-router` with `router.json`: the one public origin                                                                   | `8080`           |
-| `enroll`    | one-shot: signs the root in, adds `us1` (`POST /api/v1/platform/cells`) and leaves its join token in `.data/state/`            | —                |
-| `us1`       | `NEXTGEN_ROLE=cell`, SQLite in the volume `us1-data`; joins the platform with that token at its first start                    | `127.0.0.1:8082` |
-| `bootstrap` | one-shot: gives the root's personal team the default residency `us1`, mints the root a personal access token, prints what next | —                |
+| Service       | What it is                                                                                                                     | Port              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| `data`        | one-shot: makes `deploy/cells/.data/state/`, where the bootstrap keeps the root's login and tokens                             | —                 |
+| `root`        | one-shot: mints the root account's password and the document the platform imports ([`bootstrap.mjs`](bootstrap.mjs) `root`)    | —                 |
+| `platform-db` | Postgres for the platform and `eu1`, its data in a volume                                                                      | `127.0.0.1:15432` |
+| `us1-db`      | Postgres for `us1`, its data in a volume                                                                                       | `127.0.0.1:15433` |
+| `platform`    | `NEXTGEN_ROLE=platform` with the built-in cell `eu1`, Postgres in `platform-db`, the console at `/console`                     | `127.0.0.1:8081`  |
+| `router`      | `cmd/cloud-router` with `router.json`: the one public origin                                                                   | `8080`            |
+| `enroll`      | one-shot: signs the root in, adds `us1` (`POST /api/v1/platform/cells`) and leaves its join token in `.data/state/`            | —                 |
+| `us1`         | `NEXTGEN_ROLE=cell`, Postgres in `us1-db`; joins the platform with that token at its first start                               | `127.0.0.1:8082`  |
+| `bootstrap`   | one-shot: gives the root's personal team the default residency `us1`, mints the root a personal access token, prints what next | —                 |
 
 Every server's public base is `http://localhost:8080`, the router's origin:
 the router forwards the Host unchanged. Use only that origin from a browser,
@@ -63,23 +65,19 @@ root's login and token stay in `deploy/cells/.data/state/`:
 cat deploy/cells/.data/state/root.json deploy/cells/.data/state/root.pat
 ```
 
-The databases live in Docker volumes, `platform-data` and `us1-data`, and
-not on your disk. Do not bind-mount them to open them from the host while
-the stack runs. SQLite needs every reader on one kernel, and Docker
-Desktop's file sharing with macOS is not that: a reader on the Mac sees
-stale data, and can corrupt the database (`database disk image is
-malformed`). Read the data through the API or the console. For the files
-themselves, stop the server, so SQLite folds its write-ahead log into
-`zitadel.db`, and copy its data directory out:
+Each server has a Postgres of its own, as a cell in another region would:
+`platform-db` holds the platform and `eu1`, `us1-db` holds `us1`. Their data
+is in Docker volumes, not on your disk, and both answer on the host while
+the stack runs (user and password `zitadel`, the tables in the schema
+`zitadel_nextgen`). `CELLS_PLATFORM_DB_PORT` and `CELLS_US1_DB_PORT` move
+the ports.
 
 ```sh
-docker compose -f deploy/cells/docker-compose.yaml stop us1
-docker compose -f deploy/cells/docker-compose.yaml cp us1:/var/lib/zitadel/nextgen-data ./us1-data
-docker compose -f deploy/cells/docker-compose.yaml start us1
-sqlite3 ./us1-data/zitadel.db   # a copy: changes to it go nowhere
+psql 'postgres://zitadel:zitadel@localhost:15432/zitadel?options=-csearch_path%3Dzitadel_nextgen'   # the platform and eu1
+psql 'postgres://zitadel:zitadel@localhost:15433/zitadel?options=-csearch_path%3Dzitadel_nextgen'   # us1
+# without psql on the host:
+docker compose -f deploy/cells/docker-compose.yaml exec -e PGOPTIONS=--search_path=zitadel_nextgen us1-db psql -U zitadel
 ```
-
-`platform` works the same way, for the platform and `eu1`.
 
 The steps are idempotent: `up` again reuses the volumes and `.data/` and
 changes nothing.

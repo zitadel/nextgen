@@ -4,6 +4,10 @@
 #
 #   docker compose -f deploy/cells/docker-compose.yaml up --build
 #
+# Each server has a Postgres of its own, as a cell in another region would:
+# platform-db for the platform and eu1, us1-db for us1. Both answer on the
+# host, for psql (README.md).
+#
 # root, enroll and bootstrap are one-shot steps of bootstrap.mjs, in this
 # order around the servers:
 #
@@ -25,6 +29,20 @@ x-server-env: &server-env
   NEXTGEN_SERVER_PUBLIC_BASE: http://localhost:${CELLS_PORT:-8080}
   NEXTGEN_OAUTH_ENABLED: "true"
   NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED: "true"
+
+# A server's database: Postgres, its data in a volume. Docker Desktop's file
+# sharing with macOS is no place for a database's files.
+x-database: &database
+  image: postgres:18-alpine
+  environment:
+    POSTGRES_USER: zitadel
+    POSTGRES_PASSWORD: zitadel
+    POSTGRES_DB: zitadel
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U zitadel -d zitadel"]
+    interval: 2s
+    timeout: 5s
+    retries: 30
 
 x-healthcheck: &healthcheck
   test: ["CMD", "/usr/local/bin/healthcheck"]
@@ -49,11 +67,8 @@ x-step: &step
 
 services:
   # The bootstrap's state (the root's login, its PAT, us1's join token) is on
-  # the host, under CELLS_DATA_DIR (deploy/cells/.data/state). The servers'
-  # data directories, with their SQLite databases, are Docker volumes: SQLite
-  # needs every reader on one kernel, and Docker Desktop's file sharing with
-  # macOS is not that, so a bind-mounted database can corrupt. This makes the
-  # state directory.
+  # the host, under CELLS_DATA_DIR (deploy/cells/.data/state). This makes
+  # that directory.
   data:
     image: node:24-alpine
     entrypoint: ["/bin/sh", "-c", "mkdir -p /data/state"]
@@ -69,6 +84,22 @@ services:
       data:
         condition: service_completed_successfully
 
+  # The platform's database, which eu1 shares.
+  platform-db:
+    <<: *database
+    volumes:
+      - platform-db:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:${CELLS_PLATFORM_DB_PORT:-15432}:5432"
+
+  # us1's database.
+  us1-db:
+    <<: *database
+    volumes:
+      - us1-db:/var/lib/postgresql
+    ports:
+      - "127.0.0.1:${CELLS_US1_DB_PORT:-15433}:5432"
+
   # The platform, and the built-in cell eu1 in the same process and database.
   platform:
     image: nextgen-cells:local
@@ -79,6 +110,7 @@ services:
     environment:
       <<: *server-env
       NEXTGEN_ROLE: platform
+      NEXTGEN_DATABASE_POSTGRES: postgres://zitadel:zitadel@platform-db:5432/zitadel?sslmode=disable
       NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT: "true"
       NEXTGEN_PLATFORM_ROOT_USER_ID: user_root
       NEXTGEN_CELL_ID: eu1
@@ -93,6 +125,8 @@ services:
     depends_on:
       root:
         condition: service_completed_successfully
+      platform-db:
+        condition: service_healthy
 
   # The one public origin: deploy/cells/router.json, mounted so an edit
   # applies at the next restart.
@@ -135,6 +169,7 @@ services:
     environment:
       <<: *server-env
       NEXTGEN_ROLE: cell
+      NEXTGEN_DATABASE_POSTGRES: postgres://zitadel:zitadel@us1-db:5432/zitadel?sslmode=disable
       NEXTGEN_CELL_ID: us1
       # The platform itself, on the network: the router refuses /_cp.
       NEXTGEN_CELL_PLATFORM_URL: http://platform:8080
@@ -149,6 +184,8 @@ services:
         condition: service_healthy
       enroll:
         condition: service_completed_successfully
+      us1-db:
+        condition: service_healthy
 
   # Once us1 has joined: the root's personal team creates in us1, a personal
   # access token for the root, and what to do next. `run --rm bootstrap`
@@ -163,6 +200,9 @@ services:
         condition: service_healthy
 
 volumes:
-  # Each server's data directory: zitadel.db and its master keys.
+  # Each server's Postgres data.
+  platform-db:
+  us1-db:
+  # Each server's data directory: its master keys.
   platform-data:
   us1-data:
