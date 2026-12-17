@@ -430,6 +430,32 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
+  it("shows the session of the project it is given later", async () => {
+    server.use(
+      http.get(SESSION_URL, ({ request }) => {
+        const projectId = projectOf(request.url) ?? "";
+        return HttpResponse.json(sessionBody(`${projectId}@acme.com`, "user_test", projectId));
+      }),
+    );
+    const element = document.createElement("zitadel-session") as ZitadelSession;
+    element.project = { projectId: "first", proxyPath: API_BASE };
+    document.body.appendChild(element);
+    await expect
+      .poll(() => {
+        return element.shadowRoot?.textContent;
+      })
+      .toContain("first@acme.com");
+
+    element.project = { projectId: "second", proxyPath: API_BASE };
+
+    await expect
+      .poll(() => {
+        return element.shadowRoot?.textContent;
+      })
+      .toContain("second@acme.com");
+    element.remove();
+  });
+
   it("renders no card once its own Sign out succeeds", async () => {
     const element = mount();
     await flush(element);

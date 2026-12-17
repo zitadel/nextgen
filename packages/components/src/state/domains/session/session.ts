@@ -222,7 +222,11 @@ export class Session {
    * to `redirectTo` or shows the user as signed out. A page that is about to be left keeps showing
    * what it showed. Nothing waits for the listeners of the event.
    *
-   * Calls made at the same time share one request, and only the first of them ended the session.
+   * Calls made at the same time share one request and fire one event, and only the first of them
+   * ended the session. If what the page shows changed while the request ran, for example through a
+   * sign-in, the answer is read again instead of assumed.
+   * The other tabs are told when this call ended the session, and also when it found the session
+   * gone while the page still showed a user: an earlier revoke can succeed and lose its response.
    * A `target` that was removed from the page while the request ran does not navigate.
    *
    * @param options - Where to fire the event and where to go afterwards.
@@ -242,15 +246,15 @@ export class Session {
     const host = target === undefined || removed ? document : target;
     await this.store.mutate(
       async () => {
-        if (ended || options.always) {
+        if (ended || (options.always && first)) {
           const detail = options.detail ?? { display: "", identifier: "" };
           void emit(host, "zitadel-signout", detail);
         }
       },
       {
-        messages: ended ? ["signed-out"] : [],
+        messages: ended || (first && asked.data?.user) ? ["signed-out"] : [],
         result: () => {
-          if (!ended && this.get() !== asked) {
+          if (this.get() !== asked) {
             return undefined;
           }
           return redirectTo && leavesDocument(redirectTo) ? this.get().data : NOBODY;

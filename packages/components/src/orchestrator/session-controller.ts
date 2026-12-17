@@ -213,11 +213,12 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Subscribes to the session store of the host's project and shows its answer, unless the host is
-   * detached, already subscribed or has no project yet.
+   * Subscribes to the session of the host's project and shows its answer, unless the host is
+   * detached, already shows that session or has no project yet. A host that was given another
+   * project lets go of the previous one and what it showed of it.
    */
   private attach(): void {
-    if (!this.host.isConnected || this.session) {
+    if (!this.host.isConnected) {
       return;
     }
     let session: Session;
@@ -225,6 +226,15 @@ export class SessionController implements ReactiveController {
       session = Session.of(this.resolve().project);
     } catch {
       return;
+    }
+    if (session === this.session) {
+      return;
+    }
+    if (this.session) {
+      this.unsubscribe?.();
+      this.errorMessage = "";
+      this.refused = false;
+      this.show(null, false);
     }
     this.session = session;
     this.reported = null;

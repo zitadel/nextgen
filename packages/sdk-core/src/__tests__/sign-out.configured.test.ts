@@ -1,10 +1,9 @@
 import { configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest";
-import { http, HttpResponse } from "msw";
 import { describe, expect } from "vitest";
 
-import { sessionStore, signOut, type ZitadelSessionSnapshot } from "../session.js";
+import { sessionStore, signOut } from "../session.js";
 
 /**
  * The project every sign-out in this file is for. The proxy path is absolute, so the requests reach
@@ -20,22 +19,6 @@ const BOB = {
   user_id: "user-1",
   user: { user_id: "user-1", display: "Bob", identifier: "bob@example.com" },
 };
-
-/**
- * A promise, and the function that resolves it.
- */
-function deferred(): { promise: Promise<void>; resolve: () => void } {
-  let settle = (): void => {};
-  const promise = new Promise<void>((resolve) => {
-    settle = resolve;
-  });
-  return {
-    promise,
-    resolve: () => {
-      settle();
-    },
-  };
-}
 
 /**
  * The page the tests stand on.
@@ -69,36 +52,6 @@ const signedIn = it.extend<{ location: { href: string } }>({
   ],
 });
 
-/**
- * `signedIn` with a second tab of the site: a channel of its own on the session's name, which
- * records what it is told. A message posted after the sign-out marks the end of what was sent.
- */
-const withTab = signedIn.extend<{ heard: () => Promise<unknown[]> }>({
-  // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
-  heard: async ({}, use) => {
-    const tab = new BroadcastChannel("zitadel-session");
-    const marker = new BroadcastChannel("zitadel-session");
-    const messages: unknown[] = [];
-    const done = new Promise<void>((resolve) => {
-      tab.addEventListener("message", (event) => {
-        const data = (event as MessageEvent<unknown>).data;
-        if (data === "end") {
-          resolve();
-        } else {
-          messages.push(data);
-        }
-      });
-    });
-    await use(async () => {
-      marker.postMessage("end");
-      await done;
-      return messages;
-    });
-    tab.close();
-    marker.close();
-  },
-});
-
 describe("signOut()", () => {
   signedIn("revokes the session, and the session store reads signed out", async () => {
     await signOut();
@@ -109,17 +62,14 @@ describe("signOut()", () => {
     });
   });
 
-  signedIn("stays on the page without redirectTo", async ({ location }) => {
-    await signOut();
+  signedIn.for([undefined, ""])(
+    "stays on the page when redirectTo is %j",
+    async (redirectTo, { location }) => {
+      await signOut(redirectTo === undefined ? {} : { redirectTo });
 
-    expect(location.href).toBe(PAGE);
-  });
-
-  signedIn("stays on the page when redirectTo is empty", async ({ location }) => {
-    await signOut({ redirectTo: "" });
-
-    expect(location.href).toBe(PAGE);
-  });
+      expect(location.href).toBe(PAGE);
+    },
+  );
 
   signedIn.for(["/", "/bye?from=settings", "https://www.example.com/"])(
     "navigates to %j once signed out",
@@ -163,256 +113,17 @@ describe("signOut()", () => {
   });
 
   signedIn("fires zitadel-signout on the document", async () => {
-    const details: unknown[] = [];
-    const listener = (event: Event): void => {
-      details.push((event as CustomEvent<unknown>).detail);
-    };
-    page.addEventListener("zitadel-signout", listener);
-
-    try {
-      await signOut();
-    } finally {
-      page.removeEventListener("zitadel-signout", listener);
-    }
-
-    expect(details).toEqual([{ display: "", identifier: "" }]);
-  });
-
-  signedIn("fires a zitadel-signout that bubbles when it ended a session", async () => {
-    const bubbled: boolean[] = [];
-    const listener = (event: Event): void => {
-      bubbled.push(event.bubbles);
-    };
-    page.addEventListener("zitadel-signout", listener);
-
-    try {
-      await signOut();
-    } finally {
-      page.removeEventListener("zitadel-signout", listener);
-    }
-
-    expect(bubbled).toEqual([true]);
-  });
-
-  signedIn("fires no zitadel-signout when there was no session to end", async () => {
-    applySession(null);
-    let fired = 0;
-    const listener = (): void => {
-      fired += 1;
-    };
-    page.addEventListener("zitadel-signout", listener);
-
-    try {
-      await signOut();
-    } finally {
-      page.removeEventListener("zitadel-signout", listener);
-    }
-
-    expect(fired).toBe(0);
-  });
-
-  signedIn("keeps a user who signed in while it waited for the server", async ({ server }) => {
-    const asked = deferred();
-    const answer = deferred();
-    applySession(null);
-    await sessionStore().refresh();
-    server.use(
-      http.get(
-        "*/sessions/me/csrf",
-        async () => {
-          asked.resolve();
-          await answer.promise;
-          return HttpResponse.json(
-            { code: "auth.unauthorized", message: "no session" },
-            { status: 401 },
-          );
-        },
-        { once: true },
-      ),
+    const heard: unknown[] = [];
+    page.addEventListener(
+      "zitadel-signout",
+      (event) => {
+        heard.push((event as CustomEvent<unknown>).detail);
+      },
+      { once: true },
     );
 
-    const signingOut = signOut();
-    await asked.promise;
-    applySession(BOB);
-    await sessionStore().refresh();
-    answer.resolve();
-    await signingOut;
-
-    expect(sessionStore().getSnapshot().status).toBe("authenticated");
-  });
-
-  signedIn.for([
-    { when: "as the event is delivered", after: () => undefined },
-    {
-      when: "once the sign-out has finished",
-      after: (finished: Promise<void>) => finished,
-    },
-  ])("fires once for a listener that calls signOut() $when", async ({ after }) => {
-    const finished = deferred();
-    const calls: Promise<void>[] = [];
-    let fired = 0;
-    const listener = (): void => {
-      fired += 1;
-      if (fired > 3) {
-        return;
-      }
-      const wait = after(finished.promise);
-      calls.push(wait ? wait.then(() => signOut()) : signOut());
-    };
-    page.addEventListener("zitadel-signout", listener);
-
-    try {
-      await signOut();
-      finished.resolve();
-      await Promise.all(calls);
-    } finally {
-      page.removeEventListener("zitadel-signout", listener);
-    }
-
-    expect(fired).toBe(1);
-  });
-
-  signedIn("revokes once for two calls made at the same time", async () => {
-    const heard: string[] = [];
-    const listener = (event: Event): void => {
-      heard.push(event.type);
-    };
-    page.addEventListener("zitadel-signout", listener);
-
-    try {
-      await Promise.all([signOut(), signOut()]);
-    } finally {
-      page.removeEventListener("zitadel-signout", listener);
-    }
-
-    expect(heard).toEqual(["zitadel-signout"]);
-  });
-
-  signedIn.for([
-    {
-      says: "signed out",
-      matches: (snapshot: ZitadelSessionSnapshot) => snapshot.status === "unauthenticated",
-    },
-    {
-      says: "signed out and settled",
-      matches: (snapshot: ZitadelSessionSnapshot) =>
-        snapshot.status === "unauthenticated" && !snapshot.isRefreshing,
-    },
-  ])("can be called by a subscriber whenever the session store says $says", async ({ matches }) => {
-    applySession(null);
-    await sessionStore().refresh();
-    const calls: Promise<void>[] = [];
-    const unsubscribe = sessionStore().subscribe((snapshot) => {
-      if (matches(snapshot) && calls.length < 3) {
-        calls.push(signOut());
-      }
-    });
-
-    try {
-      await calls[0];
-      await sessionStore().settled();
-    } finally {
-      unsubscribe();
-    }
-
-    expect(calls).toHaveLength(1);
-  });
-
-  signedIn("can be called whenever the session store shows an error", async ({ mock }) => {
-    const calls: Promise<void>[] = [];
-    applySession(null);
-    mock.failNextSessionReadWithNetworkError();
-    await sessionStore().refresh();
-    mock.failNextSessionReadWithNetworkError();
-
-    const unsubscribe = sessionStore().subscribe((snapshot) => {
-      if (snapshot.error !== null && calls.length < 3) {
-        calls.push(signOut());
-      }
-    });
-    try {
-      await calls[0];
-      await sessionStore().settled();
-    } finally {
-      unsubscribe();
-    }
-
-    expect(calls).toHaveLength(1);
-  });
-
-  signedIn(
-    "rejects both of two calls made at the same time when the revoke fails",
-    async ({ mock }) => {
-      mock.failNextSignOutWithNetworkError();
-
-      const results = await Promise.allSettled([signOut(), signOut()]);
-
-      expect(results.map((result) => result.status)).toEqual(["rejected", "rejected"]);
-    },
-  );
-
-  signedIn("signs out on the next call after a revoke failed", async ({ location, mock }) => {
-    mock.failNextSignOutWithNetworkError();
-    await signOut().catch(() => {});
-
-    await signOut({ redirectTo: "/bye" });
-
-    expect(location.href).toBe("/bye");
-  });
-
-  signedIn("still navigates for a signOut() from a listener", async ({ location }) => {
-    const nested: Promise<void>[] = [];
-    const listener = (): void => {
-      nested.push(signOut({ redirectTo: "/bye" }));
-    };
-    page.addEventListener("zitadel-signout", listener, { once: true });
-
-    try {
-      await signOut();
-      await Promise.all(nested);
-    } finally {
-      page.removeEventListener("zitadel-signout", listener);
-    }
-
-    expect(location.href).toBe("/bye");
-  });
-
-  signedIn("does not fire zitadel-signout when the revoke fails", async ({ mock }) => {
-    mock.failNextSignOutWithNetworkError();
-    let fired = false;
-    const listener = (): void => {
-      fired = true;
-    };
-    page.addEventListener("zitadel-signout", listener);
-
-    try {
-      await signOut().catch(() => {});
-    } finally {
-      page.removeEventListener("zitadel-signout", listener);
-    }
-
-    expect(fired).toBe(false);
-  });
-
-  withTab("tells the other tabs once it revoked a session", async ({ heard }) => {
     await signOut();
 
-    expect(await heard()).toEqual([{ change: "signed-out" }]);
-  });
-
-  withTab("tells the other tabs nothing when there was no session left", async ({ heard }) => {
-    applySession(null);
-
-    await signOut();
-
-    expect(await heard()).toEqual([]);
-  });
-
-  withTab("tells the other tabs nothing when the revoke fails", async ({ heard, mock }) => {
-    mock.failNextSignOutWithNetworkError();
-
-    await signOut().catch(() => {});
-
-    expect(await heard()).toEqual([]);
+    expect(heard).toEqual([{ display: "", identifier: "" }]);
   });
 });

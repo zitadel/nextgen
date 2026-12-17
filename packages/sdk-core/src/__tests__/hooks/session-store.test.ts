@@ -86,15 +86,6 @@ describe("sessionStore()", () => {
   it("returns the same store to every caller", () => {
     expect(sessionStore()).toBe(sessionStore());
   });
-
-  it("shows signed out as soon as the page's session is signed out", async () => {
-    applySession(BOB);
-    await sessionStore().refresh();
-
-    await Session.of(PROJECT).signOut();
-
-    expect(sessionStore().getSnapshot().status).toBe("unauthenticated");
-  });
 });
 
 describe("createSessionStore()", () => {

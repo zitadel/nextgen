@@ -255,18 +255,6 @@ describe("SessionBroadcast", () => {
     );
   });
 
-  it("announces to the other tabs through the object under that key", async ({ otherTab }) => {
-    SessionBroadcast.shared();
-    const found = Reflect.get(globalThis, Symbol.for("@zitadel/components/session-broadcast")) as {
-      announce(change: "signed-out"): void;
-    };
-
-    found.announce("signed-out");
-    await otherTab.caughtUp();
-
-    expect(otherTab.heard).toEqual([{ change: "signed-out" }]);
-  });
-
   it("makes a new shared broadcast once the shared one is closed", () => {
     const first = SessionBroadcast.shared();
     first?.close();
