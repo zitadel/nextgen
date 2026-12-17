@@ -5,6 +5,7 @@ package integration_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/service"
+	"github.com/zitadel/nextgen/internal/storage/events"
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
@@ -139,6 +141,96 @@ func TestMyPasskeyRegistration(t *testing.T) {
 		require.IsType(t, &api.FinishUserPasskeyRegistrationResponse{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, "Work laptop", resp.(*api.FinishUserPasskeyRegistrationResponse).Name)
 		assert.Equal(t, 1, stored(t, userID))
+
+		listed, err := stmts.ListEvents(t.Context(), events.ListOptions(project.ID, 1000))
+		require.NoError(t, err)
+		var enrolled []*domain.Event
+		for _, event := range listed.Items {
+			if event.EventType == domain.EventTypeAuthFactorPasskeyEnrolled && event.UserID != nil && *event.UserID == userID {
+				enrolled = append(enrolled, event)
+			}
+		}
+		require.Len(t, enrolled, 1)
+		require.NotNil(t, enrolled[0].EntityType)
+		assert.Equal(t, "user_passkey", *enrolled[0].EntityType)
+		require.NotNil(t, enrolled[0].EntityID)
+		assert.Equal(t, resp.(*api.FinishUserPasskeyRegistrationResponse).ID, *enrolled[0].EntityID)
+	})
+
+	t.Run("a real check of the password adds the first passkey", func(t *testing.T) {
+		t.Parallel()
+		userID := newUser(t)
+		setAttemptPassword(t, project, userID, "correct horse battery staple")
+		session, client := signedIn(t, userID)
+		attempts := harness.EnsureAuthAttemptService(t)
+		attempt, err := attempts.Create(t.Context(), service.CreateAuthAttemptInput{ProjectID: project.ID, SessionID: &session.ID})
+		require.NoError(t, err)
+		_, err = stmts.SetAuthAttemptFactor(t.Context(), project.ID, attempt.ID, &domain.AuthFactorUser{UserID: userID}, userID)
+		require.NoError(t, err)
+		issued, err := attempts.IssueChallenge(t.Context(), service.IssueChallengeInput{
+			ProjectID: project.ID,
+			AttemptID: attempt.ID,
+			Challenge: service.PasswordChallenge{},
+		})
+		require.NoError(t, err)
+		challenge, ok := issued.ChallengeByType(domain.AuthCheckTypePassword)
+		require.True(t, ok)
+		_, err = attempts.VerifyProof(t.Context(), service.VerifyProofInput{
+			ProjectID:   project.ID,
+			AttemptID:   attempt.ID,
+			ChallengeID: challenge.GetID(),
+			Proof:       service.PasswordProof{Password: "correct horse battery staple"},
+		})
+		require.NoError(t, err)
+
+		resp := complete(t, client, attempt.ID, began(t, client, attempt.ID))
+
+		require.IsType(t, &api.FinishUserPasskeyRegistrationResponse{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, 1, stored(t, userID))
+	})
+
+	t.Run("a check copied from the session is refused", func(t *testing.T) {
+		t.Parallel()
+		userID := withPassword(t)
+		session, client := signedIn(t, userID)
+
+		requireUnmet(t, begin(t, client, proofFor(t, session, userID, domain.SetAuthFactorPassword(time.Now().Add(-time.Minute)))))
+	})
+
+	t.Run("a user whose schema does not enable passkeys is refused", func(t *testing.T) {
+		t.Parallel()
+		withoutPasskeys := harness.CreateUserSchema(t, project, fmt.Sprintf(`{
+			"title": "without passkeys",
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"$id": "without-passkeys",
+			"objectType": "without-passkeys",
+			"metaSchema": "%s/user-schema.json",
+			"kind": "user-schema",
+			"type": "object",
+			"x-auth-methods": {
+				"password": { "enabled": true }
+			},
+			"properties": {
+				"email": { "type": "string" }
+			}
+		}`, helpers.BuiltinSchemaBaseURL))
+		userID := "user_addpk" + helpers.RandString(10)
+		email, err := domain.NewCreateAttribute("email", userID+"@example.com", domain.AttributeUniquenessUnspecified)
+		require.NoError(t, err)
+		require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+			ProjectID:  project.ID,
+			SchemaURL:  withoutPasskeys,
+			ID:         userID,
+			Attributes: domain.CreateAttributes{*email},
+		}))
+		require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
+			ProjectID:   project.ID,
+			UserID:      userID,
+			EncodedHash: "not-a-real-hash",
+		}))
+		session, client := signedIn(t, userID)
+
+		requireUnmet(t, begin(t, client, proofFor(t, session, userID, password())))
 	})
 
 	t.Run("a real check of a passkey adds another one", func(t *testing.T) {
