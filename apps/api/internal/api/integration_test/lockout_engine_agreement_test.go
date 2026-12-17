@@ -1,0 +1,335 @@
+//go:build postgres_integration || sqlite_integration
+
+package integration_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"testing"
+
+	"github.com/descope/virtualwebauthn"
+	"github.com/go-faster/jx"
+	"github.com/stretchr/testify/require"
+
+	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/lockout"
+	"github.com/zitadel/nextgen/internal/service"
+	api "go.zitadel.com/zitadel/v5/api"
+)
+
+const (
+	agreementObjectType = "agreement-user"
+	agreementPassword   = "very-good-password-1"
+)
+
+var agreementIdentifyRegister = []domain.FlowStepAction{
+	{Name: "passkey", Kind: domain.FlowActionKindPasskey},
+	{Name: "passkey_register", Kind: domain.FlowActionKindPasskeyRegister},
+}
+
+// agreementContent loads the content a release pins the way the deploy's
+// lockout check does.
+func agreementContent(t *testing.T, ctx context.Context, projectID string, release *domain.Release) domain.ReleaseContent {
+	t.Helper()
+	stmts := harness.EnsureServiceDB(t).Statements()
+	var content domain.ReleaseContent
+	for _, pointer := range release.Pointers {
+		switch pointer.Kind {
+		case domain.ReleasePointerKindSchema:
+			schema, err := stmts.GetJSONSchemaByID(ctx, projectID, pointer.RevisionID)
+			require.NoError(t, err)
+			content.Schemas = append(content.Schemas, schema)
+		case domain.ReleasePointerKindFlowDefinition:
+			definition, err := stmts.GetFlowDefinitionByID(ctx, projectID, pointer.RevisionID)
+			require.NoError(t, err)
+			content.FlowDefinitions = append(content.FlowDefinitions, definition)
+		case domain.ReleasePointerKindPolicy:
+			policy, err := stmts.GetPolicyRevision(ctx, projectID, pointer.RevisionID)
+			require.NoError(t, err)
+			content.Policies = append(content.Policies, policy)
+		}
+	}
+	return content
+}
+
+// agreementDriver signs one user in through the flow API, always making a move
+// the user can make.
+type agreementDriver struct {
+	t          *testing.T
+	client     *helpers.ApiClient
+	projectID  string
+	email      string
+	password   bool
+	passkey    bool
+	authn      virtualwebauthn.Authenticator
+	credential virtualwebauthn.Credential
+	// registerFirst makes the user try passkey_register before an identifier.
+	registerFirst bool
+	flowID        string
+	cookie        string
+	trail         []string
+}
+
+func (d *agreementDriver) submit(request *api.FlowSubmitRequest, withOrigin bool) api.SubmitFlowStepRes {
+	d.t.Helper()
+	params := api.SubmitFlowStepParams{ProjectID: api.ProjectID(d.projectID), FlowID: d.flowID}
+	if withOrigin {
+		params.Origin = api.NewOptURI(*passkeyOrigin(d.t, harness.EnsureTestServer(d.t).URL))
+	}
+	resp, err := d.client.SubmitFlowStep(helpers.WithFlowCookie(d.t.Context(), d.cookie), request, params)
+	require.NoError(d.t, err)
+	return resp
+}
+
+// advance applies a response: it keeps the cookie and answers the flow
+// response, or nil when the engine refused.
+func (d *agreementDriver) advance(resp api.SubmitFlowStepRes, move string) *api.FlowResponseHeaders {
+	d.t.Helper()
+	ok, is := resp.(*api.FlowResponseHeaders)
+	if !is {
+		d.trail = append(d.trail, move+" refused: "+helpers.MustMarshal(d.t, resp))
+		return nil
+	}
+	d.cookie = mustExtractZflow(d.t, ok.SetCookie)
+	d.trail = append(d.trail, move+" -> "+ok.Response.Step.Name)
+	return ok
+}
+
+// ceremony runs the issue and verify halves of a passkey action. It answers
+// the flow response after verifying, or nil when the engine refused.
+func (d *agreementDriver) ceremony(action string, register bool) *api.FlowResponseHeaders {
+	d.t.Helper()
+	issued := d.advance(d.submit(&api.FlowSubmitRequest{Action: action}, true), action+" (issue)")
+	if issued == nil || !issued.Response.Step.Challenge.Set {
+		return nil
+	}
+	challenge := issued.Response.Step.Challenge.Value
+	challengeID, _ := challenge.ChallengeID.Get()
+	options, err := json.Marshal(challenge.Options.Value)
+	require.NoError(d.t, err)
+	origin := passkeyOrigin(d.t, harness.EnsureTestServer(d.t).URL)
+	rp := virtualwebauthn.RelyingParty{ID: origin.Hostname(), Name: origin.Hostname(), Origin: origin.String()}
+	method := "passkey"
+	var proofJSON string
+	if register {
+		method = "passkey_register"
+		parsed, err := virtualwebauthn.ParseAttestationOptions(string(options))
+		require.NoError(d.t, err)
+		proofJSON = virtualwebauthn.CreateAttestationResponse(rp, virtualwebauthn.NewAuthenticator(), virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2), *parsed)
+	} else {
+		parsed, err := virtualwebauthn.ParseAssertionOptions(string(options))
+		require.NoError(d.t, err)
+		proofJSON = virtualwebauthn.CreateAssertionResponse(rp, d.authn, d.credential, *parsed)
+	}
+	var proof api.FlowSubmitRequestChallengeResponseProof
+	require.NoError(d.t, json.Unmarshal([]byte(proofJSON), &proof))
+	return d.advance(d.submit(&api.FlowSubmitRequest{
+		Action: action,
+		ChallengeResponse: api.NewOptFlowSubmitRequestChallengeResponse(api.FlowSubmitRequestChallengeResponse{
+			ChallengeID: api.NewOptString(challengeID),
+			Method:      api.NewOptString(method),
+			Proof:       api.NewOptFlowSubmitRequestChallengeResponseProof(proof),
+		}),
+	}, false), action+" (verify)")
+}
+
+// signIn is whether the user reaches a handoff token, trying each order of
+// moves on a fresh flow.
+func (d *agreementDriver) signIn() bool {
+	d.t.Helper()
+	for _, registerFirst := range []bool{false, true} {
+		d.registerFirst = registerFirst
+		if d.attempt() {
+			return true
+		}
+	}
+	return false
+}
+
+// attempt is one flow, ending at a handoff token or stuck.
+func (d *agreementDriver) attempt() bool {
+	d.t.Helper()
+	created, err := d.client.CreateFlow(d.t.Context(), &api.CreateFlowRequest{
+		Purpose: api.CreateFlowRequestPurposeLogin,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(d.projectID)})
+	require.NoError(d.t, err)
+	start, ok := created.(*api.FlowResponseHeaders)
+	require.True(d.t, ok, helpers.MustMarshal(d.t, created))
+	d.flowID = start.Response.ID
+	d.cookie = mustExtractZflow(d.t, start.SetCookie)
+	current := start
+	for range 8 {
+		if token, ok := current.Response.HandoffToken.Get(); ok && token != "" {
+			return true
+		}
+		if current.Response.Step.Complete.Set {
+			d.trail = append(d.trail, "finished at "+current.Response.Step.Name+" without a handoff token")
+			return false
+		}
+		step := current.Response.Step
+		var next *api.FlowResponseHeaders
+		kinds := map[api.FlowStepActionKind]string{}
+		for _, action := range step.Actions {
+			kinds[action.Kind] = action.Name
+		}
+		hasField := func(name string) bool {
+			return slices.ContainsFunc(step.Fields, func(field api.Field) bool { return field.Name == name })
+		}
+		passkeyAction, hasPasskey := kinds[api.FlowStepActionKindPasskey]
+		submitAction, hasSubmit := kinds[api.FlowStepActionKindSubmit]
+		registerAction, hasRegister := kinds[api.FlowStepActionKindPasskeyRegister]
+		switch {
+		case hasRegister && d.registerFirst:
+			next = d.ceremony(registerAction, true)
+		case hasPasskey && d.passkey:
+			next = d.ceremony(passkeyAction, false)
+		case hasSubmit && hasField("x-auth-methods#password") && d.password:
+			next = d.advance(d.submit(&api.FlowSubmitRequest{
+				Action: submitAction,
+				Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
+					"x-auth-methods#password": jx.Raw(fmt.Sprintf("%q", agreementPassword)),
+				}),
+			}, false), "submit password")
+		case hasSubmit && !hasField("x-auth-methods#password") && hasField("email"):
+			next = d.advance(d.submit(&api.FlowSubmitRequest{
+				Action: submitAction,
+				Fields: api.NewOptFlowSubmitRequestFields(api.FlowSubmitRequestFields{
+					"email": jx.Raw(fmt.Sprintf("%q", d.email)),
+				}),
+			}, false), "submit identifier")
+		case hasRegister:
+			next = d.ceremony(registerAction, true)
+		default:
+			d.trail = append(d.trail, "no move the user can make at "+step.Name)
+			return false
+		}
+		if next == nil {
+			return false
+		}
+		current = next
+	}
+	d.trail = append(d.trail, "did not finish in 8 moves")
+	return false
+}
+
+// TestLockoutRulesAgreeWithEngine runs each scenario twice: the lockout rules
+// predict whether one user can still sign in, then the flow engine is driven
+// as that user. Both must say the same, so the rules cannot drift from the
+// engine unnoticed.
+func TestLockoutRulesAgreeWithEngine(t *testing.T) {
+	t.Parallel()
+
+	both := lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBoth, identifyActions: identifyPasskey}
+	tests := []struct {
+		name string
+		// config is the configuration the user meets; the user is created
+		// under a permissive one first.
+		config            lockoutConfig
+		password, passkey bool
+	}{
+		{
+			name:     "password-only user on a password flow signs in",
+			config:   lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBoth},
+			password: true,
+		},
+		{
+			name:    "passkey-only user on a flow with a passkey option signs in",
+			config:  both,
+			passkey: true,
+		},
+		{
+			name:     "password-only user facing a passkey step that cannot register one under MFA is locked out",
+			config:   lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBoth, mfa: true, passkeyActions: passkeyOnly},
+			password: true,
+		},
+		{
+			name:     "the same step offering passkey_register lets a password-only user in",
+			config:   lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBoth, mfa: true, passkeyActions: passkeyOrRegister},
+			password: true,
+		},
+		{
+			name:    "passkeys disabled on the schema lock out a passkey-only user",
+			config:  lockoutConfig{objectType: agreementObjectType, authMethods: lockoutPassword},
+			passkey: true,
+		},
+		{
+			name:    "a passkey-only user on a flow with no passkey option is locked out",
+			config:  lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBoth},
+			passkey: true,
+		},
+		{
+			name:     "a user with both signs in through the passkey step under MFA",
+			config:   lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBoth, mfa: true, passkeyActions: passkeyOnly},
+			password: true,
+			passkey:  true,
+		},
+		{
+			name:    "a passkey-only user signs in under MFA through the passkey option",
+			config:  lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBoth, mfa: true, identifyActions: identifyPasskey},
+			passkey: true,
+		},
+		{
+			name:     "a password-only user passes a flow that also offers a passkey option",
+			config:   both,
+			password: true,
+		},
+		{
+			name:     "a password-only user under MFA is locked out when passkey_register follows only the identifier",
+			config:   lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBoth, mfa: true, identifyActions: agreementIdentifyRegister},
+			password: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			project, team := uvProject(t)
+			client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+			require.NoError(t, err)
+			harness.SetProjectSecretOnApiClient(t, client, project)
+
+			// The user is created under a configuration that lets them in.
+			permissive := lockoutConfig{objectType: agreementObjectType, authMethods: lockoutBoth}
+			firstID, schemaURL := lockoutRelease(t, project.ID, permissive)
+			assertLockoutAccepted(t, lockoutDeploy(t, client, project.ID, firstID))
+			const userID = "user_agree01"
+			createAttemptUser(t, project, team, schemaURL, userID, map[string]string{"email": userID + "@example.com"})
+			driver := &agreementDriver{t: t, client: client, projectID: project.ID, email: userID + "@example.com", password: tt.password, passkey: tt.passkey}
+			var held []string
+			if tt.password {
+				setAttemptPassword(t, project, userID, agreementPassword)
+				held = append(held, lockout.CredentialPassword)
+			}
+			if tt.passkey {
+				driver.authn, driver.credential = harness.RegisterPasskeyCredential(t, project.ID, userID, "laptop")
+				held = append(held, lockout.CredentialPasskey)
+			}
+
+			// Prediction: the rules over the release the user then meets.
+			built, err := harness.EnsureReleaseService(t).Build(t.Context(), tt.config.build(project.ID))
+			require.NoError(t, err)
+			input, err := lockout.FromRelease(agreementContent(t, t.Context(), project.ID, built.Release))
+			require.NoError(t, err)
+			input.UserKinds = []lockout.UserKind{{Schema: agreementObjectType, Has: held, Count: 1}}
+			findings, err := lockout.Check(t.Context(), input)
+			require.NoError(t, err)
+			predicted := len(findings) == 0
+
+			// Reality: deploy it with the check bypassed and sign in.
+			_, err = harness.EnsureDeploymentService(t).Deploy(service.WithLockoutAccepted(t.Context()), service.DeployInput{
+				ProjectID: project.ID,
+				ReleaseID: built.Release.ID,
+				To:        domain.DeployToPrimary(),
+				Reason:    domain.DeploymentReasonDeploy,
+			})
+			require.NoError(t, err)
+			actual := driver.signIn()
+
+			require.Equal(t, predicted, actual,
+				"row %q: the rules say the user signs in = %t (findings %v), the engine says %t; moves: %v",
+				tt.name, predicted, findings, actual, driver.trail)
+		})
+	}
+}
