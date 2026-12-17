@@ -104,7 +104,8 @@ func userSchemaObjectType(ctx context.Context, stmts userSchemaReader, projectID
 // the caller decides: a passkey check refuses it, a password read takes it as
 // on. Every failure is an internal error.
 func pinnedUserSchema(ctx context.Context, stmts userSchemaReader, pins domain.ReleasePins, projectID, schemaURL string) (document *jsonschema.Schema, declared bool, err error) {
-	objectType, err := userSchemaObjectType(ctx, stmts, projectID, schemaURL)
+	loaded, err := stmts.GetJSONSchemaByID(ctx, projectID, schemaURL)
+	objectType, err := schemaObjectType(loaded, err)
 	if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
 		return nil, false, nil
 	}
@@ -115,9 +116,13 @@ func pinnedUserSchema(ctx context.Context, stmts userSchemaReader, pins domain.R
 	if !ok {
 		return nil, true, nil
 	}
-	schema, err := stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID)
-	if err != nil {
-		return nil, true, domain.ErrInternal(err).WithMessage("failed to get the user schema the release pins")
+	// The user is usually on the revision the release pins: read it once.
+	schema := loaded
+	if loaded.URL != pin.RevisionID {
+		schema, err = stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID)
+		if err != nil {
+			return nil, true, domain.ErrInternal(err).WithMessage("failed to get the user schema the release pins")
+		}
 	}
 	document, err = schema.Document()
 	if err != nil {

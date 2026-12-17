@@ -155,6 +155,43 @@ func withPins(t *testing.T, pointers ...domain.ReleasePointer) context.Context {
 	})
 }
 
+// countingUserSchemas counts the schema reads by id.
+type countingUserSchemas struct {
+	fakeUserSchemas
+	reads int
+}
+
+func (c *countingUserSchemas) GetJSONSchemaByID(ctx context.Context, projectID, id string) (*domain.JSONSchema, error) {
+	c.reads++
+	return c.fakeUserSchemas.GetJSONSchemaByID(ctx, projectID, id)
+}
+
+func TestPinnedUserSchemaReadsTheUserRevisionOnce(t *testing.T) {
+	pinned := &domain.JSONSchema{URL: "sch_v2", ObjectType: new("human-user"), Schema: []byte(`{"type": "object"}`)}
+	older := &domain.JSONSchema{URL: "sch_v1", ObjectType: new("human-user"), Schema: []byte(`{"type": "object"}`)}
+	pins := (&domain.Release{Pointers: []domain.ReleasePointer{
+		{Kind: domain.ReleasePointerKindSchema, Handle: "human-user", RevisionID: pinned.URL},
+	}}).Pins(domain.ReleasePointerKindSchema)
+
+	t.Run("user on the pinned revision reads it once", func(t *testing.T) {
+		stmts := &countingUserSchemas{fakeUserSchemas: fakeUserSchemas{pinned}}
+		document, declared, err := pinnedUserSchema(t.Context(), stmts, pins, "proj", pinned.URL)
+		require.NoError(t, err)
+		assert.True(t, declared)
+		assert.NotNil(t, document)
+		assert.Equal(t, 1, stmts.reads)
+	})
+
+	t.Run("user on an older revision reads the pinned one too", func(t *testing.T) {
+		stmts := &countingUserSchemas{fakeUserSchemas: fakeUserSchemas{pinned, older}}
+		document, declared, err := pinnedUserSchema(t.Context(), stmts, pins, "proj", older.URL)
+		require.NoError(t, err)
+		assert.True(t, declared)
+		assert.NotNil(t, document)
+		assert.Equal(t, 2, stmts.reads)
+	})
+}
+
 func TestSameUserSchema(t *testing.T) {
 	v1 := &domain.JSONSchema{URL: "sch_human_v1", ObjectType: new("human-user")}
 	v2 := &domain.JSONSchema{URL: "sch_human_v2", ObjectType: new("human-user")}
