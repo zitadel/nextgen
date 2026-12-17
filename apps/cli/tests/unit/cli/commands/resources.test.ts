@@ -1671,12 +1671,12 @@ describe("nested bodies", () => {
   };
 
   /** Capture the connection `POST /connections` receives. */
-  const capturingIdps = (server: SetupServer): { idp?: Record<string, unknown> }[] => {
-    const seen: { idp?: Record<string, unknown> }[] = [];
+  const capturingConnections = (server: SetupServer): { connection?: Record<string, unknown> }[] => {
+    const seen: { connection?: Record<string, unknown> }[] = [];
     server.use(
       http.post(`${SERVER}/api/v1/projects/:projectId/connections`, async ({ request }) => {
-        seen.push((await request.json()) as { idp?: Record<string, unknown> });
-        return HttpResponse.json({ id: "idp_1", slug: "acme-sso" }, { status: 201 });
+        seen.push((await request.json()) as { connection?: Record<string, unknown> });
+        return HttpResponse.json({ id: "conn_1", slug: "acme-sso" }, { status: 201 });
       }),
     );
     return seen;
@@ -1687,7 +1687,7 @@ describe("nested bodies", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    const seen = capturingIdps(server);
+    const seen = capturingConnections(server);
 
     const res = await run(cwd, ["connection", "create", ...CONNECTION_FLAGS]);
 
@@ -1700,7 +1700,7 @@ describe("nested bodies", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    const seen = capturingIdps(server);
+    const seen = capturingConnections(server);
 
     const res = await run(cwd, ["connection", "create", "--data", JSON.stringify(connection)]);
 
@@ -1729,7 +1729,7 @@ describe("nested bodies", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    const seen = capturingIdps(server);
+    const seen = capturingConnections(server);
 
     const res = await run(cwd, [
       "connection",
