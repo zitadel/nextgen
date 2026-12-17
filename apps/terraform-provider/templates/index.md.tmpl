@@ -1,7 +1,7 @@
 ---
 page_title: "Provider: Zitadel"
 description: |-
-  Manage Zitadel projects, their configuration releases and deployments, and their users, teams and role assignments.
+  Manage Zitadel projects, the configuration they serve, and their users, teams and role assignments.
 ---
 
 # Zitadel Provider
@@ -20,18 +20,17 @@ provider 5.x.
 A project's configuration is a set of JSON documents: user schemas, login flows, IdP connections, applications,
 operation policies, branding and OAuth settings. The `zitadel` CLI keeps them in a project's `.zitadel/` directory.
 
-- A [`zitadel_release`](resources/release.md) builds an immutable release from those documents. Building a release
-  changes nothing that runs.
-- A [`zitadel_deployment`](resources/deployment.md) makes a release live on the project's primary origins, or on
-  preview URLs. When it no longer serves what it describes, for example because a deployment made outside Terraform
-  replaced it, the next apply deploys the release again.
+- A [`zitadel_configuration`](resources/configuration.md) applies those documents in one step: the project's
+  primary origins serve all of them, or, when the apply fails, what they served before. When the project no longer
+  serves what it applied, for example because `zitadel deploy` applied other documents, the next apply applies its
+  documents again. To roll back, apply earlier documents: the history is in your repository.
 - Documents reference [`zitadel_variable`](resources/variable.md)s, such as an IdP's client secret, as `{{ "${{ NAME }}" }}`.
-  A deployment freezes the values it uses.
+  An apply freezes the values it uses.
 
-Users, teams, team memberships, role assignments, variables and origins are data of the project, not of a release: applying
-them needs no new release. Users, teams, team memberships and role assignments change as soon as they are applied. A changed
-variable reaches what is served with the next deployment, which freezes the values it uses, and a new primary origin
-serves nothing until the next deployment to primary.
+Users, teams, team memberships, role assignments, variables and origins are data of the project, not of its
+configuration. Users, teams, team memberships and role assignments change as soon as they are applied. A changed
+variable reaches what is served with the next apply of the configuration, which freezes the values it uses, and a new
+primary origin serves nothing until the next apply.
 
 ## Authentication
 

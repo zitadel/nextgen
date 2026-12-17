@@ -45,11 +45,11 @@ func (r *variableResource) Metadata(_ context.Context, req resource.MetadataRequ
 
 func (r *variableResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "A project variable: a named value that the documents of a `zitadel_release` reference " +
+		MarkdownDescription: "A project variable: a named value that the documents of a `zitadel_configuration` reference " +
 			"as `${{ NAME }}`, such as an IdP's client secret. A variable has a value for primary origins and one " +
 			"for preview URLs, and each is a resource of its own.\n\n" +
-			"A deployment freezes the values of the variables it uses, so a changed value reaches a primary " +
-			"origin with its next `zitadel_deployment`.\n\n" +
+			"An apply of the `zitadel_configuration` freezes the values of the variables it uses, so a changed " +
+			"value reaches the primary origins with the next apply.\n\n" +
 			"A secret is given as `value_wo`, which is write-only: Terraform never stores it in the state or a " +
 			"plan, and it needs Terraform 1.11 or OpenTofu 1.11 or later. The API never returns it either, so a " +
 			"secret changed outside Terraform is not detected. Change `value_wo_version` to write it again.",
@@ -61,9 +61,8 @@ func (r *variableResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"kind": schema.StringAttribute{
-				MarkdownDescription: "Which deployments the value reaches: `primary` for primary origins, `preview` " +
-					"for preview URLs. A preview deployment needs a preview value of every variable its release " +
-					"references.",
+				MarkdownDescription: "Which origins the value reaches: `primary` for primary origins, `preview` " +
+					"for preview URLs, which the API does not deploy to.",
 				Required:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 				Validators:    []validator.String{oneOfEnum(api.VariableKind("").AllValues())},

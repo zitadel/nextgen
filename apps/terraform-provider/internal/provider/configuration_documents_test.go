@@ -8,7 +8,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-func TestReleaseSameDocuments(t *testing.T) {
+func TestConfigurationSameDocuments(t *testing.T) {
 	documents := func(values ...string) types.List {
 		elements := make([]attr.Value, 0, len(values))
 		for _, v := range values {
@@ -16,10 +16,10 @@ func TestReleaseSameDocuments(t *testing.T) {
 		}
 		return types.ListValueMust(jsontypes.NormalizedType{}, elements)
 	}
-	model := func(change func(*releaseResourceModel)) *releaseResourceModel {
-		m := &releaseResourceModel{
+	model := func(change func(*configurationResourceModel)) *configurationResourceModel {
+		m := &configurationResourceModel{
 			ProjectID:       types.StringValue("proj_1"),
-			ID:              types.StringValue("rel_1"),
+			Revision:        types.StringValue("sha256:"),
 			Schemas:         documents(`{"objectType":"human-user","type":"object"}`),
 			FlowDefinitions: types.ListNull(jsontypes.NormalizedType{}),
 			IDPs:            types.ListNull(jsontypes.NormalizedType{}),
@@ -36,29 +36,29 @@ func TestReleaseSameDocuments(t *testing.T) {
 	}
 	tests := []struct {
 		name   string
-		change func(*releaseResourceModel)
+		change func(*configurationResourceModel)
 		want   bool
 	}{
-		{name: "only the message changed", change: func(m *releaseResourceModel) {
+		{name: "only the message changed", change: func(m *configurationResourceModel) {
 			m.Message, m.GitSHA, m.GitDirty = types.StringValue("second"), types.StringValue("abc"), types.BoolValue(true)
-			m.ID = types.StringUnknown()
+			m.Revision = types.StringUnknown()
 		}, want: true},
-		{name: "a document spelled differently", change: func(m *releaseResourceModel) {
+		{name: "a document spelled differently", change: func(m *configurationResourceModel) {
 			m.Schemas = documents(`{ "type": "object", "objectType": "human-user" }`)
 		}, want: true},
-		{name: "a document changed", change: func(m *releaseResourceModel) {
+		{name: "a document changed", change: func(m *configurationResourceModel) {
 			m.Schemas = documents(`{"objectType":"human-user","type":"array"}`)
 		}},
-		{name: "a document added", change: func(m *releaseResourceModel) {
+		{name: "a document added", change: func(m *configurationResourceModel) {
 			m.Policies = documents(`{"operation":"createUser"}`)
 		}},
-		{name: "an unknown document", change: func(m *releaseResourceModel) {
+		{name: "an unknown document", change: func(m *configurationResourceModel) {
 			m.Schemas = types.ListValueMust(jsontypes.NormalizedType{}, []attr.Value{jsontypes.NewNormalizedUnknown()})
 		}},
-		{name: "the oauth settings removed", change: func(m *releaseResourceModel) {
+		{name: "the oauth settings removed", change: func(m *configurationResourceModel) {
 			m.OAuth = jsontypes.NewNormalizedNull()
 		}},
-		{name: "another project", change: func(m *releaseResourceModel) {
+		{name: "another project", change: func(m *configurationResourceModel) {
 			m.ProjectID = types.StringValue("proj_2")
 		}},
 	}

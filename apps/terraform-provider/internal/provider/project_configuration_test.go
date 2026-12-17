@@ -2,8 +2,11 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -16,8 +19,8 @@ import (
 )
 
 // TestAccProjectConfiguration configures a project the way a user of the
-// provider would: it builds and deploys a release, and manages users and
-// teams against the schema the release carries.
+// provider would: it applies the configuration, and manages users and teams
+// against the schema the configuration serves.
 func TestAccProjectConfiguration(t *testing.T) {
 	project := newTestAccProject(t, false)
 	testdata, err := filepath.Abs("testdata")
@@ -55,21 +58,16 @@ resource "zitadel_variable" "secret" {
   value_wo_version = "1"
 }
 
-resource "zitadel_release" "this" {
+resource "zitadel_configuration" "this" {
   schemas          = [jsonencode(%[3]s)]
   flow_definitions = [file(%[2]q)]
   oauth            = jsonencode({ enabled = true })
   message          = "acceptance test"
-}
-
-resource "zitadel_deployment" "primary" {
-  release_id = zitadel_release.this.id
-  message    = "acceptance test"
-  depends_on = [zitadel_project_origin.app]
+  depends_on       = [zitadel_project_origin.app]
 }
 
 resource "zitadel_user" "ada" {
-  schema     = zitadel_release.this.revision_ids["schema/human-user"]
+  schema     = zitadel_configuration.this.revision_ids["schema/human-user"]
   attributes = jsonencode(%[4]s)
 }
 
@@ -84,7 +82,7 @@ resource "zitadel_team_membership" "ada_ops" {
 
 # Owned by the team, and a member of it without a zitadel_team_membership.
 resource "zitadel_user" "grace" {
-  schema                  = zitadel_release.this.revision_ids["schema/human-user"]
+  schema                  = zitadel_configuration.this.revision_ids["schema/human-user"]
   attributes              = jsonencode({ email = "grace@example.com" })
   lifecycle_owner_team_id = zitadel_team.ops.id
 }
@@ -104,7 +102,7 @@ data "zitadel_project" "this" {
 `, filepath.Join(testdata, "human-user.json"), filepath.Join(testdata, "default-login.json"), schema, attributes, team)
 	}
 
-	var firstReleaseID string
+	var firstRevision, secondRevision string
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
@@ -112,15 +110,14 @@ data "zitadel_project" "this" {
 			{
 				Config: config("ops", ""),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("zitadel_release.this", "project_id", project.ID),
-					resource.TestCheckResourceAttrSet("zitadel_release.this", "content_hash"),
-					resource.TestCheckResourceAttr("zitadel_release.this", "revoked", "false"),
-					resource.TestCheckResourceAttr("zitadel_release.this", "pointers.#", "3"),
-					resource.TestCheckResourceAttrSet("zitadel_release.this", "revision_ids.oauth/default"),
-					resource.TestCheckResourceAttrPair("zitadel_deployment.primary", "release_id", "zitadel_release.this", "id"),
-					resource.TestCheckResourceAttr("zitadel_deployment.primary", "status", "live"),
-					resource.TestCheckResourceAttr("zitadel_deployment.primary", "kind", "primary"),
-					resource.TestCheckResourceAttr("zitadel_deployment.primary", "targets.0", "https://app.example.com"),
+					resource.TestCheckResourceAttr("zitadel_configuration.this", "project_id", project.ID),
+					resource.TestCheckResourceAttr("zitadel_configuration.this", "id", project.ID),
+					resource.TestMatchResourceAttr("zitadel_configuration.this", "revision", revisionPattern),
+					resource.TestCheckResourceAttr("zitadel_configuration.this", "live", "true"),
+					resource.TestCheckResourceAttr("zitadel_configuration.this", "origins.#", "1"),
+					resource.TestCheckResourceAttr("zitadel_configuration.this", "origins.0", "https://app.example.com"),
+					resource.TestCheckResourceAttr("zitadel_configuration.this", "revision_ids.%", "3"),
+					resource.TestCheckResourceAttrSet("zitadel_configuration.this", "revision_ids.oauth/default"),
 					resource.TestCheckResourceAttr("zitadel_user.ada", "identifier", "ada@example.com"),
 					resource.TestCheckResourceAttr("zitadel_user.ada", "status", "active"),
 					resource.TestCheckNoResourceAttr("zitadel_user.ada", "lifecycle_owner_team_id"),
@@ -129,42 +126,37 @@ data "zitadel_project" "this" {
 					resource.TestCheckResourceAttrPair("data.zitadel_team.ops", "id", "zitadel_team.ops", "id"),
 					resource.TestCheckResourceAttr("data.zitadel_project.this", "id", project.ID),
 					resource.TestCheckResourceAttr("data.zitadel_project.this", "origins.0.pattern", "https://app.example.com"),
-					func(s *terraform.State) error {
-						firstReleaseID = s.RootModule().Resources["zitadel_release.this"].Primary.ID
-						return nil
-					},
-				),
-			},
-			{
-				// A changed schema is a new release, which is deployed again,
-				// and the user moves to the new schema revision.
-				Config: config("operations", "Ada"),
-				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttrPair("zitadel_deployment.primary", "release_id", "zitadel_release.this", "id"),
-					resource.TestCheckResourceAttr("zitadel_deployment.primary", "status", "live"),
-					resource.TestCheckResourceAttrPair("zitadel_user.ada", "schema", "zitadel_release.this", "revision_ids.schema/human-user"),
-					resource.TestCheckResourceAttr("zitadel_team.ops", "name", "operations"),
-					resource.TestCheckResourceAttrWith("zitadel_release.this", "id", func(id string) error {
-						if id == firstReleaseID {
-							return fmt.Errorf("a changed schema built the same release %s", id)
-						}
+					resource.TestCheckResourceAttrWith("zitadel_configuration.this", "revision", func(revision string) error {
+						firstRevision = revision
 						return nil
 					}),
 				),
 			},
 			{
-				// A rollback outside Terraform replaces Terraform's
-				// deployment, which the next plan deploys again.
+				// A changed schema is a new revision, and the user moves to
+				// the new schema revision.
+				Config: config("operations", "Ada"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("zitadel_configuration.this", "live", "true"),
+					resource.TestCheckResourceAttrPair("zitadel_user.ada", "schema", "zitadel_configuration.this", "revision_ids.schema/human-user"),
+					resource.TestCheckResourceAttr("zitadel_team.ops", "name", "operations"),
+					resource.TestCheckResourceAttrWith("zitadel_configuration.this", "revision", func(revision string) error {
+						if revision == firstRevision {
+							return fmt.Errorf("a changed schema applied the same revision %s", revision)
+						}
+						secondRevision = revision
+						return nil
+					}),
+				),
+			},
+			{
+				// A rollback outside Terraform, by applying the first
+				// documents again, serves the first revision again; the next
+				// plan applies Terraform's documents over it.
 				PreConfig: func() {
-					_, err := successResponse[*api.CreateDeploymentCreated](project.client(t).CreateDeployment(context.Background(),
-						&api.CreateDeploymentRequest{
-							ReleaseID: api.NewOptReleaseID(api.ReleaseID(firstReleaseID)),
-							Targets:   api.NewDeploymentPrimaryTargetDeploymentTargetsRequest(api.DeploymentPrimaryTargetPrimary),
-							Reason:    api.NewOptDeploymentReason(api.DeploymentReasonRollback),
-						},
-						api.CreateDeploymentParams{ProjectID: api.ProjectID(project.ID)}))
-					if err != nil {
-						t.Fatalf("cannot roll back outside Terraform: %v", err)
+					applied := applyOutsideTerraform(t, project, testdata)
+					if string(applied.Revision.Value) != firstRevision {
+						t.Fatalf("applying the first documents again served %s, not %s", applied.Revision.Value, firstRevision)
 					}
 				},
 				Config:             config("operations", "Ada"),
@@ -173,11 +165,14 @@ data "zitadel_project" "this" {
 			},
 			{
 				Config: config("operations", "Ada"),
-				Check:  resource.TestCheckResourceAttr("zitadel_deployment.primary", "status", "live"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("zitadel_configuration.this", "live", "true"),
+					resource.TestCheckResourceAttrWith("zitadel_configuration.this", "revision", isRevision(&secondRevision)),
+				),
 			},
 			{
 				// A primary origin added later serves nothing until the
-				// release is deployed again, which the next plan does.
+				// configuration is applied again, which the next plan does.
 				PreConfig: func() {
 					_, err := successResponse[*api.AddOriginResponse](project.client(t).AddProjectOrigin(context.Background(),
 						&api.ProjectOrigin{Pattern: "https://eu.example.com", Kind: api.ProjectOriginKindPrimary},
@@ -193,26 +188,25 @@ data "zitadel_project" "this" {
 			{
 				Config: config("operations", "Ada"),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("zitadel_deployment.primary", "status", "live"),
-					resource.TestCheckResourceAttr("zitadel_deployment.primary", "targets.#", "2"),
+					resource.TestCheckResourceAttr("zitadel_configuration.this", "live", "true"),
+					resource.TestCheckResourceAttr("zitadel_configuration.this", "origins.#", "2"),
+					resource.TestCheckResourceAttrWith("zitadel_configuration.this", "revision", isRevision(&secondRevision)),
 				),
 			},
 			{
-				// A changed message builds no new release: the deployment and
-				// the user that reference the release plan no change.
+				// A changed message applies nothing new: the revision and the
+				// user that references it plan no change.
 				Config: strings.Replace(config("operations", "Ada"), `message          = "acceptance test"`,
 					`message          = "only the message changed"`, 1),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("zitadel_release.this", plancheck.ResourceActionUpdate),
-						plancheck.ExpectKnownValue("zitadel_release.this", tfjsonpath.New("id"),
+						plancheck.ExpectResourceAction("zitadel_configuration.this", plancheck.ResourceActionUpdate),
+						plancheck.ExpectKnownValue("zitadel_configuration.this", tfjsonpath.New("revision"),
 							knownvalue.StringFunc(func(string) error { return nil })),
-						plancheck.ExpectResourceAction("zitadel_deployment.primary", plancheck.ResourceActionNoop),
 						plancheck.ExpectResourceAction("zitadel_user.ada", plancheck.ResourceActionNoop),
 					},
 				},
-				Check: resource.TestCheckResourceAttrPair("zitadel_deployment.primary", "release_id",
-					"zitadel_release.this", "id"),
+				Check: resource.TestCheckResourceAttrWith("zitadel_configuration.this", "revision", isRevision(&secondRevision)),
 			},
 			{
 				ResourceName:                         "zitadel_project_origin.app",
@@ -251,11 +245,12 @@ data "zitadel_project" "this" {
 				ImportStateVerifyIdentifierAttribute: "user_id",
 			},
 			{
-				ResourceName:            "zitadel_deployment.primary",
+				// The import holds what the project serves, not the documents.
+				ResourceName:            "zitadel_configuration.this",
 				ImportState:             true,
-				ImportStateIdFunc:       importID("zitadel_deployment.primary", project.ID),
+				ImportStateId:           project.ID,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"message"},
+				ImportStateVerifyIgnore: []string{"schemas", "flow_definitions", "oauth", "message"},
 			},
 		},
 	})
@@ -270,4 +265,52 @@ func importID(name, projectID string) resource.ImportStateIdFunc {
 		}
 		return projectID + ":" + r.Primary.ID, nil
 	}
+}
+
+// isRevision checks that the configuration serves the revision want points
+// to, which an earlier step sets.
+func isRevision(want *string) resource.CheckResourceAttrWithFunc {
+	return func(revision string) error {
+		if revision != *want {
+			return fmt.Errorf("the configuration serves revision %s, not %s", revision, *want)
+		}
+		return nil
+	}
+}
+
+// revisionPattern matches the revision of an applied configuration.
+var revisionPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+
+// applyOutsideTerraform applies the first documents of
+// TestAccProjectConfiguration the way `zitadel deploy` would.
+func applyOutsideTerraform(t *testing.T, project testAccProject, testdata string) *api.SetConfigurationResult {
+	t.Helper()
+	document := func(name string) json.RawMessage {
+		raw, err := os.ReadFile(filepath.Join(testdata, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	body, err := json.Marshal(map[string]any{
+		"bundle": map[string]any{
+			"schemas":          []json.RawMessage{document("human-user.json")},
+			"flow_definitions": []json.RawMessage{document("default-login.json")},
+			"oauth":            map[string]bool{"enabled": true},
+		},
+		"message": "rolled back outside Terraform",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := &api.SetConfigurationRequest{}
+	if err := request.UnmarshalJSON(body); err != nil {
+		t.Fatal(err)
+	}
+	applied, err := successResponse[*api.SetConfigurationResult](project.client(t).SetConfiguration(context.Background(),
+		request, api.SetConfigurationParams{ProjectID: api.ProjectID(project.ID)}))
+	if err != nil {
+		t.Fatalf("cannot apply outside Terraform: %v", err)
+	}
+	return applied
 }

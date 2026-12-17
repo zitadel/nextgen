@@ -1,6 +1,7 @@
 # The documents of the project's .zitadel/ directory, as the zitadel CLI
-# deploys them. Any document can also be written with jsonencode().
-resource "zitadel_release" "shop" {
+# deploys them. Any document can also be written with jsonencode(). An apply
+# serves them on every primary origin in one step.
+resource "zitadel_configuration" "shop" {
   schemas          = [file("${path.module}/.zitadel/schemas/human-user.json")]
   flow_definitions = [file("${path.module}/.zitadel/flows/default-login.json")]
 
@@ -19,4 +20,16 @@ resource "zitadel_release" "shop" {
 
   oauth   = jsonencode({ enabled = true })
   message = "Sign in with Google"
+
+  # The variables the documents reference must exist before they are applied.
+  depends_on = [
+    zitadel_variable.google_client_id,
+    zitadel_variable.google_client_secret,
+  ]
+
+  # Serve the configuration on a new primary origin in the same apply that
+  # adds it.
+  lifecycle {
+    replace_triggered_by = [zitadel_project_origin.app]
+  }
 }
