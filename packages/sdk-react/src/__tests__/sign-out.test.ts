@@ -107,6 +107,26 @@ describe("signOut()", () => {
     expect(fired).toBe(1);
   });
 
+  signedIn("can be called whenever the session store shows signed out", async () => {
+    const calls: Promise<void>[] = [];
+    await signOut();
+    await sessionStore().settled();
+
+    const unsubscribe = sessionStore().subscribe((snapshot) => {
+      if (snapshot.status === "unauthenticated" && calls.length < 3) {
+        calls.push(signOut());
+      }
+    });
+    try {
+      await calls[0];
+      await sessionStore().settled();
+    } finally {
+      unsubscribe();
+    }
+
+    expect(calls).toHaveLength(1);
+  });
+
   signedIn("waits for listener work before it navigates", async () => {
     const hashes: string[] = [];
 

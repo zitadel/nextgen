@@ -159,8 +159,9 @@ export interface ZitadelStoreDefinition<S extends ZitadelStoreSnapshot> {
    */
   readonly published?: (previous: S, next: S) => S;
   /**
-   * Whether the store reads again on the events in `sessionEvents`. Unset, it does,
-   * as the session store does. A store that follows the session store instead sets it to `false`.
+   * Whether the store reads again on `zitadel-signout`, `zitadel-session-changed` and
+   * `zitadel-session-stale`. Unset, it does, as the session store does. A store that follows the
+   * session store instead sets it to `false`.
    *
    * @defaultValue `true`
    */
@@ -407,20 +408,29 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   }
 
   /**
-   * Whether the store reads again on the events in `sessionEvents`.
+   * Whether the store reads again on the events that mean the server's session changed.
    */
   const readsOnSessionChange = definition.readsOnSessionChange ?? true;
 
   /**
-   * The events that mean the server's session may no longer be the one held. `zitadel-signout`
-   * fires after a sign-out in this tab, `zitadel-session-changed` once another tab signed in or
-   * out, and `zitadel-session-stale` when `signOut()` found no session to end.
+   * The events that mean the server's session changed. `zitadel-signout` fires once a sign-out in
+   * this tab ended the session, and `zitadel-session-changed` once another tab signed in or out.
+   * The components and `signOut()` fire them on the document.
    */
-  const sessionEvents = [
-    "zitadel-signout",
-    ZITADEL_SESSION_CHANGED_EVENT,
-    ZITADEL_SESSION_STALE_EVENT,
-  ] as const;
+  const sessionEvents = ["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT] as const;
+
+  /**
+   * Reads again once `signOut()` found no session to end, unless signed out is already the answer
+   * and no read is running.
+   *
+   * A read notifies every subscriber, also when the answer is the same. Reading regardless would
+   * make a subscriber that calls `signOut()` while the user is signed out loop forever.
+   */
+  function readUnlessSignedOut(): void {
+    if (reads.current || held().status !== "unauthenticated") {
+      read();
+    }
+  }
 
   /**
    * Starts listening, once per store, for the events that change the answer. A sign-out fires once
@@ -440,6 +450,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
       for (const type of sessionEvents) {
         source.events.addEventListener(type, read);
       }
+      source.events.addEventListener(ZITADEL_SESSION_STALE_EVENT, readUnlessSignedOut);
     }
     source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
   }
@@ -455,6 +466,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
       for (const type of sessionEvents) {
         source.events.removeEventListener(type, read);
       }
+      source.events.removeEventListener(ZITADEL_SESSION_STALE_EVENT, readUnlessSignedOut);
       source.events.removeEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
     }
     reads.generation += 1;

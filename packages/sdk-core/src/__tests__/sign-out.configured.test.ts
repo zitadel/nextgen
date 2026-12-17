@@ -3,7 +3,7 @@ import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest";
 import { describe, expect } from "vitest";
 
-import { sessionStore, signOut } from "../session.js";
+import { sessionStore, signOut, type ZitadelSessionSnapshot } from "../session.js";
 
 /**
  * The project every sign-out in this file is for. The proxy path is absolute, so the requests reach
@@ -67,6 +67,26 @@ const signedIn = it.extend<{ location: { href: string } }>({
     { auto: true },
   ],
 });
+
+/**
+ * Holds the next `zitadel-signout` open: a listener passes work to `waitUntil` that ends when the
+ * test calls `finish`. `fired` resolves once the event is delivered.
+ */
+function holdSignout(): { fired: Promise<void>; finish: () => void } {
+  const fired = deferred();
+  const work = deferred();
+  page.addEventListener(
+    "zitadel-signout",
+    (event) => {
+      (event as CustomEvent<{ waitUntil: (work: Promise<void>) => void }>).detail.waitUntil(
+        work.promise,
+      );
+      fired.resolve();
+    },
+    { once: true },
+  );
+  return { fired: fired.promise, finish: work.resolve };
+}
 
 /**
  * `signedIn` with a second tab of the site: a channel of its own on the session's name, which
@@ -274,6 +294,95 @@ describe("signOut()", () => {
     }
 
     expect(heard).toEqual(["zitadel-signout"]);
+  });
+
+  signedIn.for([
+    {
+      says: "signed out",
+      matches: (snapshot: ZitadelSessionSnapshot) => snapshot.status === "unauthenticated",
+    },
+    {
+      says: "signed out and settled",
+      matches: (snapshot: ZitadelSessionSnapshot) =>
+        snapshot.status === "unauthenticated" && !snapshot.isRefreshing,
+    },
+  ])("can be called by a subscriber whenever the session store says $says", async ({ matches }) => {
+    applySession(null);
+    await sessionStore().refresh();
+    const calls: Promise<void>[] = [];
+    const unsubscribe = sessionStore().subscribe((snapshot) => {
+      if (matches(snapshot) && calls.length < 3) {
+        calls.push(signOut());
+      }
+    });
+
+    try {
+      await calls[0];
+      await sessionStore().settled();
+    } finally {
+      unsubscribe();
+    }
+
+    expect(calls).toHaveLength(1);
+  });
+
+  signedIn(
+    "rejects both of two calls made at the same time when the revoke fails",
+    async ({ mock }) => {
+      mock.failNextSignOutWithNetworkError();
+
+      const results = await Promise.allSettled([signOut(), signOut()]);
+
+      expect(results.map((result) => result.status)).toEqual(["rejected", "rejected"]);
+    },
+  );
+
+  signedIn("revokes a session that began while listener work was running", async () => {
+    const held = holdSignout();
+    const first = signOut();
+    await held.fired;
+    await sessionStore().refresh();
+    applySession(BOB);
+
+    await signOut();
+    const { status } = await sessionStore().refresh();
+    held.finish();
+    await first;
+
+    expect(status).toBe("unauthenticated");
+  });
+
+  signedIn("navigates only once the revoke of a later call has answered", async ({ location }) => {
+    const held = holdSignout();
+    const first = signOut();
+    await held.fired;
+    await sessionStore().refresh();
+    applySession(BOB);
+
+    const second = signOut({ redirectTo: "/bye" });
+    held.finish();
+    await first;
+
+    expect(location.href).toBe("/bye");
+    await second;
+  });
+
+  signedIn("does not navigate for a later call whose revoke failed", async ({ location, mock }) => {
+    const held = holdSignout();
+    const first = signOut();
+    await held.fired;
+    await sessionStore().refresh();
+    applySession(BOB);
+    mock.failNextSignOutWithNetworkError();
+
+    const second = await signOut({ redirectTo: "/bye" }).catch((error: unknown) => error);
+    held.finish();
+    await first;
+
+    expect([second, location.href]).toEqual([
+      expect.objectContaining({ code: "E_ZITADEL_SIGN_OUT_FAILED" }),
+      PAGE,
+    ]);
   });
 
   signedIn(

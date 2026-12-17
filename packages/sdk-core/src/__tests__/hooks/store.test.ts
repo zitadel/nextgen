@@ -12,7 +12,7 @@ interface Answer {
   /**
    * Where the read stands.
    */
-  readonly status: "loading" | "ready" | "error";
+  readonly status: "loading" | "ready" | "error" | "unauthenticated";
   /**
    * The answer, or `null` before the first one.
    */
@@ -207,6 +207,64 @@ describe("createStore()", () => {
     second();
 
     expect(seen).toEqual([null, "fresh"]);
+  });
+
+  test.for([
+    { held: "unauthenticated", expected: 1 },
+    { held: "ready", expected: 2 },
+  ] as const)(
+    "has read $expected time(s) after zitadel-session-stale when it holds $held",
+    async ({ held, expected }, { events }) => {
+      const answered: Answer[] = [];
+      const answering = createStore<Answer>(
+        {
+          loading: { status: "loading", value: null },
+          read: async () => {
+            const answer: Answer = { status: held, value: null };
+            answered.push(answer);
+            return answer;
+          },
+          failed: (previous) => previous,
+        },
+        { config: () => PROJECT, events },
+      );
+      await answering.settled();
+
+      events.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+      await answering.settled();
+
+      expect(answered).toHaveLength(expected);
+    },
+  );
+
+  test("reads again on zitadel-session-stale while a read runs over a signed-out answer", async ({
+    events,
+  }) => {
+    const waiting: Array<(answer: Answer) => void> = [];
+    const answering = createStore<Answer>(
+      {
+        loading: { status: "loading", value: null },
+        read: () => {
+          return new Promise<Answer>((resolve) => {
+            waiting.push(resolve);
+          });
+        },
+        failed: (previous) => previous,
+      },
+      { config: () => PROJECT, events },
+    );
+    const first = answering.settled();
+    await started(waiting, 1);
+    waiting[0]?.({ status: "unauthenticated", value: null });
+    await first;
+
+    const refreshed = answering.refresh();
+    await started(waiting, 2);
+    events.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    await started(waiting, 3);
+    waiting[2]?.({ status: "ready", value: "bob" });
+
+    expect(await refreshed).toEqual({ status: "ready", value: "bob" });
   });
 
   test.for(["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT, ZITADEL_SESSION_STALE_EVENT])(

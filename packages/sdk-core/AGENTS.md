@@ -66,8 +66,8 @@ Known limits of every resource hook, from
   seeding yet.
 - The session store reads again on `zitadel-signout`, `zitadel-session-changed`, `zitadel-session-stale`, and
   `zitadel-configured` while it holds `session.no_project`; account stores follow it. It never reads on `zitadel-flow-complete`.
-- `signOut()` fires `zitadel-signout` only when it ended a session, so a listener can call it. Do not fire
-  an event an app listens to for the no-session case.
+- A `signOut()` that ends nothing changes nothing an app can observe: no `zitadel-signout`, and no store
+  publish while signed out. Otherwise a listener or a subscriber that calls `signOut()` loops.
 - A host that does its own handoff exchange calls `refresh()` after it. Other tabs do not hear that sign-in.
 - A sign-out through the middleware's sign-out route reaches no other tab; only the components and `signOut()` announce one.
 

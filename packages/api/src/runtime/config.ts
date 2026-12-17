@@ -114,8 +114,8 @@ export const ZITADEL_SESSION_CHANGED_EVENT = "zitadel-session-changed";
  *
  * @remarks
  * The page may still show a user whose session ended without it, so the session elements of the
- * components and the session store of the SDKs read the session again on it. It is internal to
- * those packages. It is separate from `zitadel-signout` and `zitadel-session-changed`, which apps
+ * components read the session again on it, and so does the session store of the SDKs unless it
+ * already holds signed out. It is internal to those packages. It is separate from `zitadel-signout` and `zitadel-session-changed`, which apps
  * listen to: an app listener that calls `signOut()` would otherwise hear its own call and loop.
  */
 export const ZITADEL_SESSION_STALE_EVENT = "zitadel-session-stale";

@@ -44,8 +44,8 @@ function isHttpUrl(target: string, base: string): boolean {
 /**
  * Revokes the session. Resolves `false` when there was none of this project's to revoke.
  *
- * Both requests share a ten-second limit. Later calls join a revoke that is running, so one that
- * never answered would otherwise block every sign-out on the page.
+ * Both requests share a ten-second limit. Calls made meanwhile share the revoke, so one that never
+ * answered would otherwise block every sign-out on the page.
  */
 async function revokeSession(project: ZitadelProject): Promise<boolean> {
   const client = getClient(project);
@@ -66,8 +66,8 @@ async function revokeSession(project: ZitadelProject): Promise<boolean> {
 }
 
 /**
- * Fires `zitadel-signout` on the document, as the widgets do, and waits for the work its listeners
- * pass to `detail.waitUntil()`, for two seconds at most.
+ * Fires `zitadel-signout` on the document before it returns, as the widgets do. The promise waits
+ * for the work the listeners pass to `detail.waitUntil()`, for two seconds at most.
  */
 async function fireSignout(): Promise<void> {
   const pending: unknown[] = [];
@@ -126,11 +126,35 @@ function tellOtherTabs(): void {
 }
 
 /**
- * Revokes the session, and rejects with the error `signOut()` documents when it cannot.
+ * What a revoke leaves to wait for: the work of the `zitadel-signout` listeners. It is wrapped in an
+ * object, because a promise that resolves with a promise waits for it, and only the call that
+ * navigates waits for this work.
  */
-async function endSession(project: ZitadelProject): Promise<boolean> {
+type Revoked = { work: Promise<void> };
+
+/**
+ * Tells the page and the other tabs how the revoke went.
+ *
+ * `zitadel-signout` fires only for a session that was ended, so a listener for it can call
+ * `signOut()` without starting a loop. Without a session to end, the hooks and the widgets may
+ * still show a user, so they get an event of their own.
+ */
+function announce(ended: boolean): Revoked {
+  if (!ended) {
+    document.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    return { work: Promise.resolve() };
+  }
+  tellOtherTabs();
+  return { work: fireSignout() };
+}
+
+/**
+ * Revokes the session and announces the result, or rejects with the error `signOut()` documents.
+ */
+async function endSession(project: ZitadelProject): Promise<Revoked> {
+  let ended: boolean;
   try {
-    return await revokeSession(project);
+    ended = await revokeSession(project);
   } catch (error) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_SIGN_OUT_FAILED",
@@ -138,32 +162,32 @@ async function endSession(project: ZitadelProject): Promise<boolean> {
       { cause: error },
     );
   }
+  return announce(ended);
 }
 
 /**
- * Tells the page and the other tabs how the revoke went, and waits for the listeners' work.
- *
- * `zitadel-signout` fires only for a session that was ended. A listener for it can therefore call
- * `signOut()` without starting a loop. Without a session to end, the hooks and the widgets may
- * still show a user, so they get an event of their own to read again on.
+ * The revoke whose requests are in flight. Calls made meanwhile share it, so a double click sends
+ * one revoke and fires one event. A call made after it sends its own, because the user may have
+ * signed in again.
  */
-async function announce(ended: boolean): Promise<void> {
-  if (!ended) {
-    document.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
-    return;
-  }
-  tellOtherTabs();
-  await fireSignout();
+let revoking: Promise<Revoked> | undefined;
+
+/**
+ * Returns the revoke that is in flight, or starts one.
+ */
+function revoke(project: ZitadelProject): Promise<Revoked> {
+  revoking ??= endSession(project).finally(() => {
+    revoking = undefined;
+  });
+  return revoking;
 }
 
 /**
- * The sign-out that is running, from its first request until its listeners' work is done.
- *
- * Only the call that started it waits for that work and navigates. A call made in the meantime
- * leaves its `redirectTo` here and waits for the revoke alone, so it can be awaited from inside
- * the listeners' work.
+ * The call that navigates: the first one, until its listeners' work is done. A call made meanwhile
+ * leaves its `redirectTo` here once its revoke succeeded, and does not wait for that work, so it
+ * can be awaited from inside it.
  */
-let running: { revoked: Promise<boolean>; redirectTo: string | undefined } | undefined;
+let leaving: { redirectTo: string | undefined } | undefined;
 
 /**
  * Signs the user out of the project of `configureZitadel()`, and then navigates to `redirectTo` when
@@ -177,10 +201,13 @@ let running: { revoked: Promise<boolean>; redirectTo: string | undefined } | und
  * listener for it can call `signOut()` without starting a loop. This differs from the sign-out
  * button of `<zitadel-logout>` and `<zitadel-session>`, which fires the event on every click.
  *
- * In both cases the session hooks and the widgets on the page read the session again.
+ * Afterwards the session hooks and the widgets on the page show the user as signed out. A call that
+ * ends nothing does not notify a session subscriber that already sees the user signed out, so such
+ * a subscriber can call `signOut()` too.
  *
- * A call made while another one is still running joins it: it resolves once the session is revoked,
- * and the first call navigates, to the `redirectTo` that was passed last.
+ * Calls made while a revoke is in flight share it. A call made while the first one still waits for
+ * listener work resolves without waiting for that work, and leaves the navigation to the first
+ * call, which goes to the `redirectTo` that was passed last.
  *
  * It runs in the browser only.
  *
@@ -224,21 +251,25 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
     );
   }
 
-  if (running) {
-    running.redirectTo = redirectTo || running.redirectTo;
-    await running.revoked;
+  if (leaving) {
+    const first = leaving;
+    await revoke(project);
+    first.redirectTo = redirectTo || first.redirectTo;
     return;
   }
 
-  const run = { revoked: endSession(project), redirectTo };
-  running = run;
+  const first = { redirectTo };
+  leaving = first;
   try {
-    await announce(await run.revoked);
+    const { work } = await revoke(project);
+    await work;
+    // Navigating now would cut off the revoke of a later call.
+    await revoking?.catch(() => undefined);
   } finally {
-    running = undefined;
+    leaving = undefined;
   }
 
-  if (run.redirectTo) {
-    window.location.href = run.redirectTo;
+  if (first.redirectTo) {
+    window.location.href = first.redirectTo;
   }
 }
