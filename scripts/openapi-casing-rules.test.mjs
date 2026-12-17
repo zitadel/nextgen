@@ -151,8 +151,6 @@ test("every verb the operationId rule allows is one the spec uses", async () => 
 const REMOVALS_ON_A_WRITE_SCOPE = {
   deleteVariable:
     "a null in setVariables removes a variable under variable.write, and whoever may overwrite a value can already destroy it",
-  removeProjectPreview: "ends a preview early and keeps its deployments in the history",
-  revokeRelease: "marks the release revoked and keeps it",
   deletePlatformTeamRole:
     "takes a member's role and keeps the membership, under team_membership.write as setPlatformTeamRole changes it: whoever may give the role may take it",
   revokeUserConsents:
