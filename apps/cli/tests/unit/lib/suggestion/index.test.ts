@@ -83,7 +83,7 @@ describe("FlagsOf", () => {
 describe("NextTable", () => {
   it("names a generated resource command under each verb its descriptor has", () => {
     expectTypeOf<"user:get">().toExtend<SuggestionId>();
-    expectTypeOf<"release:list">().toExtend<SuggestionId>();
+    expectTypeOf<"schema:list">().toExtend<SuggestionId>();
     expectTypeOf<"session:revoke">().toExtend<SuggestionId>();
     expectTypeOf<"team:deactivate">().toExtend<SuggestionId>();
   });
@@ -108,12 +108,16 @@ describe("a suggestion", () => {
   });
 
   it("does not compile without a flag its target requires", () => {
-    // @ts-expect-error `deployment create` requires --release
-    checked({ id: "deployment:create" });
     // @ts-expect-error `origin add` requires --kind
     checked({ id: "origin:add", args: { pattern: "https://app.example" } });
 
-    expect(checked({ id: "deployment:create", flags: { release: "rel_1" } })).toBeDefined();
+    expect(
+      checked({
+        id: "origin:add",
+        args: { pattern: "https://app.example" },
+        flags: { kind: "primary" },
+      }),
+    ).toBeDefined();
   });
 
   it("does not compile with a flag its target does not take", () => {
@@ -136,11 +140,11 @@ describe("a suggestion", () => {
 
   it("does not compile with two flags its target declares exclusive", () => {
     // @ts-expect-error --all and --page-token are exclusive
-    checked({ id: "deployment:list", flags: { all: true, pageToken: "next" } });
+    checked({ id: "invitation:list", flags: { all: true, pageToken: "next" } });
     // @ts-expect-error --no-wait and --timeout are exclusive
     checked({ id: "claim", flags: { noWait: true, timeout: 120 } });
 
-    expect(checked({ id: "deployment:list", flags: { all: true } })).toBeDefined();
+    expect(checked({ id: "invitation:list", flags: { all: true } })).toBeDefined();
   });
 
   it("takes a value left to fill in for any flag that takes one", () => {

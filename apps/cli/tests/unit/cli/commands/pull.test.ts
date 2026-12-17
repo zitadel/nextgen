@@ -6,18 +6,16 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
 import Pull, { fileList } from "@/cli/commands/pull";
-import { ZitadelError } from "@/lib/errors";
-import { parseArg } from "@tests/helpers/inputs";
 import {
-  aProjectWithTwoDeploys,
-  liveAcrossTwoPages,
+  aProjectReadyToDeploy,
   PLATFORM_URL,
+  servingConfiguration,
   usePlatformServer,
 } from "@tests/helpers/platform-project";
+import { aLiveConfiguration } from "@tests/helpers/records";
 import { runCliForTest } from "@tests/helpers/run-cli";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 import { runCommand } from "@tests/helpers/run-cli";
-import { projectOf } from "@tests/helpers/api-answers";
 
 describe("fileList", () => {
   it("says what the paths under it are", () => {
@@ -40,128 +38,83 @@ describe("fileList", () => {
 });
 
 /**
- * The release the live primary deployment serves, found only past the first
- * page of live deployments.
+ * The revision the project serves.
  */
-const LIVE_RELEASE = "rel_live";
-
-/**
- * The live primary deployment.
- */
-const LIVE_PRIMARY = { id: "dep_live_primary", release_id: LIVE_RELEASE };
-
-/**
- * A release id as the platform mints it.
- */
-const RELEASE_ID = "rel_01KX3RG8A7F0N9WD3P2E4YM5C1";
-
-/**
- * A deployment id as the platform mints it.
- */
-const DEPLOYMENT_ID = "dep_01KX5N7C9D2E7F0N9WD3P2E4YM6";
+const LIVE_REVISION = `sha256:${"0".repeat(64)}`;
 
 const { server } = usePlatformServer();
 
-/**
- * Answers a read of {@link LIVE_RELEASE} with a release that pins nothing, so
- * a pull of it succeeds and reports which release it read.
- *
- * @returns The handler.
- */
-function answersTheLiveRelease() {
-  return http.get(
-    `${PLATFORM_URL}/api/v1/projects/:projectId/releases/${LIVE_RELEASE}`,
-    ({ request }) => {
-      return HttpResponse.json({
-        id: LIVE_RELEASE,
-        project_id: projectOf(request.url),
-        content_hash: `sha256:${"0".repeat(64)}`,
-        metadata: {
-          message: null,
-          git_sha: null,
-          git_dirty: null,
-          created_at: "2026-01-01T00:00:00.000Z",
-          created_by: null,
-          created_by_type: "service",
-        },
-        revoked_at: null,
-        pointers: [],
-      });
-    },
-  );
-}
-
 describe("pull", () => {
-  describe("with latest as the target", () => {
-    it("pulls the release of the primary that is live, past the first page", async () => {
-      const project = await aProjectWithTwoDeploys("zitadel-pull-");
-      server.use(liveAcrossTwoPages(LIVE_PRIMARY), answersTheLiveRelease());
+  it("pulls what the project serves", async () => {
+    const project = await aProjectReadyToDeploy("zitadel-pull-");
+    server.use(servingConfiguration([]));
 
-      const result = await runCliForTest([
-        "pull",
-        "latest",
-        "--cwd",
-        project.cwd,
-        "--server",
-        PLATFORM_URL,
-        "--json",
-      ]);
+    const result = await runCliForTest([
+      "pull",
+      "--cwd",
+      project.cwd,
+      "--server",
+      PLATFORM_URL,
+      "--json",
+    ]);
 
-      expect(JSON.parse(result.stdout)).toMatchObject({ data: { release_id: LIVE_RELEASE } });
+    expect(JSON.parse(result.stdout)).toMatchObject({ data: { revision: LIVE_REVISION } });
+  });
+
+  it("is not stopped by a branding file it cannot read", async () => {
+    const project = await aProjectReadyToDeploy("zitadel-pull-");
+    await mkdir(join(project.cwd, ".zitadel/branding/unreadable.json"), { recursive: true });
+    server.use(servingConfiguration([]));
+
+    const envelope = await runCommand(Pull, "pull", [
+      "--cwd",
+      project.cwd,
+      "--server",
+      PLATFORM_URL,
+      "--json",
+    ]);
+
+    expect(JSON.parse(JSON.stringify(envelope))).toMatchObject({
+      data: { revision: LIVE_REVISION },
     });
+  });
 
-    it("is not stopped by a branding file it cannot read", async () => {
-      const project = await aProjectWithTwoDeploys("zitadel-pull-");
-      await mkdir(join(project.cwd, ".zitadel/branding/unreadable.json"), { recursive: true });
-      server.use(liveAcrossTwoPages(LIVE_PRIMARY), answersTheLiveRelease());
+  it("refuses when nothing is deployed, saying to deploy first", async () => {
+    const project = await aProjectReadyToDeploy("zitadel-pull-");
+    server.use(
+      http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/configuration`, () => {
+        return HttpResponse.json(aLiveConfiguration({ revision: null, applied_at: null }));
+      }),
+    );
 
-      const envelope = await runCommand(Pull, "pull", [
-        "latest",
-        "--cwd",
-        project.cwd,
-        "--server",
-        PLATFORM_URL,
-        "--json",
-      ]);
+    const result = await runCliForTest([
+      "pull",
+      "--cwd",
+      project.cwd,
+      "--server",
+      PLATFORM_URL,
+      "--json",
+    ]);
 
-      expect(JSON.parse(JSON.stringify(envelope))).toMatchObject({
-        data: { release_id: LIVE_RELEASE },
-      });
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      code: "E_NOT_FOUND",
+      message: "Nothing is deployed to the project yet",
     });
   });
 });
 
-describe("pull of a release pinning a handle that has no file", () => {
+describe("pull of a configuration serving a handle that has no file", () => {
   /**
-   * Answers a release pinning a good schema and then one by an unsafe handle.
+   * Answers a configuration serving a good schema and then one by an unsafe handle.
    *
    * @returns The handlers.
    */
-  function pinningAGoodSchemaThenABadHandle() {
+  function servingAGoodSchemaThenABadHandle() {
     return [
-      http.get(
-        `${PLATFORM_URL}/api/v1/projects/:projectId/releases/${RELEASE_ID}`,
-        ({ request }) => {
-          return HttpResponse.json({
-            id: RELEASE_ID,
-            project_id: projectOf(request.url),
-            content_hash: `sha256:${"0".repeat(64)}`,
-            metadata: {
-              message: null,
-              git_sha: null,
-              git_dirty: null,
-              created_at: "2026-01-01T00:00:00.000Z",
-              created_by: null,
-              created_by_type: "service",
-            },
-            revoked_at: null,
-            pointers: [
-              { kind: "schema", handle: "good", revision_id: "sch_good" },
-              { kind: "schema", handle: "../x", revision_id: "sch_bad" },
-            ],
-          });
-        },
-      ),
+      servingConfiguration([
+        { kind: "schema", handle: "good", revision_id: "sch_good" },
+        { kind: "schema", handle: "../x", revision_id: "sch_bad" },
+      ]),
       http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/schemas/:id`, ({ params }) => {
         return HttpResponse.json({ id: params.id, schema: { objectType: "human-user" } });
       }),
@@ -169,12 +122,11 @@ describe("pull of a release pinning a handle that has no file", () => {
   }
 
   it.each([[[]], [["--dry-run"]]])("writes no file, with flags %j", async (flags) => {
-    const project = await aProjectWithTwoDeploys("zitadel-pull-");
-    server.use(...pinningAGoodSchemaThenABadHandle());
+    const project = await aProjectReadyToDeploy("zitadel-pull-");
+    server.use(...servingAGoodSchemaThenABadHandle());
 
     await runCliForTest([
       "pull",
-      RELEASE_ID,
       "--cwd",
       project.cwd,
       "--server",
@@ -187,36 +139,19 @@ describe("pull of a release pinning a handle that has no file", () => {
   });
 });
 
-describe("pull of a release pinning two handles that resolve to one file", () => {
+describe("pull of a configuration serving two handles that resolve to one file", () => {
   /**
-   * Answers a release pinning the given schema handles, in order.
+   * Answers a configuration serving the given schema handles, in order.
    *
-   * @param handles - The handles the release pins.
+   * @param handles - The handles the project serves.
    * @returns The handlers.
    */
-  function pinning(handles: readonly string[]) {
+  function serving(handles: readonly string[]) {
     return [
-      http.get(
-        `${PLATFORM_URL}/api/v1/projects/:projectId/releases/${RELEASE_ID}`,
-        ({ request }) => {
-          return HttpResponse.json({
-            id: RELEASE_ID,
-            project_id: projectOf(request.url),
-            content_hash: `sha256:${"0".repeat(64)}`,
-            metadata: {
-              message: null,
-              git_sha: null,
-              git_dirty: null,
-              created_at: "2026-01-01T00:00:00.000Z",
-              created_by: null,
-              created_by_type: "service",
-            },
-            revoked_at: null,
-            pointers: handles.map((handle) => {
-              return { kind: "schema", handle, revision_id: `sch_${handle}` };
-            }),
-          });
-        },
+      servingConfiguration(
+        handles.map((handle) => {
+          return { kind: "schema" as const, handle, revision_id: `sch_${handle}` };
+        }),
       ),
       http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/schemas/:id`, ({ params }) => {
         return HttpResponse.json({ id: params.id, schema: { objectType: "human-user" } });
@@ -225,27 +160,20 @@ describe("pull of a release pinning two handles that resolve to one file", () =>
   }
 
   it.each([[["signup", "register"]], [["register", "signup"]]])(
-    "refuses it, naming both handles and the file, pinned as %j",
+    "refuses it, naming both handles and the file, served as %j",
     async (handles) => {
-      const project = await aProjectWithTwoDeploys("zitadel-pull-");
+      const project = await aProjectReadyToDeploy("zitadel-pull-");
       const file = join(project.cwd, ".zitadel/schemas/signup.json");
       await mkdir(join(project.cwd, ".zitadel/schemas"), { recursive: true });
       await writeFile(file, JSON.stringify({ objectType: "register" }));
       const before = await readFile(file, "utf8");
-      server.use(...pinning(handles));
+      server.use(...serving(handles));
 
       const printed = vi.spyOn(console, "log").mockImplementation(() => {
         return undefined;
       });
       await rejectionOf(() => {
-        return runCommand(Pull, "pull", [
-          RELEASE_ID,
-          "--cwd",
-          project.cwd,
-          "--server",
-          PLATFORM_URL,
-          "--json",
-        ]);
+        return runCommand(Pull, "pull", ["--cwd", project.cwd, "--server", PLATFORM_URL, "--json"]);
       });
       const said = printed.mock.calls.flat().join("\n");
       printed.mockRestore();
@@ -262,7 +190,7 @@ describe("pull of a release pinning two handles that resolve to one file", () =>
 
 describe("pull's --json envelope", () => {
   it.each([
-    [[], ["title", "release_id", "pulled", "skipped", "next_commands"]],
+    [[], ["title", "revision", "pulled", "skipped", "next_commands"]],
     [
       ["--dry-run"],
       [
@@ -272,18 +200,17 @@ describe("pull's --json envelope", () => {
         "topic",
         "id",
         "body",
-        "release_id",
+        "revision",
         "pulled",
         "skipped",
         "next_commands",
       ],
     ],
   ])("holds exactly the keys of a run with flags %j", async (flags, keys) => {
-    const project = await aProjectWithTwoDeploys("zitadel-pull-");
-    server.use(liveAcrossTwoPages(LIVE_PRIMARY), answersTheLiveRelease());
+    const project = await aProjectReadyToDeploy("zitadel-pull-");
+    server.use(servingConfiguration([]));
 
     const envelope = await runCommand(Pull, "pull", [
-      "latest",
       "--cwd",
       project.cwd,
       "--server",
@@ -300,33 +227,14 @@ describe("pull's --json envelope", () => {
   });
 });
 
-describe("pull of a release whose revisions cannot be fetched", () => {
-  it("raises the first failure in the order the release pins them", async () => {
-    const project = await aProjectWithTwoDeploys("zitadel-pull-");
+describe("pull of a configuration whose revisions cannot be fetched", () => {
+  it("raises the first failure in the order the project serves them", async () => {
+    const project = await aProjectReadyToDeploy("zitadel-pull-");
     server.use(
-      http.get(
-        `${PLATFORM_URL}/api/v1/projects/:projectId/releases/${RELEASE_ID}`,
-        ({ request }) => {
-          return HttpResponse.json({
-            id: RELEASE_ID,
-            project_id: projectOf(request.url),
-            content_hash: `sha256:${"0".repeat(64)}`,
-            metadata: {
-              message: null,
-              git_sha: null,
-              git_dirty: null,
-              created_at: "2026-01-01T00:00:00.000Z",
-              created_by: null,
-              created_by_type: "service",
-            },
-            revoked_at: null,
-            pointers: [
-              { kind: "schema", handle: "first", revision_id: "sch_first" },
-              { kind: "schema", handle: "second", revision_id: "sch_second" },
-            ],
-          });
-        },
-      ),
+      servingConfiguration([
+        { kind: "schema", handle: "first", revision_id: "sch_first" },
+        { kind: "schema", handle: "second", revision_id: "sch_second" },
+      ]),
       http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/schemas/:id`, async ({ params }) => {
         if (params.id === "sch_first") {
           await new Promise((resolve) => {
@@ -344,14 +252,7 @@ describe("pull of a release whose revisions cannot be fetched", () => {
       return undefined;
     });
     await rejectionOf(() => {
-      return runCommand(Pull, "pull", [
-        RELEASE_ID,
-        "--cwd",
-        project.cwd,
-        "--server",
-        PLATFORM_URL,
-        "--json",
-      ]);
+      return runCommand(Pull, "pull", ["--cwd", project.cwd, "--server", PLATFORM_URL, "--json"]);
     });
     const said = printed.mock.calls.flat().join("\n");
     printed.mockRestore();
@@ -361,38 +262,4 @@ describe("pull of a release whose revisions cannot be fetched", () => {
       message: "sch_first failed",
     });
   });
-});
-
-describe("Pull.args.target", () => {
-  it.each([
-    ["latest", { kind: "latest" }],
-    [RELEASE_ID, { kind: "release", id: RELEASE_ID }],
-    [DEPLOYMENT_ID, { kind: "deployment", id: DEPLOYMENT_ID }],
-  ])("classifies %j", async (value, expected) => {
-    const target = await parseArg(Pull.args.target, value, "target");
-
-    expect(target).toEqual(expected);
-  });
-
-  it("pulls the live release when no target is given", () => {
-    const fallback = Pull.args.target.default;
-
-    expect(fallback).toEqual({ kind: "latest" });
-  });
-
-  it.each(["newest", "rel", "01KX3RG8A7F0N9WD3P2E4YM5C1"])(
-    "refuses %j, saying what it takes",
-    async (value) => {
-      const error = await rejectionOf(() => {
-        return parseArg(Pull.args.target, value, "target");
-      });
-
-      expect(error).toBeInstanceOf(ZitadelError);
-      expect(error).toMatchObject({
-        code: "E_VALIDATION",
-        message: `Don't know how to pull "${value}".`,
-        hint: "Pass 'latest', a release id (rel_…), or a deployment id (dep_…).",
-      });
-    },
-  );
 });

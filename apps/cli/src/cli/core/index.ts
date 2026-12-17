@@ -5,11 +5,7 @@
  */
 export { type Admitted, BaseCommand, type MetaOptions } from "./base";
 export { CREDENTIALS } from "./credentials";
-export {
-  EnvironmentCommand,
-  PREVIEW_CREDENTIAL,
-  PreviewCommand,
-} from "./environment-command";
+export { EnvironmentCommand } from "./environment-command";
 export { nonBlankArg, nonBlankString } from "./flags";
 
 export type {

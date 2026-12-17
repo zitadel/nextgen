@@ -118,9 +118,6 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
   "backend-rejected": {
     hint: "{rejection}",
   },
-  "backend-release-revoked": {
-    hint: "A revoked release can never be served again. Change the configuration so it builds a new release.",
-  },
   "backend-schema-unnamed": {
     hint: "Run `schema list` to see the object types this project has.",
   },
@@ -444,7 +441,7 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
   "publish-credentials-share-variable": {
     hint: "Give each its own variable: a plain one for the client id, a secret one for the client secret.",
   },
-  "publish-release-body-invalid": {},
+  "publish-bundle-invalid": {},
   "publish-literal-secret": {
     hint: 'Publish a secret with the command below and reference it as "${{ NAME }}".',
     next: [{ id: "variable:set", args: { name: "NAME" }, flags: { secret: true } }],

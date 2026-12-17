@@ -134,8 +134,8 @@ type ListEdit = <T extends AnyDocument>(documents: readonly T[], document: T) =>
  */
 export class ZitadelConfig {
   /**
-   * The most resources a release may pin: the cap `POST /releases/build`
-   * enforces.
+   * The most resources a configuration may hold: the cap `setConfiguration`
+   * (`PUT /configuration`) enforces.
    */
   private static readonly MAX_BUNDLE_RESOURCES = 50;
 
@@ -512,7 +512,7 @@ export class ZitadelConfig {
     }
     if (fileCount > ZitadelConfig.MAX_BUNDLE_RESOURCES) {
       throw new ConfigError(
-        `A release pins at most ${ZitadelConfig.MAX_BUNDLE_RESOURCES} resources, but .zitadel/ holds ${fileCount}`,
+        `A configuration holds at most ${ZitadelConfig.MAX_BUNDLE_RESOURCES} resources, but .zitadel/ holds ${fileCount}`,
         {
           reason: "bundle-too-large",
           details: { limit: ZitadelConfig.MAX_BUNDLE_RESOURCES, count: fileCount },
@@ -553,7 +553,7 @@ export class ZitadelConfig {
     if (count > 1) {
       const directory = CONFIG_DIRECTORIES[kind];
       throw new ConfigError(
-        `A release carries at most one ${what}, but ${directory}/ holds ${count}`,
+        `A configuration holds at most one ${what}, but ${directory}/ holds ${count}`,
         { reason: "second-descriptor", details: { what, directory, count } },
       );
     }

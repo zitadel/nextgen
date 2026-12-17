@@ -19,7 +19,12 @@ import {
   projectOf,
 } from "@tests/helpers/api-answers";
 import { it, test } from "@tests/fixtures";
-import { aDeployment, PRIMARY_ORIGIN, PROJECT_ID, SECRET_VARIABLE } from "@tests/helpers/records";
+import {
+  aLiveConfiguration,
+  PRIMARY_ORIGIN,
+  PROJECT_ID,
+  SECRET_VARIABLE,
+} from "@tests/helpers/records";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
 /**
@@ -37,11 +42,6 @@ const PREPARED: PreparedRelease = {
   gitDirty: false,
   referenced: [],
 };
-
-/**
- * The origin a preview deploys to.
- */
-const PREVIEW_URL = "https://pr-7.preview.acme.com";
 
 /**
  * Where every call of the publisher is scoped.
@@ -137,16 +137,6 @@ const REFUSED_LISTING = refusal(403, "idp.permission_denied");
 const BROKEN_LISTING = Response.json({ idps: [null] });
 
 /**
- * Answers the release build with `rel_1`.
- *
- * @param server - The test's MSW server.
- * @param revokedAt - When that release was revoked, if it was.
- */
-function buildingRelease(server: SetupServer, revokedAt?: string): void {
-  answering(server, "buildRelease", { id: "rel_1", revoked_at: revokedAt });
-}
-
-/**
  * What each request sent, with the scope it was sent under.
  *
  * @param sent - The requests.
@@ -173,24 +163,6 @@ describe("Publisher.landing", () => {
   });
 });
 
-describe("Publisher.createRelease", () => {
-  it("sends the bundle with the git provenance the build recorded", async ({ server, client }) => {
-    const built = answering(server, "buildRelease", { id: "rel_1" });
-
-    await new Publisher(client, PROJECT_ID).createRelease({
-      prepared: PREPARED,
-      message: "ship it",
-    });
-
-    expect(bodiesAndScopes(built)).toEqual([
-      [
-        { bundle: PREPARED.bundle, message: "ship it", git_sha: "abc1234", git_dirty: false },
-        SCOPE,
-      ],
-    ]);
-  });
-});
-
 /**
  * The revision the project serves once an apply lands.
  */
@@ -211,8 +183,6 @@ const APPLIED = {
   dry_run: false,
   changes: [{ kind: "schema", handle: "human-user", change: "changed" }],
   origins: [PRIMARY_ORIGIN],
-  release_id: "rel_1",
-  deployment_id: "dep_1",
 } as const;
 
 describe("Publisher.liveRevision", () => {
@@ -236,8 +206,6 @@ describe("Publisher.deploy", () => {
       client,
     }) => {
       const applied = answering(server, "setConfiguration", APPLIED);
-      const built = answering(server, "buildRelease", { id: "rel_1" });
-      const deployed = answering(server, "createDeployment", aDeployment());
 
       await new Publisher(client, PROJECT_ID).deploy({
         prepared: PREPARED,
@@ -257,7 +225,6 @@ describe("Publisher.deploy", () => {
           SCOPE,
         ],
       ]);
-      expect([...built, ...deployed]).toEqual([]);
     });
 
     it("sends null for a project nothing was deployed to", async ({ server, client }) => {
@@ -287,8 +254,6 @@ describe("Publisher.deploy", () => {
       expect(outcome.publication).toEqual({
         outcome: "deployed",
         revision: REVISION,
-        releaseId: "rel_1",
-        deploymentId: "dep_1",
         origins: [PRIMARY_ORIGIN],
         previousRevision: PREVIOUS_REVISION,
         changed: true,
@@ -331,23 +296,7 @@ describe("Publisher.deploy", () => {
     });
   });
 
-  describe("when the content builds back to a revoked release", () => {
-    it("refuses, saying the release is revoked", async ({ server, client }) => {
-      answering(server, "setConfiguration", refusal(409, "rel.revoked"));
-
-      const error = await rejectionOf(() => {
-        return new Publisher(client, PROJECT_ID).deploy({ prepared: PREPARED });
-      });
-
-      expect(error).toBeInstanceOf(ConflictError);
-      expect(error).toMatchObject({
-        message: "This content was already released, and that release is revoked",
-        refused: "backend-release-revoked",
-      });
-    });
-  });
-
-  describe("when the server refuses with another conflict", () => {
+  describe("when the server refuses with a conflict that is not a race", () => {
     it("fails with it", async ({ server, client }) => {
       answering(server, "setConfiguration", refusal(409, "app.registered"));
 
@@ -357,38 +306,6 @@ describe("Publisher.deploy", () => {
 
       expect(error).toBeInstanceOf(ConflictError);
     });
-  });
-});
-
-describe("Publisher.preview", () => {
-  it("deploys to the URLs the build registered, with their time to live", async ({
-    server,
-    client,
-  }) => {
-    buildingRelease(server);
-    const deployed = answering(server, "createDeployment", aDeployment());
-
-    await new Publisher(client, PROJECT_ID).preview({
-      prepared: PREPARED,
-      urls: [PREVIEW_URL],
-      ttl: "PT2H",
-      message: "pr 7",
-    });
-
-    expect(bodiesAndScopes(deployed)).toEqual([
-      [{ release_id: "rel_1", targets: [PREVIEW_URL], message: "pr 7", ttl: "PT2H" }, SCOPE],
-    ]);
-  });
-
-  it("sends no time to live when the run named none", async ({ server, client }) => {
-    buildingRelease(server);
-    const deployed = answering(server, "createDeployment", aDeployment());
-
-    await new Publisher(client, PROJECT_ID).preview({ prepared: PREPARED, urls: [PREVIEW_URL] });
-
-    expect(bodiesAndScopes(deployed)).toEqual([
-      [{ release_id: "rel_1", targets: [PREVIEW_URL] }, SCOPE],
-    ]);
   });
 });
 
@@ -413,8 +330,6 @@ describe("Publisher.deployInitial", () => {
 
     expect(outcome).toEqual({
       revision: REVISION,
-      releaseId: "rel_1",
-      deploymentId: "dep_1",
       origins: [PRIMARY_ORIGIN],
       previousRevision: null,
       changed: true,
@@ -431,8 +346,8 @@ describe("Publisher.deployInitial", () => {
     expect(read).toEqual([]);
   });
 
-  it("refuses content that builds back to a revoked release", async ({ server, client }) => {
-    answering(server, "setConfiguration", refusal(409, "rel.revoked"));
+  it("fails with a conflict the server answers", async ({ server, client }) => {
+    answering(server, "setConfiguration", refusal(409, "app.registered"));
 
     const error = await rejectionOf(() => {
       return new Publisher(client, PROJECT_ID).deployInitial({ prepared: PREPARED });
@@ -581,7 +496,7 @@ describe("Publisher.prepare with the json option left out", () => {
    * @returns The publisher.
    */
   function aPublisherWithNothingDeployed(server: SetupServer, client: ZitadelClient): Publisher {
-    answeringPages(server, "listDeployments", { deployments: [] });
+    answering(server, "getConfiguration", aLiveConfiguration({ revision: null }));
     answeringPages(server, "queryUsers", { users: [] });
     return aPublisherListing(server, listing("acme"), client);
   }

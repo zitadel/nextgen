@@ -802,7 +802,7 @@ describe("auth-method sso disable", () => {
 
           await app.disableSso(GOOGLE);
 
-          const [first, again] = await app.releasesOfTwoDeploys();
+          const [first, again] = await app.revisionsOfTwoDeploys();
           expect(again).toBe(first);
         });
       });

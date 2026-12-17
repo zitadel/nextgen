@@ -43,7 +43,8 @@ const SHORT_SHA = 12;
  */
 type ConfigDiff = {
   /**
-   * The commit of the release the primary origins serve: what the diff is against.
+   * The commit the configuration the primary origins serve was applied from:
+   * what the diff is against.
    */
   readonly against: string | null;
 
@@ -60,12 +61,12 @@ type ConfigDiff = {
 };
 
 /**
- * Show what `.zitadel/` changed since the release the target serves now.
+ * Show what `.zitadel/` changed since the configuration the project serves now.
  *
- * It reads the live release's `git_sha` from its metadata and runs
+ * It reads the `git_sha` the served configuration was applied from and runs
  * `git diff <sha> -- .zitadel/` against the working tree. There is no diff
  * library and no server fallback: when git is missing, this is not a repo, the
- * commit is not in local history, or the live release carries no `git_sha`, it
+ * commit is not in local history, or the apply named no commit, it
  * prints one line saying no diff is available and carries on. The diff is never
  * coloured. Under `--json` nothing is printed, so the envelope travels alone on
  * stdout: the diff, split by file, or
@@ -78,92 +79,60 @@ export const diffStep: Step = {
   name: "diff",
   runsFor: ["deploy", "preview"],
   async run(ctx: StepContext): Promise<StepResult | undefined> {
-    // What the primary origins serve: a live preview deployment is never the
-    // baseline, even when it is the newest one in the project.
-    const deployments = await ctx.deployments.primary({ expand: ["release"] });
-    const live = deployments[0]?.release?.metadata;
-    const sha = live?.git_sha;
+    const live = await ctx.configuration.get();
+    const sha = live.git_sha;
     if (!sha) {
       return noDiff(
         ctx,
         null,
-        "No diff available: nothing is deployed yet, or the live release has no commit.",
+        "No diff available: nothing is deployed yet, or the live configuration names no commit.",
       );
     }
     const short = sha.slice(0, SHORT_SHA);
-    // A release built from an uncommitted tree records the commit it was built
-    // from, not the content it pinned, so a diff against it can come back empty
-    // while this deploy would still change what is live.
-    if (live?.git_dirty) {
+    // An apply from an uncommitted tree records the commit it was made from,
+    // not the files it sent, so a diff against it can come back empty while
+    // this deploy would still change what is live.
+    if (live.git_dirty) {
       return noDiff(
         ctx,
         sha,
-        `No reliable diff available: the live release was built from an uncommitted tree at ${short}.`,
+        `No reliable diff available: the live configuration was applied from an uncommitted tree at ${short}.`,
       );
     }
 
-    // The deploy lands on every primary origin, and they need not serve the
-    // same release: the diff is against the newest one, so it is said aloud
-    // that another origin moves from something else.
-    const releases = new Set(
-      deployments.map((entry) => {
-        return entry.release_id;
-      }),
-    );
-    const note = noteOnReleases(releases.size, short);
     const unknown = `No diff available: ${short} is not in this repository's history.`;
-
     const referenced = ctx.referenced;
     const touched = await diffConfigFilesAgainst(ctx.cwd, sha, referenced);
-    // Origins serving different releases each move from their own baseline, so
-    // a diff against the newest says nothing about the others.
-    const learned = learnedFrom(touched, releases.size, referenced);
+    const learned = learnedFrom(touched, referenced);
     if (ctx.json) {
       if (touched === null) {
         return { ...noDiff(ctx, sha, unknown), learned };
       }
-      const diff: ConfigDiff = { against: sha, files: touched, note };
+      const diff: ConfigDiff = { against: sha, files: touched };
       return { data: { diff }, learned };
     }
 
-    const notices = note === undefined ? [] : [`${note}\n`];
     // Never coloured: a file can hide diff text with a conceal code (ESC[8m), and colour would let it through.
     const diff = await diffConfigAgainst(ctx.cwd, sha, referenced);
     if (diff === null) {
-      return { notices: [...notices, `${unknown}\n`], learned };
+      return { notices: [`${unknown}\n`], learned };
     }
-    return { notices: [...notices, shownDiff(diff, short)], learned };
+    return { notices: [shownDiff(diff, short)], learned };
   },
 };
-
-/**
- * The line that says the primary origins serve more than one release.
- *
- * @param releases - How many releases the primary origins serve.
- * @param short - The short sha the diff is against.
- * @returns The line, or `undefined` when they serve one.
- */
-function noteOnReleases(releases: number, short: string): string | undefined {
-  if (releases <= 1) {
-    return undefined;
-  }
-  return `The primary origins serve ${releases} different releases; the diff is against the newest, ${short}.`;
-}
 
 /**
  * What the lockout step may build on: whether a schema or a flow changed.
  *
  * @param touched - The files that changed, or null when no diff could be made.
- * @param releases - How many releases the primary origins serve.
- * @returns Whether a schema or flow changed, or nothing when the diff cannot
- *   say: there was none, or the origins serve different releases.
+ * @param referenced - The files outside `.zitadel/` the branding inlines.
+ * @returns Whether a schema or flow changed, or nothing when there was no diff.
  */
 function learnedFrom(
   touched: readonly DiffedFile[] | null,
-  releases: number,
   referenced: readonly string[],
 ): Learned {
-  if (touched === null || releases !== 1) {
+  if (touched === null) {
     return {};
   }
   const changed = touched.some((file) => {
@@ -174,7 +143,7 @@ function learnedFrom(
       });
     });
   });
-  // What a release carries: not a README, not a policy's test file, and an
+  // What a bundle carries: not a README, not a policy's test file, and an
   // asset a branding file references counts as branding wherever it lives.
   const carried = touched.flatMap((file) => {
     return [file.path, file.previous_path ?? ""].filter((path) => {

@@ -4,10 +4,10 @@ import { warnings } from "@/lib/ui";
 import type { InitialDeployment, InitialReleaseInput } from "./types";
 
 /**
- * The first release of a project nothing has been deployed to.
+ * The first deploy of a project nothing has been deployed to.
  *
  * Temporary: `project create` offers this deploy until a project is
- * created with its first release, and it goes with it.
+ * created with its first configuration, and it goes with it.
  */
 export class InitialRelease {
   /** What to publish, to whom, and how the run reports. */
@@ -57,9 +57,7 @@ export class InitialRelease {
       message: input.message,
     });
     return {
-      releaseId: applied.releaseId,
-      contentHash: applied.revision,
-      deploymentId: applied.deploymentId,
+      revision: applied.revision,
       origins: applied.origins,
     };
   }

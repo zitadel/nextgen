@@ -14,7 +14,6 @@ import { parseJson, runCliForTest } from "@tests/helpers/run-cli";
 import { asTerminal as asPerson } from "@tests/fixtures/terminal";
 import { type Answer, answering } from "@tests/helpers/keyboard";
 import { runCommand } from "@tests/helpers/run-cli";
-import { PRIMARY_ORIGIN } from "@tests/helpers/records";
 
 const { server } = usePlatformServer();
 
@@ -1432,128 +1431,6 @@ describe("variable set value argument and --preview", () => {
     expect(res.exitCode).not.toBe(0);
     const json = parseJson(res.stdout) as { next_commands: string[] };
     expect(json.next_commands.join(" ")).toContain("--preview");
-  });
-});
-
-describe("variable resolve", () => {
-  const live = (deployments: unknown[]) =>
-    http.get("*/projects/:project_id/deployments", () => HttpResponse.json({ deployments }));
-
-  it("is a miss when nothing is deployed", async ({ dir: cwd }) => {
-    await makeProject(cwd);
-    server.use(live([]));
-
-    const res = await runCliForTest(["variable", "resolve", ...base(cwd)]);
-
-    expect(res.exitCode).not.toBe(0);
-    const json = parseJson(res.stdout) as { code: string };
-    expect(json.code).toBe("E_NOT_FOUND");
-  });
-
-  it("reads the frozen map of the newest live deployment", async ({ dir: cwd }) => {
-    await makeProject(cwd);
-    server.use(
-      live([{ id: "dep_1", targets: [{ origin: PRIMARY_ORIGIN }] }]),
-      http.get("*/projects/:project_id/deployments/:id/variables", ({ params }) => {
-        expect(String(params.id)).toBe("dep_1");
-        return HttpResponse.json({ API_URL: "https://api.acme.com", TOKEN: { secret: true } });
-      }),
-    );
-
-    const res = await runCliForTest(["variable", "resolve", ...base(cwd)]);
-
-    expect(res.exitCode).toBe(0);
-    const json = parseJson(res.stdout) as {
-      data: { deployment_id: string; origins: string[]; items: Array<Record<string, unknown>> };
-    };
-    expect(json.data.deployment_id).toBe("dep_1");
-    // The chosen origin is named in the output, so a bare resolve says which
-    // target the frozen map runs on (#1617).
-    expect(json.data.origins).toEqual([PRIMARY_ORIGIN]);
-    expect(json.data.items).toEqual([
-      { name: "API_URL", secret: false, value: "https://api.acme.com" },
-      { name: "TOKEN", secret: true },
-    ]);
-  });
-
-  it("refuses to guess when more than one deployment is live and no origin is given", async ({
-    dir: cwd,
-  }) => {
-    await makeProject(cwd);
-    // Two deployments live on different origins have no single frozen map, so a
-    // bare resolve names the live origins and asks for --origin rather than
-    // reading an arbitrary one (#1617).
-    const variablesRequested = vi.fn();
-    server.use(
-      live([
-        { id: "dep_a", targets: [{ origin: PRIMARY_ORIGIN }] },
-        { id: "dep_b", targets: [{ origin: "https://admin.acme.com" }] },
-      ]),
-      http.get("*/projects/:project_id/deployments/:id/variables", () => {
-        variablesRequested();
-        return HttpResponse.json({});
-      }),
-    );
-
-    const res = await runCliForTest(["variable", "resolve", ...base(cwd)]);
-
-    expect(res.exitCode).not.toBe(0);
-    expect(variablesRequested).not.toHaveBeenCalled();
-    const json = parseJson(res.stdout) as { code: string; hint: string };
-    expect(json.code).toBe("E_VALIDATION");
-    expect(json.hint).toContain(PRIMARY_ORIGIN);
-    expect(json.hint).toContain("https://admin.acme.com");
-  });
-
-  it("names the live origins of every page when more than one deployment is live", async ({
-    dir: cwd,
-  }) => {
-    await makeProject(cwd);
-    server.use(
-      http.get("*/projects/:project_id/deployments", ({ request }) =>
-        HttpResponse.json(
-          new URL(request.url).searchParams.get("page_token") === "p2"
-            ? {
-                deployments: [{ id: "dep_b", targets: [{ origin: "https://admin.acme.com" }] }],
-                next_page_token: null,
-              }
-            : {
-                deployments: [{ id: "dep_a", targets: [{ origin: PRIMARY_ORIGIN }] }],
-                next_page_token: "p2",
-              },
-        ),
-      ),
-    );
-
-    const res = await runCliForTest(["variable", "resolve", ...base(cwd)]);
-
-    expect(parseJson(res.stdout)).toMatchObject({
-      code: "E_VALIDATION",
-      hint: `Live origins: https://admin.acme.com, ${PRIMARY_ORIGIN}.`,
-    });
-  });
-
-  it("asks the server only for the named origin's live deployment", async ({ dir: cwd }) => {
-    await makeProject(cwd);
-    const origins: unknown[] = [];
-    server.use(
-      http.get("*/projects/:project_id/deployments", ({ request }) => {
-        origins.push(new URL(request.url).searchParams.get("origin"));
-        return HttpResponse.json({ deployments: [{ id: "dep_2", targets: [] }] });
-      }),
-      http.get("*/projects/:project_id/deployments/:id/variables", () => HttpResponse.json({})),
-    );
-
-    const res = await runCliForTest([
-      "variable",
-      "resolve",
-      "--origin",
-      PRIMARY_ORIGIN,
-      ...base(cwd),
-    ]);
-
-    expect(res.exitCode).toBe(0);
-    expect(origins.at(-1)).toBe(PRIMARY_ORIGIN);
   });
 });
 

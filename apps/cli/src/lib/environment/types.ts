@@ -85,9 +85,7 @@ export type BoundEnvironment = { name: string; file: string; values: Values };
 
 /** What the first deploy of a project published. */
 export type InitialDeployment = {
-  readonly releaseId: string;
-  readonly contentHash: string;
-  readonly deploymentId: string;
+  readonly revision: string;
   readonly origins: readonly string[];
 };
 

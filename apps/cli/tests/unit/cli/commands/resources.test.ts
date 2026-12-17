@@ -3,7 +3,6 @@ import type { SetupServer } from "msw/node";
 import { join } from "node:path";
 
 import {
-  type GetRelease200,
   type ListEvents200,
   type ListEventsParams,
   type ListSchemas200,
@@ -39,7 +38,6 @@ import {
   type Platform,
   RESOURCES,
   range,
-  releasePointers,
   resource,
   update,
 } from "@/cli/commands/resources";
@@ -48,7 +46,6 @@ import type { Facts } from "@/cli/core/base";
 import { idArg } from "@/cli/core/crud/shared";
 import { parseArg } from "@tests/helpers/inputs";
 import { aConfigAt } from "@tests/helpers/suggestions";
-import { tabulate } from "@tests/helpers/tabulate";
 import {
   definitionOf,
   describeBody,
@@ -113,11 +110,11 @@ describe("resource registry", () => {
     for (const [topic, resource] of entries()) {
       expect(COMMANDS[`${topic}:list`], `${topic}:list`).toBeDefined();
       expect(COMMANDS[`${topic}:get`], `${topic}:get`).toBeDefined();
-      // `release`, `application` and `project` mix generated reads (list/get)
-      // with hand-written create under one singular topic, so the "a write
-      // command exists iff the registry declares it" invariant does not hold —
-      // those creates live in src/index.ts.
-      if (topic === "release" || topic === "application" || topic === "project") {
+      // `application` and `project` mix generated reads (list/get) with
+      // hand-written create under one singular topic, so the "a write command
+      // exists iff the registry declares it" invariant does not hold — those
+      // creates live in src/index.ts.
+      if (topic === "application" || topic === "project") {
         continue;
       }
       expect(Boolean(COMMANDS[`${topic}:create`])).toBe(Boolean(resource.create));
@@ -2122,7 +2119,7 @@ describe("other resources", () => {
 
 describe("configuration resources are read-only", () => {
   it("exposes only list and get for every configuration topic", () => {
-    for (const topic of ["schema", "release", "flow-definition", "branding"]) {
+    for (const topic of ["schema", "flow-definition", "branding"]) {
       const resource = RESOURCES[topic as keyof typeof RESOURCES];
       expect(resource, topic).toBeDefined();
       expect(Object.keys(resource!), topic).toEqual(
@@ -2457,47 +2454,6 @@ describe("flow definitions list the current flows", () => {
     await run(cwd, ["flow-definition", "list", "--filter", "revisions=all"]);
 
     expect(urls.at(-1)?.searchParams.get("revisions")).toBe("all");
-  });
-});
-
-describe("the release resource", () => {
-  it("lists whether each release is revoked, and when it was created", () => {
-    expect(RESOURCES.release.columns).toEqual(
-      expect.arrayContaining(["revoked_at", "metadata.created_at"]),
-    );
-  });
-
-  it("shows a release's content hash and revocation", () => {
-    expect(RESOURCES.release.detail).toEqual(
-      expect.arrayContaining(["content_hash", "revoked_at"]),
-    );
-  });
-
-  it("shows the resources a release pins as a table under its fields", async () => {
-    const release: GetRelease200 = {
-      id: "rel_1",
-      project_id: "proj_1",
-      content_hash: "sha256:1",
-      metadata: { git_dirty: false, created_at: "2026-01-01T00:00:00.000Z" },
-      revoked_at: null,
-      pointers: [
-        { kind: "schema", handle: "human-user", revision_id: "sch_1" },
-        { kind: "flow_definition", handle: "default-login", revision_id: "fd_1" },
-      ],
-    };
-
-    expect(await RESOURCES.release.get.sections?.(release, tabulate)).toEqual([
-      await releasePointers(release, tabulate),
-    ]);
-    expect(await releasePointers(release, tabulate)).toBe(
-      [
-        "resources",
-        "    kind              handle          revision_id",
-        "   ───────────────────────────────────────────────",
-        "    schema            human-user      sch_1",
-        "    flow_definition   default-login   fd_1",
-      ].join("\n"),
-    );
   });
 });
 
@@ -2956,7 +2912,6 @@ describe("the paged resources' lists", () => {
     ["idp", pagedFunctions.queryIdps],
     ["application", pagedFunctions.queryApplications],
     ["project", pagedFunctions.listMyProjects],
-    ["release", pagedFunctions.listReleases],
   ] as const)("read %s's pages with the readers the client generates", (topic, readers) => {
     const list = RESOURCES[topic].list;
 
@@ -2968,7 +2923,6 @@ describe("the id of a resource whose id has a format", () => {
   const IDS = {
     user: ["user_01KX5N7C9D2E7F0N9WD3P2E4YM6", "a user"],
     session: ["sess_01KX5N7C9D2E7F0N9WD3P2E4YM6", "a session"],
-    release: ["rel_01M6KPFXAE68N6G2X1HN5XD29R", "a release"],
   } as const;
   const TOPICS = Object.keys(IDS) as Array<keyof typeof IDS>;
 

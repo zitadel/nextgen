@@ -21,7 +21,7 @@ import { defineRule, type Rule } from "@/lib/zitadel/rules/rule";
  * Fix: Give each client its own secret variable.
  *
  * Origin: #2790; the declared-application rules in
- * `apps/api/api/openapi/endpoints/releases/build/configuration-bundle.yaml`.
+ * `apps/api/api/openapi/endpoints/configuration/configuration-bundle.yaml`.
  */
 export const SHARED_VARIABLE: Rule = defineRule({
   id: "application/shared-variable",

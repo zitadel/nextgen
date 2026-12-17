@@ -2,20 +2,15 @@ import {
   type ApplyResult,
   ConfigurationService,
   type Applied,
-  type Deployment,
-  DeploymentService,
   IdpService,
   OriginService,
   type Origins,
-  type Release,
-  type ReleaseInput,
-  ReleaseService,
   SchemaService,
   UserService,
   VariableService,
   type ZitadelClient,
 } from "@/lib/backend";
-import { BuildReleaseBody as BuildReleaseBodySchema } from "@/lib/backend/schemas";
+import { SetConfigurationBody as SetConfigurationBodySchema } from "@/lib/backend/schemas";
 import { isCancellation } from "@/lib/errors";
 import { Output } from "@/lib/ui";
 import { type ConfigurationBundle, DiskStore, ZitadelConfig } from "@/lib/zitadel";
@@ -23,6 +18,8 @@ import { SSO_RULES } from "@/lib/zitadel/rules/sso";
 
 import { PublishError } from "./errors";
 import { bundleIsDirty, headSha } from "./git";
+import type { ApplyInput } from "@/lib/backend/services/configuration";
+
 import {
   type ConfigurationType,
   type Lockout,
@@ -39,7 +36,7 @@ import { DEPLOYED_DEPENDENT_RULE, validateStep } from "./steps/validate";
 /**
  * The bundle as the API takes it.
  */
-type ReleaseBundle = ReleaseInput["bundle"];
+type ReleaseBundle = ApplyInput["bundle"];
 
 /**
  * The configuration, and whether the connections the project has were needed
@@ -125,13 +122,13 @@ export type PreparedRelease = {
 };
 
 /**
- * What creating a release from a prepared bundle takes.
+ * What applying a prepared bundle takes.
  */
 export type ReleaseRequest = {
   readonly prepared: PreparedRelease;
 
   /**
-   * A short summary of what the release changes, when the run has one.
+   * A short summary of what the change does, when the run has one.
    */
   readonly message?: string;
 };
@@ -157,30 +154,7 @@ export type DeployOutcome = {
 };
 
 /**
- * What publishing a prepared bundle to a pull-request build's URLs takes.
- */
-export type PreviewRequest = ReleaseRequest & {
-  /**
-   * The preview URLs the build registers.
-   */
-  readonly urls: readonly string[];
-
-  /**
-   * How long each preview stays live, as the wire's ISO-8601 duration.
-   */
-  readonly ttl?: string;
-};
-
-/**
- * The release a publication created, and the deployment that made it live.
- */
-export type PublishOutcome = {
-  readonly release: Release;
-  readonly deployment: Deployment;
-};
-
-/**
- * Publishing `.zitadel/` to one project: building the release, checking it, and
+ * Publishing `.zitadel/` to one project: building the bundle, checking it, and
  * making it live.
  *
  * @remarks
@@ -190,9 +164,7 @@ export type PublishOutcome = {
  * printing it, so the command words every warning and result.
  */
 export class Publisher {
-  private readonly releases: ReleaseService;
   private readonly configuration: ConfigurationService;
-  private readonly deployments: DeploymentService;
   private readonly variables: VariableService;
   private readonly origins: OriginService;
   private readonly schemas: SchemaService;
@@ -206,9 +178,7 @@ export class Publisher {
    * @param projectId - The project being published to.
    */
   constructor(client: ZitadelClient, projectId: string) {
-    this.releases = new ReleaseService(client, projectId);
     this.configuration = new ConfigurationService(client, projectId);
-    this.deployments = new DeploymentService(client, projectId);
     this.variables = new VariableService(client, projectId);
     this.origins = new OriginService(client, projectId);
     this.schemas = new SchemaService(client, projectId);
@@ -311,7 +281,7 @@ export class Publisher {
     });
     const context: StepContext = {
       cwd: request.cwd,
-      deployments: this.deployments,
+      configuration: this.configuration,
       variables: this.variables,
       schemas: this.schemas,
       users: this.users,
@@ -332,9 +302,9 @@ export class Publisher {
     // deploy alike, then the lockout check, which only matters when the diff
     // found schemas or flows changed.
     //
-    // Both run only against a release compared with what is live. A project's
-    // first release has no users to lock out and no live release to compare
-    // with, so asking after them would cost requests to answer nothing, and a
+    // Both run only against a bundle compared with what is live. A project's
+    // first deploy has no users to lock out and no live configuration to
+    // compare with, so asking after them would cost requests to answer nothing, and a
     // read refused on a project created moments ago would warn about a check
     // that was never worth running.
     const steps = request.compare ? [validateStep, diffStep, lockoutStep] : [validateStep];
@@ -361,22 +331,6 @@ export class Publisher {
   }
 
   /**
-   * Create the release a prepared bundle builds, without deploying it.
-   *
-   * @param request - The prepared bundle and the release's message.
-   * @returns The release, new or the one the content already built.
-   * @throws ConflictError when the content matches a release that was revoked.
-   */
-  async createRelease(request: ReleaseRequest): Promise<Release> {
-    return this.releases.create({
-      bundle: request.prepared.bundle,
-      message: request.message,
-      git_sha: request.prepared.gitSha,
-      git_dirty: request.prepared.gitDirty,
-    });
-  }
-
-  /**
    * Read the revision the primary origins serve, to prepare a deploy against.
    *
    * @returns The revision, or `null` for a project nothing was deployed to.
@@ -392,7 +346,7 @@ export class Publisher {
    * all of it or nothing changed.
    *
    * @param request - The prepared bundle, the message, and the revision it was prepared against.
-   * @returns Whether the deploy landed, lost a race, or met a revoked release.
+   * @returns Whether the deploy landed or lost a race.
    */
   async deploy(request: DeployRequest): Promise<DeployOutcome> {
     const publication = await this.configuration.apply({
@@ -407,36 +361,12 @@ export class Publisher {
   }
 
   /**
-   * Create the release and make it live on a pull-request build's preview URLs,
-   * each expiring after the given time to live.
-   *
-   * @param request - The prepared bundle, the message, the URLs and the time to live.
-   * @returns The release and the deployment that registered the previews.
-   */
-  async preview(request: PreviewRequest): Promise<PublishOutcome> {
-    const release = await this.createRelease(request);
-    // No time to live sends none: the key is dropped on the wire, and the
-    // server applies its default.
-    const deployment = await this.deployments.create({
-      release_id: release.id,
-      targets: [...request.urls],
-      message: request.message,
-      ttl: request.ttl,
-    });
-
-    return {
-      release,
-      deployment,
-    };
-  }
-
-  /**
    * Make a prepared bundle live on every primary origin, for a project nothing
    * has been deployed to yet. No guard is sent, because there is nothing to
    * race with.
    *
-   * @param request - The prepared bundle and the release's message.
-   * @returns The revision that is live, with its release and deployment.
+   * @param request - The prepared bundle and the change's message.
+   * @returns The revision that is live.
    */
   async deployInitial(request: ReleaseRequest): Promise<Applied> {
     return this.configuration.applyFirst({
@@ -456,7 +386,7 @@ export class Publisher {
   private static isReleaseBundle(
     bundle: ConfigurationBundle,
   ): bundle is ConfigurationBundle & ReleaseBundle {
-    return BuildReleaseBodySchema.shape.bundle.safeParse(bundle).success;
+    return SetConfigurationBodySchema.shape.bundle.safeParse(bundle).success;
   }
 
   /**
@@ -473,16 +403,16 @@ export class Publisher {
       return bundle;
     }
 
-    const issues = BuildReleaseBodySchema.shape.bundle.safeParse(bundle).error?.issues ?? [];
+    const issues = SetConfigurationBodySchema.shape.bundle.safeParse(bundle).error?.issues ?? [];
     const lines = issues.map((issue) => {
       const field = issue.path.join(".") || "(root)";
       return `  - bundle.${field} ${issue.message}`;
     });
     throw new PublishError(
-      `The release body does not match what the API takes, so nothing was sent:\n${lines.join("\n")}`,
+      `The bundle does not match what the API takes, so nothing was sent:\n${lines.join("\n")}`,
       {
         code: "E_VALIDATION",
-        reason: "publish-release-body-invalid",
+        reason: "publish-bundle-invalid",
         details: {
           issues,
         },

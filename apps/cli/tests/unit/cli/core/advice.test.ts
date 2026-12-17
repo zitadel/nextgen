@@ -882,7 +882,7 @@ describe("publish", () => {
       },
       {
         name: "a release body the API does not take, which has no advice",
-        error: refusal("publish-release-body-invalid", { issues: [] }),
+        error: refusal("publish-bundle-invalid", { issues: [] }),
         expected: {},
       },
     ];
@@ -1236,7 +1236,7 @@ describe("zitadel", () => {
     {
       reason: "second-descriptor",
       error: new ConfigError(
-        "A release carries at most one OAuth settings file, but .zitadel/oauth holds 2",
+        "A configuration holds at most one OAuth settings file, but .zitadel/oauth holds 2",
         {
           reason: "second-descriptor",
           details: { what: "OAuth settings file", directory: ".zitadel/oauth", count: 2 },

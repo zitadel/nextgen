@@ -228,7 +228,7 @@ describe("branding eject", () => {
         expect(data.resources).toBe(5);
       });
 
-      it("re-deploys the same release once the design is published", async () => {
+      it("re-deploys the same revision once the design is published", async () => {
         const app = await aSetUpApp();
         expect(await app.run(MINIMAL_DESIGN)).toSucceed();
         await app.addPrimaryOrigin();
@@ -236,7 +236,7 @@ describe("branding eject", () => {
 
         const after = await app.deployData();
 
-        expect(after.content_hash).toBe(before.content_hash);
+        expect(after.revision).toBe(before.revision);
       });
     });
 

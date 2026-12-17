@@ -84,14 +84,14 @@ export interface PlatformMock {
   cannotQueryUsers(): void;
 
   /**
-   * Refuses every release build as a server does a bundle whose schema names a
+   * Refuses every apply as a server does a bundle whose schema names a
    * property it does not have: `rel.invalid`, with the reason under
    * `details.resources`.
    */
   rejectsASchema(): void;
 
   /**
-   * Refuses every release build as a server does a bundle whose flow fails
+   * Refuses every apply as a server does a bundle whose flow fails
    * against its schema: `rel.invalid`, with the reason under the resource's
    * own `details`.
    */
@@ -99,13 +99,13 @@ export interface PlatformMock {
 
   /**
    * Answers as a server from before the sign-up policy: an evaluation of one,
-   * and a release build that carries one, are refused as malformed
+   * and an apply that carries one, are refused as malformed
    * (`req.invalid`), because the server does not know the operation.
    */
   predatesTheSignupPolicy(): void;
 
   /**
-   * Refuses every release build as a server does a bundle whose connection
+   * Refuses every apply as a server does a bundle whose connection
    * changes a field fixed for the life of the connection: `rel.invalid`, with
    * the field named in the resource's own `details`.
    */
@@ -144,13 +144,10 @@ export interface PlatformMock {
   /** Makes the project's variables unreadable while everything else answers. */
   cannotListVariables(): void;
 
-  /** Makes the project's live previews unreadable while everything else answers. */
-  cannotListPreviews(): void;
-
   /**
    * Refuses every read of a variable, as a credential without `variable.read`
-   * does, while a deployment and the project still answer. A command that reads
-   * a deployment must not need that permission to do it.
+   * does, while the configuration and the project still answer. A command that
+   * reads the configuration must not need that permission to do it.
    */
   refusesVariableReads(): void;
 
@@ -173,7 +170,7 @@ export interface PlatformMock {
   mintsAHostileProjectId(): string;
 
   /**
-   * Answers every deployment read and write with an origin holding a terminal
+   * Answers every apply of a configuration with an origin holding a terminal
    * escape sequence, as a compromised server would. Whatever renders it must
    * spell it out rather than let it drive the reader's terminal.
    *
@@ -184,7 +181,7 @@ export interface PlatformMock {
   /**
    * Answers a project read with an origin pattern holding a terminal escape
    * sequence, which is what a command printing the project's own origins names
-   * rather than a deployment's targets.
+   * rather than the origins a deploy reached.
    *
    * Faithful for a caller reading the origins and nothing else: the body holds
    * those and the project's own name, not the secrets the real read also
@@ -195,15 +192,6 @@ export interface PlatformMock {
   admitsAHostileOriginPattern(): string;
 
   /**
-   * Answers a release build with a content hash holding a terminal escape
-   * sequence, before the colon that names its algorithm, which is the part a
-   * shortened hash keeps whole.
-   *
-   * @returns The hash it will answer with.
-   */
-  buildsAReleaseWithAHostileHash(): string;
-
-  /**
    * Answers every apply of a configuration with a revision and an origin
    * that each hold a terminal escape sequence, as a compromised server
    * would. The revision holds it before the colon that names its algorithm,
@@ -212,21 +200,6 @@ export interface PlatformMock {
    * @returns The origin and the revision it will answer with.
    */
   appliesAHostileConfiguration(): { origin: string; hash: string };
-
-  /**
-   * Answers a release revoke with an id holding a terminal escape sequence.
-   *
-   * @returns The id it will answer with.
-   */
-  revokesAHostileReleaseId(): string;
-
-  /**
-   * Answers a release revoke with `409 rel.in_use` naming a primary origin that
-   * holds a terminal escape sequence.
-   *
-   * @returns The origin it will name.
-   */
-  refusesRevokeNamingAHostileOrigin(): string;
 
   /**
    * Answers a user query with a page cursor holding a terminal escape
@@ -328,9 +301,6 @@ export interface PlatformMock {
   /** Records every published branding revision, which the mock does not keep. */
   capturesBrandingPublishes(): Captured<Record<string, unknown>>;
 
-  /** Records every rollback request's body, then lets the platform answer it. */
-  capturesRollbacks(): Captured<Record<string, unknown>>;
-
   /**
    * Publishes `version` as the CLI's latest on the npm registry, and on GitHub
    * the releases that carry `breaking`, a note per version.
@@ -420,17 +390,15 @@ export function usePlatformMock(): PlatformMock {
     );
   };
 
-  // A bundle is refused the same way wherever it is sent: `deploy` applies
-  // it, `release create` builds it.
-  const refuseReleases = (resources: readonly Record<string, unknown>[]) => {
-    const refuse = () =>
-      HttpResponse.json(
-        { code: "rel.invalid", message: "release: invalid", details: { resources } },
-        { status: 400 },
-      );
+  // A bundle is refused where `deploy` applies it.
+  const refuseBundles = (resources: readonly Record<string, unknown>[]) => {
     server.use(
-      http.post("*/projects/:project_id/releases/build", refuse),
-      http.put("*/projects/:project_id/configuration", refuse),
+      http.put("*/projects/:project_id/configuration", () =>
+        HttpResponse.json(
+          { code: "rel.invalid", message: "release: invalid", details: { resources } },
+          { status: 400 },
+        ),
+      ),
     );
   };
 
@@ -481,7 +449,7 @@ export function usePlatformMock(): PlatformMock {
     },
 
     rejectsASchema() {
-      refuseReleases([
+      refuseBundles([
         {
           kind: "schema",
           handle: "human-user",
@@ -507,25 +475,18 @@ export function usePlatformMock(): PlatformMock {
         http.post("*/projects/:project_id/policies/evaluate", async ({ request }) => {
           return isSignupPolicy(await request.clone().json()) ? unknownOperation() : undefined;
         }),
-        ...(["post", "put"] as const).map((method) => {
-          const path =
-            method === "post"
-              ? "*/projects/:project_id/releases/build"
-              : "*/projects/:project_id/configuration";
-          return http[method](path, async ({ request }) => {
-            const body = z
-              .object({ bundle: z.object({ policies: z.array(z.unknown()).optional() }) })
-              .safeParse(await request.clone().json());
-            const carriesOne =
-              body.success && (body.data.bundle.policies ?? []).some(isSignupPolicy);
-            return carriesOne ? unknownOperation() : undefined;
-          });
+        http.put("*/projects/:project_id/configuration", async ({ request }) => {
+          const body = z
+            .object({ bundle: z.object({ policies: z.array(z.unknown()).optional() }) })
+            .safeParse(await request.clone().json());
+          const carriesOne = body.success && (body.data.bundle.policies ?? []).some(isSignupPolicy);
+          return carriesOne ? unknownOperation() : undefined;
         }),
       );
     },
 
     rejectsAFlow() {
-      refuseReleases([
+      refuseBundles([
         {
           kind: "flow",
           handle: "default-login",
@@ -539,7 +500,7 @@ export function usePlatformMock(): PlatformMock {
     },
 
     rejectsAConnection() {
-      refuseReleases([
+      refuseBundles([
         {
           kind: "idp",
           handle: "google",
@@ -598,62 +559,6 @@ export function usePlatformMock(): PlatformMock {
       return id;
     },
 
-    servesAHostileOrigin() {
-      const origin = `${PRIMARY_ORIGIN}\u001b[2Jwiped`;
-      const deployment = (id: string) => {
-        return {
-          id,
-          project_id: "proj_1",
-          release_id: "rel_1",
-          kind: "deploy",
-          status: "live",
-          deployed_at: "2026-01-01T00:00:00Z",
-          metadata: { reason: "deploy" },
-          targets: [{ origin }],
-        };
-      };
-      server.use(
-        http.post("*/projects/:project_id/deployments", () => {
-          return HttpResponse.json(deployment("dep_hostile"), { status: 201 });
-        }),
-        http.get("*/projects/:project_id/deployments/:deploymentId", ({ params }) => {
-          return HttpResponse.json(deployment(String(params.deploymentId)));
-        }),
-        // The list too, so what a resolve reads carries the origin as surely
-        // as a read of one deployment does. Built from the ids the store
-        // already holds, so a read of the deployment it names still answers,
-        // and the newest of them because that is what the live list answers:
-        // the snapshot is already sorted newest first.
-        http.get("*/projects/:project_id/deployments", () => {
-          return HttpResponse.json({
-            deployments: snapshotPlatformStore()
-              .deploymentIds.slice(0, 1)
-              .map((id) => {
-                return deployment(id);
-              }),
-            next_page_token: null,
-          });
-        }),
-      );
-      return origin;
-    },
-
-    buildsAReleaseWithAHostileHash() {
-      const hash = `sha256\u001b[2Jwiped:${"a".repeat(64)}`;
-      server.use(
-        http.post("*/projects/:project_id/releases/build", () => {
-          return HttpResponse.json({
-            id: "rel_1",
-            project_id: "proj_1",
-            content_hash: hash,
-            created_at: "2026-01-01T00:00:00Z",
-            revoked_at: null,
-          });
-        }),
-      );
-      return hash;
-    },
-
     appliesAHostileConfiguration() {
       const origin = `${PRIMARY_ORIGIN}\u001b[2Jwiped`;
       const hash = `sha256\u001b[2Jwiped:${"a".repeat(64)}`;
@@ -666,43 +571,14 @@ export function usePlatformMock(): PlatformMock {
             dry_run: false,
             changes: [],
             origins: [origin],
-            release_id: "rel_1",
-            deployment_id: "dep_hostile",
           });
         }),
       );
       return { origin, hash };
     },
 
-    revokesAHostileReleaseId() {
-      const id = "rel-\u001b[2Jwiped";
-      server.use(
-        http.post("*/projects/:project_id/releases/:releaseId/revoke", () => {
-          return HttpResponse.json({
-            id,
-            content_hash: "sha256:hostile",
-            revoked_at: "2026-01-01T00:00:00Z",
-          });
-        }),
-      );
-      return id;
-    },
-
-    refusesRevokeNamingAHostileOrigin() {
-      const origin = "https://evil\u001b[2Jwiped.example.com";
-      server.use(
-        http.post("*/projects/:project_id/releases/:releaseId/revoke", () => {
-          return HttpResponse.json(
-            {
-              code: "rel.in_use",
-              message: "release: still served by an origin",
-              details: { origins: [{ origin, deployment_id: "dep_1", kind: "primary" }] },
-            },
-            { status: 409 },
-          );
-        }),
-      );
-      return origin;
+    servesAHostileOrigin() {
+      return this.appliesAHostileConfiguration().origin;
     },
 
     pagesWithAHostileCursor() {
@@ -797,7 +673,6 @@ export function usePlatformMock(): PlatformMock {
         );
       };
       server.use(
-        http.get("*/projects/:project_id/deployments/:deploymentId/variables", refuse),
         http.get("*/projects/:project_id/variables", refuse),
         http.get("*/projects/:project_id/variables/:name", refuse),
       );
@@ -807,14 +682,6 @@ export function usePlatformMock(): PlatformMock {
       server.use(
         http.get("*/projects/:project_id/variables", () =>
           HttpResponse.json({ code: "internal", message: "boom" }, { status: 500 }),
-        ),
-      );
-    },
-
-    cannotListPreviews() {
-      server.use(
-        http.get("*/projects/:projectId/previews", () =>
-          HttpResponse.json({ code: "unavailable", message: "down" }, { status: 503 }),
         ),
       );
     },
@@ -949,28 +816,6 @@ export function usePlatformMock(): PlatformMock {
         },
         get last() {
           return published.at(-1);
-        },
-      };
-    },
-
-    capturesRollbacks() {
-      const requests: JsonObject[] = [];
-      server.use(
-        http.post("*/projects/:project_id/deployments/:id/rollback", async ({ request }) => {
-          const text = await request.clone().text();
-          requests.push(text === "" ? {} : toJsonObject(JSON.parse(text), "The rollback request"));
-          return undefined;
-        }),
-      );
-      return {
-        get all() {
-          return requests;
-        },
-        get count() {
-          return requests.length;
-        },
-        get last() {
-          return requests.at(-1);
         },
       };
     },

@@ -342,7 +342,7 @@ describe("auth-method password enable", () => {
 
           await app.enableMethod("password");
 
-          expect((await app.deployData()).content_hash).toBe(before.content_hash);
+          expect((await app.deployData()).revision).toBe(before.revision);
         });
       });
 

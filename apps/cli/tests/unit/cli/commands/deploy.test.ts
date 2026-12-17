@@ -9,7 +9,7 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import {
-  aProjectWithTwoDeploys,
+  aProjectReadyToDeploy,
   PLATFORM_URL,
   usePlatformServer,
 } from "@tests/helpers/platform-project";
@@ -38,7 +38,7 @@ describe("deploy", () => {
   const { server } = usePlatformServer();
 
   it("guards the deploy with the revision the project served when it was checked", async () => {
-    const project = await aProjectWithTwoDeploys("zitadel-deploy-");
+    const project = await aProjectReadyToDeploy("zitadel-deploy-");
     await mkdir(join(project.cwd, ".zitadel/schemas"), { recursive: true });
     await writeFile(
       join(project.cwd, DEFAULT_SCHEMA_CONFIG_PATH),
@@ -59,8 +59,6 @@ describe("deploy", () => {
             dry_run: false,
             changes: [],
             origins: [PRIMARY_ORIGIN],
-            release_id: "rel_1",
-            deployment_id: "dep_1",
           });
         },
       ),
@@ -81,7 +79,7 @@ describe("deploy", () => {
   });
 
   it("reports the revision that raced in on a conflict", async () => {
-    const project = await aProjectWithTwoDeploys("zitadel-deploy-");
+    const project = await aProjectReadyToDeploy("zitadel-deploy-");
     await mkdir(join(project.cwd, ".zitadel/schemas"), { recursive: true });
     await writeFile(
       join(project.cwd, DEFAULT_SCHEMA_CONFIG_PATH),

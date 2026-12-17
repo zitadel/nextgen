@@ -1,6 +1,8 @@
-import { CfgConflictError, RelRevokedError } from "@zitadel/api/generated/errors";
+import { CfgConflictError } from "@zitadel/api/generated/errors";
 import type {
   GetConfiguration200,
+  GetConfiguration200ResourcesItem,
+  GetConfiguration200ResourcesItemKind,
   SetConfiguration200ChangesItem,
   SetConfiguration409,
   SetConfigurationBody,
@@ -13,6 +15,12 @@ import { ConflictError, UnavailableError } from "@/lib/backend/errors";
 
 /** What a project's primary origins serve, as a read returns it. */
 export type LiveConfiguration = Readonly<GetConfiguration200>;
+
+/** One resource the project serves: its kind, its handle and the revision. */
+export type ServedResource = Readonly<GetConfiguration200ResourcesItem>;
+
+/** The kinds of resource a configuration holds. */
+export type ServedResourceKind = GetConfiguration200ResourcesItemKind;
 
 /** One resource an apply added, changed or removed. */
 type ConfigurationChange = Readonly<SetConfiguration200ChangesItem>;
@@ -32,14 +40,12 @@ export type ApplyInput = Readonly<
 >;
 
 /**
- * What an apply made live: the revision the project serves, the release and
- * the deployment that hold it, and the primary origins it is live on.
- * `changed` is false when the project served the bundle already.
+ * What an apply made live: the revision the project serves and the primary
+ * origins it is live on. `changed` is false when the project served the
+ * bundle already.
  */
 export type Applied = Readonly<{
   revision: string;
-  releaseId: string;
-  deploymentId: string;
   origins: readonly string[];
   previousRevision: string | null;
   changed: boolean;
@@ -112,8 +118,6 @@ export class ConfigurationService extends ApiService {
    *
    * @param input - The bundle, its message and commit.
    * @returns What is live.
-   * @throws ConflictError when the content was released before and that
-   *   release was revoked: a revoked release can never be served.
    */
   async applyFirst(input: Omit<ApplyInput, "expectedRevision">): Promise<Applied> {
     return this.send(input);
@@ -126,9 +130,7 @@ export class ConfigurationService extends ApiService {
    *
    * @param input - The bundle, its message and commit, and the guard.
    * @returns Whether it deployed or lost a race.
-   * @throws ConflictError when the content was released before and that
-   *   release was revoked, which is not a race: trying again fails the same way.
-   * @throws BackendError for any other failure.
+   * @throws BackendError for any failure but the race.
    */
   async apply(input: ApplyInput): Promise<ApplyResult> {
     try {
@@ -153,22 +155,12 @@ export class ConfigurationService extends ApiService {
    */
   private async send(input: ApplyInput): Promise<Applied> {
     const { expectedRevision, ...body } = input;
-    const result = await this.client
-      .setConfiguration(this.projectId, {
-        ...body,
-        // Left out, not null: null asks for a project nothing was applied to.
-        ...(expectedRevision === undefined ? {} : { expected_revision: expectedRevision }),
-      })
-      .catch((error: unknown) => {
-        if (error instanceof ConflictError && error.cause instanceof RelRevokedError) {
-          throw new ConflictError(
-            "This content was already released, and that release is revoked",
-            { refused: "backend-release-revoked", cause: error },
-          );
-        }
-        throw error;
-      });
-    if (result.revision === null || result.release_id === null || result.deployment_id === null) {
+    const result = await this.client.setConfiguration(this.projectId, {
+      ...body,
+      // Left out, not null: null asks for a project nothing was applied to.
+      ...(expectedRevision === undefined ? {} : { expected_revision: expectedRevision }),
+    });
+    if (result.revision === null) {
       // Only a dry run leaves these out, and this asks for none.
       throw new UnavailableError(
         "The server applied the configuration and did not name what it made live",
@@ -176,8 +168,6 @@ export class ConfigurationService extends ApiService {
     }
     return {
       revision: result.revision,
-      releaseId: result.release_id,
-      deploymentId: result.deployment_id,
       origins: result.origins,
       previousRevision: result.previous_revision,
       changed: result.changed,

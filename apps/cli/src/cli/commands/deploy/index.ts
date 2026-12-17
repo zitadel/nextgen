@@ -122,11 +122,11 @@ export function missingPrimaryOrigin(input: {
 /**
  * The action a lockout refusal names: "Cannot … without --force".
  */
-const LOCKOUT_ACTION = "deploy a release that leaves existing users unable to sign in";
+const LOCKOUT_ACTION = "deploy a change that leaves existing users unable to sign in";
 
 const NEEDS_MESSAGE_REFUSAL = {
   message: "A deploy needs a message in non-interactive mode",
-  hint: "Pass -m/--message with a short summary of what this release changes, or deploy from a clean git commit.",
+  hint: "Pass -m/--message with a short summary of what this deploy changes, or deploy from a clean git commit.",
 } as const satisfies Refusal;
 
 /** How a project with nowhere to land a deploy is refused. */
@@ -143,7 +143,7 @@ const NO_PRIMARY_ORIGIN_REFUSAL = {
  *
  * @param deployed - The directory that was deployed.
  * @param message - The message the deploy was given, if any.
- * @param referenced - The files the release inlines from outside `.zitadel/`.
+ * @param referenced - The files the bundle inlines from outside `.zitadel/`.
  * @returns `git add` then `git commit` of `.zitadel/` and those files, one after the other.
  */
 function commitConfig(
@@ -175,8 +175,8 @@ function commitConfig(
 /**
  * `zitadel deploy` — publish `.zitadel/` to the project's primary origins.
  *
- * It assembles a release bundle from the files on disk, validates it and syncs
- * identity-provider connections, shows what changed since the live release as a
+ * It assembles a bundle from the files on disk, validates it and syncs
+ * identity-provider connections, shows what changed since the live configuration as a
  * git diff, then applies the bundle to every primary origin in one request:
  * the project serves all of it or nothing changed (primary origins are never
  * named one by one). The deploy is refused when the project serves another
@@ -185,12 +185,12 @@ function commitConfig(
  */
 export default class Deploy extends Telemetered(
   RemoveCommand(
-    "Deploy even when the release leaves existing users unable to sign in, without asking. Required for that when non-interactive.",
+    "Deploy even when the change leaves existing users unable to sign in, without asking. Required for that when non-interactive.",
   ),
 ) {
   static override description =
-    "Apply your local configuration to Zitadel.\n\nBuilds a release from .zitadel/ and deploys it to the project. Use --dry-run to preview what would change.";
-  static override group = CommandGroups.releases;
+    "Apply your local configuration to Zitadel.\n\nApplies .zitadel/ as the project's whole configuration. Use --dry-run to preview what would change.";
+  static override group = CommandGroups.configuration;
   static override groupOrder = 1;
 
   static override examples = [
@@ -204,7 +204,7 @@ export default class Deploy extends Telemetered(
     })({
       char: "m",
       description:
-        "A short summary of what this release changes. Defaults to the pull request's title or the current commit's subject.",
+        "A short summary of what this deploy changes. Defaults to the pull request's title or the current commit's subject.",
     }),
   };
 
@@ -212,7 +212,7 @@ export default class Deploy extends Telemetered(
    * Says what the command would do, without doing it.
    *
    * A dry run records nothing, so it needs no message. It asks nobody about the
-   * users the release leaves unable to sign in, as it writes nothing, but it
+   * users the change leaves unable to sign in, as it writes nothing, but it
    * still refuses where the real run would refuse without asking, so a preview
    * never passes a deploy that then fails; its re-run keeps `--dry-run`. It
    * never reaches the deploy, so it is exempt from the primary origin check.
@@ -247,7 +247,7 @@ export default class Deploy extends Telemetered(
     const resources = `${resourceCount} ${new Intl.PluralRules("en").select(resourceCount) === "one" ? "resource" : "resources"}`;
     const result = dryRunResult({
       verb: "deploy",
-      topic: "release",
+      topic: "configuration",
       noun: resources,
       next: await this.again("deploy", {
         without: ["dryRun"],
@@ -260,7 +260,6 @@ export default class Deploy extends Telemetered(
       data: {
         ...(result.data as object),
         resources: resourceCount,
-        targets: "primary",
         ...prepared.report,
       },
       summary: {
@@ -271,7 +270,7 @@ export default class Deploy extends Telemetered(
   }
 
   /**
-   * Publishes the release and deploys it.
+   * Applies the bundle to the project.
    *
    * The message says why the deploy happened: the one it was given, or the one
    * its environment implies. Interactively it can be left off; a scripted run
@@ -288,11 +287,11 @@ export default class Deploy extends Telemetered(
    * again is the one as it was typed (message and `--force` included), so a
    * retry asks for the same thing.
    *
-   * A release pins content, but its git provenance is only exact when the files
-   * it is built from were committed, so a build from a dirty file is recorded
-   * as approximate and warned about, which lets the reader know the commit is
-   * approximate. A change to any other file in the repository does not count.
-   * Once the release is live, committing keeps what was deployed in git.
+   * The project records the commit a deploy came from, but that is only exact
+   * when the files it read were committed, so a deploy from a dirty file is
+   * recorded as approximate and warned about. A change to any other file in the
+   * repository does not count. Once the deploy is live, committing keeps what
+   * was deployed in git.
    *
    * @param input - The flags and arguments the command accepts.
    * @returns The envelope of the run.
@@ -335,7 +334,7 @@ export default class Deploy extends Telemetered(
 
     if (prepared.gitDirty) {
       warnings.report(
-        "A file this release is built from has uncommitted changes, so this release records its commit as approximate and the next deploy cannot diff against it. Commit before you deploy to keep the diff exact.",
+        "A file this deploy reads has uncommitted changes, so the project records its commit as approximate and the next deploy cannot diff against it. Commit before you deploy to keep the diff exact.",
       );
     }
 
@@ -361,12 +360,6 @@ export default class Deploy extends Telemetered(
               publication.current === undefined
                 ? undefined
                 : { current_revision: publication.current },
-            nextCommands: [
-              this.suggest({
-                id: "deployment:list",
-                flags: { live: true },
-              }),
-            ],
           },
         );
       }
@@ -383,7 +376,7 @@ export default class Deploy extends Telemetered(
     this.annotate({ origin_count: servedOrigins.length });
 
     const title = `Deployed ${resources}`;
-    const released = `Release ${escapeControlCharacters(abbreviate(publication.revision))} is now live`;
+    const released = `Revision ${escapeControlCharacters(abbreviate(publication.revision))} is now live`;
     const live =
       servedOrigins.length > 0
         ? `${released} on ${new Intl.ListFormat("en", { type: "conjunction" }).format(
@@ -397,9 +390,7 @@ export default class Deploy extends Telemetered(
       status: "ok",
       data: {
         title,
-        release_id: publication.releaseId,
-        content_hash: publication.revision,
-        deployment_id: publication.deploymentId,
+        revision: publication.revision,
         resources: resourceCount,
         origins: servedOrigins,
         ...prepared.report,
@@ -410,19 +401,16 @@ export default class Deploy extends Telemetered(
         lines: [...diff, ...(diff.length === 0 ? [] : [""]), live],
       },
       next: {
-        commands: [
-          this.suggest({ id: "deployment:list" }),
-          ...(prepared.gitDirty ? [commitConfig(this.cwd, message, prepared.referenced)] : []),
-        ],
+        commands: prepared.gitDirty ? [commitConfig(this.cwd, message, prepared.referenced)] : [],
       },
     };
   }
 
   /**
-   * Reports what preparing the release found and says the notices a person
+   * Reports what preparing the bundle found and says the notices a person
    * reads before the steps that can fail or be declined.
    *
-   * @param prepared - The prepared release.
+   * @param prepared - The prepared bundle.
    * @returns The notices as the lines a result carries, which are none on a
    *   terminal, where they were just said.
    */
@@ -435,7 +423,7 @@ export default class Deploy extends Telemetered(
   }
 
   /**
-   * Reports the existing users the release leaves unable to sign in, and
+   * Reports the existing users the change leaves unable to sign in, and
    * words the question that asks whether to go ahead anyway.
    *
    * @param lockouts - What the lockout check found.

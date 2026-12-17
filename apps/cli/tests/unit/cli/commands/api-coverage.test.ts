@@ -49,19 +49,14 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   readyz: "readiness probe, not a resource",
   flows: "the runtime login flow protocol, driven by the login UI and the SDKs",
   auth_attempts: "the runtime authentication protocol, driven by the login UI and the SDKs",
-  // Deployments are acts, not files: `zitadel deploy` makes one as part of
-  // setting what the project serves, and `zitadel deployment` makes a release
-  // live and reads the history. Registry CRUD would offer a `create` that
-  // skips the release construction those commands exist to do.
-  deployments: "made by `zitadel deploy` and `zitadel deployment`, not registry CRUD (#529)",
   members: "who can act on a project; no command reads them yet",
   claim: "the browser claim flow, driven by `zitadel claim`",
   search: "finds resources across types (ADR 087); a `zitadel search` command is not built yet",
-  // OAuth settings are written only through a release, so there is nothing to
-  // create or update here; reading them is `zitadel oauth`'s, which comes with
-  // the authorization server (#2793).
+  // OAuth settings are written only by applying the configuration, so there is
+  // nothing to create or update here; reading them is `zitadel oauth`'s, which
+  // comes with the authorization server (#2793).
   oauth_settings:
-    "written only through a release; the CLI command comes with `zitadel oauth` (#2793)",
+    "written only by applying the configuration; the CLI command comes with `zitadel oauth` (#2793)",
 };
 
 /**
@@ -86,21 +81,12 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // generated surface; recorded as a question rather than implied to be owned.
   completeProjectClaim: "part of the claim flow, but currently called by no command — unresolved",
   getProjectClaimWindow: "part of the claim flow, but currently called by no command — unresolved",
-  // A preview exists only through a deployment to it, so it has no create to
-  // offer; listing and removing it are `zitadel preview`'s.
-  listProjectPreviews: "previews are listed by `zitadel preview` (#1312)",
-  removeProjectPreview: "previews are removed by `zitadel preview` (#1312)",
 
   // Individual resource writes are not made here: `deploy` sends the whole
   // `.zitadel/` as one bundle (ADR 035), so the per-kind create endpoints are
   // never called by the CLI.
   publishSchema: "configuration is written from .zitadel/ as one bundle (deploy, ADR 035)",
   publishBranding: "configuration is written from .zitadel/ as one bundle (deploy, ADR 035)",
-  // `release create` builds a release from the `.zitadel/` bundle via
-  // `buildRelease` (`POST /releases/build`); pinning pre-existing revision ids
-  // with `createRelease` is not a CLI flow.
-  createRelease:
-    "the CLI builds from a bundle via buildRelease, not by pinning revision ids (ADR 035)",
   publishFlowDefinition: "configuration is written from .zitadel/ as one bundle (deploy, ADR 035)",
 
   // Replacing a leaked client secret has no command of its own yet; `zitadel api
@@ -229,11 +215,9 @@ const REFS = ["ID", "sch_1", "flowdef_1", "pol_1", "https://example.com/schema.j
  * is a map keyed by name rather than rows, and the write is one RFC 7386 merge
  * where `null` removes — an upsert, which is why the commands use `set` rather
  * than create and update, as `gh variable set` does (ADR 062, ADR 064).
- * `variable resolve` reads a deployment's frozen map, which is a deployment
- * operation served by a variable command.
  */
 const STANDALONE: Readonly<Record<string, readonly string[]>> = {
-  variables: ["variable/set", "variable/get", "variable/list", "variable/rm", "variable/resolve"],
+  variables: ["variable/set", "variable/get", "variable/list", "variable/rm"],
   // Origins are nested under a project rather than a root collection, so they
   // have no `/origins/query` grammar; the hand-written commands add, list (off
   // the project) and remove one pattern at a time.
@@ -242,20 +226,6 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   // makes after reading the revision the project serves now, so that a deploy
   // which lost a race is refused instead of overwriting the other one.
   configuration: ["deploy"],
-  // A release is built from `.zitadel/` and posted as one bundle (`release
-  // create`), looked up and revoked by id. The registry serves `release
-  // list`/`get`; the acts of building and revoking are these.
-  releases: ["release/create", "release/revoke"],
-  // A deployment is an act, not a file: `deploy` and `deployment create` make a
-  // release live, `deployment list`/`get` read the history, `deployment
-  // rollback` re-applies one. The operations live in the `lib/backend` wrappers
-  // these commands call, which {@link standaloneOperations} scans too.
-  deployments: ["deployment/create", "deployment/list", "deployment/get", "deployment/rollback"],
-  // A preview is written by a preview deployment, not created directly: `preview`
-  // deploys to the preview URLs, `preview list` reads the live ones and
-  // `preview rm` removes one. `preview` reaches the release/deployment
-  // operations through the `lib/backend` wrappers scanned above.
-  previews: ["preview/index", "preview/list", "preview/rm"],
   // An invitation is made, read and cancelled but never updated, and `create`
   // asks questions the registry's create does not (ADR 086 §8).
   invitations: ["invitation/create", "invitation/list", "invitation/get", "invitation/cancel"],
@@ -286,26 +256,11 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * The publish-pipeline modules the deploy/release/deployment commands call into.
- * Their `client.<operation>(` call sites are the evidence those commands reach
- * the release and deployment operations, the same way a command's own call site
- * is for the registry.
- */
-const PIPELINE_SOURCES: readonly string[] = [
-  "lib/backend/services/release.ts",
-  "lib/backend/services/deployment.ts",
-  "lib/backend/services/origin.ts",
-  "lib/publish/steps/diff.ts",
-  "lib/publish/steps/idp-checks.ts",
-];
-
-/**
  * The client operations each standalone command calls, read from its source
  * and keyed by its command (`variable set`). The registry's evidence is which
  * client properties its verbs touch; a `client.<operation>(` call site is the
  * same evidence, so a command that stops calling an operation leaves that
- * operation unaccounted and this test fails. The release and deployment
- * commands reach their operations through the pipeline modules above.
+ * operation unaccounted and this test fails.
  */
 const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, ReadonlySet<string>>> => {
   const callsIn = async (path: string): Promise<string[]> => {
@@ -346,19 +301,13 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
       return [...(await callsIn(join(base, "index.ts"))), ...beside.flat()];
     }
   };
-  const pipeline = (
-    await Promise.all(
-      PIPELINE_SOURCES.map((file) => callsIn(join(import.meta.dirname, "../../../../src", file))),
-    )
-  ).flat();
   const serviceCalls = async (file: string): Promise<string[]> =>
     callsIn(join(import.meta.dirname, "../../../../src/lib/backend", file));
   /** The services a group of commands reaches the API through, instead of calling it themselves. */
   const SERVICES: Readonly<Record<string, readonly string[]>> = {
     configuration: ["services/configuration.ts", "services/origin.ts"],
     origin: ["services/origin.ts"],
-    variables: ["services/variable.ts", "services/deployment.ts", "services/origin.ts"],
-    previews: ["services/preview.ts", "services/origin.ts"],
+    variables: ["services/variable.ts", "services/origin.ts"],
     invitations: ["services/invitation.ts"],
     personalAccessTokens: ["services/personal-access-token.ts"],
     teamMemberships: ["services/team.ts", "services/user.ts"],
@@ -369,9 +318,8 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
       Object.entries(STANDALONE).flatMap(([group, commands]) =>
         commands.map(async (command): Promise<[string, ReadonlySet<string>]> => {
           const own = await callsInCommand(command);
-          const viaPipeline = group === "releases" || group === "deployments" ? pipeline : [];
           const viaService = (await Promise.all((SERVICES[group] ?? []).map(serviceCalls))).flat();
-          return [command.replaceAll("/", " "), new Set([...own, ...viaPipeline, ...viaService])];
+          return [command.replaceAll("/", " "), new Set([...own, ...viaService])];
         }),
       ),
     ),
@@ -677,9 +625,6 @@ describe("the CLI covers the API client", () => {
  * entry cannot outlive the sharing that justifies it.
  */
 const SHARES_OPERATION: Readonly<Record<string, string>> = {
-  // Reads the project to resolve the preview URLs it deploys to; the deploy
-  // itself is `POST /deployments`, which names `deployment create`.
-  "preview index": "project get",
   // Reads the project to report its origin patterns; `project get` is the
   // command the reference shows for `GET /projects/{id}`.
   "origin list": "project get",

@@ -1,7 +1,4 @@
-import type {
-  GetVariable200,
-  ListDeployments200DeploymentsItem,
-} from "@zitadel/api/generated/model";
+import type { GetConfiguration200, GetVariable200 } from "@zitadel/api/generated/model";
 
 import type { Answer } from "@tests/helpers/api-answers";
 
@@ -11,41 +8,32 @@ import type { Answer } from "@tests/helpers/api-answers";
 export const PROJECT_ID = "proj_1";
 
 /**
- * The primary origin that {@link aDeployment} serves from and that the mock
- * project helpers register.
+ * The primary origin that the mock project helpers register.
  */
 export const PRIMARY_ORIGIN = "https://app.acme.com";
 
 /**
- * The preview pattern the preview fixtures register, which admits
- * {@link PREVIEW_URL}.
+ * The preview pattern the preview fixtures register.
  */
 export const PREVIEW_PATTERN = "https://*-acme.vercel.app";
 
 /**
- * A preview URL that {@link PREVIEW_PATTERN} admits.
- */
-export const PREVIEW_URL = "https://x-acme.vercel.app";
-
-/**
- * A deployment as the API answers one: `dep_1`, serving `rel_1` live on the
- * primary origin {@link PRIMARY_ORIGIN}.
+ * What a project serves, as the configuration read answers it: revision
+ * `sha256:1`, applied from no commit, serving no resources.
  *
  * @param overrides - Fields to set in place of the defaults.
- * @returns The deployment record.
+ * @returns The served configuration.
  */
-export function aDeployment(
-  overrides: Answer<ListDeployments200DeploymentsItem> = {},
-): Answer<ListDeployments200DeploymentsItem> {
+export function aLiveConfiguration(
+  overrides: Answer<GetConfiguration200> = {},
+): Answer<GetConfiguration200> {
   return {
-    id: "dep_1",
-    project_id: PROJECT_ID,
-    release_id: "rel_1",
-    kind: "primary",
-    status: "live",
-    deployed_at: "2026-01-01T00:00:00Z",
-    targets: [{ origin: PRIMARY_ORIGIN }],
-    metadata: { reason: "deploy" },
+    revision: "sha256:1",
+    applied_at: "2026-01-01T00:00:00Z",
+    message: null,
+    git_sha: null,
+    git_dirty: false,
+    resources: [],
     ...overrides,
   };
 }

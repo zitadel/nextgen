@@ -343,7 +343,7 @@ describe("auth-method passkey enable", () => {
 
           await app.enableMethod("passkey");
 
-          expect((await app.deployData()).content_hash).toBe(before.content_hash);
+          expect((await app.deployData()).revision).toBe(before.revision);
         });
       });
 
@@ -361,7 +361,7 @@ describe("auth-method passkey enable", () => {
 
           await app.enableMethod("passkey");
 
-          const [first, again] = await app.releasesOfTwoDeploys();
+          const [first, again] = await app.revisionsOfTwoDeploys();
           expect(again).toBe(first);
         });
       });

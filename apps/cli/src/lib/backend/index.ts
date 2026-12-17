@@ -31,8 +31,14 @@ export { ReqInvalidError } from "@zitadel/api/generated/errors";
 export { AuthAttemptService } from "./services/auth-attempt";
 export { BrandingService } from "./services/branding";
 export { ClaimService } from "./services/claim";
-export { type Applied, type ApplyResult, ConfigurationService } from "./services/configuration";
-export { Deployment, DeploymentService } from "./services/deployment";
+export {
+  type Applied,
+  type ApplyResult,
+  ConfigurationService,
+  type LiveConfiguration,
+  type ServedResource,
+  type ServedResourceKind,
+} from "./services/configuration";
 export { FlowService } from "./services/flow";
 export { IdpService } from "./services/idp";
 export {
@@ -52,16 +58,7 @@ export {
 } from "./services/personal-access-token";
 export { OriginService, Origins } from "./services/origin";
 export { type PolicyEvaluation, PolicyService } from "./services/policy";
-export { PreviewService } from "./services/preview";
 export { type CreatedProject, ProjectService } from "./services/project";
-export {
-  type Release,
-  type ReleaseInput,
-  type ReleasePointer,
-  type ReleasePointerKind,
-  type ReleaseRecord,
-  ReleaseService,
-} from "./services/release";
 export { SchemaService } from "./services/schema";
 export { PlatformAdminService } from "./services/platform-admin";
 export { TEAM_ROLE_NAMES, TeamService, type TeamRoleName } from "./services/team";

@@ -85,11 +85,11 @@ class ReachablePolicyTest extends PolicyTestCommand {
    * Renders the results for a terminal.
    *
    * @param results - Each test file's outcome.
-   * @param release - The release the run was told to test against, if any.
+   * @param live - Whether the run tested the policies the project serves.
    * @returns The rendering.
    */
-  render(results: readonly PolicySuiteResult[], release?: string): string {
-    return this.renderPolicyTestResults(results, release);
+  render(results: readonly PolicySuiteResult[], live?: boolean): string {
+    return this.renderPolicyTestResults(results, live);
   }
 }
 
@@ -486,19 +486,19 @@ describe("PolicyTestCommand.renderPolicyTestResults", () => {
 
   describe("with no policy", () => {
     it.each([
-      ["no release", undefined, "(no policy file, nothing enforced)"],
-      ["a release", "rel_1", "(release rel_1 pins no policy, nothing enforced)"],
-    ])("says nothing is enforced, against %s", (_against, release, said) => {
+      ["the files", false, "(no policy file, nothing enforced)"],
+      ["what the project serves", true, "(the project serves no policy, nothing enforced)"],
+    ])("says nothing is enforced, against %s", (_against, live, said) => {
       const suite = { name: PASSWORD_POLICY, file: "", policy: null, cases: [PASSED] };
 
-      const rendered = aCommand().render([suite], release);
+      const rendered = aCommand().render([suite], live);
 
       expect(rendered).toContain(said);
     });
   });
 
-  describe("with a release's policy", () => {
-    it("names the release and the revision it pins", () => {
+  describe("with the policy the project serves", () => {
+    it("names the revision it serves", () => {
       const suite = {
         name: PASSWORD_POLICY,
         file: "",
@@ -506,9 +506,9 @@ describe("PolicyTestCommand.renderPolicyTestResults", () => {
         cases: [PASSED],
       };
 
-      const rendered = aCommand().render([suite], "rel_1");
+      const rendered = aCommand().render([suite], true);
 
-      expect(rendered).toContain("(release rel_1, revision polrev_1)");
+      expect(rendered).toContain("(served revision polrev_1)");
     });
   });
 

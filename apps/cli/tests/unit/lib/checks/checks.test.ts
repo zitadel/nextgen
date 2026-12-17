@@ -38,7 +38,7 @@ import {
 import { aFile, anOidcConnection } from "@tests/helpers/config";
 import { GitScratch, isolateGit, write } from "@tests/helpers/git-repo";
 import { aFakeServerBinary, DYING_WORDS, FAKE_SERVER_PID_LOG } from "@tests/helpers/local-server";
-import { PROJECT_ID, SECRET_VARIABLE } from "@tests/helpers/records";
+import { aLiveConfiguration, PROJECT_ID, SECRET_VARIABLE } from "@tests/helpers/records";
 import { rejectionOf } from "@tests/helpers/thrown-value";
 
 /** The engine a test answers for. */
@@ -698,7 +698,7 @@ describe("Checks.run, deploying for the checks", () => {
   function aProjectToDeployTo(server: SetupServer): readonly Sent<"setConfiguration">[] {
     answeringVariables(server, { ACME_CLIENT_SECRET: SECRET_VARIABLE });
     answering(server, "queryIdps", { idps: [] });
-    answeringPages(server, "listDeployments", { deployments: [] });
+    answering(server, "getConfiguration", aLiveConfiguration({ revision: null }));
     answeringPages(server, "queryUsers", { users: [] });
     return answering(server, "setConfiguration", {
       revision: `sha256:${"a".repeat(64)}`,
@@ -707,8 +707,6 @@ describe("Checks.run, deploying for the checks", () => {
       dry_run: false,
       changes: [{ kind: "idp", handle: "acme", change: "added" }],
       origins: ["https://app.acme.com"],
-      release_id: "rel_1",
-      deployment_id: "dep_1",
     });
   }
 
@@ -781,21 +779,5 @@ describe("Checks.run, deploying for the checks", () => {
     expect(refused).toMatchObject([
       { message: expect.stringContaining("Configuration validation failed (5 issues)") },
     ]);
-  });
-
-  it("fails a deploy of content whose release is revoked", async ({ dir, server }) => {
-    aProjectToDeployTo(server);
-    answering(server, "setConfiguration", refusal(409, "rel.revoked"));
-
-    const error = await rejectionOf(async () => {
-      return checksOf(await aDeployableConfigurationIn(dir), anEngineDeploying().engine).run(
-        ON_THE_SERVER,
-      );
-    });
-
-    expect(error).toBeInstanceOf(ApplyRefusal);
-    expect(error).toMatchObject({
-      message: "This content was already released, and that release is revoked",
-    });
   });
 });

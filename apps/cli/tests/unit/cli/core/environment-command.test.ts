@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { password, text } from "@clack/prompts";
+import { text } from "@clack/prompts";
 import { Config } from "@oclif/core";
 import { describe, expect, vi } from "vitest";
 
@@ -10,7 +10,7 @@ import { it } from "@tests/fixtures";
 import { connectionOf, REQUEST_TIMEOUT_MS } from "@/lib/backend/client";
 import type { ZitadelClient } from "@/lib/backend";
 import { CREDENTIALS } from "@/cli/core";
-import { EnvironmentCommand, PreviewCommand } from "@/cli/core";
+import { EnvironmentCommand } from "@/cli/core";
 import type { ConnectOptions } from "@/cli/core";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
 import { asTerminal } from "@tests/fixtures/terminal";
@@ -180,19 +180,6 @@ class PreviewProbe extends ServerCommand(EnvironmentCommand) {
     const { flags } = await this.parse(PreviewProbe);
     await this.toMeta(flags);
     return { connection: await this.connect(), telemetry: this.describe() };
-  }
-}
-
-/** A real preview command's base, connecting as `preview list` does. */
-class PreviewCommandProbe extends ServerCommand(PreviewCommand) {
-  protected async execute(): Promise<never> {
-    throw new Error("unused");
-  }
-
-  async probe() {
-    const { flags } = await this.parse(PreviewCommandProbe);
-    await this.toMeta(flags);
-    return { connection: await this.connect() };
   }
 }
 
@@ -456,18 +443,6 @@ describe("EnvironmentCommand.scope", () => {
     ).probe();
 
     expect(scope).toEqual({ cwd: dir, server: "https://staging.example" });
-  });
-});
-
-describe("PreviewCommand.connect", () => {
-  it("fails on a terminal rather than asking for a missing preview token", async ({ dir }) => {
-    const file = await envFile(dir, URL_AND_PROJECT);
-
-    await expect(
-      asTerminal(() => new PreviewCommandProbe(["--cwd", dir, "--env-file", file], config).probe()),
-    ).rejects.toMatchObject({ code: "E_VALIDATION" });
-    expect(text).not.toHaveBeenCalled();
-    expect(password).not.toHaveBeenCalled();
   });
 });
 

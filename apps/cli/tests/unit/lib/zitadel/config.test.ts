@@ -954,7 +954,7 @@ describe("ZitadelConfig.bundle", () => {
 
     expect(error).toBeInstanceOf(ConfigError);
     expect(error).toMatchObject({
-      message: "A release carries at most one OAuth settings file, but .zitadel/oauth/ holds 2",
+      message: "A configuration holds at most one OAuth settings file, but .zitadel/oauth/ holds 2",
     });
   });
 
@@ -1051,7 +1051,7 @@ describe("ZitadelConfig.bundle", () => {
     });
 
     expect(error).toMatchObject({
-      message: "A release pins at most 50 resources, but .zitadel/ holds 51",
+      message: "A configuration holds at most 50 resources, but .zitadel/ holds 51",
     });
   });
 
@@ -1063,7 +1063,7 @@ describe("ZitadelConfig.bundle", () => {
     });
 
     expect(error).toMatchObject({
-      message: "A release carries at most one branding, but .zitadel/branding/ holds 2",
+      message: "A configuration holds at most one branding, but .zitadel/branding/ holds 2",
     });
   });
 
@@ -1091,7 +1091,7 @@ describe("ZitadelConfig.bundle", () => {
 
     expect(error).toBeInstanceOf(ConfigError);
     expect(error).toMatchObject({
-      message: "A release carries at most one branding, but .zitadel/branding/ holds 2",
+      message: "A configuration holds at most one branding, but .zitadel/branding/ holds 2",
     });
   });
 
@@ -1104,7 +1104,7 @@ describe("ZitadelConfig.bundle", () => {
 
     expect(error).toBeInstanceOf(ConfigError);
     expect(error).toMatchObject({
-      message: "A release pins at most 50 resources, but .zitadel/ holds 51",
+      message: "A configuration holds at most 50 resources, but .zitadel/ holds 51",
     });
   });
 });

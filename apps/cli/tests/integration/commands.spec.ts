@@ -37,7 +37,7 @@ describe("commands", () => {
       expect(result).toSucceed();
       expect(parseJson(result.stdout)).toMatchObject({
         data: {
-          result: expect.arrayContaining([expect.objectContaining({ id: "deployments:create" })]),
+          result: expect.arrayContaining([expect.objectContaining({ id: "applications:create" })]),
         },
       });
     });

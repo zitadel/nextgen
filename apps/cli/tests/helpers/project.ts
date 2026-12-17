@@ -90,9 +90,7 @@ function withDeployMessage(extraArgs: readonly string[]): string[] {
 
 /** The data a `deploy` envelope carries, for a deploy expected to succeed. */
 export interface DeployResult {
-  readonly content_hash?: string;
-  readonly release_id?: string;
-  readonly deployment_id?: string;
+  readonly revision?: string;
   readonly resources?: number;
   readonly origins?: string[];
   readonly dry_run?: boolean;
@@ -1148,15 +1146,31 @@ export class ScaffoldedApp {
     return path;
   }
 
-  /** The kinds a release pins, as `release get` reports them. */
-  async releasePointerKinds(releaseId: string): Promise<string[]> {
-    const result = await this.cli(["release", "get", releaseId, "--json"]);
-    expect(result, "release get should have succeeded").toSucceed();
-    return this.envelopeOf<{ pointers: { kind: string }[] }>(result).data.pointers.map(
-      (pointer) => {
-        return pointer.kind;
-      },
-    );
+  /** The kinds of the resources the live configuration holds, as `getConfiguration` answers. */
+  async servedKinds(): Promise<string[]> {
+    const live = await this.liveConfiguration();
+    return live.resources.map((resource) => {
+      return resource.kind;
+    });
+  }
+
+  /**
+   * The live configuration, as `api getConfiguration` reads it.
+   *
+   * @returns Its revision (`null` before the first deploy), message and resources.
+   */
+  async liveConfiguration(extraArgs: readonly string[] = []): Promise<{
+    revision: string | null;
+    message: string | null;
+    resources: { kind: string }[];
+  }> {
+    const result = await this.cli(["api", "getConfiguration", "--json", ...extraArgs]);
+    expect(result, "api getConfiguration should have succeeded").toSucceed();
+    return this.envelopeOf<{
+      revision: string | null;
+      message: string | null;
+      resources: { kind: string }[];
+    }>(result).data;
   }
 
   /**
@@ -1325,28 +1339,17 @@ export class ScaffoldedApp {
     return result.stdout + result.stderr;
   }
 
-  /** How many deployments the project serves, as `deployment list` reports them. */
-  async liveDeploymentCount(): Promise<number> {
-    const result = await this.cli(["deployment", "list", "--json"]);
-    expect(result, "deployment list should have succeeded").toSucceed();
-    return this.envelopeOf<{ count: number }>(result).data.count;
+  /** The revision the project serves, `null` before the first deploy. */
+  async liveRevision(extraArgs: readonly string[] = []): Promise<string | null> {
+    return (await this.liveConfiguration(extraArgs)).revision;
   }
 
-  /** The message a release records, as `release get` reports it. */
-  async releaseMessage(releaseId: string): Promise<string | null> {
-    const result = await this.cli(["release", "get", releaseId, "--json"]);
-    expect(result, "release get should have succeeded").toSucceed();
-    return this.envelopeOf<{ metadata: { message: string | null } }>(result).data.metadata.message;
+  /** The message the live configuration records. */
+  async liveMessage(): Promise<string | null> {
+    return (await this.liveConfiguration()).message;
   }
 
-  /** The message a deployment records, as `deployment get` reports it. */
-  async deploymentMessage(deploymentId: string): Promise<string | null> {
-    const result = await this.cli(["deployment", "get", deploymentId, "--json"]);
-    expect(result, "deployment get should have succeeded").toSucceed();
-    return this.envelopeOf<{ metadata: { message: string | null } }>(result).data.metadata.message;
-  }
-
-  /** Build a release from `.zitadel/` and deploy it to every primary origin. */
+  /** Apply `.zitadel/` as the project's configuration on every primary origin. */
   deploy(extraArgs: string[] = []): Promise<CliResult> {
     return this.cli(["deploy", "--non-interactive", "--json", ...withDeployMessage(extraArgs)]);
   }
@@ -1371,35 +1374,6 @@ export class ScaffoldedApp {
     const result = await this.deploy(extraArgs);
     expect(result, "deploy should have succeeded").toSucceed();
     return this.envelopeOf<DeployResult>(result).data;
-  }
-
-  /** Deploys a preview to `url` and returns its envelope data, failing the arrange if it does not. */
-  async previewData(url: string): Promise<Record<string, unknown>> {
-    const result = await this.run(["preview", "--origin", url, "--json"]);
-    expect(result, "preview should have succeeded").toSucceed();
-    return this.envelopeOf<Record<string, unknown>>(result).data;
-  }
-
-  /**
-   * The expiry `preview list` shows for a preview, read back as a developer
-   * would, to arrange what another command is expected to print.
-   *
-   * @param url - The preview URL that was deployed.
-   * @returns The expiry `preview list` reports for it.
-   * @throws Error when `preview list` does not show the preview.
-   */
-  async previewExpiry(url: string): Promise<string> {
-    const result = await this.run(["preview", "list", "--json"]);
-    const { items } = this.envelopeOf<{ items: { origin: string; expires_at: string }[] }>(
-      result,
-    ).data;
-    const found = items.find((item) => {
-      return item.origin === url;
-    });
-    if (found === undefined) {
-      throw new Error(`preview list does not show ${url}`);
-    }
-    return found.expires_at;
   }
 
   /** `deploy --dry-run`: validates and shows the diff without writing. */
@@ -1700,28 +1674,6 @@ export class ScaffoldedApp {
     ]);
   }
 
-  /**
-   * The variables a deployment froze, read through `variable resolve`: the one
-   * live on a target, or the one `deploymentId` names.
-   */
-  resolveVariables({
-    origin,
-    deploymentId,
-    json = true,
-  }: {
-    origin?: string;
-    deploymentId?: string;
-    json?: boolean;
-  } = {}): Promise<CliResult> {
-    return this.cli([
-      "variable",
-      "resolve",
-      ...(deploymentId === undefined ? [] : [deploymentId]),
-      ...(json ? ["--json"] : []),
-      ...(origin === undefined ? [] : ["--origin", origin]),
-    ]);
-  }
-
   /** The providers the platform has registered. */
   registeredIdps(): Promise<RegisteredIdp[]> {
     return this.listed<RegisteredIdp>("idp");
@@ -1875,12 +1827,12 @@ export class ScaffoldedApp {
    * Deploys the project's files twice in a row, failing the arrange if either
    * deploy does not succeed.
    *
-   * @returns The release each deploy made live, first then again.
+   * @returns The revision each deploy made live, first then again.
    */
-  async releasesOfTwoDeploys(): Promise<Array<string | undefined>> {
+  async revisionsOfTwoDeploys(): Promise<Array<string | undefined>> {
     const first = await this.publishData();
     const again = await this.deployData();
-    return [first.release_id, again.release_id];
+    return [first.revision, again.revision];
   }
 
   /**

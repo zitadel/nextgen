@@ -1,10 +1,4 @@
-import {
-  createZitadelClient,
-  DeploymentService,
-  OriginService,
-  Origins,
-  type ZitadelClient,
-} from "@/lib/backend";
+import { createZitadelClient, OriginService, Origins, type ZitadelClient } from "@/lib/backend";
 import { errorMessage, isCancellation } from "@/lib/errors";
 import { Runtime } from "@/lib/runtime";
 import { warnings } from "@/lib/ui";
@@ -80,9 +74,8 @@ export class IssuerOriginCheck implements SanityCheck {
    * with the stored preview one, so it is removed and added back, which takes
    * consent. Should the add fail, the preview pattern is put back: a project
    * left with no origins admits no origin except a loopback origin. A primary
-   * origin serves nothing until a deployment names it, so the newest primary
-   * release, if there is one, is deployed again to land on it; otherwise a
-   * warning says to deploy.
+   * origin serves nothing until the next deploy lands on it, which a warning
+   * says.
    */
   async fix(ctx: CheckContext): Promise<void> {
     if (ctx.dryRun) {
@@ -111,19 +104,9 @@ export class IssuerOriginCheck implements SanityCheck {
         }),
       })
       .write();
-    const extended = await new DeploymentService(client, held.project_id)
-      .extendPrimary(pattern, `Made ${pattern} a primary origin`)
-      .catch((error: unknown) => {
-        if (isCancellation(error)) {
-          throw error;
-        }
-        return undefined;
-      });
-    if (extended?.outcome !== "deployed" && extended?.outcome !== "unchanged") {
-      warnings.report(
-        `${pattern} is a primary origin now, but it serves nothing until a deployment names it: deploy in the app.`,
-      );
-    }
+    warnings.report(
+      `${pattern} is a primary origin now, but it serves nothing until the next deploy: deploy in the app.`,
+    );
   }
 }
 

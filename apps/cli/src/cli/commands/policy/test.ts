@@ -1,20 +1,19 @@
-import { Args } from "@oclif/core";
+import { Args, Flags } from "@oclif/core";
 
 import {
   BackendError,
+  ConfigurationService,
   type PolicyEvaluation,
   PolicyService,
-  ReleaseService,
   ReqInvalidError,
 } from "@/lib/backend";
 import { toZitadelError, ZitadelError } from "@/lib/errors";
 import { mapBounded } from "@/lib/map-bounded";
 import { CommandGroups } from "@/cli/commands/groups";
-import { type Admitted, type CommandResult, nonBlankString } from "@/cli/core";
+import type { Admitted, CommandResult } from "@/cli/core";
 import { type Refusal, refusalError } from "@/cli/core/refusal";
 import { prose } from "@/lib/oclif/rendering";
 import { escapeControlCharacters } from "@/lib/terminal-text";
-import { warnings } from "@/lib/ui";
 import {
   AUTHENTICATION_POLICY_NAME,
   CLIENT_ADMISSION_POLICY_NAME,
@@ -34,8 +33,8 @@ import { ProjectCommand } from "@/cli/commands/bases";
 import { Telemetered } from "@/cli/telemetry/telemetered";
 
 /**
- * Where a tested config came from: a policy file, a release's revision, or
- * nowhere.
+ * Where a tested config came from: a policy file, a revision the project
+ * serves, or nowhere.
  *
  * @remarks
  * The shape is the `--json` output's, so each source is told apart by the key
@@ -48,8 +47,7 @@ type PolicySource = { readonly file: string } | { readonly revision_id: string }
  */
 export type PolicyUnderTest = {
   /**
-   * The rules evaluated, as a policy file or a release's revision holds
-   * them.
+   * The rules evaluated, as a policy file or a served revision holds them.
    */
   readonly config: PolicyConfig;
 
@@ -129,8 +127,8 @@ const CASE_REFUSED_REFUSAL = {
  * `.zitadel/policies/<policy>.test.json` on the server.
  *
  * @remarks
- * Against the sibling policy files by default, or with `--release` against
- * the revisions a built release pins. Neither present means no policy: the
+ * Against the sibling policy files by default, or with `--live` against the
+ * revisions the project serves. Neither present means no policy: the
  * cases are evaluated with `{}`, which is what the server enforces then (only
  * its own guards), so a case that expects a refusal shows what would get
  * through. The server evaluates every case with the live operation's own check
@@ -143,14 +141,14 @@ export default class PolicyTestCommand extends Telemetered(ProjectCommand) {
 
 A policy's cases live beside it in <policy>.test.json, such as password.test.json: each case holds an input, such as a password, and the decision you expect. A case in authentication.test.json holds an operation and the completed checks instead. Inputs go in that file, not on the command line. https://preview.zitadel.com/docs/guides/test-policies walks through an example.
 
-The server evaluates every case, so the command needs a connection to it. By default the cases run against the policy files in .zitadel/policies/; --release runs them against the policies a release pins. Testing publishes nothing and leaves the live policies as they are.`;
+The server evaluates every case, so the command needs a connection to it. By default the cases run against the policy files in .zitadel/policies/; --live runs them against the policies the project serves. Testing publishes nothing and leaves the live policies as they are.`;
   static override group = CommandGroups.signIn;
   static override groupOrder = 6;
 
   static override examples = [
     "<%= config.bin %> policy test",
     "<%= config.bin %> policy test password",
-    "<%= config.bin %> policy test --release rel_01KXB7C2M4N7F0N9WD3P2E4YM7",
+    "<%= config.bin %> policy test --live",
     "<%= config.bin %> policy test --json",
   ];
   static override args = {
@@ -160,20 +158,20 @@ The server evaluates every case, so the command needs a connection to it. By def
     }),
   };
   static override flags = {
-    release: nonBlankString({
+    live: Flags.boolean({
       description:
-        "Test the policies a release pins (rel_…) instead of the files in .zitadel/policies/.",
+        "Test the policies the project serves instead of the files in .zitadel/policies/.",
     }),
   };
 
   /**
    * Evaluate the test cases and report each one. When a case fails the results
    * are the explanation: the hint shows them on a terminal, and under `--json`
-   * they travel in the error's details. The cases run against a release's
-   * policies, warning when it is revoked, or the project's files.
+   * they travel in the error's details. The cases run against the policies
+   * the project serves, or the project's files.
    *
    * @param input.args - The operation to test, if only one.
-   * @param input.flags - `--release`.
+   * @param input.flags - `--live`.
    * @returns The results.
    * @throws {@link ZitadelError} With `E_VALIDATION` when a test or policy file
    *   is not valid, or a case fails.
@@ -210,24 +208,18 @@ The server evaluates every case, so the command needs a connection to it. By def
     }
 
     const policyService = await this.service(PolicyService);
-    const releaseService = await this.service(ReleaseService);
-    const policyFiles =
-      flags.release === undefined ? config.policies.selectPolicies(names) : undefined;
+    const policyFiles = flags.live ? undefined : config.policies.selectPolicies(names);
     if (policyFiles !== undefined && policyFiles.issues.length > 0) {
       throw new ZitadelError("E_VALIDATION", "The policy files are not valid", {
         details: { issues: policyFiles.issues },
         hint: policyFiles.issues.join("\n"),
       });
     }
-    const fromRelease =
-      flags.release === undefined
-        ? undefined
-        : await this.policiesFromRelease(releaseService, policyService, flags.release);
-    if (fromRelease?.revoked) {
-      warnings.report(`Release ${flags.release} is revoked, so no origin serves its policies.`);
-    }
+    const served = flags.live
+      ? await this.servedPolicies(await this.service(ConfigurationService), policyService)
+      : undefined;
     const policies: ReadonlyMap<string, PolicyUnderTest> =
-      fromRelease?.policies ??
+      served?.policies ??
       new Map(
         (policyFiles?.documents ?? []).map((policy): readonly [string, PolicyUnderTest] => {
           const underTest: PolicyUnderTest = {
@@ -245,7 +237,7 @@ The server evaluates every case, so the command needs a connection to it. By def
     const failed = cases.filter((testCase) => {
       return !testCase.passed;
     }).length;
-    const source = flags.release === undefined ? "files" : "release";
+    const source = flags.live ? "live" : "files";
     this.annotate({
       policy_source: source,
       case_count: cases.length,
@@ -254,12 +246,12 @@ The server evaluates every case, so the command needs a connection to it. By def
 
     const data = {
       source,
-      release_id: flags.release,
+      revision: served?.revision,
       policies: results,
       passed: cases.length - failed,
       failed,
     };
-    const pretty = this.renderPolicyTestResults(results, flags.release);
+    const pretty = this.renderPolicyTestResults(results, flags.live);
     if (failed > 0) {
       throw new ZitadelError(
         "E_VALIDATION",
@@ -286,51 +278,51 @@ The server evaluates every case, so the command needs a connection to it. By def
   }
 
   /**
-   * The policies a release pins, by operation, read as the revisions it pins.
+   * The policies the project serves, by operation, read as the revisions it
+   * serves.
    *
-   * @remarks
-   * Whether it is revoked comes along: that does not stop the test, but its
-   * policies then serve no origin.
-   *
-   * @param releases - Where the release is read from.
-   * @param service - Where each pinned revision is read from.
-   * @param releaseId - The release.
-   * @returns The release's policies, and whether it is revoked.
-   * @throws {@link ZitadelError} When the server cannot answer for the release
-   *   or a revision it pins.
+   * @param configuration - Where what the project serves is read from.
+   * @param service - Where each served revision is read from.
+   * @returns The served policies, and the revision that serves them.
+   * @throws {@link ZitadelError} With `E_NOT_FOUND` when nothing was applied
+   *   to the project, and when the server cannot answer for a revision.
    */
-  private async policiesFromRelease(
-    releases: ReleaseService,
+  private async servedPolicies(
+    configuration: ConfigurationService,
     service: PolicyService,
-    releaseId: string,
   ): Promise<{
     /**
-     * The policies the release pins, by operation.
+     * The policies the project serves, by operation.
      */
     readonly policies: ReadonlyMap<string, PolicyUnderTest>;
 
     /**
-     * Whether the release is revoked, so its policies serve no origin.
+     * The revision the project serves.
      */
-    readonly revoked: boolean;
+    readonly revision: string;
   }> {
-    const release = await releases.get(releaseId);
-    const pinned = release.pointers.filter((pointer) => {
-      return pointer.kind === "policy";
+    const live = await configuration.get();
+    if (live.revision === null) {
+      throw new ZitadelError("E_NOT_FOUND", "Nothing has been applied to the project yet", {
+        hint: "Run the cases against the files in .zitadel/policies/ by leaving out --live.",
+      });
+    }
+    const pinned = live.resources.filter((resource) => {
+      return resource.kind === "policy";
     });
     const revisions = await Promise.all(
-      pinned.map(async (pointer): Promise<readonly [string, PolicyUnderTest]> => {
-        const revision = await service.revision(pointer.revision_id);
+      pinned.map(async (resource): Promise<readonly [string, PolicyUnderTest]> => {
+        const revision = await service.revision(resource.revision_id);
         const policy: PolicyUnderTest = {
           config: revision.config,
-          source: { revision_id: pointer.revision_id },
+          source: { revision_id: resource.revision_id },
         };
-        return [pointer.handle, policy];
+        return [resource.handle, policy];
       }),
     );
     return {
       policies: new Map(revisions),
-      revoked: release.revoked_at !== null,
+      revision: live.revision,
     };
   }
 
@@ -508,26 +500,23 @@ The server evaluates every case, so the command needs a connection to it. By def
    * subclass.
    *
    * @param results - Each test file's outcome.
-   * @param release - The release the run was told to test against, if any.
+   * @param live - Whether the run tested the policies the project serves.
    * @returns Each test file under a heading naming where its policy came from
-   *   (a file, a release's revision, or none, so nothing is enforced), a line
+   *   (a file, a served revision, or none, so nothing is enforced), a line
    *   per case, and on a failed case what was expected and what the server
    *   decided; then the totals.
    */
-  protected renderPolicyTestResults(
-    results: readonly PolicySuiteResult[],
-    release?: string,
-  ): string {
+  protected renderPolicyTestResults(results: readonly PolicySuiteResult[], live = false): string {
     const lines = results.flatMap((result) => {
       const policy = result.policy;
       const origin =
-        policy === null && release === undefined
+        policy === null && !live
           ? "no policy file, nothing enforced"
           : policy === null
-            ? `release ${release} pins no policy, nothing enforced`
+            ? "the project serves no policy, nothing enforced"
             : "file" in policy
               ? policy.file
-              : `release ${release}, revision ${policy.revision_id}`;
+              : `served revision ${policy.revision_id}`;
       return [
         `${result.name}  (${origin})`,
         ...result.cases.map((testCase) => {
