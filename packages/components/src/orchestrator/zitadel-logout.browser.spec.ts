@@ -4,7 +4,7 @@ import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-import { pageSession } from "../session/page-session.js";
+import { SessionStore } from "../session/session-store.js";
 import "./zitadel-logout.js";
 import type { ZitadelLogout } from "./zitadel-logout.js";
 
@@ -32,7 +32,7 @@ beforeEach(async () => {
     proxyPath: "/__nextgen",
     projectId: PROJECT_ID,
   });
-  await pageSession(project).refresh();
+  await SessionStore.of(project).refresh();
   const logout = document.createElement("zitadel-logout");
   logout.project = project;
   document.body.appendChild(logout);
@@ -100,7 +100,7 @@ describe("<zitadel-logout> on the page session (chromium)", () => {
     if (!project) {
       throw new Error("the element has a project");
     }
-    const session = pageSession(project);
+    const session = SessionStore.of(project);
     await session.refresh();
     const refreshing: boolean[] = [];
     const stop = session.subscribe((state) => {
@@ -126,7 +126,7 @@ describe("<zitadel-logout> on the page session (chromium)", () => {
       throw new Error("the element has a project");
     }
     element.postSignOutUrl = "#signed-out";
-    const stop = pageSession(project).subscribe((state) => {
+    const stop = SessionStore.of(project).subscribe((state) => {
       if (state.status === "unauthenticated") {
         element.remove();
       }

@@ -1,5 +1,5 @@
 import { getZitadelConfig } from "@zitadel/api/config";
-import { isHttpUrl, pageSession } from "@zitadel/components/session";
+import { isHttpUrl, SessionStore } from "@zitadel/components/session";
 
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
@@ -89,7 +89,7 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
   }
 
   try {
-    await pageSession(project).signOut({ redirectTo });
+    await SessionStore.of(project).signOut({ redirectTo });
   } catch (error) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_SIGN_OUT_FAILED",

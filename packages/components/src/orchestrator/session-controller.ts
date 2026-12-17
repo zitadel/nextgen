@@ -6,7 +6,7 @@ import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 import type { resolveApi } from "./resolve-api.js";
 import { emit } from "../internal/emit.js";
 import { isHttpUrl, REFUSED } from "../internal/sign-out-target.js";
-import { type PageSession, type PageSessionState, pageSession } from "../session/page-session.js";
+import { type SessionState, SessionStatus, SessionStore } from "../session/session-store.js";
 
 type Resolved = ReturnType<typeof resolveApi>;
 
@@ -41,8 +41,8 @@ function sessionErrorDetail(
 }
 
 /**
- * Shows one project's {@link PageSession} in `<zitadel-session>` and `<zitadel-logout>`, and signs
- * out through it. The page session owns the read, the answer and the revoke, so this controller
+ * Shows one project's {@link SessionStore} in `<zitadel-session>` and `<zitadel-logout>`, and signs
+ * out through it. The session store owns the read, the answer and the revoke, so this controller
  * holds only what the element renders.
  *
  * @fires {CustomEvent<ZitadelSignoutDetail>} zitadel-signout - The sign-out completed; carries the display and identifier.
@@ -65,10 +65,10 @@ export class SessionController implements ReactiveController {
   errorMessage = "";
 
   /**
-   * The page session this attachment of the host shows. It is set once a project resolves, at
+   * The session store this attachment of the host shows. It is set once a project resolves, at
    * connect time or after a framework assigns `project`.
    */
-  private page?: PageSession;
+  private store?: SessionStore;
 
   /**
    * Stops hearing {@link SessionController.page}.
@@ -86,7 +86,7 @@ export class SessionController implements ReactiveController {
   private refused = false;
 
   /**
-   * Drops the error shown once another tab has changed the session. The page session reads again
+   * Drops the error shown once another tab has changed the session. The session store reads again
    * by itself.
    */
   private readonly onSessionChanged = (): void => {
@@ -130,7 +130,7 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Starts showing the page session.
+   * Starts showing the session store.
    */
   hostConnected(): void {
     this.attach();
@@ -138,12 +138,12 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Stops showing the page session.
+   * Stops showing the session store.
    */
   hostDisconnected(): void {
     this.unsubscribe?.();
     this.unsubscribe = undefined;
-    this.page = undefined;
+    this.store = undefined;
     document.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
   }
 
@@ -176,7 +176,7 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Signs out through the page session of the host's project, which fires `zitadel-signout` from the
+   * Signs out through the session store of the host's project, which fires `zitadel-signout` from the
    * host and navigates. A `redirectTo` that may not be opened still signs out, and is shown as the
    * error; a failure is shown too.
    *
@@ -190,7 +190,7 @@ export class SessionController implements ReactiveController {
     this.refused = !allowed;
     this.host.requestUpdate();
     try {
-      await pageSession(this.resolve().project).signOut({
+      await SessionStore.of(this.resolve().project).signOut({
         redirectTo: redirectTo && allowed ? redirectTo : undefined,
         target: this.host,
         detail: { display: this.display, identifier: this.identifier },
@@ -213,42 +213,42 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Subscribes to the page session of the host's project and shows its answer, unless the host is
+   * Subscribes to the session store of the host's project and shows its answer, unless the host is
    * detached, already subscribed or has no project yet.
    */
   private attach(): void {
-    if (!this.host.isConnected || this.page) {
+    if (!this.host.isConnected || this.store) {
       return;
     }
-    let page: PageSession;
+    let store: SessionStore;
     try {
-      page = pageSession(this.resolve().project);
+      store = SessionStore.of(this.resolve().project);
     } catch {
       return;
     }
-    this.page = page;
+    this.store = store;
     this.reported = null;
-    this.unsubscribe = page.subscribe((state) => {
+    this.unsubscribe = store.subscribe((state) => {
       this.apply(state);
     });
-    void page.revalidate();
-    this.apply(page.getState());
+    void store.revalidate();
+    this.apply(store.getState());
   }
 
   /**
-   * Renders what the page session says.
+   * Renders what the session store says.
    *
-   * @param state - The page session's state.
+   * @param state - The session store's state.
    */
-  private apply(state: PageSessionState): void {
+  private apply(state: SessionState): void {
     if (this.refused) {
       return;
     }
-    if (state.status === "authenticated") {
+    if (state.status === SessionStatus.Authenticated) {
       this.show(state.session, false);
-    } else if (state.status === "unauthenticated") {
+    } else if (state.status === SessionStatus.Unauthenticated) {
       this.show(null, true);
-    } else if (state.status === "other-project") {
+    } else if (state.status === SessionStatus.OtherProject) {
       this.show(null, false);
     }
     if (state.error === null) {
@@ -276,7 +276,7 @@ export class SessionController implements ReactiveController {
    * @param session - The session to show, or `null` for nobody.
    * @param noSession - Whether the server answered that there is no session for this host.
    */
-  private show(session: PageSessionState["session"], noSession: boolean): void {
+  private show(session: SessionState["session"], noSession: boolean): void {
     const display = session?.user?.display ?? "";
     const identifier = session?.user?.identifier ?? "";
     const userId = session?.user_id ?? "";

@@ -1,9 +1,4 @@
-import {
-  createPageSession,
-  type PageSession,
-  type PageSessionState,
-  pageSession,
-} from "@zitadel/components/session";
+import { type SessionState, SessionStatus, SessionStore } from "@zitadel/components/session";
 
 import { getZitadelConfig, ZITADEL_CONFIGURED_EVENT, type ZitadelProject } from "../config.js";
 import type { ZitadelClientSession } from "../middleware.js";
@@ -209,14 +204,11 @@ function publishedSession(
  * What the page session's state is to an app: the client-safe identity, and a failure as plain data.
  *
  * @param previous - The snapshot the store holds.
- * @param state - The page session's state.
+ * @param state - The store's state.
  * @returns The snapshot to publish.
  */
-function snapshotOf(
-  previous: ZitadelSessionSnapshot,
-  state: PageSessionState,
-): ZitadelSessionSnapshot {
-  if (state.status === "loading") {
+function snapshotOf(previous: ZitadelSessionSnapshot, state: SessionState): ZitadelSessionSnapshot {
+  if (state.status === SessionStatus.Loading) {
     return loading;
   }
   const { session, isRefreshing } = state;
@@ -233,7 +225,7 @@ function snapshotOf(
         isRefreshing,
       }
     : {
-        status: state.status === "error" ? "error" : "unauthenticated",
+        status: state.status === SessionStatus.Error ? "error" : "unauthenticated",
         session: null,
         error: null,
         isRefreshing,
@@ -243,6 +235,157 @@ function snapshotOf(
       ? answer
       : { ...failedSession(answer, { reason: "read_failed", error: state.error }), isRefreshing };
   return Object.freeze(publishedSession(previous, next));
+}
+
+/**
+ * A {@link SessionStore} as an app sees it: the client-safe identity, and a failure as plain data. It
+ * reads nothing itself. It only translates the store's state into a snapshot and back out.
+ */
+class SessionView implements ZitadelSessionStore {
+  private readonly source: ZitadelSessionStoreSource;
+
+  private readonly listeners = new Set<(snapshot: ZitadelSessionSnapshot) => void>();
+
+  private store: SessionStore | null = null;
+
+  private shown: {
+    readonly state: SessionState | null;
+    readonly snapshot: ZitadelSessionSnapshot;
+  } = {
+    state: null,
+    snapshot: loading,
+  };
+
+  /**
+   * @param source - Where the view reads its project and hears the page's events.
+   */
+  constructor(source: ZitadelSessionStoreSource) {
+    this.source = source;
+    source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, () => {
+      if (!this.store && this.shown.snapshot.error?.code === "session.no_project") {
+        void this.refresh();
+      }
+    });
+  }
+
+  /**
+   * Returns the current snapshot, the same object until the store's state changes.
+   *
+   * @returns The current snapshot.
+   */
+  readonly getSnapshot = (): ZitadelSessionSnapshot => {
+    const state = this.store?.getState() ?? null;
+    if (state !== null && state !== this.shown.state) {
+      this.shown = {
+        state,
+        snapshot: snapshotOf(this.shown.snapshot, state),
+      };
+    }
+    return this.shown.snapshot;
+  };
+
+  /**
+   * Returns the snapshot to render on a server and to hydrate from.
+   *
+   * @returns The `loading` snapshot.
+   */
+  readonly getServerSnapshot = (): ZitadelSessionSnapshot => {
+    return loading;
+  };
+
+  /**
+   * Calls the listener at once with the current snapshot, then after each change.
+   *
+   * @param listener - Called with the snapshot.
+   * @returns The function that stops listening.
+   */
+  readonly subscribe = (listener: (snapshot: ZitadelSessionSnapshot) => void): (() => void) => {
+    const store = this.connect();
+    this.listeners.add(listener);
+    notify(listener, this.getSnapshot());
+    void store?.settled();
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  /**
+   * Reads the session again.
+   *
+   * @returns The snapshot of the newest read. It never rejects.
+   */
+  readonly refresh = async (): Promise<ZitadelSessionSnapshot> => {
+    await this.connect()?.refresh();
+    return this.getSnapshot();
+  };
+
+  /**
+   * Waits for an answer, reading one if needed.
+   *
+   * @returns The newest snapshot. It never rejects.
+   */
+  readonly settled = async (): Promise<ZitadelSessionSnapshot> => {
+    await this.connect()?.settled();
+    return this.getSnapshot();
+  };
+
+  /**
+   * Returns the store of the configured project, subscribing to it the first time. Without a project
+   * it shows `session.no_project` and returns `null`.
+   *
+   * @returns The store, or `null` while no project is known.
+   */
+  connect(): SessionStore | null {
+    if (this.store) {
+      return this.store;
+    }
+    const project = this.source.config();
+    if (!project?.projectId) {
+      const { snapshot } = this.shown;
+      if (snapshot.error?.code !== "session.no_project") {
+        this.shown = {
+          state: null,
+          snapshot: Object.freeze(failedSession(snapshot, { reason: "no_project" })),
+        };
+        for (const listener of [...this.listeners]) {
+          notify(listener, this.shown.snapshot);
+        }
+      }
+      return null;
+    }
+    const store =
+      this.source.events === document
+        ? SessionStore.of(project)
+        : new SessionStore(project, this.source.events);
+    this.store = store;
+    store.subscribe(() => {
+      const before = this.shown.snapshot;
+      const snapshot = this.getSnapshot();
+      if (snapshot !== before) {
+        for (const listener of [...this.listeners]) {
+          notify(listener, snapshot);
+        }
+      }
+    });
+    return store;
+  }
+}
+
+/**
+ * Calls one subscriber. A subscriber that throws does not stop the others.
+ *
+ * @param listener - The subscriber.
+ * @param snapshot - The snapshot to give it.
+ */
+function notify(
+  listener: (snapshot: ZitadelSessionSnapshot) => void,
+  snapshot: ZitadelSessionSnapshot,
+): void {
+  try {
+    listener(snapshot);
+  } catch (error) {
+    console.error("[zitadel] a store subscriber threw:", error);
+  }
 }
 
 /**
@@ -267,90 +410,7 @@ function snapshotOf(
  * ```
  */
 export function createSessionStore(source: ZitadelSessionStoreSource): ZitadelSessionStore {
-  const listeners = new Set<(snapshot: ZitadelSessionSnapshot) => void>();
-  let page: PageSession | undefined;
-  let state: PageSessionState | undefined;
-  let snapshot: ZitadelSessionSnapshot = loading;
-  let awaitingProject = false;
-
-  function show(next: ZitadelSessionSnapshot): void {
-    if (next === snapshot) {
-      return;
-    }
-    snapshot = next;
-    for (const listener of [...listeners]) {
-      notify(listener);
-    }
-  }
-
-  function notify(listener: (snapshot: ZitadelSessionSnapshot) => void): void {
-    try {
-      listener(snapshot);
-    } catch (error) {
-      console.error("[zitadel] a store subscriber threw:", error);
-    }
-  }
-
-  function current(): ZitadelSessionSnapshot {
-    if (page && page.getState() !== state) {
-      state = page.getState();
-      snapshot = snapshotOf(snapshot, state);
-    }
-    return snapshot;
-  }
-
-  function bind(): PageSession | undefined {
-    if (page) {
-      return page;
-    }
-    const project = source.config();
-    if (!project?.projectId) {
-      if (!awaitingProject) {
-        awaitingProject = true;
-        source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, onConfigured);
-      }
-      if (snapshot.error?.code !== "session.no_project") {
-        show(Object.freeze(failedSession(snapshot, { reason: "no_project" })));
-      }
-      return undefined;
-    }
-    page =
-      source.events === document ? pageSession(project) : createPageSession(project, source.events);
-    page.subscribe((next) => {
-      state = next;
-      show(snapshotOf(snapshot, next));
-    });
-    return page;
-  }
-
-  function onConfigured(): void {
-    if (!page) {
-      void bind()?.refresh();
-    }
-  }
-
-  return {
-    getSnapshot: current,
-    getServerSnapshot: () => loading,
-    subscribe: (listener) => {
-      const bound = bind();
-      current();
-      listeners.add(listener);
-      notify(listener);
-      void bound?.settled();
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    refresh: async () => {
-      await bind()?.refresh();
-      return current();
-    },
-    settled: async () => {
-      await bind()?.settled();
-      return current();
-    },
-  };
+  return new SessionView(source);
 }
 
 /**

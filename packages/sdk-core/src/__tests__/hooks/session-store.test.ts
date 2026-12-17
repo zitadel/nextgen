@@ -5,7 +5,7 @@ import {
   type ZitadelProject,
 } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
-import { pageSession } from "@zitadel/components/session";
+import { SessionStore } from "@zitadel/components/session";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { describe, expect, vi } from "vitest";
 
@@ -91,7 +91,7 @@ describe("sessionStore()", () => {
     applySession(BOB);
     await sessionStore().refresh();
 
-    await pageSession(PROJECT).signOut();
+    await SessionStore.of(PROJECT).signOut();
 
     expect(sessionStore().getSnapshot().status).toBe("unauthenticated");
   });
@@ -101,7 +101,7 @@ describe("createSessionStore()", () => {
   it("tells a subscriber the answer a widget read before it subscribed", async () => {
     applySession(BOB);
     const project = { projectId: "sess-proj", proxyPath: "/__nextgen" };
-    await pageSession(project).refresh();
+    await SessionStore.of(project).refresh();
     const store = createSessionStore({ config: () => project, events: document });
     const seen: string[] = [];
 

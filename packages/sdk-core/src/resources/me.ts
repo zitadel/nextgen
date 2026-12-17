@@ -305,7 +305,7 @@ export function followSession(
 /**
  * Makes the page's account stores follow the page's session store, once per page.
  */
-function followPageSession(): void {
+function followSessionStore(): void {
   if (following.started) {
     return;
   }
@@ -361,7 +361,7 @@ function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<
     if (known) {
       return known;
     }
-    followPageSession();
+    followSessionStore();
     const definition: ZitadelStoreDefinition<ZitadelResourceSnapshot<Data<K>>> = {
       loading,
       read: async (project) => {

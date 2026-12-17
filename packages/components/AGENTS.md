@@ -24,7 +24,7 @@ The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
 
 ## Session
 
-- Read and end a session only through [`pageSession()`](src/session/page-session.ts): the widgets, the SDKs'
+- Read and end a session only through [`SessionStore`](src/session/session-store.ts): the widgets, the SDKs'
   session store and `signOut()` share it. Never keep a second copy of the answer or sync one with events.
 - Reach the page's one [`SessionBroadcast`](src/session/broadcast.ts) with `SessionBroadcast.shared()`;
   in a unit test, construct your own with a real channel and target.

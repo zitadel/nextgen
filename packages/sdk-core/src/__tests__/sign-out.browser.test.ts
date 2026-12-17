@@ -2,7 +2,7 @@ import "@zitadel/components";
 
 import { configureZitadel, ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
-import { pageSession } from "@zitadel/components/session";
+import { SessionStore } from "@zitadel/components/session";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { delay, http } from "msw";
 import { describe, expect } from "vitest";
@@ -62,7 +62,7 @@ describe("signOut() on a page with the components", () => {
   );
 
   signedIn("fires zitadel-signout before a component that hides on sign-out is gone", async () => {
-    const session = pageSession(PROJECT);
+    const session = SessionStore.of(PROJECT);
     await session.refresh();
     let fired = 0;
     const listener = (): void => {
@@ -86,7 +86,7 @@ describe("signOut() on a page with the components", () => {
   });
 
   signedIn("shows signed in until the work of a zitadel-signout listener is done", async () => {
-    const session = pageSession(PROJECT);
+    const session = SessionStore.of(PROJECT);
     await session.refresh();
     const seen: string[] = [];
     const listener = (event: Event): void => {

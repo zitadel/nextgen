@@ -9,7 +9,7 @@ import {
 } from "@zitadel/api/config";
 
 import "./zitadel-session.js";
-import { pageSession } from "../session/page-session.js";
+import { SessionStore } from "../session/session-store.js";
 import type { ZitadelSession } from "./zitadel-session.js";
 import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
 
@@ -131,7 +131,7 @@ beforeAll(() => {
 });
 
 afterEach(() => {
-  delete (globalThis as Record<symbol, unknown>)[Symbol.for("@zitadel/components/page-sessions")];
+  delete (globalThis as Record<symbol, unknown>)[Symbol.for("@zitadel/components/session-stores")];
   deleteLog.length = 0;
   getLog.length = 0;
   currentEmail = "alice@acme.com";
@@ -452,7 +452,7 @@ describe("<zitadel-session>", () => {
       const reads = getLog.length;
 
       revokeStatus = status;
-      await pageSession({ projectId: "test", proxyPath: API_BASE }).signOut();
+      await SessionStore.of({ projectId: "test", proxyPath: API_BASE }).signOut();
       await flush(element);
 
       expect({
@@ -466,7 +466,7 @@ describe("<zitadel-session>", () => {
     const element = mount();
     await flush(element);
 
-    await pageSession({ projectId: "other", proxyPath: API_BASE }).signOut();
+    await SessionStore.of({ projectId: "other", proxyPath: API_BASE }).signOut();
     await flush(element);
 
     expect(element.shadowRoot?.querySelector(".identity")).not.toBeNull();

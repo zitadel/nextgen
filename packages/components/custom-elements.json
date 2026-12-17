@@ -6737,41 +6737,6 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/internal/once.ts",
-      "declarations": [
-        {
-          "kind": "function",
-          "name": "once",
-          "return": {
-            "type": {
-              "text": ""
-            }
-          },
-          "parameters": [
-            {
-              "name": "action",
-              "type": {
-                "text": "() => Promise<T>"
-              },
-              "description": "Starts one run."
-            }
-          ],
-          "description": "Wraps `action` so that only one run of it is in flight: a call made while a run is in flight gets\nthat run's promise, and the first call after it has settled starts a new run."
-        }
-      ],
-      "exports": [
-        {
-          "kind": "js",
-          "name": "once",
-          "declaration": {
-            "name": "once",
-            "module": "src/internal/once.ts"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
       "path": "src/internal/property.ts",
       "declarations": [
         {
@@ -9593,7 +9558,7 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "Shows one project's PageSession in `<zitadel-session>` and `<zitadel-logout>`, and signs\nout through it. The page session owns the read, the answer and the revoke, so this controller\nholds only what the element renders.",
+          "description": "Shows one project's SessionStore in `<zitadel-session>` and `<zitadel-logout>`, and signs\nout through it. The session store owns the read, the answer and the revoke, so this controller\nholds only what the element renders.",
           "name": "SessionController",
           "members": [
             {
@@ -9647,12 +9612,12 @@
             },
             {
               "kind": "field",
-              "name": "page",
+              "name": "store",
               "type": {
-                "text": "PageSession | undefined"
+                "text": "SessionStore | undefined"
               },
               "privacy": "private",
-              "description": "The page session this attachment of the host shows. It is set once a project resolves, at\nconnect time or after a framework assigns `project`."
+              "description": "The session store this attachment of the host shows. It is set once a project resolves, at\nconnect time or after a framework assigns `project`."
             },
             {
               "kind": "field",
@@ -9688,7 +9653,7 @@
               "name": "onSessionChanged",
               "privacy": "private",
               "readonly": true,
-              "description": "Drops the error shown once another tab has changed the session. The page session reads again\nby itself."
+              "description": "Drops the error shown once another tab has changed the session. The session store reads again\nby itself."
             },
             {
               "kind": "field",
@@ -9731,7 +9696,7 @@
                   "text": "void"
                 }
               },
-              "description": "Starts showing the page session."
+              "description": "Starts showing the session store."
             },
             {
               "kind": "method",
@@ -9741,7 +9706,7 @@
                   "text": "void"
                 }
               },
-              "description": "Stops showing the page session."
+              "description": "Stops showing the session store."
             },
             {
               "kind": "method",
@@ -9798,7 +9763,7 @@
                   "description": "Where to go once signed out, or `\"\"` to stay."
                 }
               ],
-              "description": "Signs out through the page session of the host's project, which fires `zitadel-signout` from the\nhost and navigates. A `redirectTo` that may not be opened still signs out, and is shown as the\nerror; a failure is shown too."
+              "description": "Signs out through the session store of the host's project, which fires `zitadel-signout` from the\nhost and navigates. A `redirectTo` that may not be opened still signs out, and is shown as the\nerror; a failure is shown too."
             },
             {
               "kind": "method",
@@ -9809,7 +9774,7 @@
                   "text": "void"
                 }
               },
-              "description": "Subscribes to the page session of the host's project and shows its answer, unless the host is\ndetached, already subscribed or has no project yet."
+              "description": "Subscribes to the session store of the host's project and shows its answer, unless the host is\ndetached, already subscribed or has no project yet."
             },
             {
               "kind": "method",
@@ -9824,12 +9789,12 @@
                 {
                   "name": "state",
                   "type": {
-                    "text": "PageSessionState"
+                    "text": "SessionState"
                   },
-                  "description": "The page session's state."
+                  "description": "The session store's state."
                 }
               ],
-              "description": "Renders what the page session says."
+              "description": "Renders what the session store says."
             },
             {
               "kind": "method",
@@ -9844,7 +9809,7 @@
                 {
                   "name": "session",
                   "type": {
-                    "text": "PageSessionState[\"session\"]"
+                    "text": "SessionState[\"session\"]"
                   },
                   "description": "The session to show, or `null` for nobody."
                 },
@@ -13363,71 +13328,590 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/session/page-session.ts",
+      "path": "src/session/latest-task.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "Runs tasks of which only the newest counts. Starting a task, or calling\nLatestTask.cancel, makes every earlier task stale, and a stale task must not apply its\nresult. Everybody who waits is released by the newest task, so nobody waits for a stale one.",
+          "name": "LatestTask",
+          "members": [
+            {
+              "kind": "field",
+              "name": "run",
+              "type": {
+                "text": "Run | null"
+              },
+              "privacy": "private",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "marker",
+              "type": {
+                "text": "object | null"
+              },
+              "description": "Identifies the newest task. It is a different object after every start and every cancel.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "running",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether a task is running.",
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "idle",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Resolves once no task is running."
+            },
+            {
+              "kind": "method",
+              "name": "start",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "task",
+                  "type": {
+                    "text": "(isLatest: () => boolean) => Promise<void>"
+                  },
+                  "description": "The work. It calls `isLatest` before it applies anything, and handles its own errors."
+                }
+              ],
+              "description": "Starts a task and makes it the newest one."
+            },
+            {
+              "kind": "method",
+              "name": "cancel",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Makes the running task stale and releases everybody who waits for it."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "LatestTask",
+          "declaration": {
+            "name": "LatestTask",
+            "module": "src/session/latest-task.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/observable-value.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "A value that tells its subscribers when it is replaced.",
+          "name": "ObservableValue",
+          "members": [
+            {
+              "kind": "field",
+              "name": "listeners",
+              "privacy": "private",
+              "readonly": true,
+              "default": "new Set<(value: T) => void>()"
+            },
+            {
+              "kind": "field",
+              "name": "equals",
+              "type": {
+                "text": "(left: T, right: T) => boolean"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "default": "equals"
+            },
+            {
+              "kind": "field",
+              "name": "held",
+              "type": {
+                "text": "T"
+              },
+              "privacy": "private",
+              "default": "initial"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "T"
+              },
+              "description": "The value held now. It is the same object until it is replaced.",
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "set",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "value",
+                  "type": {
+                    "text": "T"
+                  },
+                  "description": "The new value."
+                }
+              ],
+              "description": "Replaces the value and tells the subscribers. A subscriber that throws does not stop the others."
+            },
+            {
+              "kind": "method",
+              "name": "subscribe",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "listener",
+                  "type": {
+                    "text": "(value: T) => void"
+                  },
+                  "description": "Called with the new value."
+                }
+              ],
+              "description": "Calls `listener` after each replacement."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "ObservableValue",
+          "declaration": {
+            "name": "ObservableValue",
+            "module": "src/session/observable-value.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/session-api.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "The server calls for one project's session. It keeps no state.",
+          "name": "SessionApi",
+          "members": [
+            {
+              "kind": "field",
+              "name": "project",
+              "type": {
+                "text": "SessionProject"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "default": "project"
+            },
+            {
+              "kind": "field",
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "privacy": "private",
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "read",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Asks the server who is signed in."
+            },
+            {
+              "kind": "method",
+              "name": "revoke",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Asks the server to end the session."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "SessionApi",
+          "declaration": {
+            "name": "SessionApi",
+            "module": "src/session/session-api.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/session-state.ts",
       "declarations": [
         {
           "kind": "variable",
-          "name": "loadingPageSession",
+          "name": "SessionStatus",
           "type": {
-            "text": "PageSessionState"
+            "text": "{\n  /**\n   * No answer has arrived yet.\n   */\n  Loading: \"loading\",\n  /**\n   * Somebody is signed in.\n   */\n  Authenticated: \"authenticated\",\n  /**\n   * Nobody is signed in.\n   */\n  Unauthenticated: \"unauthenticated\",\n  /**\n   * The cookie holds a live session of another project, so there is nobody to show here.\n   */\n  OtherProject: \"other-project\",\n  /**\n   * No read has ever answered.\n   */\n  Error: \"error\",\n}"
           },
-          "description": "The state before any answer has arrived."
+          "default": "{ /** * No answer has arrived yet. */ Loading: \"loading\", /** * Somebody is signed in. */ Authenticated: \"authenticated\", /** * Nobody is signed in. */ Unauthenticated: \"unauthenticated\", /** * The cookie holds a live session of another project, so there is nobody to show here. */ OtherProject: \"other-project\", /** * No read has ever answered. */ Error: \"error\", }",
+          "description": "Where a session stands."
         },
         {
-          "kind": "function",
-          "name": "createPageSession",
-          "return": {
-            "type": {
-              "text": ""
-            }
-          },
-          "parameters": [
+          "kind": "class",
+          "description": "What the page knows about one project's session. A state is never changed, only replaced.",
+          "name": "SessionState",
+          "members": [
             {
-              "name": "project",
+              "kind": "field",
+              "name": "status",
               "type": {
-                "text": "PageSessionProject"
+                "text": "SessionStatus"
               },
-              "description": "The project whose session this is."
+              "readonly": true,
+              "description": "Where the session stands.",
+              "default": "status"
             },
             {
-              "name": "events",
+              "kind": "field",
+              "name": "session",
               "type": {
-                "text": "EventTarget"
+                "text": "SessionIdentity | null"
               },
-              "description": "Where `zitadel-session-changed` arrives."
+              "readonly": true,
+              "description": "The session, or `null` unless somebody is signed in.",
+              "default": "session"
             },
             {
-              "name": "{ timeoutMs = 10_000 }",
-              "default": "{}",
+              "kind": "field",
+              "name": "error",
               "type": {
-                "text": "PageSessionSettings"
-              }
+                "text": "unknown"
+              },
+              "readonly": true,
+              "description": "What the latest read failed with, or `null`.",
+              "default": "error"
             },
             {
-              "description": "How long a request may take.",
-              "name": "settings"
+              "kind": "field",
+              "name": "isRefreshing",
+              "type": {
+                "text": "boolean"
+              },
+              "readonly": true,
+              "description": "Whether a read is running over this answer.",
+              "default": "isRefreshing"
+            },
+            {
+              "kind": "field",
+              "name": "loading",
+              "static": true,
+              "readonly": true,
+              "description": "The state before any answer has arrived."
+            },
+            {
+              "kind": "field",
+              "name": "signedOut",
+              "static": true,
+              "readonly": true,
+              "description": "The state of a project nobody is signed in to."
+            },
+            {
+              "kind": "field",
+              "name": "otherProject",
+              "static": true,
+              "readonly": true,
+              "description": "The state of a project while the cookie belongs to another project."
+            },
+            {
+              "kind": "method",
+              "name": "authenticated",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "session",
+                  "type": {
+                    "text": "SessionIdentity"
+                  },
+                  "description": "The session the server returned."
+                }
+              ],
+              "description": "The state of a session somebody is signed in with."
+            },
+            {
+              "kind": "method",
+              "name": "equal",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "left",
+                  "type": {
+                    "text": "SessionState"
+                  },
+                  "description": "One state."
+                },
+                {
+                  "name": "right",
+                  "type": {
+                    "text": "SessionState"
+                  },
+                  "description": "The other state."
+                }
+              ],
+              "description": "Whether two states say the same thing."
+            },
+            {
+              "kind": "method",
+              "name": "refreshing",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "This state while a read is running over it. There is nothing to refresh while loading."
+            },
+            {
+              "kind": "method",
+              "name": "failed",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "error",
+                  "type": {
+                    "text": "unknown"
+                  },
+                  "description": "What the read failed with."
+                }
+              ],
+              "description": "This state after a read failed. An answer the server gave earlier is kept."
             }
-          ],
-          "description": "Builds the session of one project. A page uses pageSession; a test builds its own, with an\nevent target of its own.\n\nEvery read, and every sign-out the page shows, takes the next number of one counter, and a read\npublishes only while its number is the newest. That is the whole ordering rule."
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "SessionStatus",
+          "declaration": {
+            "name": "SessionStatus",
+            "module": "src/session/session-state.ts"
+          }
         },
         {
-          "kind": "function",
-          "name": "pageSession",
-          "return": {
-            "type": {
-              "text": ""
-            }
-          },
-          "parameters": [
+          "kind": "js",
+          "name": "SessionState",
+          "declaration": {
+            "name": "SessionState",
+            "module": "src/session/session-state.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/session-store.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "One project's session on the page.\n\nComponents and SDKs render SessionStore.getState and call the methods. All reading,\nordering, signing out and telling other tabs happens here.",
+          "name": "SessionStore",
+          "members": [
             {
-              "name": "project",
+              "kind": "field",
+              "name": "state",
+              "privacy": "private",
+              "readonly": true,
+              "default": "new ObservableValue(SessionState.loading, SessionState.equal)"
+            },
+            {
+              "kind": "field",
+              "name": "reads",
+              "privacy": "private",
+              "readonly": true,
+              "default": "new LatestTask()"
+            },
+            {
+              "kind": "field",
+              "name": "api",
               "type": {
-                "text": "PageSessionProject"
+                "text": "SessionApi"
               },
-              "description": "The project whose session to return."
+              "privacy": "private",
+              "readonly": true,
+              "default": "new SessionApi(project, timeoutMs)"
+            },
+            {
+              "kind": "field",
+              "name": "round",
+              "type": {
+                "text": "SignOutRound | null"
+              },
+              "privacy": "private",
+              "default": "null"
+            },
+            {
+              "kind": "method",
+              "name": "of",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "project",
+                  "type": {
+                    "text": "SessionProject"
+                  },
+                  "description": "The project whose store to return."
+                }
+              ],
+              "description": "Returns the page's store of `project`, creating it on first use."
+            },
+            {
+              "kind": "method",
+              "name": "getState",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Returns what the page knows now."
+            },
+            {
+              "kind": "method",
+              "name": "subscribe",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "listener",
+                  "type": {
+                    "text": "(state: SessionState) => void"
+                  },
+                  "description": "Called with the new state."
+                }
+              ],
+              "description": "Calls `listener` after each change."
+            },
+            {
+              "kind": "method",
+              "name": "refresh",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "options",
+                  "default": "{}",
+                  "type": {
+                    "text": "{ readonly quiet?: boolean }"
+                  },
+                  "description": "A `quiet` read does not set `isRefreshing`, and a quiet retry of a failed read\nthat fails again changes nothing, so a component can ask on mount without a render loop."
+                }
+              ],
+              "description": "Reads the session from the server. Of overlapping reads, only the newest is shown."
+            },
+            {
+              "kind": "method",
+              "name": "settled",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Returns the answer the page already has, and reads only if there is none."
+            },
+            {
+              "kind": "method",
+              "name": "revalidate",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Checks the answer again without showing that it does. A component calls this when it mounts."
+            },
+            {
+              "kind": "method",
+              "name": "signedIn",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Tells the store that somebody just signed in. It tells the other tabs, forgets the previous user\nand reads the new one."
+            },
+            {
+              "kind": "method",
+              "name": "signOut",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "options",
+                  "default": "{}",
+                  "type": {
+                    "text": "SignOutOptions"
+                  },
+                  "description": "Where to fire the event and where to go afterwards."
+                }
+              ],
+              "description": "Signs out: ends the session, fires `zitadel-signout`, waits for its listeners, shows the user as\nsigned out, tells the other tabs and navigates."
             }
-          ],
-          "description": "Returns the page's session of `project`, creating it on first use. Two calls for the same project,\nreached the same way, return the same one."
+          ]
         }
       ],
       "exports": [
@@ -13441,26 +13925,127 @@
         },
         {
           "kind": "js",
-          "name": "loadingPageSession",
+          "name": "SessionProject",
           "declaration": {
-            "name": "loadingPageSession",
-            "module": "src/session/page-session.ts"
+            "name": "SessionProject",
+            "module": "./session-api.js"
           }
         },
         {
           "kind": "js",
-          "name": "createPageSession",
+          "name": "SessionState",
           "declaration": {
-            "name": "createPageSession",
-            "module": "src/session/page-session.ts"
+            "name": "SessionState",
+            "module": "./session-state.js"
           }
         },
         {
           "kind": "js",
-          "name": "pageSession",
+          "name": "SessionStatus",
           "declaration": {
-            "name": "pageSession",
-            "module": "src/session/page-session.ts"
+            "name": "SessionStatus",
+            "module": "./session-state.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SignOutOptions",
+          "declaration": {
+            "name": "SignOutOptions",
+            "module": "./sign-out.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionStore",
+          "declaration": {
+            "name": "SessionStore",
+            "module": "src/session/session-store.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/sign-out.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "The sign-outs that overlap in time.\n\nA second click, or a `signOut()` from a `zitadel-signout` listener, joins the round that is\nrunning, so the page changes and navigates once, after the last listener is done. Calls share the\nrequest that ends the session while it is in flight.",
+          "name": "SignOutRound",
+          "members": [
+            {
+              "kind": "field",
+              "name": "revoke",
+              "type": {
+                "text": "() => Promise<boolean>"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "default": "revoke"
+            },
+            {
+              "kind": "field",
+              "name": "calls",
+              "type": {
+                "text": "readonly Promise<SignOutCall>[]"
+              },
+              "privacy": "private",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "revoking",
+              "type": {
+                "text": "Promise<boolean> | null"
+              },
+              "privacy": "private",
+              "default": "null"
+            },
+            {
+              "kind": "method",
+              "name": "join",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "options",
+                  "type": {
+                    "text": "SignOutOptions"
+                  },
+                  "description": "Where to fire the event and where to go afterwards."
+                }
+              ],
+              "description": "Adds one sign-out to the round: ends the session and fires `zitadel-signout`."
+            },
+            {
+              "kind": "method",
+              "name": "outcome",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Waits until every call in the round is done, including calls that join while waiting."
+            }
+          ],
+          "events": [
+            {
+              "name": "zitadel-signout"
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "SignOutRound",
+          "declaration": {
+            "name": "SignOutRound",
+            "module": "src/session/sign-out.ts"
           }
         }
       ]

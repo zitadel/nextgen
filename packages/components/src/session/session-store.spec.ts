@@ -4,7 +4,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
 
-import { createPageSession, type PageSession, pageSession } from "./page-session.js";
+import { SessionStore } from "./session-store.js";
 
 /**
  * The project every session in this spec belongs to.
@@ -109,7 +109,7 @@ function held() {
 /**
  * The Vitest `it`, extended with a server and a page session of its own.
  */
-const it = base.extend<{ backend: Backend; events: EventTarget; session: PageSession }>({
+const it = base.extend<{ backend: Backend; events: EventTarget; session: SessionStore }>({
   // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture signature requires the destructuring pattern
   backend: async ({}, use) => {
     let current: Answer = "signed-in";
@@ -178,11 +178,11 @@ const it = base.extend<{ backend: Backend; events: EventTarget; session: PageSes
     await use(new EventTarget());
   },
   session: async ({ events, backend: _backend }, use) => {
-    await use(createPageSession(PROJECT, events));
+    await use(new SessionStore(PROJECT, events));
   },
 });
 
-describe("createPageSession()", () => {
+describe("new SessionStore()", () => {
   it("is loading before anything reads", ({ session }) => {
     expect(session.getState().status).toBe("loading");
   });
@@ -316,9 +316,9 @@ describe("createPageSession()", () => {
   });
 });
 
-describe("PageSession.signOut()", () => {
+describe("SessionStore.signOut()", () => {
   it("gives up on a revoke the server never answers", async ({ backend, events }) => {
-    const session = createPageSession(PROJECT, events, { timeoutMs: 50 });
+    const session = new SessionStore(PROJECT, events, 50);
     backend.holdRevoke();
 
     await expect(session.signOut()).rejects.toThrow(/timeout/);
@@ -497,9 +497,9 @@ describe("PageSession.signOut()", () => {
   });
 });
 
-describe("pageSession()", () => {
+describe("SessionStore.of()", () => {
   it("returns the same session for the same project", () => {
-    expect(pageSession({ ...PROJECT })).toBe(pageSession({ ...PROJECT }));
+    expect(SessionStore.of({ ...PROJECT })).toBe(SessionStore.of({ ...PROJECT }));
   });
 
   it.each([
@@ -507,6 +507,6 @@ describe("pageSession()", () => {
     { of: "another proxy path", project: { ...PROJECT, proxyPath: "/elsewhere" } },
     { of: "the platform", project: { ...PROJECT, platform: true } },
   ])("returns a session of its own for $of", ({ project }) => {
-    expect(pageSession(project)).not.toBe(pageSession(PROJECT));
+    expect(SessionStore.of(project)).not.toBe(SessionStore.of(PROJECT));
   });
 });

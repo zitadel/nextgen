@@ -38,7 +38,7 @@ import {
 } from "vitest";
 
 import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
-import { pageSession } from "../session/page-session.js";
+import { SessionStore } from "../session/session-store.js";
 import "./zitadel-login.js";
 import type { ZlAlert } from "../atoms/zl-alert.js";
 import type { ZlField } from "../atoms/zl-field.js";
@@ -877,7 +877,7 @@ describe("<zitadel-login> against the typed Flow API", () => {
   });
 
   it("shows signed in on the page after a sign-in that stays on the same document", async () => {
-    const session = pageSession(testProject);
+    const session = SessionStore.of(testProject);
     server.use(
       http.get(`${API_BASE}/api/v1/projects/:project_id/sessions/me`, () =>
         HttpResponse.json({ code: "auth.unauthorized", message: "none" }, { status: 401 }),
