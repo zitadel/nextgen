@@ -324,15 +324,15 @@ test proves it.
 | A register or recovery link hides a broken login | The translator follows only moves that stay in the login purpose. A link to "create an account" is not a way in for an existing user. | Done, `TestFromRelease_DefaultLogin` |
 | A schema no flow serves | Users on a schema with no login flow are a finding, not an error. | Done, integration case |
 | The rules drift from the engine | The same scenarios run two ways in CI: through the rules, and as a real login against the engine. CI fails when they disagree. It already caught one mismatch. The 36 scenarios in #4070 can extend it. | Done, `TestLockoutRulesAgreeWithEngine` |
-| MFA counts factor types (something you know plus something you have; a passkey counts as both only with user verification; SSO counts as neither) | Track knowledge and possession on the path instead of one "MFA met" flag. Passkey user verification is not stored today, so store it. | To build |
-| Users linked to one SSO connection face a step that offers another | Group users by connection (`sso:<slug>`) and match the step's providers. | To build |
+| MFA counts factor types (something you know plus something you have; a passkey counts as both only with user verification; SSO counts as neither) | The rules track a proven credential, knowledge and possession along the path. User verification is not stored, so where the schema also allows a password the finding says "signs in only if their passkey verifies the user". | Done, agreement rows for SSO plus passkey with and without user verification |
+| Users linked to one SSO connection face a step that offers another | Users are grouped by their connections (`sso:<slug>`), and a step offers a move per provider. | Done, agreement rows for matching and other providers |
 | Steps the engine adds at runtime (#3757) | When #3757 lands, the same change adds its steps to the translator, and the shared examples catch a mismatch. | To build with #3757 |
 | Team connections change without a deploy (ADR 102) | Call the same `Check` on team-connection writes. ADR 102 is proposed and not built, so there is no write to hook yet. | To build with ADR 102 |
 | A lockout that is on purpose, such as retiring passwords | The refusal names the users. An explicit override flag on the deploy accepts it, and the audit log records who did it. | To build |
 | The user count is slow on a large project | One grouped statement with indexed lookups replaces reading users in pages. The production version adds a credentials bitmask on the user row. | Partly done, `ListUserLoginGroups` |
 
-A read-through of the engine estimates that, with the "To build" rules
-added, the check decides about 90 to 95% of the lockouts a configuration
+A read-through of the engine estimates that, with the factor-type and
+per-connection rules now in, and the smaller "To build" rules added, the check decides about 90 to 95% of the lockouts a configuration
 can cause. The rest depends on things no check can know before a login, and
 the check can only report them as conditional: "N users sign in only if
 ...".
