@@ -13417,6 +13417,348 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/session/next/actions/sign-in.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "signIn",
+          "return": {
+            "type": {
+              "text": "Promise<void>"
+            }
+          },
+          "parameters": [
+            {
+              "name": "store",
+              "type": {
+                "text": "SessionStore"
+              },
+              "description": "The session store."
+            },
+            {
+              "name": "exchange",
+              "type": {
+                "text": "() => Promise<void>"
+              },
+              "description": "Turns the finished login into the session cookie."
+            }
+          ],
+          "description": "Signs in."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "signIn",
+          "declaration": {
+            "name": "signIn",
+            "module": "src/session/next/actions/sign-in.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/next/actions/sign-out.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "signOut",
+          "return": {
+            "type": {
+              "text": "Promise<void>"
+            }
+          },
+          "parameters": [
+            {
+              "name": "store",
+              "type": {
+                "text": "SessionStore"
+              },
+              "description": "The session store."
+            },
+            {
+              "name": "project",
+              "type": {
+                "text": "ZitadelProject"
+              },
+              "description": "The project to sign out of."
+            },
+            {
+              "name": "options",
+              "default": "{}",
+              "type": {
+                "text": "{ readonly redirectTo?: string }"
+              },
+              "description": "Where to go afterwards."
+            }
+          ],
+          "description": "Signs out: ends the session, lets the page react, then goes to `redirectTo` if there is one. The\nstore reads the session again and tells the other tabs."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "signOut",
+          "declaration": {
+            "name": "signOut",
+            "module": "src/session/next/actions/sign-out.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/next/session.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "createSessionStore",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "project",
+              "type": {
+                "text": "ZitadelProject"
+              },
+              "description": "The project whose session to hold."
+            }
+          ],
+          "description": "Builds the session store of a project. This is the only place that knows how it is put together."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "createSessionStore",
+          "declaration": {
+            "name": "createSessionStore",
+            "module": "src/session/next/session.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/next/store/broadcasting-store.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "Wraps any store and adds other tabs to it: a message from another tab reads the data again, and a\nmutation can send one. Everything else goes straight to the wrapped store.",
+          "name": "BroadcastingStore",
+          "members": [
+            {
+              "kind": "field",
+              "name": "inner",
+              "type": {
+                "text": "Store<T>"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "default": "inner"
+            },
+            {
+              "kind": "field",
+              "name": "channel",
+              "type": {
+                "text": "BroadcastChannel"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "default": "new BroadcastChannel(name)"
+            },
+            {
+              "kind": "method",
+              "name": "get",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "subscribe",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "listener",
+                  "type": {
+                    "text": "(snapshot: Snapshot<T>) => void"
+                  },
+                  "description": "Called now, and after each change."
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "refresh",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Reads the data again, in this tab only."
+            },
+            {
+              "kind": "method",
+              "name": "mutate",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "action",
+                  "type": {
+                    "text": "() => Promise<R>"
+                  },
+                  "description": "The change."
+                },
+                {
+                  "name": "options",
+                  "default": "{}",
+                  "type": {
+                    "text": "BroadcastOptions<M>"
+                  },
+                  "description": "Whether to tell the other tabs, and what."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "BroadcastingStore",
+          "declaration": {
+            "name": "BroadcastingStore",
+            "module": "src/session/next/store/broadcasting-store.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/next/store/query-store.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "The base store: a nanostores atom filled by one fetch function. It knows nothing about sessions,\ntabs or events.",
+          "name": "QueryStore",
+          "members": [
+            {
+              "kind": "field",
+              "name": "state",
+              "privacy": "private",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "fetcher",
+              "type": {
+                "text": "() => Promise<T>"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "default": "fetcher"
+            },
+            {
+              "kind": "field",
+              "name": "request",
+              "type": {
+                "text": "Promise<T> | null"
+              },
+              "privacy": "private",
+              "default": "null"
+            },
+            {
+              "kind": "method",
+              "name": "get",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "subscribe",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "listener",
+                  "type": {
+                    "text": "(snapshot: Snapshot<T>) => void"
+                  },
+                  "description": "Called now, and after each change."
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "refresh",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Reads the data again. If a newer read starts before this one answers, this answer is dropped."
+            },
+            {
+              "kind": "method",
+              "name": "mutate",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "action",
+                  "type": {
+                    "text": "() => Promise<R>"
+                  },
+                  "description": "The change."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "QueryStore",
+          "declaration": {
+            "name": "QueryStore",
+            "module": "src/session/next/store/query-store.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/session/next/store/store.ts",
+      "declarations": [],
+      "exports": []
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/session/observable-value.ts",
       "declarations": [
         {
