@@ -33,6 +33,9 @@ var _ flowengine.SSOIdentityService = (*FlowSSOIdentityResolver)(nil)
 func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.SSOLoadInput) (*flowengine.SSOParkedIdentity, error) {
 	stmts := r.db.Statements()
 	attempt, err := stmts.GetAuthAttemptByID(ctx, in.ProjectID, in.AttemptID)
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return nil, domain.ErrFlowRestartRequired()
+	}
 	if err != nil {
 		return nil, fmt.Errorf("load parked sso identity: read attempt: %w", err)
 	}
@@ -137,6 +140,9 @@ func (r *FlowSSOIdentityResolver) LoadParked(ctx context.Context, in flowengine.
 
 func (r *FlowSSOIdentityResolver) LoadCollected(ctx context.Context, in flowengine.SSOLoadInput) (*flowengine.SSOParkedIdentity, error) {
 	attempt, err := r.db.Statements().GetAuthAttemptByID(ctx, in.ProjectID, in.AttemptID)
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return nil, domain.ErrFlowRestartRequired()
+	}
 	if err != nil {
 		return nil, fmt.Errorf("load collected sso identity: read attempt: %w", err)
 	}
@@ -224,6 +230,9 @@ func (r *FlowSSOIdentityResolver) BindLinked(ctx context.Context, in flowengine.
 // ErrSSOStateInvalid when the row was settled or replaced, before any write.
 func bindSSOIdentity(ctx context.Context, stmts AllStatements, in flowengine.SSOBindInput) error {
 	attempt, err := stmts.GetAuthAttemptByID(ctx, in.ProjectID, in.AttemptID)
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return domain.ErrFlowRestartRequired()
+	}
 	if err != nil {
 		return fmt.Errorf("bind sso identity: read attempt: %w", err)
 	}
@@ -246,6 +255,7 @@ func bindSSOIdentity(ctx context.Context, stmts AllStatements, in flowengine.SSO
 		// a refusal means exactly that race, so the flow restarts. No read
 		// follows the refusal: on Spanner it poisons the transaction.
 		userFactor := &domain.AuthFactorUser{UserID: in.UserID}
+		invalidateRequestAttemptCache(ctx)
 		checkID, err := stmts.AddAuthAttemptFactor(ctx, in.ProjectID, in.AttemptID, userFactor)
 		if _, taken := errors.AsType[*database.UniqueError](err); taken {
 			return domain.ErrFlowRestartRequired().WithParent(err)
@@ -261,7 +271,12 @@ func bindSSOIdentity(ctx context.Context, stmts AllStatements, in flowengine.SSO
 		return nil
 	}
 	ssoFactor := &domain.AuthFactorSSO{ConnectionID: in.ConnectionID, LinkID: in.LinkID, AttemptID: in.AttemptID}
-	if _, err := recordDirectAuthFactor(ctx, stmts, attempt, ssoFactor); err != nil {
+	// The add above, or the bound user it skipped for, is in.UserID unless a
+	// concurrent request changed the user since: then the write is refused
+	// and the flow restarts, as for a lost add.
+	if _, err := recordDirectAuthFactor(ctx, stmts, attempt, ssoFactor, in.UserID); errors.Is(err, &database.GuardError{Guard: database.GuardAuthAttemptUser}) {
+		return domain.ErrFlowRestartRequired().WithParent(err)
+	} else if err != nil {
 		return fmt.Errorf("bind sso identity: %w", err)
 	}
 	return nil
@@ -363,7 +378,7 @@ func (a *ssoLinkAction) Apply(ctx context.Context, stmts AllStatements) error {
 		Type:       domain.EventTypeIDPIdentityLinkCreated,
 		Category:   domain.EventCategoryEntity,
 		ProjectID:  link.ProjectID,
-		EntityType: "idp_identity_link",
+		EntityType: "identity_link",
 		EntityID:   link.ID,
 		UserID:     link.UserID,
 		Payload:    domain.IDPIdentityLinkCreatedPayload{ConnectionID: link.ConnectionID, UserID: link.UserID},

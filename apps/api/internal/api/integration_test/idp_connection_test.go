@@ -64,70 +64,70 @@ func (f idpFixture) enableSSO(t *testing.T) {
 
 func (f idpFixture) projectID() api.ProjectID { return api.ProjectID(f.project.ID) }
 
-func (f idpFixture) put(t *testing.T, idp api.IdpConnection) api.PublishIdpRes {
+func (f idpFixture) put(t *testing.T, idp api.Connection) api.PublishConnectionRes {
 	t.Helper()
-	resp, err := f.client.PublishIdp(t.Context(), &api.CreateIdpRequest{Idp: idp}, api.PublishIdpParams{ProjectID: f.projectID()})
+	resp, err := f.client.PublishConnection(t.Context(), &api.PublishConnectionRequest{Connection: idp}, api.PublishConnectionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	return resp
 }
 
-func (f idpFixture) create(t *testing.T, idp api.IdpConnection) api.IdpResponse {
+func (f idpFixture) create(t *testing.T, idp api.Connection) api.ConnectionResponse {
 	t.Helper()
 	resp := f.put(t, idp)
-	require.IsType(t, &api.PublishIdpCreated{}, resp, helpers.MustMarshal(t, resp))
-	return api.IdpResponse(*resp.(*api.PublishIdpCreated))
+	require.IsType(t, &api.PublishConnectionCreated{}, resp, helpers.MustMarshal(t, resp))
+	return api.ConnectionResponse(*resp.(*api.PublishConnectionCreated))
 }
 
-func (f idpFixture) revise(t *testing.T, idp api.IdpConnection) api.IdpResponse {
+func (f idpFixture) revise(t *testing.T, idp api.Connection) api.ConnectionResponse {
 	t.Helper()
 	resp := f.put(t, idp)
-	require.IsType(t, &api.PublishIdpOK{}, resp, helpers.MustMarshal(t, resp))
-	return api.IdpResponse(*resp.(*api.PublishIdpOK))
+	require.IsType(t, &api.PublishConnectionOK{}, resp, helpers.MustMarshal(t, resp))
+	return api.ConnectionResponse(*resp.(*api.PublishConnectionOK))
 }
 
-func (f idpFixture) get(t *testing.T, id string) api.GetIdpRes {
+func (f idpFixture) get(t *testing.T, id string) api.GetConnectionRes {
 	t.Helper()
-	resp, err := f.client.GetIdp(t.Context(), api.GetIdpParams{ProjectID: f.projectID(), IdpID: id})
+	resp, err := f.client.GetConnection(t.Context(), api.GetConnectionParams{ProjectID: f.projectID(), ConnectionID: id})
 	require.NoError(t, err)
 	return resp
 }
 
-func (f idpFixture) getRevision(t *testing.T, revisionID string) api.GetIdpRevisionRes {
+func (f idpFixture) getRevision(t *testing.T, revisionID string) api.GetConnectionRevisionRes {
 	t.Helper()
-	resp, err := f.client.GetIdpRevision(t.Context(), api.GetIdpRevisionParams{ProjectID: f.projectID(), RevisionID: revisionID})
+	resp, err := f.client.GetConnectionRevision(t.Context(), api.GetConnectionRevisionParams{ProjectID: f.projectID(), RevisionID: revisionID})
 	require.NoError(t, err)
 	return resp
 }
 
-func (f idpFixture) listRevisions(t *testing.T, params api.ListIdpRevisionsParams) api.ListIdpRevisionsRes {
+func (f idpFixture) listRevisions(t *testing.T, params api.ListConnectionRevisionsParams) api.ListConnectionRevisionsRes {
 	t.Helper()
 	params.ProjectID = f.projectID()
-	resp, err := f.client.ListIdpRevisions(t.Context(), params)
+	resp, err := f.client.ListConnectionRevisions(t.Context(), params)
 	require.NoError(t, err)
 	return resp
 }
 
-func (f idpFixture) query(t *testing.T, req *api.QueryIdpsRequest) api.QueryIdpsRes {
+func (f idpFixture) query(t *testing.T, req *api.QueryConnectionsRequest) api.QueryConnectionsRes {
 	t.Helper()
-	resp, err := f.client.QueryIdps(t.Context(), req, api.QueryIdpsParams{ProjectID: f.projectID()})
+	resp, err := f.client.QueryConnections(t.Context(), req, api.QueryConnectionsParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	return resp
 }
 
-func (f idpFixture) queryOK(t *testing.T, req *api.QueryIdpsRequest) *api.QueryIdpsResponse {
+func (f idpFixture) queryOK(t *testing.T, req *api.QueryConnectionsRequest) *api.QueryConnectionsResponse {
 	t.Helper()
 	resp := f.query(t, req)
-	require.IsType(t, &api.QueryIdpsResponse{}, resp, helpers.MustMarshal(t, resp))
-	return resp.(*api.QueryIdpsResponse)
+	require.IsType(t, &api.QueryConnectionsResponse{}, resp, helpers.MustMarshal(t, resp))
+	return resp.(*api.QueryConnectionsResponse)
 }
 
-// postRaw sends a hand-written body to POST /idps. The generated client
+// postRaw sends a hand-written body to POST /connections. The generated client
 // validates the request itself and would never send the invalid documents
 // these tests are about.
 func (f idpFixture) postRaw(t *testing.T, body string) (int, api.ErrorDetails) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		harness.APIBaseURL(t)+"/idps?project_id="+url.QueryEscape(f.project.ID),
+		harness.APIBaseURL(t)+"/projects/"+url.QueryEscape(f.project.ID)+"/connections",
 		strings.NewReader(body))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
@@ -141,15 +141,15 @@ func (f idpFixture) postRaw(t *testing.T, body string) (int, api.ErrorDetails) {
 	return resp.StatusCode, *helpers.MustUnmarshal[api.ErrorDetails](t, raw)
 }
 
-func slugFilter(op api.FilterOperation, value string) api.QueryIdpsRequestFilterItem {
-	return api.QueryIdpsRequestFilterItem{
-		Field:     api.IdpFilterFieldSlug,
+func slugFilter(op api.FilterOperation, value string) api.QueryConnectionsRequestFilterItem {
+	return api.QueryConnectionsRequestFilterItem{
+		Field:     api.ConnectionFilterFieldSlug,
 		Operation: op,
 		Value:     api.NewOptFilterValue(api.NewStringFilterValue(value)),
 	}
 }
 
-func idpIDs(idps []api.IdpResponse) []string {
+func idpIDs(idps []api.ConnectionResponse) []string {
 	ids := make([]string, 0, len(idps))
 	for _, idp := range idps {
 		ids = append(ids, idp.ID)
@@ -157,7 +157,7 @@ func idpIDs(idps []api.IdpResponse) []string {
 	return ids
 }
 
-func revisionIDs(idps []api.IdpResponse) []string {
+func revisionIDs(idps []api.ConnectionResponse) []string {
 	ids := make([]string, 0, len(idps))
 	for _, idp := range idps {
 		ids = append(ids, idp.RevisionID)
@@ -191,7 +191,7 @@ func TestCreateIdp(t *testing.T) {
 
 	t.Run("get returns the newest revision as stored", func(t *testing.T) {
 		resp := f.get(t, created.ID)
-		require.IsType(t, &api.IdpResponse{}, resp, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.ConnectionResponse{}, resp, helpers.MustMarshal(t, resp))
 		assert.JSONEq(t, helpers.MustMarshal(t, revised), helpers.MustMarshal(t, resp))
 	})
 
@@ -199,7 +199,7 @@ func TestCreateIdp(t *testing.T) {
 		changed := google
 		oidc := changed.Oidc.Value
 		oidc.Issuer = "https://login.example.com"
-		changed.Oidc = api.NewOptIdpConnectionOidc(oidc)
+		changed.Oidc = api.NewOptConnectionOidc(oidc)
 		changed.SubjectClaim = api.NewOptString("oid")
 
 		resp := f.put(t, changed)
@@ -209,8 +209,8 @@ func TestCreateIdp(t *testing.T) {
 		assert.JSONEq(t, `{"fields":["subject_claim","oidc.issuer"]}`, string(body.Details.Value["details"]))
 
 		after := f.get(t, created.ID)
-		require.IsType(t, &api.IdpResponse{}, after, helpers.MustMarshal(t, after))
-		assert.Equal(t, revised.RevisionID, after.(*api.IdpResponse).RevisionID, "nothing was stored")
+		require.IsType(t, &api.ConnectionResponse{}, after, helpers.MustMarshal(t, after))
+		assert.Equal(t, revised.RevisionID, after.(*api.ConnectionResponse).RevisionID, "nothing was stored")
 	})
 }
 
@@ -229,22 +229,22 @@ func TestCreateIdpRejectsInvalidDocuments(t *testing.T) {
 	}{
 		{
 			name:     "a literal client secret",
-			body:     `{"idp":{"slug":"literal","protocol":"oidc","display_name":"X","oidc":{` + oidcBlock + `,"client_secret":"hunter2"}}}`,
-			property: "idp.oidc.client_secret",
+			body:     `{"connection":{"slug":"literal","protocol":"oidc","display_name":"X","oidc":{` + oidcBlock + `,"client_secret":"hunter2"}}}`,
+			property: "connection.oidc.client_secret",
 		},
 		{
 			name:     "a cleartext endpoint",
-			body:     `{"idp":{"slug":"cleartext","protocol":"oidc","display_name":"X","oidc":{"issuer":"http://accounts.example.com","client_id":"id","scopes":["openid"],"client_secret":"${{ S }}"}}}`,
-			property: "idp.oidc.issuer",
+			body:     `{"connection":{"slug":"cleartext","protocol":"oidc","display_name":"X","oidc":{"issuer":"http://accounts.example.com","client_id":"id","scopes":["openid"],"client_secret":"${{ S }}"}}}`,
+			property: "connection.oidc.issuer",
 		},
 		{
 			name:     "a protocol without its block",
-			body:     `{"idp":{"slug":"blockless","protocol":"oidc","display_name":"X"}}`,
+			body:     `{"connection":{"slug":"blockless","protocol":"oidc","display_name":"X"}}`,
 			property: "oidc",
 		},
 		{
 			name: "an oauth2 connection",
-			body: `{"idp":{"slug":"github","protocol":"oauth2","display_name":"GitHub","subject_claim":"id","oauth2":{` +
+			body: `{"connection":{"slug":"github","protocol":"oauth2","display_name":"GitHub","subject_claim":"id","oauth2":{` +
 				`"authorization_endpoint":"https://github.com/login/oauth/authorize","token_endpoint":"https://github.com/login/oauth/access_token",` +
 				`"userinfo_endpoint":"https://api.github.com/user","client_id":"id","client_secret":"${{ S }}"}}}`,
 			// The request decoder refuses the unknown oauth2 block before the
@@ -252,7 +252,7 @@ func TestCreateIdpRejectsInvalidDocuments(t *testing.T) {
 		},
 		{
 			name:     "a strategy pointer",
-			body:     `{"idp":{"slug":"pointer","protocol":"oidc","display_name":"X","verified_claims":{"email":"$supplementary_fetch"},"oidc":{` + oidcBlock + `,"client_secret":"${{ S }}"}}}`,
+			body:     `{"connection":{"slug":"pointer","protocol":"oidc","display_name":"X","verified_claims":{"email":"$supplementary_fetch"},"oidc":{` + oidcBlock + `,"client_secret":"${{ S }}"}}}`,
 			property: "verified_claims",
 		},
 	}
@@ -267,8 +267,8 @@ func TestCreateIdpRejectsInvalidDocuments(t *testing.T) {
 		})
 	}
 
-	listed := f.queryOK(t, &api.QueryIdpsRequest{})
-	assert.Empty(t, listed.Idps, "no invalid document was stored")
+	listed := f.queryOK(t, &api.QueryConnectionsRequest{})
+	assert.Empty(t, listed.Connections, "no invalid document was stored")
 }
 
 // TestCreateIdpRefusesPartialEndpoints sends OIDC blocks that set an endpoint
@@ -280,12 +280,12 @@ func TestCreateIdpRefusesPartialEndpoints(t *testing.T) {
 	f := newIdpFixture(t)
 
 	existing := f.create(t, helpers.OIDCConnection("google"))
-	partial := func(slug string) api.IdpConnection {
+	partial := func(slug string) api.Connection {
 		idp := helpers.OIDCConnection(slug)
 		oidc := idp.Oidc.Value
 		oidc.AuthorizationEndpoint = api.NewOptString("https://accounts.google.com/o/oauth2/v2/auth")
 		oidc.TokenEndpoint = api.NewOptString("https://oauth2.googleapis.com/token")
-		idp.Oidc = api.NewOptIdpConnectionOidc(oidc)
+		idp.Oidc = api.NewOptConnectionOidc(oidc)
 		return idp
 	}
 
@@ -299,13 +299,13 @@ func TestCreateIdpRefusesPartialEndpoints(t *testing.T) {
 		})
 	}
 
-	listed := f.queryOK(t, &api.QueryIdpsRequest{})
-	require.Len(t, listed.Idps, 1, "the create stored nothing")
-	assert.Equal(t, existing.RevisionID, listed.Idps[0].RevisionID, "the revise stored nothing")
+	listed := f.queryOK(t, &api.QueryConnectionsRequest{})
+	require.Len(t, listed.Connections, 1, "the create stored nothing")
+	assert.Equal(t, existing.RevisionID, listed.Connections[0].RevisionID, "the revise stored nothing")
 }
 
-// TestQueryIdps lists each connection once, at its newest revision.
-func TestQueryIdps(t *testing.T) {
+// TestQueryConnections lists each connection once, at its newest revision.
+func TestQueryConnections(t *testing.T) {
 	t.Parallel()
 	f := newIdpFixture(t)
 
@@ -317,61 +317,61 @@ func TestQueryIdps(t *testing.T) {
 	gamma := f.revise(t, gammaDoc)
 
 	t.Run("one row per connection at its newest revision", func(t *testing.T) {
-		listed := f.queryOK(t, &api.QueryIdpsRequest{})
-		assert.Equal(t, []string{alpha.ID, beta.ID, gamma.ID}, idpIDs(listed.Idps))
-		assert.Equal(t, gamma.RevisionID, listed.Idps[2].RevisionID)
-		assert.Equal(t, "Gamma", listed.Idps[2].Definition.DisplayName)
+		listed := f.queryOK(t, &api.QueryConnectionsRequest{})
+		assert.Equal(t, []string{alpha.ID, beta.ID, gamma.ID}, idpIDs(listed.Connections))
+		assert.Equal(t, gamma.RevisionID, listed.Connections[2].RevisionID)
+		assert.Equal(t, "Gamma", listed.Connections[2].Definition.DisplayName)
 	})
 
 	t.Run("filter by slug", func(t *testing.T) {
-		equals := f.queryOK(t, &api.QueryIdpsRequest{Filter: []api.QueryIdpsRequestFilterItem{slugFilter(api.FilterOperationEquals, "beta")}})
-		assert.Equal(t, []string{beta.ID}, idpIDs(equals.Idps))
+		equals := f.queryOK(t, &api.QueryConnectionsRequest{Filter: []api.QueryConnectionsRequestFilterItem{slugFilter(api.FilterOperationEquals, "beta")}})
+		assert.Equal(t, []string{beta.ID}, idpIDs(equals.Connections))
 
-		contains := f.queryOK(t, &api.QueryIdpsRequest{Filter: []api.QueryIdpsRequestFilterItem{slugFilter(api.FilterOperationContains, "MM")}})
-		assert.Equal(t, []string{gamma.ID}, idpIDs(contains.Idps), "contains folds case")
+		contains := f.queryOK(t, &api.QueryConnectionsRequest{Filter: []api.QueryConnectionsRequestFilterItem{slugFilter(api.FilterOperationContains, "MM")}})
+		assert.Equal(t, []string{gamma.ID}, idpIDs(contains.Connections), "contains folds case")
 	})
 
 	// The wire carries created_at in whole seconds and the three connections
 	// were likely created within one, so the bounds sit an hour away.
 	t.Run("filter by created_at range", func(t *testing.T) {
-		createdAt := func(op api.FilterOperation, at time.Time) *api.QueryIdpsRequest {
-			return &api.QueryIdpsRequest{Filter: []api.QueryIdpsRequestFilterItem{{
-				Field:     api.IdpFilterFieldCreatedAt,
+		createdAt := func(op api.FilterOperation, at time.Time) *api.QueryConnectionsRequest {
+			return &api.QueryConnectionsRequest{Filter: []api.QueryConnectionsRequestFilterItem{{
+				Field:     api.ConnectionFilterFieldCreatedAt,
 				Operation: op,
 				Value:     api.NewOptFilterValue(api.NewStringFilterValue(at.Format(time.RFC3339))),
 			}}}
 		}
 		later := gamma.CreatedAt.Add(time.Hour)
 		before := f.queryOK(t, createdAt(api.FilterOperationLessThan, later))
-		assert.Equal(t, []string{alpha.ID, beta.ID, gamma.ID}, idpIDs(before.Idps))
+		assert.Equal(t, []string{alpha.ID, beta.ID, gamma.ID}, idpIDs(before.Connections))
 		after := f.queryOK(t, createdAt(api.FilterOperationGreaterThan, later))
-		assert.Empty(t, after.Idps)
+		assert.Empty(t, after.Connections)
 	})
 
 	t.Run("sort by slug in both directions", func(t *testing.T) {
-		desc := f.queryOK(t, &api.QueryIdpsRequest{Sorting: api.NewOptQueryIdpsRequestSorting(api.QueryIdpsRequestSorting{
-			Field: api.IdpFilterFieldSlug, Direction: api.SortDirectionDesc,
+		desc := f.queryOK(t, &api.QueryConnectionsRequest{Sorting: api.NewOptQueryConnectionsRequestSorting(api.QueryConnectionsRequestSorting{
+			Field: api.ConnectionFilterFieldSlug, Direction: api.SortDirectionDesc,
 		})})
-		assert.Equal(t, []string{gamma.ID, beta.ID, alpha.ID}, idpIDs(desc.Idps))
+		assert.Equal(t, []string{gamma.ID, beta.ID, alpha.ID}, idpIDs(desc.Connections))
 
-		asc := f.queryOK(t, &api.QueryIdpsRequest{Sorting: api.NewOptQueryIdpsRequestSorting(api.QueryIdpsRequestSorting{
-			Field: api.IdpFilterFieldSlug, Direction: api.SortDirectionAsc,
+		asc := f.queryOK(t, &api.QueryConnectionsRequest{Sorting: api.NewOptQueryConnectionsRequestSorting(api.QueryConnectionsRequestSorting{
+			Field: api.ConnectionFilterFieldSlug, Direction: api.SortDirectionAsc,
 		})})
-		assert.Equal(t, []string{alpha.ID, beta.ID, gamma.ID}, idpIDs(asc.Idps))
+		assert.Equal(t, []string{alpha.ID, beta.ID, gamma.ID}, idpIDs(asc.Connections))
 	})
 
 	t.Run("pages follow the cursor", func(t *testing.T) {
-		first := f.queryOK(t, &api.QueryIdpsRequest{Limit: api.NewOptLimit(2)})
-		assert.Equal(t, []string{alpha.ID, beta.ID}, idpIDs(first.Idps))
+		first := f.queryOK(t, &api.QueryConnectionsRequest{Limit: api.NewOptLimit(2)})
+		assert.Equal(t, []string{alpha.ID, beta.ID}, idpIDs(first.Connections))
 		require.True(t, first.NextPageToken.IsSet())
 
-		rest := f.queryOK(t, &api.QueryIdpsRequest{Limit: api.NewOptLimit(2), PageToken: api.NewOptNilPageToken(first.NextPageToken.Value)})
-		assert.Equal(t, []string{gamma.ID}, idpIDs(rest.Idps))
+		rest := f.queryOK(t, &api.QueryConnectionsRequest{Limit: api.NewOptLimit(2), PageToken: api.NewOptNilPageToken(first.NextPageToken.Value)})
+		assert.Equal(t, []string{gamma.ID}, idpIDs(rest.Connections))
 		assert.False(t, rest.NextPageToken.IsSet())
 	})
 
 	t.Run("not_equals is not implemented", func(t *testing.T) {
-		resp := f.query(t, &api.QueryIdpsRequest{Filter: []api.QueryIdpsRequestFilterItem{slugFilter(api.FilterOperationNotEquals, "beta")}})
+		resp := f.query(t, &api.QueryConnectionsRequest{Filter: []api.QueryConnectionsRequestFilterItem{slugFilter(api.FilterOperationNotEquals, "beta")}})
 		status, code, _, ok := errorResponseParts(t, resp)
 		require.True(t, ok, helpers.MustMarshal(t, resp))
 		assert.Equal(t, http.StatusNotImplemented, status)
@@ -393,25 +393,25 @@ func TestIdpRevisions(t *testing.T) {
 	third := f.revise(t, doc)
 
 	t.Run("revisions list newest first with cursors", func(t *testing.T) {
-		resp := f.listRevisions(t, api.ListIdpRevisionsParams{IdpID: first.ID, Limit: api.NewOptLimit(2)})
-		require.IsType(t, &api.ListIdpRevisionsResponse{}, resp, helpers.MustMarshal(t, resp))
-		page := resp.(*api.ListIdpRevisionsResponse)
+		resp := f.listRevisions(t, api.ListConnectionRevisionsParams{ConnectionID: first.ID, Limit: api.NewOptLimit(2)})
+		require.IsType(t, &api.ListConnectionRevisionsResponse{}, resp, helpers.MustMarshal(t, resp))
+		page := resp.(*api.ListConnectionRevisionsResponse)
 		assert.Equal(t, []string{third.RevisionID, second.RevisionID}, revisionIDs(page.Revisions))
 		require.True(t, page.NextPageToken.IsSet())
 
-		resp = f.listRevisions(t, api.ListIdpRevisionsParams{
-			IdpID: first.ID, Limit: api.NewOptLimit(2), PageToken: api.NewOptPageToken(page.NextPageToken.Value),
+		resp = f.listRevisions(t, api.ListConnectionRevisionsParams{
+			ConnectionID: first.ID, Limit: api.NewOptLimit(2), PageToken: api.NewOptPageToken(page.NextPageToken.Value),
 		})
-		require.IsType(t, &api.ListIdpRevisionsResponse{}, resp, helpers.MustMarshal(t, resp))
-		rest := resp.(*api.ListIdpRevisionsResponse)
+		require.IsType(t, &api.ListConnectionRevisionsResponse{}, resp, helpers.MustMarshal(t, resp))
+		rest := resp.(*api.ListConnectionRevisionsResponse)
 		assert.Equal(t, []string{first.RevisionID}, revisionIDs(rest.Revisions))
 		assert.False(t, rest.NextPageToken.IsSet())
 	})
 
 	t.Run("a revision id reads back that revision", func(t *testing.T) {
 		resp := f.getRevision(t, first.RevisionID)
-		require.IsType(t, &api.IdpResponse{}, resp, helpers.MustMarshal(t, resp))
-		got := resp.(*api.IdpResponse)
+		require.IsType(t, &api.ConnectionResponse{}, resp, helpers.MustMarshal(t, resp))
+		got := resp.(*api.ConnectionResponse)
 		assert.Equal(t, first.RevisionID, got.RevisionID)
 		assert.Equal(t, "Google", got.Definition.DisplayName)
 		assert.JSONEq(t, helpers.MustMarshal(t, first.Definition), helpers.MustMarshal(t, got.Definition))
@@ -424,13 +424,13 @@ func TestIdpRevisions(t *testing.T) {
 	other := newIdpFixture(t)
 	foreign := other.create(t, helpers.OIDCConnection("foreign"))
 	for name, ids := range map[string]struct{ id, revisionID string }{
-		"an unknown id":                {"idp_does_not_exist", "idprev_does_not_exist"},
+		"an unknown id":                {"idp_does_not_exist", "connrev_does_not_exist"},
 		"another project's connection": {foreign.ID, foreign.RevisionID},
 	} {
 		t.Run(name+" is not found", func(t *testing.T) {
 			notFound := domain.ErrIDPConnectionNotFound().Code
 			assertAuthzError(t, f.get(t, ids.id), notFound)
-			assertAuthzError(t, f.listRevisions(t, api.ListIdpRevisionsParams{IdpID: ids.id}), notFound)
+			assertAuthzError(t, f.listRevisions(t, api.ListConnectionRevisionsParams{ConnectionID: ids.id}), notFound)
 			assertAuthzError(t, f.getRevision(t, ids.revisionID), notFound)
 		})
 	}
@@ -444,28 +444,26 @@ func TestIdpAccess(t *testing.T) {
 	owner := newIdpFixture(t)
 	connection := owner.create(t, helpers.OIDCConnection("google"))
 
-	t.Run("a caller without access to the project gets 404 everywhere", func(t *testing.T) {
+	t.Run("another project's secret on the project's path is refused before any lookup", func(t *testing.T) {
 		outsider := newIdpFixture(t)
 		// The outsider's own secret, pointed at the owner's project.
 		outsider.project = owner.project
 
-		notFound := domain.ErrIDPConnectionNotFound().Code
-		assertAuthzError(t, outsider.put(t, helpers.OIDCConnection("intruder")), notFound)
-		assertAuthzError(t, outsider.get(t, connection.ID), notFound)
-		assertAuthzError(t, outsider.getRevision(t, connection.RevisionID), notFound)
-		assertAuthzError(t, outsider.listRevisions(t, api.ListIdpRevisionsParams{IdpID: connection.ID}), notFound)
-		assertAuthzError(t, outsider.query(t, &api.QueryIdpsRequest{}), notFound)
+		assertProjectMismatch(t, outsider.put(t, helpers.OIDCConnection("intruder")))
+		assertProjectMismatch(t, outsider.get(t, connection.ID))
+		assertProjectMismatch(t, outsider.getRevision(t, connection.RevisionID))
+		assertProjectMismatch(t, outsider.listRevisions(t, api.ListConnectionRevisionsParams{ConnectionID: connection.ID}))
+		assertProjectMismatch(t, outsider.query(t, &api.QueryConnectionsRequest{}))
 	})
 
-	t.Run("the owner's secret naming another project gets 404", func(t *testing.T) {
-		// The secret may read the connection, but the route is scoped to the
-		// project the caller names, and the connection is not in it.
+	t.Run("the owner's secret naming another project is refused", func(t *testing.T) {
+		// The secret may read the connection, but the path names another
+		// project, which the secret is not for.
 		named := owner
 		named.project = newIdpFixture(t).project
 
-		notFound := domain.ErrIDPConnectionNotFound().Code
-		assertAuthzError(t, named.get(t, connection.ID), notFound)
-		assertAuthzError(t, named.listRevisions(t, api.ListIdpRevisionsParams{IdpID: connection.ID}), notFound)
+		assertProjectMismatch(t, named.get(t, connection.ID))
+		assertProjectMismatch(t, named.listRevisions(t, api.ListConnectionRevisionsParams{ConnectionID: connection.ID}))
 	})
 
 	t.Run("a viewer reads but cannot write", func(t *testing.T) {
@@ -474,11 +472,11 @@ func TestIdpAccess(t *testing.T) {
 		replaceSecretGrant(t, viewer.project, domain.NewProjectAssignmentScope())
 
 		resp := viewer.get(t, conn.ID)
-		require.IsType(t, &api.IdpResponse{}, resp, helpers.MustMarshal(t, resp))
+		require.IsType(t, &api.ConnectionResponse{}, resp, helpers.MustMarshal(t, resp))
 
 		denied := viewer.put(t, helpers.OIDCConnection("another"))
-		require.IsType(t, &api.PublishIdpForbidden{}, denied, helpers.MustMarshal(t, denied))
-		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionPermissionDenied().Code), api.ErrorCode(denied.(*api.PublishIdpForbidden).Type))
+		require.IsType(t, &api.PublishConnectionForbidden{}, denied, helpers.MustMarshal(t, denied))
+		assert.Equal(t, api.ErrorCode(domain.ErrIDPConnectionPermissionDenied().Code), api.ErrorCode(denied.(*api.PublishConnectionForbidden).Type))
 	})
 
 	t.Run("unauthenticated calls are rejected", func(t *testing.T) {
@@ -490,43 +488,43 @@ func TestIdpAccess(t *testing.T) {
 		assertAuthzError(t, f.put(t, helpers.OIDCConnection("google")), unauthorized)
 		assertAuthzError(t, f.get(t, connection.ID), unauthorized)
 		assertAuthzError(t, f.getRevision(t, connection.RevisionID), unauthorized)
-		assertAuthzError(t, f.listRevisions(t, api.ListIdpRevisionsParams{IdpID: connection.ID}), unauthorized)
-		assertAuthzError(t, f.query(t, &api.QueryIdpsRequest{}), unauthorized)
+		assertAuthzError(t, f.listRevisions(t, api.ListConnectionRevisionsParams{ConnectionID: connection.ID}), unauthorized)
+		assertAuthzError(t, f.query(t, &api.QueryConnectionsRequest{}), unauthorized)
 	})
 }
 
-// TestQueryIdpsPartialGrant lists connections for a secret whose only grant
+// TestQueryConnectionsPartialGrant lists connections for a secret whose only grant
 // is viewer on one connection: the list answers 200 with that connection only.
 //
 // No t.Parallel(), for the reason TestListAuthzTeamScopedOnlyPartialView gives:
 // the authz list predicate is costly on the Spanner emulator in proportion to
 // the rows other tests left behind.
-func TestQueryIdpsPartialGrant(t *testing.T) {
+func TestQueryConnectionsPartialGrant(t *testing.T) {
 	f := newIdpFixture(t)
 	granted := f.create(t, helpers.OIDCConnection("granted"))
 	hidden := f.create(t, helpers.OIDCConnection("hidden"))
 
 	replaceSecretGrant(t, f.project, domain.NewResourceAssignmentScope(granted.ID))
 
-	listed := f.queryOK(t, &api.QueryIdpsRequest{})
-	assert.Equal(t, []string{granted.ID}, idpIDs(listed.Idps))
+	listed := f.queryOK(t, &api.QueryConnectionsRequest{})
+	assert.Equal(t, []string{granted.ID}, idpIDs(listed.Connections))
 
 	// The by-id reads resolve the connection through the resource scope
 	// index, so the grant reaches the granted connection and its history.
 	got := f.get(t, granted.ID)
-	require.IsType(t, &api.IdpResponse{}, got, helpers.MustMarshal(t, got))
-	revisions := f.listRevisions(t, api.ListIdpRevisionsParams{IdpID: granted.ID})
-	require.IsType(t, &api.ListIdpRevisionsResponse{}, revisions, helpers.MustMarshal(t, revisions))
-	assert.Equal(t, []string{granted.RevisionID}, revisionIDs(revisions.(*api.ListIdpRevisionsResponse).Revisions))
+	require.IsType(t, &api.ConnectionResponse{}, got, helpers.MustMarshal(t, got))
+	revisions := f.listRevisions(t, api.ListConnectionRevisionsParams{ConnectionID: granted.ID})
+	require.IsType(t, &api.ListConnectionRevisionsResponse{}, revisions, helpers.MustMarshal(t, revisions))
+	assert.Equal(t, []string{granted.RevisionID}, revisionIDs(revisions.(*api.ListConnectionRevisionsResponse).Revisions))
 
 	// Another connection of the same project is outside the grant's scope, so
 	// it answers like a connection that does not exist (#2112).
 	notFound := domain.ErrIDPConnectionNotFound().Code
 	hiddenGet := f.get(t, hidden.ID)
-	require.IsType(t, &api.GetIdpNotFound{}, hiddenGet, helpers.MustMarshal(t, hiddenGet))
+	require.IsType(t, &api.GetConnectionNotFound{}, hiddenGet, helpers.MustMarshal(t, hiddenGet))
 	assertAuthzError(t, hiddenGet, notFound)
-	hiddenRevisions := f.listRevisions(t, api.ListIdpRevisionsParams{IdpID: hidden.ID})
-	require.IsType(t, &api.ListIdpRevisionsNotFound{}, hiddenRevisions, helpers.MustMarshal(t, hiddenRevisions))
+	hiddenRevisions := f.listRevisions(t, api.ListConnectionRevisionsParams{ConnectionID: hidden.ID})
+	require.IsType(t, &api.ListConnectionRevisionsNotFound{}, hiddenRevisions, helpers.MustMarshal(t, hiddenRevisions))
 	assertAuthzError(t, hiddenRevisions, notFound)
 
 	// A revision is read through the connection it belongs to, so the grant
@@ -534,13 +532,13 @@ func TestQueryIdpsPartialGrant(t *testing.T) {
 	// hidden one is outside the grant's scope and answers exactly as an
 	// unknown revision does (#2112).
 	revision := f.getRevision(t, granted.RevisionID)
-	require.IsType(t, &api.IdpResponse{}, revision, helpers.MustMarshal(t, revision))
-	assert.Equal(t, granted.RevisionID, revision.(*api.IdpResponse).RevisionID)
+	require.IsType(t, &api.ConnectionResponse{}, revision, helpers.MustMarshal(t, revision))
+	assert.Equal(t, granted.RevisionID, revision.(*api.ConnectionResponse).RevisionID)
 	hiddenRevision := f.getRevision(t, hidden.RevisionID)
-	require.IsType(t, &api.GetIdpRevisionNotFound{}, hiddenRevision, helpers.MustMarshal(t, hiddenRevision))
+	require.IsType(t, &api.GetConnectionRevisionNotFound{}, hiddenRevision, helpers.MustMarshal(t, hiddenRevision))
 	assertAuthzError(t, hiddenRevision, notFound)
-	unknownRevision := f.getRevision(t, "idprev_01KX4SB9C8E1F0N9WD3P2E4YM5")
-	require.IsType(t, &api.GetIdpRevisionNotFound{}, unknownRevision, helpers.MustMarshal(t, unknownRevision))
+	unknownRevision := f.getRevision(t, "connrev_01KX4SB9C8E1F0N9WD3P2E4YM5")
+	require.IsType(t, &api.GetConnectionRevisionNotFound{}, unknownRevision, helpers.MustMarshal(t, unknownRevision))
 	assert.Equal(t, helpers.MustMarshal(t, hiddenRevision), helpers.MustMarshal(t, unknownRevision))
 }
 
@@ -715,7 +713,7 @@ func TestUnlinkMyIdentity(t *testing.T) {
 		assert.Equal(t, []string{mine.ID}, remaining(t, client), "the link stays")
 	})
 
-	releaseOnlyGoogle := func(t *testing.T, deployed idpFixture, google api.IdpResponse) {
+	releaseOnlyGoogle := func(t *testing.T, deployed idpFixture, google api.ConnectionResponse) {
 		t.Helper()
 		schema := authMethodsRevision(t, deployed.project, "sso-only-google", map[string]any{
 			"password": map[string]any{"enabled": false},

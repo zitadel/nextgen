@@ -1,7 +1,7 @@
 import { describe, expect } from "vitest";
 
 import { ForbiddenError } from "@/lib/backend/errors";
-import { ZitadelError } from "@/lib/errors";
+import { PublishError } from "@/lib/publish/errors";
 import { validateApplications } from "@/lib/publish/steps/application-checks";
 import { it } from "@tests/fixtures";
 import { answering, answeringVariables, refusal } from "@tests/helpers/api-answers";
@@ -52,18 +52,18 @@ describe("validateApplications", () => {
       return validateApplications(context);
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
+    expect(error).toBeInstanceOf(PublishError);
     expect(error).toMatchObject({
       code: "E_CREDENTIAL_MISSING",
       message:
         '.zitadel/applications/shop.json: client "web" names the variable SHOP_WEB_CLIENT_SECRET as its secret, which the project does not have',
-      nextCommands: [
-        {
-          id: "variable:set",
-          args: { name: "SHOP_WEB_CLIENT_SECRET" },
-          flags: { secret: true, preview: false },
-        },
-      ],
+      reason: "publish-client-secret-missing",
+      details: {
+        variable: "SHOP_WEB_CLIENT_SECRET",
+        client: "web",
+        file: ".zitadel/applications/shop.json",
+      },
+      adviceFacts: { preview: false },
     });
   });
 
@@ -77,10 +77,11 @@ describe("validateApplications", () => {
       return validateApplications(context);
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
+    expect(error).toBeInstanceOf(PublishError);
     expect(error).toMatchObject({
       code: "E_VALIDATION",
       message: expect.stringContaining("which is not a secret"),
+      reason: "publish-client-secret-not-secret",
     });
   });
 

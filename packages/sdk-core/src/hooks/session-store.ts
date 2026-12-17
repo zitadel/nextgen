@@ -75,6 +75,8 @@ export interface ZitadelSessionSnapshot {
  * page's life. It reads again only on `refresh()`, on `zitadel-profile-update` after a change the
  * page saved, on sign-out, when another tab of the site signs in or out with the components, when the
  * Back button restores the page, and once
+ * page's life. It reads again only on `refresh()`, on sign-out, when another tab of the site signs
+ * in or out with the components or `signOut()`, when the Back button restores the page, and once
  * `configureZitadel()` supplies the project it lacked. A failed read is an answer too: a later
  * subscriber does not read again, so mounting a component never starts a read after the first one.
  *
@@ -327,4 +329,36 @@ export function userView(snapshot: ZitadelSessionSnapshot): ZitadelUserSnapshot 
   const view: ZitadelUserSnapshot = Object.freeze({ ...rest, user: session });
   userViews.set(snapshot, view);
   return view;
+}
+
+/**
+ * Which of the two session components a session snapshot shows: `ZitadelSignedIn` for `signed-in`,
+ * `ZitadelSignedOut` for `signed-out` and neither for `null`.
+ *
+ * Every UI SDK's components ask this one function, so no SDK compares the status itself. Only an
+ * answer shows anything: `loading`, a first read that failed and a status the server adds later are
+ * all `null`. A failed refresh keeps the last answer, so it keeps the same gate.
+ *
+ * @param snapshot - The session snapshot, or anything that carries its `status`.
+ * @returns `signed-in`, `signed-out`, or `null` when there is no answer.
+ *
+ * @internal
+ *
+ * @example
+ * ```ts
+ * import { sessionGate, sessionStore } from "@zitadel/sdk-core/session";
+ *
+ * const shown = sessionGate(sessionStore().getSnapshot()) === "signed-in";
+ * ```
+ */
+export function sessionGate(
+  snapshot: Pick<ZitadelSessionSnapshot, "status">,
+): "signed-in" | "signed-out" | null {
+  if (snapshot.status === "authenticated") {
+    return "signed-in";
+  }
+  if (snapshot.status === "unauthenticated") {
+    return "signed-out";
+  }
+  return null;
 }

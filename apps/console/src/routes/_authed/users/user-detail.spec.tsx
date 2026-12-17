@@ -7,6 +7,7 @@ import { formatDate, formatDateTime } from "@/lib/date";
 import { TEST_PROJECT_ID, scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -16,10 +17,10 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const USERS_URL = "http://localhost/api/v1/users";
+const USERS_URL = `http://localhost/api/v1/projects/:projectId/users`;
 const USERS_QUERY_URL = `${USERS_URL}/query`;
-const SCHEMAS_URL = "http://localhost/api/v1/schemas";
-const IDPS_QUERY_URL = "http://localhost/api/v1/idps/query";
+const SCHEMAS_URL = `http://localhost/api/v1/projects/:projectId/schemas`;
+const IDPS_QUERY_URL = `http://localhost/api/v1/projects/:projectId/connections/query`;
 const USER_ID = "user_1";
 
 const BUSINESS = {
@@ -715,7 +716,7 @@ describe("user detail", () => {
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
       http.get(`${SCHEMAS_URL}/sch_business`, ({ request }) => {
-        projects.push(new URL(request.url).searchParams.get("project_id"));
+        projects.push(projectOf(request.url));
         return HttpResponse.json({ id: "sch_business", schema: BUSINESS });
       }),
     );
@@ -1676,13 +1677,13 @@ describe("user detail", () => {
           password: { enabled: true },
           passkeys: [],
           identityLinks: [
-            { id: "idplink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
+            { id: "connlink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
           ],
         },
       ],
     ])("stays out once the user holds %s", async (_, credentials) => {
       stub(credentials);
-      server.use(http.post(IDPS_QUERY_URL, () => HttpResponse.json({ idps: [] })));
+      server.use(http.post(IDPS_QUERY_URL, () => HttpResponse.json({ connections: [] })));
       const panel = await openAuthentication();
       expect(panel.getByText("Password")).toBeInTheDocument();
       expect(panel.queryByText(NOTICE)).not.toBeInTheDocument();
@@ -1716,16 +1717,16 @@ describe("user detail", () => {
   it("lists the linked identity providers by name on the Authentication tab", async () => {
     stub({
       identityLinks: [
-        { id: "idplink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
-        { id: "idplink_2", connection_id: "idp_github", created_at: "2026-07-04T00:00:00Z" },
+        { id: "connlink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
+        { id: "connlink_2", connection_id: "idp_github", created_at: "2026-07-04T00:00:00Z" },
       ],
     });
     const projects: (string | null)[] = [];
     server.use(
       http.post(IDPS_QUERY_URL, ({ request }) => {
-        projects.push(new URL(request.url).searchParams.get("project_id"));
+        projects.push(projectOf(request.url));
         return HttpResponse.json({
-          idps: [
+          connections: [
             { id: "idp_google", slug: "google", definition: { display_name: "Google" } },
             { id: "idp_github", slug: "github", definition: { display_name: "GitHub" } },
           ],
@@ -1743,15 +1744,15 @@ describe("user detail", () => {
     expect(providers).toEqual(["Google", "GitHub"]);
     expect(panel.getAllByText(/^Linked .*2026/)).toHaveLength(2);
     // With accounts linked, the placeholder row is gone.
-    expect(panel.queryByText("Identity providers")).not.toBeInTheDocument();
+    expect(panel.queryByText("Connections")).not.toBeInTheDocument();
     expect(projects).toEqual([TEST_PROJECT_ID]);
   });
 
   it("names a linked connection by id when the connections cannot be read", async () => {
-    // `idp.read` is a separate grant: a refusal costs the name, not the row.
+    // `connection.read` is a separate grant: a refusal costs the name, not the row.
     stub({
       identityLinks: [
-        { id: "idplink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
+        { id: "connlink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
       ],
     });
     server.use(http.post(IDPS_QUERY_URL, () => new HttpResponse(null, { status: 403 })));
@@ -1764,13 +1765,13 @@ describe("user detail", () => {
   });
 
   it("says when no identity provider is linked, without reading the connections", async () => {
-    // No `/idps/query` handler: the unhandled request would fail the test.
+    // No `/connections/query` handler: the unhandled request would fail the test.
     stub();
     await renderDetail();
 
     await userEvent.click(await screen.findByRole("tab", { name: "Authentication" }));
     const panel = within(screen.getByRole("tabpanel"));
-    expect(panel.getByText("Identity providers")).toBeInTheDocument();
+    expect(panel.getByText("Connections")).toBeInTheDocument();
     expect(panel.getByText("None linked")).toBeInTheDocument();
   });
 

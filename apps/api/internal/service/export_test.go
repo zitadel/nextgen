@@ -103,3 +103,9 @@ func FlowAuthAttemptsWithRoot(a *FlowAuthAttempts, root domain.RootAccount) *Flo
 	a.root = root
 	return a
 }
+
+// WithRequestAttemptCache attaches the per-Submit attempt cache to ctx, as
+// FlowService.Submit does.
+func WithRequestAttemptCache(ctx context.Context) context.Context {
+	return withRequestAttemptCache(ctx)
+}

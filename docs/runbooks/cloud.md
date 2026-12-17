@@ -68,7 +68,7 @@ seed won't replace a newer release.
    before migrating. Migrations use the direct connection.
 2. [Seed](../../apps/api/cmd/server/seed.go) uses the pooled connection
    under a direct session lock. It deploys the platform project and public
-   origin, imports missing bootstrap users and reconciles operator grants.
+   origin, imports missing bootstrap users and reconciles the platform admins.
    Check the build log for both steps. Seed exports no telemetry.
 3. The function starts with `--seed=false`. For `the platform project does
    not exist` or a `platform project:` error, check the database and public
@@ -553,7 +553,7 @@ or run `node scripts/render-builtin-schemas.mjs` in that site's build.
   Missing built-in references fail the build.
 - Keep the static rewrite ahead of legacy `/schemas/{schema_id}` routes.
   Check for `application/schema+json`, cross-origin reads, one hour of
-  freshness and 404 for unknown files. The API stays at `/api/v1/schemas`.
+  freshness and 404 for unknown files. The API stays at `/api/v1/projects/{project_id}/schemas`.
 - Through alpha, production serves the latest `main`. Projects validate
   against `.zitadel/meta/`. To change the namespace, update `HOSTED_BASE`,
   the server default and `domain.KnownBuiltinSchemaBases` together, retaining

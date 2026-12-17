@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { usePlatformMock } from "@tests/helpers/platform";
 import { aSetUpApp } from "@tests/helpers/project";
 
-const CREATE = ["invitation", "create", "--relation", "viewer"];
+const CREATE = ["invitation", "create", "--role", "viewer"];
 
 const platform = usePlatformMock();
 
@@ -50,7 +50,7 @@ describe("invitation create", () => {
 
         expect(app.envelopeOf(result).data).toMatchObject({
           status: "pending",
-          project_member: { relation: "viewer" },
+          project_member: { role: "viewer" },
           link: expect.stringMatching(/#token=\S+$/),
         });
       });
@@ -82,7 +82,7 @@ describe("invitation create", () => {
         expect(await app.invitationReading(String(created.id))).not.toContain(String(created.link));
       });
 
-      it("is refused without --relation when no one can be asked", async () => {
+      it("is refused without --role when no one can be asked", async () => {
         const app = await aSetUpApp();
 
         const result = await app.run(["invitation", "create", "--json"]);
@@ -90,7 +90,7 @@ describe("invitation create", () => {
         expect(result).toFail();
       });
 
-      it("creates nothing without --relation when no one can be asked", async () => {
+      it("creates nothing without --role when no one can be asked", async () => {
         const app = await aSetUpApp();
 
         await app.run(["invitation", "create", "--json"]);

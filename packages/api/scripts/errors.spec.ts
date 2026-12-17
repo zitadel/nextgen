@@ -57,9 +57,9 @@ describe("errorSites", () => {
     };
 
     expect(errorSites(document)).toEqual([
-      { code: "a.one", status: 404 },
-      { code: "a.two", status: 404 },
-      { code: "proj.not_found", status: 404 },
+      { code: "a.one", statuses: [404] },
+      { code: "a.two", statuses: [404] },
+      { code: "proj.not_found", statuses: [404] },
     ]);
   });
 
@@ -74,7 +74,7 @@ describe("errorSites", () => {
       },
     };
 
-    expect(errorSites(document)).toEqual([{ code: "x.listed", status: 409 }]);
+    expect(errorSites(document)).toEqual([{ code: "x.listed", statuses: [409] }]);
   });
 
   it("does not follow a code property nested below the body's top level", () => {
@@ -91,31 +91,39 @@ describe("errorSites", () => {
     expect(() => errorSites(document)).toThrow(/x-zitadel-error-codes/);
   });
 
-  it("refuses a code answered under two statuses", () => {
+  it.each([
+    ["400", "404", [400, 404]],
+    ["500", "400", [400, 500]],
+  ])("collects both statuses of a code answered under %s and %s", (first, second, statuses) => {
     const document = {
       paths: {
         "/p": {
           get: {
             responses: {
-              "400": { "x-zitadel-error-codes": ["d.same"] },
-              "404": { "x-zitadel-error-codes": ["d.same"] },
+              [first]: { "x-zitadel-error-codes": ["d.same"] },
+              [second]: { "x-zitadel-error-codes": ["d.same"] },
             },
           },
         },
       },
     };
 
-    expect(() => errorSites(document)).toThrow(/d\.same/);
+    expect(errorSites(document)).toEqual([{ code: "d.same", statuses }]);
   });
 
-  it("finds each code the bundled spec answers with, under its status", async () => {
-    expect(errorSites(await loadSpec())).toContainEqual({ code: "proj.not_found", status: 404 });
+  it("finds each code the bundled spec answers with, under its statuses", async () => {
+    expect(errorSites(await loadSpec())).toEqual(
+      expect.arrayContaining([
+        { code: "proj.not_found", statuses: [404] },
+        { code: "conn.endpoints_partial", statuses: [400, 500] },
+      ]),
+    );
   }, 30_000);
 });
 
 describe("errorsSource", () => {
   it("makes a class of its status's class for each code", () => {
-    const source = errorsSource([{ code: "proj.not_found", status: 404 }]);
+    const source = errorsSource([{ code: "proj.not_found", statuses: [404] }]);
 
     expect(source).toContain(
       'import { errorCodeClass, HttpNotFoundError } from "../runtime/api-error";',
@@ -125,8 +133,20 @@ describe("errorsSource", () => {
     );
   });
 
+  it.each([
+    [[400, 404], "HttpClientError"],
+    [[500, 503], "HttpServerError"],
+    [[400, 500], "ApiError"],
+  ])("extends the class that statuses %j share: %s", (statuses, parent) => {
+    const source = errorsSource([{ code: "d.same", statuses }]);
+
+    expect(source).toContain(`errorCodeClass(${parent}, "d.same")`);
+    expect(source).toContain(`import { errorCodeClass, ${parent} } from "../runtime/api-error";`);
+    expect(source).toContain(`with ${statuses.join(" or ")}.`);
+  });
+
   it("refuses a status that has no status class", () => {
-    expect(() => errorsSource([{ code: "teapot.brewing", status: 418 }])).toThrow(/418/);
+    expect(() => errorsSource([{ code: "teapot.brewing", statuses: [418] }])).toThrow(/418/);
   });
 
   it.each([
@@ -134,14 +154,14 @@ describe("errorsSource", () => {
     ["1st.failure", "1stFailureError"],
     ["a b", "A bError"],
   ])("refuses the code %s, whose class %s cannot be declared", (code, name) => {
-    expect(() => errorsSource([{ code, status: 404 }])).toThrow(name);
+    expect(() => errorsSource([{ code, statuses: [404] }])).toThrow(name);
   });
 
   it("refuses two codes that make one class name", () => {
     expect(() =>
       errorsSource([
-        { code: "proj.not_found", status: 404 },
-        { code: "proj_not.found", status: 404 },
+        { code: "proj.not_found", statuses: [404] },
+        { code: "proj_not.found", statuses: [404] },
       ]),
     ).toThrow(/ProjNotFoundError/);
   });

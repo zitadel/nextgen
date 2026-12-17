@@ -89,7 +89,7 @@ function renderSession(
           }
           void context.write(
             (client, init) => {
-              return revokeOtherSession(client, session.session_id, init);
+              return revokeOtherSession(client, context.projectId, session.session_id, init);
             },
             { action: "revoke", successMessage: context.text("account.sessions.signed_out") },
           );
@@ -113,7 +113,7 @@ export const sessionsSection: AccountSection<SessionsData> = {
         return listSessions(client, context.projectId, init);
       }),
       context.read((client) => {
-        return getSession(client, context.projectId);
+        return getSession(client, { projectId: context.projectId });
       }),
       import("bowser"),
     ]);
@@ -146,7 +146,7 @@ export const sessionsSection: AccountSection<SessionsData> = {
                   async (client, init) => {
                     const results = await Promise.allSettled(
                       others.map((session) => {
-                        return revokeOtherSession(client, session.session_id, init);
+                        return revokeOtherSession(client, context.projectId, session.session_id, init);
                       }),
                     );
                     const failed = results.find((result) => {

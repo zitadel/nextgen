@@ -10,6 +10,7 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 	"github.com/zitadel/nextgen/internal/storage/dialect/authz"
+	"github.com/zitadel/nextgen/internal/storage/dialect/compare"
 	"github.com/zitadel/nextgen/internal/storage/dialect/pagination"
 	v2user "github.com/zitadel/nextgen/internal/storage/user"
 )
@@ -26,7 +27,27 @@ VALUES (?, ?, ?, ?, ?, ?, ?)`
 	createUserMembershipStmt = `INSERT INTO team_memberships (project_id, team_id, user_id, status, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?)`
 
-	userQuery = `SELECT project_id, schema_url, id, lifecycle_owner_team_id, status, created_at, updated_at FROM users`
+	userColumns = `project_id, schema_url, id, lifecycle_owner_team_id, status, created_at, updated_at`
+
+	userQuery = `SELECT ` + userColumns + ` FROM users`
+
+	// userPageOpen and userPageOpenEnd frame the window that numbers the page's
+	// rows: writeUserPageOpen puts the page's own order between them, so the
+	// numbering does not rest on the window seeing rows in input order.
+	userPageOpen    = `WITH page AS (SELECT _p.*, ROW_NUMBER() OVER (`
+	userPageOpenEnd = `) AS _ord FROM (`
+	userPageClose   = `) _p) SELECT p.project_id, p.schema_url, p.id, p.lifecycle_owner_team_id, p.status, p.created_at, p.updated_at, `
+
+	userPageAllAttrsExpr = `COALESCE((SELECT json_group_array(json_array(ua.key, json(ua.value))) FROM user_attributes ua` +
+		` WHERE ua.project_id = p.project_id AND ua.user_id = p.id), '[]')`
+	userPageKeyedAttrsOpen = `COALESCE((SELECT json_group_array(json_array(ua.key, json(ua.value))) FROM user_attributes ua` +
+		` WHERE ua.project_id = p.project_id AND ua.user_id = p.id AND ua.key IN (SELECT value FROM json_each(`
+	userPageKeyedAttrsClose = `))), '[]')`
+
+	userPageOwnerCols = `, ot.id, ot.name, ot.status, ot.created_at, ot.updated_at`
+	userPageFrom      = ` FROM page p`
+	userPageOwnerJoin = ` LEFT JOIN teams ot ON ot.project_id = p.project_id AND ot.id = p.lifecycle_owner_team_id`
+	userPageOrder     = ` ORDER BY p._ord`
 
 	// userSearchIndexArm opens one range of a user search across projects,
 	// which carries the project and property its rows answer for.
@@ -51,7 +72,8 @@ AND key IN (SELECT value FROM json_each(?))`
 	// (ADR 059), ordered so each user's rows arrive together and by team name.
 	// The cap is applied in Go — see the note on the postgres query for why a
 	// per-user window function is not used.
-	userTeamsByIDsQuery = `SELECT m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at
+	userTeamsByIDsQuery = `SELECT m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at,
+  COALESCE(t.personal_owner_user_id = m.user_id, 0)
 FROM team_memberships m
 JOIN teams t ON t.project_id = m.project_id AND t.id = m.team_id
 WHERE m.project_id = ?
@@ -87,10 +109,11 @@ WHERE project_id = ? AND user_id = ? AND status <> ?`
 	deleteUserStmt = `DELETE FROM users WHERE project_id = ? AND id = ?`
 
 	userExistsStmt = `SELECT EXISTS (SELECT 1 FROM users WHERE project_id = ? AND id = ?)`
+	userActiveStmt = `SELECT EXISTS (SELECT 1 FROM users WHERE project_id = ? AND id = ? AND status = 'active')`
 
 	// No FOR SHARE or FOR UPDATE: the write lock is held from BEGIN IMMEDIATE
 	// (see lockProjectStmt). The select only reports an unknown user, for
-	// LockUser and LockUserForDelete alike.
+	// LockUser, LockUserForDelete and LockUserForTeamCreate alike.
 	lockUserStmt = `SELECT id FROM users WHERE project_id = ? AND id = ?`
 
 	// SQLite runs one writer at a time, so reading in the delete's
@@ -263,22 +286,114 @@ func (us userStatements) PatchUser(ctx context.Context, user *domain.PatchUser) 
 }
 
 // GetUser implements [service.UserStatements].
-// By-id lookup is compileRead-shaped (#839): WithAuthzListUnrestricted skips
-// the #838 tripwire and ignores an inherited list filter. HTTP ListUsers is
-// the management path that must fail closed.
+// By-id lookup is compileRead-shaped (#839): it skips the #838 list tripwire
+// and reads the user's attributes inline in the same statement so a single-user
+// GetUser implements [service.UserStatements]. It reads the user header,
+// attributes, and any requested lifecycle owner team in one round trip.
 func (us userStatements) GetUser(ctx context.Context, filter database.Filter[domain.UserField], opts service.UserQueryOptions) (*domain.User, error) {
-	result, err := us.ListUsers(service.WithAuthzListUnrestricted(ctx), &database.ListOptions[domain.UserField]{Filter: filter}, opts)
-	if err != nil {
+	if opts.Search != nil {
+		result, err := us.ListUsers(service.WithAuthzListUnrestricted(ctx), &database.ListOptions[domain.UserField]{Filter: filter}, opts)
+		if err != nil {
+			return nil, err
+		}
+		switch len(result.Items) {
+		case 0:
+			return nil, database.NewNoRowFoundError(nil)
+		case 1:
+			return result.Items[0], nil
+		default:
+			return nil, database.NewMultipleRowsFoundError(nil)
+		}
+	}
+
+	var compiler statementCompiler
+	writeUserPageOpen(&compiler, database.OrderBy[domain.UserField]{})
+	compiler.WriteString(userQuery)
+	if _, err := writeUserQueryBody(&compiler, filter, opts); err != nil {
 		return nil, err
 	}
-	switch len(result.Items) {
+	compileLimit(&compiler, 2)
+	if err := writeUserPageHydration(&compiler, opts); err != nil {
+		return nil, err
+	}
+
+	rows, err := us.client.Query(ctx, compiler.String(), compiler.args...)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	users, err := collectRows(rows, makeHydratedUserScanner(opts))
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	switch len(users) {
 	case 0:
 		return nil, database.NewNoRowFoundError(nil)
 	case 1:
-		return result.Items[0], nil
+		user := users[0]
+		if opts.IncludeTeams {
+			group := v2user.ProjectGroup{
+				ProjectID: user.ProjectID,
+				IDs:       []string{user.ID},
+				ByID:      map[string]*domain.User{user.ID: user},
+			}
+			if err := us.hydrateUserGroupTeams(ctx, group, opts); err != nil {
+				return nil, err
+			}
+		}
+		return user, nil
 	default:
 		return nil, database.NewMultipleRowsFoundError(nil)
 	}
+}
+
+func writeUserQueryBody(compiler *statementCompiler, readFilter database.Filter[domain.UserField], opts service.UserQueryOptions) (bool, error) {
+	if opts.UniqueAttributesOnly {
+		for i, a := range opts.Attributes {
+			hash, err := domain.UniqueValueHash(a.Value)
+			if err != nil {
+				return false, fmt.Errorf("hash attribute %q: %w", a.Key, err)
+			}
+			// A join, not IN: under a filter on an indexed users column
+			// (schema_url) SQLite walks those users and probes the attributes
+			// per row. The subquery renames its columns so the unqualified
+			// users filter stays unambiguous; SQLite pushes the outer
+			// project_id equality into it. A user holds one row per key, so
+			// the join keeps one row per user and LIMIT counts users.
+			alias := fmt.Sprintf("ua%d", i)
+			compiler.WriteString(" JOIN (SELECT project_id AS ua_project_id, user_id AS ua_user_id FROM user_attributes WHERE key = ")
+			compiler.WriteArg(string(a.Key))
+			compiler.WriteString(" AND value_hash = ")
+			compiler.WriteArg(hash[:])
+			if opts.UniqueTeamID != nil {
+				compiler.WriteString(" AND unique_team_id = ")
+				compiler.WriteArg(*opts.UniqueTeamID)
+			}
+			compiler.WriteString(") " + alias + " ON " + alias + ".ua_project_id = users.project_id AND " + alias + ".ua_user_id = users.id")
+		}
+	}
+
+	hasWhere := false
+	if readFilter != nil {
+		writeConjunct(compiler, &hasWhere)
+		compileFilter(compiler, readFilter, userSchema)
+	}
+	if !opts.UniqueAttributesOnly {
+		for _, a := range opts.Attributes {
+			writeConjunct(compiler, &hasWhere)
+			raw, err := json.Marshal(a.Value)
+			if err != nil {
+				return false, fmt.Errorf("marshal attribute %q: %w", a.Key, err)
+			}
+			compiler.WriteString("EXISTS (SELECT 1 FROM user_attributes a WHERE a.project_id = users.project_id AND a.user_id = users.id AND a.key = ")
+			compiler.WriteArg(string(a.Key))
+			compiler.WriteString(" AND a.value = ")
+			compiler.WriteArg(string(raw))
+			compiler.WriteString(")")
+		}
+	}
+	writeMembershipConjunct(compiler, &hasWhere, opts.MembershipTeamID)
+	return hasWhere, nil
 }
 
 // ListUsers implements [service.UserStatements].
@@ -301,73 +416,44 @@ func (us userStatements) ListUsers(ctx context.Context, filter *database.ListOpt
 			return us.searchUsers(ctx, readFilter, filter.Pagination, opts, limit)
 		}
 		var compiler statementCompiler
+		writeUserPageOpen(&compiler, filter.Pagination.OrderBy)
 		compiler.WriteString(userQuery)
-		if opts.UniqueAttributesOnly {
-			for i, a := range opts.Attributes {
-				hash, err := domain.UniqueValueHash(a.Value)
-				if err != nil {
-					return nil, fmt.Errorf("hash attribute %q: %w", a.Key, err)
-				}
-				// A join, not IN: under a filter on an indexed users column
-				// (schema_url) SQLite walks those users and probes the attributes
-				// per row. The subquery renames its columns so the unqualified
-				// users filter stays unambiguous; SQLite pushes the outer
-				// project_id equality into it. A user holds one row per key, so
-				// the join keeps one row per user and LIMIT counts users.
-				alias := fmt.Sprintf("ua%d", i)
-				compiler.WriteString(" JOIN (SELECT project_id AS ua_project_id, user_id AS ua_user_id FROM user_attributes WHERE key = ")
-				compiler.WriteArg(string(a.Key))
-				compiler.WriteString(" AND value_hash = ")
-				compiler.WriteArg(hash[:])
-				if opts.UniqueTeamID != nil {
-					compiler.WriteString(" AND unique_team_id = ")
-					compiler.WriteArg(*opts.UniqueTeamID)
-				}
-				compiler.WriteString(") " + alias + " ON " + alias + ".ua_project_id = users.project_id AND " + alias + ".ua_user_id = users.id")
-			}
+		hasWhere, err := writeUserQueryBody(&compiler, readFilter, opts)
+		if err != nil {
+			return nil, err
 		}
-
-		hasWhere := false
-		if readFilter != nil {
-			writeConjunct(&compiler, &hasWhere)
-			compileFilter(&compiler, readFilter, userSchema)
-		}
-		if !opts.UniqueAttributesOnly {
-			for _, a := range opts.Attributes {
-				writeConjunct(&compiler, &hasWhere)
-				raw, err := json.Marshal(a.Value)
-				if err != nil {
-					return nil, fmt.Errorf("marshal attribute %q: %w", a.Key, err)
-				}
-				compiler.WriteString("EXISTS (SELECT 1 FROM user_attributes a WHERE a.project_id = users.project_id AND a.user_id = users.id AND a.key = ")
-				compiler.WriteArg(string(a.Key))
-				compiler.WriteString(" AND a.value = ")
-				compiler.WriteArg(string(raw))
-				compiler.WriteString(")")
-			}
-		}
-		writeMembershipConjunct(&compiler, &hasWhere, opts.MembershipTeamID)
 		maybeWriteAuthzListPredicate(ctx, &compiler, &hasWhere, "users", "id")
 
 		compileOrderBy(&compiler, filter.Pagination.OrderBy, userSchema)
 		compileLimit(&compiler, limit)
+		if err := writeUserPageHydration(&compiler, opts); err != nil {
+			return nil, err
+		}
 
 		rows, err := us.client.Query(ctx, compiler.String(), compiler.args...)
 		if err != nil {
 			return nil, wrapError(err)
 		}
 		defer rows.Close()
-		headers, err := collectRows(rows, scanUserHeader)
+		items, err := collectRows(rows, makeHydratedUserScanner(opts))
 		if err != nil {
 			return nil, wrapError(err)
 		}
-		return headers, nil
+		return items, nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	if err := us.hydrateUsers(ctx, headers, opts); err != nil {
-		return nil, err
+	if opts.Search != nil {
+		if err := us.hydrateUsers(ctx, headers, opts); err != nil {
+			return nil, err
+		}
+	} else if opts.IncludeTeams && len(headers) > 0 {
+		for _, group := range groupUsersForTeams(headers) {
+			if err := us.hydrateUserGroupTeams(ctx, group, opts); err != nil {
+				return nil, err
+			}
+		}
 	}
 
 	return &database.ListResult[*domain.User]{
@@ -450,6 +536,11 @@ func (us userStatements) LockUserSignInMethods(context.Context, string, string) 
 	return nil
 }
 
+// LockUserForTeamCreate implements [service.UserStatements].
+func (us userStatements) LockUserForTeamCreate(ctx context.Context, projectID, userID string) error {
+	return us.LockUser(ctx, projectID, userID)
+}
+
 // LockUserAccess implements [service.UserStatements]. The caller holds the
 // user row through LockUserForDelete.
 func (us userStatements) LockUserAccess(ctx context.Context, projectID, userID string) (*domain.UserAccess, error) {
@@ -503,6 +594,14 @@ func (us userStatements) UserExists(ctx context.Context, projectID, userID strin
 	return exists, nil
 }
 
+func (us userStatements) UserActive(ctx context.Context, projectID, userID string) (bool, error) {
+	var active bool
+	if err := us.client.QueryRow(ctx, userActiveStmt, projectID, userID).Scan(&active); err != nil {
+		return false, wrapError(err)
+	}
+	return active, nil
+}
+
 func (us userStatements) hydrateUsers(ctx context.Context, users []*domain.User, opts service.UserQueryOptions) error {
 	if len(users) == 0 {
 		return nil
@@ -511,8 +610,10 @@ func (us userStatements) hydrateUsers(ctx context.Context, users []*domain.User,
 	groups := v2user.GroupByProject(users)
 	defer v2user.FillRepeats(groups)
 	for _, group := range groups {
-		if err := us.hydrateUserGroup(ctx, group, opts); err != nil {
-			return err
+		if !opts.SkipAttributes {
+			if err := us.hydrateUserGroup(ctx, group, opts); err != nil {
+				return err
+			}
 		}
 		if opts.IncludeTeams {
 			if err := us.hydrateUserGroupTeams(ctx, group, opts); err != nil {
@@ -564,7 +665,7 @@ func (us userStatements) hydrateUserGroupTeams(ctx context.Context, group v2user
 		)
 		// Timestamps come back as unix nanos here, the same way scanUserTeam
 		// reads them for the paginated membership list.
-		if err := rows.Scan(&userID, &team.TeamID, &team.TeamName, &status, &createdNano, &updNano); err != nil {
+		if err := rows.Scan(&userID, &team.TeamID, &team.TeamName, &status, &createdNano, &updNano, &team.Personal); err != nil {
 			return err
 		}
 		team.ProjectID = group.ProjectID
@@ -654,6 +755,122 @@ func (us userStatements) hydrateUserGroup(ctx context.Context, group v2user.Proj
 		user.Attributes = append(user.Attributes, domain.Attribute{Key: domain.AttributeKey(key), Value: val})
 	}
 	return wrapError(rows.Err())
+}
+
+// writeUserPageOpen opens the page CTE with a window ordered like the inner
+// query, so _ord, and the cursor read from the page's last row, follow the
+// page's order by definition. The order names plain users columns only
+// (EnsureOrderable refuses the computed ones), which the inner select carries.
+func writeUserPageOpen(compiler *statementCompiler, orderBy database.OrderBy[domain.UserField]) {
+	compiler.WriteString(userPageOpen)
+	for i, column := range orderBy.Columns {
+		if i == 0 {
+			compiler.WriteString("ORDER BY ")
+		} else {
+			compiler.WriteString(", ")
+		}
+		compiler.WriteString("_p.")
+		compiler.WriteString(userSchema.SQLName(column))
+		if orderBy.Direction == database.OrderDesc {
+			compiler.WriteString(" DESC")
+		}
+		compare.WriteNullsOrder(compiler, column, orderBy.Direction, userSchema)
+	}
+	compiler.WriteString(userPageOpenEnd)
+}
+
+func writeUserPageHydration(compiler *statementCompiler, opts service.UserQueryOptions) error {
+	compiler.WriteString(userPageClose)
+	switch {
+	case opts.SkipAttributes:
+		compiler.WriteString("'[]'")
+	case len(opts.AttributeKeys) == 0:
+		compiler.WriteString(userPageAllAttrsExpr)
+	default:
+		keysJSON, err := json.Marshal(opts.AttributeKeys)
+		if err != nil {
+			return err
+		}
+		compiler.WriteString(userPageKeyedAttrsOpen)
+		compiler.WriteArg(string(keysJSON))
+		compiler.WriteString(userPageKeyedAttrsClose)
+	}
+	if opts.IncludeLifecycleOwnerTeam {
+		compiler.WriteString(userPageOwnerCols)
+	}
+	compiler.WriteString(userPageFrom)
+	if opts.IncludeLifecycleOwnerTeam {
+		compiler.WriteString(userPageOwnerJoin)
+	}
+	compiler.WriteString(userPageOrder)
+	return nil
+}
+
+// groupUsersForTeams groups already-hydrated users by project without clearing
+// Attributes (unlike v2user.GroupByProject).
+func groupUsersForTeams(users []*domain.User) []v2user.ProjectGroup {
+	byProject := make(map[string]*v2user.ProjectGroup, len(users))
+	order := make([]string, 0, len(users))
+	for _, u := range users {
+		g, ok := byProject[u.ProjectID]
+		if !ok {
+			g = &v2user.ProjectGroup{
+				ProjectID: u.ProjectID,
+				ByID:      make(map[string]*domain.User),
+			}
+			byProject[u.ProjectID] = g
+			order = append(order, u.ProjectID)
+		}
+		if _, seen := g.ByID[u.ID]; !seen {
+			g.IDs = append(g.IDs, u.ID)
+			g.ByID[u.ID] = u
+		}
+	}
+	out := make([]v2user.ProjectGroup, 0, len(order))
+	for _, id := range order {
+		out = append(out, *byProject[id])
+	}
+	return out
+}
+
+func makeHydratedUserScanner(opts service.UserQueryOptions) func(*sql.Rows) (*domain.User, error) {
+	return func(rows *sql.Rows) (*domain.User, error) {
+		user := new(domain.User)
+		var (
+			rawAttrs                        string
+			ownerID, ownerName, ownerStatus sql.NullString
+			ownerCreatedNano, ownerUpdNano  sql.NullInt64
+		)
+		more := make([]any, 0, 6)
+		more = append(more, &rawAttrs)
+		if opts.IncludeLifecycleOwnerTeam {
+			more = append(more, &ownerID, &ownerName, &ownerStatus, &ownerCreatedNano, &ownerUpdNano)
+		}
+		if err := scanUserColumns(rows, user, more...); err != nil {
+			return nil, err
+		}
+		if !opts.SkipAttributes {
+			attrs, err := v2user.DecodeAttributes([]byte(rawAttrs))
+			if err != nil {
+				return nil, err
+			}
+			user.Attributes = attrs
+		}
+		if opts.IncludeLifecycleOwnerTeam {
+			user.LifecycleOwnerTeamLoaded = true
+			if ownerID.Valid {
+				user.LifecycleOwnerTeam = &domain.Team{
+					ProjectID: user.ProjectID,
+					ID:        ownerID.String,
+					Name:      ownerName.String,
+					Status:    domain.TeamStatus(ownerStatus.String),
+					CreatedAt: timeFromUnixNano(ownerCreatedNano.Int64),
+					UpdatedAt: timeFromUnixNano(ownerUpdNano.Int64),
+				}
+			}
+		}
+		return user, nil
+	}
 }
 
 func scanUserHeader(rows *sql.Rows) (*domain.User, error) {

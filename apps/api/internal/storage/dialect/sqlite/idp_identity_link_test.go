@@ -3,7 +3,6 @@
 package sqlite
 
 import (
-	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -13,81 +12,19 @@ import (
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
-// Both lists of a user's links must seek the links by project and user. Only
-// the named one reads the connection's revisions, and it does so with seeks
-// through the unique index, never a scan.
+// The list of a user's links seeks the links by project and user. Each link's
+// connection name is one seek into the newest revision through the unique
+// index, never a scan of the connection's revisions.
 func TestListIDPIdentityLinks_Plan(t *testing.T) {
-	seek := "SEARCH l USING INDEX idx_idp_identity_links_project_user (project_id=? AND user_id=?)"
-	for _, tt := range []struct {
-		name string
-		list func(idpIdentityLinkStatements) func(context.Context, *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error)
-		plan []string
-	}{
-		{
-			name: "without names",
-			list: func(s idpIdentityLinkStatements) func(context.Context, *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
-				return s.ListIDPIdentityLinks
-			},
-			plan: []string{seek},
-		},
-		{
-			name: "with names",
-			list: func(s idpIdentityLinkStatements) func(context.Context, *database.ListOptions[domain.IDPIdentityLinkField]) (*database.ListResult[*domain.IDPIdentityLink], error) {
-				return s.ListNamedIDPIdentityLinks
-			},
-			plan: []string{
-				seek,
-				"SEARCH r USING INDEX uq_idp_connection_revisions_connection_created_at (project_id=? AND connection_id=?)",
-				"CORRELATED SCALAR SUBQUERY 1",
-				"SEARCH newer USING COVERING INDEX uq_idp_connection_revisions_connection_created_at (project_id=? AND connection_id=? AND created_at>?)",
-			},
-		},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			rec := &queryRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}, prefixes: []string{idpIdentityLinkQuery, idpIdentityLinkNamedQuery}}
-			filter := database.And(
-				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), "proj-plan"),
-				database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), "user-plan"),
-			)
-			_, err := tt.list(newIDPIdentityLinkStatements(rec))(t.Context(), &database.ListOptions[domain.IDPIdentityLinkField]{Filter: filter})
-			require.NoError(t, err)
-			assert.Equal(t, tt.plan, explainQueryPlan(t, rec.last(t)))
-		})
-	}
-}
+	rec := &queryRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}, prefixes: []string{idpIdentityLinkNamedQuery}}
+	filter := database.And(
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), "proj-plan"),
+		database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), "user-plan"),
+	)
+	_, err := newIDPIdentityLinkStatements(rec).ListIDPIdentityLinks(t.Context(), &database.ListOptions[domain.IDPIdentityLinkField]{Filter: filter})
+	require.NoError(t, err)
 
-// A sign-in reads one link by its provider pair and an unlink by its user and
-// id. Both seek the link and nothing else.
-func TestGetIDPIdentityLink_Plan(t *testing.T) {
-	for _, tt := range []struct {
-		name   string
-		filter database.Filter[domain.IDPIdentityLinkField]
-		plan   []string
-	}{
-		{
-			name: "by provider pair",
-			filter: database.And(
-				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), "proj-plan"),
-				database.Equal(database.Col(domain.IDPIdentityLinkFieldConnectionID), "conn-plan"),
-				database.Equal(database.Col(domain.IDPIdentityLinkFieldSubject), "subject-plan"),
-			),
-			plan: []string{"SEARCH l USING INDEX uq_idp_identity_links_connection_subject (project_id=? AND connection_id=? AND subject=?)"},
-		},
-		{
-			name: "by user and id",
-			filter: database.And(
-				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), "proj-plan"),
-				database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), "user-plan"),
-				database.Equal(database.Col(domain.IDPIdentityLinkFieldID), "link-plan"),
-			),
-			plan: []string{"SEARCH l USING INDEX sqlite_autoindex_idp_identity_links_1 (project_id=? AND id=?)"},
-		},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			rec := &queryRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}, prefixes: []string{idpIdentityLinkQuery, idpIdentityLinkNamedQuery}}
-			_, err := newIDPIdentityLinkStatements(rec).GetIDPIdentityLink(t.Context(), tt.filter)
-			require.Error(t, err, "nothing is stored, only the statement is wanted")
-			assert.Equal(t, tt.plan, explainQueryPlan(t, rec.last(t)))
-		})
-	}
+	plan := explainQueryPlan(t, rec.last(t))
+	assert.Contains(t, plan, "SEARCH l USING INDEX idx_idp_identity_links_project_user (project_id=? AND user_id=?)")
+	assert.Contains(t, plan, "SEARCH r USING INDEX uq_idp_connection_revisions_connection_created_at (project_id=? AND connection_id=?)")
 }

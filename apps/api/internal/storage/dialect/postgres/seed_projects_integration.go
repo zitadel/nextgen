@@ -105,3 +105,28 @@ func ReactivateUser(ctx context.Context, pool database.Pool, projectID, userID s
 	)
 	return err
 }
+
+// SetCatalogStatus sets an authz catalog's status so stmttest can stage a
+// database with no active system catalog. No product statement retires a
+// catalog without activating another.
+func SetCatalogStatus(ctx context.Context, pool database.Pool, catalogID string, status domain.AuthzCatalogStatus) error {
+	p, ok := pool.(*Pool)
+	if !ok {
+		return fmt.Errorf("postgres.SetCatalogStatus: expected *Pool, got %T", pool)
+	}
+	_, err := p.pool.Exec(ctx,
+		`UPDATE zitadel_nextgen.authz_catalogs SET status = $1 WHERE id = $2`,
+		status.String(), catalogID,
+	)
+	return err
+}
+
+// GetJobByID reads one jobs row whatever its status. No product statement
+// reads a settled job back, so Fail's retry and dead outcomes need it.
+func GetJobByID(ctx context.Context, pool database.Pool, id string) (*domain.Job, error) {
+	p, ok := pool.(*Pool)
+	if !ok {
+		return nil, fmt.Errorf("postgres.GetJobByID: expected *Pool, got %T", pool)
+	}
+	return newJobStatements(p.pool).queryJob(ctx, `SELECT `+jobColumns+` FROM zitadel_nextgen.jobs WHERE id = $1`, id)
+}

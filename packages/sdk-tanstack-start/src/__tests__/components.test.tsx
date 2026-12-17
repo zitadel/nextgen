@@ -196,15 +196,18 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
       "ZitadelMyProfile",
       "ZitadelMySessions",
       "ZitadelSession",
+      "ZitadelSignedIn",
+      "ZitadelSignedOut",
       "businessLocales",
       "sessionStore",
+      "signIn",
+      "signOut",
       "useMyAccessTokens",
       "useMyConsents",
       "useMyIdentityLinks",
       "useMyPasskeys",
       "useMyPasswordState",
       "useMyProfile",
-      "useMyProjects",
       "useMySessionDetails",
       "useMySessions",
       "useMyTeams",
@@ -220,6 +223,16 @@ describe("@zitadel/sdk-tanstack-start/components", () => {
     expect(tanstackReact.sessionStore).toBe(sdkReact.sessionStore);
     expect(tanstackReact.useUser).toBe(sdkReact.useUser);
     expect(tanstackReact.userStore).toBe(sdkReact.userStore);
+  });
+
+  it("re-exports signIn and signOut from the UI SDK, not a copy", () => {
+    expect(tanstackReact.signIn).toBe(sdkReact.signIn);
+    expect(tanstackReact.signOut).toBe(sdkReact.signOut);
+  });
+
+  it("re-exports the session components @zitadel/sdk-react ships", () => {
+    expect(tanstackReact.ZitadelSignedIn).toBe(sdkReact.ZitadelSignedIn);
+    expect(tanstackReact.ZitadelSignedOut).toBe(sdkReact.ZitadelSignedOut);
   });
 });
 
@@ -262,6 +275,5 @@ describe("wrapper config parity", () => {
     expect(tanstackReact.useMyPasswordState).toBe(sdkReact.useMyPasswordState);
     expect(tanstackReact.useMyAccessTokens).toBe(sdkReact.useMyAccessTokens);
     expect(tanstackReact.useMyTeams).toBe(sdkReact.useMyTeams);
-    expect(tanstackReact.useMyProjects).toBe(sdkReact.useMyProjects);
   });
 });

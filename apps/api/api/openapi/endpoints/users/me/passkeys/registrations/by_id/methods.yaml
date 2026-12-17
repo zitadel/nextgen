@@ -1,5 +1,6 @@
 post:
   operationId: completeMyPasskeyRegistration
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Finish registering a passkey for me
   description: |
@@ -25,7 +26,7 @@ post:
     - Users
   parameters:
     - $ref: ../../../../../../components/parameters/my-passkey-registration-id.yaml
-    - $ref: ../../../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../../../components/parameters/project-id-path.yaml
   security:
     - sessionCookie: []
   requestBody:

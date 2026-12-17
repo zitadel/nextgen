@@ -1,3 +1,13 @@
+import {
+  describeSessionComponentsServerRender,
+  RENDERED_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components-server-render";
+import {
+  NESTED_CONTENT,
+  SIGNED_IN_CONTENT,
+  SIGNED_OUT_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components";
+import { ZitadelSignedIn, ZitadelSignedOut } from "../index";
 import { renderToString } from "solid-js/web";
 import { describe, expect, it } from "vitest";
 
@@ -37,6 +47,30 @@ function serverAttributes(tag: string, html: string): Record<string, string> {
 }
 
 const SDK = "solid";
+
+const SignedInText = () => {
+  return <>{SIGNED_IN_CONTENT}</>;
+};
+
+const SignedOutText = () => {
+  return <>{SIGNED_OUT_CONTENT}</>;
+};
+
+describeSessionComponentsServerRender(async () => {
+  return renderToString(() => (
+    <>
+      {RENDERED_CONTENT}
+      <ZitadelSignedIn>
+        <SignedInText />
+        <ZitadelSignedOut>{NESTED_CONTENT}</ZitadelSignedOut>
+      </ZitadelSignedIn>
+      <ZitadelSignedOut>
+        <SignedOutText />
+        <ZitadelSignedIn>{NESTED_CONTENT}</ZitadelSignedIn>
+      </ZitadelSignedOut>
+    </>
+  ));
+});
 
 describeServerRenderCases(SDK, renderAttributes);
 

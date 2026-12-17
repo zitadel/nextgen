@@ -42,7 +42,7 @@ export const Route = createFileRoute("/_authed/schemas/$schemaId")({
   // unless `project_id` names the selected one.
   loader: async ({ params, deps }) => {
     const projectId = requireProjectScope(deps.project);
-    const body = await api.getSchema(params.schemaId, { project_id: projectId });
+    const body = await api.getSchema(projectId, params.schemaId);
     const schema = body.schema as UserSchema;
     // The history is keyed by the document's own `objectType`, so it is read
     // after the document. A schema stored without one is a revision of
@@ -130,7 +130,7 @@ function SchemaDetail() {
                   <DetailRow key={method.key} align="center" label={method.label}>
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       {/* Raw slugs: resolving them to connection names needs
-                            `idp.read`, which this screen does not assume. A
+                            `connection.read`, which this screen does not assume. A
                             slug with no connection reads the same — the
                             Authentication screen is where that is flagged. */}
                       {method.providers.map((slug) => (

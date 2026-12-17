@@ -2,6 +2,7 @@ package domain
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -63,6 +64,12 @@ type ApplicationDocument struct {
 	Slug    string                      `json:"slug"`
 	Name    string                      `json:"name"`
 	Clients []ApplicationClientDocument `json:"clients"`
+}
+
+// ClientDisplayName is the name a client of the application is shown by: the
+// client's own name, or the application's when the client has none.
+func (d ApplicationDocument) ClientDisplayName(client ApplicationClientDocument) string {
+	return cmp.Or(client.Name, d.Name)
 }
 
 type ApplicationClientDocument struct {

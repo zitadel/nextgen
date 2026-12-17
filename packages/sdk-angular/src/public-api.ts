@@ -16,6 +16,8 @@ export { ZitadelMyDeletion } from "./lib/zitadel-my-deletion.component.js";
 export { ZitadelMySessions } from "./lib/zitadel-my-sessions.component.js";
 export { ZitadelMyProfile } from "./lib/zitadel-my-profile.component.js";
 export { ZitadelSession } from "./lib/zitadel-session.component.js";
+export { ZitadelSignedIn } from "./lib/zitadel-signed-in.directive.js";
+export { ZitadelSignedOut } from "./lib/zitadel-signed-out.directive.js";
 export { sessionStore } from "@zitadel/sdk-core/session";
 export type {
   ZitadelClientSession,
@@ -25,6 +27,13 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
 } from "@zitadel/sdk-core/session";
+
+/*
+ * The session actions. Reading the session is a hook; signing in and signing out are plain
+ * functions that run in the browser only.
+ */
+export { signIn, signOut } from "@zitadel/sdk-core/session";
+export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-core/session";
 export { injectSession } from "./lib/hooks/inject-session.js";
 export type { ZitadelSessionResult } from "./lib/hooks/types.js";
 export { injectUser } from "./lib/hooks/inject-user.js";
@@ -39,7 +48,6 @@ export {
   injectMyPasswordState,
   injectMyAccessTokens,
   injectMyTeams,
-  injectMyProjects,
 } from "./lib/hooks/me.js";
 export type { ZitadelUserResult } from "./lib/hooks/types.js";
 export { userStore } from "@zitadel/sdk-core/session";
@@ -60,6 +68,7 @@ export type {
   ZitadelMyProfileProps,
   ZitadelSessionProps,
 } from "./lib/types.js";
+export { provideZitadel } from "./lib/provide-zitadel.js";
 export { configureZitadel, getApi, getZitadelConfig } from "@zitadel/sdk-core/config";
 export type { ZitadelConfig, ZitadelProject } from "@zitadel/sdk-core/config";
 // The shared SPA widget types, named one by one so the public surface is a

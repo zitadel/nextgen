@@ -116,11 +116,14 @@ func (s *personalAccessTokenService) Create(ctx context.Context, input CreatePer
 	}
 
 	err = s.pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		// Read with the write, so a password set that commits first is seen:
-		// SQLite's one writer and Spanner's serializable transactions then
-		// leave no gap. Postgres reads committed data without a lock on the
-		// user, so there a set that commits between this read and the commit
-		// below still lets the token through.
+		// A password set and a passkey removal end the person's tokens under
+		// this lock, so either one commits first and the sign-in read below
+		// sees it, or waits for this token to commit and ends it. Postgres
+		// needs the lock, as it reads committed data; SQLite's one writer and
+		// Spanner's serializable transactions leave no gap without it.
+		if err := tx.Statements().LockUserSignInMethods(ctx, input.ProjectID, input.UserID); err != nil {
+			return err
+		}
 		if err := s.signedIn(ctx, tx.Statements(), input); err != nil {
 			return err
 		}
@@ -340,7 +343,7 @@ func (s *personalAccessTokenService) Verify(ctx context.Context, bearer string) 
 	if s.platformProjectID == "" {
 		return nil, domain.ErrInvalidToken()
 	}
-	record, err := s.pool.Statements().GetTokenByID(ctx, s.platformProjectID, tokenID)
+	record, ownerActive, err := s.pool.Statements().GetTokenForVerification(ctx, s.platformProjectID, tokenID)
 	revocation := metrics.RevocationError
 	defer func() { metrics.RecordRevocationCheck(ctx, revocation) }()
 	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
@@ -362,11 +365,7 @@ func (s *personalAccessTokenService) Verify(ctx context.Context, bearer string) 
 		return nil, domain.ErrTokenRevoked()
 	}
 	revocation = metrics.RevocationActive
-	owner, err := activeUser(ctx, s.pool.Statements(), record.ProjectID, record.UserID)
-	if err != nil {
-		return nil, verifierFault(err, "failed to read the personal access token's owner")
-	}
-	if owner == nil {
+	if !ownerActive {
 		return nil, domain.ErrTokenRevoked()
 	}
 	return record, nil

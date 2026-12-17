@@ -85,7 +85,8 @@ describe("NotFound", () => {
 
       expect(
         Object.keys(RESOURCES).filter((topic) => {
-          return !listed.includes(topic);
+          // A scoped topic's noun is the one after its scope: `platform:user`.
+          return !listed.includes(topic.split(":").at(-1) ?? topic);
         }),
       ).toEqual([]);
     });

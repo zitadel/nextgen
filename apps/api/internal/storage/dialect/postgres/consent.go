@@ -99,8 +99,7 @@ func (s consentStatements) ListUserConsents(ctx context.Context, projectID, user
 	return consents, nil
 }
 
-// ListStoredClients implements [service.ConsentStatements], in one statement
-// for every client ID of the page.
+// ListStoredClients implements [service.ConsentStatements].
 func (s consentStatements) ListStoredClients(ctx context.Context, projectID string, clientIDs []string) ([]*domain.StoredClient, error) {
 	rows, err := s.client.Query(ctx, listStoredClientsStmt, projectID, clientIDs)
 	if err != nil {
@@ -111,6 +110,14 @@ func (s consentStatements) ListStoredClients(ctx context.Context, projectID stri
 		return nil, wrapError(err)
 	}
 	return clients, nil
+}
+
+func scanStoredClient(row pgx.CollectableRow) (*domain.StoredClient, error) {
+	var client domain.StoredClient
+	if err := row.Scan(&client.ClientID, &client.Slug, &client.Document); err != nil {
+		return nil, err
+	}
+	return &client, nil
 }
 
 // RevokeConsent implements [service.ConsentStatements]. The client's codes
@@ -187,14 +194,6 @@ func scanConsent(row pgx.CollectableRow) (*domain.Consent, error) {
 		return nil, err
 	}
 	return &consent, nil
-}
-
-func scanStoredClient(row pgx.CollectableRow) (*domain.StoredClient, error) {
-	var client domain.StoredClient
-	if err := row.Scan(&client.ClientID, &client.Slug, &client.Document); err != nil {
-		return nil, err
-	}
-	return &client, nil
 }
 
 var _ service.ConsentStatements = (*consentStatements)(nil)

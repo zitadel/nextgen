@@ -1,0 +1,30 @@
+title: TeamRole
+type: object
+description: |
+  The role a member holds on a team (ADR 099 §1). A role on a team holds on
+  every project the team holds: `admin` manages the team and administers
+  those projects, `editor` changes them, `viewer` reads them.
+required:
+  - team_id
+  - user_id
+  - role
+  - role_assignment_id
+  - created_at
+properties:
+  team_id:
+    type: string
+    description: The team the role is held on.
+  user_id:
+    type: string
+    description: The member who holds the role.
+  role:
+    $ref: team-role-name.yaml
+  role_assignment_id:
+    type: string
+    description: |
+      The role assignment (`asgn_<opaque>`) that gives the role. Each change
+      of the role makes a new one.
+  created_at:
+    type: string
+    format: date-time
+    description: The time the member was given this role.

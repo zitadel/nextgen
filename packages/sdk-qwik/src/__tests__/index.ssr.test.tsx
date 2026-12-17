@@ -1,8 +1,15 @@
-import { $ } from "@qwik.dev/core";
+import {
+  describeSessionComponentsServerRender,
+  RENDERED_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components-server-render";
+import { SessionChildrenHarness } from "./session-children-harness";
+import { SessionComponentsHarness } from "./session-components-harness";
+import { $, component$, useSignal, type JSXOutput } from "@qwik.dev/core";
 import { renderToString } from "@qwik.dev/core/server";
+import { createDocument } from "@qwik.dev/core/testing";
 import { describe, expect, it } from "vitest";
 
-import { ZitadelMyProfile, ZitadelLogin, ZitadelLogout, ZitadelSession } from "../index";
+import { ZitadelLogin, ZitadelLogout, ZitadelSession, ZitadelSignedIn, ZitadelMyProfile } from "../index";
 import { ZitadelMyDetails } from "../index";
 import { ZitadelMyPassword } from "../index";
 import { ZitadelMyAccounts } from "../index";
@@ -46,6 +53,65 @@ async function serverAttributes(
 }
 
 const SDK = "qwik";
+
+describeSessionComponentsServerRender(async () => {
+  const { html } = await renderToString(<SessionComponentsHarness beside={RENDERED_CONTENT} />, {
+    containerTagName: "div",
+  });
+  const document = createDocument({ html });
+  for (const script of Array.from(document.querySelectorAll("script"))) {
+    script.remove();
+  }
+  return document.body.innerHTML;
+});
+
+describe("a server render of the session components with an app's children", () => {
+  it.each(["Profile", "Admin", "inner", "painted", "Sign in"])(
+    "completes, and leaves %s out of the HTML",
+    async (content) => {
+      const { html } = await renderToString(<SessionChildrenHarness beside={RENDERED_CONTENT} />, {
+        containerTagName: "div",
+      });
+
+      expect(html).toContain(RENDERED_CONTENT);
+      expect(html).not.toContain(content);
+    },
+  );
+});
+
+describe("a session component passed to another component in a prop", () => {
+  const Layout = component$((props: { header: JSXOutput }) => {
+    const open = useSignal(true);
+    return (
+      <header>
+        <button
+          type="button"
+          onClick$={() => {
+            open.value = !open.value;
+          }}
+        >
+          Menu
+        </button>
+        {open.value ? props.header : null}
+      </header>
+    );
+  });
+  const Page = component$(() => {
+    return (
+      <Layout
+        header={
+          <ZitadelSignedIn>
+            <a href="/profile">Profile</a>
+          </ZitadelSignedIn>
+        }
+      />
+    );
+  });
+
+  it("fails the server render, the documented limit", async () => {
+    await expect(renderToString(<Page />, { containerTagName: "div" })).rejects.toThrow(/Q34/);
+  });
+});
 
 describeServerRenderCases(SDK, renderAttributes);
 

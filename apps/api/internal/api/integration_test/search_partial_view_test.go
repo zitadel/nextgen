@@ -145,7 +145,7 @@ func TestSearchPartialViewOfUsers(t *testing.T) {
 
 	t.Run("the users list agrees", func(t *testing.T) {
 		resp, err := client.QueryUsers(t.Context(), &api.QueryUsersRequest{}, api.QueryUsersParams{
-			ProjectID: api.NewOptProjectID(api.ProjectID(project.ID)),
+			ProjectID: api.ProjectID(project.ID),
 		})
 		require.NoError(t, err)
 		require.IsType(t, &api.QueryUsersResponse{}, resp, helpers.MustMarshal(t, resp))

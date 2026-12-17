@@ -1,5 +1,6 @@
 post:
   operationId: createMyPasskeyRegistration
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Begin registering a passkey for me
   description: |
@@ -29,7 +30,7 @@ post:
   tags:
     - Users
   parameters:
-    - $ref: ../../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
     - name: Origin
       in: header
       required: false

@@ -65,8 +65,8 @@ export class ZitadelLogout {
    * ZitadelLogout.projectId} and {@link ZitadelLogout.proxyPath}, as it does
    * inside the widget. It is bound as a DOM property, and its project id, proxy path and `url` are
    * also written as the `project-id`, `proxy-path` and `url` attributes, so server-rendered markup
-   * carries them before hydration. Unset, the widget falls back to the discrete inputs and then to
-   * the globally registered project.
+   * carries them before hydration. Unset, the widget falls back to the globally registered project,
+   * and then to the `projectId` attribute.
    *
    * @example
    * ```html
@@ -79,7 +79,7 @@ export class ZitadelLogout {
    *
    * Use it when you do not have a project handle. It is read only when {@link
    * ZitadelLogout.project} is unset, and it is written as the `project-id` attribute so it
-   * survives server rendering. Unset, the widget falls back to the globally registered project.
+   * survives server rendering. It is read only when no project is registered.
    *
    * @example
    * ```html

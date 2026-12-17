@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation/errlog"
@@ -131,6 +133,73 @@ func consoleAnalyticsEnvironment(facts serviceping.Facts, vercelEnv string) stri
 // request: the default project changes when `zitadel project create` creates the
 // deployment's first project, without a server restart.
 type runtimeResolver func(ctx context.Context) (consoleRuntime, error)
+
+// withCachedConsoleRuntime caches a resolved console runtime document for ttl
+// once a default project exists. Uninitialized deployments (empty
+// ConsoleProjectID) and errors are never cached, so creating the first project
+// takes effect immediately without waiting for the TTL.
+//
+// A cache hit still asks currentProjectID for the deployment's default
+// project, one cheap read, and serves the cached document only while it names
+// that project. A deleted or replaced default project therefore resolves anew
+// on the next request instead of handing the console a project that is gone.
+func withCachedConsoleRuntime(resolve runtimeResolver, currentProjectID func(context.Context) (string, error), ttl time.Duration) runtimeResolver {
+	return withCachedConsoleRuntimeClock(resolve, currentProjectID, ttl, time.Now)
+}
+
+func withCachedConsoleRuntimeClock(resolve runtimeResolver, currentProjectID func(context.Context) (string, error), ttl time.Duration, now func() time.Time) runtimeResolver {
+	if ttl <= 0 {
+		return resolve
+	}
+	var (
+		mu        sync.Mutex
+		cached    consoleRuntime
+		expiresAt time.Time
+		hasCached bool
+	)
+	return func(ctx context.Context) (consoleRuntime, error) {
+		current := now()
+		mu.Lock()
+		meta, fresh := cached, hasCached && current.Before(expiresAt)
+		mu.Unlock()
+		if fresh {
+			projectID, err := currentProjectID(ctx)
+			if err != nil {
+				return consoleRuntime{}, err
+			}
+			if projectID == meta.ConsoleProjectID {
+				return meta, nil
+			}
+		}
+
+		meta, err := resolve(ctx)
+		if err != nil {
+			return consoleRuntime{}, err
+		}
+		mu.Lock()
+		if meta.ConsoleProjectID != "" {
+			cached = meta
+			expiresAt = now().Add(ttl)
+			hasCached = true
+		} else {
+			hasCached = false
+		}
+		mu.Unlock()
+		return meta, nil
+	}
+}
+
+// defaultProjectID is the id of the deployment's default project, or empty
+// while it has none.
+func defaultProjectID(projects service.ProjectService, cfgProjectID string) func(context.Context) (string, error) {
+	return func(ctx context.Context) (string, error) {
+		project, err := projects.DefaultProject(ctx, cfgProjectID)
+		if err != nil || project == nil {
+			return "", err
+		}
+		return project.ID, nil
+	}
+}
 
 // standaloneRuntimeResolver resolves the standalone runtime document from
 // the deployment's default project (configured pin or first-created),

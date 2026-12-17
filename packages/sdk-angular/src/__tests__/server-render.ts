@@ -14,6 +14,8 @@ import { ZitadelMyApps } from "../lib/zitadel-my-apps.component";
 import { ZitadelMyPasskeys } from "../lib/zitadel-my-passkeys.component";
 import { ZitadelMyDeletion } from "../lib/zitadel-my-deletion.component";
 import { ZitadelMySessions } from "../lib/zitadel-my-sessions.component";
+import { ZitadelSignedIn } from "../lib/zitadel-signed-in.directive";
+import { ZitadelSignedOut } from "../lib/zitadel-signed-out.directive";
 
 /**
  * Renders `template` to a document string with the real Angular server renderer.
@@ -47,6 +49,11 @@ export async function renderServer(
       ZitadelLogin,
       ZitadelLogout,
       ZitadelSession,
+      ZitadelLogin,
+      ZitadelLogout,
+      ZitadelSession,
+      ZitadelSignedIn,
+      ZitadelSignedOut,
     ],
     template,
   })

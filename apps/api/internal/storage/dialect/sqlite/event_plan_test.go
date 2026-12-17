@@ -250,3 +250,22 @@ func TestListEvents_ByIDsPlan(t *testing.T) {
 	require.Len(t, plan, 1, "a lookup in the primary key and nothing else: %v", plan)
 	assert.Equal(t, "SEARCH events USING INDEX sqlite_autoindex_events_1 (project_id=? AND id=?)", plan[0])
 }
+
+// Multi-value reads (ListEventsByValues) combine one ordered, limited index
+// range per value in a single UNION ALL query so every arm stays on its index
+// and never falls back to a table scan.
+func TestListEventsByValues_Plan(t *testing.T) {
+	opts := events.ListOptions("proj-plan", 25)
+	opts.Pagination.OrderBy = events.CreatedAtDesc()
+	opts.Filter = database.And(opts.Filter, database.Equal(database.Col(domain.EventFieldUserID), "user_2"))
+
+	rec := &queryRecorder{queryExecutor: db{sqlDB: testPool.sqlDB}, prefixes: []string{"SELECT * FROM ("}}
+	_, err := newEventStatements(rec).ListEventsByValues(t.Context(), opts, domain.EventFieldCategory, []string{"auth", "entity"})
+	require.NoError(t, err)
+	plan := explainQueryPlan(t, rec.last(t))
+
+	joined := strings.Join(plan, "\n")
+	assert.Equal(t, 2, strings.Count(joined, "SEARCH events USING INDEX idx_events_project_user_category (project_id=? AND user_id=? AND category=?"),
+		"each UNION ALL arm must stay on the leading user+category index: %v", plan)
+	assert.NotContains(t, joined, "SCAN events", "no arm may fall back to scanning events: %v", plan)
+}

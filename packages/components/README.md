@@ -68,7 +68,7 @@ language. `<zitadel-login>` reads the global project handle from
 
 What `<zitadel-login>` handles for you:
 
-- `POST /flows` on mount, `POST /flows/{flow_id}/submit` for every step, terminal
+- `POST /projects/{project_id}/flows` on mount, `POST /projects/{project_id}/flows/{flow_id}/submit` for every step, terminal
   `redirect` / `show` honoured automatically.
 - Native `<form>` semantics: Enter submits, password managers see the inputs,
   `<button type="submit">` works, browser autofill works.
@@ -397,8 +397,8 @@ and a sign-out fires `zitadel-signout`. The page takes `project`, `lang`,
 ### `<zitadel-logout>`
 
 Session menu / sign-out control for embedded apps. Reads the signed-in
-identity from `getMySession` (`GET /sessions/me`) — the same source as
-`<zitadel-session>` — calls `revokeMySession` (`DELETE /sessions/me`) through
+identity from `getMySession` (`GET /projects/{project_id}/sessions/me`) — the same source as
+`<zitadel-session>` — calls `revokeMySession` (`DELETE /projects/{project_id}/sessions/me`) through
 the SDK handle, and clears the session. The read and the revoke name the
 handle's project: a session of another project on the same host, such as the
 Console's on `localhost`, is left signed in. A session that already ended, in
@@ -406,7 +406,8 @@ another tab or by expiring, signs out without an error. It renders only once
 the read names a user: while it loads, when there is no session, or when the
 first read fails, and once signed out without a `post-sign-out-url`, it renders
 nothing. It reads the session when a project first resolves, and again when
-another tab of the site signs in or out with the components, when it is attached again, and when
+another tab of the site signs in or out with the components or an SDK's `signOut()`, when it is
+attached again, and when
 the Back button restores the page. It updates in place: a sign-in elsewhere
 shows the user, and a sign-out elsewhere hides the menu. The page itself stays
 where it is; see [Following other tabs](#following-other-tabs) to send it to

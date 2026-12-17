@@ -1,3 +1,13 @@
+import {
+  describeSessionComponentsServerRender,
+  RENDERED_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components-server-render";
+import {
+  NESTED_CONTENT,
+  SIGNED_IN_CONTENT,
+  SIGNED_OUT_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components";
+import { ZitadelSignedIn, ZitadelSignedOut } from "../index";
 import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { describe, expect, it } from "vitest";
@@ -105,6 +115,42 @@ async function renderAttributes(
     props,
   );
 }
+
+const SignedInText = () => {
+  return SIGNED_IN_CONTENT;
+};
+
+const SignedOutText = () => {
+  return SIGNED_OUT_CONTENT;
+};
+
+describeSessionComponentsServerRender(async () => {
+  return renderToString(
+    createSSRApp({
+      render: () => {
+        return [
+          RENDERED_CONTENT,
+          h(ZitadelSignedIn, null, {
+            default: () => {
+              return [
+                h(SignedInText),
+                h(ZitadelSignedOut, null, { default: () => NESTED_CONTENT }),
+              ];
+            },
+          }),
+          h(ZitadelSignedOut, null, {
+            default: () => {
+              return [
+                h(SignedOutText),
+                h(ZitadelSignedIn, null, { default: () => NESTED_CONTENT }),
+              ];
+            },
+          }),
+        ];
+      },
+    }),
+  );
+});
 
 describeServerRenderCases("vue", renderAttributes);
 

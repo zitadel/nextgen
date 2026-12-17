@@ -2,7 +2,6 @@ import type { ListMyPasskeys200PasskeysItem } from "@zitadel/api/generated/model
 import {
   ReqInvalidError,
   UserLastSignInMethodError,
-  UserPasskeyDisabledError,
   UserRootProtectedError,
   UserSignInRequiredError,
 } from "@zitadel/api/generated/errors";
@@ -79,9 +78,6 @@ function addRefusal(context: AccountSectionContext, error: Error): string | unde
   }
   if (error instanceof UserSignInRequiredError) {
     return context.text("account.passkeys.reauth_add");
-  }
-  if (error instanceof UserPasskeyDisabledError) {
-    return context.text("account.passkeys.disabled");
   }
   return nameRefusal(context, error);
 }

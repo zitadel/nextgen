@@ -84,6 +84,8 @@ describe("@zitadel/sdk-tanstack-start/components exports", () => {
         "ZitadelLoginProps",
         "ZitadelLogoutProps",
         "ZitadelSessionProps",
+        "ZitadelSignInOptions",
+        "ZitadelSignOutOptions",
         "ZitadelSignoutDetail",
         "ZitadelUserResult",
         "ZitadelUserSnapshot",

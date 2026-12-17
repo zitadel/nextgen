@@ -69,7 +69,7 @@ func TestSessionStatements_DeleteSessions_FilterLimit(t *testing.T) {
 	})
 }
 
-// A person's password change ends their other sessions in one call: with their
+// A passkey removal ends the person's other sessions in one call: with their
 // tokens and resource scope, and naming only the ones it deleted.
 func TestSessionStatements_DeleteOtherUserSessions(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {

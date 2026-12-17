@@ -6,6 +6,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/dbtest"
 	"github.com/zitadel/nextgen/internal/storage/dialect/sqlite"
 )
@@ -31,6 +32,12 @@ func init() {
 		},
 		func(ctx context.Context, pool dbtest.Pool, projectID, userID string) error {
 			return sqlite.ReactivateUser(ctx, pool, projectID, userID)
+		},
+		func(ctx context.Context, pool dbtest.Pool, catalogID string, status domain.AuthzCatalogStatus) error {
+			return sqlite.SetCatalogStatus(ctx, pool, catalogID, status)
+		},
+		func(ctx context.Context, pool dbtest.Pool, id string) (*domain.Job, error) {
+			return sqlite.GetJobByID(ctx, pool, id)
 		},
 		sqlite.SchemaColumnNullability(),
 		func(ctx context.Context, pool dbtest.Pool) (map[string]map[string]bool, error) {

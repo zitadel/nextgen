@@ -16,6 +16,8 @@ export { default as ZitadelMyProfile } from "./ZitadelMyProfile.svelte";
 export { default as ZitadelLogin } from "./ZitadelLogin.svelte";
 export { default as ZitadelLogout } from "./ZitadelLogout.svelte";
 export { default as ZitadelSession } from "./ZitadelSession.svelte";
+export { default as ZitadelSignedIn } from "./ZitadelSignedIn.svelte";
+export { default as ZitadelSignedOut } from "./ZitadelSignedOut.svelte";
 export { configureZitadel, getApi, getZitadelConfig } from "@zitadel/sdk-core/config";
 export type { ZitadelConfig, ZitadelProject } from "@zitadel/sdk-core/config";
 export * from "./types";
@@ -28,6 +30,13 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
 } from "@zitadel/sdk-core/session";
+
+/*
+ * The session actions. Reading the session is a hook; signing in and signing out are plain
+ * functions that run in the browser only.
+ */
+export { signIn, signOut } from "@zitadel/sdk-core/session";
+export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-core/session";
 export { useSession } from "./hooks/session.js";
 export type { ZitadelSessionResult } from "./hooks/types.js";
 export { useUser } from "./hooks/user.js";
@@ -43,7 +52,6 @@ export {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "./hooks/me.js";
 export { userStore } from "@zitadel/sdk-core/session";
 export type {

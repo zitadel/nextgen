@@ -1,0 +1,72 @@
+# deploy/cloud/base
+
+The basics of the hosted cloud on Google Cloud, as one flat OpenTofu root.
+It never owns a Cloud Run service or an image version: deploy workflows do.
+
+| Project | Holds |
+| --- | --- |
+| `zitadel-cloud-infra` | state bucket, private image registries `cloud` (pull requests) and `release` (main only), GitHub federation, the GitHub identities |
+| `zitadel-cloud-preview` | the preview Cloud SQL instance, the identity previews run as, preview secrets |
+| `zitadel-cloud-staging` | staging: its Cloud SQL instance, load balancer with Cloud CDN and Cloud Armor, the identity its services run as, its secrets |
+| `zitadel-cloud-production` | nothing yet: it starts once previews run, with the control plane only |
+
+## How changes land
+
+1. A pull request runs `tofu fmt -check` and `tofu validate` with no credentials.
+2. After the merge, `infra.yml` plans on `main` as `tf-plan` (read-only) and
+   writes the plan to the job summary, deletes and replaces first.
+3. To apply, run `infra.yml` by hand on `main` with `apply` ticked. The apply
+   job runs as `tf-apply` in the `infra` environment and applies the plan the
+   same run made.
+
+GitHub signs in through Workload Identity Federation: Google checks the
+repository's numeric id, and `tf-plan` / `tf-apply` accept `infra.yml` on
+`main` only. No key is stored.
+
+## What never goes here
+
+Secret values, state, firewall rules that name a customer or an address, and
+access grants for one person. Scripts set the secret values, so the state
+never holds them: `set-secrets.sh preview|staging` sets the migrator login,
+the master key and the root admin, all at once after the first apply and
+one part at a time later (`--only db|app|admin`).
+
+Previews themselves are deployed by
+[`cloud-preview.yml`](../../../.github/workflows/cloud-preview.yml) from the
+image in [`../image`](../image/).
+
+## Staging
+
+Staging has production's shape at its smallest size: one Cloud Run service
+per component (`server`, `cloud-functions`, `docs`, `website`) behind one
+global load balancer on `staging.zitadel.io`. The load balancer's URL map
+routes as `vercel.json` does; Cloud CDN caches what the services mark
+cacheable; Cloud Armor throttles each address. The services take traffic
+from the load balancer only. No collector runs: the server and the Next.js
+apps send their traces and metrics to Google themselves, and logs go to
+Cloud Logging through stdout.
+
+- `staging-routes.json` is the URL map's routes, generated from `vercel.json`
+  by the router's `urlmap` command. A test fails when the two drift; in
+  `apps/api`, `go test ./cmd/cloud-router -update` writes it again.
+- [`cloud-staging.yml`](../../../.github/workflows/cloud-staging.yml) builds
+  the images on every push to `main` into the `release` registry
+  (`release.tf`) and deploys them as a release:
+  [`deploy/cloud/release/`](../release/README.md) holds the services' shape,
+  the release job that migrates first, and the deploy script, which a
+  rollback by hand runs too.
+- `staging-assets.tf` keeps every build's hashed assets (`_next/static`,
+  `docs/_next/static`, `console/assets`) in a bucket that the load balancer
+  serves those prefixes from, so an open tab of an older deploy still finds
+  its chunks. `cloud-staging.yml` uploads before it rolls the services.
+
+## Running it by hand
+
+```sh
+cd deploy/cloud/base
+tofu init
+tofu plan
+```
+
+The lock file pins `hashicorp/google` to the OpenTofu registry's builds for Linux
+and macOS (amd64 and arm64).

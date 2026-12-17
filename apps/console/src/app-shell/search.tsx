@@ -16,7 +16,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { SIDEBAR_FIELD, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { useAsync } from "@/hooks/use-async";
 import { TYPING_PAUSE_MS, useDebounced } from "@/hooks/use-debounced";
 import type { ProjectRef } from "@/features/projects/model";
@@ -39,11 +39,11 @@ import {
 import { recentHits, rememberHit } from "@/features/search/recents";
 import { AddTeamSheet } from "@/features/teams/components/add-team-sheet";
 import { AddUserSheet } from "@/features/users/components/add-user-sheet";
-import { cn } from "@/lib/utils";
 import { useRootSearch } from "@/features/platform/access";
 import { getPlatformProjectId } from "@/runtime/runtime";
 
 import type { NavIcon } from "@/nav";
+import { cn } from "@/lib/utils";
 import {
   type NavItem,
   PROJECT_SETTINGS_PATH,
@@ -86,13 +86,10 @@ export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        variant="outline"
         tooltip="Search"
         onClick={onOpen}
         aria-keyshortcuts="Meta+K Control+K"
-        // A field, not a row: the card's fill and muted text, which hovering
-        // keeps, where a row would take the accent.
-        className="bg-card pr-1.5 text-muted-foreground hover:bg-card hover:text-muted-foreground"
+        className={SEARCH_FIELD}
       >
         <Search aria-hidden />
         <span className="truncate">Search…</span>
@@ -104,6 +101,9 @@ export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
     </SidebarMenuItem>
   );
 }
+
+/** The sidebar's field, in muted text that hovering keeps outside the rail. */
+const SEARCH_FIELD = `${SIDEBAR_FIELD} text-muted-foreground hover:text-muted-foreground group-data-[collapsible=icon]:hover:text-sidebar-accent-foreground`;
 
 /** The palette's open state plus the global ⌘K / Ctrl K toggle. */
 export function useSearchShortcut(): [boolean, (open: boolean) => void] {
@@ -178,7 +178,7 @@ const HIT_KIND: Record<SearchResultType, number> = {
   application: KIND.configuration,
   schema: KIND.configuration,
   flow_definition: KIND.configuration,
-  idp: KIND.configuration,
+  connection: KIND.configuration,
 };
 
 export function SearchDialog({
@@ -455,10 +455,10 @@ function SearchPalette({
             params: { definitionId: hit.id },
             search,
           });
-        case "idp":
+        case "connection":
           return navigate({
-            to: "/authentication/idps/$idpId",
-            params: { idpId: hit.id },
+            to: "/authentication/connections/$connectionId",
+            params: { connectionId: hit.id },
             search,
           });
       }
@@ -580,7 +580,7 @@ function SearchPalette({
       ...hitResults(others, "application"),
       ...hitResults(others, "schema"),
       ...hitResults(others, "flow_definition"),
-      ...hitResults(others, "idp"),
+      ...hitResults(others, "connection"),
       ...projectResults,
       ...accountResults,
     ]);
@@ -755,7 +755,7 @@ const ROOT_PAGE: Record<SearchResultType, string> = {
   application: "Applications",
   schema: "User schemas",
   flow_definition: "Login flows",
-  idp: "Authentication",
+  connection: "Authentication",
 };
 
 /** The list screen of each kind of hit: where its glyph comes from. */
@@ -765,7 +765,7 @@ const LIST_PATH: Record<SearchResultType, string> = {
   application: "/applications",
   schema: "/schemas",
   flow_definition: "/flow-definitions",
-  idp: "/authentication",
+  connection: "/authentication",
 };
 
 /**

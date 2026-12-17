@@ -1,5 +1,6 @@
 delete:
   operationId: deleteMyIdentityLink
+  x-zitadel-availability: both
   x-zitadel-self: true
   x-zitadel-destructive: true
   summary: Unlink a provider account from me
@@ -36,7 +37,7 @@ delete:
     - Users
   parameters:
     - $ref: ../../../../../components/parameters/identity-link-id.yaml
-    - $ref: ../../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../../components/parameters/project-id-path.yaml
   security:
     - sessionCookie: []
   responses:

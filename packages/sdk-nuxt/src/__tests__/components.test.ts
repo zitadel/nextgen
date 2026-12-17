@@ -21,6 +21,8 @@ describe("@zitadel/sdk-nuxt/components", () => {
     expect(entry.ZitadelMyPasskeys).toBe(ui.ZitadelMyPasskeys);
     expect(entry.ZitadelMyDeletion).toBe(ui.ZitadelMyDeletion);
     expect(entry.ZitadelMySessions).toBe(ui.ZitadelMySessions);
+    expect(entry.ZitadelSignedIn).toBe(ui.ZitadelSignedIn);
+    expect(entry.ZitadelSignedOut).toBe(ui.ZitadelSignedOut);
   });
 
   it("re-exports the helpers @zitadel/sdk-vue ships", () => {
@@ -33,6 +35,11 @@ describe("@zitadel/sdk-nuxt/components", () => {
     expect(entry.sessionStore).toBe(ui.sessionStore);
     expect(entry.useUser).toBe(ui.useUser);
     expect(entry.userStore).toBe(ui.userStore);
+  });
+
+  it("re-exports signIn and signOut from the UI SDK, not a copy", () => {
+    expect(entry.signIn).toBe(ui.signIn);
+    expect(entry.signOut).toBe(ui.signOut);
   });
 
   it("exports nothing besides the widgets and the helpers", () => {
@@ -48,16 +55,19 @@ describe("@zitadel/sdk-nuxt/components", () => {
       "ZitadelMyProfile",
       "ZitadelMySessions",
       "ZitadelSession",
+      "ZitadelSignedIn",
+      "ZitadelSignedOut",
       "businessLocales",
       "configureZitadel",
       "sessionStore",
+      "signIn",
+      "signOut",
       "useMyAccessTokens",
       "useMyConsents",
       "useMyIdentityLinks",
       "useMyPasskeys",
       "useMyPasswordState",
       "useMyProfile",
-      "useMyProjects",
       "useMySessionDetails",
       "useMySessions",
       "useMyTeams",
@@ -103,6 +113,5 @@ describe("the widgets @zitadel/sdk-nuxt/components re-exports", () => {
     expect(entry.useMyPasswordState).toBe(ui.useMyPasswordState);
     expect(entry.useMyAccessTokens).toBe(ui.useMyAccessTokens);
     expect(entry.useMyTeams).toBe(ui.useMyTeams);
-    expect(entry.useMyProjects).toBe(ui.useMyProjects);
   });
 });

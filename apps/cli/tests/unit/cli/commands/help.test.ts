@@ -40,7 +40,7 @@ Local server
 Users and access
   user                   Create and manage users
   team                   Create and manage teams
-  grant                  Manage access grants
+  role-assignment        Assign roles on a project to users and teams
   session                View and revoke sessions
   delegation             View and revoke what agents may do for users
   invitation             Invite people into the project with a link
@@ -49,8 +49,8 @@ Users and access
   logout                 Forget your sign-in at a Zitadel server on this machine
 
 Sign-in
-  auth-method            Configure how users sign in
-  idp                    Manage identity provider connections
+  connection             Connect sign-in providers such as Google or Claude
+  sign-in                Turn password and passkey sign-in on or off
   schema                 View user schemas
   branding               Manage the login branding
   flow-definition        View login flows
@@ -76,6 +76,9 @@ API and events
   event                  View events
   api                    Call any operation of the Zitadel API
   resources              List the resources this CLI manages
+
+Platform accounts
+  platform               Manage the people who sign in to Zitadel, their teams, sessions and admins
 
 CLI
   commands               List all zitadel commands

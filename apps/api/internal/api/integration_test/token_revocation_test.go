@@ -18,14 +18,14 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
-// getMyUserStatus sends GET /users/me with the session cookie set by hand. The
+// getMyUserStatus sends GET /projects/{project_id}/users/me with the session cookie set by hand. The
 // generated client cannot express "credential present but rejected": a security
 // failure is answered before the operation, so the typed response never arrives.
-func getMyUserStatus(t *testing.T, sessionToken string) (int, string) {
+func getMyUserStatus(t *testing.T, projectID, sessionToken string) (int, string) {
 	t.Helper()
 
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
-		harness.APIBaseURL(t)+"/users/me", nil)
+		harness.APIBaseURL(t)+"/projects/"+projectID+"/users/me", nil)
 	require.NoError(t, err)
 	req.AddCookie(&http.Cookie{Name: "__Host-zitadel_session", Value: sessionToken})
 
@@ -102,13 +102,13 @@ func TestRevokedSessionTokenIsRejected(t *testing.T) {
 		session, sessionToken := signedInSession(t, project, "revoke.record@example.com")
 
 		// The credential works while the record is active.
-		status, _ := getMyUserStatus(t, sessionToken)
+		status, _ := getMyUserStatus(t, project.ID, sessionToken)
 		require.Equal(t, http.StatusOK, status)
 
 		require.NoError(t, harness.EnsureTokenService(t).RevokeToken(t.Context(), project.ID, session.TokenID))
 
 		// Same token, same decryption — the record is what changed.
-		status, code := getMyUserStatus(t, sessionToken)
+		status, code := getMyUserStatus(t, project.ID, sessionToken)
 		assert.Equal(t, http.StatusUnauthorized, status)
 		assert.Equal(t, "auth.unauthorized", code)
 	})
@@ -118,7 +118,7 @@ func TestRevokedSessionTokenIsRejected(t *testing.T) {
 
 		session, sessionToken := signedInSession(t, project, "revoke.session@example.com")
 
-		status, _ := getMyUserStatus(t, sessionToken)
+		status, _ := getMyUserStatus(t, project.ID, sessionToken)
 		require.Equal(t, http.StatusOK, status)
 
 		require.NoError(t, harness.EnsureSessionService(t).Delete(t.Context(), service.DeleteSessionInput{
@@ -126,7 +126,7 @@ func TestRevokedSessionTokenIsRejected(t *testing.T) {
 			SessionID: session.ID,
 		}))
 
-		status, code := getMyUserStatus(t, sessionToken)
+		status, code := getMyUserStatus(t, project.ID, sessionToken)
 		assert.Equal(t, http.StatusUnauthorized, status,
 			"a deleted session must not leave a token that still verifies")
 		assert.Equal(t, "auth.unauthorized", code)
@@ -142,7 +142,7 @@ func TestRevokedSessionTokenIsRejected(t *testing.T) {
 
 		require.NoError(t, harness.EnsureTokenService(t).RevokeToken(t.Context(), project.ID, other.TokenID))
 
-		status, _ := getMyUserStatus(t, sessionToken)
+		status, _ := getMyUserStatus(t, project.ID, sessionToken)
 		assert.Equal(t, http.StatusOK, status)
 	})
 }

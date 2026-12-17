@@ -10,7 +10,7 @@ import { type ObservedRequest, requestsObserved } from "@tests/helpers/platform"
  * platform for anything else, a write of any kind, is a dry run that changes
  * the platform.
  *
- * - `/users/query`, `/idps/query`: a query a filter is too large to send as a
+ * - `/users/query`, `/connections/query`: a query a filter is too large to send as a
  *   `GET`.
  * - `/policies/evaluate`: asks what a policy would decide, and keeps nothing.
  * - `/releases/build`: builds the release a deploy would publish, to validate
@@ -18,7 +18,7 @@ import { type ObservedRequest, requestsObserved } from "@tests/helpers/platform"
  */
 const READS_BY_POST: readonly string[] = [
   "/users/query",
-  "/idps/query",
+  "/connections/query",
   "/policies/evaluate",
   "/releases/build",
 ];

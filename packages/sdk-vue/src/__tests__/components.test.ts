@@ -1,3 +1,12 @@
+import {
+  NESTED_CONTENT,
+  describeSessionComponents,
+  SIGNED_IN_CONTENT,
+  SIGNED_OUT_CONTENT,
+} from "@zitadel/client-sdk-contract/session-components";
+import { sessionStore } from "@zitadel/sdk-core/session";
+import { applySession } from "@zitadel/api-mock";
+import { ZitadelSignedIn, ZitadelSignedOut } from "../index";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
@@ -122,6 +131,89 @@ function titleOf(root: ParentNode): string {
       ?.textContent?.trim() ?? ""
   );
 }
+
+const SignedInText = () => {
+  return SIGNED_IN_CONTENT;
+};
+
+const SignedOutText = () => {
+  return SIGNED_OUT_CONTENT;
+};
+
+/**
+ * Both session components side by side, each around the content the shared cases look for.
+ */
+const SessionComponents = defineComponent({
+  setup() {
+    return () => {
+      return h("table", [
+        h("tbody", [
+          h(ZitadelSignedIn, null, {
+            default: () => {
+              return h("tr", [
+                h("td", [
+                  h(SignedInText),
+                  h(ZitadelSignedOut, null, { default: () => NESTED_CONTENT }),
+                ]),
+              ]);
+            },
+          }),
+          h(ZitadelSignedOut, null, {
+            default: () => {
+              return h("tr", [
+                h("td", [
+                  h(SignedOutText),
+                  h(ZitadelSignedIn, null, { default: () => NESTED_CONTENT }),
+                ]),
+              ]);
+            },
+          }),
+        ]),
+      ]);
+    };
+  },
+});
+
+describeSessionComponents({
+  it,
+  applySession,
+  store: sessionStore,
+  mount: async () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const { container, unmount } = render(SessionComponents);
+    return {
+      root: container,
+      text: () => {
+        return container.textContent ?? "";
+      },
+      unmount,
+    };
+  },
+  mountReading: async (read) => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const { container, unmount } = render(
+      defineComponent(() => {
+        return () => {
+          return [
+            h(ZitadelSignedIn, null, () => {
+              return read(SIGNED_IN_CONTENT);
+            }),
+            h(ZitadelSignedOut, null, () => {
+              return read(SIGNED_OUT_CONTENT);
+            }),
+          ];
+        };
+      }),
+    );
+    return {
+      root: container,
+      text: () => {
+        return container.textContent ?? "";
+      },
+      unmount,
+    };
+  },
+});
 
 describeSharedConfigHelpers(sdk);
 

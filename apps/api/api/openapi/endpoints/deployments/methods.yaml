@@ -1,6 +1,7 @@
 post:
   operationId: createDeployment
   x-zitadel-cli: deployment create
+  x-zitadel-availability: both
   x-zitadel-destructive: true
   summary: Create a deployment
   description: |
@@ -59,7 +60,7 @@ post:
   tags:
     - Deployments
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - deployment.write
@@ -165,10 +166,7 @@ post:
                   deployed_by: null
                   deployed_by_type: service
     '400':
-      x-zitadel-error-codes:
-        - evt.invalid
-        - var.document_too_deep
-      description: 'The request cannot be deployed: `dep.invalid`, `dep.variables_missing` or `req.invalid`.'
+      description: 'The request cannot be deployed: `dep.invalid`, `dep.variables_missing`, `dep.variables_not_secret`, `evt.invalid`, `req.invalid` or `var.document_too_deep`.'
       content:
         application/json:
           schema:
@@ -263,6 +261,7 @@ post:
 get:
   operationId: listDeployments
   x-zitadel-cli: deployment list
+  x-zitadel-availability: both
   summary: List deployments
   description: |
     Lists the project's deployments: the history of what ran where and when,
@@ -294,7 +293,7 @@ get:
   tags:
     - Deployments
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/origin-filter.yaml
     - $ref: ../../components/parameters/release-id-filter.yaml
     - name: live

@@ -17,21 +17,20 @@ const (
 
 	deleteIDPIdentityLinkStmt = `DELETE FROM idp_identity_links WHERE project_id = ? AND user_id = ? AND id = ?`
 
-	idpIdentityLinkColumns = `l.project_id, l.id, l.connection_id, l.subject, l.user_id, l.created_at`
+	idpIdentityLinkQuery = `SELECT project_id, id, connection_id, subject, user_id, created_at
+FROM idp_identity_links`
 
-	idpIdentityLinkQuery = `SELECT ` + idpIdentityLinkColumns + `
+	// idpIdentityLinkNamedQuery adds the display name of the connection's
+	// newest revision. The name is a seek through the unique index on
+	// (project_id, connection_id, created_at), one per link on the page, so it
+	// costs no extra round trip. The subquery sits in the select list, so the
+	// list filter's column names stay unambiguous.
+	idpIdentityLinkNamedQuery = `SELECT l.project_id, l.id, l.connection_id, l.subject, l.user_id, l.created_at,
+ COALESCE((SELECT json_extract(r.document, '$.display_name')
+   FROM idp_connection_revisions r
+   WHERE r.project_id = l.project_id AND r.connection_id = l.connection_id
+   ORDER BY r.created_at DESC LIMIT 1), '') AS connection_name
 FROM idp_identity_links l`
-
-	// One row per link, joined to the newest revision of its connection, whose
-	// document carries the display name. The join and the newest check read the
-	// connection's revisions through the unique index on (project_id,
-	// connection_id, created_at), so the name costs no extra query. Only the
-	// list a person reads their links from needs it.
-	idpIdentityLinkNamedQuery = `SELECT ` + idpIdentityLinkColumns + `,` +
-		` COALESCE(json_extract(r.document, '$.display_name'), '')
-FROM idp_identity_links l
-JOIN idp_connection_revisions r
-  ON r.project_id = l.project_id AND r.connection_id = l.connection_id AND ` + newestIDPRevision
 )
 
 type idpIdentityLinkStatements struct{ statement }
@@ -94,7 +93,7 @@ func (s idpIdentityLinkStatements) listIDPIdentityLinks(ctx context.Context, que
 	links, nextCursor, err := pagination.Page(filter.Pagination, idpidentitylink.Schema, func(limit uint32) ([]*domain.IDPIdentityLink, error) {
 		filter := filter.WithLimit(limit)
 		var compiler statementCompiler
-		if err := compileRead(&compiler, query, filter, idpidentitylink.Schema); err != nil {
+		if err := compileRead(&compiler, idpIdentityLinkNamedQuery, filter, idpidentitylink.Schema); err != nil {
 			return nil, err
 		}
 		rows, err := s.client.Query(ctx, compiler.String(), compiler.args...)
@@ -102,7 +101,7 @@ func (s idpIdentityLinkStatements) listIDPIdentityLinks(ctx context.Context, que
 			return nil, wrapError(err)
 		}
 		defer rows.Close()
-		links, err := collectRows(rows, scan)
+		links, err := collectRows(rows, scanNamedIDPIdentityLink)
 		if err != nil {
 			return nil, wrapError(err)
 		}
@@ -126,25 +125,6 @@ func (s idpIdentityLinkStatements) DeleteIDPIdentityLink(ctx context.Context, pr
 	return nil
 }
 
-func scanIDPIdentityLink(rows *sql.Rows) (*domain.IDPIdentityLink, error) {
-	var (
-		link        domain.IDPIdentityLink
-		createdNano int64
-	)
-	if err := rows.Scan(
-		&link.ProjectID,
-		&link.ID,
-		&link.ConnectionID,
-		&link.Subject,
-		&link.UserID,
-		&createdNano,
-	); err != nil {
-		return nil, err
-	}
-	link.CreatedAt = timeFromUnixNano(createdNano)
-	return &link, nil
-}
-
 func scanNamedIDPIdentityLink(rows *sql.Rows) (*domain.IDPIdentityLink, error) {
 	var (
 		link        domain.IDPIdentityLink
@@ -158,6 +138,25 @@ func scanNamedIDPIdentityLink(rows *sql.Rows) (*domain.IDPIdentityLink, error) {
 		&link.UserID,
 		&createdNano,
 		&link.ConnectionName,
+	); err != nil {
+		return nil, err
+	}
+	link.CreatedAt = timeFromUnixNano(createdNano)
+	return &link, nil
+}
+
+func scanIDPIdentityLink(rows *sql.Rows) (*domain.IDPIdentityLink, error) {
+	var (
+		link        domain.IDPIdentityLink
+		createdNano int64
+	)
+	if err := rows.Scan(
+		&link.ProjectID,
+		&link.ID,
+		&link.ConnectionID,
+		&link.Subject,
+		&link.UserID,
+		&createdNano,
 	); err != nil {
 		return nil, err
 	}
