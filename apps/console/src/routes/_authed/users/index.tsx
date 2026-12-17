@@ -20,6 +20,7 @@ import {
   ResourceTitle,
   ResourceMenuCell,
   ResourceScrollCard,
+  RESOURCE_COLUMN,
 } from "@/components/resource-list";
 import { StatusBadge } from "@/components/status-badge";
 import {
@@ -273,15 +274,18 @@ function UsersScreen() {
           >
             <TableHeader>
               <ResourceHeaderRow>
-                <ResourceHeadCell className={RESOURCE_STICKY_START}>User</ResourceHeadCell>
+                <ResourceHeadCell className={`${RESOURCE_STICKY_START} sm:min-w-70`}>
+                  User
+                </ResourceHeadCell>
                 {/* The revision the user is on (#1669): the schema id, since a
-                    revision is a schema of its own. It opens that schema. */}
-                <ResourceHeadCell>Revision</ResourceHeadCell>
+                    revision is a schema of its own. It opens that schema. As
+                    wide as the ID column, and cut in the middle like it. */}
+                <ResourceHeadCell className="w-50 min-w-50">Revision</ResourceHeadCell>
                 {pinned.map((column) => (
                   <ResourceHeadCell key={column.key}>{column.label}</ResourceHeadCell>
                 ))}
                 {showAttributes && <ResourceHeadCell>Attributes</ResourceHeadCell>}
-                <ResourceHeadCell>Status</ResourceHeadCell>
+                <ResourceHeadCell className={RESOURCE_COLUMN.status}>Status</ResourceHeadCell>
                 {/* After `Status`, where the design's column order puts it.
                     Memberships, not ownership: the team that owns a user's
                     lifecycle is a different relation (ADR 024), in the User
@@ -339,7 +343,7 @@ function UsersScreen() {
                         teamsKnown: teamsExpanded,
                       }}
                     />
-                    <TableCell className={`${RESOURCE_CELL_MUTED} ${RESOURCE_CLAMP}`}>
+                    <TableCell className={`${RESOURCE_CELL_MUTED} max-w-0`}>
                       {user.schemaId ? (
                         <Link
                           to="/schemas/$schemaId"

@@ -16,6 +16,7 @@ import {
   ResourceMenuHead,
   ResourceRow,
   RowMenu,
+  RESOURCE_COLUMN,
 } from "@/components/resource-list";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -180,7 +181,7 @@ function UsersTable({
           <TableHeader>
             <ResourceHeaderRow>
               <ResourceHeadCell>User</ResourceHeadCell>
-              <ResourceHeadCell>Status</ResourceHeadCell>
+              <ResourceHeadCell className={RESOURCE_COLUMN.status}>Status</ResourceHeadCell>
               <ResourceHeadCell>Lifecycle owner</ResourceHeadCell>
               <ResourceHeadCell>ID</ResourceHeadCell>
               {removable && <ResourceMenuHead narrow />}
