@@ -13,7 +13,8 @@ format. Each server still refuses the other side's paths with
 [`docker-compose.yaml`](docker-compose.yaml) runs the whole topology on one
 machine, built from this checkout by [`Dockerfile`](Dockerfile) (the server
 with the console embedded at `/console`, and the router). Only Docker is
-needed; the first build takes several minutes.
+needed; the first build takes several minutes. `NODE_IMAGE` and `GO_IMAGE`
+name other build images, such as a mirror's.
 
 ```sh
 docker compose -f deploy/cells/docker-compose.yaml up --build
@@ -70,6 +71,14 @@ and start over. `stop platform` and `start platform` (or `us1`) take one
 server away and back. A stack whose `us1` never joined after `enroll` added it
 cannot recover the one-time join token (valid 15 minutes): reset it with
 `down -v`.
+
+## Check it end to end
+
+`pnpm e2e:cells` builds the stack from this checkout, runs the scenarios in
+[`e2e/cells`](../../e2e/cells/src/cells.spec.ts) against it and takes it
+down with its volumes. It refuses a stack that is already up:
+`CELLS_E2E_REUSE=1` tests that one and leaves it, and `CELLS_E2E_KEEP=1`
+leaves up the one the run started. The scenarios stop and start `platform`.
 
 ## Running the router
 

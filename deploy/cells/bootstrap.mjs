@@ -26,8 +26,16 @@
 //   CELLS_ROOT_EMAIL   the root's email (root@example.com)
 //   CELLS_ROOT_PASSWORD the root's password on the first run (a random one)
 import { randomBytes } from "node:crypto";
-import { chownSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chownSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import { bootstrapUserDocument } from "../../packages/config/bootstrap-user.mjs";
 
@@ -43,12 +51,8 @@ const PAT_DAYS = 30;
 
 const url = (process.env.CELLS_URL || "http://localhost:8080").replace(/\/+$/, "");
 const origin = (process.env.CELLS_ORIGIN || url).replace(/\/+$/, "");
-const stateDir = process.env.CELLS_STATE_DIR;
+const stateDir = process.env.CELLS_STATE_DIR ?? "";
 const owner = process.env.CELLS_STATE_OWNER;
-if (!stateDir) {
-  console.error("bootstrap: set CELLS_STATE_DIR, the directory the steps share");
-  process.exit(64);
-}
 const files = {
   login: join(stateDir, "root.json"),
   document: join(stateDir, "root-user.json"),
@@ -56,17 +60,24 @@ const files = {
   pat: join(stateDir, "root.pat"),
 };
 
-const steps = { root, enroll, setup };
-const step = process.argv[2];
-if (!steps[step]) {
-  console.error(`usage: bootstrap.mjs ${Object.keys(steps).join("|")}`);
-  process.exit(64);
-}
-try {
-  await steps[step]();
-} catch (error) {
-  console.error(`bootstrap ${step}: ${error instanceof Error ? error.message : String(error)}`);
-  process.exit(1);
+// Run as a script, a step; imported (e2e/cells), only signIn.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+  const steps = { root, enroll, setup };
+  const step = process.argv[2];
+  if (!stateDir) {
+    console.error("bootstrap: set CELLS_STATE_DIR, the directory the steps share");
+    process.exit(64);
+  }
+  if (!steps[step]) {
+    console.error(`usage: bootstrap.mjs ${Object.keys(steps).join("|")}`);
+    process.exit(64);
+  }
+  try {
+    await steps[step]();
+  } catch (error) {
+    console.error(`bootstrap ${step}: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  }
 }
 
 /** Mints the root account once: its login, and the document the platform imports at seed. */
@@ -193,22 +204,30 @@ async function waitForResidency(id, seconds = 60) {
   }
 }
 
-/** Signs the root in to the platform as the console's login widget does. */
-async function signIn() {
-  const login = readLogin();
+/**
+ * Signs a person of the platform in as the console's login widget does, the
+ * root by default, at `at` (CELLS_URL) for the origin `from` (CELLS_ORIGIN),
+ * and answers their session: its token, the CSRF token of its writes, and
+ * `call`, which sends both. e2e/cells signs its people in with it.
+ *
+ * @param {{ email: string, password: string }} [login]
+ * @param {{ url?: string, origin?: string }} [where]
+ */
+export async function signIn(login = readLogin(), { url: at = url, origin: from = origin } = {}) {
+  const call = (method, path, body, headers) => callAt(at, method, path, body, headers);
   const runtime = await call("GET", "/console/runtime.json");
   if (runtime.platform_project_id !== PLATFORM_PROJECT_ID || !runtime.publishable_key) {
-    throw new Error(`${url}/console/runtime.json names no platform project: is this the platform?`);
+    throw new Error(`${at}/console/runtime.json names no platform project: is this the platform?`);
   }
   // The publishable key is held to the console's origin. Only these calls
   // claim it: a cookie's write from an Origin that is not the Host it is sent
   // to, as from inside the Compose network, fails the CSRF origin check.
-  const key = { authorization: `Bearer ${runtime.publishable_key}`, origin };
+  const key = { authorization: `Bearer ${runtime.publishable_key}`, origin: from };
   const values = { email: login.email, password: login.password };
   // The flow keeps its state in a sealed _zflow_<id> cookie, re-set by every answer.
   let flowCookie = "";
   const flow = async (path, body) => {
-    const response = await request("POST", path, body, {
+    const response = await requestAt(at, "POST", path, body, {
       ...key,
       ...(flowCookie ? { cookie: flowCookie } : {}),
     });
@@ -229,7 +248,7 @@ async function signIn() {
     for (const field of step.step?.fields ?? []) {
       const value = values[field.name.split(/[#/.]/).at(-1).toLowerCase()];
       if (value === undefined) {
-        throw new Error(`the login flow asks for ${field.name}, which the root has not`);
+        throw new Error(`the login flow asks for ${field.name}, which ${login.email} has not`);
       }
       fields[field.name] = value;
     }
@@ -244,6 +263,8 @@ async function signIn() {
   const cookie = { cookie: `__Host-zitadel_session=${exchanged.session_token}` };
   const { csrf_token } = await call("GET", "/api/v1/platform/sessions/me/csrf", undefined, cookie);
   return {
+    token: exchanged.session_token,
+    csrf: csrf_token,
     call: (method, path, body) =>
       call(method, path, body, {
         ...cookie,
@@ -260,11 +281,19 @@ async function statusOf(bearer) {
 }
 
 async function call(method, path, body, headers = {}) {
-  return answer(await request(method, path, body, headers), `${method} ${path}`);
+  return callAt(url, method, path, body, headers);
 }
 
 async function request(method, path, body, headers = {}) {
-  return fetch(`${url}${path}`, {
+  return requestAt(url, method, path, body, headers);
+}
+
+async function callAt(at, method, path, body, headers = {}) {
+  return answer(await requestAt(at, method, path, body, headers), `${method} ${path}`);
+}
+
+async function requestAt(at, method, path, body, headers = {}) {
+  return fetch(`${at}${path}`, {
     method,
     headers: {
       ...(body === undefined ? {} : { "content-type": "application/json" }),
