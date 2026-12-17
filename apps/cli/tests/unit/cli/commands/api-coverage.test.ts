@@ -70,6 +70,8 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
  * is drift.
  */
 const NOT_CALLED: Readonly<Record<string, string>> = {
+  deleteMyPasskey: "the end user's own passkey, on their own session cookie",
+  updateMyPasskey: "the end user's own passkey, renamed on their own session cookie",
   // Bootstrap and the claim flow belong to their own commands.
   createProject: "unauthenticated bootstrap minting secrets; `zitadel project create` owns it",
   queryProjects:
@@ -163,6 +165,8 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   listUserPasskeys: "not yet exposed — follow-up, a user sub-resource listing",
   listUserIdentityLinks: "not yet exposed — follow-up, a user sub-resource listing",
   getUserPasswordState: "not yet exposed — follow-up, a user sub-resource read",
+  deleteUserPasskey:
+    "not yet exposed — follow-up, a user sub-resource write; `zitadel api` reaches it",
   revokeUserConsents:
     "not yet exposed — follow-up, a user sub-resource write; `zitadel api` reaches it",
   addProjectOrigin:

@@ -3318,6 +3318,390 @@ func decodeDeactivateTeamParams(args [2]string, argsEscaped bool, r *http.Reques
 	return params, nil
 }
 
+// DeleteMyPasskeyParams is parameters of deleteMyPasskey operation.
+type DeleteMyPasskeyParams struct {
+	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	PasskeyID PasskeyID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The auth attempt on this session that proves the removal with a check of another passkey, with user
+	// verification.
+	AuthAttemptID OptAttemptID `json:",omitempty,omitzero"`
+}
+
+func unpackDeleteMyPasskeyParams(packed middleware.Parameters) (params DeleteMyPasskeyParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "passkey_id",
+			In:   "path",
+		}
+		params.PasskeyID = packed[key].(PasskeyID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "path",
+		}
+		params.ProjectID = packed[key].(ProjectID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "auth_attempt_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.AuthAttemptID = v.(OptAttemptID)
+		}
+	}
+	return params
+}
+
+func decodeDeleteMyPasskeyParams(args [2]string, argsEscaped bool, r *http.Request) (params DeleteMyPasskeyParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: passkey_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "passkey_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotPasskeyIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPasskeyIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PasskeyID = PasskeyID(paramsDotPasskeyIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.PasskeyID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "passkey_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: project_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "project_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotProjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID = ProjectID(paramsDotProjectIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ProjectID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: auth_attempt_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "auth_attempt_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotAuthAttemptIDVal AttemptID
+				if err := func() error {
+					var paramsDotAuthAttemptIDValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotAuthAttemptIDValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotAuthAttemptIDVal = AttemptID(paramsDotAuthAttemptIDValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.AuthAttemptID.SetTo(paramsDotAuthAttemptIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.AuthAttemptID.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "auth_attempt_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// DeleteMyPlatformPasskeyParams is parameters of deleteMyPlatformPasskey operation.
+type DeleteMyPlatformPasskeyParams struct {
+	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	PasskeyID PasskeyID
+	// The auth attempt on this session that proves the removal with a check of another passkey, with user
+	// verification.
+	AuthAttemptID OptAttemptID `json:",omitempty,omitzero"`
+}
+
+func unpackDeleteMyPlatformPasskeyParams(packed middleware.Parameters) (params DeleteMyPlatformPasskeyParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "passkey_id",
+			In:   "path",
+		}
+		params.PasskeyID = packed[key].(PasskeyID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "auth_attempt_id",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.AuthAttemptID = v.(OptAttemptID)
+		}
+	}
+	return params
+}
+
+func decodeDeleteMyPlatformPasskeyParams(args [1]string, argsEscaped bool, r *http.Request) (params DeleteMyPlatformPasskeyParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode path: passkey_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "passkey_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotPasskeyIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPasskeyIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PasskeyID = PasskeyID(paramsDotPasskeyIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.PasskeyID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "passkey_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode query: auth_attempt_id.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "auth_attempt_id",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotAuthAttemptIDVal AttemptID
+				if err := func() error {
+					var paramsDotAuthAttemptIDValVal string
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToString(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotAuthAttemptIDValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotAuthAttemptIDVal = AttemptID(paramsDotAuthAttemptIDValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.AuthAttemptID.SetTo(paramsDotAuthAttemptIDVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.AuthAttemptID.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "auth_attempt_id",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // DeletePlatformAdminParams is parameters of deletePlatformAdmin operation.
 type DeletePlatformAdminParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
@@ -3779,6 +4163,157 @@ func decodeDeletePlatformUserParams(args [1]string, argsEscaped bool, r *http.Re
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "user_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// DeletePlatformUserPasskeyParams is parameters of deletePlatformUserPasskey operation.
+type DeletePlatformUserPasskeyParams struct {
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
+	// The ID of a passkey: the `id` that `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns.
+	PasskeyID PasskeyID
+}
+
+func unpackDeletePlatformUserPasskeyParams(packed middleware.Parameters) (params DeletePlatformUserPasskeyParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "user_id",
+			In:   "path",
+		}
+		params.UserID = packed[key].(UserID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "passkey_id",
+			In:   "path",
+		}
+		params.PasskeyID = packed[key].(PasskeyID)
+	}
+	return params
+}
+
+func decodeDeletePlatformUserPasskeyParams(args [2]string, argsEscaped bool, r *http.Request) (params DeletePlatformUserPasskeyParams, _ error) {
+	// Decode path: user_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "user_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotUserIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotUserIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.UserID = UserID(paramsDotUserIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.UserID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "user_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: passkey_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "passkey_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotPasskeyIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPasskeyIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PasskeyID = PasskeyID(paramsDotPasskeyIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.PasskeyID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "passkey_id",
 			In:   "path",
 			Err:  err,
 		}
@@ -4439,6 +4974,227 @@ func decodeDeleteUserParams(args [2]string, argsEscaped bool, r *http.Request) (
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "user_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// DeleteUserPasskeyParams is parameters of deleteUserPasskey operation.
+type DeleteUserPasskeyParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
+	// The ID of a passkey: the `id` that `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns.
+	PasskeyID PasskeyID
+}
+
+func unpackDeleteUserPasskeyParams(packed middleware.Parameters) (params DeleteUserPasskeyParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "path",
+		}
+		params.ProjectID = packed[key].(ProjectID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "user_id",
+			In:   "path",
+		}
+		params.UserID = packed[key].(UserID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "passkey_id",
+			In:   "path",
+		}
+		params.PasskeyID = packed[key].(PasskeyID)
+	}
+	return params
+}
+
+func decodeDeleteUserPasskeyParams(args [3]string, argsEscaped bool, r *http.Request) (params DeleteUserPasskeyParams, _ error) {
+	// Decode path: project_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "project_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotProjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID = ProjectID(paramsDotProjectIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ProjectID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: user_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "user_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotUserIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotUserIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.UserID = UserID(paramsDotUserIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.UserID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "user_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: passkey_id.
+	if err := func() error {
+		param := args[2]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[2])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "passkey_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotPasskeyIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPasskeyIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PasskeyID = PasskeyID(paramsDotPasskeyIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.PasskeyID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "passkey_id",
 			In:   "path",
 			Err:  err,
 		}
@@ -29154,6 +29910,238 @@ func decodeSubmitPlatformFlowStepParams(args [1]string, argsEscaped bool, r *htt
 		return params, &ogenerrors.DecodeParamError{
 			Name: "Origin",
 			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// UpdateMyPasskeyParams is parameters of updateMyPasskey operation.
+type UpdateMyPasskeyParams struct {
+	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	PasskeyID PasskeyID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
+func unpackUpdateMyPasskeyParams(packed middleware.Parameters) (params UpdateMyPasskeyParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "passkey_id",
+			In:   "path",
+		}
+		params.PasskeyID = packed[key].(PasskeyID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "project_id",
+			In:   "path",
+		}
+		params.ProjectID = packed[key].(ProjectID)
+	}
+	return params
+}
+
+func decodeUpdateMyPasskeyParams(args [2]string, argsEscaped bool, r *http.Request) (params UpdateMyPasskeyParams, _ error) {
+	// Decode path: passkey_id.
+	if err := func() error {
+		param := args[1]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[1])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "passkey_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotPasskeyIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPasskeyIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PasskeyID = PasskeyID(paramsDotPasskeyIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.PasskeyID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "passkey_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode path: project_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "project_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotProjectIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotProjectIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.ProjectID = ProjectID(paramsDotProjectIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.ProjectID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "project_id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// UpdateMyPlatformPasskeyParams is parameters of updateMyPlatformPasskey operation.
+type UpdateMyPlatformPasskeyParams struct {
+	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	PasskeyID PasskeyID
+}
+
+func unpackUpdateMyPlatformPasskeyParams(packed middleware.Parameters) (params UpdateMyPlatformPasskeyParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "passkey_id",
+			In:   "path",
+		}
+		params.PasskeyID = packed[key].(PasskeyID)
+	}
+	return params
+}
+
+func decodeUpdateMyPlatformPasskeyParams(args [1]string, argsEscaped bool, r *http.Request) (params UpdateMyPlatformPasskeyParams, _ error) {
+	// Decode path: passkey_id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "passkey_id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				var paramsDotPasskeyIDVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotPasskeyIDVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PasskeyID = PasskeyID(paramsDotPasskeyIDVal)
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := params.PasskeyID.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "passkey_id",
+			In:   "path",
 			Err:  err,
 		}
 	}

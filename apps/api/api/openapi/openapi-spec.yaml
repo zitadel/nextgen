@@ -205,6 +205,8 @@ paths:
     $ref: endpoints/users/by_id/identity_links/methods.yaml
   /projects/{project_id}/users/{user_id}/passkeys:
     $ref: endpoints/users/by_id/passkeys/methods.yaml
+  /projects/{project_id}/users/{user_id}/passkeys/{passkey_id}:
+    $ref: endpoints/users/by_id/passkeys/by_id/methods.yaml
   /projects/{project_id}/users/{user_id}/passkeys/registrations:
     $ref: endpoints/users/by_id/passkeys/registrations/methods.yaml
   /projects/{project_id}/users/{user_id}/passkeys/registrations/{registration_id}:
@@ -223,6 +225,8 @@ paths:
     $ref: endpoints/users/me/identity_links/methods.yaml
   /projects/{project_id}/users/me/passkeys:
     $ref: endpoints/users/me/passkeys/methods.yaml
+  /projects/{project_id}/users/me/passkeys/{passkey_id}:
+    $ref: endpoints/users/me/passkeys/by_id/methods.yaml
   /projects/{project_id}/users/me/password:
     $ref: endpoints/users/me/password/methods.yaml
   /platform/users/me/personal_access_tokens:
@@ -410,6 +414,8 @@ paths:
     $ref: endpoints/platform/users/by_id/identity_links/methods.yaml
   /platform/users/{user_id}/passkeys:
     $ref: endpoints/platform/users/by_id/passkeys/methods.yaml
+  /platform/users/{user_id}/passkeys/{passkey_id}:
+    $ref: endpoints/platform/users/by_id/passkeys/by_id/methods.yaml
   /platform/users/{user_id}/passkeys/registrations:
     $ref: endpoints/platform/users/by_id/passkeys/registrations/methods.yaml
   /platform/users/{user_id}/passkeys/registrations/{registration_id}:
@@ -428,6 +434,8 @@ paths:
     $ref: endpoints/platform/users/me/identity_links/methods.yaml
   /platform/users/me/passkeys:
     $ref: endpoints/platform/users/me/passkeys/methods.yaml
+  /platform/users/me/passkeys/{passkey_id}:
+    $ref: endpoints/platform/users/me/passkeys/by_id/methods.yaml
   /platform/users/me/password:
     $ref: endpoints/platform/users/me/password/methods.yaml
   /platform/users/me/schema:
@@ -589,6 +597,10 @@ webhooks:
     $ref: endpoints/events/webhooks/auth-consent-granted.yaml
   auth.factor.passkey.enrolled:
     $ref: endpoints/events/webhooks/auth-factor-passkey-enrolled.yaml
+  auth.factor.passkey.removed:
+    $ref: endpoints/events/webhooks/auth-factor-passkey-removed.yaml
+  auth.factor.passkey.renamed:
+    $ref: endpoints/events/webhooks/auth-factor-passkey-renamed.yaml
   auth.factor.password.set:
     $ref: endpoints/events/webhooks/auth-factor-password-set.yaml
   auth.request.created:

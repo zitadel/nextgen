@@ -663,6 +663,11 @@ type SessionStatements interface {
 	GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error)
 	ListSessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) (*database.ListResult[*domain.Session], error)
 	DeleteSessionByID(ctx context.Context, projectID, sessionID string) error
+	// DeleteOtherUserSessions deletes every session of the user but
+	// keepSessionID, with their tokens and resource_scope rows; checks cascade
+	// from sessions. An empty keepSessionID keeps none. It returns the ids of
+	// the sessions this call deleted, in id order.
+	DeleteOtherUserSessions(ctx context.Context, projectID, userID, keepSessionID string) ([]string, error)
 	// DeleteSessions deletes sessions matching opts.Filter (required). Limit and
 	// order follow opts.Pagination like ListSessions. Returns the deleted rows
 	// (project_id, id, user_id, expires_at) for Path B emitters. Also deletes
@@ -682,6 +687,10 @@ type AuthAttemptStatements interface {
 	GetAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) (*domain.AuthAttempt, error)
 	GetAuthAttemptByHandoffToken(ctx context.Context, projectID string, handoffToken []byte) (*domain.AuthAttempt, error)
 	DeleteAuthAttemptByID(ctx context.Context, projectID, authAttemptID string) error
+	// DeleteUserAuthAttempts deletes every auth attempt of the project whose
+	// verified user is userID, handed off or not, with its checks. An attempt
+	// that has verified no user is nobody's and stays.
+	DeleteUserAuthAttempts(ctx context.Context, projectID, userID string) error
 	// HandoffAuthAttempt stores the handoff token only on an attempt that was not
 	// handed off yet, so two concurrent handoffs cannot both return a token. The
 	// loser gets ErrAuthAttemptAlreadyHandedOff; a missing attempt still gets a
@@ -887,6 +896,10 @@ type UserStatements interface {
 	// Returns [database.NoRowFoundError] when the project has no user of the
 	// id.
 	LockUserForDelete(ctx context.Context, projectID, userID string) error
+	// LockUserSignInMethods serializes the changes to how one user signs in
+	// until the caller's transaction ends: a second caller waits here, then
+	// reads what the first one left. An unknown user locks nothing.
+	LockUserSignInMethods(ctx context.Context, projectID, userID string) error
 	// LockUserForTeamCreate holds the user row until the transaction ends so
 	// that the teams one person creates are created one after the other: a
 	// second caller waits for the commit and then counts the first's team.

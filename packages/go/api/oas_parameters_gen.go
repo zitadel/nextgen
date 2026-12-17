@@ -279,6 +279,27 @@ type DeactivateTeamParams struct {
 	TeamID TeamID
 }
 
+// DeleteMyPasskeyParams is parameters of deleteMyPasskey operation.
+type DeleteMyPasskeyParams struct {
+	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	PasskeyID PasskeyID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The auth attempt on this session that proves the removal with a check of another passkey, with user
+	// verification.
+	AuthAttemptID OptAttemptID `json:",omitempty,omitzero"`
+}
+
+// DeleteMyPlatformPasskeyParams is parameters of deleteMyPlatformPasskey operation.
+type DeleteMyPlatformPasskeyParams struct {
+	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	PasskeyID PasskeyID
+	// The auth attempt on this session that proves the removal with a check of another passkey, with user
+	// verification.
+	AuthAttemptID OptAttemptID `json:",omitempty,omitzero"`
+}
+
 // DeletePlatformAdminParams is parameters of deletePlatformAdmin operation.
 type DeletePlatformAdminParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
@@ -311,6 +332,15 @@ type DeletePlatformUserParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
 	// returns.
 	UserID UserID
+}
+
+// DeletePlatformUserPasskeyParams is parameters of deletePlatformUserPasskey operation.
+type DeletePlatformUserPasskeyParams struct {
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
+	// The ID of a passkey: the `id` that `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns.
+	PasskeyID PasskeyID
 }
 
 // DeletePlatformVariableParams is parameters of deletePlatformVariable operation.
@@ -352,6 +382,18 @@ type DeleteUserParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
 	// returns.
 	UserID UserID
+}
+
+// DeleteUserPasskeyParams is parameters of deleteUserPasskey operation.
+type DeleteUserPasskeyParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
+	// returns.
+	UserID UserID
+	// The ID of a passkey: the `id` that `listUserPasskeys` (`GET /users/{user_id}/passkeys`) returns.
+	PasskeyID PasskeyID
 }
 
 // DeleteVariableParams is parameters of deleteVariable operation.
@@ -1970,6 +2012,21 @@ type SubmitPlatformFlowStepParams struct {
 	// External sign-in above). Browsers send it automatically on the fetch POST; no client action is
 	// required.
 	Origin OptURI `json:",omitempty,omitzero"`
+}
+
+// UpdateMyPasskeyParams is parameters of updateMyPasskey operation.
+type UpdateMyPasskeyParams struct {
+	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	PasskeyID PasskeyID
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
+// UpdateMyPlatformPasskeyParams is parameters of updateMyPlatformPasskey operation.
+type UpdateMyPlatformPasskeyParams struct {
+	// The ID of a passkey: the `id` that `listMyPasskeys` (`GET /users/me/passkeys`) returns.
+	PasskeyID PasskeyID
 }
 
 // UpdateMyUserParams is parameters of updateMyUser operation.

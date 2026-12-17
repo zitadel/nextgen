@@ -49,6 +49,14 @@ type AuthFactorPasskeyEnrolledRes interface {
 	authFactorPasskeyEnrolledRes()
 }
 
+type AuthFactorPasskeyRemovedRes interface {
+	authFactorPasskeyRemovedRes()
+}
+
+type AuthFactorPasskeyRenamedRes interface {
+	authFactorPasskeyRenamedRes()
+}
+
 type AuthFactorPasswordSetRes interface {
 	authFactorPasswordSetRes()
 }
@@ -249,6 +257,14 @@ type DeactivateTeamRes interface {
 	deactivateTeamRes()
 }
 
+type DeleteMyPasskeyRes interface {
+	deleteMyPasskeyRes()
+}
+
+type DeleteMyPlatformPasskeyRes interface {
+	deleteMyPlatformPasskeyRes()
+}
+
 type DeletePlatformAdminRes interface {
 	deletePlatformAdminRes()
 }
@@ -259,6 +275,10 @@ type DeletePlatformTeamMembershipRes interface {
 
 type DeletePlatformTeamRoleRes interface {
 	deletePlatformTeamRoleRes()
+}
+
+type DeletePlatformUserPasskeyRes interface {
+	deletePlatformUserPasskeyRes()
 }
 
 type DeletePlatformUserRes interface {
@@ -275,6 +295,10 @@ type DeleteRoleAssignmentRes interface {
 
 type DeleteTeamMembershipRes interface {
 	deleteTeamMembershipRes()
+}
+
+type DeleteUserPasskeyRes interface {
+	deleteUserPasskeyRes()
 }
 
 type DeleteUserRes interface {
@@ -1107,6 +1131,14 @@ type TeamMembershipUpdatedRes interface {
 
 type TeamUpdatedRes interface {
 	teamUpdatedRes()
+}
+
+type UpdateMyPasskeyRes interface {
+	updateMyPasskeyRes()
+}
+
+type UpdateMyPlatformPasskeyRes interface {
+	updateMyPlatformPasskeyRes()
 }
 
 type UpdateMyPlatformUserRes interface {
