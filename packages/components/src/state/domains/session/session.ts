@@ -156,8 +156,8 @@ export class Session {
   /**
    * Whether a redirect target is safe to navigate to.
    *
-   * @param url - The target, or `""` for none.
-   * @returns `true` for no target and for an http or https one.
+   * @param url - The target.
+   * @returns `true` for an http or https target, which rules out `javascript:` and `data:`.
    */
   static allows(url: string): boolean {
     return isHttpUrl(url);
@@ -228,7 +228,8 @@ export class Session {
    * sign-in, the answer is read again instead of assumed.
    * The other tabs are told when this call ended the session, and also when it found the session
    * gone while the page still showed a user: an earlier revoke can succeed and lose its response.
-   * A `target` that was removed from the page while the request ran does not navigate.
+   * A `target` that was removed from the page while the request ran does not navigate, and neither
+   * does a `redirectTo` that is not an http or https target.
    *
    * @param options - Where to fire the event and where to go afterwards.
    * @returns `true` when this call ended a session.
@@ -243,7 +244,8 @@ export class Session {
     const ended = (await this.revoking) && first;
     const { target } = options;
     const removed = target !== undefined && target instanceof Node && !target.isConnected;
-    const redirectTo = removed ? undefined : options.redirectTo;
+    const wanted = options.redirectTo || undefined;
+    const redirectTo = removed || (wanted && !Session.allows(wanted)) ? undefined : wanted;
     const host = target === undefined || removed ? document : target;
     await this.store.mutate(
       async () => {

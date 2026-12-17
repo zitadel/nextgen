@@ -117,13 +117,13 @@ describe("signOut()", () => {
     page.addEventListener(
       "zitadel-signout",
       (event) => {
-        heard.push((event as CustomEvent<unknown>).detail);
+        heard.push({ detail: (event as CustomEvent<unknown>).detail, bubbles: event.bubbles });
       },
       { once: true },
     );
 
     await signOut();
 
-    expect(heard).toEqual([{ display: "", identifier: "" }]);
+    expect(heard).toEqual([{ detail: { display: "", identifier: "" }, bubbles: true }]);
   });
 });

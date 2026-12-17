@@ -25,6 +25,21 @@ describe("Store", () => {
     expect(store.snapshot.value).toMatchObject({ status: "failed", data: undefined, error });
   });
 
+  it("keeps the same snapshot when a first read fails again", async () => {
+    const store = new Store<string>({ fetch: () => Promise.reject(new Error("offline")) });
+    await store.settled();
+    const failed = store.snapshot.value;
+    const heard: unknown[] = [];
+    const stop = store.snapshot.listen((snapshot) => {
+      heard.push(snapshot);
+    });
+
+    await store.load();
+    stop();
+
+    expect({ same: store.snapshot.value === failed, heard }).toEqual({ same: true, heard: [] });
+  });
+
   it("keeps the data when a later read fails", async () => {
     const answers = [Promise.resolve("alice"), Promise.reject(new Error("offline"))].values();
     const store = new Store<string>({ fetch: () => answers.next().value ?? Promise.resolve("") });

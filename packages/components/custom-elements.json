@@ -9758,9 +9758,9 @@
                 {
                   "name": "redirectTo",
                   "type": {
-                    "text": "string"
+                    "text": "string | undefined"
                   },
-                  "description": "Where to go once signed out, or `\"\"` to stay."
+                  "description": "Where to go once signed out, or `undefined` to stay."
                 }
               ],
               "description": "Signs out through the session store of the host's project, which fires `zitadel-signout` from the\nhost and navigates. A `redirectTo` that may not be opened still signs out, and is shown as the\nerror; a failure is shown too."
@@ -13458,7 +13458,7 @@
                   "type": {
                     "text": "string"
                   },
-                  "description": "The target, or `\"\"` for none."
+                  "description": "The target."
                 }
               ],
               "description": "Whether a redirect target is safe to navigate to."
@@ -13558,7 +13558,7 @@
                   "description": "Where to fire the event and where to go afterwards."
                 }
               ],
-              "description": "Signs out: ends the session, fires `zitadel-signout`, tells the other tabs, and then either goes\nto `redirectTo` or shows the user as signed out. A page that is about to be left keeps showing\nwhat it showed. Nothing waits for the listeners of the event.\n\nCalls made at the same time share one request and fire one event, and only the first of them\nended the session. If what the page shows changed while the request ran, for example through a\nsign-in, the answer is read again instead of assumed.\nThe other tabs are told when this call ended the session, and also when it found the session\ngone while the page still showed a user: an earlier revoke can succeed and lose its response.\nA `target` that was removed from the page while the request ran does not navigate."
+              "description": "Signs out: ends the session, fires `zitadel-signout`, tells the other tabs, and then either goes\nto `redirectTo` or shows the user as signed out. A page that is about to be left keeps showing\nwhat it showed. Nothing waits for the listeners of the event.\n\nCalls made at the same time share one request and fire one event, and only the first of them\nended the session. If what the page shows changed while the request ran, for example through a\nsign-in, the answer is read again instead of assumed.\nThe other tabs are told when this call ended the session, and also when it found the session\ngone while the page still showed a user: an earlier revoke can succeed and lose its response.\nA `target` that was removed from the page while the request ran does not navigate, and neither\ndoes a `redirectTo` that is not an http or https target."
             }
           ],
           "events": [

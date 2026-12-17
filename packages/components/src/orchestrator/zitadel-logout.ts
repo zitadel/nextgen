@@ -327,7 +327,7 @@ export class ZitadelLogout extends ZitadelConfigured {
    * @returns Once the sign-out has settled and any navigation has started.
    */
   private async doLogout(): Promise<void> {
-    const refused = await this.session.signOut(this.postSignOutUrl);
+    const refused = await this.session.signOut(this.postSignOutUrl || undefined);
     this.open = refused || this.session.errorMessage !== "";
     if (refused && this.templateMode) {
       this.session.clearIdentity();

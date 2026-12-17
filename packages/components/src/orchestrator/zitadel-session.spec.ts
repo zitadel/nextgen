@@ -456,6 +456,36 @@ describe("<zitadel-session>", () => {
     element.remove();
   });
 
+  it("signs out without a refusal on a page that is not served over http", async () => {
+    const base = document.createElement("base");
+    base.href = "capacitor://localhost/";
+    document.head.appendChild(base);
+    try {
+      const element = mount();
+      await flush(element);
+
+      activate(shadowQuery(element, "zl-button"));
+
+      await expect
+        .poll(() => {
+          return element.shadowRoot?.querySelector("zl-button") ?? null;
+        })
+        .toBeNull();
+    } finally {
+      base.remove();
+    }
+  });
+
+  it("does not navigate to a target that is not http or https", async () => {
+    const loc = stubLocation();
+
+    await Session.of({ projectId: "test", proxyPath: API_BASE }).signOut({
+      redirectTo: "javascript:void(0)",
+    });
+
+    expect(loc.current).toBe("");
+  });
+
   it("renders no card once its own Sign out succeeds", async () => {
     const element = mount();
     await flush(element);

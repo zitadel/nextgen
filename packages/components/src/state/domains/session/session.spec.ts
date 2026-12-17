@@ -135,21 +135,24 @@ describe("Session", () => {
 
   it("reads again when another tab changes the session", async ({ server, events, session }) => {
     const stop = session.subscribe(() => {});
-    await session.settled();
-    server.use(
-      http.get("*/sessions/me", () => {
-        return HttpResponse.json({ project_id: PROJECT.projectId, user_id: "bob" });
-      }),
-    );
+    try {
+      await session.settled();
+      server.use(
+        http.get("*/sessions/me", () => {
+          return HttpResponse.json({ project_id: PROJECT.projectId, user_id: "bob" });
+        }),
+      );
 
-    events.dispatchEvent(new Event(ZITADEL_SESSION_CHANGED_EVENT));
+      events.dispatchEvent(new Event(ZITADEL_SESSION_CHANGED_EVENT));
 
-    await expect
-      .poll(() => {
-        return session.get().data?.user?.user_id;
-      })
-      .toBe("bob");
-    stop();
+      await expect
+        .poll(() => {
+          return session.get().data?.user?.user_id;
+        })
+        .toBe("bob");
+    } finally {
+      stop();
+    }
   });
 
   it("gives up on a server that never answers", async ({ server, events }) => {
@@ -187,6 +190,21 @@ describe("Session", () => {
       expect(session.get().data).toEqual({ user: null, otherProject });
     },
   );
+
+  it("reads a session that names another project as nobody signed in", async ({
+    server,
+    session,
+  }) => {
+    server.use(
+      http.get("*/sessions/me", () => {
+        return HttpResponse.json({ project_id: "another", user_id: "alice" });
+      }),
+    );
+
+    await session.settled();
+
+    expect(session.get().data).toEqual({ user: null, otherProject: true });
+  });
 
   it("shows the new user after a sign-in", async ({ server, session }) => {
     await session.settled();
@@ -408,10 +426,13 @@ describe("Session.signOut", () => {
   });
 
   it("goes to redirectTo", async ({ session }) => {
-    await session.signOut({ redirectTo: "#bye" });
+    try {
+      await session.signOut({ redirectTo: "#bye" });
 
-    expect(window.location.hash).toBe("#bye");
-    history.replaceState(null, "", window.location.pathname);
+      expect(window.location.hash).toBe("#bye");
+    } finally {
+      history.replaceState(null, "", window.location.pathname);
+    }
   });
 
   it.for([
@@ -425,11 +446,14 @@ describe("Session.signOut", () => {
         document.body.appendChild(element);
       }
 
-      await session.signOut({ target: element, redirectTo: "#left" });
+      try {
+        await session.signOut({ target: element, redirectTo: "#left" });
 
-      expect(window.location.hash).toBe(hash);
-      element.remove();
-      history.replaceState(null, "", window.location.pathname);
+        expect(window.location.hash).toBe(hash);
+      } finally {
+        element.remove();
+        history.replaceState(null, "", window.location.pathname);
+      }
     },
   );
 
@@ -476,8 +500,14 @@ describe("Session.signOut", () => {
   });
 
   it("keeps a user who signed in while it waited for the server", async ({ server, session }) => {
+    await session.settled();
     server.use(
       http.get("*/sessions/me/csrf", async () => {
+        server.use(
+          http.get("*/sessions/me", () => {
+            return HttpResponse.json({ project_id: PROJECT.projectId, user_id: "bob" });
+          }),
+        );
         await session.refresh();
         return HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 });
       }),
@@ -486,6 +516,101 @@ describe("Session.signOut", () => {
     await session.signOut();
     await session.settled();
 
-    expect(session.get().data?.user?.user_id).toBe("alice");
+    expect(session.get().data?.user?.user_id).toBe("bob");
+  });
+
+  it("changes nothing a subscriber sees when nobody was signed in", async ({ server, session }) => {
+    server.use(
+      http.get("*/sessions/me", () => {
+        return HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 });
+      }),
+      http.get("*/sessions/me/csrf", () => {
+        return HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 });
+      }),
+    );
+    await session.settled();
+    const seen: unknown[] = [];
+    const stop = session.subscribe(() => {
+      seen.push(session.get());
+    });
+
+    try {
+      await session.signOut();
+    } finally {
+      stop();
+    }
+
+    expect(seen).toEqual([]);
+  });
+
+  it("settles a failed read into nobody with one change for a subscriber", async ({
+    server,
+    session,
+  }) => {
+    server.use(
+      http.get("*/sessions/me", () => {
+        return new HttpResponse(null, { status: 500 });
+      }),
+      http.get("*/sessions/me/csrf", () => {
+        return HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 });
+      }),
+    );
+    await session.settled();
+    const seen: string[] = [];
+    const stop = session.subscribe(() => {
+      seen.push(session.get().status);
+    });
+
+    try {
+      await session.signOut();
+    } finally {
+      stop();
+    }
+
+    expect(seen).toEqual(["ready"]);
+  });
+
+  it("goes to redirectTo for a call made from a listener of the event", async ({
+    server,
+    session,
+    target,
+  }) => {
+    const nested: Promise<boolean>[] = [];
+    target.addEventListener(
+      "zitadel-signout",
+      () => {
+        server.use(
+          http.get("*/sessions/me/csrf", () => {
+            return HttpResponse.json({ code: "auth.unauthorized" }, { status: 401 });
+          }),
+        );
+        nested.push(session.signOut({ redirectTo: "#bye" }));
+      },
+      { once: true },
+    );
+
+    try {
+      await session.signOut({ target });
+      await Promise.all(nested);
+
+      expect(window.location.hash).toBe("#bye");
+    } finally {
+      history.replaceState(null, "", window.location.pathname);
+    }
+  });
+
+  it("rejects both of two calls made at the same time when the revoke fails", async ({
+    server,
+    session,
+  }) => {
+    server.use(
+      http.delete("*/sessions/me", () => {
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+
+    const results = await Promise.allSettled([session.signOut(), session.signOut()]);
+
+    expect(results.map((result) => result.status)).toEqual(["rejected", "rejected"]);
   });
 });

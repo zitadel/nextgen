@@ -131,7 +131,7 @@ export class ZitadelSession extends ZitadelSurface {
    * @returns Once the sign-out has settled and any navigation has started.
    */
   private async doLogout(): Promise<void> {
-    if (await this.session.signOut(this.postSignOutUrl)) {
+    if (await this.session.signOut(this.postSignOutUrl || undefined)) {
       this.session.clearIdentity();
     }
   }

@@ -180,18 +180,18 @@ export class SessionController implements ReactiveController {
    * host and navigates. A `redirectTo` that may not be opened still signs out, and is shown as the
    * error; a failure is shown too.
    *
-   * @param redirectTo - Where to go once signed out, or `""` to stay.
+   * @param redirectTo - Where to go once signed out, or `undefined` to stay.
    * @returns Whether `redirectTo` was refused after a sign-out that succeeded.
    */
-  async signOut(redirectTo: string): Promise<boolean> {
-    const allowed = Session.allows(redirectTo);
+  async signOut(redirectTo: string | undefined): Promise<boolean> {
+    const allowed = redirectTo === undefined || Session.allows(redirectTo);
     this.loading = true;
     this.errorMessage = "";
     this.refused = !allowed;
     this.host.requestUpdate();
     try {
       await Session.of(this.resolve().project).signOut({
-        redirectTo: redirectTo && allowed ? redirectTo : undefined,
+        redirectTo: allowed ? redirectTo : undefined,
         target: this.host,
         detail: { display: this.display, identifier: this.identifier },
         always: true,
