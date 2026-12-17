@@ -80,6 +80,19 @@
     // The launcher's node:test suite writes no coverage report, which the
     // shared `test` shape's `outputs` names.
     "test": { "outputs": [] },
+    // The cloud's login checks (checks/README.md): `zitadel check` on the
+    // platform project's sign-in as the cloud deploys it, on the repo's own
+    // CLI and server builds, so a change to the server, the CLI or the
+    // shipped defaults reaches it through them. Cached like the kit's
+    // real-instance suite; TURBO_SCM_BASE is the baseline the checks compare
+    // with, so a new base runs them again.
+    "test:checks": {
+      "dependsOn": ["@zitadel/cli#build", "@zitadel/server#build"],
+      "inputs": ["checks/**"],
+      "env": ["TURBO_SCM_BASE", "ZITADEL_*", "NEXTGEN_*", "!ZITADEL_TELEMETRY*"],
+      "passThroughEnv": ["ZITADEL_TELEMETRY*", "DEBUG"],
+      "outputs": []
+    },
     // The cloud on localhost: `vercel dev` over vercel.json's services
     // (scripts/run-cloud.mjs). The dependencies are what the services' dev
     // servers read from disk; the script builds the same targets itself for
