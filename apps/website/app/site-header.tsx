@@ -146,6 +146,19 @@ export type CurrentPage =
   | "choose-version"
   | FeatureSlug;
 
+// A feature's page belongs to the product: its link is marked current there.
+const OWN_PAGES: readonly string[] = [
+  "changelog",
+  "product",
+  "classic",
+  "pricing",
+  "choose-version",
+];
+function isCurrent(id: string | undefined, current: CurrentPage | undefined): boolean {
+  if (id === undefined || current === undefined) return false;
+  return id === current || (id === "product" && !OWN_PAGES.includes(current));
+}
+
 export function SiteHeader({ current }: { current?: CurrentPage }) {
   const menus = NAV.flatMap((item) => (item.kind === "menu" ? [item] : []));
   const navLinks = NAV.flatMap((item) => (item.kind === "link" ? [item] : []));
@@ -179,7 +192,7 @@ export function SiteHeader({ current }: { current?: CurrentPage }) {
                 <a
                   key={item.label}
                   href={item.href}
-                  aria-current={current !== undefined && item.id === current ? "page" : undefined}
+                  aria-current={isCurrent(item.id, current) ? "page" : undefined}
                   className={NAV_LINK}
                 >
                   {item.label}
@@ -244,9 +257,7 @@ export function SiteHeader({ current }: { current?: CurrentPage }) {
                     <li key={item.label}>
                       <a
                         href={item.href}
-                        aria-current={
-                          current !== undefined && item.id === current ? "page" : undefined
-                        }
+                        aria-current={isCurrent(item.id, current) ? "page" : undefined}
                         className="flex h-10 items-center rounded-xl px-3 text-sm text-text-secondary transition-colors hover:bg-tint/[0.05] hover:text-text-primary aria-[current=page]:text-text-primary"
                       >
                         {item.label}

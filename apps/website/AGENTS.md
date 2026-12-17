@@ -14,9 +14,12 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 
 - The website says what Zitadel is and why; the docs say how. Never list
   commands to follow: link the feature's docs guide.
-- The header is the product's menu (its name, then Overview and the
-  platform's groups), Zitadel Classic, Docs, Pricing and Changelog, with
-  Sign in beside Get started (`app/nav.ts`), in the shape
+- The header is Zitadel Arx (`PRODUCT`), Zitadel Classic, Docs, Pricing
+  and Changelog, with Sign in beside Get started (`app/nav.ts`). Each
+  product's name is a plain link to its page (`/product`, `/classic`), never
+  a menu: an agent reading the page sees a link with the name, not a button
+  over hidden links. The platform's groups are boxes on `/product` and
+  columns in the footer (`PLATFORM_GROUPS`). The bar keeps the shape
   the agency gave zitadel.com's bar: few items, and a menu's panel hanging
   from the bar's left edge with its groups side by side, each a quiet
   heading over plain names. No Solutions menu, no second row and no row of
