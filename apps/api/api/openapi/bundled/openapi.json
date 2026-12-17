@@ -3155,7 +3155,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-self": true,
         "summary": "List my sessions",
-        "description": "Lists the signed-in user's own sessions in the project they signed in to,\nnewest first, each with the IP address and user agent it began with.\n\nSessions of every lifecycle state are listed, each with its `state`, so a\nperson can see where they signed in and which of those sessions are still\nactive. Revoking one of them is an administrator's `revokeSession`\n(`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`\n(`DELETE /sessions/me`) for the session it holds. A session never carries\nits token here.\n\nWith `project_id`, the sessions are listed only when the session belongs to\nthat project.\n\nA token issued for the person reads the sessions too, when it carries\n`session.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Lists the signed-in user's own sessions in the project they signed in to,\nnewest first, each with the IP address and user agent it began with.\n\nSessions of every lifecycle state are listed, each with its `state`, so a\nperson can see where they signed in and which of those sessions are still\nactive. The person ends one of the others with `revokeSession`\n(`DELETE /sessions/{session_id}`), and the one the browser holds with\n`revokeMySession` (`DELETE /sessions/me`). A session never carries its token\nhere.\n\nWith `project_id`, the sessions are listed only when the session belongs to\nthat project.\n\nA token issued for the person reads the sessions too, when it carries\n`session.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
@@ -5667,7 +5667,7 @@
         "x-zitadel-cli": "session revoke",
         "x-zitadel-availability": "both",
         "summary": "Revoke a session",
-        "description": "Revokes a session by deleting it, immediately and for good. A later\n`getSession` (`GET /sessions/{session_id}`) for it answers `404`.\n\nIt requires the `session.delete` scope, and is allowed to the session's own\nuser, to an admin of its project and to the deployment's platform admins.\nEnd-user sign-out with the session cookie is `DELETE /sessions/me`\n(`sessionCookie` scheme).\n\nIdempotent: revoking a session that does not exist, or was already revoked,\nstill returns `204`. After revocation, any tokens derived from the session are\ninvalidated.\n",
+        "description": "Revokes a session by deleting it, immediately and for good. A later\n`getSession` (`GET /sessions/{session_id}`) for it answers `404`.\n\nIt takes the `session.delete` scope or a session cookie, and is allowed to\nthe session's own user, to an admin of its project and to the deployment's\nplatform admins. A person signs out another of their devices with the cookie\nof the one they are on. A request on the cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns. The cookie's own session is\nsigned out with `DELETE /sessions/me`, which also clears the cookie.\n\nA session that does not exist or was already revoked answers `404`\n`sess.not_found` on a session cookie. A credential that carries\n`project.write`, such as a project secret, gets `204` for it, so it can\nrepeat a revoke safely. After revocation, any tokens derived from the session\nare invalidated.\n",
         "tags": [
           "Sessions"
         ],
@@ -5684,11 +5684,14 @@
             "oauth2": [
               "session.delete"
             ]
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "responses": {
           "204": {
-            "description": "The session was revoked. Also returned when the session was already absent."
+            "description": "The session was revoked. A credential that carries `project.write` also gets this for a session that is already absent."
           },
           "400": {
             "$ref": "#/components/responses/revokeSession-bad-request"
@@ -16695,7 +16698,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-self": true,
         "summary": "List my sessions on the platform",
-        "description": "Lists the signed-in user's own sessions in the project they signed in to,\nnewest first, each with the IP address and user agent it began with.\n\nSessions of every lifecycle state are listed, each with its `state`, so a\nperson can see where they signed in and which of those sessions are still\nactive. Revoking one of them is an administrator's `revokeSession`\n(`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`\n(`DELETE /sessions/me`) for the session it holds. A session never carries\nits token here.\n\nWith `project_id`, the sessions are listed only when the session belongs to\nthat project.\n\nA token issued for the person reads the sessions too, when it carries\n`session.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n\nThe platform's own `listMySessions`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Lists the signed-in user's own sessions in the project they signed in to,\nnewest first, each with the IP address and user agent it began with.\n\nSessions of every lifecycle state are listed, each with its `state`, so a\nperson can see where they signed in and which of those sessions are still\nactive. The person ends one of the others with `revokeSession`\n(`DELETE /sessions/{session_id}`), and the one the browser holds with\n`revokeMySession` (`DELETE /sessions/me`). A session never carries its token\nhere.\n\nWith `project_id`, the sessions are listed only when the session belongs to\nthat project.\n\nA token issued for the person reads the sessions too, when it carries\n`session.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n\nThe platform's own `listMySessions`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -18441,7 +18444,7 @@
         "x-zitadel-cli": "platform session revoke",
         "x-zitadel-availability": "platform",
         "summary": "Revoke a session on the platform",
-        "description": "Revokes a session by deleting it, immediately and for good. A later\n`getSession` (`GET /sessions/{session_id}`) for it answers `404`.\n\nIt requires the `session.delete` scope, and is allowed to the session's own\nuser, to an admin of its project and to the deployment's platform admins.\nEnd-user sign-out with the session cookie is `DELETE /sessions/me`\n(`sessionCookie` scheme).\n\nIdempotent: revoking a session that does not exist, or was already revoked,\nstill returns `204`. After revocation, any tokens derived from the session are\ninvalidated.\n\nThe platform's own `revokeSession`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Revokes a session by deleting it, immediately and for good. A later\n`getSession` (`GET /sessions/{session_id}`) for it answers `404`.\n\nIt takes the `session.delete` scope or a session cookie, and is allowed to\nthe session's own user, to an admin of its project and to the deployment's\nplatform admins. A person signs out another of their devices with the cookie\nof the one they are on. A request on the cookie carries the `X-Zitadel-CSRF`\nheader that `GET /sessions/me/csrf` returns. The cookie's own session is\nsigned out with `DELETE /sessions/me`, which also clears the cookie.\n\nA session that does not exist or was already revoked answers `404`\n`sess.not_found` on a session cookie. A credential that carries\n`project.write`, such as a project secret, gets `204` for it, so it can\nrepeat a revoke safely. After revocation, any tokens derived from the session\nare invalidated.\n\nThe platform's own `revokeSession`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -18455,11 +18458,14 @@
             "oauth2": [
               "session.delete"
             ]
+          },
+          {
+            "sessionCookie": []
           }
         ],
         "responses": {
           "204": {
-            "description": "The session was revoked. Also returned when the session was already absent."
+            "description": "The session was revoked. A credential that carries `project.write` also gets this for a session that is already absent."
           },
           "400": {
             "$ref": "#/components/responses/revokeSession-bad-request"
@@ -53248,6 +53254,9 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
                   "$ref": "#/components/schemas/auth-project_mismatch"
                 },
                 {
@@ -53260,6 +53269,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
                   "sess.permission_denied": "#/components/schemas/sess-permission_denied"
@@ -53267,6 +53277,9 @@
               }
             },
             "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
               "auth.project_mismatch": {
                 "$ref": "#/components/examples/auth-project_mismatch"
               },

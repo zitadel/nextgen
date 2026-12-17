@@ -109613,6 +109613,7 @@ func (*RevokeSessionBadRequest) revokeSessionRes()         {}
 type RevokeSessionForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                  RevokeSessionForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
 	SessPermissionDenied  SessPermissionDenied
@@ -109623,10 +109624,16 @@ type RevokeSessionForbiddenType string
 
 // Possible values for RevokeSessionForbiddenType.
 const (
+	AuthCsrfInvalidRevokeSessionForbidden       RevokeSessionForbiddenType = "auth.csrf_invalid"
 	AuthProjectMismatchRevokeSessionForbidden   RevokeSessionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientRevokeSessionForbidden RevokeSessionForbiddenType = "auth.scope_insufficient"
 	SessPermissionDeniedRevokeSessionForbidden  RevokeSessionForbiddenType = "sess.permission_denied"
 )
+
+// IsAuthCsrfInvalid reports whether RevokeSessionForbidden is AuthCsrfInvalid.
+func (s RevokeSessionForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidRevokeSessionForbidden
+}
 
 // IsAuthProjectMismatch reports whether RevokeSessionForbidden is AuthProjectMismatch.
 func (s RevokeSessionForbidden) IsAuthProjectMismatch() bool {
@@ -109641,6 +109648,27 @@ func (s RevokeSessionForbidden) IsAuthScopeInsufficient() bool {
 // IsSessPermissionDenied reports whether RevokeSessionForbidden is SessPermissionDenied.
 func (s RevokeSessionForbidden) IsSessPermissionDenied() bool {
 	return s.Type == SessPermissionDeniedRevokeSessionForbidden
+}
+
+// SetAuthCsrfInvalid sets RevokeSessionForbidden to AuthCsrfInvalid.
+func (s *RevokeSessionForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidRevokeSessionForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if RevokeSessionForbidden is AuthCsrfInvalid.
+func (s RevokeSessionForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidRevokeSessionForbidden returns new RevokeSessionForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidRevokeSessionForbidden(v AuthCsrfInvalid) RevokeSessionForbidden {
+	var s RevokeSessionForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
 }
 
 // SetAuthProjectMismatch sets RevokeSessionForbidden to AuthProjectMismatch.

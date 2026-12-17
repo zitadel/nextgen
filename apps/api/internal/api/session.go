@@ -359,10 +359,10 @@ func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionPara
 	if err != nil {
 		return nil, err
 	}
-	// No Set-Cookie: this operation revokes a session by id on behalf of an
-	// operator, so the caller's own session cookie is unrelated to the revoked
-	// session. Clearing it here signs the operator out. Cookie clearing
-	// belongs to RevokeMySession, which acts on the cookie's own session.
+	// No Set-Cookie: this operation revokes a session by id, for a token, a
+	// secret or the cookie of another session, so the caller's own cookie is
+	// unrelated to the revoked session. Cookie clearing belongs to
+	// RevokeMySession, which acts on the cookie's own session.
 	return &api.RevokeSessionNoContent{}, nil
 }
 
