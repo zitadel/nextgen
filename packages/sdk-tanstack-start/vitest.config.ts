@@ -3,6 +3,8 @@ import { defineConfig } from "vitest/config";
 
 import { baseTest, edgeProject, edgeSpecs } from "@zitadel/vitest-config";
 
+const SIGN_OUT_SPEC = "src/__tests__/sign-out.test.ts";
+
 /**
  * Two projects in one config:
  *
@@ -25,7 +27,7 @@ export default defineConfig({
           globals: true,
           environment: "node",
           include: ["src/**/*.test.{ts,tsx}"],
-          exclude: ["src/**/components.test.tsx", "src/__tests__/sign-out.test.ts", edgeSpecs],
+          exclude: ["src/**/components.test.tsx", SIGN_OUT_SPEC, edgeSpecs],
         },
       },
       {
@@ -39,7 +41,7 @@ export default defineConfig({
           expect: { poll: { timeout: 30_000 } },
           globals: true,
           setupFiles: ["src/test-setup.ts"],
-          include: ["src/**/components.test.tsx", "src/__tests__/sign-out.test.ts"],
+          include: ["src/**/components.test.tsx", SIGN_OUT_SPEC],
           browser: {
             enabled: true,
             provider: playwright(),
