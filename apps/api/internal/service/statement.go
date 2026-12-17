@@ -366,6 +366,7 @@ type IDPConnectionStatements interface {
 	// ListIDPConnectionRevisionsByID returns, in one read, the connection at
 	// each of revisionIDs, newest or not, as a release pins them. A revision
 	// no row holds is left out.
+	// TODO(#4121 follow-up): drop when newest == live
 	ListIDPConnectionRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.IDPConnection, error)
 	ListIDPConnections(ctx context.Context, filter *database.ListOptions[domain.IDPConnectionField]) (*database.ListResult[*domain.IDPConnection], error)
 	// ListIDPConnectionRevisions pages one connection's revisions newest first.
@@ -413,6 +414,7 @@ type ApplicationStatements interface {
 	// ListApplicationRevisionsByID returns, in one read, the application at
 	// each of revisionIDs, newest or not, as a release pins them. A revision
 	// no row holds is left out.
+	// TODO(#4121 follow-up): drop when newest == live
 	ListApplicationRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.Application, error)
 	// ListApplications returns a list of applications, with each application
 	// at its newest revision. The caller should set the sort order.
