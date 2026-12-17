@@ -207,3 +207,35 @@ func TestJSONSchemaStatements_ListInUse(t *testing.T) {
 			inUse(t, service.JSONSchemaQueryOptions{}))
 	})
 }
+
+func TestJSONSchemaStatements_ListUserSchemaRevisionURLs(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		ctx := t.Context()
+		projectID := ensureProject(t, d.stmts)
+		base := "https://example.com/schemas/" + uniqueSuffix(t) + "-"
+
+		v1 := base + "human-v1"
+		v2 := base + "human-v2"
+		staff := base + "staff-v1"
+		untyped := base + "untyped"
+
+		createJSONSchemaRevision(t, d.stmts, projectID, v1, new("human-user"))
+		createJSONSchemaRevision(t, d.stmts, projectID, v2, new("human-user"))
+		createJSONSchemaRevision(t, d.stmts, projectID, staff, new("staff-user"))
+		createJSONSchemaRevision(t, d.stmts, projectID, untyped, nil)
+
+		urls, err := d.stmts.ListUserSchemaRevisionURLs(ctx, projectID, v2)
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []string{v1, v2}, urls)
+
+		urls, err = d.stmts.ListUserSchemaRevisionURLs(ctx, projectID, staff)
+		require.NoError(t, err)
+		assert.Equal(t, []string{staff}, urls)
+
+		_, err = d.stmts.ListUserSchemaRevisionURLs(ctx, projectID, untyped)
+		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+
+		_, err = d.stmts.ListUserSchemaRevisionURLs(ctx, projectID, base+"missing")
+		assert.ErrorIs(t, err, new(database.NoRowFoundError))
+	})
+}

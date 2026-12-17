@@ -1,3 +1,5 @@
+import { type ZitadelErrorCode, ZitadelLibError } from "@/lib/lib-error";
+
 import type { EndStep, WizardStep } from "./step";
 
 /**
@@ -108,7 +110,16 @@ type Runner<Initial extends object, State extends object, Result> = (
 /**
  * Refuses a wizard that is put together wrongly, such as two steps of one name.
  */
-export class WizardDefinitionError extends Error {
+export class WizardDefinitionError extends ZitadelLibError {
+  /** The class's name, which a log or a stack trace shows. */
+  override readonly name: string = "WizardDefinitionError";
+
+  /** The error code it is reported with. */
+  override readonly code: ZitadelErrorCode = "E_VALIDATION";
+
+  /** Why it failed. */
+  override readonly reason: "wizard-definition-invalid" = "wizard-definition-invalid";
+
   /**
    * Describe how the wizard is wrong.
    *
@@ -116,7 +127,6 @@ export class WizardDefinitionError extends Error {
    */
   constructor(message: string) {
     super(message);
-    this.name = "WizardDefinitionError";
   }
 }
 

@@ -465,6 +465,86 @@ func TestJobStatements_Fail_RetryThenDead(t *testing.T) {
 	})
 }
 
+// Fail decides retry or death on the database's own clock: a job is dead
+// once its backoff would end at or after not_after, whatever attempts remain.
+// Postgres reads NOW() in the statement, SQLite samples the clock in Go;
+// both must agree on the cutoff and on what each outcome writes.
+func TestJobStatements_Fail_NotAfterCutoff(t *testing.T) {
+	tests := []struct {
+		name string
+		// backoff derives Fail's backoff from not_after and Take's database
+		// clock, which no later Fail can read earlier than.
+		backoff  func(notAfter, dbNow time.Time) time.Duration
+		wantDead bool
+	}{
+		{
+			name:    "backoff ends before not_after retries",
+			backoff: func(time.Time, time.Time) time.Duration { return time.Minute },
+		},
+		{
+			// Fail's clock is at or past dbNow, so the backoff ends at
+			// not_after or just after it, never before.
+			name:     "backoff ends at not_after dies",
+			backoff:  func(notAfter, dbNow time.Time) time.Duration { return notAfter.Sub(dbNow) },
+			wantDead: true,
+		},
+		{
+			name:     "backoff ends after not_after dies",
+			backoff:  func(time.Time, time.Time) time.Duration { return 2 * time.Hour },
+			wantDead: true,
+		},
+	}
+	forEachDialectAlone(t, func(t *testing.T, d dialect) {
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				name := uniqueJobName(t, "work")
+				// Microseconds: Postgres keeps no finer timestamps, and an
+				// interval rounded below that would move the boundary.
+				notAfter := time.Now().UTC().Add(time.Hour).Truncate(time.Microsecond)
+				enqueued, err := d.stmts.Enqueue(t.Context(), &domain.Job{
+					Name:        name,
+					RunAt:       time.Now().UTC().Add(-time.Second),
+					NotAfter:    &notAfter,
+					MaxAttempts: 10,
+				})
+				require.NoError(t, err)
+
+				taken, dbNow, err := d.stmts.Take(t.Context(), 1, "worker", 30*time.Second, []string{name})
+				require.NoError(t, err)
+				require.Len(t, taken, 1)
+				require.False(t, taken[0].DeadOnTake)
+
+				backoff := tt.backoff(notAfter, dbNow)
+				applied, err := d.stmts.Fail(t.Context(), enqueued.ID, taken[0].LeaseToken, errors.New("boom"), backoff)
+				require.NoError(t, err)
+				require.True(t, applied)
+
+				got, err := d.getJob(t.Context(), enqueued.ID)
+				require.NoError(t, err)
+				require.NotNil(t, got)
+				assert.Equal(t, 1, got.Attempt)
+				require.NotNil(t, got.LastError)
+				assert.Equal(t, "boom", *got.LastError)
+				assert.Nil(t, got.LeaseUntil)
+				assert.Nil(t, got.LeaseBy)
+				assert.Nil(t, got.LeaseToken)
+
+				if tt.wantDead {
+					assert.Equal(t, domain.JobStatusDead, got.Status)
+					require.NotNil(t, got.CompletedAt)
+					assert.False(t, got.CompletedAt.Before(dbNow), "completed_at %s before Take's clock %s", got.CompletedAt, dbNow)
+					assert.True(t, got.RunAt.Equal(enqueued.RunAt), "a dead job keeps its run_at: got %s, want %s", got.RunAt, enqueued.RunAt)
+					return
+				}
+				assert.Equal(t, domain.JobStatusPending, got.Status)
+				assert.Nil(t, got.CompletedAt)
+				assert.False(t, got.RunAt.Before(dbNow.Add(backoff)), "run_at %s before Take's clock + backoff %s", got.RunAt, dbNow.Add(backoff))
+				assert.True(t, got.RunAt.Before(notAfter), "a retry runs before not_after")
+			})
+		}
+	})
+}
+
 func TestJobStatements_Periodic_CompleteAndFail(t *testing.T) {
 	forEachDialectAlone(t, func(t *testing.T, d dialect) {
 		name := uniqueJobName(t, "sessions.gc")

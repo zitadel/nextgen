@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	slogctx "github.com/veqryn/slog-context"
 	slogotel "github.com/veqryn/slog-context/otel"
 	tracesdk "go.opentelemetry.io/otel/sdk/trace"
 )
@@ -51,4 +52,30 @@ func TestLogFormat_ErrorHandler_UnspecifiedTraceID(t *testing.T) {
 		assert.NotContains(t, line, slogotel.DefaultKeyTraceID)
 		assert.NotContains(t, line, slogotel.DefaultKeySpanID)
 	})
+}
+
+// TestLogConfig_GCPTraceFields covers the gcp format's trace link: Cloud
+// Logging lifts logging.googleapis.com/trace (the trace's resource name) and
+// logging.googleapis.com/spanId out of a JSON line and links it to the trace,
+// and reads its level from severity.
+func TestLogConfig_GCPTraceFields(t *testing.T) {
+	t.Setenv("GOOGLE_CLOUD_PROJECT", "zitadel-cloud-preview")
+	var out bytes.Buffer
+	cfg := LogConfig{Format: LogFormatGCP}
+	logger := slog.New(slogctx.NewHandler(
+		slog.NewJSONHandler(&out, cfg.SlogHandlerOptions()),
+		&slogctx.HandlerOptions{Prependers: []slogctx.AttrExtractor{slogotel.ExtractTraceSpanID}},
+	))
+	provider := tracesdk.NewTracerProvider(tracesdk.WithSampler(tracesdk.AlwaysSample()))
+	ctx, span := provider.Tracer("test").Start(t.Context(), "op")
+	defer span.End()
+
+	logger.WarnContext(ctx, "inside span")
+
+	var line map[string]any
+	require.NoError(t, json.Unmarshal(out.Bytes(), &line))
+	assert.Equal(t, "projects/zitadel-cloud-preview/traces/"+span.SpanContext().TraceID().String(), line["logging.googleapis.com/trace"])
+	assert.Equal(t, span.SpanContext().SpanID().String(), line["logging.googleapis.com/spanId"])
+	assert.Equal(t, "WARNING", line["severity"])
+	assert.Equal(t, "inside span", line["message"])
 }

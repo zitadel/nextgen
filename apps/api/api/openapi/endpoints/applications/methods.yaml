@@ -1,5 +1,6 @@
 post:
   operationId: publishApplication
+  x-zitadel-availability: both
   x-zitadel-returns-secret: true
   summary: Publish an application
   description: |
@@ -46,7 +47,7 @@ post:
     - oauth2:
         - application.write
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/idempotency-key.yaml
       description: |
         Optional. Send a key to retry the call safely, for example after its

@@ -71,6 +71,14 @@ export const idArg = <Ctx>(resource: ResourceDescriptor<Ctx>, topic?: string) =>
   return { [name]: take({ required: true, description }) };
 };
 
+/**
+ * A topic as a person types it: `platform user` for the `platform:user` topic,
+ * whose words oclif joins with `:` in the command's id.
+ */
+export const spoken = (topic: string): string => {
+  return topic.replaceAll(":", " ");
+};
+
 /** The value the caller passed for that argument, read as a command reads it. */
 export const idValue = <Ctx>(resource: ResourceDescriptor<Ctx>, args: Json): string => {
   return String(args[named(idName(resource))]);
@@ -191,7 +199,7 @@ export const dryRunResult = ({
 }: DryRun): CommandResult => {
   const shown = body === undefined ? undefined : (redactCredentials(body, context) as Json);
   const result = checked === undefined ? undefined : (redactCredentials(checked, context) as Json);
-  const subject = [noun ?? topic, id, clause].filter(Boolean).join(" ");
+  const subject = [noun ?? spoken(topic), id, clause].filter(Boolean).join(" ");
   const printed =
     shown === undefined ? "" : `\n${escapeJsonControlCharacters(JSON.stringify(shown, null, 2))}`;
   const verdict = result === undefined ? "" : "\nThe server would accept this. Nothing changed.";

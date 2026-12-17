@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -413,4 +414,75 @@ func TestWithConsoleAnalyticsOffLeavesTheDocument(t *testing.T) {
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, consoleRuntimePath, nil))
 
 	assert.JSONEq(t, `{"mode":"standalone","oauth_enabled":false}`, rec.Body.String())
+}
+
+func TestWithCachedConsoleRuntime(t *testing.T) {
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	calls := 0
+	var current consoleRuntime
+	var currentErr error
+	cached := withCachedConsoleRuntimeClock(func(context.Context) (consoleRuntime, error) {
+		calls++
+		return current, currentErr
+	}, func(context.Context) (string, error) {
+		return current.ConsoleProjectID, nil
+	}, 30*time.Second, func() time.Time { return now })
+
+	// Uninitialized deployment (no default project yet) is never cached.
+	current = consoleRuntime{Mode: ConsoleModeStandalone}
+	got, err := cached(context.Background())
+	require.NoError(t, err)
+	assert.Empty(t, got.ConsoleProjectID)
+	assert.Equal(t, 1, calls)
+
+	// Once a project exists, it is immediately visible and cached for the TTL.
+	current = consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_1", PublishableKey: "pk_1"}
+	got, err = cached(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "proj_1", got.ConsoleProjectID)
+	assert.Equal(t, 2, calls)
+
+	now = now.Add(15 * time.Second)
+	got, err = cached(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "proj_1", got.ConsoleProjectID)
+	assert.Equal(t, 2, calls, "within TTL the cached runtime document must be reused")
+
+	// After TTL expiry, the resolver runs again.
+	now = now.Add(20 * time.Second)
+	current = consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_1", PublishableKey: "pk_2"}
+	got, err = cached(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "pk_2", got.PublishableKey)
+	assert.Equal(t, 3, calls)
+
+	// Errors after expiry are returned and not cached.
+	now = now.Add(31 * time.Second)
+	currentErr = errors.New("db down")
+	_, err = cached(context.Background())
+	require.Error(t, err)
+	assert.Equal(t, 4, calls)
+
+	currentErr = nil
+	got, err = cached(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "pk_2", got.PublishableKey)
+	assert.Equal(t, 5, calls)
+
+	// Within the TTL, a changed default project (the old one deleted)
+	// resolves anew instead of serving the cached document.
+	now = now.Add(5 * time.Second)
+	current = consoleRuntime{Mode: ConsoleModeStandalone, ConsoleProjectID: "proj_2", PublishableKey: "pk_3"}
+	got, err = cached(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, "proj_2", got.ConsoleProjectID)
+	assert.Equal(t, "pk_3", got.PublishableKey)
+	assert.Equal(t, 6, calls)
+
+	// With no default project left, nothing is served from the cache.
+	current = consoleRuntime{Mode: ConsoleModeStandalone}
+	got, err = cached(context.Background())
+	require.NoError(t, err)
+	assert.Empty(t, got.ConsoleProjectID)
+	assert.Equal(t, 7, calls)
 }

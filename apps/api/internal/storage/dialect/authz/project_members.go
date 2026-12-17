@@ -55,9 +55,10 @@ func ProjectMembersCursorUserID(page database.Page[domain.ProjectMemberField]) (
 // way the first limit people (0 for no limit) hold one of relations on a
 // project, in user id order (descending when desc) after afterUserID in that
 // order ("" for the first page). It selects user_id, home_project_id,
-// source_rank (0 owning team, 1 team grant, 2 user grant), grant_id, team_id,
-// relation and team_name. The owning team holds admin, so it is a source only
-// when relations includes admin. An empty relations matches nobody.
+// source_rank (0 a role on the project's own team, 1 team grant, 2 user
+// grant), role_assignment_id, team_id, relation and team_name. A role on the
+// project's team (ADR 099 §1) gives that role on the project; membership of
+// it gives nothing (§2). An empty relations matches nobody.
 //
 // It follows the authorization check: team members are read from the
 // membership edges the resolver expands, with the resolver's own edge match,
@@ -125,18 +126,12 @@ role_grants AS (
 	w.WriteString(`
 ),
 member_teams AS (
-  SELECT o.principal_id AS team_id, '' AS grant_id, 0 AS source_rank, 'admin' AS relation
-  FROM owning o
-  WHERE 'admin' IN (`)
-	writeRelations()
-	w.WriteString(`)
-  UNION ALL
-  SELECT g.principal_id, g.id, 1, g.relation
+  SELECT g.principal_id AS team_id, g.id AS role_assignment_id, 1 AS source_rank, g.relation
   FROM role_grants g
   WHERE g.principal_type = 'team'
 ),
 team_homes AS (
-  SELECT t.team_id, t.grant_id, t.source_rank, t.relation, r.project_id AS home_project_id
+  SELECT t.team_id, t.role_assignment_id, t.source_rank, t.relation, r.project_id AS home_project_id
   FROM member_teams t
   JOIN `)
 	writeTable(w, env, "resource_scope_index")
@@ -144,8 +139,34 @@ team_homes AS (
 	w.WriteArg(string(domain.ResourceKindTeam))
 	w.WriteString(`
 ),
+owning_roles AS (
+  SELECT a.principal_id AS user_id, a.project_id AS home_project_id, a.id AS role_assignment_id, o.principal_id AS team_id, a.relation
+  FROM owning o
+  JOIN `)
+	writeTable(w, env, "resource_scope_index")
+	w.WriteString(` r ON r.resource_id = o.principal_id AND r.resource_kind = `)
+	w.WriteArg(string(domain.ResourceKindTeam))
+	w.WriteString(`
+  JOIN `)
+	writeTable(w, env, "authz_assignments")
+	w.WriteString(` a ON a.project_id = r.project_id AND a.object_type = 'team' AND a.scope_kind = 'team'
+    AND a.scope_team_id = o.principal_id AND a.principal_type = 'user' AND a.revoked_at IS NULL
+    AND a.catalog_id = '` + domain.SystemCatalogID + `' AND a.relation IN (`)
+	writeRelations()
+	w.WriteString(`) AND `)
+	writeExpiresActive(w, env, "a")
+	w.WriteString(`
+  JOIN `)
+	writeTable(w, env, "users")
+	w.WriteString(` u ON u.project_id = a.project_id AND u.id = a.principal_id AND u.status = `)
+	w.WriteArg(domain.UserStatusActive.String())
+	w.WriteString(`
+  WHERE TRUE`)
+	writeAfter("a.principal_id")
+	w.WriteString(`
+),
 direct_grants AS (
-  SELECT u.id AS user_id, u.project_id AS home_project_id, g.id AS grant_id, g.relation
+  SELECT u.id AS user_id, u.project_id AS home_project_id, g.id AS role_assignment_id, g.relation
   FROM role_grants g
   JOIN `)
 	writeTable(w, env, "resource_scope_index")
@@ -184,6 +205,9 @@ people AS (
 	writeAfter("e.member_id")
 	w.WriteString(`
     UNION ALL
+    SELECT o.user_id
+    FROM owning_roles o
+    UNION ALL
     SELECT dp.user_id
     FROM direct_people dp
   ) candidates
@@ -192,7 +216,7 @@ people AS (
 	w.WriteString(`
 ),
 sources AS (
-  SELECT p.user_id, th.home_project_id, th.source_rank, th.grant_id, th.team_id, th.relation
+  SELECT p.user_id, th.home_project_id, th.source_rank, th.role_assignment_id, th.team_id, th.relation
   FROM people p
   CROSS JOIN team_homes th
   JOIN `)
@@ -201,16 +225,20 @@ sources AS (
 	writeMembershipEdgeMatchIn(w, "th.home_project_id", "", "th.team_id", "", "p.user_id", "")
 	w.WriteString(`
   UNION ALL
-  SELECT d.user_id, d.home_project_id, 2, d.grant_id, '', d.relation
+  SELECT o.user_id, o.home_project_id, 0, o.role_assignment_id, o.team_id, o.relation
+  FROM owning_roles o
+  JOIN people p ON p.user_id = o.user_id
+  UNION ALL
+  SELECT d.user_id, d.home_project_id, 2, d.role_assignment_id, '', d.relation
   FROM direct_grants d
   JOIN people p ON p.user_id = d.user_id
 )
-SELECT s.user_id, s.home_project_id, s.source_rank, s.grant_id, s.team_id, s.relation, tm.name
+SELECT s.user_id, s.home_project_id, s.source_rank, s.role_assignment_id, s.team_id, s.relation, tm.name
 FROM sources s
 LEFT JOIN `)
 	writeTable(w, env, "teams")
 	w.WriteString(` tm ON tm.project_id = s.home_project_id AND tm.id = s.team_id
-ORDER BY s.user_id` + direction + `, s.source_rank, s.grant_id`)
+ORDER BY s.user_id` + direction + `, s.source_rank, s.role_assignment_id`)
 }
 
 // WriteActiveOwningTeamID emits a SELECT of the principal_id of a project's
@@ -228,13 +256,13 @@ func WriteActiveOwningTeamID(w ArgWriter, env Env, projectID func(ArgWriter)) {
 
 // ProjectMemberSourceRow is one row of WriteProjectMemberSources' result.
 type ProjectMemberSourceRow struct {
-	UserID        string
-	HomeProjectID string
-	SourceRank    int64
-	GrantID       string
-	TeamID        string
-	Relation      string
-	TeamName      string
+	UserID           string
+	HomeProjectID    string
+	SourceRank       int64
+	RoleAssignmentID string
+	TeamID           string
+	Relation         string
+	TeamName         string
 }
 
 // GroupProjectMemberSourcesByUser folds the rows into one record per person,
@@ -255,10 +283,10 @@ func GroupProjectMemberSourcesByUser(rows []ProjectMemberSourceRow) []*domain.Pr
 			member.Relation, member.Sources = row.Relation, nil
 		}
 		member.Sources = append(member.Sources, domain.ProjectMemberSourceRecord{
-			OwningTeam: row.SourceRank == 0,
-			GrantID:    row.GrantID,
-			TeamID:     row.TeamID,
-			TeamName:   row.TeamName,
+			OwningTeam:       row.SourceRank == 0,
+			RoleAssignmentID: row.RoleAssignmentID,
+			TeamID:           row.TeamID,
+			TeamName:         row.TeamName,
 		})
 	}
 	return members

@@ -178,6 +178,43 @@ func TestMutualRecursionDoesNotPoisonTheCache(t *testing.T) {
 	}
 }
 
+// TestPinnedBranchThatReturnsEndsTheWalk covers a guard clause on a parameter
+// the call site pinned to a constant: what follows the guard cannot run.
+func TestPinnedBranchThatReturnsEndsTheWalk(t *testing.T) {
+	cases := map[string][]string{
+		"PinnedEmpty": {"domain.ErrFixtureA"},
+		"PinnedOther": {"domain.ErrFixtureA", "domain.ErrFixtureB"},
+		// A parameter written to after the call no longer holds the constant.
+		"ReassignedAssigned":       {"domain.ErrFixtureA", "domain.ErrFixtureB"},
+		"ReassignedThroughPointer": {"domain.ErrFixtureA", "domain.ErrFixtureB"},
+		"ReassignedByRange":        {"domain.ErrFixtureA", "domain.ErrFixtureB"},
+	}
+	for name, want := range cases {
+		if got := fixtureErrors(t, name); !slices.Equal(got, want) {
+			t.Errorf("%s: got %v, want %v", name, got, want)
+		}
+	}
+}
+
+// TestCaughtErrorIsNotReturnedAfterItsGuard covers a guard that answers a code
+// itself: what follows it no longer holds that code. Every other path keeps it.
+func TestCaughtErrorIsNotReturnedAfterItsGuard(t *testing.T) {
+	both := []string{"domain.ErrFixtureA", "domain.ErrFixtureB"}
+	cases := map[string][]string{
+		"CaughtOne":          {"domain.ErrFixtureB"},
+		"CaughtEither":       {"domain.ErrFixtureOuter"},
+		"CaughtOnOnePath":    both,
+		"CaughtWithParent":   {"domain.ErrFixtureB", "domain.ErrFixtureWrapping"},
+		"CaughtAndContinued": both,
+		"CaughtByOwnCause":   {"domain.ErrFixtureB", "domain.ErrFixtureCaused"},
+	}
+	for name, want := range cases {
+		if got := fixtureErrors(t, name); !slices.Equal(got, want) {
+			t.Errorf("%s: got %v, want %v", name, got, want)
+		}
+	}
+}
+
 // TestHandlerAuthzGatePropagatesResourceAccessErrors pins the call-site path
 // this PR relies on: Handler methods call requireProjectAccess with a package
 // resourceAccess row, the Handler wrapper forwards that row into the package

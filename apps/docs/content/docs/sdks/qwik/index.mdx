@@ -8,10 +8,10 @@ import { File, Files } from "fumadocs-ui/components/files";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-The Qwik SDK (`@zitadel/sdk-qwik`) is the single-page-app wrapper for the shared Zitadel login and logout components. It exports `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` as Qwik components.
+The Qwik SDK (`@zitadel/sdk-qwik`) is the single-page-app wrapper for the shared Zitadel login and logout components. It exports `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn` and `ZitadelSignedOut` as Qwik components.
 
 <Callout title="Requires Qwik 2" type="warn">
-  `@zitadel/sdk-qwik` declares `@qwik.dev/core` (`^2.0.0-beta.45`) as a peer dependency, so your app must use Qwik 2. A Qwik 1 app (`@builder.io/qwik`) is not supported. Migrate it to `@qwik.dev/core` first.
+  `@zitadel/sdk-qwik` declares `@qwik.dev/core` (`^2.0.0-rc.6`) as a peer dependency, so your app must use Qwik 2. A Qwik 1 app (`@builder.io/qwik`) is not supported. Migrate it to `@qwik.dev/core` first.
 </Callout>
 
 <Callout title="SPA proxy requirement" type="warn">
@@ -21,7 +21,7 @@ The Qwik SDK (`@zitadel/sdk-qwik`) is the single-page-app wrapper for the shared
 ## Prerequisites
 
 - Node.js 24 or newer. Run `node --version` to check.
-- Qwik 2 (`@qwik.dev/core` `^2.0.0-beta.45`), in an app built with Vite. A Qwik 1 app is not supported.
+- Qwik 2 (`@qwik.dev/core` `^2.0.0-rc.6`), in an app built with Vite. A Qwik 1 app is not supported.
 - A Zitadel project for the app. In your app's directory, run `npx @zitadel/cli@latest project create --origin http://localhost:5173 --public-prefix VITE_`, then `npx @zitadel/cli@latest deploy --message "Default configuration"`. For a local server, start it with `npx @zitadel/cli@latest start` and add `--server local` to `project create`. See the [Quickstart](/docs/get-started/quickstart#create-the-project), or [Add Zitadel to an existing app](/docs/get-started/existing-app).
 - The project ID and secret. `project create` writes them to `.env.local` as `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET`, and the project ID again as `VITE_ZITADEL_PROJECT_ID`, the name a Vite app exposes to the browser, when you pass `--public-prefix VITE_`.
 
@@ -183,7 +183,6 @@ It also exports account hooks, which read the signed-in user's own data for an a
 - [`useMyPasswordState`](/docs/sdks/qwik/hooks/use-my-password-state) reads the password state of the signed-in user.
 - [`useMyAccessTokens`](/docs/sdks/qwik/hooks/use-my-access-tokens) reads the signed-in user's personal access tokens.
 - [`useMyTeams`](/docs/sdks/qwik/hooks/use-my-teams) reads the teams the signed-in user belongs to.
-- [`useMyProjects`](/docs/sdks/qwik/hooks/use-my-projects) reads the projects the signed-in user can act on.
 
 ## How requests reach Zitadel
 

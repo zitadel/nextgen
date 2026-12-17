@@ -104,7 +104,7 @@ export interface SessionCookie {
 
 export interface MintedSession {
   user: SeededUser;
-  /** Bearer for session management APIs (e.g. `GET /sessions/me`). */
+  /** Bearer for session management APIs (e.g. `GET /projects/{project_id}/sessions/me`). */
   sessionToken: string;
   expiresAt: string;
   cookie: SessionCookie;

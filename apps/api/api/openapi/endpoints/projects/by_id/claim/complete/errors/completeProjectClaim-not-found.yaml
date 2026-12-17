@@ -6,17 +6,13 @@ content:
       oneOf:
         - $ref: '../../../../../../components/schemas/errors/claim_challenge-not_found.yaml'
         - $ref: '../../../../../../components/schemas/errors/proj-not_found.yaml'
-        - $ref: '../../../../../../components/schemas/errors/sess-not_found.yaml'
       discriminator:
         propertyName: code
         mapping:
           claim_challenge.not_found: '../../../../../../components/schemas/errors/claim_challenge-not_found.yaml'
           proj.not_found: '../../../../../../components/schemas/errors/proj-not_found.yaml'
-          sess.not_found: '../../../../../../components/schemas/errors/sess-not_found.yaml'
     examples:
       claim_challenge.not_found:
         $ref: '../../../../../../components/examples/errors/claim_challenge-not_found.yaml'
       proj.not_found:
         $ref: '../../../../../../components/examples/errors/proj-not_found.yaml'
-      sess.not_found:
-        $ref: '../../../../../../components/examples/errors/sess-not_found.yaml'

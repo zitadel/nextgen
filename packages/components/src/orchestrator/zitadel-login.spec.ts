@@ -31,12 +31,13 @@ import {
   beforeEach,
   describe,
   expect,
-  it,
+  it as base,
   onTestFinished,
   vi,
   type MockInstance,
 } from "vitest";
 
+import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
 import "./zitadel-login.js";
 import type { ZlAlert } from "../atoms/zl-alert.js";
 import type { ZlField } from "../atoms/zl-field.js";
@@ -46,6 +47,14 @@ import { de } from "./locales/de.js";
 import { en } from "./locales/en.js";
 
 const API_BASE = "https://flow.test.invalid";
+
+/**
+ * The Vitest `it`, extended with the other tab that hears what this one
+ * announces.
+ */
+const it = base.extend<OtherTabFixtures>({
+  otherTab,
+});
 
 let mock: MockHandle = setupMockHandlers();
 const server = setupServer(...mock.handlers);
@@ -345,7 +354,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
-      body: { purpose: "login", project_id: "demo-project" },
+      projectId: "demo-project",
+      body: { purpose: "login" },
     });
   });
 
@@ -377,7 +387,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
     // The property wins: the attribute's project id never reaches the wire.
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
-      body: { purpose: "login", project_id: "demo-project" },
+      projectId: "demo-project",
+      body: { purpose: "login" },
     });
   });
 
@@ -392,7 +403,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
 
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
-      body: { purpose: "login", project_id: "demo-project" },
+      projectId: "demo-project",
+      body: { purpose: "login" },
     });
   });
 
@@ -403,13 +415,13 @@ describe("<zitadel-login> against the typed Flow API", () => {
     host.appendChild(element);
     await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
 
-    // Exact match: nothing but the three keys — the default (no flow-name)
+    // Exact match: nothing but the two keys — the default (no flow-name)
     // body shape is pinned by the startup tests above.
     expect(mock.getCaptured()[0]).toEqual({
       kind: "createFlow",
+      projectId: "demo-project",
       body: {
         purpose: "login",
-        project_id: "demo-project",
         flow_definition_name: "kiosk-login",
       },
     });
@@ -822,7 +834,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
     expect(element.shadowRoot?.querySelector("zl-card")).not.toBeNull();
   });
 
-  it("exchanges the handoff token and navigates when post-sign-in-url is set", async () => {
+  it("exchanges the handoff token and navigates when post-sign-in-url is set", async ({
+    otherTab,
+  }) => {
     const assign = vi.fn();
     const { location } = window;
     Object.defineProperty(window, "location", {
@@ -851,6 +865,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
       expect(exchanges).toHaveLength(1);
       expect(exchanges[0]?.body.handoff_token).toBeTruthy();
       expect(exchanges[0]?.projectId).toBe("demo-project");
+      await waitFor(() => (otherTab.heard.length > 0 ? otherTab.heard : null));
+      expect(otherTab.heard).toEqual([{ change: "signed-in" }]);
     } finally {
       Object.defineProperty(window, "location", {
         configurable: true,
@@ -859,7 +875,9 @@ describe("<zitadel-login> against the typed Flow API", () => {
     }
   });
 
-  it("reports a failed handoff exchange without navigating or showing the signed-in screen", async () => {
+  it("reports a failed handoff exchange without navigating or showing the signed-in screen", async ({
+    otherTab,
+  }) => {
     const assign = vi.fn();
     const { location } = window;
     Object.defineProperty(window, "location", {
@@ -889,6 +907,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
       );
       expect(element.shadowRoot?.textContent).not.toContain("You're signed in");
       expect(element.getAttribute("aria-busy")).toBe("false");
+      await otherTab.caughtUp();
+      expect(otherTab.heard).toEqual([]);
     } finally {
       Object.defineProperty(window, "location", {
         configurable: true,
@@ -1023,7 +1043,8 @@ describe("<zitadel-login> against the typed Flow API", () => {
     const captured = mock.getCaptured();
     expect(captured[0]).toEqual({
       kind: "createFlow",
-      body: { purpose: "login", project_id: "demo-project" },
+      projectId: "demo-project",
+      body: { purpose: "login" },
     });
   });
 

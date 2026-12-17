@@ -27,6 +27,63 @@ func (s *BuildReleaseRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *ConnectionIDJag) setDefaults() {
+	{
+		val := bool(true)
+		s.Enabled.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *ConnectionOidc) setDefaults() {
+	{
+		val := bool(false)
+		s.IDTokenMapping.SetTo(val)
+	}
+	{
+		val := ConnectionOidcTokenEndpointAuthMethod("client_secret_basic")
+		s.TokenEndpointAuthMethod.SetTo(val)
+	}
+	{
+		var defaultVal0 []string
+		{
+			var defaultVal0Elem string
+
+			val := string("openid")
+			defaultVal0Elem = val
+			defaultVal0 = append(defaultVal0, defaultVal0Elem)
+		}
+		{
+			var defaultVal0Elem string
+
+			val := string("profile")
+			defaultVal0Elem = val
+			defaultVal0 = append(defaultVal0, defaultVal0Elem)
+		}
+		{
+			var defaultVal0Elem string
+
+			val := string("email")
+			defaultVal0Elem = val
+			defaultVal0 = append(defaultVal0, defaultVal0Elem)
+		}
+		s.Scopes = defaultVal0
+	}
+	{
+		val := bool(true)
+		s.PkceEnabled.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *ConnectionProvisioning) setDefaults() {
+	{
+		val := ConnectionProvisioningCreation("auto")
+		s.Creation.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *CreateFlowRequest) setDefaults() {
 	{
 		val := bool(false)
@@ -103,63 +160,6 @@ func (s *FlowStepAction) setDefaults() {
 }
 
 // setDefaults set default value of fields.
-func (s *IdpConnectionIDJag) setDefaults() {
-	{
-		val := bool(true)
-		s.Enabled.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *IdpConnectionOidc) setDefaults() {
-	{
-		val := bool(false)
-		s.IDTokenMapping.SetTo(val)
-	}
-	{
-		val := IdpConnectionOidcTokenEndpointAuthMethod("client_secret_basic")
-		s.TokenEndpointAuthMethod.SetTo(val)
-	}
-	{
-		var defaultVal0 []string
-		{
-			var defaultVal0Elem string
-
-			val := string("openid")
-			defaultVal0Elem = val
-			defaultVal0 = append(defaultVal0, defaultVal0Elem)
-		}
-		{
-			var defaultVal0Elem string
-
-			val := string("profile")
-			defaultVal0Elem = val
-			defaultVal0 = append(defaultVal0, defaultVal0Elem)
-		}
-		{
-			var defaultVal0Elem string
-
-			val := string("email")
-			defaultVal0Elem = val
-			defaultVal0 = append(defaultVal0, defaultVal0Elem)
-		}
-		s.Scopes = defaultVal0
-	}
-	{
-		val := bool(true)
-		s.PkceEnabled.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *IdpConnectionProvisioning) setDefaults() {
-	{
-		val := IdpConnectionProvisioningCreation("auto")
-		s.Creation.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
 func (s *PasswordSetEvaluateFacts) setDefaults() {
 	{
 		val := bool(true)
@@ -180,6 +180,14 @@ func (s *QueryApplicationsRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *QueryConnectionsRequest) setDefaults() {
+	{
+		val := int(20)
+		s.Limit.SetTo(Limit(val))
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *QueryDelegationsRequest) setDefaults() {
 	{
 		val := int(20)
@@ -188,23 +196,15 @@ func (s *QueryDelegationsRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
-func (s *QueryGrantsRequest) setDefaults() {
-	{
-		val := int(20)
-		s.Limit.SetTo(Limit(val))
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *QueryIdpsRequest) setDefaults() {
-	{
-		val := int(20)
-		s.Limit.SetTo(Limit(val))
-	}
-}
-
-// setDefaults set default value of fields.
 func (s *QueryProjectsRequest) setDefaults() {
+	{
+		val := int(20)
+		s.Limit.SetTo(Limit(val))
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *QueryRoleAssignmentsRequest) setDefaults() {
 	{
 		val := int(20)
 		s.Limit.SetTo(Limit(val))

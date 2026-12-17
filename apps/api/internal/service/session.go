@@ -96,14 +96,13 @@ func (s *sessionService) Create(ctx context.Context, input CreateSessionInput) (
 		if err := tx.Statements().CreateSession(ctx, session); err != nil {
 			return err
 		}
-		if err := emitSessionEstablished(ctx, tx.Statements(), session); err != nil {
-			return err
-		}
+		specs := make([]audit.EmitSpec, 0, 2)
+		specs = append(specs, sessionEstablishedSpec(session))
 		// CreateSession mints a session token; emit the peer when TokenID is set.
 		if session.TokenID != "" {
-			return emitAuthTokenIssued(ctx, tx.Statements(), session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, "")
+			specs = append(specs, authTokenIssuedSpec(session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, ""))
 		}
-		return nil
+		return audit.EmitBatch(ctx, tx.Statements(), specs...)
 	})
 	if err != nil {
 		if de, ok := errors.AsType[domain.Error](err); ok {
@@ -136,9 +135,10 @@ func (s *sessionService) Exchange(ctx context.Context, input ExchangeInput) (_ *
 		// them alike.
 		audit.BindFlow(ctx, session.FlowID)
 		audit.JoinCorrelation(ctx, session.CorrelationID)
+		specs := make([]audit.EmitSpec, 0, 3)
 		if revokedTokenID != "" {
 			sid := session.ID
-			if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
+			specs = append(specs, audit.EmitSpec{
 				Type:       domain.EventTypeAuthTokenRevoked,
 				Category:   domain.EventCategoryAuth,
 				ProjectID:  session.ProjectID,
@@ -147,20 +147,14 @@ func (s *sessionService) Exchange(ctx context.Context, input ExchangeInput) (_ *
 				UserID:     stringValue(session.UserID),
 				SessionID:  &sid,
 				Payload:    domain.AuthTokenRevokedPayload{},
-			}); err != nil {
-				return err
-			}
+			})
 		}
-		if err := emitSessionEstablished(ctx, tx.Statements(), session); err != nil {
-			return err
-		}
+		specs = append(specs, sessionEstablishedSpec(session))
 		if session.TokenID != "" {
 			// Session mint uses empty scopes today; pass through honestly.
-			if err := emitAuthTokenIssued(ctx, tx.Statements(), session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, ""); err != nil {
-				return err
-			}
+			specs = append(specs, authTokenIssuedSpec(session.ProjectID, session.TokenID, &session.ID, session.UserID, nil, ""))
 		}
-		return nil
+		return audit.EmitBatch(ctx, tx.Statements(), specs...)
 	})
 	if err != nil {
 		if errors.Is(err, domain.ErrSessionExchangeConflict()) || errors.Is(err, domain.ErrSessionInvalidHandoffToken()) {
@@ -407,40 +401,95 @@ func (s *sessionService) Delete(ctx context.Context, input DeleteSessionInput) (
 			return nil
 		}
 
-		sid := input.SessionID
-		// DeleteTokensBySessionID does not return deleted token ids; emit one
-		// peer with session_id set and empty entity_id (compound revoke).
-		if err := audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
-			Type:       domain.EventTypeAuthTokenRevoked,
-			Category:   domain.EventCategoryAuth,
-			ProjectID:  input.ProjectID,
-			EntityType: "token",
-			UserID:     userID,
-			SessionID:  &sid,
-			Payload:    domain.AuthTokenRevokedPayload{},
-		}); err != nil {
-			return err
-		}
-		return audit.Emit(ctx, tx.Statements(), audit.EmitSpec{
-			Type:       domain.EventTypeSessionDeleted,
-			Category:   domain.EventCategorySession,
-			ProjectID:  input.ProjectID,
-			EntityType: "session",
-			EntityID:   input.SessionID,
-			UserID:     userID,
-			SessionID:  &sid,
-			Payload:    domain.SessionDeletedPayload{Reason: domain.SessionDeletedReasonRevoked},
-		})
+		// DeleteTokensBySessionID does not return deleted token ids; the events name
+		// the session, with an empty entity_id (compound revoke).
+		return emitSessionEnded(ctx, tx.Statements(), input.ProjectID, userID, input.SessionID, "", domain.SessionDeletedReasonRevoked)
 	})
 }
 
-func emitSessionEstablished(ctx context.Context, stmts EventStatements, session *domain.Session) error {
+// endOtherSessionsAction ends every session of a person except KeepSessionID,
+// with its tokens, and records each one as a revoke does. It deletes the
+// person's auth attempts too, so a sign-in verified before it ran cannot be
+// handed off or exchanged after it. It runs where a way
+// the person signs in is removed, so every other browser ends, and the one that
+// made the change stays signed in. An empty KeepSessionID ends every session,
+// as a request holding no session of its own has none to keep.
+type endOtherSessionsAction struct {
+	ProjectID     string
+	UserID        string
+	KeepSessionID string
+	// TokenReason is the reason each session's auth.token.revoked event names.
+	TokenReason string
+}
+
+// Prepare implements [UserAction]. It has nothing to check ahead of the write.
+//
+// @returns nil; the action reads and writes only inside its transaction.
+func (a *endOtherSessionsAction) Prepare(context.Context) error { return nil }
+
+// Apply implements [UserAction]. It deletes the person's auth attempts, then
+// ends every other session in the caller's transaction. The attempts go first,
+// so the session of an exchange that already consumed one is committed by the
+// time the sessions are read and ended.
+// It writes auth.token.revoked and session.deleted for each one
+// it ended. A session already gone records nothing, as in
+// sessionService.Delete.
+//
+// @param ctx the request context, carrying the transaction's trace span.
+// @param stmts the statements of the transaction the action runs in.
+// @returns an internal error when the sessions cannot be ended.
+func (a *endOtherSessionsAction) Apply(ctx context.Context, stmts AllStatements) error {
+	if err := stmts.DeleteUserAuthAttempts(ctx, a.ProjectID, a.UserID); err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to end the person's sign-ins in progress")
+	}
+	ended, err := stmts.DeleteOtherUserSessions(ctx, a.ProjectID, a.UserID, a.KeepSessionID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to end the person's sessions")
+	}
+	for _, sessionID := range ended {
+		if err := emitSessionEnded(ctx, stmts, a.ProjectID, a.UserID, sessionID, a.TokenReason, domain.SessionDeletedReasonRevoked); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// emitSessionEnded writes the auth.token.revoked event and the session.deleted
+// event of one session that ends with its tokens. tokenReason is the reason
+// the token event names, empty for none; sessionReason the one session.deleted
+// names.
+func emitSessionEnded(ctx context.Context, stmts AllStatements, projectID, userID, sessionID, tokenReason string, sessionReason string) error {
+	sid := sessionID
+	if err := audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeAuthTokenRevoked,
+		Category:   domain.EventCategoryAuth,
+		ProjectID:  projectID,
+		EntityType: "token",
+		UserID:     userID,
+		SessionID:  &sid,
+		Payload:    domain.AuthTokenRevokedPayload{Reason: tokenReason},
+	}); err != nil {
+		return err
+	}
+	return audit.Emit(ctx, stmts, audit.EmitSpec{
+		Type:       domain.EventTypeSessionDeleted,
+		Category:   domain.EventCategorySession,
+		ProjectID:  projectID,
+		EntityType: "session",
+		EntityID:   sessionID,
+		UserID:     userID,
+		SessionID:  &sid,
+		Payload:    domain.SessionDeletedPayload{Reason: sessionReason},
+	})
+}
+
+func sessionEstablishedSpec(session *domain.Session) audit.EmitSpec {
 	payload := domain.SessionEstablishedPayload{}
 	if session.UserID != nil {
 		payload.UserID = *session.UserID
 	}
 	sid := session.ID
-	return audit.Emit(ctx, stmts, audit.EmitSpec{
+	return audit.EmitSpec{
 		Type:       domain.EventTypeSessionEstablished,
 		Category:   domain.EventCategorySession,
 		ProjectID:  session.ProjectID,
@@ -449,13 +498,13 @@ func emitSessionEstablished(ctx context.Context, stmts EventStatements, session 
 		UserID:     payload.UserID,
 		SessionID:  &sid,
 		Payload:    payload,
-	})
+	}
 }
 
 // The minted token is the event's entity; token_id stays the credential the
 // request presented, if any. clientID is the client that redeemed an
 // authorization code, or empty.
-func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, tokenID string, sessionID, userID *string, scopes []string, clientID string) error {
+func authTokenIssuedSpec(projectID, tokenID string, sessionID, userID *string, scopes []string, clientID string) audit.EmitSpec {
 	spec := audit.EmitSpec{
 		Type:       domain.EventTypeAuthTokenIssued,
 		Category:   domain.EventCategoryAuth,
@@ -472,7 +521,11 @@ func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, 
 		actorType := domain.EventActorTypeHuman
 		spec.ActorType = &actorType
 	}
-	return audit.Emit(ctx, stmts, spec)
+	return spec
+}
+
+func emitAuthTokenIssued(ctx context.Context, stmts EventStatements, projectID, tokenID string, sessionID, userID *string, scopes []string, clientID string) error {
+	return audit.Emit(ctx, stmts, authTokenIssuedSpec(projectID, tokenID, sessionID, userID, scopes, clientID))
 }
 
 // stringValue is what p points to; empty for nil.
