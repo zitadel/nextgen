@@ -82,7 +82,7 @@ describe("zitadel resources", () => {
           items: Array<{ topic: string; document_root?: string; create_fields?: Json[] }>;
         };
       }
-    ).data.items.find((resource) => resource.topic === "idp");
+    ).data.items.find((resource) => resource.topic === "connection");
     const field = (name: string) => idps?.create_fields?.find((entry) => entry.name === name);
 
     // The fields are the connection's own, as `.zitadel/idps/<slug>.json` spells them.

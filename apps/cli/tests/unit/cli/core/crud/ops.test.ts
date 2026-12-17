@@ -232,15 +232,15 @@ describe("operation statics", () => {
   it("names the --file example as one shell word for a multi-word resource", () => {
     const idps = <Spec>(spec: Spec): OperationDefinition<Ctx, Spec> => ({
       ...definition(spec),
-      topic: "idp",
+      topic: "connection",
       resource: { ...resource, singular: "identity provider connection" },
     });
 
     expect(CreateOperation.describe(idps(create)).examples).toContain(
-      "<%= config.bin %> idp create --file ./identity-provider-connection.json",
+      "<%= config.bin %> connection create --file ./identity-provider-connection.json",
     );
     expect(UpdateOperation.describe(idps(update)).examples).toContain(
-      "<%= config.bin %> idp update <id> --file ./identity-provider-connection.json",
+      "<%= config.bin %> connection update <id> --file ./identity-provider-connection.json",
     );
   });
 

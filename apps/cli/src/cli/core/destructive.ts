@@ -126,7 +126,7 @@ export function Destructive<
 
     /**
      * Ask for consent outside {@link confirmed}, for a command whose dry run
-     * or skip is its own (`auth-method`'s last-method guard, `doctor --fix`).
+     * or skip is its own (the last-method guard of `sign-in` and `connection`, `doctor --fix`).
      * `undefined` is a no. It throws during a dry run, which must answer first
      * (`preview`).
      *

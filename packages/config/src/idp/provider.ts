@@ -43,7 +43,7 @@ export type ScaffoldOptions = {
 };
 
 export interface IdpProvider {
-  /** Default connection slug, and the name `--provider` takes. */
+  /** Default connection slug, and the name `zitadel connection add` takes. */
   readonly slug: ConnectionSlug;
   /** Written to the connection and shown on the sign-in button. */
   readonly displayName: DisplayName;
@@ -71,7 +71,7 @@ export interface IdpProvider {
    * the properties the target schema actually defines.
    */
   claimMapping(schemaProperties: Iterable<string>): Record<string, string>;
-  /** The document `auth-method sso enable` writes to `.zitadel/idps/<slug>.json`. */
+  /** The document `connection add` writes to `.zitadel/idps/<slug>.json`. */
   connection(options: ScaffoldOptions): Record<string, unknown>;
 }
 

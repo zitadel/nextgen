@@ -477,7 +477,7 @@ const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.
  * Identity provider connections carry ADR 063's shape already: a fixed `id`
  * shared by every revision, and a `revision_id` per revision. The revision
  * routes are not modelled, because the CLI has no grammar for a sub-resource
- * listing yet, so `idp revisions` is deliberately absent. The create body nests
+ * listing yet, so `connection revisions` is deliberately absent. The create body nests
  * the connection under `idp`; rooted there, the flags and `--set` paths address
  * the connection itself (`--oidc-issuer`), and `--file` takes the same document
  * as `.zitadel/idps/<slug>.json`. A slug that already exists is revised rather
@@ -502,7 +502,7 @@ const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.
  * Operation policies (ADR 066) are carried from `.zitadel/policies/` by
  * `deploy`, so only read here (`policy test` is a hand-written command). A
  * project has one policy per name, and the list shows each at its newest
- * revision; the revision routes are not modelled, for the reason `idp` gives.
+ * revision; the revision routes are not modelled, for the reason `connection` gives.
  * A policy id names the policy; a catalogued policy name resolves through the
  * list's filter, which answers with the policy of that name or nothing. Anything
  * else names no policy: sending it as the filter would be refused as a
@@ -926,11 +926,11 @@ const PROJECT_RESOURCES = {
     },
   }),
 
-  idp: resource({
+  connection: resource({
     group: CommandGroups.signIn,
     groupOrder: 2,
-    singular: "identity provider connection",
-    plural: "identity provider connections",
+    singular: "connection",
+    plural: "connections",
     idField: "id",
     columns: ["id", "slug", "definition.protocol", "definition.display_name", "created_at"],
     heading: "slug",

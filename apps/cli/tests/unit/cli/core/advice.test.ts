@@ -449,16 +449,16 @@ describe("idp", () => {
       error: new IdpError("--issuer only applies to a custom connection", {
         code: "E_VALIDATION",
         reason: "idp-setting-needs-custom",
-        details: { flags: ["--issuer"], provider: "--provider" },
+        details: { flags: ["--issuer"], provider: "<provider>" },
       }),
-      hint: "Add {provider} custom, or remove it.",
+      hint: "It only applies to connection add oidc; remove it.",
     },
     {
       reason: "idp-provider-unknown",
       error: new IdpError("Unknown provider okta", {
         code: "E_VALIDATION",
         reason: "idp-provider-unknown",
-        details: { known: ["google", "custom"] },
+        details: { known: ["google", "oidc"] },
       }),
       hint: "Use one of {known}.",
     },
@@ -467,7 +467,7 @@ describe("idp", () => {
       error: new IdpError("A custom connection needs --slug", {
         code: "E_VALIDATION",
         reason: "idp-custom-incomplete",
-        details: { missing: ["--slug"], example: "--provider custom ..." },
+        details: { missing: ["--slug"], example: "oidc ..." },
       }),
       hint: "Describe the connection, e.g. {example}",
     },
@@ -492,10 +492,12 @@ describe("idp", () => {
       const error = new IdpError("--issuer, --scopes only applies to a custom connection", {
         code: "E_VALIDATION",
         reason: "idp-settings-need-custom",
-        details: { flags: ["--issuer", "--scopes"], provider: "--provider" },
+        details: { flags: ["--issuer", "--scopes"], provider: "<provider>" },
       });
 
-      expect(adviceOf(error)).toMatchObject({ hint: "Add {provider} custom, or remove them." });
+      expect(adviceOf(error)).toMatchObject({
+        hint: "They only apply to connection add oidc; remove them.",
+      });
     });
   });
 });
@@ -1230,7 +1232,7 @@ describe("zitadel", () => {
         reason: "sso-action-collision",
         details: { step: "select", action: "sso" },
       }),
-      hint: 'Rename the action "sso" on step "select" (and its transition), then run auth-method sso enable again.',
+      hint: 'Rename the action "sso" on step "select" (and its transition), then run connection add again.',
     },
     {
       reason: "sso-lossy-rename",
@@ -1238,7 +1240,7 @@ describe("zitadel", () => {
         reason: "sso-lossy-rename",
         details: { step: "select", transition: "next" },
       }),
-      hint: 'Remove purpose and action from the transition "next" on step "select", then run auth-method sso enable again.',
+      hint: 'Remove purpose and action from the transition "next" on step "select", then run connection add again.',
     },
     {
       reason: "sso-rename-to-action",
@@ -1246,7 +1248,7 @@ describe("zitadel", () => {
         reason: "sso-rename-to-action",
         details: { step: "select", action: "sso" },
       }),
-      hint: 'Rename the action "sso" on step "select" (and its transition), then run auth-method sso enable again.',
+      hint: 'Rename the action "sso" on step "select" (and its transition), then run connection add again.',
     },
     {
       reason: "uneditable-region",
