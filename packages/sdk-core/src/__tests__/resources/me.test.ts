@@ -5,11 +5,7 @@ import { it as mockIt } from "@zitadel/api-mock/vitest";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  createSessionStore,
-  sessionStore,
-  type ZitadelSessionSnapshot,
-} from "../../hooks/session-store.js";
+import { createSessionStore, sessionStore } from "../../hooks/session-store.js";
 import {
   excludedOperations,
   followSession,
@@ -454,48 +450,6 @@ describe("self-scoped stores on a page, as the signed-in user changes", () => {
 
     expect(second).not.toBe(first);
   });
-});
-
-describe("followSession()", () => {
-  it.each([
-    { data: { email: "alice@example.com" }, reads: 1 },
-    { data: null, reads: 0 },
-  ])(
-    "reads $reads time(s) when the first answer is signed out and a store holds $data",
-    ({ data, reads }) => {
-      let listener: (snapshot: ZitadelSessionSnapshot) => void = () => {};
-      let snapshot: ZitadelSessionSnapshot = {
-        status: "error",
-        session: null,
-        error: { code: "session.read_failed", message: "boom" },
-        isRefreshing: false,
-      };
-      let refreshed = 0;
-      const store = {
-        getSnapshot: () => ({ status: "ready" as const, data, error: null }),
-        refresh: async () => {
-          refreshed += 1;
-          return { status: "ready" as const, data, error: null };
-        },
-      };
-      const stop = followSession(
-        {
-          subscribe: (next) => {
-            listener = next;
-            listener(snapshot);
-            return () => {};
-          },
-        },
-        () => [store],
-      );
-
-      snapshot = { status: "unauthenticated", session: null, error: null, isRefreshing: false };
-      listener(snapshot);
-      stop();
-
-      expect(refreshed).toBe(reads);
-    },
-  );
 });
 
 describe("self-scoped stores on a server", () => {

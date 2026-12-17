@@ -61,6 +61,37 @@ describe("Session", () => {
     expect(session.get().data).toEqual({ user: null, otherProject: false });
   });
 
+  it.for(["", null])(
+    "reads user_id %j as nobody signed in",
+    async (userId, { server, session }) => {
+      server.use(
+        http.get("*/sessions/me", () => {
+          return HttpResponse.json({ project_id: PROJECT.projectId, user_id: userId });
+        }),
+      );
+
+      await session.settled();
+
+      expect(session.get().data).toEqual({ user: null, otherProject: false });
+    },
+  );
+
+  it.for([
+    { answer: "a 404 of another route", status: 404, body: '{"code":"route.not_found"}' },
+    { answer: "a 403 for CSRF", status: 403, body: '{"code":"auth.csrf_invalid"}' },
+    { answer: "a 404 HTML page", status: 404, body: "<!DOCTYPE html><h1>404</h1>" },
+  ])("does not read $answer as signed out", async ({ status, body }, { server, session }) => {
+    server.use(
+      http.get("*/sessions/me", () => {
+        return new HttpResponse(body, { status });
+      }),
+    );
+
+    await session.settled();
+
+    expect(session.get().status).toBe("failed");
+  });
+
   it("keeps the user when a later read fails", async ({ server, session }) => {
     await session.settled();
     server.use(

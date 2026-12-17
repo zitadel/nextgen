@@ -2,7 +2,6 @@ import { atom, onMount, type ReadableAtom } from "nanostores";
 
 import type { Plugin } from "./plugin.js";
 import { BroadcastPlugin, type Transport } from "./plugins/broadcast.js";
-import { FocusPlugin } from "./plugins/focus.js";
 
 /**
  * What a store knows right now.
@@ -106,15 +105,6 @@ export class Store<T, M = never> {
   }
 
   /**
-   * The plugin that reads again when the user comes back to the tab.
-   *
-   * @returns The plugin.
-   */
-  static refetchOnFocus(): Plugin<unknown> {
-    return new FocusPlugin();
-  }
-
-  /**
    * The snapshot as a nanostores atom, so any framework binding for nanostores works with it.
    */
   get snapshot(): ReadableAtom<Snapshot<T>> {
@@ -167,7 +157,7 @@ export class Store<T, M = never> {
   /**
    * Waits until no read is running, however many reads replace one another meanwhile.
    */
-  async idle(): Promise<void> {
+  private async idle(): Promise<void> {
     const request = this.request;
     if (!request) {
       return;
@@ -199,7 +189,7 @@ export class Store<T, M = never> {
    *
    * @param data - The new data.
    */
-  set(data: T): void {
+  private set(data: T): void {
     this.request = null;
     const held = this.state.value;
     if (held?.status === "ready" && held.data === data && !held.refreshing) {

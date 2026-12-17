@@ -530,6 +530,7 @@ describe("a flow that finishes before the callbacks attach", () => {
     const implementors = readdirSync(packagesDir).filter((dir) => {
       if (
         !dir.startsWith("sdk-") ||
+        // sdk-core depends on the components for the session and renders no widget.
         dir === "sdk-core" ||
         !existsSync(`${packagesDir}${dir}/package.json`)
       ) {

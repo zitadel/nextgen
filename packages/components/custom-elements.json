@@ -13558,7 +13558,7 @@
                   "description": "Where to fire the event and where to go afterwards."
                 }
               ],
-              "description": "Signs out: ends the session, fires `zitadel-signout`, tells the other tabs, and then either goes\nto `redirectTo` or shows the user as signed out. A page that is about to be left keeps showing\nwhat it showed. Nothing waits for the listeners of the event.\n\nCalls made at the same time share one request, and only the first of them ended the session."
+              "description": "Signs out: ends the session, fires `zitadel-signout`, tells the other tabs, and then either goes\nto `redirectTo` or shows the user as signed out. A page that is about to be left keeps showing\nwhat it showed. Nothing waits for the listeners of the event.\n\nCalls made at the same time share one request, and only the first of them ended the session.\nA `target` that was removed from the page while the request ran does not navigate."
             }
           ],
           "events": [
@@ -13671,57 +13671,6 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/state/store/plugins/focus.ts",
-      "declarations": [
-        {
-          "kind": "class",
-          "description": "Makes a store read its data again when the user comes back to the tab.",
-          "name": "FocusPlugin",
-          "members": [
-            {
-              "kind": "method",
-              "name": "start",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "refresh",
-                  "type": {
-                    "text": "() => void"
-                  },
-                  "description": "Makes the store read its data again."
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "changed",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "description": "A mutation means nothing to this plugin."
-            }
-          ]
-        }
-      ],
-      "exports": [
-        {
-          "kind": "js",
-          "name": "FocusPlugin",
-          "declaration": {
-            "name": "FocusPlugin",
-            "module": "src/state/store/plugins/focus.ts"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
       "path": "src/state/store/store.ts",
       "declarations": [
         {
@@ -13783,17 +13732,6 @@
               "description": "The plugin that keeps a store in step with the other tabs."
             },
             {
-              "kind": "method",
-              "name": "refetchOnFocus",
-              "static": true,
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "The plugin that reads again when the user comes back to the tab."
-            },
-            {
               "kind": "field",
               "name": "snapshot",
               "type": {
@@ -13825,6 +13763,7 @@
             {
               "kind": "method",
               "name": "idle",
+              "privacy": "private",
               "return": {
                 "type": {
                   "text": "Promise<void>"
@@ -13845,6 +13784,7 @@
             {
               "kind": "method",
               "name": "set",
+              "privacy": "private",
               "return": {
                 "type": {
                   "text": "void"

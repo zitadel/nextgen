@@ -223,6 +223,7 @@ export class Session {
    * what it showed. Nothing waits for the listeners of the event.
    *
    * Calls made at the same time share one request, and only the first of them ended the session.
+   * A `target` that was removed from the page while the request ran does not navigate.
    *
    * @param options - Where to fire the event and where to go afterwards.
    * @returns `true` when this call ended a session.
@@ -235,12 +236,13 @@ export class Session {
       this.revoking = null;
     });
     const ended = (await this.revoking) && first;
-    const { redirectTo, target } = options;
+    const { target } = options;
+    const removed = target !== undefined && target instanceof Node && !target.isConnected;
+    const redirectTo = removed ? undefined : options.redirectTo;
+    const host = target === undefined || removed ? document : target;
     await this.store.mutate(
       async () => {
         if (ended || options.always) {
-          const host =
-            !target || (target instanceof Node && !target.isConnected) ? document : target;
           const detail = options.detail ?? { display: "", identifier: "" };
           void emit(host, "zitadel-signout", detail);
         }
