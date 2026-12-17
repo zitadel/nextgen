@@ -18,7 +18,8 @@ const LONG_ENOUGH = {
   expect: { allowed: true },
 };
 
-const EVALUATE_URL = /^http:\/\/mock\.zitadel\.test\/api\/v1\/policies\/evaluate\?project_id=proj-/;
+const EVALUATE_URL =
+  /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/policies\/evaluate/;
 const POLICY_FILE = ".zitadel/policies/password.json";
 const TEST_FILE = ".zitadel/policies/password.test.json";
 const TOO_SHORT_REFUSED = {
@@ -52,7 +53,7 @@ describe("policy test", () => {
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/policies\/evaluate\?project_id=proj-\S+ returned 404 .* is this a Zitadel platform API\?$/,
+            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[^/]+\/policies\/evaluate returned 404 .* is this a Zitadel platform API\?$/,
           ),
           details: {
             status: 404,
@@ -179,6 +180,58 @@ describe("policy test", () => {
             passed: 0,
             failed: 1,
           },
+        });
+      });
+
+      it("tests the authentication policy on the checks each case states", async () => {
+        const app = await aSetUpApp();
+        const verified_at = "2026-04-28T15:32:00Z";
+        const cases = [
+          {
+            name: "password only",
+            operation: "auth.attempt.hand_off",
+            facts: { completed_factors: [{ method: "password", verified_at }] },
+            expect: { allowed: false, violations: ["mfa"] },
+          },
+          {
+            name: "passkey with user verification",
+            operation: "auth.attempt.hand_off",
+            facts: {
+              completed_factors: [
+                {
+                  method: "passkey",
+                  verified_at,
+                  payload: {
+                    method: "passkey",
+                    credential_id: "Y3JlZGVudGlhbDE",
+                    user_verified: true,
+                  },
+                },
+              ],
+            },
+            expect: { allowed: true },
+          },
+        ];
+        const writeTest = (content: object[]): Promise<void> =>
+          app.writeProjectFile(
+            ".zitadel/policies/authentication.test.json",
+            JSON.stringify({ policy: "authentication", cases: content }),
+          );
+        await app.writeProjectFile(
+          ".zitadel/policies/authentication.json",
+          JSON.stringify({ policy: "authentication", config: { mfa_enabled: true } }),
+        );
+
+        await writeTest(cases);
+        const passing = await app.testPolicies(["authentication", "--json"]);
+        await writeTest([{ ...cases[0], expect: { allowed: true } }, cases[1] as object]);
+        const failing = await app.testPolicies(["authentication", "--json"]);
+
+        expect(passing).toSucceed();
+        expect(app.envelopeOf<{ title: string }>(passing).data.title).toBe("2 passed");
+        expect(failing).toFailWith("E_VALIDATION");
+        expect(app.envelopeOf<{ message: string }>(failing)).toMatchObject({
+          message: "1 of 2 policy test cases failed",
         });
       });
 
@@ -357,7 +410,7 @@ describe("policy test", () => {
           details: {
             status: 404,
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/releases\/rel_nope\?project_id=proj-/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/releases\/rel_nope/,
             ),
             body: { code: "rel.not_found", message: "release: not found" },
           },

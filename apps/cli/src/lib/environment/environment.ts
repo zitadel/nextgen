@@ -1,11 +1,10 @@
-import { SERVER } from "@/constants";
 import { join, resolve } from "node:path";
 
-import { ZitadelError } from "@/lib/errors";
-import { Folder } from "@/lib/folder";
+import type { Folder } from "@/lib/folder";
 import { Project } from "@/lib/project";
 
 import { Dotenv } from "./dotenv";
+import { EnvironmentError } from "./errors";
 import { EnvironmentName } from "./environment-name";
 import { InitialRelease } from "./initial-release";
 import { ENVIRONMENT_KEYS, SECRET_KEYS } from "./keys";
@@ -33,6 +32,9 @@ import type {
 export class Environment {
   /** Every value a command reads from an environment, in the order they are reported. */
   static readonly KEYS: readonly EnvironmentKey[] = ENVIRONMENT_KEYS;
+
+  /** The source a value the project `zitadel project use` chose came from. */
+  static readonly CHOSEN_PROJECT = "zitadel project use";
 
   /** The environment's name, and what named it. */
   readonly name: Resolved;
@@ -71,9 +73,11 @@ export class Environment {
    * Resolves the server, project and credentials a command addresses, each
    * value from the first source that supplies it: `--server`, `--env-file`,
    * the process environment, `.env.<env>.local`, `.env.local`, `.env.<env>`,
-   * `.env`, then `.zitadel/secret`. `.env.local` and `.zitadel/secret` hold
-   * the project setup created, so only the default development environment,
-   * without `--env-file`, reads them.
+   * `.env`, `.zitadel/secret`, then the project `zitadel project use` chose.
+   * `.env.local` and `.zitadel/secret` hold the project `project create`
+   * created, so only the default development environment, without
+   * `--env-file`, reads them, and only that environment falls back to the
+   * chosen project.
    *
    * `--env-file` outranks the process environment because a path typed on this
    * invocation is as explicit as `--server`; everywhere else the process
@@ -82,14 +86,15 @@ export class Environment {
    *
    * @param input - The directory, the process environment and the flags.
    * @returns The resolved environment.
-   * @throws {ZitadelError} `E_VALIDATION` when `--env` and `--env-file` are
+   * @throws {EnvironmentError} `E_VALIDATION` when `--env` and `--env-file` are
    *   both given, the name is not usable, the file is missing or a server is
    *   not a URL.
    */
   static async resolve(input: ResolveEnvironmentInput): Promise<Environment> {
     if (input.envName && input.envFile) {
-      throw new ZitadelError("E_VALIDATION", "--env and --env-file cannot be used together", {
-        hint: "--env picks the .env.<name>.local files; --env-file names one file outright.",
+      throw new EnvironmentError("--env and --env-file cannot be used together", {
+        code: "E_VALIDATION",
+        reason: "environment-flags-conflict",
       });
     }
     const name = EnvironmentName.resolve(input.env, input.envName);
@@ -100,7 +105,10 @@ export class Environment {
         values: input.serverFlag
           ? {
               ZITADEL_URL: (
-                await input.servers.resolve({ cwd: input.cwd, serverFlag: input.serverFlag })
+                await input.servers.resolve({
+                  cwd: input.folder.rootDir,
+                  serverFlag: input.serverFlag,
+                })
               ).value,
             }
           : undefined,
@@ -113,26 +121,33 @@ export class Environment {
       // read.
       const values = await Dotenv.at(resolve(input.envFile)).read();
       if (values === undefined) {
-        throw new ZitadelError("E_VALIDATION", `--env-file ${input.envFile} was not found`);
+        throw new EnvironmentError(`--env-file ${input.envFile} was not found`, {
+          code: "E_VALIDATION",
+          reason: "environment-file-missing",
+          details: { env_file: input.envFile },
+        });
       }
       sources.push({ source: `--env-file ${input.envFile}`, values });
     }
     sources.push({ source: "process environment", values: Dotenv.pick(input.env) });
-    // `.env.local` and `.zitadel/secret` hold the project setup created, which
+    // `.env.local` and `.zitadel/secret` hold the project `project create` created, which
     // is the development one. A named environment or an explicit --env-file
     // that lacks a value must fail naming it, not borrow the development
     // project's id or credential and send it to another server.
     // An --env-file names its file outright, so no `.env.*` file fills its
     // gaps: with no --env the name is `development`, and
-    // `.env.development.local` is setup's development project too.
+    // `.env.development.local` is `project create`'s development project too.
     const setupFiles = name.value === "development" && input.envFile === undefined;
     if (input.envFile === undefined) {
       for (const file of name.files(setupFiles)) {
-        sources.push({ source: file, values: await Dotenv.at(join(input.cwd, file)).read() });
+        sources.push({
+          source: file,
+          values: await Dotenv.at(join(input.folder.rootDir, file)).read(),
+        });
       }
     }
     if (setupFiles) {
-      const project = Project.at(input.cwd);
+      const project = Project.at(input.folder);
       const secret = (await project.hasSecret()) ? await project.secret() : undefined;
       sources.push({
         source: ".zitadel/secret",
@@ -162,12 +177,37 @@ export class Environment {
       consulted.push({ source, present: supplied !== undefined, supplied: taken });
     }
 
+    // The project a person chose comes last, and only where nothing named one
+    // and no server other than its own was named: a linked folder, a named
+    // environment or an env file always acts on its own project.
+    const chosen = input.chosenProject;
+    if (
+      setupFiles &&
+      chosen !== undefined &&
+      values.ZITADEL_PROJECT_ID === undefined &&
+      (values.ZITADEL_URL === undefined ||
+        values.ZITADEL_URL.value ===
+          Environment.originFrom(input.servers, chosen.server, Environment.CHOSEN_PROJECT))
+    ) {
+      const source = Environment.CHOSEN_PROJECT;
+      const taken: EnvironmentKey[] = ["ZITADEL_PROJECT_ID"];
+      values.ZITADEL_PROJECT_ID = { value: chosen.projectId, source };
+      if (values.ZITADEL_URL === undefined) {
+        values.ZITADEL_URL = {
+          value: Environment.originFrom(input.servers, chosen.server, source),
+          source,
+        };
+        taken.push("ZITADEL_URL");
+      }
+      consulted.push({ source, present: true, supplied: taken });
+    }
+
     return new Environment({
       name,
       values,
       consulted,
       envFile: input.envFile,
-      cwd: input.cwd,
+      cwd: input.folder.rootDir,
       servers: input.servers,
     });
   }
@@ -175,7 +215,7 @@ export class Environment {
   /**
    * Whether a value is usable as an environment name: the rule the
    * `.env.<name>.local` paths require, so a name `--env` resolves can also be
-   * bound by `env add`.
+   * bound by its `.env.<name>.local`.
    *
    * @param value - The name to check.
    * @returns `true` when it can be used in a path.
@@ -188,15 +228,16 @@ export class Environment {
    * The `.env.<name>.local` files in a directory that bind an environment to
    * a project.
    *
-   * @param cwd - The project's directory.
+   * @param folder - The project's folder.
    * @returns The name, file and values of each, ordered by file.
    * @throws When the directory cannot be read. A missing directory has no environments.
    */
-  static async bound(cwd: string): Promise<BoundEnvironment[]> {
+  static async bound(folder: Folder): Promise<BoundEnvironment[]> {
     const bound: BoundEnvironment[] = [];
-    for (const file of ((await Folder.of(cwd).list(".")) ?? []).sort()) {
+    for (const file of ((await folder.list(".")) ?? []).sort()) {
       const name = /^\.env\.(.+)\.local$/.exec(file)?.[1];
-      const values = name === undefined ? undefined : await Dotenv.at(join(cwd, file)).read();
+      const values =
+        name === undefined ? undefined : await Dotenv.at(join(folder.rootDir, file)).read();
       if (name !== undefined && values?.ZITADEL_PROJECT_ID) {
         bound.push({ name, file, values });
       }
@@ -206,7 +247,7 @@ export class Environment {
 
   /**
    * Publishes `.zitadel/` to a project nothing has been deployed to, the way
-   * `deploy` does. Temporary: `setup` and `env add` offer it until a project
+   * `deploy` does. Temporary: `project create` offers it until a project
    * is created with its first release.
    *
    * @param input - The project, the directory and how the run reports.
@@ -222,7 +263,7 @@ export class Environment {
    *
    * @param key - The value.
    * @returns The value, from the first source that supplied it.
-   * @throws {ZitadelError} `E_VALIDATION` naming the environment, the variable
+   * @throws {EnvironmentError} `E_VALIDATION` naming the environment, the variable
    *   and every source the chain looked in.
    */
   require(key: EnvironmentKey): string {
@@ -231,46 +272,29 @@ export class Environment {
       return resolved.value;
     }
     const name = this.name.value;
-    const consulted = `Consulted, in order: ${this.consulted
-      .map((entry) => {
-        return entry.source;
-      })
-      .join(", ")}.`;
-    // The file to set the value in. An --env-file run reads that file; an
-    // environment already bound by `env add` has its `.env.<name>.local`. Only
-    // an environment with no project at all is pointed at `env add` (or
-    // `setup` for development): re-running `env add` on a bound one would
-    // refuse, and with --force replace the binding with a new project, and
-    // creating one where the process environment already names a project
-    // would pair that project with another's credential.
     const boundFile = Project.envFileName(name);
     const bound = this.consulted.some((entry) => {
       return entry.source === boundFile && entry.present;
     });
-    const file = this.envFile ?? (bound ? boundFile : undefined);
-    const unbound = file === undefined && this.values.ZITADEL_PROJECT_ID === undefined;
-    const elsewhere = this.cwd === process.cwd() ? {} : { cwd: this.cwd };
-    throw new ZitadelError("E_VALIDATION", `${key} is not set for the ${name} environment`, {
-      hint: unbound
-        ? `${consulted} Set ${key} in ${boundFile} or the process environment, or run \`zitadel env add ${name}\`.`
-        : `${consulted} Set ${key} in ${file ?? `${boundFile} or the process environment`}${file === undefined ? "" : " or the process environment"}.`,
-      ...(unbound
-        ? {
-            // Run in the directory this run addressed, which need not be the
-            // shell's: `setup` and `env add` both write their files there.
-            nextCommands: [
-              name === "development"
-                ? { id: "setup", flags: elsewhere }
-                : { id: "env:add", args: { name }, flags: elsewhere },
-            ],
-          }
-        : {}),
+    throw new EnvironmentError(`${key} is not set for the ${name} environment`, {
+      code: "E_VALIDATION",
+      reason:
+        name === "development" &&
+        !bound &&
+        this.envFile === undefined &&
+        this.values.ZITADEL_PROJECT_ID === undefined
+          ? "environment-project-missing"
+          : "environment-variable-missing",
       details: {
         environment: name,
         variable: key,
         consulted: this.consulted.map((entry) => {
           return entry.source;
         }),
+      },
+      advice: {
+        file: this.envFile ?? boundFile,
+        cwd: this.cwd === process.cwd() ? undefined : this.cwd,
       },
     });
   }
@@ -291,7 +315,7 @@ export class Environment {
    * @param key - The value.
    * @param options - The directory, whether asking is allowed, and who asks.
    * @returns The value, resolved or typed.
-   * @throws {ZitadelError} `E_VALIDATION` when it is missing and may not be asked for.
+   * @throws {EnvironmentError} `E_VALIDATION` when it is missing and may not be asked for.
    */
   async requireInteractive(key: EnvironmentKey, options: InteractiveOptions): Promise<string> {
     const resolved = this.values[key];
@@ -338,20 +362,20 @@ export class Environment {
    * @param value - The value a source supplied.
    * @param source - Where it came from, for the error.
    * @returns The origin.
-   * @throws {ZitadelError} `E_VALIDATION` naming where it came from.
+   * @throws {EnvironmentError} `E_VALIDATION` naming where it came from.
    */
   private static originFrom(servers: ServerAddresses, value: string, source: string): string {
     try {
       return servers.origin(value);
     } catch (error) {
-      throw new ZitadelError(
-        "E_VALIDATION",
-        `ZITADEL_URL from ${source} is not a valid server: ${value}`,
-        {
-          hint: `Fix or remove ZITADEL_URL in ${source}; it must be a URL such as ${SERVER}.`,
-          ...(error instanceof Error ? { details: { cause: error.message } } : {}),
+      throw new EnvironmentError(`ZITADEL_URL from ${source} is not a valid server: ${value}`, {
+        code: "E_VALIDATION",
+        reason: "environment-server-invalid",
+        details: {
+          source,
+          ...(error instanceof Error ? { cause: error.message } : {}),
         },
-      );
+      });
     }
   }
 }

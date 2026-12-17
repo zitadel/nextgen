@@ -6,7 +6,7 @@
 
 import type { ClientId, ClientIdVariable, ClientSecretVariable } from "@zitadel/config/idp";
 import { metaSchemaFiles } from "@zitadel/config/meta-schemas";
-import type { idpConnectionConfigSchema } from "@zitadel/config/schemas";
+import type { connectionConfigSchema } from "@zitadel/config/schemas";
 
 import type { ClaimName, PropertyName } from "@/lib/zitadel/names";
 import type { Connection } from "@/lib/zitadel/resources/connections/connection";
@@ -17,7 +17,7 @@ import { isJsonObject, isJsonValue } from "@/lib/zitadel/utils/json";
 /**
  * What a connection holds once the connection contract took its body.
  */
-export type ConnectionValue = ContractValue<typeof idpConnectionConfigSchema>;
+export type ConnectionValue = ContractValue<typeof connectionConfigSchema>;
 
 /**
  * The project-relative path of a connection file.
@@ -145,10 +145,10 @@ export type ConnectionCredentials = {
  * Where `$schema` points in a connection file this library writes.
  *
  * @remarks
- * The meta-schema `zitadel setup` writes under `.zitadel/meta/`, so an editor
+ * The meta-schema `zitadel project create` writes under `.zitadel/meta/`, so an editor
  * validates the file as it is typed.
  */
-export const CONNECTION_SCHEMA_REF = "../meta/idp-connection.json";
+export const CONNECTION_SCHEMA_REF = "../meta/connection.json";
 
 /**
  * A block of a connection whose fields the contract fixes.
@@ -178,7 +178,7 @@ export const CHECKED_BLOCKS: readonly CheckedBlock[] = [
  * The meta-schema the editor validates a connection against, as shipped.
  */
 const CONTRACT_FILE: unknown = metaSchemaFiles().find((entry) => {
-  return entry.name === "idp-connection.json";
+  return entry.name === "connection.json";
 })?.body;
 
 /**

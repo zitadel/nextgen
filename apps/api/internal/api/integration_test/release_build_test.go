@@ -237,10 +237,10 @@ func TestBuildRelease(t *testing.T) {
 		original := helpers.OIDCConnection("google")
 		edited := helpers.OIDCConnection("google")
 		edited.DisplayName = "Google Workspace"
-		build := func(t *testing.T, connection api.IdpConnection) api.BuildReleaseRes {
+		build := func(t *testing.T, connection api.Connection) api.BuildReleaseRes {
 			t.Helper()
 			resp, err := ownClient.BuildRelease(t.Context(), &api.BuildReleaseRequest{
-				Bundle: api.ConfigurationBundle{Idps: []api.IdpConnection{connection}},
+				Bundle: api.ConfigurationBundle{Connections: []api.Connection{connection}},
 			}, ownParams)
 			require.NoError(t, err)
 			return resp
@@ -269,7 +269,7 @@ func TestBuildRelease(t *testing.T) {
 		slashed := helpers.OIDCConnection("google")
 		oidc := slashed.Oidc.Value
 		oidc.Issuer += "/"
-		slashed.Oidc = api.NewOptIdpConnectionOidc(oidc)
+		slashed.Oidc = api.NewOptConnectionOidc(oidc)
 		refused := build(t, slashed)
 		require.IsType(t, &api.BuildReleaseBadRequest{}, refused, helpers.MustMarshal(t, refused))
 		body := refused.(*api.BuildReleaseBadRequest)
@@ -337,6 +337,51 @@ func TestBuildRelease(t *testing.T) {
 		v3 := api.Release(*back.(*api.BuildReleaseCreated))
 		assert.NotEqual(t, pointer.RevisionID, v3.Pointers[indexOfKind(v3.Pointers, api.ReleasePointerKindPolicy)].RevisionID)
 		assert.Equal(t, 12, applied(t))
+	})
+
+	t.Run("refuses mfa_enabled for a schema without passkeys", func(t *testing.T) {
+		own, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		ownClient, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		harness.SetProjectSecretOnApiClient(t, ownClient, own)
+
+		var userSchema api.UserSchema
+		require.NoError(t, userSchema.UnmarshalJSON(fmt.Appendf(nil, `{
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"kind": "user-schema",
+			"metaSchema": "%s/user-schema.json",
+			"objectType": "password-user",
+			"x-auth-methods": {"password": {"enabled": true}},
+			"x-identifier": "email",
+			"properties": {"email": {"type": "string", "format": "email", "x-unique": "project"}}
+		}`, helpers.BuiltinSchemaBaseURL)))
+		resp, err := ownClient.BuildRelease(t.Context(), &api.BuildReleaseRequest{
+			Bundle: api.ConfigurationBundle{
+				Schemas: []api.ConfigurationBundleSchemasItem{{
+					Type:       api.UserSchemaConfigurationBundleSchemasItem,
+					UserSchema: userSchema,
+				}},
+				Policies: []api.PublishPolicyRequest{
+					api.NewAuthenticationPolicyInputPublishPolicyRequest(api.AuthenticationPolicyInput{
+						Policy: api.AuthenticationPolicyNameAuthentication,
+						Config: api.AuthenticationConfig{MfaEnabled: api.NewOptBool(true)},
+					}),
+					api.NewFactorEnrollmentPolicyInputPublishPolicyRequest(api.FactorEnrollmentPolicyInput{
+						Policy: api.FactorEnrollmentPolicyNameFactorEnrollment,
+						Config: api.FactorEnrollmentConfig{
+							FirstEnrollment: api.NewOptFactorEnrollmentConfigFirstEnrollment(api.FactorEnrollmentConfigFirstEnrollmentNone),
+						},
+					}),
+				},
+			},
+		}, api.BuildReleaseParams{ProjectID: api.ProjectID(own.ID)})
+		require.NoError(t, err)
+		require.IsType(t, &api.BuildReleaseBadRequest{}, resp, helpers.MustMarshal(t, resp))
+		body := resp.(*api.BuildReleaseBadRequest)
+		assert.Equal(t, api.ErrorCode(domain.ErrReleaseInvalid(nil, nil).Code), body.Code)
+		assert.Equal(t, "schema password-user: invalid", body.Message)
+		assert.Contains(t, string(body.Details.Value.AdditionalProps["details"]), "passkey")
 	})
 
 	t.Run("refuses a policy its template refuses, and two for one operation", func(t *testing.T) {

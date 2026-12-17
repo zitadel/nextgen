@@ -198,7 +198,7 @@ export class DockerUnavailableError extends LocalServerError {
    */
   constructor(reason: unknown) {
     const detail = errorMessage(reason).trim() || "no reason given";
-    super("docker-unavailable", "E_NETWORK", "Docker is not reachable", { detail });
+    super("docker-unavailable", "E_VALIDATION", "Docker is not reachable", { detail });
     this.name = "DockerUnavailableError";
     this.detail = detail;
   }
@@ -225,7 +225,10 @@ export class PortInUseError extends LocalServerError {
   readonly port: number;
 
   constructor(port: number) {
-    super("port-in-use", "E_PORT_IN_USE", `Port ${String(port)} is already in use`, { port });
+    super("port-in-use", "E_PORT_IN_USE", `Port ${String(port)} is already in use`, {
+      port,
+      server_url: serverUrlFor(port),
+    });
     this.name = "PortInUseError";
     this.port = port;
   }
@@ -233,8 +236,14 @@ export class PortInUseError extends LocalServerError {
 
 /** What a start says when its server did not become ready, by why. */
 const START_FAILURES = {
-  exited: "The server exited before it became healthy",
-  timeout: "The server did not become healthy in time",
+  exited: {
+    kind: "server-exited",
+    message: "Local Zitadel server process exited before becoming healthy",
+  },
+  timeout: {
+    kind: "server-unready",
+    message: "Local Zitadel server did not become healthy",
+  },
 } as const;
 
 /**
@@ -244,12 +253,10 @@ const START_FAILURES = {
  * only explanation of why it failed.
  */
 export class ServerStartError<R extends ServerRecord> extends LocalServerError {
-  readonly reason: "exited" | "timeout";
+  readonly why: "exited" | "timeout";
   readonly record: R;
   readonly cleanup: StopOutcome;
   readonly logTail: string | undefined;
-  /** What identifies the server, from {@link Launcher.describe}. */
-  override readonly details: Readonly<Record<string, unknown>>;
 
   constructor(
     reason: "exited" | "timeout",
@@ -258,23 +265,52 @@ export class ServerStartError<R extends ServerRecord> extends LocalServerError {
     details: Readonly<Record<string, unknown>>,
     logTail?: string,
   ) {
-    super("server-did-not-start", "E_NETWORK", START_FAILURES[reason], details);
+    const { kind, message } = START_FAILURES[reason];
+    const facts = {
+      ...details,
+      server_url: record.server_url,
+      ...(logTail === undefined || logTail === "" ? {} : { log_tail: logTail }),
+    };
+    if (cleanup.status === "failed") {
+      super(
+        "server-start-left-running",
+        "E_NETWORK",
+        `${message}; cleanup did not stop the spawned local runtime`,
+        {
+          startup_error: { code: "E_NETWORK", message, details: facts },
+          stop_result: cleanup,
+        },
+      );
+    } else {
+      super(kind, "E_NETWORK", message, facts);
+    }
     this.name = "ServerStartError";
-    this.reason = reason;
+    this.why = reason;
     this.record = record;
     this.cleanup = cleanup;
     this.logTail = logTail;
-    this.details = details;
   }
 }
+
+/** What a server that would not stop is reported as, by what the run was doing. */
+const STOP_FAILURES = {
+  start: {
+    kind: "existing-server-did-not-stop",
+    message: "Existing local Zitadel server did not stop",
+  },
+  stop: {
+    kind: "server-did-not-stop",
+    message: "The server did not stop",
+  },
+} as const;
 
 /** A server that had to be stopped (to restart or move it) was still running afterwards. */
 export class ServerStopError<R extends ServerRecord> extends LocalServerError {
   readonly record: R;
   readonly outcome: StopOutcome;
 
-  constructor(record: R, outcome: StopOutcome) {
-    super("server-did-not-stop", "E_VALIDATION", "The server did not stop", {
+  constructor(record: R, outcome: StopOutcome, during: "start" | "stop") {
+    super(STOP_FAILURES[during].kind, "E_VALIDATION", STOP_FAILURES[during].message, {
       runtime: record,
       stop_result: outcome,
     });
@@ -366,7 +402,7 @@ export class Lifecycle<R extends ServerRecord> {
       await this.assertFree(requested);
     }
     if (previous) {
-      await this.terminate(previous);
+      await this.terminate(previous, "start");
     }
     const record = await this.launchOnFreePort(
       requested,
@@ -407,7 +443,7 @@ export class Lifecycle<R extends ServerRecord> {
           requested === undefined &&
           attempt < PORT_RACE_RETRIES &&
           !(error instanceof ServerStopError) &&
-          (!(error instanceof ServerStartError) || error.reason === "exited") &&
+          (!(error instanceof ServerStartError) || error.why === "exited") &&
           !(await this.deps.ports.isFree(claim.port))
         ) {
           return undefined;
@@ -445,7 +481,7 @@ export class Lifecycle<R extends ServerRecord> {
     } catch (error) {
       const outcome = await this.terminateQuietly(record);
       if (outcome.status === "failed") {
-        throw new ServerStopError(record, outcome);
+        throw new ServerStopError(record, outcome, "start");
       }
       throw error;
     }
@@ -493,7 +529,7 @@ export class Lifecycle<R extends ServerRecord> {
     if (!record) {
       return { result: "not-running" };
     }
-    const outcome = await this.terminate(record);
+    const outcome = await this.terminate(record, "stop");
     if (outcome.status === "stopped") {
       return { result: "stopped", record };
     } else {
@@ -509,10 +545,10 @@ export class Lifecycle<R extends ServerRecord> {
   }
 
   /** Stops a server, and treats one that will not stop as an error, because starting over it would fight it for its port and data. */
-  private async terminate(record: R): Promise<StopOutcome> {
+  private async terminate(record: R, during: "start" | "stop"): Promise<StopOutcome> {
     const outcome = await this.deps.launcher.terminate(record);
     if (outcome.status === "failed") {
-      throw new ServerStopError(record, outcome);
+      throw new ServerStopError(record, outcome, during);
     }
     return outcome;
   }
@@ -614,5 +650,5 @@ export async function claimFreePort(
 }
 
 function serverUrlFor(port: number): string {
-  return `http://localhost:${String(port)}`;
+  return `http://127.0.0.1:${String(port)}`;
 }

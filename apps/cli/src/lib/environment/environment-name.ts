@@ -1,6 +1,6 @@
-import { ZitadelError } from "@/lib/errors";
 import { Project } from "@/lib/project";
 
+import { EnvironmentError } from "./errors";
 import type { Resolved } from "./types";
 
 /** The environment names a platform build announces, by the variable it sets. */
@@ -51,9 +51,9 @@ export class EnvironmentName implements Resolved {
 
   /**
    * Whether a value is usable as an environment name: the rule the
-   * `.env.<name>.local` paths require, shared with `env add` so a name `--env`
-   * resolves can also be bound. A `..` sequence is refused outright, and so is
-   * `local`, since `.env.local` is setup's development file, and a name ending
+   * `.env.<name>.local` paths require, so a name `--env` resolves can also be
+   * bound by a file. A `..` sequence is refused outright, and so is
+   * `local`, since `.env.local` is `project create`'s development file, and a name ending
    * in `.local`, which would read another environment's `.local` file.
    *
    * @param value - The name to check.
@@ -76,16 +76,15 @@ export class EnvironmentName implements Resolved {
    * @param env - The process environment.
    * @param flag - The `--env` flag, when given.
    * @returns The name, and the source that named it.
-   * @throws {ZitadelError} `E_VALIDATION` when the name is not usable in a path.
+   * @throws {EnvironmentError} `E_VALIDATION` when the name is not usable in a path.
    */
   static resolve(env: NodeJS.ProcessEnv, flag?: string): EnvironmentName {
     const name = new EnvironmentName(EnvironmentName.detect(env, flag));
     if (!EnvironmentName.isValid(name.value)) {
-      throw new ZitadelError("E_VALIDATION", `${name.value} is not a valid environment name`, {
-        hint:
-          `The ${name.source} environment name may use only letters, digits, dot, dash ` +
-          'and underscore, may not contain "..", and may not be `local` or end in `.local`. ' +
-          "Pass a safe --env or set ZITADEL_ENV.",
+      throw new EnvironmentError(`${name.value} is not a valid environment name`, {
+        code: "E_VALIDATION",
+        reason: "environment-name-invalid",
+        details: { environment: name.value, source: name.source },
       });
     }
     return name;
@@ -93,11 +92,11 @@ export class EnvironmentName implements Resolved {
 
   /**
    * The dotenv files read for an environment, highest priority first.
-   * `.env.local` is setup's development project, so only the development
+   * `.env.local` is `project create`'s development project, so only the development
    * environment reads it: another name falling through to it would quietly
    * address the development project.
    *
-   * @param setupFiles - Whether the files setup created are read.
+   * @param setupFiles - Whether the files `project create` created are read.
    * @returns The files' names, in the project's root.
    */
   files(setupFiles: boolean): readonly string[] {

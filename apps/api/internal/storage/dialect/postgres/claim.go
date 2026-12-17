@@ -18,29 +18,44 @@ const (
 
 	markClaimChallengeCompletedStmt = `UPDATE zitadel_nextgen.claim_challenges SET status = 'completed' WHERE id = $1 AND project_id = $2 AND status = 'pending'`
 
-	// personalTeamForUserStmt resolves the user's personal team without any
-	// membership fallback: it picks the user's earliest membership
-	// unconditionally (ORDER BY created_at, team_id LIMIT 1) and returns it only
-	// when both that membership and its team are active. A deactivated earliest
-	// team never falls through to a later membership; zero rows flow to
-	// NoRowFoundError.
-	personalTeamForUserStmt = `SELECT t.project_id, t.id, t.name, t.status, t.created_at, t.updated_at` +
-		` FROM (SELECT project_id, team_id, status FROM zitadel_nextgen.team_memberships` +
-		` WHERE project_id = $1 AND user_id = $2` +
-		` ORDER BY created_at, team_id LIMIT 1) m` +
-		` JOIN zitadel_nextgen.teams t ON t.project_id = m.project_id AND t.id = m.team_id` +
-		` WHERE m.status = 'active' AND t.status = 'active'`
+	// personalTeamForUserStmt resolves the user's personal team: the team
+	// sign-in made for them (teams.personal_owner_user_id), only while both
+	// the team and their membership of it are active. No other team stands
+	// in, whatever roles the user holds; zero rows flow to NoRowFoundError.
+	personalTeamForUserStmt = `SELECT t.project_id, t.id, t.name, t.status, t.created_at, t.updated_at, COALESCE(t.personal_owner_user_id, '')` +
+		` FROM zitadel_nextgen.teams t` +
+		` JOIN zitadel_nextgen.team_memberships m` +
+		` ON m.project_id = t.project_id AND m.team_id = t.id AND m.user_id = t.personal_owner_user_id` +
+		` WHERE t.project_id = $1 AND t.personal_owner_user_id = $2` +
+		` AND t.status = 'active' AND m.status = 'active'`
 
-	// earliestTeamMembershipStmt is the other half of personalTeamForUserStmt:
-	// the same earliest-membership pick, without the active filters and without
-	// the team join. personalTeamForUserStmt answers "may this user claim", so
-	// it collapses "holds no membership" and "personal team is deactivated" into
+	// adoptPersonalTeamStmt records the owner of a personal team made before
+	// teams recorded it, found by its reserved name and the owner's
+	// membership. Customers cannot take that name (refuseReservedTeamName).
+	adoptPersonalTeamStmt = `UPDATE zitadel_nextgen.teams t SET personal_owner_user_id = $2, updated_at = now()` +
+		` WHERE t.project_id = $1 AND lower(t.name) = lower($3) AND t.personal_owner_user_id IS NULL` +
+		` AND EXISTS (SELECT 1 FROM zitadel_nextgen.team_memberships m` +
+		` WHERE m.project_id = t.project_id AND m.team_id = t.id AND m.user_id = $2)`
+
+	// releasePersonalTeamStmt makes the personal team of a deleted user an
+	// ordinary team.
+	releasePersonalTeamStmt = `UPDATE zitadel_nextgen.teams SET personal_owner_user_id = NULL, updated_at = now()` +
+		` WHERE project_id = $1 AND personal_owner_user_id = $2`
+
+	// personalTeamMembershipStmt is the other half of personalTeamForUserStmt:
+	// the user's membership of the team sign-in made for them, whatever its
+	// status. personalTeamForUserStmt answers "may this user claim", so it
+	// collapses "has no personal team" and "personal team is not active" into
 	// one NoRowFoundError. Provisioning has to tell those apart -- the first
 	// needs a team created, the second must be left alone -- so it asks this
-	// question instead. Zero rows here means the user truly holds no membership.
-	earliestTeamMembershipStmt = `SELECT project_id, team_id, user_id, status, created_at, updated_at` +
-		` FROM zitadel_nextgen.team_memberships WHERE project_id = $1 AND user_id = $2` +
-		` ORDER BY created_at, team_id LIMIT 1`
+	// question instead. A personal team without the owner's membership reads
+	// as one they were removed from.
+	personalTeamMembershipStmt = `SELECT t.project_id, t.id, t.personal_owner_user_id,` +
+		` COALESCE(m.status, 'removed'), COALESCE(m.created_at, t.created_at), COALESCE(m.updated_at, t.updated_at)` +
+		` FROM zitadel_nextgen.teams t` +
+		` LEFT JOIN zitadel_nextgen.team_memberships m` +
+		` ON m.project_id = t.project_id AND m.team_id = t.id AND m.user_id = t.personal_owner_user_id` +
+		` WHERE t.project_id = $1 AND t.personal_owner_user_id = $2`
 )
 
 type claimStatements struct{ statement }
@@ -101,9 +116,9 @@ func (s claimStatements) GetPersonalTeamForUser(ctx context.Context, projectID, 
 	return team, nil
 }
 
-// GetEarliestTeamMembership implements [service.ClaimStatements].
-func (s claimStatements) GetEarliestTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error) {
-	rows, err := s.client.Query(ctx, earliestTeamMembershipStmt, projectID, userID)
+// GetPersonalTeamMembership implements [service.ClaimStatements].
+func (s claimStatements) GetPersonalTeamMembership(ctx context.Context, projectID, userID string) (*domain.TeamMembership, error) {
+	rows, err := s.client.Query(ctx, personalTeamMembershipStmt, projectID, userID)
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -112,6 +127,24 @@ func (s claimStatements) GetEarliestTeamMembership(ctx context.Context, projectI
 		return nil, wrapError(err)
 	}
 	return membership, nil
+}
+
+// AdoptPersonalTeam implements [service.ClaimStatements].
+func (s claimStatements) AdoptPersonalTeam(ctx context.Context, projectID, userID, teamName string) error {
+	tag, err := s.client.Exec(ctx, adoptPersonalTeamStmt, projectID, userID, teamName)
+	if err != nil {
+		return wrapError(err)
+	}
+	if tag.RowsAffected() == 0 {
+		return database.NewNoRowFoundError(nil)
+	}
+	return nil
+}
+
+// ReleasePersonalTeam implements [service.ClaimStatements].
+func (s claimStatements) ReleasePersonalTeam(ctx context.Context, projectID, userID string) error {
+	_, err := s.client.Exec(ctx, releasePersonalTeamStmt, projectID, userID)
+	return wrapError(err)
 }
 
 func scanClaimChallenge(row pgx.CollectableRow) (*domain.ClaimChallenge, error) {

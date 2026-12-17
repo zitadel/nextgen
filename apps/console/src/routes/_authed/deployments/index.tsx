@@ -40,7 +40,7 @@ export const Route = createFileRoute("/_authed/deployments/")({
   staticData: {
     view: "list",
     scope: "project",
-    nav: { label: "Deployments", order: 8, icon: Layers3 },
+    nav: { label: "Deployments", order: 9, icon: Layers3 },
   },
   loaderDeps: projectScopeDeps,
   // The live primary deployment is read on its own: the newest page is not

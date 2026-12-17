@@ -199,7 +199,7 @@ export abstract class PinnedCollection<T extends Pinned> extends Collection<T> {
    * Find the document a release pins by a handle.
    *
    * @remarks
-   * Matched by what the document holds, never by its file name: setup writes
+   * Matched by what the document holds, never by its file name: `project create` writes
    * the human-user schema to `default-human-user.json`.
    *
    * @param handle - The handle.
@@ -241,7 +241,7 @@ export abstract class PinnedCollection<T extends Pinned> extends Collection<T> {
       throw new ConflictError(
         `${new Intl.ListFormat("en", { type: "conjunction" }).format(paths)} both hold ${handle}`,
         {
-          hint: "Remove or fix all but one of them, then run the command again.",
+          reason: "duplicate-handle",
           details: { handle, paths },
         },
       );

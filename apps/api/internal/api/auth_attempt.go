@@ -10,13 +10,16 @@ import (
 	"github.com/zitadel/nextgen/internal/service"
 )
 
-func (h Handler) CreateAuthAttempt(ctx context.Context, req *api.CreateAuthAttemptRequest) (api.CreateAuthAttemptRes, error) {
+// CreateAuthAttempt takes a project secret, which the security handler holds
+// to the path's project. The path is checked here too, so the attempt can never
+// land in another project than the URL names.
+func (h Handler) CreateAuthAttempt(ctx context.Context, req *api.CreateAuthAttemptRequest, params api.CreateAuthAttemptParams) (api.CreateAuthAttemptRes, error) {
 	scopeCtx, ok := GetScopeContext(ctx)
 	if !ok {
 		return nil, domain.ErrAuthUnauthorized(nil)
 	}
-	if bodyProjectID := string(req.GetProjectID()); bodyProjectID != "" && bodyProjectID != scopeCtx.ProjectID {
-		return nil, domain.ErrProjectMismatch()
+	if err := holdSecretToPathProject(scopeCtx, params.ProjectID); err != nil {
+		return nil, err
 	}
 
 	// The caller may send the console's Origin. The attempt follows the newest
@@ -41,12 +44,31 @@ func (h Handler) CreateAuthAttempt(ctx context.Context, req *api.CreateAuthAttem
 	if err != nil {
 		return nil, err
 	}
+	// An attempt for a session starts with the checks of that session.
+	if err := h.authAttemptService.CheckRequirements(ctx, attempt, false); err != nil {
+		return nil, err
+	}
 	return authAttemptToAPI(attempt), nil
 }
 
 func (h Handler) GetAuthAttempt(ctx context.Context, params api.GetAuthAttemptParams) (api.GetAuthAttemptRes, error) {
 	scopeCtx, _ := GetScopeContext(ctx)
-	attempt, err := h.authAttemptService.GetByID(ctx, scopeCtx.ProjectID, string(params.AttemptID))
+	if err := holdSecretToPathProject(scopeCtx, params.ProjectID); err != nil {
+		return nil, err
+	}
+	attempt, err := h.visibleAuthAttempt(ctx, scopeCtx.ProjectID, string(params.AttemptID))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.authAttemptService.CheckRequirements(ctx, attempt, false); err != nil {
+		return nil, err
+	}
+	return authAttemptToAPI(attempt), nil
+}
+
+// visibleAuthAttempt reads an attempt the attempt API may act on.
+func (h Handler) visibleAuthAttempt(ctx context.Context, projectID, attemptID string) (*domain.AuthAttempt, error) {
+	attempt, err := h.authAttemptService.GetByID(ctx, projectID, attemptID)
 	if err != nil {
 		return nil, err
 	}
@@ -55,14 +77,20 @@ func (h Handler) GetAuthAttempt(ctx context.Context, params api.GetAuthAttemptPa
 		// attempt-surface resource: it stays invisible here.
 		return nil, domain.ErrAuthAttemptNotFound()
 	}
-	return authAttemptToAPI(attempt), nil
+	return attempt, nil
 }
 
 func (h Handler) CreateAuthAttemptChallenge(ctx context.Context, req *api.IssueChallengeRequest, params api.CreateAuthAttemptChallengeParams) (api.CreateAuthAttemptChallengeRes, error) {
 	scopeCtx, _ := GetScopeContext(ctx)
+	if err := holdSecretToPathProject(scopeCtx, params.ProjectID); err != nil {
+		return nil, err
+	}
 
 	challenge, err := challengeRequestToChallenge(req)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := h.visibleAuthAttempt(ctx, scopeCtx.ProjectID, string(params.AttemptID)); err != nil {
 		return nil, err
 	}
 
@@ -84,9 +112,15 @@ func (h Handler) CreateAuthAttemptChallenge(ctx context.Context, req *api.IssueC
 
 func (h Handler) VerifyAuthAttemptChallenge(ctx context.Context, req *api.VerifyChallengeRequest, params api.VerifyAuthAttemptChallengeParams) (api.VerifyAuthAttemptChallengeRes, error) {
 	scopeCtx, _ := GetScopeContext(ctx)
+	if err := holdSecretToPathProject(scopeCtx, params.ProjectID); err != nil {
+		return nil, err
+	}
 
 	proof, err := verifyRequestToProof(req)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := h.visibleAuthAttempt(ctx, scopeCtx.ProjectID, string(params.AttemptID)); err != nil {
 		return nil, err
 	}
 	attempt, err := h.authAttemptService.VerifyProof(ctx, service.VerifyProofInput{
@@ -98,11 +132,17 @@ func (h Handler) VerifyAuthAttemptChallenge(ctx context.Context, req *api.Verify
 	if err != nil {
 		return nil, err
 	}
+	if err := h.authAttemptService.CheckRequirements(ctx, attempt, false); err != nil {
+		return nil, err
+	}
 	return authAttemptToAPI(attempt), nil
 }
 
 func (h Handler) CreateAuthAttemptHandoff(ctx context.Context, params api.CreateAuthAttemptHandoffParams) (api.CreateAuthAttemptHandoffRes, error) {
 	scopeCtx, _ := GetScopeContext(ctx)
+	if err := holdSecretToPathProject(scopeCtx, params.ProjectID); err != nil {
+		return nil, err
+	}
 	input := service.HandoffInput{
 		ProjectID: scopeCtx.ProjectID,
 		AttemptID: string(params.AttemptID),
@@ -313,6 +353,7 @@ func authAttemptErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrAuthAttemptInvalidState().Code,
 		domain.ErrAuthAttemptAlreadyCompleted().Code,
 		domain.ErrAuthAttemptNotCompleted().Code,
+		domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code,
 		domain.ErrAuthAttemptStaleChallenge().Code,
 		domain.ErrAuthAttemptAlreadyHandedOff().Code,
 		domain.ErrAuthAttemptProofRejected(nil).Code:
@@ -320,4 +361,15 @@ func authAttemptErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	default:
 		return internalErrorResponse(err)
 	}
+}
+
+// holdSecretToPathProject refuses a runtime call whose path names another
+// project than the calling secret's. The security handler already refuses it
+// (auth.project_mismatch); this keeps the handler from acting on its own
+// project for a URL that names another.
+func holdSecretToPathProject(scopeCtx ScopeContext, pathProject api.ProjectID) error {
+	if string(pathProject) != scopeCtx.ProjectID {
+		return domain.ErrProjectMismatch()
+	}
+	return nil
 }

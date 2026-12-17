@@ -47,6 +47,7 @@ export {
   UnusableSettingError,
 } from "@/lib/zitadel/errors";
 export { Flow, Flows, type IncomingTransition } from "@/lib/zitadel/resources/flows";
+export { PASSWORD_FIELD } from "@/lib/zitadel/resources/flows/types";
 export {
   claimName,
   environmentVariable,
@@ -59,6 +60,7 @@ export {
 } from "@/lib/zitadel/names";
 export { ensureOauthEnabled, OAuthSettings } from "@/lib/zitadel/resources/oauth";
 export {
+  AUTHENTICATION_POLICY_NAME,
   CLIENT_ADMISSION_POLICY_NAME,
   PASSWORD_POLICY_NAME,
   PasswordPolicy,
@@ -68,7 +70,6 @@ export {
   PolicyTest,
   SignupPolicy,
   SIGN_UP_POLICY_NAME,
-  type PasswordMinLength,
   type PolicyCase,
   type PolicyCaseResult,
   type PolicyConfig,
@@ -77,7 +78,6 @@ export {
 } from "@/lib/zitadel/resources/policies";
 export {
   Schemas,
-  TOGGLEABLE_METHODS,
   UserSchema,
   type EnabledMethods,
   type ForceOptions,
@@ -103,8 +103,6 @@ export {
   type JsonObject,
   type JsonValue,
   type Scaffold,
-  type ScaffoldedConnection,
-  type ScaffoldedProvider,
   type ScaffoldOptions,
   type StoredFile,
   RELEASE_POLICY_GLOBS,

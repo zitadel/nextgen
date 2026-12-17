@@ -13,7 +13,7 @@ to check progress.
 
 - **A new schema revision.** Edit `.zitadel/schemas/*.json` and
   [deploy](/docs/guides/deploy). The next section explains what each step does.
-- **The CLI and a project from `zitadel setup`.** Run
+- **The CLI and a project from `project create`.** Run
   `npx @zitadel/cli@latest doctor` to check the project state
   ([Deploy](/docs/guides/deploy#before-you-start) lists what the CLI reads).
 - **The target revision's ID.** Read it from
@@ -91,7 +91,7 @@ shows adding a field to the register step.
 ## Migrate a user
 
 Send the target revision as `schema` and the attribute changes as `attributes`
-to `PATCH /users/{user_id}` (see [Users](/docs/reference/api/users)). The CLI
+to `PATCH /projects/{project_id}/users/{user_id}` (see [Users](/docs/reference/api/users)). The CLI
 sends the same request:
 
 ```sh
@@ -212,7 +212,7 @@ npx @zitadel/cli@latest user update <user_id> \
   --dry-run --json
 ```
 
-This sends the same request to `PATCH /users/{user_id}` with `"dry_run": true` in the body,
+This sends the same request to `PATCH /projects/{project_id}/users/{user_id}` with `"dry_run": true` in the body,
 and it needs the same permission. A refused request gets the same answer as a
 real one. A valid request answers `200` with the user as the migration would
 leave them, in `data.result` from the CLI.
@@ -265,7 +265,7 @@ npx @zitadel/cli@latest user list \
 spread over revisions now, not who was migrated: a user created on the newest
 revision was never migrated, and still counts.
 
-The same filters work on `POST /users/query` (see
+The same filters work on `POST /projects/{project_id}/users/query` (see
 [Users](/docs/reference/api/users)).
 
 ## Roll back a deploy

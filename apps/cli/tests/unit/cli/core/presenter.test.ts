@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, vi } from "vitest";
+import { afterEach, describe, expect } from "vitest";
 
 import { Presenter, type PresentedRun } from "@/cli/core/presenter";
 import { prose, rows } from "@/lib/oclif/rendering";
@@ -32,11 +32,6 @@ const OWN = "own rendering";
  * A command that deploys, which a result suggests.
  */
 const DEPLOY = aSuggest({}, VERSION)({ id: "deploy" });
-
-/**
- * The words the skills offer opens on.
- */
-const SKILLS_OFFER = "Using an AI coding agent?";
 
 /**
  * A run, and what it wrote, in arrays the test owns.
@@ -95,7 +90,6 @@ function aRig(overrides: Partial<PresentedRun> = {}): Rig {
     ),
     version: VERSION,
     wizard: false,
-    skillsOffered: false,
     dryRun: false,
     suggest: aSuggest({}, VERSION),
     log: (text) => {
@@ -337,45 +331,6 @@ describe("Presenter.present", () => {
       });
 
       expect(written.join("\n")).not.toContain("acme.example.com");
-    });
-  });
-
-  describe("the skills offer", () => {
-    it("is made when the run changed something and the offer is still open", async ({ dir }) => {
-      vi.stubEnv("XDG_CONFIG_HOME", dir);
-      const { run, written } = aRig({ wizard: true, skillsOffered: true });
-
-      await offTerminal(async () => {
-        return new Presenter(run).present(anOk());
-      });
-
-      expect(written.join("\n")).toContain(SKILLS_OFFER);
-    });
-
-    it("is not made when the offer has been made before", async ({ dir }) => {
-      vi.stubEnv("XDG_CONFIG_HOME", dir);
-      const { run, written } = aRig({ wizard: true, skillsOffered: false });
-
-      await offTerminal(async () => {
-        return new Presenter(run).present(anOk());
-      });
-
-      expect(written.join("\n")).not.toContain(SKILLS_OFFER);
-    });
-
-    it("is kept for a later run when this one skipped", async ({ dir }) => {
-      vi.stubEnv("XDG_CONFIG_HOME", dir);
-      const { run, written } = aRig({ wizard: true, skillsOffered: true });
-
-      await offTerminal(async () => {
-        return new Presenter(run).present({
-          status: "skipped",
-          reason: "nothing-to-do",
-          summary: { title: "Nothing to do", sections: [] },
-        });
-      });
-
-      expect(written.join("\n")).not.toContain(SKILLS_OFFER);
     });
   });
 });

@@ -1,12 +1,14 @@
 # CLI journey (`e2e/journey`)
 
-Fresh-app Playwright coverage for the customer local setup journey.
+Playwright coverage for the customer's local journey: an app gets sign-in
+from a new project, on the published packages.
 
-This project is private test infrastructure. It does not test the checked-in
-demo apps. Instead, it builds the current workspace packages, publishes packed
-tarballs to a temporary registry, creates empty app directories outside the
-repo, runs the customer local CLI flow through `npx`, starts the generated apps,
-and verifies that real users can register, log out, and log in again across
+This project is private test infrastructure. It builds the current workspace
+packages, publishes packed tarballs to a temporary registry, copies each
+framework's conformance app (`conformance/fixtures/<id>`, the app wired as its
+SDK's skill says) outside the repo as a customer's app, installs it from that
+registry, links it to a new project through `npx` the way an agent does with
+the `zitadel-add-login` skill, starts it, and verifies that real users can register, log out, and log in again across
 every supported framework: the SPA families (React, Vue, Angular, Solid,
 Svelte, Qwik) and the meta-frameworks (Next, Nuxt, SvelteKit, TanStack Start,
 SolidStart, Qwik Router). `scripts/frameworks.mjs` is the authoritative list.
@@ -28,12 +30,15 @@ The default mode runs the full framework matrix in parallel. It uses the
 4. Start Verdaccio as a Node process with npmjs proxying enabled.
 5. Publish tarballs to Verdaccio with `alpha` and `latest` tags.
 6. Install `@zitadel/cli` and `@zitadel/server` from the temporary registry.
-7. Create one empty app directory per selected framework in a temporary directory.
+7. Copy each selected framework's conformance app into a temporary directory,
+   without its lane files, its `@zitadel/*` packages at `latest` and its
+   `catalog:` versions spelled out, then `npm install` it from the registry.
 8. Run `npx <cli-package>@latest doctor --runtime binary --non-interactive --json`.
 9. Run `npx <cli-package>@latest start --runtime binary --non-interactive --json`.
-10. Run `npx <cli-package>@latest setup --framework <id> --server local --non-interactive --json`.
-11. Start each generated app on `localhost`.
-12. Run the Playwright tests with one worker per framework journey.
+10. Run `npx <cli-package>@latest project create --origin http://localhost:<port> --server local --public-prefix <prefix> --non-interactive --json`.
+11. Run `npx <cli-package>@latest deploy --message "Default configuration" --non-interactive --json`.
+12. Start each app on `localhost`.
+13. Run the Playwright tests with one worker per framework journey.
 
 ### Options
 
@@ -42,7 +47,6 @@ turbo run journey --filter=@zitadel/e2e -- --keep
 turbo run journey --filter=@zitadel/e2e -- --work-dir /tmp/zitadel-journey
 turbo run journey --filter=@zitadel/e2e -- --runtime docker --image nextgen:local
 turbo run journey --filter=@zitadel/e2e -- --framework next
-turbo run journey --filter=@zitadel/e2e -- --preexisting-app
 turbo run journey --filter=@zitadel/e2e -- --framework vue --remote
 turbo run journey --filter=@zitadel/e2e -- --concurrency 2
 turbo run journey --filter=@zitadel/e2e -- --tarballs-dir dist/release/<version>/npm
@@ -54,19 +58,13 @@ One CI journey alone, on the release's npm tarballs as CI runs it:
 - `--framework <id>` runs one framework (any id in `frameworkIds` in
   `scripts/frameworks.mjs`, e.g. `next`, `sveltekit`, `qwik-router`) instead of
   the full matrix.
-- `--suite frameworks|testkit` selects the lane: `frameworks` (default) runs
-  the scaffold journey matrix; `testkit` runs the suite `zitadel tests add`
-  writes, on `@zitadel/testing`.
-- `--preexisting-app` seeds the minimal host app from
-  `fixtures/preexisting/<framework>` before running setup, so the scaffolded
-  pages take the `variant="widget"` posture inside the host app's own shell
-  (ADR 044). Defaults the matrix to `next` and `nuxt` — the posture is scoped
-  to the route-based frameworks.
-- `--remote` runs setup with `--server https://zitadel.test:<port>`, a local
+- `--preset <id>` passes a sign-in preset to `project create` (e.g.
+  `passkey-first`).
+- `--remote` runs `project create` with `--server https://zitadel.test:<port>`, a local
   https edge (`scripts/https-edge.mjs`) in front of the same local runtime,
   instead of `--server local`. The edge behaves like Vercel's: it completes
   TLS only for `zitadel.test`, routes by `Host`, and overwrites
-  `X-Forwarded-*`. So the generated app reaches its server the way it reaches a
+  `X-Forwarded-*`. So the app reaches its server the way it reaches a
   hosted deployment, and a dev proxy that only works over plain http fails.
   Needs `openssl` on the PATH to mint the edge's certificate.
 - `--concurrency <n>` controls local framework parallelism. The default is `5`.
@@ -106,57 +104,55 @@ Every runner line starts with the time since the runner started
 (`[journey-local 1:12]`), so the log reads as a timeline even where a task
 runner prints a task's output only when it ends. Once the lanes have finished,
 passed or failed, the runner prints a table: a row per lane with when it began,
-the seconds each phase took (the mock OIDC provider's start, doctor, start,
-setup, the drift probe, the testkit's stop, install and `tests add`, app start, Playwright,
+the seconds each phase took (the mock OIDC provider's start, the app's copy
+and install, doctor, start, project create, deploy, app start, Playwright,
 teardown) and the phase a failed lane failed in, and a line with the shared
 steps before the lanes (Playwright browsers, the registry). In GitHub Actions
 the table also goes to the job summary. `scripts/timings.mjs` defines the
-phases; prepare-app records its CLI steps in `timings.json` in the lane's work
+phases; prepare-app records its steps in `timings.json` in the lane's work
 dir, which the runner reads.
 
 ## CI gate
 
 The required PR CI job runs the framework matrix against the default binary
-runtime, one cached turbo task per journey: setup runs each framework CLI at
-the CLI's pin, so a pass holds until the repo changes. The matrix skips
+runtime, one cached turbo task per journey: the app it copies is in its key,
+so a pass holds until the repo changes. The matrix skips
 SvelteKit, TanStack Start, SolidStart and Qwik Router
 (`ciExcludedFrameworkIds` in `scripts/frameworks.mjs` says why).
-They stay registered and run by hand with `--framework`. It does not use public Zitadel packages or GHCR images; it publishes
-the current workflow's package tarballs to Verdaccio and runs the same `npx`
-local setup flow against the generated app. The Docker fallback journey remains
+They stay registered and run by hand with `--framework`; the conformance lane
+covers their apps on every change. It does not use public Zitadel packages or
+GHCR images; it publishes the current workflow's package tarballs to Verdaccio
+and runs the same `npx` flow against the copied app. The Docker fallback journey remains
 an opt-in local/manual check via
 `turbo run journey --filter=@zitadel/e2e -- --runtime docker --image <docker-tag>`. Private
 support packages such as design tokens are bundled into the public packages
 that need them and must not be uploaded or published.
 
 Failure diagnostics intentionally stay small: Playwright report/output,
-doctor/start/setup JSON and stderr, local runtime metadata/logs, metadata,
-generated app `package.json` and lockfile, Verdaccio logs, and
-generated app logs. Do not upload generated app `node_modules` or framework
-build directories.
+the npm install log, doctor/start/project create/deploy JSON and stderr, local
+runtime metadata/logs, metadata, the app's `package.json` and lockfile,
+Verdaccio logs, and the app's logs. Do not upload the app's `node_modules` or
+framework build directories.
 
 ## Coverage
 
 Each framework suite is serial and one-worker because every test in that suite
-shares the same fresh backend and generated app instance. Local all-framework
+shares the same fresh backend and app instance. Local all-framework
 runs execute framework suites in parallel.
 
-- CLI local setup contract: doctor, start, and setup exit successfully, stdout
-  parses as JSON, `status` is `ok`, the generated app depends on the local SDK
-  package, and Zitadel packages resolve from the temporary registry.
+- CLI contract: doctor, start, project create and deploy exit successfully,
+  stdout parses as JSON, `status` is `ok`, project create prints the project's
+  id and not its secret, which is in `.zitadel/secret` and `.env.local`, the
+  app depends on the SDK package, and Zitadel packages resolve from the
+  temporary registry.
 - Password-only account: register with email/password, skip passkey setup, log
   out, and log in again with password.
 - Passkey account (`--preset passkey-first` only): register through the entry
   step's email fallback with a passkey, log out, and log in again with one tap.
   The default `password-first` flow offers no passkey action, so this journey
   does not apply to it.
-- Pre-existing-app lane (`--preexisting-app`, Next and Nuxt): setup against the
-  seeded host app emits `variant="widget"` + `theme="auto"` pages, records
-  `posture` in the scaffold manifest, keeps the host's own homepage and shell,
-  and the same register/logout/login journeys run through the widget-posture
-  pages inside the host layout (ADR 044).
 - Remote https lane (`--remote`; in CI: React, `--preset passkey-first`): the
-  passkey journey runs through the generated dev proxy against the local https
+  passkey journey runs through the app's dev proxy against the local https
   edge. The edge answers only to `zitadel.test` and replaces the forwarded
   headers, as the hosted cloud does, so this lane proves the proxy addresses
   the server by its own name. It also proves the server still binds passkeys

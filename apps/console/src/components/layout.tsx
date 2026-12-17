@@ -14,14 +14,21 @@ import { cn } from "@/lib/utils";
  */
 export function Page({
   children,
+  width = "default",
   fill = false,
   besideSheet = false,
 }: {
   children: ReactNode;
   /**
+   * How wide the screen's content may grow, centred in the main area:
+   * `default` to 1120px, `narrow` to 704px (settings forms), `full` to the
+   * main area less its gutters (a table whose columns want the room).
+   */
+  width?: PageWidth;
+  /**
    * On a desktop, exactly the height under the 56px top bar, as a column, so a
    * child with `flex-1 min-h-0` takes what is left instead of guessing it from
-   * `100vh` (Branding's preview). Content too tall for it still spills over
+   * `100vh` (Branding's card). Content too tall for it still spills over
    * and the page scrolls, so a short window keeps its minimum heights.
    */
   fill?: boolean;
@@ -34,19 +41,28 @@ export function Page({
   besideSheet?: boolean;
 }) {
   return (
-    <div className={cn(PAGE, fill && PAGE_FILL, besideSheet && PAGE_BESIDE_SHEET)}>{children}</div>
+    <div
+      className={cn(PAGE, PAGE_WIDTH[width], fill && PAGE_FILL, besideSheet && PAGE_BESIDE_SHEET)}
+    >
+      {children}
+    </div>
   );
 }
 
-const PAGE = "px-4 pt-4 pb-8 lg:pt-5";
-const PAGE_FILL = "lg:flex lg:h-[calc(100svh-3.5rem)] lg:flex-col";
-/** The sheets' 520px (`sm:max-w-130`) and the page's 16px gutter. */
-const PAGE_BESIDE_SHEET = "xl:pr-134";
+export type PageWidth = "default" | "narrow" | "full";
 
-/** The fixed column every settings screen renders in, centred in the main area. */
-export function SettingsColumn({ children }: { children: ReactNode }) {
-  return <div className="mx-auto w-full max-w-(--zl-container-settings)">{children}</div>;
-}
+const PAGE = "mx-auto w-full px-4 pt-4 pb-8 lg:px-6 lg:pt-5";
+/** The content's width and the two gutters the page pads it with: 16px, 24px at `lg`. */
+const PAGE_WIDTH: Record<PageWidth, string> = {
+  default:
+    "max-w-[calc(var(--zl-container-page-default)+(--spacing(8)))] lg:max-w-[calc(var(--zl-container-page-default)+(--spacing(12)))]",
+  narrow:
+    "max-w-[calc(var(--zl-container-settings)+(--spacing(8)))] lg:max-w-[calc(var(--zl-container-settings)+(--spacing(12)))]",
+  full: "",
+};
+const PAGE_FILL = "lg:flex lg:h-[calc(100svh-3.5rem)] lg:flex-col";
+/** The sheets' 520px (`sm:max-w-130`) and the page's 24px gutter. */
+const PAGE_BESIDE_SHEET = "xl:pr-136";
 
 /**
  * 12-column content grid with a 24px gutter. Column count

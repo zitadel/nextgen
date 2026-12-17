@@ -22,13 +22,6 @@ interface ImportMetaEnv {
    * whose functions are still mocks (src/index.ts).
    */
   readonly CLOUD_STAGE: string;
-  /**
-   * The Datadog RUM application the console reports to; RUM is off while it is
-   * empty (src/datadog-rum.ts).
-   */
-  readonly CONSOLE_DATADOG_RUM_APPLICATION_ID: string;
-  /** The Datadog site (`DD_SITE`, from the Vercel integration), `datadoghq.eu` when unset. */
-  readonly CONSOLE_DATADOG_SITE: string;
 }
 
 interface ImportMeta {

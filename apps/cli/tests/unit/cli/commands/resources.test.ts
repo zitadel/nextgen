@@ -8,10 +8,9 @@ import {
   type ListEventsParams,
   type ListSchemas200,
   type ListSchemasParams,
-  QueryGrantsBodyFilterItemOperation,
+  QueryRoleAssignmentsBodyFilterItemOperation,
   QueryApplicationsBodyFilterItemOperation,
-  QueryIdpsBodyFilterItemOperation,
-  QueryProjectsBodyFilterItemOperation,
+  QueryConnectionsBodyFilterItemOperation,
   QuerySessionsBodyFilterItemOperation,
   QueryTeamsBodyFilterItemOperation,
   type QueryUsers200,
@@ -59,6 +58,10 @@ import {
   type ResourceDescriptor,
 } from "@/cli/core/crud";
 import { expectedPublicCliCommand, parseJson, runCliForTest } from "@tests/helpers/run-cli";
+import { projectOf } from "@tests/helpers/api-answers";
+import { aSignIn } from "@tests/helpers/sign-in";
+import { SignInStore, signInsPath } from "@/lib/sign-in/store";
+import { telemetryConfigDir } from "@/lib/telemetry/identity";
 
 const SERVER = "https://preview.zitadel.com";
 const OPERATIONS = ["equals", "greater_than"] as const;
@@ -110,11 +113,11 @@ describe("resource registry", () => {
     for (const [topic, resource] of entries()) {
       expect(COMMANDS[`${topic}:list`], `${topic}:list`).toBeDefined();
       expect(COMMANDS[`${topic}:get`], `${topic}:get`).toBeDefined();
-      // `release` and `application` mix generated reads (list/get) with
-      // hand-written create under one singular topic, so the "a write command
-      // exists iff the registry declares it" invariant does not hold — those
-      // creates live in src/index.ts.
-      if (topic === "release" || topic === "application") {
+      // `release`, `application` and `project` mix generated reads (list/get)
+      // with hand-written create under one singular topic, so the "a write
+      // command exists iff the registry declares it" invariant does not hold —
+      // those creates live in src/index.ts.
+      if (topic === "release" || topic === "application" || topic === "project") {
         continue;
       }
       expect(Boolean(COMMANDS[`${topic}:create`])).toBe(Boolean(resource.create));
@@ -131,8 +134,8 @@ describe("resource registry", () => {
     ["team:create", { action: "create", resource_type: "team" }],
     ["team:update", { action: "update", resource_type: "team" }],
     ["team:deactivate", { action: "deactivate", resource_type: "team" }],
-    ["grant:create", { action: "create", resource_type: "grant" }],
-    ["grant:delete", { action: "delete", resource_type: "grant" }],
+    ["role-assignment:create", { action: "create", resource_type: "role_assignment" }],
+    ["role-assignment:delete", { action: "delete", resource_type: "role_assignment" }],
     ["user:list", {}],
     ["user:get", {}],
     ["session:revoke", {}],
@@ -151,9 +154,15 @@ describe("resource registry", () => {
     });
   });
 
-  it("gives every generated command --env and --env-file, and no --environment flag", () => {
+  it("gives every generated project command --env and --env-file, and no --environment flag", () => {
+    // Your projects and the platform's own accounts act as you and name no
+    // project's environment; "the platform's own accounts act as you" covers
+    // them.
     const generated = Object.entries(COMMANDS).filter(
-      ([, command]) => definitionOf(command) !== undefined,
+      ([id, command]) =>
+        definitionOf(command) !== undefined &&
+        !id.startsWith("platform:") &&
+        !id.startsWith("project:"),
     );
     expect(generated.length).toBeGreaterThan(0);
     for (const [id, command] of generated) {
@@ -174,9 +183,9 @@ describe("resource registry", () => {
     await writeFile(file, "ZITADEL_PROJECT_ID=proj_staging\nZITADEL_PROJECT_SECRET=sk_staging\n");
     const seen: { project: string | null; authorization: string | null }[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/teams/query`, ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/teams/query`, ({ request }) => {
         seen.push({
-          project: new URL(request.url).searchParams.get("project_id"),
+          project: projectOf(request.url),
           authorization: request.headers.get("authorization"),
         });
         return HttpResponse.json({ teams: [] });
@@ -262,7 +271,7 @@ describe("resource registry", () => {
     }
     // Guard against this check quietly covering nothing, which is what it did
     // when the registry shape changed underneath it.
-    expect(checked.length).toBe(7);
+    expect(checked.length).toBe(10);
   });
 });
 
@@ -310,7 +319,7 @@ describe("user list", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, async ({ request }) => {
         bodies.push(await request.json());
         expect(request.headers.get("authorization")).toBe("Bearer sk_proj_test_full");
         return HttpResponse.json({
@@ -358,7 +367,7 @@ describe("user list", () => {
     await makeProject(cwd);
     const tokens: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, async ({ request }) => {
         const body = (await request.json()) as { page_token?: string };
         tokens.push(body.page_token ?? null);
         return body.page_token
@@ -380,7 +389,7 @@ describe("user list", () => {
     const tokens: unknown[] = [];
     server.use(
       http.post<never, { page_token?: string }>(
-        `${SERVER}/api/v1/users/query`,
+        `${SERVER}/api/v1/projects/:projectId/users/query`,
         async ({ request }) => {
           const body = await request.json();
           tokens.push(body.page_token ?? null);
@@ -403,7 +412,7 @@ describe("user list", () => {
     await makeProject(cwd);
     const tokens: (string | null)[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/events`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/events`, ({ request }) => {
         const token = new URL(request.url).searchParams.get("page_token");
         tokens.push(token);
         return HttpResponse.json({
@@ -424,7 +433,7 @@ describe("user list", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({
           users: [{ ...user("user_1"), identifier: "a\u001b[2J" }],
           next_page_token: "p\u001b2",
@@ -457,7 +466,7 @@ describe("user list", () => {
   it("emits tab-separated rows when stdout is not a terminal", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1"), user("user_2")] }),
       ),
     );
@@ -488,7 +497,7 @@ describe("user list", () => {
   it("takes --plain to force the machine form", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -510,7 +519,11 @@ describe("user list", () => {
 describe("get rendering", () => {
   it("lays the record out field by field on a terminal", async ({ server, dir: cwd, terminal }) => {
     await makeProject(cwd);
-    server.use(http.get(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))));
+    server.use(
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
+    );
 
     terminal.tty(true);
 
@@ -537,7 +550,11 @@ describe("get rendering", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    server.use(http.get(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))));
+    server.use(
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
+    );
 
     const res = await runCliForTest([
       "user",
@@ -560,7 +577,11 @@ describe("get rendering", () => {
 
   it("takes --fields on a terminal too", async ({ server, dir: cwd, terminal }) => {
     await makeProject(cwd);
-    server.use(http.get(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))));
+    server.use(
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
+    );
 
     terminal.tty(true);
 
@@ -588,7 +609,7 @@ describe("get rendering", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/policies/pol_1`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/policies/pol_1`, () =>
         HttpResponse.json({
           id: "pol_1",
           revision_id: "polrev_1",
@@ -625,7 +646,7 @@ describe("get rendering", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/policies/pol_1`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/policies/pol_1`, () =>
         HttpResponse.json({
           id: "pol_1",
           revision_id: "polrev_1",
@@ -670,8 +691,8 @@ describe("policy", () => {
   it("gets a policy by id", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/policies/pol_1`, ({ request }) => {
-        expect(new URL(request.url).searchParams.get("project_id")).toBe("proj_test");
+      http.get(`${SERVER}/api/v1/projects/:projectId/policies/pol_1`, ({ request }) => {
+        expect(projectOf(request.url)).toBe("proj_test");
         return HttpResponse.json(policy);
       }),
     );
@@ -686,7 +707,7 @@ describe("policy", () => {
     await makeProject(cwd);
     const queries: URLSearchParams[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/policies`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/policies`, ({ request }) => {
         queries.push(new URL(request.url).searchParams);
         return HttpResponse.json({ policies: [policy], next_page_token: null });
       }),
@@ -705,7 +726,7 @@ describe("policy", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/policies`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/policies`, () =>
         HttpResponse.json({ policies: [], next_page_token: null }),
       ),
     );
@@ -731,7 +752,7 @@ describe("policy", () => {
     await makeProject(cwd);
     const queries: URLSearchParams[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/policies`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/policies`, ({ request }) => {
         queries.push(new URL(request.url).searchParams);
         return HttpResponse.json({ policies: [policy], next_page_token: null });
       }),
@@ -748,7 +769,11 @@ describe("policy", () => {
 describe("user get / create / update / delete", () => {
   it("gets one user by id", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
-    server.use(http.get(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))));
+    server.use(
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
+    );
     const res = await run(cwd, ["user", "get", "user_1"]);
     expect(res.exitCode).toBe(0);
     const json = parseJson(res.stdout) as { data: { id: string } };
@@ -758,7 +783,7 @@ describe("user get / create / update / delete", () => {
   it("maps a platform 404 to E_NOT_FOUND", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/users/user_missing`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_missing`, () =>
         HttpResponse.json({ code: "user.not_found", message: "no such user" }, { status: 404 }),
       ),
     );
@@ -775,7 +800,7 @@ describe("user get / create / update / delete", () => {
     const urls: string[] = [];
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/users`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/users`, async ({ request }) => {
         urls.push(request.url);
         bodies.push(await request.json());
         return HttpResponse.json(user("user_new"), { status: 201 });
@@ -788,7 +813,7 @@ describe("user get / create / update / delete", () => {
       JSON.stringify({ schema: "sch_default", attributes: { email: "new@example.com" } }),
     ]);
     expect(res.exitCode).toBe(0);
-    expect(new URL(urls.at(-1) ?? "").searchParams.get("project_id")).toBe("proj_test");
+    expect(projectOf(urls.at(-1) ?? "")).toBe("proj_test");
     expect(bodies.at(-1)).toEqual({
       schema: "sch_default",
       attributes: { email: "new@example.com" },
@@ -803,7 +828,7 @@ describe("user get / create / update / delete", () => {
     const file = join(cwd, "user.json");
     await writeFile(file, JSON.stringify({ schema: "sch_default", attributes: {} }));
     server.use(
-      http.post(`${SERVER}/api/v1/users`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users`, () =>
         HttpResponse.json(user("user_file"), { status: 201 }),
       ),
     );
@@ -855,7 +880,7 @@ describe("user get / create / update / delete", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"));
       }),
@@ -878,7 +903,7 @@ describe("user get / create / update / delete", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"));
       }),
@@ -908,7 +933,7 @@ describe("user get / create / update / delete", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"));
       }),
@@ -935,7 +960,7 @@ describe("user get / create / update / delete", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, () =>
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
         HttpResponse.json(
           {
             code: "req.invalid",
@@ -975,7 +1000,7 @@ describe("user get / create / update / delete", () => {
     await makeProject(cwd);
     const hits: true[] = [];
     server.use(
-      http.delete(`${SERVER}/api/v1/users/user_1`, () => {
+      http.delete(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () => {
         hits.push(true);
         return new HttpResponse(null, { status: 204 });
       }),
@@ -1013,11 +1038,14 @@ const CANARY = "s3cr3t-canary-7f3a";
 
 /** What an id may look like, tried in turn until the resource's own check takes one. */
 const SAMPLE_IDS = (topic: string): string[] => [
-  `${topic}_1`,
-  `${topic.slice(0, 3)}_1`,
+  `${noun(topic)}_1`,
+  `${noun(topic).slice(0, 3)}_1`,
   "01JTESTAAAAAAAAAAAAAAAAAAA",
   "given_1",
 ];
+
+/** A topic's noun, without the scope it lives in: `user` for `platform:user`. */
+const noun = (topic: string): string => topic.split(":").at(-1) ?? topic;
 
 /** An id the resource accepts, so a write reaches its body instead of refusing the id. */
 const idFor = (topic: string, resource: ResourceDescriptor<Platform>): string => {
@@ -1074,12 +1102,14 @@ describe("--file - on every write, at a terminal", () => {
     async ({ topic, verb, given }, { dir: cwd, terminal: _terminal }) => {
       await makeProject(cwd);
 
-      const res = await run(cwd, [topic, verb, ...given, "--file", "-"]);
+      const res = await run(cwd, [...topic.split(":"), verb, ...given, "--file", "-"]);
 
       expect(res.exitCode).toBe(3);
       expect(parseJson(res.stdout)).toMatchObject({
         next_commands: [
-          expect.stringContaining([topic, verb, ...given, "--file '<path>'"].join(" ")),
+          expect.stringContaining(
+            [...topic.split(":"), verb, ...given, "--file '<path>'"].join(" "),
+          ),
         ],
       });
     },
@@ -1114,7 +1144,7 @@ describe("a secret typed twice to a repeatable flag of a write", () => {
       await makeProject(cwd);
 
       const res = await run(cwd, [
-        topic,
+        ...topic.split(":"),
         verb,
         ...given,
         "--file",
@@ -1137,7 +1167,7 @@ describe("piped output", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -1170,7 +1200,7 @@ describe("the drain spinner", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ code: "boom" }, { status: 500 }),
       ),
     );
@@ -1213,7 +1243,11 @@ describe("field validation is independent of the data", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    server.use(http.post(`${SERVER}/api/v1/users/query`, () => HttpResponse.json({ users: [] })));
+    server.use(
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
+        HttpResponse.json({ users: [] }),
+      ),
+    );
 
     const res = await run(cwd, ["user", "list", "--fields", "id,emial"]);
     expect(res.exitCode).toBe(3);
@@ -1225,7 +1259,7 @@ describe("field validation is independent of the data", () => {
   it("accepts a path under the open attributes record", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -1239,7 +1273,7 @@ describe("chosen columns", () => {
   it("takes --fields, resolving nested paths", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -1269,7 +1303,7 @@ describe("chosen columns", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -1295,7 +1329,11 @@ describe("chosen columns", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    server.use(http.get(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))));
+    server.use(
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
+    );
 
     const res = await run(cwd, ["user", "get", "user_1", "--fields", "nope"]);
     expect(res.exitCode).toBe(3);
@@ -1307,7 +1345,7 @@ describe("chosen columns", () => {
   it("rejects an empty --fields", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -1326,7 +1364,7 @@ describe("next page suggestion", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")], next_page_token: "p2" }),
       ),
     );
@@ -1353,7 +1391,7 @@ describe("next page suggestion", () => {
   it("repeats the named parameters of a GET-backed list", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/events`, () =>
+      http.get(`${SERVER}/api/v1/projects/:projectId/events`, () =>
         HttpResponse.json({ events: [{ id: "evt_1" }], next_page_token: "p2" }),
       ),
     );
@@ -1379,7 +1417,7 @@ describe("next page suggestion", () => {
   it("quotes a value a shell would otherwise split", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/teams/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/teams/query`, () =>
         HttpResponse.json({ teams: [], next_page_token: "p2" }),
       ),
     );
@@ -1393,7 +1431,7 @@ describe("next page suggestion", () => {
   it("suggests nothing on the last page", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")] }),
       ),
     );
@@ -1411,7 +1449,7 @@ describe("next page suggestion", () => {
     const pages = [{ users: [user("user_1")], next_page_token: "p2" }, { users: [user("user_2")] }];
     const served = vi.fn();
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () => {
         served();
         return HttpResponse.json(pages[served.mock.calls.length - 1] ?? {});
       }),
@@ -1428,8 +1466,10 @@ describe("body field flags", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/teams/query`, () => HttpResponse.json({ teams: [] })),
-      http.post(`${SERVER}/api/v1/teams`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/teams/query`, () =>
+        HttpResponse.json({ teams: [] }),
+      ),
+      http.post(`${SERVER}/api/v1/projects/:projectId/teams`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ id: "team_1", name: "platform" }, { status: 201 });
       }),
@@ -1444,7 +1484,7 @@ describe("body field flags", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/users`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/users`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"), { status: 201 });
       }),
@@ -1471,7 +1511,7 @@ describe("body field flags", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/teams`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/teams`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ id: "team_1", name: "flag-wins" }, { status: 201 });
       }),
@@ -1492,9 +1532,9 @@ describe("body field flags", () => {
   it("rejects a value outside a field's allowed set before any request", async ({ dir: cwd }) => {
     await makeProject(cwd);
     const res = await run(cwd, [
-      "grant",
+      "role-assignment",
       "create",
-      "--relation",
+      "--role",
       "robot",
       "--data",
       JSON.stringify({ user: { user_id: "user_1" } }),
@@ -1508,9 +1548,9 @@ describe("body field flags", () => {
   it("names the required flags that are missing", async ({ dir: cwd }) => {
     await makeProject(cwd);
     // The locator (`user`/`team`) is a nested object, so it rides in --data;
-    // `relation` is the only required scalar flag the framework knows about.
+    // `role` is the only required scalar flag the framework knows about.
     const res = await run(cwd, [
-      "grant",
+      "role-assignment",
       "create",
       "--data",
       JSON.stringify({ user: { user_id: "user_1" } }),
@@ -1523,9 +1563,9 @@ describe("body field flags", () => {
       details: { missing: string[] };
     };
     expect(json.code).toBe("E_VALIDATION");
-    expect(json.message).toBe("grant create is missing required field: --relation");
-    expect(json.hint).toContain("--relation");
-    expect(json.details.missing).toEqual(["relation"]);
+    expect(json.message).toBe("role-assignment create is missing required field: --role");
+    expect(json.hint).toContain("--role");
+    expect(json.details.missing).toEqual(["role"]);
   });
 
   it("accepts a required field supplied through --data instead of its flag", async ({
@@ -1535,20 +1575,20 @@ describe("body field flags", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/grants`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/role_assignments`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ id: "asgn_1" }, { status: 201 });
       }),
     );
 
     const res = await run(cwd, [
-      "grant",
+      "role-assignment",
       "create",
       "--data",
-      JSON.stringify({ user: { user_id: "user_1" }, relation: "viewer" }),
+      JSON.stringify({ user: { user_id: "user_1" }, role: "viewer" }),
     ]);
     expect(res.exitCode).toBe(0);
-    expect(bodies.at(-1)).toEqual({ user: { user_id: "user_1" }, relation: "viewer" });
+    expect(bodies.at(-1)).toEqual({ user: { user_id: "user_1" }, role: "viewer" });
   });
 
   it("reports a single missing field in the singular", async ({ dir: cwd }) => {
@@ -1587,7 +1627,7 @@ describe("body field flags", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/teams/team_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/teams/team_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ id: "team_1", name: "renamed" });
       }),
@@ -1630,13 +1670,15 @@ describe("nested bodies", () => {
     },
   };
 
-  /** Capture the connection `POST /idps` receives. */
-  const capturingIdps = (server: SetupServer): { idp?: Record<string, unknown> }[] => {
-    const seen: { idp?: Record<string, unknown> }[] = [];
+  /** Capture the connection `POST /connections` receives. */
+  const capturingConnections = (
+    server: SetupServer,
+  ): { connection?: Record<string, unknown> }[] => {
+    const seen: { connection?: Record<string, unknown> }[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/idps`, async ({ request }) => {
-        seen.push((await request.json()) as { idp?: Record<string, unknown> });
-        return HttpResponse.json({ id: "idp_1", slug: "acme-sso" }, { status: 201 });
+      http.post(`${SERVER}/api/v1/projects/:projectId/connections`, async ({ request }) => {
+        seen.push((await request.json()) as { connection?: Record<string, unknown> });
+        return HttpResponse.json({ id: "conn_1", slug: "acme-sso" }, { status: 201 });
       }),
     );
     return seen;
@@ -1647,12 +1689,12 @@ describe("nested bodies", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    const seen = capturingIdps(server);
+    const seen = capturingConnections(server);
 
-    const res = await run(cwd, ["idp", "create", ...CONNECTION_FLAGS]);
+    const res = await run(cwd, ["connection", "create", ...CONNECTION_FLAGS]);
 
     expect(res.exitCode).toBe(0);
-    expect(seen.at(-1)?.idp).toMatchObject(connection);
+    expect(seen.at(-1)?.connection).toMatchObject(connection);
   });
 
   it("takes the connection document inline, its client_secret a reference", async ({
@@ -1660,12 +1702,12 @@ describe("nested bodies", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    const seen = capturingIdps(server);
+    const seen = capturingConnections(server);
 
-    const res = await run(cwd, ["idp", "create", "--data", JSON.stringify(connection)]);
+    const res = await run(cwd, ["connection", "create", "--data", JSON.stringify(connection)]);
 
     expect(res.exitCode).toBe(0);
-    expect(seen.at(-1)?.idp).toMatchObject(connection);
+    expect(seen.at(-1)?.connection).toMatchObject(connection);
   });
 
   it("refuses a literal client secret on the command line, pointing at a reference", async ({
@@ -1676,7 +1718,7 @@ describe("nested bodies", () => {
       arg === "${{ ACME_SSO_CLIENT_SECRET }}" ? "hunter2" : arg,
     );
 
-    const res = await run(cwd, ["idp", "create", ...literal]);
+    const res = await run(cwd, ["connection", "create", ...literal]);
 
     expect(res.exitCode).toBe(3);
     const json = parseJson(res.stdout) as { message: string; hint: string };
@@ -1689,10 +1731,10 @@ describe("nested bodies", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    const seen = capturingIdps(server);
+    const seen = capturingConnections(server);
 
     const res = await run(cwd, [
-      "idp",
+      "connection",
       "create",
       ...CONNECTION_FLAGS,
       "--set",
@@ -1709,7 +1751,7 @@ describe("nested bodies", () => {
     await makeProject(cwd);
 
     const res = await run(cwd, [
-      "idp",
+      "connection",
       "create",
       "--slug",
       "a",
@@ -1724,7 +1766,7 @@ describe("nested bodies", () => {
     expect(res.exitCode).toBe(3);
     const json = parseJson(res.stdout) as { message: string; details: { missing: string[] } };
     expect(json.message).toBe(
-      "idp create is missing required fields: --oidc-issuer, --oidc-client-secret",
+      "connection create is missing required fields: --oidc-issuer, --oidc-client-secret",
     );
     expect(json.details.missing).toEqual(["oidc.issuer", "oidc.client_secret"]);
   });
@@ -1732,7 +1774,13 @@ describe("nested bodies", () => {
   it("refuses a --set path the connection does not have", async ({ dir: cwd }) => {
     await makeProject(cwd);
 
-    const res = await run(cwd, ["idp", "create", ...CONNECTION_FLAGS, "--set", "oidc.isuer=x"]);
+    const res = await run(cwd, [
+      "connection",
+      "create",
+      ...CONNECTION_FLAGS,
+      "--set",
+      "oidc.isuer=x",
+    ]);
 
     expect(res.exitCode).toBe(3);
     expect((parseJson(res.stdout) as { message: string }).message).toContain(
@@ -1755,7 +1803,7 @@ describe("nested bodies", () => {
     );
     const bodies: unknown[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/users`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/users`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"), { status: 201 });
       }),
@@ -1797,7 +1845,8 @@ describe("nested bodies", () => {
   });
 
   it("sets a project's hashing method through its nested fields", async ({ server, dir: cwd }) => {
-    await makeProject(cwd);
+    const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: join(cwd, ".config") }) ?? "";
+    await new SignInStore(signInsPath(configDir)).write(SERVER, aSignIn());
     const bodies: unknown[] = [];
     server.use(
       http.patch(`${SERVER}/api/v1/projects/prj_1`, async ({ request }) => {
@@ -1806,15 +1855,25 @@ describe("nested bodies", () => {
       }),
     );
 
-    const res = await run(cwd, [
-      "project",
-      "update",
-      "prj_1",
-      "--password-hash-algorithm",
-      "bcrypt",
-      "--password-hash-params-cost",
-      "12",
-    ]);
+    // A project is updated as you, as every project command of yours is.
+    const res = await runCliForTest(
+      [
+        "project",
+        "update",
+        "prj_1",
+        "--password-hash-algorithm",
+        "bcrypt",
+        "--password-hash-params-cost",
+        "12",
+        "--cwd",
+        cwd,
+        "--server",
+        SERVER,
+        "--json",
+        "--non-interactive",
+      ],
+      { XDG_CONFIG_HOME: join(cwd, ".config") },
+    );
 
     expect(res.exitCode).toBe(0);
     expect(bodies.at(-1)).toEqual({ password_hash: { algorithm: "bcrypt", params: { cost: 12 } } });
@@ -1825,12 +1884,13 @@ describe("nested bodies", () => {
   }) => {
     await makeProject(cwd);
 
-    const res = await run(cwd, ["idp", "create", ...CONNECTION_FLAGS, "--dry-run"]);
+    const res = await run(cwd, ["connection", "create", ...CONNECTION_FLAGS, "--dry-run"]);
 
     expect(res.exitCode).toBe(0);
     expect(res.stdout).not.toContain("«redacted»");
     expect(
-      (parseJson(res.stdout) as { data: { body: { idp: Record<string, unknown> } } }).data.body.idp,
+      (parseJson(res.stdout) as { data: { body: { connection: Record<string, unknown> } } }).data
+        .body.connection,
     ).toMatchObject({ oidc: { client_secret: "${{ ACME_SSO_CLIENT_SECRET }}" } });
   });
 });
@@ -1875,7 +1935,11 @@ describe("an empty list writes nothing", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    server.use(http.post(`${SERVER}/api/v1/users/query`, () => HttpResponse.json({ users: [] })));
+    server.use(
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
+        HttpResponse.json({ users: [] }),
+      ),
+    );
 
     const res = await runCliForTest([
       "user",
@@ -1893,7 +1957,11 @@ describe("an empty list writes nothing", () => {
 
   it("still reports the empty page in the envelope", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
-    server.use(http.post(`${SERVER}/api/v1/users/query`, () => HttpResponse.json({ users: [] })));
+    server.use(
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
+        HttpResponse.json({ users: [] }),
+      ),
+    );
 
     const res = await run(cwd, ["user", "list"]);
     expect((parseJson(res.stdout) as { data: { count: number } }).data.count).toBe(0);
@@ -1907,7 +1975,10 @@ describe("delete outcomes", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.delete(`${SERVER}/api/v1/teams/team_1`, () => new HttpResponse(null, { status: 204 })),
+      http.delete(
+        `${SERVER}/api/v1/projects/:projectId/teams/team_1`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
     );
 
     const res = await run(cwd, ["team", "deactivate", "team_1", "--force"]);
@@ -1923,7 +1994,10 @@ describe("delete outcomes", () => {
   it("still reports a user delete as deleted", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.delete(`${SERVER}/api/v1/users/user_1`, () => new HttpResponse(null, { status: 204 })),
+      http.delete(
+        `${SERVER}/api/v1/projects/:projectId/users/user_1`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
     );
 
     const res = await run(cwd, ["user", "delete", "user_1", "--force"]);
@@ -1939,7 +2013,7 @@ describe("page tokens are opaque", () => {
   it("quotes a token that would otherwise be split by a shell", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.post(`${SERVER}/api/v1/users/query`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/users/query`, () =>
         HttpResponse.json({ users: [user("user_1")], next_page_token: "tok en;rm -rf /" }),
       ),
     );
@@ -1955,7 +2029,7 @@ describe("other resources", () => {
     await makeProject(cwd);
     server.use(
       http.delete(
-        `${SERVER}/api/v1/sessions/sess_1`,
+        `${SERVER}/api/v1/projects/:projectId/sessions/sess_1`,
         () => new HttpResponse(null, { status: 204 }),
       ),
     );
@@ -1972,14 +2046,14 @@ describe("other resources", () => {
     await makeProject(cwd);
     const urls: string[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/teams/query`, ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/teams/query`, ({ request }) => {
         urls.push(request.url);
         return HttpResponse.json({ teams: [] });
       }),
     );
     const res = await run(cwd, ["team", "list"]);
     expect(res.exitCode).toBe(0);
-    expect(new URL(urls.at(-1) ?? "").searchParams.get("project_id")).toBe("proj_test");
+    expect(projectOf(urls.at(-1) ?? "")).toBe("proj_test");
   });
 
   it("event list sends the shared filter grammar as query parameters", async ({
@@ -1989,7 +2063,7 @@ describe("other resources", () => {
     await makeProject(cwd);
     const urls: string[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/events`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/events`, ({ request }) => {
         urls.push(request.url);
         return HttpResponse.json({
           events: [{ id: "evt_1", event_type: "user.created", category: "entity" }],
@@ -2020,7 +2094,8 @@ describe("other resources", () => {
     ]);
     expect(res.exitCode).toBe(0);
     const params = new URL(urls.at(-1) ?? "").searchParams;
-    expect(params.get("project_id")).toBe("proj_test");
+    expect(projectOf(urls.at(-1))).toBe("proj_test");
+    expect(params.has("project_id")).toBe(false);
     expect(params.getAll("category")).toEqual(["entity", "auth"]);
     // The chain one sign-in, invitation or claim took, by its events' ID.
     expect(params.get("correlation_id")).toBe("corr_6c1f0d2be4a94c0f9a3d5b7e8f102a4c");
@@ -2039,7 +2114,7 @@ describe("other resources", () => {
     await makeProject(cwd);
     const urls: string[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/events`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/events`, ({ request }) => {
         urls.push(request.url);
         return HttpResponse.json({ events: [] });
       }),
@@ -2071,7 +2146,7 @@ describe("configuration resources are read-only", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({
           schemas: [
@@ -2096,7 +2171,7 @@ describe("configuration resources are read-only", () => {
 
     expect(res.exitCode).toBe(0);
     expect(urls.at(-1)?.searchParams.get("object_type")).toBe("human-user");
-    expect(urls.at(-1)?.searchParams.get("project_id")).toBe("proj_test");
+    expect(projectOf(urls.at(-1))).toBe("proj_test");
     expect(urls.at(-1)?.searchParams.get("limit")).toBe("5");
     const json = parseJson(res.stdout) as { data: { items: Array<{ id: string }> } };
     expect(json.data.items.map((s) => s.id)).toEqual(["sch_1"]);
@@ -2109,7 +2184,7 @@ describe("configuration resources are read-only", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/branding`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/branding`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({
           branding: [{ id: "brand_1", created_at: "2026-01-01T00:00:00Z" }],
@@ -2121,7 +2196,7 @@ describe("configuration resources are read-only", () => {
     const res = await run(cwd, ["branding", "list", "--limit", "5"]);
 
     expect(res.exitCode).toBe(0);
-    expect(urls.at(-1)?.searchParams.get("project_id")).toBe("proj_test");
+    expect(projectOf(urls.at(-1))).toBe("proj_test");
     expect(urls.at(-1)?.searchParams.get("limit")).toBe("5");
     const json = parseJson(res.stdout) as {
       data: { items: Array<{ id: string }>; next_page_token: string | null };
@@ -2139,7 +2214,7 @@ describe("schema list shows the current schemas, not the history", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({
           schemas: [
@@ -2171,7 +2246,7 @@ describe("schema list shows the current schemas, not the history", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({ schemas: [] });
       }),
@@ -2187,7 +2262,7 @@ describe("schema list shows the current schemas, not the history", () => {
     await makeProject(cwd);
     const seen: Array<string | null> = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
         seen.push(new URL(request.url).searchParams.get("revisions"));
         return HttpResponse.json({ schemas: [] });
       }),
@@ -2206,7 +2281,7 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     await makeProject(cwd);
     const paths: string[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas/sch_04`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas/sch_04`, ({ request }) => {
         paths.push(new URL(request.url).pathname);
         return HttpResponse.json({ id: "sch_04", schema: { objectType: "human-user" } });
       }),
@@ -2215,7 +2290,7 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     const res = await run(cwd, ["schema", "get", "sch_04"]);
 
     expect(res.exitCode).toBe(0);
-    expect(paths.at(-1)).toBe("/api/v1/schemas/sch_04");
+    expect(paths.at(-1)).toBe(`/api/v1/projects/proj_test/schemas/sch_04`);
   });
 
   // A customer's `$id` is any string the API accepts, so the client has to
@@ -2226,7 +2301,7 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     const id = "https://zitadel.com/schemas/v1/default-human-user.json";
     const paths: string[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas/:id`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas/:id`, ({ request }) => {
         paths.push(new URL(request.url).pathname);
         return HttpResponse.json({ id, schema: { objectType: "human-user" } });
       }),
@@ -2235,7 +2310,7 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     const res = await run(cwd, ["schema", "get", id]);
 
     expect(res.exitCode).toBe(0);
-    expect(paths.at(-1)).toBe(`/api/v1/schemas/${encodeURIComponent(id)}`);
+    expect(paths.at(-1)).toBe(`/api/v1/projects/proj_test/schemas/${encodeURIComponent(id)}`);
     const json = parseJson(res.stdout) as { data: { id: string } };
     expect(json.data.id).toBe(id);
   });
@@ -2249,7 +2324,7 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     await makeProject(cwd);
     const paths: string[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas/:id`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas/:id`, ({ request }) => {
         paths.push(new URL(request.url).pathname);
         return HttpResponse.json({ id: "urn:example:human", schema: { objectType: "human-user" } });
       }),
@@ -2258,7 +2333,9 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     const res = await run(cwd, ["schema", "get", "urn:example:human"]);
 
     expect(res.exitCode).toBe(0);
-    expect(paths.at(-1)).toBe(`/api/v1/schemas/${encodeURIComponent("urn:example:human")}`);
+    expect(paths.at(-1)).toBe(
+      `/api/v1/projects/proj_test/schemas/${encodeURIComponent("urn:example:human")}`,
+    );
   });
 
   it("resolves an object type to its current revision once the fetch 404s", async ({
@@ -2268,8 +2345,11 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas/:id`, () => new HttpResponse(null, { status: 404 })),
-      http.get(`${SERVER}/api/v1/schemas`, ({ request }) => {
+      http.get(
+        `${SERVER}/api/v1/projects/:projectId/schemas/:id`,
+        () => new HttpResponse(null, { status: 404 }),
+      ),
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({
           schemas: [{ id: "sch_04", schema: { objectType: "human-user", kind: "user-schema" } }],
@@ -2292,8 +2372,13 @@ describe("a schema or flow is addressable by name as well as by id", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.get(`${SERVER}/api/v1/schemas/:id`, () => new HttpResponse(null, { status: 404 })),
-      http.get(`${SERVER}/api/v1/schemas`, () => HttpResponse.json({ schemas: [] })),
+      http.get(
+        `${SERVER}/api/v1/projects/:projectId/schemas/:id`,
+        () => new HttpResponse(null, { status: 404 }),
+      ),
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, () =>
+        HttpResponse.json({ schemas: [] }),
+      ),
     );
 
     const res = await run(cwd, ["schema", "get", "nonexistent"]);
@@ -2310,8 +2395,11 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     await makeProject(cwd);
     const hits: true[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/schemas/:id`, () => new HttpResponse(null, { status: 500 })),
-      http.get(`${SERVER}/api/v1/schemas`, () => {
+      http.get(
+        `${SERVER}/api/v1/projects/:projectId/schemas/:id`,
+        () => new HttpResponse(null, { status: 500 }),
+      ),
+      http.get(`${SERVER}/api/v1/projects/:projectId/schemas`, () => {
         hits.push(true);
         return HttpResponse.json({ schemas: [] });
       }),
@@ -2329,7 +2417,7 @@ describe("a schema or flow is addressable by name as well as by id", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/flow_definitions`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/flow_definitions`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({
           flow_definitions: [{ id: "flowdef_9", flow_definition: { name: "default-login" } }],
@@ -2353,7 +2441,7 @@ describe("flow definitions list the current flows", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/flow_definitions`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/flow_definitions`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({ flow_definitions: [] });
       }),
@@ -2369,7 +2457,7 @@ describe("flow definitions list the current flows", () => {
     await makeProject(cwd);
     const urls: URL[] = [];
     server.use(
-      http.get(`${SERVER}/api/v1/flow_definitions`, ({ request }) => {
+      http.get(`${SERVER}/api/v1/projects/:projectId/flow_definitions`, ({ request }) => {
         urls.push(new URL(request.url));
         return HttpResponse.json({ flow_definitions: [] });
       }),
@@ -2427,10 +2515,9 @@ describe("the query resources' filters", () => {
     ["user", QueryUsersBodyFilterItemOperation],
     ["team", QueryTeamsBodyFilterItemOperation],
     ["session", QuerySessionsBodyFilterItemOperation],
-    ["grant", QueryGrantsBodyFilterItemOperation],
-    ["idp", QueryIdpsBodyFilterItemOperation],
+    ["role-assignment", QueryRoleAssignmentsBodyFilterItemOperation],
+    ["connection", QueryConnectionsBodyFilterItemOperation],
     ["application", QueryApplicationsBodyFilterItemOperation],
-    ["project", QueryProjectsBodyFilterItemOperation],
   ] as const)("offer the operations the %s query takes, and no other", (topic, operations) => {
     const offered = new Set<string>(
       (RESOURCES[topic].list?.filters ?? []).flatMap((filter) => filter.operations),
@@ -2451,7 +2538,7 @@ describe("the query resources' filters", () => {
         .map((filter) => `${topic}.${filter.field}`),
     );
 
-    expect(fields).toEqual(["user.identifier"]);
+    expect(fields).toEqual(["user.identifier", "platform:user.identifier"]);
   });
 });
 
@@ -2459,12 +2546,12 @@ describe("the registry builders", () => {
   const users = list({
     body: QueryUsersBody,
     item: QueryUsersResponse.shape.users.element,
-    call: ({ client }, body) => client.queryUsers(body),
+    call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
     items: (page) => page.users,
     next: (page) => page.next_page_token,
   });
   const user = get({
-    call: ({ client }, id) => client.getUser(id),
+    call: ({ client, projectId }, id) => client.getUser(projectId, id),
     response: GetUserResponse,
   });
 
@@ -2597,7 +2684,7 @@ describe("the registry builders", () => {
   it("refuses items the page does not hold", () => {
     list({
       body: QueryUsersBody,
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       // @ts-expect-error the page holds its users under `users`
       items: (page) => page.user,
       next: (page) => page.next_page_token,
@@ -2607,7 +2694,7 @@ describe("the registry builders", () => {
   it("takes an unpaged list without a cursor", () => {
     const branding = list({
       paged: false,
-      call: ({ client, projectId }) => client.listBranding({ project_id: projectId }),
+      call: ({ client, projectId }) => client.listBranding(projectId),
       items: (page) => page.branding,
     });
 
@@ -2618,7 +2705,7 @@ describe("the registry builders", () => {
     // @ts-expect-error a paged list reads its cursor with `next`
     list({
       body: QueryUsersBody,
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       items: (page: QueryUsers200) => page.users,
     });
   });
@@ -2628,7 +2715,7 @@ describe("the registry builders", () => {
       body: QueryUsersBody,
       // @ts-expect-error a user query filters by `status`, not `state`
       filters: [{ field: "state", operations: ["equals"] }],
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       items: (page: QueryUsers200) => page.users,
       next: (page: QueryUsers200) => page.next_page_token,
     });
@@ -2639,7 +2726,7 @@ describe("the registry builders", () => {
       body: QueryUsersBody,
       // @ts-expect-error a user query sorts by `created_at`, not `created`
       sorts: ["created"],
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       items: (page: QueryUsers200) => page.users,
       next: (page: QueryUsers200) => page.next_page_token,
     });
@@ -2650,7 +2737,7 @@ describe("the registry builders", () => {
     list({
       filters: [{ field: "objectType", operations: ["equals"] }],
       call: ({ client, projectId }: Platform, params: Omit<ListSchemasParams, "project_id">) =>
-        client.listSchemas({ ...params, project_id: projectId }),
+        client.listSchemas(projectId, { ...params }),
       items: (page: ListSchemas200) => page.schemas,
       next: (page: ListSchemas200) => page.next_page_token,
     });
@@ -2662,7 +2749,7 @@ describe("the registry builders", () => {
       // @ts-expect-error schemas take no `order` parameter
       sortParam: "order",
       call: ({ client, projectId }: Platform, params: Omit<ListSchemasParams, "project_id">) =>
-        client.listSchemas({ ...params, project_id: projectId }),
+        client.listSchemas(projectId, { ...params }),
       items: (page: ListSchemas200) => page.schemas,
       next: (page: ListSchemas200) => page.next_page_token,
     });
@@ -2673,7 +2760,7 @@ describe("the registry builders", () => {
       body: QueryUsersBody,
       // @ts-expect-error a user query takes no `ends_with` operation
       filters: [{ field: "status", operations: ["ends_with"] }],
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       items: (page: QueryUsers200) => page.users,
       next: (page: QueryUsers200) => page.next_page_token,
     });
@@ -2684,7 +2771,7 @@ describe("the registry builders", () => {
     list({
       filters: [{ field: "revisions", operations: ["equals"], values: ["all", "newest"] }],
       call: ({ client, projectId }: Platform, params: Omit<ListSchemasParams, "project_id">) =>
-        client.listSchemas({ ...params, project_id: projectId }),
+        client.listSchemas(projectId, { ...params }),
       items: (page: ListSchemas200) => page.schemas,
       next: (page: ListSchemas200) => page.next_page_token,
     });
@@ -2695,7 +2782,7 @@ describe("the registry builders", () => {
     list({
       filters: [{ field: "revisions", operations: ["equals"], default: "newest" }],
       call: ({ client, projectId }: Platform, params: Omit<ListSchemasParams, "project_id">) =>
-        client.listSchemas({ ...params, project_id: projectId }),
+        client.listSchemas(projectId, { ...params }),
       items: (page: ListSchemas200) => page.schemas,
       next: (page: ListSchemas200) => page.next_page_token,
     });
@@ -2711,7 +2798,7 @@ describe("the registry builders", () => {
         },
       ],
       call: ({ client, projectId }: Platform, params: Omit<ListEventsParams, "project_id">) =>
-        client.listEvents({ ...params, project_id: projectId }),
+        client.listEvents(projectId, { ...params }),
       items: (page: ListEvents200) => page.events,
       next: (page: ListEvents200) => page.next_page_token,
     });
@@ -2733,7 +2820,7 @@ describe("the registry builders", () => {
       body: QueryUsersBody,
       // @ts-expect-error a user query applies every repeat of a field, so none widens
       filters: [{ field: "status", operations: ["equals"], combine: "or" }],
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       items: (page: QueryUsers200) => page.users,
       next: (page: QueryUsers200) => page.next_page_token,
     });
@@ -2744,7 +2831,7 @@ describe("the registry builders", () => {
       // @ts-expect-error events take one `actor_id`, so its repeats cannot widen
       filters: [{ field: "actor_id", operations: ["equals"], combine: "or" }],
       call: ({ client, projectId }: Platform, params: Omit<ListEventsParams, "project_id">) =>
-        client.listEvents({ ...params, project_id: projectId }),
+        client.listEvents(projectId, { ...params }),
       items: (page: ListEvents200) => page.events,
       next: (page: ListEvents200) => page.next_page_token,
     });
@@ -2755,7 +2842,7 @@ describe("the registry builders", () => {
     list({
       filters: [{ field: "event_type", operations: ["equals"] }],
       call: ({ client, projectId }: Platform, params: Omit<ListEventsParams, "project_id">) =>
-        client.listEvents({ ...params, project_id: projectId }),
+        client.listEvents(projectId, { ...params }),
       items: (page: ListEvents200) => page.events,
       next: (page: ListEvents200) => page.next_page_token,
     });
@@ -2772,7 +2859,7 @@ describe("the registry builders", () => {
         },
       ],
       call: ({ client, projectId }: Platform, params: Omit<ListEventsParams, "project_id">) =>
-        client.listEvents({ ...params, project_id: projectId }),
+        client.listEvents(projectId, { ...params }),
       items: (page: ListEvents200) => page.events,
       next: (page: ListEvents200) => page.next_page_token,
     });
@@ -2783,7 +2870,7 @@ describe("the registry builders", () => {
     list({
       filters: [{ field: "created_after", operations: ["greater_than"] }],
       call: ({ client, projectId }: Platform, params: Omit<ListEventsParams, "project_id">) =>
-        client.listEvents({ ...params, project_id: projectId }),
+        client.listEvents(projectId, { ...params }),
       items: (page: ListEvents200) => page.events,
       next: (page: ListEvents200) => page.next_page_token,
     });
@@ -2795,7 +2882,7 @@ describe("the registry builders", () => {
       sorts: ["occured_at"],
       sortParam: "order",
       call: ({ client, projectId }: Platform, params: Omit<ListEventsParams, "project_id">) =>
-        client.listEvents({ ...params, project_id: projectId }),
+        client.listEvents(projectId, { ...params }),
       items: (page: ListEvents200) => page.events,
       next: (page: ListEvents200) => page.next_page_token,
     });
@@ -2813,7 +2900,7 @@ describe("the registry builders", () => {
       // @ts-expect-error an untyped parameter would check no filter, so none is taken
       filters: [{ field: "object_type", operations: ["equals"] }],
       call: ({ client, projectId }: Platform, params: Json) =>
-        client.listSchemas({ ...params, project_id: projectId }),
+        client.listSchemas(projectId, { ...params }),
       items: (page: ListSchemas200) => page.schemas,
       next: (page: ListSchemas200) => page.next_page_token,
     });
@@ -2823,7 +2910,7 @@ describe("the registry builders", () => {
     const filtered = list({
       filters: [{ field: "filter", operations: ["equals"] }],
       call: ({ client, projectId }: Platform, _params: { filter?: string }) =>
-        client.listSchemas({ project_id: projectId }),
+        client.listSchemas(projectId),
       items: (page) => page.schemas,
       next: (page) => page.next_page_token,
     });
@@ -2836,7 +2923,7 @@ describe("the registry builders", () => {
       body: QueryUsersBody,
       // @ts-expect-error a team's schema does not parse into a listed user
       item: GetTeamResponse,
-      call: ({ client }, body) => client.queryUsers(body),
+      call: ({ client, projectId }, body) => client.queryUsers(projectId, body),
       items: (page) => page.users,
       next: (page) => page.next_page_token,
     });
@@ -2844,7 +2931,7 @@ describe("the registry builders", () => {
 
   it("refuses a response schema of another operation", () => {
     get({
-      call: ({ client }, id) => client.getUser(id),
+      call: ({ client, projectId }, id) => client.getUser(projectId, id),
       // @ts-expect-error a team's schema does not parse into a user
       response: GetTeamResponse,
     });
@@ -2874,10 +2961,10 @@ describe("the paged resources' lists", () => {
     ["team", pagedFunctions.queryTeams],
     ["session", pagedFunctions.querySessions],
     ["event", pagedFunctions.listEvents],
-    ["grant", pagedFunctions.queryGrants],
-    ["idp", pagedFunctions.queryIdps],
+    ["role-assignment", pagedFunctions.queryRoleAssignments],
+    ["connection", pagedFunctions.queryConnections],
     ["application", pagedFunctions.queryApplications],
-    ["project", pagedFunctions.queryProjects],
+    ["project", pagedFunctions.listMyProjects],
     ["release", pagedFunctions.listReleases],
   ] as const)("read %s's pages with the readers the client generates", (topic, readers) => {
     const list = RESOURCES[topic].list;
@@ -2997,7 +3084,11 @@ describe("an id the CLI refuses", () => {
 describe("a record read with --fields", () => {
   it("is cut to the fields named under --json", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
-    server.use(http.get(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))));
+    server.use(
+      http.get(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
+    );
 
     const res = await run(cwd, ["user", "get", "user_1", "--fields", "id", "--json"]);
 
@@ -3016,7 +3107,7 @@ describe("an update that removes fields", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"));
       }),
@@ -3032,7 +3123,7 @@ describe("an update that removes fields", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"));
       }),
@@ -3048,7 +3139,7 @@ describe("an update that removes fields", () => {
     await makeProject(cwd);
     const bodies: unknown[] = [];
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, async ({ request }) => {
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json(user("user_1"));
       }),
@@ -3067,7 +3158,9 @@ describe("an update that removes fields", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))),
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
     );
 
     const res = await run(cwd, [...removing, "--dry-run", "--json"]);
@@ -3088,7 +3181,9 @@ describe("an update that removes fields", () => {
   }) => {
     await makeProject(cwd);
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))),
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
     );
 
     const res = await run(cwd, [
@@ -3113,11 +3208,146 @@ describe("an update that removes fields", () => {
   it("is not asked about when the update removes nothing", async ({ server, dir: cwd }) => {
     await makeProject(cwd);
     server.use(
-      http.patch(`${SERVER}/api/v1/users/user_1`, () => HttpResponse.json(user("user_1"))),
+      http.patch(`${SERVER}/api/v1/projects/:projectId/users/user_1`, () =>
+        HttpResponse.json(user("user_1")),
+      ),
     );
 
     const res = await run(cwd, ["user", "update", "user_1", "--set", "attributes.givenName=Ada"]);
 
     expect(res.exitCode).toBe(0);
+  });
+});
+
+describe("the platform's own accounts act as you", () => {
+  /**
+   * Runs a command with a config home of the test's own, so no sign-in kept on
+   * the machine running the tests is read.
+   *
+   * @param cwd - The project directory.
+   * @param argv - The command line.
+   * @param env - The variables the run sees.
+   * @returns The run's result.
+   */
+  async function runAsYou(cwd: string, argv: string[], env: NodeJS.ProcessEnv = {}) {
+    return runCliForTest(
+      [...argv, "--cwd", cwd, "--server", SERVER, "--json", "--non-interactive"],
+      { XDG_CONFIG_HOME: join(cwd, ".config"), ...env },
+    );
+  }
+
+  /**
+   * Keeps a sign-in for the test's server, as `zitadel login` leaves one.
+   *
+   * @param cwd - The project directory, whose config home the run reads.
+   * @param accessToken - The sign-in's access token.
+   * @returns Once it is written.
+   */
+  async function signInAt(cwd: string, accessToken: string): Promise<void> {
+    const configDir = telemetryConfigDir({ XDG_CONFIG_HOME: join(cwd, ".config") }) ?? "";
+    await new SignInStore(signInsPath(configDir)).write(
+      SERVER,
+      aSignIn({ access_token: accessToken }),
+    );
+  }
+
+  /**
+   * Answers the platform's user query, keeping each request's credential.
+   *
+   * @param server - The test's mock server.
+   * @returns The credentials the requests carried, in order.
+   */
+  function platformUsers(server: SetupServer): (string | null)[] {
+    const credentials: (string | null)[] = [];
+    server.use(
+      http.post(`${SERVER}/api/v1/platform/users/query`, ({ request }) => {
+        credentials.push(request.headers.get("authorization"));
+        return HttpResponse.json({ users: [user("user_1")], next_page_token: null });
+      }),
+    );
+    return credentials;
+  }
+
+  it("sends the sign-in, never the project's secret", async ({ server, dir: cwd }) => {
+    await makeProject(cwd);
+    await signInAt(cwd, "person_signed_in");
+    const credentials = platformUsers(server);
+
+    const res = await runAsYou(cwd, ["platform", "user", "list"]);
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual(["Bearer person_signed_in"]);
+  });
+
+  it("needs no project to run in", async ({ server, dir: cwd }) => {
+    await signInAt(cwd, "person_signed_in");
+    const credentials = platformUsers(server);
+
+    const res = await runAsYou(cwd, ["platform", "user", "list"]);
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual(["Bearer person_signed_in"]);
+  });
+
+  it("refuses a run without a sign-in, naming how to sign in", async ({ server, dir: cwd }) => {
+    await makeProject(cwd);
+    const credentials = platformUsers(server);
+
+    const res = await runAsYou(cwd, ["platform", "user", "list"]);
+
+    expect(res.exitCode).toBe(3);
+    expect(credentials).toEqual([]);
+    expect(parseJson(res.stdout)).toMatchObject({
+      code: "E_CREDENTIAL_MISSING",
+      message: "You are not signed in to https://preview.zitadel.com",
+      hint: expect.stringMatching(/login/),
+    });
+  });
+
+  it.for(["--env", "--env-file"])(
+    "refuses %s, which names a project's environment",
+    async (flag, { dir: cwd }) => {
+      const res = await runAsYou(cwd, ["platform", "user", "list", flag, "prod"]);
+
+      expect(res.exitCode).toBe(3);
+      expect((parseJson(res.stdout) as { message: string }).message).toContain("Nonexistent flag");
+    },
+  );
+
+  it.for(["platform:user", "platform:team", "platform:session"])(
+    "gives %s --server but not --env or --env-file",
+    (topic) => {
+      const { baseFlags } = COMMANDS[`${topic}:list`] as unknown as {
+        baseFlags: Record<string, unknown>;
+      };
+
+      expect(Object.keys(baseFlags)).toContain("server");
+      expect(Object.keys(baseFlags)).not.toContain("env");
+      expect(Object.keys(baseFlags)).not.toContain("env-file");
+    },
+  );
+
+  it("leaves a project's resources their --env and --env-file", () => {
+    const { baseFlags } = COMMANDS["user:list"] as unknown as {
+      baseFlags: Record<string, unknown>;
+    };
+
+    expect(Object.keys(baseFlags)).toEqual(expect.arrayContaining(["env", "env-file", "server"]));
+  });
+
+  it("deletes on the platform's path as you", async ({ server, dir: cwd }) => {
+    await signInAt(cwd, "person_signed_in");
+    const credentials: (string | null)[] = [];
+    server.use(
+      http.delete(`${SERVER}/api/v1/platform/users/user_1`, ({ request }) => {
+        credentials.push(request.headers.get("authorization"));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    const res = await runAsYou(cwd, ["platform", "user", "delete", "user_1", "--force"]);
+
+    expect(res.exitCode).toBe(0);
+    expect(credentials).toEqual(["Bearer person_signed_in"]);
   });
 });

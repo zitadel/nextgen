@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/bootstrap/users"
@@ -81,7 +82,46 @@ func TestImport_loadAndSkip(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, pw.EncodedHash)
 
+	// A customer project's team is one of its tenants and holds no team
+	// roles, so its bootstrap user is a member and nothing more.
+	require.Zero(t, teamAdmins(t, stmts, projectID, "team_"+suffix, userID),
+		"a customer project's team holds no team roles")
+}
+
+// A bootstrap user named on a team of the platform administers it:
+// membership gives nothing, and the operator set the user up for that team.
+func TestImport_platformTeamAdmin(t *testing.T) {
+	ctx := t.Context()
+	hasher := testHasher(t)
+	v2Pool := testPool(t)
+	stmts := v2Pool.Statements()
+
+	suffix := rand.Text()
+	teamID := "team_" + suffix
+	userID := "user_" + suffix
+	path := writeUserFile(t, domain.PlatformProjectID, teamID, userID)
+
 	require.NoError(t, users.Import(ctx, v2Pool, hasher, "postgres", testBuiltinBases, []string{path}))
+	require.Equal(t, 1, teamAdmins(t, stmts, domain.PlatformProjectID, teamID, userID),
+		"the bootstrap user administers its team")
+
+	require.NoError(t, users.Import(ctx, v2Pool, hasher, "postgres", testBuiltinBases, []string{path}))
+	require.Equal(t, 1, teamAdmins(t, stmts, domain.PlatformProjectID, teamID, userID),
+		"a second import changes nothing")
+}
+
+// teamAdmins counts the live admin roles userID holds on the team teamID.
+func teamAdmins(t *testing.T, stmts service.AllStatements, projectID, teamID, userID string) int {
+	t.Helper()
+	rows, err := stmts.ListAuthzAssignments(t.Context(), projectID, domain.AuthzPrincipalTypeUser, userID, false)
+	require.NoError(t, err)
+	n := 0
+	for _, r := range rows {
+		if r.HoldsTeamRole(teamID, domain.ProjectRoleAdmin, time.Now()) {
+			n++
+		}
+	}
+	return n
 }
 
 // Replicas that start together all import the same document: on a serverless
@@ -155,6 +195,71 @@ func TestImport_teamPlaceholderNameTaken(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), `ensure team "`+teamID+`"`)
 	require.Contains(t, err.Error(), "uq_teams_project_name")
+}
+
+// A user file must not create an active membership in a deactivated team.
+func TestImport_refusesADeactivatedTeam(t *testing.T) {
+	ctx := t.Context()
+	v2Pool := testPool(t)
+	stmts := v2Pool.Statements()
+
+	suffix := rand.Text()
+	projectID := "proj_" + suffix
+	teamID := "team_" + suffix
+	userID := "user_" + suffix
+
+	require.NoError(t, stmts.CreateProject(ctx, &domain.Project{
+		ID:      projectID,
+		Name:    "project-" + projectID,
+		Origins: []domain.Origin{},
+	}))
+	t.Cleanup(func() { _, _ = stmts.DeleteProjectByID(context.Background(), projectID) })
+	require.NoError(t, stmts.CreateTeam(ctx, &domain.Team{
+		ProjectID: projectID,
+		ID:        teamID,
+		Name:      "team-" + teamID,
+	}))
+	changed, err := stmts.DeactivateTeam(ctx, projectID, teamID)
+	require.NoError(t, err)
+	require.True(t, changed)
+
+	path := writeUserFile(t, projectID, teamID, userID)
+	err = users.Import(ctx, v2Pool, testHasher(t), "postgres", testBuiltinBases, []string{path})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), `team "`+teamID+`" is not active`)
+
+	_, err = stmts.GetUser(ctx, database.And(
+		database.Equal(database.Col(domain.UserFieldProjectID), projectID),
+		database.Equal(database.Col(domain.UserFieldID), userID),
+	), service.UserQueryOptions{})
+	var notFound *database.NoRowFoundError
+	require.ErrorAs(t, err, &notFound)
+}
+
+// A user that already exists is skipped before the team is checked, so a
+// restart after the team was deactivated still boots.
+func TestImport_skipsAnExistingUserOfADeactivatedTeam(t *testing.T) {
+	ctx := t.Context()
+	v2Pool := testPool(t)
+	stmts := v2Pool.Statements()
+
+	suffix := rand.Text()
+	projectID := "proj_" + suffix
+	teamID := "team_" + suffix
+
+	require.NoError(t, stmts.CreateProject(ctx, &domain.Project{
+		ID:      projectID,
+		Name:    "project-" + projectID,
+		Origins: []domain.Origin{},
+	}))
+	t.Cleanup(func() { _, _ = stmts.DeleteProjectByID(context.Background(), projectID) })
+
+	path := writeUserFile(t, projectID, teamID, "user_"+suffix)
+	require.NoError(t, users.Import(ctx, v2Pool, testHasher(t), "postgres", testBuiltinBases, []string{path}))
+	changed, err := stmts.DeactivateTeam(ctx, projectID, teamID)
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.NoError(t, users.Import(ctx, v2Pool, testHasher(t), "postgres", testBuiltinBases, []string{path}))
 }
 
 // A user schema that identifies users by `email` must see the imported user's

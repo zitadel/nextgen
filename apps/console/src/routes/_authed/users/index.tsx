@@ -57,6 +57,7 @@ import {
   keepLinkPress,
 } from "@/features/users/components/columns-context-menu";
 import { TeamCell } from "@/features/users/components/team-cell";
+import { AddToTeamDialog } from "@/features/teams/components/add-member-dialog";
 import { UserRowActions } from "@/features/users/components/user-row-actions";
 
 /** The filter's earlier `Latest only` choice; the newest revision is picked by its id now. */
@@ -65,8 +66,7 @@ const LEGACY_LATEST = "latest";
 export const Route = createFileRoute("/_authed/users/")({
   // `User`, not `Users`: the single-person glyph. The plural two-person one
   // reads as a group.
-  // Order 4: Teams sits at 2, Applications at 3.
-  staticData: { view: "list", scope: "project", nav: { label: "Users", order: 4, icon: User } },
+  staticData: { view: "list", scope: "project", nav: { label: "Users", order: 2, icon: User } },
   // The filter lives in the URL, as the Teams tabs do: it is a server-side
   // filter, so it belongs to the request the loader makes, is linkable and
   // survives a reload. Only what the filter can send is kept: a revision
@@ -132,6 +132,10 @@ function UsersScreen() {
 
   const [columns, setColumns] = useState(loaded.columns);
   const [teamsExpanded, setTeamsExpanded] = useState(loaded.teamsExpanded);
+  // The user the Add to team dialog is for. It outlives the dialog's closing,
+  // so the dialog stays mounted and animates out.
+  const [teamCandidate, setTeamCandidate] = useState<{ id: string; name: string }>();
+  const [addingToTeam, setAddingToTeam] = useState(false);
   useEffect(() => {
     setColumns(loaded.columns);
     setTeamsExpanded(loaded.teamsExpanded);
@@ -215,7 +219,7 @@ function UsersScreen() {
   );
 
   return (
-    <Page>
+    <Page width="full">
       <ResourceTitle
         filter={
           searchable && (
@@ -250,8 +254,8 @@ function UsersScreen() {
         Users
       </ResourceTitle>
 
-      {/* The pinned columns give the table no fixed width. The ID gives way
-          first; more pinned columns than fit scroll the table horizontally
+      {/* The pinned columns give the table no fixed width. The User column
+          takes what the others leave; more columns than fit scroll the table horizontally
           rather than compressing cells. The row menu (and from 640px the User
           column) stays pinned to the card's edge while the rest scrolls under
           it, so the menu is reachable at any width. Right-clicking the table
@@ -377,6 +381,10 @@ function UsersScreen() {
                       <UserRowActions
                         userId={user.id}
                         name={user.name}
+                        onAddToTeam={() => {
+                          setTeamCandidate({ id: user.id, name: user.name });
+                          setAddingToTeam(true);
+                        }}
                         onDeleted={() => router.invalidate()}
                       />
                     </ResourceMenuCell>
@@ -389,6 +397,15 @@ function UsersScreen() {
       </ColumnsContextMenu>
       {/* Full width and `secondary`, 24px under the table, not a centred pill. */}
       <LoadMore paging={paging} />
+      {/* One dialog for the list, opened by a row's menu. */}
+      {teamCandidate && (
+        <AddToTeamDialog
+          user={teamCandidate}
+          open={addingToTeam}
+          onOpenChange={setAddingToTeam}
+          onAdded={() => router.invalidate()}
+        />
+      )}
     </Page>
   );
 }

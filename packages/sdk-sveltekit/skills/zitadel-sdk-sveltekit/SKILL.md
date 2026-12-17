@@ -3,10 +3,9 @@ name: zitadel-sdk-sveltekit
 description: >-
   Integrate Zitadel authentication into an existing or custom SvelteKit app with
   @zitadel/sdk-sveltekit. Use when the user wants login, logout, session
-  handling, or protected routes in a SvelteKit 3 app and is wiring the SDK
-  by hand rather than letting the CLI scaffold a fresh project — adding the
-  `handle` hook, reading auth state in a load function, or rendering the
-  `ZitadelLogin` / `ZitadelSession` widgets.
+  handling, or protected routes in a SvelteKit 3 app — adding the `handle` hook,
+  reading auth state in a load function, or rendering the `ZitadelLogin` /
+  `ZitadelSession` widgets.
 ---
 
 # @zitadel/sdk-sveltekit
@@ -19,19 +18,26 @@ routes. It also re-exports the widgets from `/components`, so one package is eno
 
 ## When to use
 
-The `zitadel` CLI (`zitadel setup --framework sveltekit`) scaffolds the hook,
-login/register/profile routes, `src/env.ts` and `.env.local` into a fresh or detected
-SvelteKit project — prefer it for greenfield work. Reach for **this skill** when
-you are adding auth to an **existing or custom** SvelteKit app by hand, or
-adjusting a scaffolded wiring.
+Use this skill to wire Zitadel sign-in into a SvelteKit app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the SvelteKit part.
 
 ## Install
 
 ```bash
-pnpm add @zitadel/sdk-sveltekit@latest
+pnpm add @zitadel/sdk-sveltekit@latest @zitadel/sdk-svelte@latest
 ```
 
-Peer deps: `@sveltejs/kit ^3.0.0`, `svelte ^5.0.0`.
+The widgets come from `@zitadel/sdk-svelte`, which `@zitadel/sdk-sveltekit/components`
+re-exports; it must be in the app's own `package.json` too, or the Svelte Vite
+plugin does not compile it. Peer deps: `@sveltejs/kit ^3.0.0`, `svelte ^5.0.0`.
+
+The project admits the app by its origin, so run the dev server on that port
+and keep it there: add `--strictPort` to the `dev` script (`vite dev --port 5173
+--strictPort`), or a server that finds the port taken moves to another one,
+whose origin sign-in refuses.
 
 ## Integrate
 
@@ -135,6 +141,9 @@ names and defaults against the installed version rather than assuming.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Import widgets from `/components`, not `/server` or `/client`.** Those two
   entries load on edge runtimes and export no widgets.
 - **Mount the widgets client-side only.** Their config is set as element
@@ -159,6 +168,8 @@ names and defaults against the installed version rather than assuming.
   `configureZitadel()` set up in this browser page. A mounted hook also reads
   again when `configureZitadel()` stores a configuration for the first time. The
   README has the result fields and the statuses.
+
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-sveltekit/components`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 
 - Reading only the signed-in user from components: `useUser` from
   `@zitadel/sdk-sveltekit/components` (it takes no arguments). It is the user

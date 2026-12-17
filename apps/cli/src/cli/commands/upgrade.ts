@@ -1,12 +1,9 @@
-import { join } from "node:path";
 import { execa } from "execa";
 
-import { errorMessage, ZitadelError } from "@/lib/errors";
+import { errorMessage } from "@/lib/errors";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, CommandResult } from "@/cli/core";
 import { painted } from "@/lib/oclif/rendering";
-import { File } from "@/lib/folder";
-import { Skills } from "@/lib/skills";
 import { style } from "@/lib/ui";
 import { Spelling, type SuggestedCommand, suggestedCommandOf } from "@/lib/suggestion";
 import { escapeControlCharacters } from "@/lib/terminal-text";
@@ -71,13 +68,13 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
    *
    * @param input - The parsed input, of which only the flags are read.
    * @returns The result, which is also the `--json` envelope.
-   * @throws A `ZitadelError` `E_NETWORK` when the latest release cannot be looked
+   * @throws A `ReleaseLookupError` when the latest release cannot be looked
    * up, and `E_VALIDATION` when the install fails.
    */
   protected async preview({ flags }: Admitted<typeof Upgrade>): Promise<CommandResult> {
     const upgrader = new Upgrader({
       cliVersion: this.cliVersion,
-      cwd: this.cwd,
+      folder: this.folder,
       scope: ZITADEL_SCOPE,
       dryRun: true,
       channel: releaseChannel(this.cliVersion, this.env),
@@ -89,7 +86,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
     const { plan, breaking, notes } = await this.planned(upgrader);
     const result = await upgrader.apply(plan);
     const refresh =
-      result.installCommand === undefined || !(await Project.at(this.cwd).hasConfig())
+      result.installCommand === undefined || !(await Project.at(this.folder).hasConfig())
         ? "skipped"
         : "planned";
 
@@ -158,7 +155,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
   protected async apply({ flags }: Admitted<typeof Upgrade>): Promise<CommandResult> {
     const upgrader = new Upgrader({
       cliVersion: this.cliVersion,
-      cwd: this.cwd,
+      folder: this.folder,
       scope: ZITADEL_SCOPE,
       dryRun: false,
       channel: releaseChannel(this.cliVersion, this.env),
@@ -173,9 +170,10 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
       if (!(error instanceof InstallError)) {
         throw error;
       }
-      throw new ZitadelError("E_VALIDATION", "Could not install the new packages", {
-        hint: `${errorMessage(error.cause)}. Nothing else changed; fix that and rerun.`,
-        nextCommands: [suggestedCommandOf(error.command), await this.again("upgrade", {})],
+      throw error.given({
+        problem: errorMessage(error.cause),
+        install: suggestedCommandOf(error.command),
+        retry: await this.again("upgrade", {}),
       });
     });
 
@@ -216,12 +214,6 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
     }
     if (refresh === "issues") {
       commands.push(atTarget({ id: "doctor" }));
-    }
-    if (
-      result.installed &&
-      (await File.of(join(this.cwd, Skills.SHARED_DIR)).stat()) !== undefined
-    ) {
-      commands.push(atTarget({ id: "skills:add" }));
     }
 
     const actions = this.actions(plan);
@@ -265,7 +257,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
    *
    * @param upgrader - The upgrader the run plans with.
    * @returns The plan, the breaking changes it crosses and the release notes.
-   * @throws A `ZitadelError` `E_NETWORK` when the latest release cannot be looked up.
+   * @throws A `ReleaseLookupError` when the latest release cannot be looked up.
    */
   private async planned(
     upgrader: Upgrader,
@@ -274,10 +266,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
       if (!(error instanceof ReleaseLookupError)) {
         throw error;
       }
-      throw new ZitadelError("E_NETWORK", "Could not look up the latest Zitadel release", {
-        hint: "Check the connection to the npm registry, and that it serves this release's dist-tag, then rerun.",
-        nextCommands: [await this.again("upgrade", {})],
-      });
+      throw error.given({ retry: await this.again("upgrade", {}) });
     });
 
     const notes = new ReleaseNotes();
@@ -348,7 +337,7 @@ export default class Upgrade extends Telemetered(Previewable(BaseCommand)) {
     result: UpgradeResult,
     noTelemetry: boolean,
   ): Promise<"done" | "issues" | "failed" | "planned" | "skipped"> {
-    if (result.installCommand === undefined || !(await Project.at(this.cwd).hasConfig())) {
+    if (result.installCommand === undefined || !(await Project.at(this.folder).hasConfig())) {
       return "skipped";
     }
 

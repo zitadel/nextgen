@@ -4,9 +4,11 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/descope/virtualwebauthn"
+	"github.com/ianlancetaylor/jsonschema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -228,5 +230,71 @@ func TestPasskeyCredentialName(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, domain.GeneratePasskeyCredentialName(tt.transports, tt.backupEligible))
 		})
+	}
+}
+
+func TestPasskeyUserVerificationUnderMFA(t *testing.T) {
+	t.Parallel()
+
+	schema := func(authMethods string) *jsonschema.Schema {
+		return mustUnmarshal[jsonschema.Schema](t, `{"type": "object", "x-auth-methods": `+authMethods+`}`)
+	}
+	withPassword := schema(`{"password": {"enabled": true}, "passkey": {"enabled": true}}`)
+	withoutPassword := schema(`{"passkey": {"enabled": true}}`)
+	ssoWithoutPassword := schema(`{"sso": {"enabled": true}, "passkey": {"enabled": true}}`)
+
+	tests := []struct {
+		name      string
+		requested string
+		document  *jsonschema.Schema
+		want      string
+	}{
+		{name: "rows 1 and 4: preferred with password stays preferred", requested: "preferred", document: withPassword, want: "preferred"},
+		{name: "row 2: flow, schema without password", requested: "preferred", document: withoutPassword, want: "required"},
+		{name: "row 3: discouraged with password becomes preferred", requested: "discouraged", document: withPassword, want: "preferred"},
+		{name: "row 4: no value with password becomes preferred", requested: "", document: withPassword, want: "preferred"},
+		{name: "row 5: required with password stays required", requested: "required", document: withPassword, want: "required"},
+		{name: "row 6: discouraged without password becomes required", requested: "discouraged", document: withoutPassword, want: "required"},
+		{name: "row 6: no value without password becomes required", requested: "", document: withoutPassword, want: "required"},
+		{name: "sso and passkey without password is required", requested: "discouraged", document: ssoWithoutPassword, want: "required"},
+		{name: "unknown schema: discouraged becomes preferred", requested: "discouraged", want: "preferred"},
+		{name: "unknown schema: no value becomes preferred", requested: "", want: "preferred"},
+		{name: "unknown schema: required stays required", requested: "required", want: "required"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := domain.PasskeyUserVerificationUnderMFA(tt.requested, tt.document)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+// A renamed passkey's name is not blank once its surrounding spaces are gone,
+// has no control character or bidirectional control, and may be of any length.
+func TestNormalizePasskeyName(t *testing.T) {
+	t.Parallel()
+
+	name, err := domain.NormalizePasskeyName("  Work laptop  ")
+	require.NoError(t, err)
+	assert.Equal(t, "Work laptop", name)
+
+	long := strings.Repeat("é", 1000)
+	name, err = domain.NormalizePasskeyName(long)
+	require.NoError(t, err)
+	assert.Equal(t, long, name)
+
+	family := "\U0001F468\u200D\U0001F469\u200D\U0001F467"
+	england := "\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F"
+	for _, accepted := range []string{family, england} {
+		name, err := domain.NormalizePasskeyName(accepted)
+		require.NoError(t, err, "%q", accepted)
+		assert.Equal(t, accepted, name)
+	}
+
+	for _, refused := range []string{"", "   ", "\t\n", "Work\x00laptop", "Work\nlaptop", "\u200b", " \u200b\ufeff ", "\u202e", "Work\u202elaptop", "Work\u2066laptop", "\u3164", "\ufe0f"} {
+		_, err := domain.NormalizePasskeyName(refused)
+		assert.ErrorIs(t, err, domain.ErrRequestInvalid(), "%q", refused)
 	}
 }

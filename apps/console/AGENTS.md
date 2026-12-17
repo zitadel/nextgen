@@ -77,17 +77,23 @@ between files are the sign the component is missing.
   project's Settings pages and the add-on's (`useSettingsListItems`, D29); the
   person's profile is `/account`, opened from the account menu.
 - The reserved platform project is the root, never a project to choose (D42):
-  read its id only from `getPlatformProjectId()`, and send `exclude_platform`
-  with every `listMyProjects`.
+  read its id only from `getPlatformProjectId()`; `listMyProjects` never
+  lists it.
 - Its screens are the project screens with it selected: never add a route or
   a copy of a screen for the root. A row that opens one sets `project` to it.
+- The URL never names it (D44, amended 2026-12-12): no `?project=` is the root,
+  so the platform's Users is `/users`. `validateProjectScopeSearch` fills it in
+  and `leavePlatformOutOfUrl` keeps it out of every link; a customer's project
+  is always `?project=proj_…`.
 - The chrome treats that selection as the root (`usePlatformSelected`): never
   show the platform project's name, or list or remember it as a project.
 - The bar names where the person is (D44): on a root screen the root alone
   (`Platform`, or `All projects` without platform access); in a project, the
   root then the project.
-- A project's Settings opens its own list too (`nav.view: "project-settings"`,
+- Project settings opens its own list too (`nav.view: "project-settings"`,
   D40); add a project setting as a page there, never as a tab.
+- An open team shows a list of its own (`nav.view: "team"`, [ADR 0005](docs/adrs/0005-team-navigation.md) §2);
+  add a team section as a page there, never as a tab.
 - Root screens (`isRootPath`) hold the root, never a project (D44): link up
   with `useRootSearch`; the `_authed` guard enforces it for any URL.
 - `/` is the project's Overview (D35): only reads a screen already makes, and no
@@ -142,7 +148,7 @@ Layers import downward only; the console's `lint` fails an upward import
   hooks, requests and sign-in logic to the feature.
 - Keep imports between features free of cycles; Biome does not check this one.
 - Put imported files in `src/assets/` and fixed-URL files in `public/`.
-- `app-shell/logo.tsx` and the APK Futural file are copies of the website's;
+- `components/zitadel-logo.tsx` and the APK Futural file are copies of the website's;
   change them together.
 - When a module moves, update the paths comments and docs name for it.
 

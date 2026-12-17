@@ -20,7 +20,7 @@ Evaluated before a password is stored, whichever path stores it.
 | Context | `candidate.length`: code points of the NFC-normalized candidate; `self_service`: the user sets their own password; `history_matches`: one entry per kept password, current first; the rule reads only the first `history_depth` |
 | Context builder and gate | `service.PasswordPolicy.CheckPassword` |
 | Instance resolution | `service.PolicyService.ResolvePolicy` (a `service.PolicyResolver`): the revision the request's release pins, none when it pins none, none when the project published none |
-| Denial | `user.password_policy_violation` (400) with `{ "violations": {...} }` in `details.details`; a password over the cap is reported as `max_length` with the effective maximum. In a flow (registration, SSO sign-up), field errors on the step that creates the user; a length violation is refused earlier, on the step that collects the password |
+| Denial | `user.password_policy_violation` (400) with `{ "policy": "password", "operation": "auth.factor.password.set", "violations": {...} }` in `details.details`; a password over the cap is reported as `max_length` with the effective maximum. In a flow (registration, SSO sign-up), field errors on the step that creates the user; a length violation is refused earlier, on the step that collects the password |
 | Flow step bounds | `service.PasswordPolicy.PasswordLengthBounds` (a `flowengine.PasswordPolicy`): `min_length` and `max_length` on the password field of a step where the user chooses one, the cap when unset |
 | Bounds tied to | `domain.MaxPasswordLength` (length bounds equal it); `domain.UserPasswordHistoryDepth` (history bound at most it plus the current password) |
 | Domain guards, not policy | non-empty (`user.password_empty`, checked by the gate before the policy) and at most 64 code points (reported by the gate as `max_length`; `domain.HashPassword` keeps the check as the backstop) |
@@ -77,3 +77,42 @@ fetch, tokens that end with the session.
 | Values tied to | The entry pattern in the spec (`client-admit-config.yaml`) and in the config rule (`TestPolicySpec_ClientAdmitHostsMatchTheTemplate`) |
 | Domain guards, not policy | Whether the issuer admits client documents at all (`service.PlatformClientDocuments`, the server's `oauth.client_documents`); a document on the server's own origin; everything read from the document (`domain.ParseClientDocument`) |
 | Call site | `service.ClientDirectory`, before the document is fetched (`document`, and `Client` for a caller that names no deployment), so a host the policy does not name is never contacted. Every lookup of such a client goes through it: the authorization endpoint, the token endpoint for a code (with the project's newest primary deployment: the deployment a code names is its sender's word until the code is redeemed, and must not choose the policy) and for each refresh (with the newest deployment to the token's issuer, so a client the policy stops naming is refused at its next refresh; the grant is not deleted, and is answered again if the host returns to the list before the session ends), and the consent step. Not gated: clients of the project's applications |
+
+## `authentication`
+
+Listed for `auth.attempt.hand_off`, `token.refresh` and `session.read`.
+
+What every session in the project has to prove
+([ADR 097 §2](../../adrs/097-authentication-requirements.md#2-policy-configuration)).
+A project can publish the policy, and a release pins it.
+
+| | |
+|---|---|
+| Template | [`authentication.json`](../../../apps/api/internal/policy/templates/authentication.json) |
+| Settings | `mfa_enabled` (boolean): the proof must hold at least two different factor types; optional, omitted means off |
+| Config rules | none |
+| Rules | `mfa`, which reads `mfa_enabled`: holds when the setting is `false` or omitted, or when `proof.factor_types` is at least 2. The engine evaluates the rule for every listed operation |
+| Context | `proof.factor_types`: the number of different factor types the verified checks prove (`domain.FactorTypes`). The types are knowledge and possession, so the number is never above 2. A password is knowledge, a passkey possession, and user verification on a passkey knowledge. A passkey enrolled in the attempt counts as a passkey. The identifier and an external sign-in count as none |
+| Context builder and gate | `service.AuthenticationPolicy.Check`, built for one operation with `service.NewAuthenticationPolicy`. It records the denial only for a caller that refuses its operation |
+| Denial | `att.unmet_authentication_requirements` (409) from the handoff. The error has no `violations`, as the policy has one rule. The denial is recorded as a `policy.evaluate.denied` event with the violation `mfa`, when the server records denied decisions. In a flow, the step of the action with `error.unmet_authentication_requirements` and no handoff token. A step with an identifier field continues on a new auth attempt |
+| Call site | `AuthAttemptService.CheckRequirements` for `auth.attempt.hand_off`, with the policy of the release the attempt was created under. `Handoff` refuses on a denial, also for a step-up attempt. Creating, reading or verifying an attempt whose checks are otherwise complete evaluates too and reports `in_progress` on a denial, with no event. An attempt without a release, an internal attempt, and an expired or handed-off attempt are not evaluated. `token.refresh` and `session.read` have no live call site. `service.PolicyService.Evaluate`: `POST /policies/evaluate` builds the gate for the request's `operation` and states the checks in `facts.completed_factors`. A refusal has `violations`, and the `code` only for `auth.attempt.hand_off` when the facts hold a password, a passkey or an external sign-in. `zitadel policy test` sends the cases of `authentication.test.json` there |
+| Release checks | With `mfa_enabled: true`, `domain.ValidateRelease` refuses the release with `rel.invalid` when the `factor_enrollment` policy is missing or does not set `first_enrollment`, and when a user schema enables `password` or `sso` but not `passkey`. For each flow definition of a checked schema, the `login` purpose must reach a step with a `passkey` action and the `register` purpose a step with a `passkey_register` action. The walk starts at the purpose's entry step and follows no transition with a `purpose`, no transition to another flow, no `user_not_found`, `sso_user_not_found` or `user_already_exists` under `login`, and no `user_already_exists` or `user_not_found` under `register`. Only `login` and `register` are checked. A flow without an entry step for one of the two is still checked for it when a step under the other purpose routes an outcome that changes to the purpose (`user_already_exists` for `login`, `user_not_found` or `sso_user_not_found` for `register`) and the transition has no `purpose`. The walk then starts at the targets of those transitions. A purpose that reaches only steps with `complete` is not checked. The default login flow is refused; the `passkey-first` preset passes |
+
+## `factor_enrollment`
+
+Listed for `auth.factor.enroll`. No operation evaluates it yet.
+
+How a user enrolls an authentication method
+([ADR 097 §4.3](../../adrs/097-authentication-requirements.md#43-first-enrollment)).
+A project can publish the policy, and a release pins it.
+
+| | |
+|---|---|
+| Template | [`factor_enrollment.json`](../../../apps/api/internal/policy/templates/factor_enrollment.json) |
+| Settings | `first_enrollment` (one of `none`): a user needs no administrator to enroll the first method of a factor type; `factor_enrollment_link_seconds` (1 to 2147483647): how many seconds an enrollment link is valid after an administrator issues it. Both optional, omitted means off |
+| Config rules | none |
+| Rules | `first_enrollment` and `factor_enrollment_link_seconds`, each named after the setting it reads. Placeholders that hold for every value the settings accept |
+| Context | none |
+| Context builder and gate | none; enrollment evaluates the policy with #3523, and #3485 issues the enrollment link |
+| Denial | none |
+| Call site | none. `POST /policies/evaluate` has no branch for the policy and refuses it with `req.invalid`, and `zitadel policy test` takes no test file for it |

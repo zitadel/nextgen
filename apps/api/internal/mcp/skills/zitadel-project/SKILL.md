@@ -5,8 +5,9 @@ description: >-
   shell: find out which project and which person the connection acts as,
   find out why a user could not sign in by reading the project's events,
   change and publish what sign-in collects (schemas, login flows, policies,
-  branding, identity providers, applications) as a release, invite people to
-  the project, and know where the login UI of an app is built. Use it for any
+  branding, connections, applications) as a release, invite people to
+  the project, let a Claude organization's people read Zitadel from Claude,
+  and know where the login UI of an app is built. Use it for any
   task about the Zitadel project this server answers for.
 ---
 
@@ -22,9 +23,9 @@ it answers the same request over HTTP.
 - **You are shown what your credential allows.** A tool missing from your list
   is one the credential's scopes do not cover. Tell the user which operation
   you need; do not look for a way around it.
-- **A `project_id` you leave out is the credential's own project**: the
-  project a project secret belongs to, or the home project of the person
-  signed in, which holds their account and not necessarily their work.
+- **Name the project on every call.** A project secret acts on its own
+  project when you leave `project_id` out; a person's call without one is
+  refused, so pass the ID of one of the projects `listMyProjects` answers.
 - **Keep answers small.** A tool that returns a resource or a page of them
   takes `fields`, dot-paths each resource is cut to, such as
   `["id", "event_type", "occurred_at", "correlation_id"]`. Name them before
@@ -44,18 +45,51 @@ it answers the same request over HTTP.
 
 ## Find out where you are
 
-1. Call `getProject` without `project_id`. It answers the project's name, its
-   origins (the addresses its apps run at) and the team that owns it.
-2. If you hold a person's token and `getMyUser` and `listMyProjects` are in
-   your list, they say who signed in and which projects that person can act
-   on. Pass a project's ID as `project_id` to work in it.
-3. `search` finds a user, team, schema, login flow or identity provider by
+1. Signed in as a person, call `getMyPlatformUser`, which says who signed
+   in, then `listMyProjects`, the projects they can act on. Pass a project's
+   ID as `project_id` on every call to a project's tool: a person's call
+   without one is refused. `getMyUser` reads a user of a project's own
+   sign-in, not you.
+2. Call `getProject`, with the project's ID as `project_id`, or without one
+   when you hold a project secret, which acts on its own project. It answers
+   the project's name, its origins (the addresses its apps run at) and the
+   team that owns it.
+3. `search` finds a user, team, schema, login flow or connection by
    the text a person would type. Without `project_id`, a person's token reads
    only their 10 newest projects: `searched_project_ids` names the ones it
    read, and `more_projects` says there are more.
 4. `listDeployments` with `live: true` and `expand: ["release"]` says which
    release each origin serves now. `listProjectMembers` says who can act on
    the project.
+
+## Let people of a Claude organization read Zitadel from Claude
+
+A Claude Team or Enterprise organization can sign its people in to this
+server without a sign-in page, read-only, as their own platform users, once
+the platform has a connection with an `id_jag` block that
+trusts the organization's issuer.
+
+1. Ask the user for the issuer, from Claude's admin settings, such as
+   `https://identity.anthropic.com/issuers/<id>`, and the email domains of
+   the people it may act for, such as `example.com`.
+2. Confirm both with the user, then `publishPlatformConnection` (listed where the
+   connection's URL names the `platform` set) with
+   `{"connection": {"slug": "claude", "display_name": "Claude",
+   "id_jag": {"issuer": "<issuer>", "domains": ["<domain>"]}}}`, with no
+   `protocol`, because nobody signs in with it. It lets
+   people in, so only a platform admin may call it: anyone else
+   gets `403`. Its `id` is what Claude's settings take as the tenant, if they
+   ask.
+3. Each person needs a platform user whose `email` is the address they use in
+   Claude, at one of the domains. Nobody is created.
+4. Tell the user to add this MCP endpoint in Claude's admin settings as a
+   connector that uses Claude-issued credentials.
+
+`queryDelegations` with `type` `id_jag` shows who has used it. Publishing the
+connection again with `"enabled": false` ends it for everyone at once, and
+with fewer domains for the people outside them: every new revision revokes
+what it granted, and the client asks again. `revokeDelegation` ends one token
+only, since each token gets its own delegation.
 
 ## Find out why a user could not sign in
 
@@ -103,10 +137,10 @@ Otherwise:
 1. Read what is live: `listDeployments` with `live: true` and `expand:
    ["release"]`, then the release's `pointers`, one `(kind, revision_id)` per
    resource. Read each one you change with its own tool (`getSchema`,
-   `getFlowDefinition`, `getPolicy`, `getBranding`, `getIdp`,
+   `getFlowDefinition`, `getPolicy`, `getBranding`, `getConnection`,
    `getApplication`).
 2. Publish the new revision with the matching tool: `publishSchema`,
-   `publishFlowDefinition`, `publishPolicy`, `publishBranding`, `publishIdp`
+   `publishFlowDefinition`, `publishPolicy`, `publishBranding`, `publishConnection`
    or `publishApplication`. Its answer's `id` is the new `revision_id`.
 3. `createRelease` with every pointer of the live release, the new revision
    in place of the old one. It checks the whole set: a flow is validated
@@ -126,7 +160,7 @@ A revision names it as `${{ NAME }}` and never holds its value.
 ## Invite a person, or create a user
 
 - **To give a person a role on the project**, `createInvitation` with `type:
-  "project_member"` and `project_member.relation` set to `viewer`, `editor`
+  "project_member"` and `project_member.role` set to `viewer`, `editor`
   or `admin`. The answer's `link` works once, for 72 hours, for whoever opens
   it and signs in, so hand it to the user and to no one else.
   `listInvitations` shows the open ones and `cancelInvitation` ends a link
@@ -149,9 +183,10 @@ SDK for the app's framework wraps. These tools change what it asks and how it
 looks, through the flow, schema, policies and branding above. They do not
 change the app's code.
 
-- An agent with a shell in the app's repository runs `npx @zitadel/cli@latest
-  setup` there: it scaffolds the sign-in, sign-up and profile pages and writes
-  the project's configuration as files. Its `zitadel-cli` skill says the rest.
+- An agent with a shell in the app's repository reads the `zitadel-add-login`
+  skill (`skill://zitadel-add-login/SKILL.md`) and follows it: it links the
+  folder to a project with `zitadel project create`, then adds the sign-in,
+  sign-up and profile pages with the SDK skill for the app's framework.
 - Otherwise point the user at the guide for their framework:
   https://preview.zitadel.com/docs/get-started/quickstart and
   https://preview.zitadel.com/docs/sdks.

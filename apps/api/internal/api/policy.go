@@ -160,9 +160,15 @@ func (h *Handler) ListPolicyRevisions(ctx context.Context, params api.ListPolicy
 // request. A setting left out stays out of the map: it is off, not zero.
 func fromAPIPublishPolicy(req api.PublishPolicyRequest) (string, map[string]any, error) {
 	switch req.Type {
+	case api.AuthenticationPolicyInputPublishPolicyRequest:
+		in := req.AuthenticationPolicyInput
+		return string(in.Policy), fromAPIAuthenticationConfig(in.Config), nil
 	case api.ClientAdmitPolicyInputPublishPolicyRequest:
 		in := req.ClientAdmitPolicyInput
 		return string(in.Policy), fromAPIClientAdmitConfig(in.Config), nil
+	case api.FactorEnrollmentPolicyInputPublishPolicyRequest:
+		in := req.FactorEnrollmentPolicyInput
+		return string(in.Policy), fromAPIFactorEnrollmentConfig(in.Config), nil
 	case api.PasswordSetPolicyInputPublishPolicyRequest:
 		in := req.PasswordSetPolicyInput
 		return string(in.Policy), fromAPIPasswordSetConfig(in.Config), nil
@@ -208,9 +214,47 @@ func fromAPIEvaluatePolicy(req api.EvaluatePolicyRequest) (service.EvaluatePolic
 			Config:     fromAPIUserCreateConfig(in.Config),
 			UserCreate: &service.UserCreateEvaluation{SolvedChallenge: string(in.Input.SolvedChallenge)},
 		}, nil
+	case api.AuthenticationEvaluateRequestEvaluatePolicyRequest:
+		in := req.AuthenticationEvaluateRequest
+		checks, err := fromAPICompletedFactors(in.Facts.Value.CompletedFactors)
+		if err != nil {
+			return service.EvaluatePolicyInput{}, err
+		}
+		return service.EvaluatePolicyInput{
+			Name:           string(in.Policy),
+			Config:         fromAPIAuthenticationConfig(in.Config),
+			Authentication: &service.AuthenticationEvaluation{Operation: string(in.Operation), Checks: checks},
+		}, nil
 	default:
 		return service.EvaluatePolicyInput{}, domain.ErrPolicyInvalid(nil, nil).WithMessage("policy: invalid: unknown policy")
 	}
+}
+
+// fromAPICompletedFactors reads the checks a dry run states. A payload of
+// another method, and a passkey without one, are refused: the shared schema
+// drops a misplaced user_verified, which would read as not verified.
+func fromAPICompletedFactors(factors []api.CompletedFactor) ([]domain.AuthCheck, error) {
+	checks := make([]domain.AuthCheck, 0, len(factors))
+	for i, factor := range factors {
+		payload, set := factor.Payload.Get()
+		if set && string(payload.Type) != string(factor.Method) {
+			return nil, domain.ErrRequestInvalid().WithMessage(fmt.Sprintf("facts.completed_factors[%d]: payload.method %q differs from method %q", i, payload.Type, factor.Method))
+		}
+		switch factor.Method {
+		case api.FactorMethodIdentifier:
+			checks = append(checks, &domain.AuthFactorUser{})
+		case api.FactorMethodPassword:
+			checks = append(checks, &domain.AuthFactorPassword{})
+		case api.FactorMethodSSO:
+			checks = append(checks, &domain.AuthFactorSSO{})
+		case api.FactorMethodPasskey:
+			if !set {
+				return nil, domain.ErrRequestInvalid().WithMessage(fmt.Sprintf("facts.completed_factors[%d]: a passkey check needs a payload", i))
+			}
+			checks = append(checks, &domain.AuthFactorPasskey{UserVerified: payload.PasskeyFactorPayload.UserVerified})
+		}
+	}
+	return checks, nil
 }
 
 func toAPIPolicyDecision(decision *service.PolicyDecision) (*api.EvaluatePolicyResponse, error) {
@@ -264,10 +308,44 @@ func fromAPIUserCreateConfig(in api.UserCreateConfig) map[string]any {
 	return config
 }
 
+func fromAPIAuthenticationConfig(in api.AuthenticationConfig) map[string]any {
+	config := make(map[string]any, 1)
+	if v, ok := in.MfaEnabled.Get(); ok {
+		config["mfa_enabled"] = v
+	}
+	return config
+}
+
+func fromAPIFactorEnrollmentConfig(in api.FactorEnrollmentConfig) map[string]any {
+	config := make(map[string]any, 2)
+	if v, ok := in.FirstEnrollment.Get(); ok {
+		config["first_enrollment"] = string(v)
+	}
+	if v, ok := in.FactorEnrollmentLinkSeconds.Get(); ok {
+		config["factor_enrollment_link_seconds"] = int64(v)
+	}
+	return config
+}
+
 // toAPIPolicy types a stored revision by its policy name. A stored name
 // the API does not know is a server fault: publishing only accepts known ones.
 func toAPIPolicy(entity *domain.Policy) (*api.Policy, error) {
 	switch entity.Name {
+	case string(api.AuthenticationPolicyNameAuthentication):
+		var config api.AuthenticationConfig
+		if err := config.UnmarshalJSON(entity.Config); err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to decode stored policy config")
+		}
+		policy := api.NewAuthenticationPolicyPolicy(api.AuthenticationPolicy{
+			ID:         api.PolicyID(entity.ID),
+			RevisionID: api.PolicyRevisionID(entity.RevisionID),
+			ProjectID:  api.ProjectID(entity.ProjectID),
+			Policy:     api.AuthenticationPolicyNameAuthentication,
+			Config:     config,
+			CreatedAt:  entity.CreatedAt,
+			UpdatedAt:  entity.UpdatedAt,
+		})
+		return &policy, nil
 	case string(api.ClientAdmissionPolicyNameClientAdmission):
 		var config api.ClientAdmitConfig
 		if err := config.UnmarshalJSON(entity.Config); err != nil {
@@ -278,6 +356,21 @@ func toAPIPolicy(entity *domain.Policy) (*api.Policy, error) {
 			RevisionID: api.PolicyRevisionID(entity.RevisionID),
 			ProjectID:  api.ProjectID(entity.ProjectID),
 			Policy:     api.ClientAdmissionPolicyNameClientAdmission,
+			Config:     config,
+			CreatedAt:  entity.CreatedAt,
+			UpdatedAt:  entity.UpdatedAt,
+		})
+		return &policy, nil
+	case string(api.FactorEnrollmentPolicyNameFactorEnrollment):
+		var config api.FactorEnrollmentConfig
+		if err := config.UnmarshalJSON(entity.Config); err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to decode stored policy config")
+		}
+		policy := api.NewFactorEnrollmentPolicyPolicy(api.FactorEnrollmentPolicy{
+			ID:         api.PolicyID(entity.ID),
+			RevisionID: api.PolicyRevisionID(entity.RevisionID),
+			ProjectID:  api.ProjectID(entity.ProjectID),
+			Policy:     api.FactorEnrollmentPolicyNameFactorEnrollment,
 			Config:     config,
 			CreatedAt:  entity.CreatedAt,
 			UpdatedAt:  entity.UpdatedAt,

@@ -33,7 +33,7 @@ describe("api", () => {
           message: expect.stringContaining("is this a Zitadel platform API?"),
           details: {
             status: 404,
-            url: expect.stringMatching(/\/variables\?project_id=\S+$/),
+            url: expect.stringMatching(/\/projects\/[^/]+\/variables$/),
             body: "<html>not here</html>",
           },
         });
@@ -57,7 +57,7 @@ describe("api", () => {
           message: "down",
           details: {
             status: 503,
-            url: expect.stringMatching(/\/variables\?project_id=\S+$/),
+            url: expect.stringMatching(/\/projects\/[^/]+\/variables$/),
             body: { code: "unavailable", message: "down" },
           },
         });
@@ -239,7 +239,7 @@ describe("api", () => {
             dry_run: true,
             operation: "setVariables",
             method: "PATCH",
-            url: `http://mock.zitadel.test/api/v1/variables?project_id=${ZITADEL_PROJECT_ID}`,
+            url: `http://mock.zitadel.test/api/v1/projects/${ZITADEL_PROJECT_ID}/variables`,
             body: { FOO: "bar" },
           },
           warnings: [],
@@ -262,7 +262,7 @@ describe("api", () => {
             dry_run: true,
             operation: "getVariable",
             method: "GET",
-            url: `http://mock.zitadel.test/api/v1/variables/FOO?project_id=${ZITADEL_PROJECT_ID}`,
+            url: `http://mock.zitadel.test/api/v1/projects/${ZITADEL_PROJECT_ID}/variables/FOO`,
           },
           warnings: [],
         });
@@ -284,7 +284,7 @@ describe("api", () => {
             dry_run: true,
             operation: "setVariables",
             method: "PATCH",
-            url: `http://mock.zitadel.test/api/v1/variables?project_id=${ZITADEL_PROJECT_ID}`,
+            url: `http://mock.zitadel.test/api/v1/projects/${ZITADEL_PROJECT_ID}/variables`,
             body: { FOO: "a\u001b[2Jb" },
           },
           warnings: [],
@@ -307,7 +307,7 @@ describe("api", () => {
             dry_run: true,
             operation: "deleteVariable",
             method: "DELETE",
-            url: `http://mock.zitadel.test/api/v1/variables/FOO?project_id=${ZITADEL_PROJECT_ID}`,
+            url: `http://mock.zitadel.test/api/v1/projects/${ZITADEL_PROJECT_ID}/variables/FOO`,
           },
           warnings: [],
         });
@@ -413,7 +413,7 @@ describe("api", () => {
           message: "variable not found",
           details: {
             status: 404,
-            url: expect.stringMatching(/\/variables\/NOT_THERE\?project_id=\S+$/),
+            url: expect.stringMatching(/\/projects\/[^/]+\/variables\/NOT_THERE$/),
             body: { code: "var.not_found", message: "variable not found" },
           },
         });
@@ -482,23 +482,18 @@ describe("api", () => {
           source: "http://mock.zitadel.test",
           code: "E_VALIDATION",
           message:
-            "getMySession is authenticated by an end user's session cookie, and the CLI holds a project secret",
+            "getMySession is authenticated by an end user's session cookie, and the CLI holds a project secret or a token issued for you",
           hint: "Call it from the app it belongs to, through the SDK; the api ls command marks what the CLI can call.",
           next_commands: [expectedPublicCliCommand(`api ls --cwd ${app.path}`)],
         });
       });
 
-      it("refuses an operation that reads the person who calls it, which a project secret is not", async () => {
+      it("refuses an operation that reads the person who calls it when nobody signed in", async () => {
         const app = await aSetUpApp();
 
-        const result = await app.api("getMyUser");
+        const result = await app.api("getMyPlatformUser");
 
-        expect(result).toFailWith("E_VALIDATION");
-        expect(app.envelopeOf(result)).toMatchObject({
-          code: "E_VALIDATION",
-          message:
-            "getMyUser reads the person who calls it, authenticated by their session cookie or a token issued for them, and the CLI holds a project secret, which is no person",
-        });
+        expect(result).toFailWith("E_CREDENTIAL_MISSING");
       });
 
       describe("without --force when no one can be asked", () => {
@@ -624,7 +619,7 @@ describe("api", () => {
         const result = await app.apiRendered("listVariables", "--dry-run");
 
         expect(result.stdout).toBe(
-          `curl -X GET 'http://mock.zitadel.test/api/v1/variables?project_id=${ZITADEL_PROJECT_ID}' \\\n  -H "Authorization: Bearer $ZITADEL_PROJECT_SECRET"\n`,
+          `curl -X GET 'http://mock.zitadel.test/api/v1/projects/${ZITADEL_PROJECT_ID}/variables' \\\n  -H "Authorization: Bearer $ZITADEL_PROJECT_SECRET"\n`,
         );
       });
 

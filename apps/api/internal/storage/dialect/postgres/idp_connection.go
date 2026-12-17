@@ -37,6 +37,11 @@ const (
 	// revision as newest. A plain SELECT would not wait at READ COMMITTED.
 	lockIDPConnectionStmt = `SELECT id FROM zitadel_nextgen.idp_connections` +
 		` WHERE project_id = $1 AND id = $2 FOR UPDATE`
+	// FOR SHARE conflicts with that FOR UPDATE and not with itself: a
+	// revise waits for the grants under way, which do not wait for each
+	// other.
+	shareIDPConnectionStmt = `SELECT id FROM zitadel_nextgen.idp_connections` +
+		` WHERE project_id = $1 AND id = $2 FOR SHARE`
 
 	// One row per revision, carrying its connection's identity. The last column
 	// is the revision's created_at, which reads serve as UpdatedAt.
@@ -44,6 +49,11 @@ const (
 FROM zitadel_nextgen.idp_connections c
 JOIN zitadel_nextgen.idp_connection_revisions r
   ON r.project_id = c.project_id AND r.connection_id = c.id`
+
+	// listIDPConnectionRevisionsByIDStmt reads pinned revisions by their
+	// primary key. No newest-revision conjunct: a pinned read must reach a
+	// superseded row.
+	listIDPConnectionRevisionsByIDStmt = idpConnectionQuery + ` WHERE r.project_id = $1 AND r.id = ANY($2)`
 
 	// Nothing stores which revision is newest (ADR 063 §7), so a row is newest
 	// when no sibling of the same connection has a greater created_at. The
@@ -69,7 +79,9 @@ func (s idpConnectionStatements) CreateIDPConnection(ctx context.Context, entity
 	if err := ensureManagedID(&entity.RevisionID, domain.PrefixIDPConnectionRevision); err != nil {
 		return err
 	}
-	return withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+	// A savepoint, not a join: ReleaseService.Build recovers from a lost slug
+	// race on the same outer transaction, which a failed statement would abort.
+	return withSavepoint(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
 		if err := tx.QueryRow(ctx, createIDPConnectionStmt,
 			entity.ProjectID,
 			entity.ID,
@@ -126,6 +138,12 @@ func (s idpConnectionStatements) LockIDPConnection(ctx context.Context, projectI
 	return wrapError(s.client.QueryRow(ctx, lockIDPConnectionStmt, projectID, id).Scan(&locked))
 }
 
+// ShareIDPConnection implements [service.IDPConnectionStatements].
+func (s idpConnectionStatements) ShareIDPConnection(ctx context.Context, projectID, id string) error {
+	var locked string
+	return wrapError(s.client.QueryRow(ctx, shareIDPConnectionStmt, projectID, id).Scan(&locked))
+}
+
 // GetIDPConnection implements [service.IDPConnectionStatements].
 func (s idpConnectionStatements) GetIDPConnection(ctx context.Context, filter database.Filter[domain.IDPConnectionField]) (*domain.IDPConnection, error) {
 	return s.getOne(ctx, filter, newestIDPRevision)
@@ -157,6 +175,19 @@ func (s idpConnectionStatements) GetIDPConnectionRevision(ctx context.Context, p
 		database.Equal(database.Col(domain.IDPConnectionFieldProjectID), projectID),
 		database.Equal(database.Col(domain.IDPConnectionFieldRevisionID), revisionID),
 	))
+}
+
+// ListIDPConnectionRevisionsByID implements [service.IDPConnectionStatements].
+func (s idpConnectionStatements) ListIDPConnectionRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.IDPConnection, error) {
+	rows, err := s.client.Query(ctx, listIDPConnectionRevisionsByIDStmt, projectID, revisionIDs)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	connections, err := pgx.CollectRows(rows, scanIDPConnection)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return connections, nil
 }
 
 // ListIDPConnections implements [service.IDPConnectionStatements].

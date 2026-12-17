@@ -3,7 +3,7 @@ import { fetchAllIdps, fetchUserIdentityLinks } from "@/features/authentication/
 import { fetchLatestSchemaId, fetchSchemaRevisions } from "@/features/schemas/api";
 import type { UserSchema } from "@/features/schemas/model";
 import { field, isPresent } from "@/lib/record";
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import { HttpForbiddenError } from "@zitadel/api/runtime/fetch";
 import type { UserFilter, ColumnGroup } from "./list";
 import { columnsFor } from "./list";
 import { userIdentity } from "./model";
@@ -40,40 +40,83 @@ export async function fetchUsers(
     page_token: pageToken,
     ...(filter.length > 0 ? { filter } : {}),
   };
-  const params = { project_id: projectId };
   if (!expand) {
-    return { ...(await api.queryUsers(body, params)), teamsExpanded: false };
+    return { ...(await api.queryUsers(projectId, body)), teamsExpanded: false };
   }
   try {
     return {
-      ...(await api.queryUsers({ ...body, expand: ["teams"] }, params)),
+      ...(await api.queryUsers(projectId, { ...body, expand: ["teams"] })),
       teamsExpanded: true,
     };
   } catch (cause) {
-    if (!(cause instanceof ApiError) || cause.status !== 403) throw cause;
-    return { ...(await api.queryUsers(body, params)), teamsExpanded: false };
+    if (!(cause instanceof HttpForbiddenError)) throw cause;
+    return { ...(await api.queryUsers(projectId, body)), teamsExpanded: false };
   }
 }
 
+/** The two ways a user relates to a team, which ADR 024 keeps apart. */
+export type TeamUserRelation = "members" | "owned";
+
 /**
- * One page of a team's members: the project's users holding an active
- * membership in it (`team_id`, ADR 024). The filter reads memberships, so it
- * needs `team_membership.read` like `expand: ["teams"]` does, and is refused
- * the same way to a grant on only part of the project.
+ * The field that names the team in each relation: the `POST /users/query`
+ * filter that lists it, and the `POST /users` parameter that creates into it.
  */
-export function fetchTeamMembers(
+export const TEAM_RELATION_FIELD = {
+  members: "team_id",
+  owned: "lifecycle_owner_team_id",
+} as const satisfies Record<TeamUserRelation, string>;
+
+export interface TeamUsersPage {
+  items: Record<string, unknown>[];
+  nextPageToken?: string;
+  /** False when the page was served without `lifecycle_owner_team` embedded. */
+  ownersExpanded: boolean;
+}
+
+/**
+ * One page of a team's users in one relation (ADR 024): its `members`, the
+ * project's users holding an active membership in it (`team_id`), or the users
+ * it has `owned` the lifecycle of (`lifecycle_owner_team_id`). The two are
+ * separate questions, so each is its own query.
+ *
+ * The `team_id` filter reads memberships, so it needs `team_membership.read`
+ * like `expand: ["teams"]` does, and is refused the same way to a grant on only
+ * part of the project. That refusal is the caller's to handle.
+ *
+ * `expand: ["lifecycle_owner_team"]` names each user's owning team and needs
+ * `team.read`. A refusal falls back to the plain read, as in `fetchUsers`: the
+ * owner is then known by its id only. `expand` is false once a page was served
+ * that way, so Load more does not ask to be refused again.
+ */
+export async function fetchTeamUsers(
   projectId: string,
   teamId: string,
+  relation: TeamUserRelation,
   pageToken?: string,
-): Promise<UsersPage> {
-  return api.queryUsers(
-    {
-      limit: LIST_PAGE_SIZE,
-      page_token: pageToken,
-      filter: [{ field: "team_id", operation: "equals", value: teamId }],
-    },
-    { project_id: projectId },
-  );
+  expand = true,
+): Promise<TeamUsersPage> {
+  const body = {
+    limit: LIST_PAGE_SIZE,
+    page_token: pageToken,
+    filter: [{ field: TEAM_RELATION_FIELD[relation], operation: "equals" as const, value: teamId }],
+  };
+  const plain = async () => toTeamUsersPage(await api.queryUsers(projectId, body), false);
+  if (!expand) return plain();
+  try {
+    const page = await api.queryUsers(projectId, { ...body, expand: ["lifecycle_owner_team"] });
+    return toTeamUsersPage(page, true);
+  } catch (cause) {
+    if (!(cause instanceof HttpForbiddenError)) throw cause;
+    return plain();
+  }
+}
+
+function toTeamUsersPage(page: UsersPage, ownersExpanded: boolean): TeamUsersPage {
+  return {
+    items: page.users,
+    nextPageToken: page.next_page_token ?? undefined,
+    ownersExpanded,
+  };
 }
 
 /**
@@ -100,7 +143,7 @@ export async function columnsForUsers(
       const held = known.get(id);
       if (held) return held;
       try {
-        return (await api.getSchema(id, { project_id: projectId })).schema as UserSchema;
+        return (await api.getSchema(projectId, id)).schema as UserSchema;
       } catch {
         // One unreadable schema costs its titles and labels, not the screen.
         // Its users still render from the fallback below.
@@ -121,7 +164,7 @@ export async function columnsForUsers(
 
 /** Everything the user detail screen shows, read for its loader. */
 export async function fetchUserDetail(userId: string, projectId: string) {
-  const user = await api.getUser(userId);
+  const user = await api.getUser(projectId, userId);
 
   // All are chrome for the record rather than the record itself, so none is
   // allowed to reject the loader: a failure costs a row, not the screen.
@@ -129,7 +172,7 @@ export async function fetchUserDetail(userId: string, projectId: string) {
   const readingSchema = schemaId
     ? api
         // Schema ids are unique per project only, so name the selected one.
-        .getSchema(schemaId, { project_id: projectId })
+        .getSchema(projectId, schemaId)
         .then((value) => ({ id: value.id, schema: value.schema as UserSchema }))
         .catch(() => undefined)
     : Promise.resolve(undefined);
@@ -153,11 +196,11 @@ export async function fetchUserDetail(userId: string, projectId: string) {
         const objectType = objectTypeOf(value);
         return objectType ? fetchSchemaRevisions(projectId, objectType).catch(() => []) : [];
       }),
-      api.listUserPasskeys.all(userId, { limit: 100 }).catch(() => undefined),
-      fetchUserIdentityLinks(userId).catch(() => undefined),
+      api.listUserPasskeys.all(projectId, userId, { limit: 100 }).catch(() => undefined),
+      fetchUserIdentityLinks(projectId, userId).catch(() => undefined),
       // `null`: the user has no password; `undefined`: it could not be read.
       api
-        .getUserPasswordState(userId)
+        .getUserPasswordState(projectId, userId)
         .then((result) => result.set_at ?? null)
         .catch(() => undefined),
     ]);
@@ -186,15 +229,17 @@ export async function fetchUserDetail(userId: string, projectId: string) {
 
 /**
  * What each user is called now (`display`, else `identifier`), by ID: one
- * `GET /users/{id}` per user, read once for the signed-in person and shared by
- * every screen that names users by ID (Events' rows). The server finds the
- * user's project from the ID. A user who is gone, or one the person may not
+ * `GET /projects/{project_id}/users/{id}` per user, read once for the signed-in
+ * person and shared by every screen that names users by ID (Events' rows). A user who is gone, or one the person may not
  * read, has no name and stays an ID; that answer is not kept, and every name
  * is dropped with the session (`lib/session-cache.ts`).
  */
 const userNames = sessionKept(() => new Map<string, Promise<string | undefined>>());
 
-export async function readUserNames(ids: readonly string[]): Promise<Map<string, string>> {
+export async function readUserNames(
+  projectId: string,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
   const kept = userNames();
   const names = await Promise.all(
@@ -202,7 +247,7 @@ export async function readUserNames(ids: readonly string[]): Promise<Map<string,
       let name = kept.get(id);
       if (!name) {
         const reading = api
-          .getUser(id)
+          .getUser(projectId, id)
           .then((user) => userIdentity(user))
           .catch(() => {
             // Not kept: a later page asks again.

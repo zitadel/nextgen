@@ -3,11 +3,11 @@ title: Turn password and passkey sign-in on and off
 description: Enable or disable password and passkey sign-in on a user schema with the zitadel CLI, and edit the login flow to match.
 ---
 
-A sign-in method is a way for a user to prove who they are. A user schema turns each method on or off under `x-auth-methods`. A passkey is a credential stored on the user's device or password manager, checked with WebAuthn instead of a typed secret. `zitadel auth-method password|passkey enable|disable` switches one method on a schema. The login flow decides which screens offer it, and the command never edits the flow, so each change below comes with a flow edit.
+A sign-in method is a way for a user to prove who they are. A user schema turns each method on or off under `x-auth-methods`. A passkey is a credential stored on the user's device or password manager, checked with WebAuthn instead of a typed secret. `zitadel sign-in password|passkey enable|disable` switches one method on a schema. The login flow decides which screens offer it, and the command never edits the flow, so each change below comes with a flow edit.
 
 ## Before you start
 
-You need an app set up with `zitadel setup`. Run the commands in that directory. `setup` writes two files that this guide edits:
+You need an app linked to a project with `project create`. Run the commands in that directory. `project create` writes two files that this guide edits:
 
 - `.zitadel/schemas/default-human-user.json`, the user schema
 - `.zitadel/flows/default-login.json`, the login flow
@@ -19,7 +19,7 @@ The default `password-first` preset enables both methods in the schema, but its 
 Each of these commands sets `x-auth-methods.<method>.enabled` in one schema and nothing else:
 
 ```sh
-npx @zitadel/cli@latest auth-method passkey enable
+npx @zitadel/cli@latest sign-in passkey enable
 ```
 
 ```text
@@ -53,7 +53,7 @@ Error: Disabling password in .zitadel/schemas/default-human-user.json would brea
     Left with no field or sign-in method. Targeted by identifier.submit, register.user_already_exists.
   - .zitadel/flows/default-login.json: step "register-password" collects password
     Left with no field or sign-in method. Targeted by register.submit. (E_VALIDATION)
-Edit those steps first; login flows are not edited for you. From each step, remove its x-auth-methods#password field. Delete a step left with no field or sign-in method: retarget the transitions listed for it. `zitadel deploy --dry-run` checks the edited flow; then run the command again.
+Edit those steps first; login flows are not edited for you. From each step, remove its x-auth-methods#password field. If that leaves a step with no field or sign-in method, delete the step and retarget what points at it. `zitadel deploy --dry-run` checks the edited flow; then run the command again.
 Next:
   $ npx @zitadel/cli@latest deploy --dry-run
 ```
@@ -94,7 +94,7 @@ A step offers a passkey through an action. A `passkey` action signs an existing 
 }
 ```
 
-A step can offer both, as the `passkey-first` preset's `password` step does. Social sign-in is offered through a step's `sso_providers`, which `auth-method sso enable` writes for you ([Add social sign-in](/docs/guides/social-sign-in)).
+A step can offer both, as the `passkey-first` preset's `password` step does. Social sign-in is offered through a step's `sso_providers`, which `connection add` writes for you ([Add social sign-in](/docs/guides/social-sign-in)).
 
 ## Enable passkeys
 
@@ -136,16 +136,18 @@ Add a `passkey` action to the sign-in step and a `passkey_register` action to th
 Then enable the method and deploy:
 
 ```sh
-npx @zitadel/cli@latest auth-method passkey enable
+npx @zitadel/cli@latest sign-in passkey enable
 npx @zitadel/cli@latest deploy --dry-run
 npx @zitadel/cli@latest deploy
 ```
 
 To make a passkey the first thing the login offers, start from the `passkey-first` preset's flow instead: [`presets/passkey-first/login.json`](https://github.com/zitadel/nextgen/blob/main/packages/config/defaults/presets/passkey-first/login.json). Its entry step, `passkey-first`, has no fields and offers a passkey, with a link to the email and password steps.
 
+To ask for a passkey after the password, start from the `password-passkey` preset's flow: [`presets/password-passkey/login.json`](https://github.com/zitadel/nextgen/blob/main/packages/config/defaults/presets/password-passkey/login.json). Its `passkey` step follows the `password` step and offers to use a passkey, create one or skip; its `register-passkey` step follows the sign-up password and offers to create one or skip. Remove the `skip` actions before you require MFA.
+
 ## Disable passkeys
 
-Remove every `passkey` and `passkey_register` action, and the transition with the same name. In the `passkey-first` flow, also remove the `passkey-first` step. It is the login entry, so point `purposes.login` at the `identifier` step:
+Remove every `passkey` and `passkey_register` action, and the transition with the same name. In the `password-passkey` flow, also remove the `passkey` and `register-passkey` steps, and point `submit` of the `password` and `register-password` steps at `done`. In the `passkey-first` flow, also remove the `passkey-first` step. It is the login entry, so point `purposes.login` at the `identifier` step:
 
 ```json title=".zitadel/flows/default-login.json"
 "purposes": {
@@ -157,7 +159,7 @@ Remove every `passkey` and `passkey_register` action, and the transition with th
 In the `register` step, make `submit` the primary action once `passkey_register` is gone. The result is the default flow. Then disable the method and deploy:
 
 ```sh
-npx @zitadel/cli@latest auth-method passkey disable
+npx @zitadel/cli@latest sign-in passkey disable
 npx @zitadel/cli@latest deploy --dry-run
 npx @zitadel/cli@latest deploy
 ```
@@ -169,7 +171,7 @@ Users who signed up with only a passkey have nothing left to sign in with once p
 The default flow already offers a password. For a flow that does not, add a step whose `fields` list `x-auth-methods#password`, and point a transition at it, as the default flow's `identifier` step does with `"submit": { "target": "password" }`. A sign-up journey needs a step with `x-auth-methods#password` and `"on_success": "create_user"`, like `register-password`.
 
 ```sh
-npx @zitadel/cli@latest auth-method password enable
+npx @zitadel/cli@latest sign-in password enable
 ```
 
 A password is checked against the user that the schema's `x-identifier` property finds. The command refuses a schema without one:
@@ -236,7 +238,7 @@ Fix each step it names and run the command again.
 Then disable the method and deploy:
 
 ```sh
-npx @zitadel/cli@latest auth-method password disable
+npx @zitadel/cli@latest sign-in password disable
 npx @zitadel/cli@latest deploy --dry-run
 npx @zitadel/cli@latest deploy
 ```
@@ -251,9 +253,9 @@ The commands keep at least one way to sign in on a schema: a password, a passkey
 Error: .zitadel/schemas/default-human-user.json would have no way to sign in left (E_CONFIRMATION_REQUIRED)
 Enable another method first. If the schema's users are only managed through the API, ask a person first: Disable passkey anyway? Nobody will be able to sign in to default-human-user. Re-run with --force only once they agree.
 Next:
-  $ npx @zitadel/cli@latest auth-method passkey disable --schema default-human-user --force
-  $ npx @zitadel/cli@latest auth-method password enable --schema default-human-user
-  $ npx @zitadel/cli@latest auth-method sso enable --provider '<name>' --schema default-human-user
+  $ npx @zitadel/cli@latest sign-in passkey disable --schema default-human-user --force
+  $ npx @zitadel/cli@latest sign-in password enable --schema default-human-user
+  $ npx @zitadel/cli@latest connection add '<name>' --schema default-human-user
 ```
 
 A `--dry-run` is refused the same way, and its first suggestion is `--force --dry-run`. Enable another method first. Pass `--force` only when the schema's users are created and managed through the API and never sign in. The command then warns `default-human-user has no way to sign in left. Its users can only be managed through the API.`
@@ -263,7 +265,7 @@ A `--dry-run` is refused the same way, and its first suggestion is `--force --dr
 With one user schema, the commands change it. With more than one, name it with `--schema`. It takes the schema's file name, with or without `.json`, or its `objectType`:
 
 ```sh
-npx @zitadel/cli@latest auth-method passkey enable --schema customers
+npx @zitadel/cli@latest sign-in passkey enable --schema customers
 ```
 
 That changes `.zitadel/schemas/customers.json` and checks the flows whose `user_schema` names its `objectType`. An unknown name fails with `This Project has no user schema named <name>`, exits with code 4, and lists the known schemas with their `objectType`: `Known schemas: default-human-user (human-user)`.

@@ -17,7 +17,7 @@ import { authentication, operationParameters, pathParameterNames } from "./sdk-s
 export const cli = "npx @zitadel/cli@latest";
 
 /** What the CLI needs before it runs a resource command. */
-const context = "# Run where `zitadel setup` wrote .zitadel/secret.";
+const context = "# Run where `zitadel project create` wrote .zitadel/secret.";
 
 /** The command the spec names for an operation, without the binary: `user create`. */
 export function namedCliCommand(operation: OperationObject): string | undefined {
@@ -189,7 +189,7 @@ function variables(
 const INVITATION_STATUSES = ["pending", "accepted", "rejected", "expired"];
 
 // The invitation commands take flags, not `--data`: `create` says a project
-// invitation with `--relation`, `--name` and `--replaces`, and `list` filters
+// invitation with `--role`, `--name` and `--replaces`, and `list` filters
 // with `--status`, once per status, and `--type`. A team invitation has no flag yet, so it is
 // `undefined` and the sample is the api call.
 function invitationFlags(verb: string, request: RequestData): string[] | undefined {
@@ -209,10 +209,10 @@ function invitationFlags(verb: string, request: RequestData): string[] | undefin
   }
   const body = record(request.body);
   if (body.type !== "project_member") return undefined;
-  const { relation } = record(body.project_member);
+  const { role } = record(body.project_member);
   const { name } = record(body.metadata);
   return [
-    ...(typeof relation === "string" ? [`--relation ${word(relation)}`] : []),
+    ...(typeof role === "string" ? [`--role ${word(role)}`] : []),
     ...(typeof name === "string" ? [`--name ${word(name)}`] : []),
     ...(typeof body.replaces_invitation_id === "string"
       ? [`--replaces ${word(body.replaces_invitation_id)}`]

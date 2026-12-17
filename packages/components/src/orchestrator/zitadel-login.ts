@@ -8,7 +8,28 @@ import {
   type SubmitFlowStepBodyChallengeResponse,
   type SubmitFlowStepBodyFields,
 } from "@zitadel/api/generated/model";
-import { ApiError, apiErrorMessage } from "@zitadel/api/runtime/fetch";
+import {
+  FlowConsentScopesInvalidError,
+  FlowCookieExpiredError,
+  FlowdefNotFoundError,
+  FlowdefPurposeMismatchError,
+  FlowProofInvalidError,
+  FlowRateLimitedError,
+  FlowRestartRequiredError,
+  FlowSsoUserSchemaMismatchError,
+  ProjNotFoundError,
+  RelNoDefaultError,
+  RelNotDeployedError,
+  ReqInvalidError,
+} from "@zitadel/api/generated/errors";
+import {
+  ApiError,
+  apiErrorMessage,
+  HttpClientError,
+  HttpGoneError,
+  HttpNotFoundError,
+} from "@zitadel/api/runtime/fetch";
+import { SessionBroadcast } from "../session/broadcast.js";
 import { zitadelTrustmarkInnerHtml } from "../internal/attribution-markup.js";
 import type { Liquid, Template } from "liquidjs";
 import { Task, TaskStatus } from "@lit/task";
@@ -161,6 +182,27 @@ function authRequestFromLocation(): string {
 }
 
 /**
+ * The provider a new flow asks the page to start without a click
+ * (`step.sso_hint`), when Claude's or ChatGPT's connector sign-up sent the
+ * person here. Claimed once per authorization request in this tab: a person
+ * who comes back from the provider, or a flow that starts over, sees the
+ * usual choice instead of being sent away again. Without session storage
+ * (a sandboxed frame) the hint is not followed, since nothing would stop a
+ * second round trip.
+ */
+function claimSsoHint(authRequest: string, hint: string | undefined): string {
+  if (!authRequest || !hint || typeof window === "undefined") return "";
+  const key = `zitadel-login:sso-hint:${authRequest}`;
+  try {
+    if (window.sessionStorage.getItem(key) !== null) return "";
+    window.sessionStorage.setItem(key, hint);
+  } catch {
+    return "";
+  }
+  return hint;
+}
+
+/**
  * The page URL the callback sends the browser back to, with this flow's id
  * in the query so the reload resumes the flow (see {@link flowIdFromLocation}).
  * Set, not appended: a page already carrying `?flow=` from an earlier return
@@ -242,11 +284,10 @@ const PROJECT_ID_FIX =
  * with nothing deployed produces with the deploy that fixes it, keeping the
  * envelope as `cause`; every other error passes through.
  */
-function describeStartError(error: unknown, request: CreateFlowBody): unknown {
-  const { project_id: projectId, purpose, flow_definition_name: flowName } = request;
+function describeStartError(error: unknown, projectId: string, request: CreateFlowBody): unknown {
+  const { purpose, flow_definition_name: flowName } = request;
   const described = (message: string) => new Error(`<zitadel-login> ${message}`, { cause: error });
-  const code = apiErrorCode(error);
-  if (code === "req.invalid") {
+  if (error instanceof ReqInvalidError) {
     const fields = apiErrorFields(error);
     if (fields.includes("purpose")) {
       return described(
@@ -264,9 +305,9 @@ function describeStartError(error: unknown, request: CreateFlowBody): unknown {
     if (fields.includes("project_id")) {
       return described(`"${projectId}" is not a project id. ${PROJECT_ID_FIX}`);
     }
-  } else if (code === "proj.not_found") {
+  } else if (error instanceof ProjNotFoundError) {
     return described(`no project "${projectId}" exists on this server. ${PROJECT_ID_FIX}`);
-  } else if (code === "flowdef.not_found") {
+  } else if (error instanceof FlowdefNotFoundError) {
     return described(
       flowName
         ? `flow-name="${flowName}" does not match any active flow definition in this ` +
@@ -275,17 +316,17 @@ function describeStartError(error: unknown, request: CreateFlowBody): unknown {
         : `no active flow definition serves purpose "${purpose}" in this project. ` +
             `Deploy one whose \`purposes\` include "${purpose}" (\`zitadel deploy\`).`,
     );
-  } else if (code === "flowdef.purpose_mismatch") {
+  } else if (error instanceof FlowdefPurposeMismatchError) {
     return described(
       `flow-name="${flowName}" matched a flow definition that does not serve ` +
         `purpose "${purpose}".`,
     );
-  } else if (code === "rel.no_default") {
+  } else if (error instanceof RelNoDefaultError) {
     return described(
       `project "${projectId}" has nothing deployed to its primary origins. Deploy its ` +
         `configuration (\`zitadel deploy\`).`,
     );
-  } else if (code === "rel.not_deployed") {
+  } else if (error instanceof RelNotDeployedError) {
     return described(
       `project "${projectId}" has nothing deployed to this page's origin. Deploy its ` +
         `configuration (\`zitadel deploy\`); an origin the project does not list needs ` +
@@ -519,7 +560,10 @@ export class ZitadelLogin extends ZitadelSurface {
       const [loaded, sanitiser, engine] = await Promise.all([
         translations,
         createSanitiser(),
-        createLiquidEngine({ locale: translations.then(({ texts }) => texts) }),
+        createLiquidEngine({
+          locale: translations.then(({ texts }) => texts),
+          language,
+        }),
       ]);
       return { translations: loaded, engine, sanitiser };
     },
@@ -1073,6 +1117,7 @@ export class ZitadelLogin extends ZitadelSurface {
   private async startFlow(): Promise<void> {
     this.loading = true;
     this.startupError = null;
+    let hinted = "";
     try {
       // Resolve inside the try so a missing configuration surfaces through
       // `handleTransportError` (rendered as `startupError`) rather than as an
@@ -1082,11 +1127,17 @@ export class ZitadelLogin extends ZitadelSurface {
         this.projectAttrs,
         "<zitadel-login>",
       );
+      if (!cfg.projectId) {
+        throw new Error(
+          "<zitadel-login> requires a project id (the `project-id` attribute, " +
+            "`configureZitadel({ projectId })`, or a `project` handle) to start a flow.",
+        );
+      }
       let wire: CreateFlow201 | undefined;
       const resumeId = this.restarting ? "" : this.resumeFlowId || flowIdFromLocation();
       if (resumeId) {
         try {
-          wire = await getCurrentStep(client, resumeId);
+          wire = await getCurrentStep(client, cfg, resumeId);
         } catch (error) {
           // A handle can outlive its flow: the cookie window closed during
           // the external sign-in, so the browser no longer sends the flow's
@@ -1094,28 +1145,26 @@ export class ZitadelLogin extends ZitadelSurface {
           // still the sign-in page, and a startup error would leave it with
           // no way forward, so start over. Logged so a host passing a wrong
           // handle does not get a silent restart.
-          const gone = error instanceof ApiError && (error.status === 404 || error.status === 410);
+          const gone = error instanceof HttpNotFoundError || error instanceof HttpGoneError;
           if (!gone) throw error;
           console.warn(`[zitadel-login] flow ${resumeId} no longer resolves; starting a new flow.`);
         }
       }
       if (!wire) {
-        if (!cfg.projectId) {
-          throw new Error(
-            "<zitadel-login> requires a project id (the `project-id` attribute, " +
-              "`configureZitadel({ projectId })`, or a `project` handle) to start a flow.",
-          );
-        }
+        const projectId = cfg.projectId;
         const authRequest = authRequestFromLocation();
         const request: CreateFlowBody = {
-          project_id: cfg.projectId,
           purpose: this.purpose,
           ...(this.flowName ? { flow_definition_name: this.flowName } : {}),
           ...(authRequest ? { auth_request_id: authRequest } : {}),
         };
-        wire = await apiStartFlow(client, request).catch((error: unknown) => {
-          throw describeStartError(error, request);
+        wire = await apiStartFlow(client, cfg, request).catch((error: unknown) => {
+          throw describeStartError(error, projectId, request);
         });
+        // A flow started over after a refusal shows why instead.
+        if (!this.restarting && !this.preview) {
+          hinted = claimSsoHint(authRequest, wire.step.sso_hint);
+        }
       }
       if (this.restarting) {
         wire = { ...wire, step: { ...wire.step, error: this.restartNotice } };
@@ -1134,6 +1183,11 @@ export class ZitadelLogin extends ZitadelSurface {
     }
     // After `loading` has settled: the `loading` preview holds it back up.
     if (this.preview) this.applyPreviewState();
+    // After `loading` has settled too, which `submit` waits for. The step
+    // must still offer the provider: the response may have been replaced.
+    if (hinted && this.response?.step.sso_providers?.some((p) => p.id === hinted)) {
+      void this.submit(SSO_ACTION, undefined, hinted);
+    }
   }
 
   /**
@@ -1170,17 +1224,18 @@ export class ZitadelLogin extends ZitadelSurface {
    * would not send the fresh flow's cookie either. It is shown as an error.
    */
   private async restartIfRequired(error: unknown): Promise<boolean> {
-    const code = apiErrorCode(error);
     if (
       this.restarting ||
-      (code !== "flow.restart_required" &&
-        code !== "flow.cookie_expired" &&
-        code !== "flow.sso_user_schema_mismatch")
+      !(
+        error instanceof FlowRestartRequiredError ||
+        error instanceof FlowCookieExpiredError ||
+        error instanceof FlowSsoUserSchemaMismatchError
+      )
     ) {
       return false;
     }
     this.restartNotice =
-      code === "flow.sso_user_schema_mismatch"
+      error instanceof FlowSsoUserSchemaMismatchError
         ? "error.sso_user_schema_mismatch"
         : "error.flow_restart_required";
     this.restarting = true;
@@ -1196,6 +1251,11 @@ export class ZitadelLogin extends ZitadelSurface {
   private async applyResponse(wire: CreateFlow201): Promise<void> {
     this.signupSolve?.abort();
     this.restarting = false;
+    // A move reconnects the widget before the answer resumes, so only a widget
+    // that is really gone drops it; a host's own listener removes it later.
+    if (!this.isConnected && (wire.step.complete || wire.step.redirect_url)) {
+      return;
+    }
     // A fresh response carries fresh (or no) errors — un-dismiss.
     this.stepErrorDismissed = false;
     const preview = this.preview !== "";
@@ -1412,7 +1472,8 @@ export class ZitadelLogin extends ZitadelSurface {
         this.projectAttrs,
         "<zitadel-login>",
       );
-      await exchangeSession(client, { handoff_token: handoffToken }, { project_id: cfg.projectId });
+      await exchangeSession(client, cfg, { handoff_token: handoffToken });
+      SessionBroadcast.shared()?.announce("signed-in");
       this.navigateTo(target());
     } catch (error) {
       this.handleTransportError(error);
@@ -1446,6 +1507,7 @@ export class ZitadelLogin extends ZitadelSurface {
     const rawErrors: FlowError[] = step.error
       ? (localiseFlowErrorKeys(step.error, {
           locale: this.resolveLocale(),
+          language: this.resolveLanguage(),
           stepName: step.name ?? "",
           // Inline-routed keys downgrade to a banner message when the
           // step doesn't render their field — the inline outlet is the
@@ -1977,8 +2039,12 @@ export class ZitadelLogin extends ZitadelSurface {
     if (this.signupCeremony === ceremony && this.signupProof) return;
     const controller = new AbortController();
     const prepare = async (): Promise<void> => {
-      const { client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
-      const fresh = await getCurrentStep(client, flowId);
+      const { project: cfg, client } = resolveApi(
+        this.project,
+        this.projectAttrs,
+        "<zitadel-login>",
+      );
+      const fresh = await getCurrentStep(client, cfg, flowId);
       stopIfAborted(controller.signal);
       // A flow that moved on, or a server that stopped asking, needs no proof.
       const gate = fresh.step.name === step.name ? fresh.step.gates.signup_pow : undefined;
@@ -1998,7 +2064,7 @@ export class ZitadelLogin extends ZitadelSurface {
         // An attestation already on its way runs the check itself and reports.
         if (this.loading || this.response?.step.challenge?.challenge_id !== ceremony) return;
         if (await this.restartIfRequired(error)) return;
-        await this.keepSignupForm(error, apiErrorCode(error), true);
+        await this.keepSignupForm(error, true);
       })
       .finally(() => {
         if (this.signupPrepare?.controller === controller) this.signupPrepare = undefined;
@@ -2042,7 +2108,11 @@ export class ZitadelLogin extends ZitadelSurface {
           ? { sso_provider_id: ssoProviderId, return_target: returnTargetFor(id) }
           : {}),
       };
-      const { client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
+      const { project: cfg, client } = resolveApi(
+        this.project,
+        this.projectAttrs,
+        "<zitadel-login>",
+      );
       // A password sign-up spends its proof on the step's submit, a passkey
       // sign-up on the attestation. Only the step carrying the ceremony says
       // whether it creates a user, so its proof is solved while the ceremony
@@ -2071,7 +2141,7 @@ export class ZitadelLogin extends ZitadelSurface {
         // Keep the entered fields; GET only refreshes the server-owned gate.
         // An attestation holding the proof solved during its ceremony needs
         // neither.
-        const fresh = prepared === undefined ? await getCurrentStep(client, id) : shown;
+        const fresh = prepared === undefined ? await getCurrentStep(client, cfg, id) : shown;
         stopIfAborted(controller.signal);
         if (prepared !== undefined) {
           body.gate_proofs = { signup_pow: prepared };
@@ -2101,7 +2171,7 @@ export class ZitadelLogin extends ZitadelSurface {
         }
         checking = false;
       }
-      wire ??= await apiSubmitStep(client, id, body);
+      wire ??= await apiSubmitStep(client, cfg, id, body);
       void this.applyResponse(wire);
       emit(this, "zitadel-flow-step", { step: wire.step });
     } catch (error) {
@@ -2112,18 +2182,18 @@ export class ZitadelLogin extends ZitadelSurface {
         return;
       }
       if (await this.restartIfRequired(error)) return;
-      const code = apiErrorCode(error);
-      const refused = code === "flow.proof_invalid" || code === "flow.rate_limited";
+      const refused =
+        error instanceof FlowProofInvalidError || error instanceof FlowRateLimitedError;
       // A dropped connection or a server fault during the check can pass on a
       // retry; a 4xx such as a flow that is gone cannot.
-      const failed = checking && !(error instanceof ApiError && error.status < 500);
+      const failed = checking && !(error instanceof HttpClientError);
       if (this.response && (refused || failed)) {
-        await this.keepSignupForm(error, code, challengeResponse !== undefined);
+        await this.keepSignupForm(error, challengeResponse !== undefined);
         return;
       }
       // The server refused the grant, which leaves its consent step standing:
       // say why on it, and the visitor chooses again or denies.
-      if (code === "flow.consent_scopes_invalid" && this.response?.step.consent) {
+      if (error instanceof FlowConsentScopesInvalidError && this.response?.step.consent) {
         await this.keepConsentStep(error);
         return;
       }
@@ -2147,26 +2217,26 @@ export class ZitadelLogin extends ZitadelSurface {
    * After a passkey sign-up's attestation the step comes back without its
    * ceremony, for the reason {@link holdCeremony} gives.
    */
-  private async keepSignupForm(
-    error: unknown,
-    code: string | undefined,
-    ceremony = false,
-  ): Promise<void> {
+  private async keepSignupForm(error: unknown, ceremony = false): Promise<void> {
     const current = this.response;
     if (!current) return;
     console.warn("[zitadel-login] signup check failed:", error);
     const key =
-      code === "flow.rate_limited"
+      error instanceof FlowRateLimitedError
         ? "error.signup_rate_limited"
         : globalThis.crypto?.subtle
           ? "error.signup_check_failed"
           : "error.signup_secure_connection";
     let base = current;
-    if (code === "flow.proof_invalid") {
+    if (error instanceof FlowProofInvalidError) {
       this.signupProof = undefined;
       try {
-        const { client } = resolveApi(this.project, this.projectAttrs, "<zitadel-login>");
-        const fresh = await getCurrentStep(client, current.id);
+        const { project: cfg, client } = resolveApi(
+          this.project,
+          this.projectAttrs,
+          "<zitadel-login>",
+        );
+        const fresh = await getCurrentStep(client, cfg, current.id);
         if (fresh.step.name === current.step.name) base = fresh;
       } catch {
         // The retry refreshes the step again before it solves.

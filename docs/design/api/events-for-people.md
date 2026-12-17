@@ -50,7 +50,7 @@ Three more findings shape the proposal:
   at its start writes nothing.
 - **Three emitters choose their own actor**: the `auth.token.issued` of a
   user's token, a project claim and a personal team's creation. In the last,
-  `team.created` names the user and the `authz.granted` written beside it
+  `team.created` names the user and the `role_assignment.created` written beside it
   names the caller.
 - **Some fields are never written**: `client_id`, `fingerprint`, `team_id`,
   `delegation_id` and `grantor`. `delegation_type` is always `direct`, no
@@ -238,8 +238,7 @@ milliseconds when it is sent them.
 
 **OPEN: order inside one request.** The list sorts by `created_at`, then ID,
 and shows `occurred_at`. On Postgres and SQLite the events of one transaction
-are stamped apart, so they sort as written. On Spanner they share the commit
-timestamp and their IDs are random. A probe at machine speed also saw a
+are stamped apart, so they sort as written. A probe at machine speed also saw a
 `request.api` event's `occurred_at` land after the changes its request made,
 where the catalog says it sorts first; that needs a test before anything is
 built on it. A sequence number per request would settle both, and it is a

@@ -111,9 +111,9 @@ export const test = base.extend<ZitadelTestFixtures, ZitadelWorkerFixtures>({
     const context = await browser.newContext({ baseURL });
     // `addCookies` takes either url or domain/path; url derives the rest. The
     // session goes in under both names, so it signs the app in whichever its
-    // proxy reads: a server SDK and the dev proxy setup writes read the
-    // project's cookie (ADR 073), a proxy that passes the server's cookie
-    // through reads that one. Both are the names a browser at baseURL holds,
+    // proxy reads: a server SDK reads the project's cookie (ADR 073), a
+    // proxy that passes the server's cookie through, as an SPA's dev proxy
+    // does, reads that one. Both are the names a browser at baseURL holds,
     // with Secure and the `__Host-` prefix unless it is loopback http (ADR 083).
     const { path: _path, ...cookie } = session.cookie;
     const secure = secureSessionCookie(baseURL);

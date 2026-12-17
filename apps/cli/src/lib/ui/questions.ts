@@ -105,7 +105,7 @@ export type YesNoQuestion = Question & { initialValue?: boolean };
  * boolean, and the answer's type follows from the question's own `parse`.
  *
  * A command reaches it as `this.ask` (`Promptable`), which binds it to the
- * run's audience; `setup`'s prompts take it as `ctx.ask`. The sources are
+ * run's audience; `project create`'s prompts take it as `ctx.ask`. The sources are
  * tried in a fixed order, and the first that applies answers — a flag, piped
  * stdin, a prompt, and otherwise a refusal naming what was missing. See
  * `lib/ui/asker.ts` for the whole rule.

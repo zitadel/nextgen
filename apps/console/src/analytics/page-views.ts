@@ -10,7 +10,7 @@ export type RouteTabs = {
   param: string;
   /**
    * Every tab, as `tab` reports it, the one an address without the parameter
-   * opens first. The address may spell one with hyphens (`identity-providers`).
+   * opens first. The address may spell one with hyphens (`two-words`).
    */
   values: readonly [string, ...string[]];
 };

@@ -44,10 +44,21 @@ type Consent struct {
 	ClientDigest string
 	// SessionID is the session the person last answered the step in.
 	SessionID string
-	CreatedAt time.Time
+	// ClientName is the name the client is shown under, filled in only by
+	// the list that shows it. Empty when no stored client holds the client.
+	ClientName string
+	CreatedAt  time.Time
 	// UpdatedAt is when the person last answered the step.
 	UpdatedAt time.Time
 	ExpiresAt time.Time
+}
+
+// StoredClient is a client an application of the project stores, read with
+// the newest revision document of that application.
+type StoredClient struct {
+	ClientID string
+	Slug     string
+	Document []byte
 }
 
 // Live reports whether the consent still stands at now.

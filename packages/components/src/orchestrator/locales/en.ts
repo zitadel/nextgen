@@ -196,6 +196,19 @@ export const en: Record<string, string> = {
   // so nothing here says whether it is an email.
   "passkey-first.action.email_fallback": "Sign in another way",
 
+  // --- Step: passkey (after the password in the password-passkey preset) ---
+  "passkey.title": "Continue with a passkey",
+  "passkey.description": "Use your passkey, or create one for this account",
+  "passkey.action.passkey": "Use a passkey",
+  "passkey.action.passkey_register": "Create a passkey",
+  "passkey.action.skip": "Skip for now",
+
+  // --- Step: register-passkey (after the password at sign-up) ---
+  "register-passkey.title": "Set up a passkey",
+  "register-passkey.description": "Sign in faster next time with a passkey on this device",
+  "register-passkey.action.passkey_register": "Create a passkey",
+  "register-passkey.action.skip": "Skip for now",
+
   // --- Password recovery ---
   "recover.title": "Check your email",
   "recover.description": "We sent a password reset link to your email address.",
@@ -277,6 +290,8 @@ export const en: Record<string, string> = {
   "error.sso_user_not_found": "There is no account for this sign-in yet.",
   "error.outcome_unhandled": "This step could not continue. Please try again.",
   "error.sign_in_first": "Please sign in to your account first.",
+  "error.unmet_authentication_requirements":
+    "More verification is needed to continue. Use another method, or use a passkey with its PIN or biometric check.",
   // The sign-up check before a password account is created, and its limits.
   "error.signup_check_failed": "We couldn't create your account. Please try again.",
   "error.signup_rate_limited": "Too many attempts. Please wait a minute and try again.",
@@ -319,13 +334,16 @@ export const en: Record<string, string> = {
   "error.field_min_length": "{0} is too short.",
   "error.field_max_length": "{0} is too long.",
   "error.field_min_length_value": "{0} must be at least {1} characters.",
+  "error.field_min_length_value.one": "{0} must be at least {1} character.",
   "error.field_max_length_value": "{0} must be at most {1} characters.",
+  "error.field_max_length_value.one": "{0} must be at most {1} character.",
   "error.field_invalid": "Please check {0}.",
 
   // --- Field hints from validation rules ({0} = the rule's bound) ---
   // Shown under a field before anything is typed, by `fieldRuleHint`
   // (liquid.ts), when the field has no `.help` text of its own.
   "hint.field_min_length": "At least {0} characters.",
+  "hint.field_min_length.one": "At least {0} character.",
 
   // --- Sign-in form-level alert ---
   "error.sign_in_server.title": "We couldn't complete your sign in.",

@@ -47,7 +47,7 @@ function makeRouter(entry: string) {
     path: "authentication",
     staticData: {
       view: "none",
-      tabs: { param: "tab", values: ["sign_in_methods", "identity_providers"] },
+      tabs: { param: "tab", values: ["sign_in_methods", "connections", "two_words"] },
     },
     validateSearch: (search: Record<string, unknown>) => ({
       tab: typeof search.tab === "string" ? search.tab : undefined,
@@ -131,33 +131,33 @@ describe("watchPageViews", () => {
   });
 
   it("reports the tab the address names, in the catalog's spelling", async () => {
-    const { send } = await watched("/authentication?tab=identity-providers");
+    const { send } = await watched("/authentication?tab=two-words");
 
     expect(send).toHaveBeenCalledExactlyOnceWith("viewed_page", {
       page: "/authentication",
-      tab: "identity_providers",
+      tab: "two_words",
     });
   });
 
   it("reports another page view when the tab changes", async () => {
     const { router, send } = await watched("/authentication");
 
-    await router.navigate({ to: "/authentication", search: { tab: "identity-providers" } });
+    await router.navigate({ to: "/authentication", search: { tab: "connections" } });
 
     expect(send).toHaveBeenCalledTimes(2);
     expect(send).toHaveBeenLastCalledWith("viewed_page", {
       page: "/authentication",
-      tab: "identity_providers",
+      tab: "connections",
     });
   });
 
   it("sends nothing when a tabbed page's search changes but its tab does not", async () => {
-    const { router, send } = await watched("/authentication?tab=identity-providers");
+    const { router, send } = await watched("/authentication?tab=connections");
 
     await router.navigate({
       to: "/authentication",
       // Typed by the console's own routes, whose Authentication has no `q`.
-      search: { tab: "identity-providers", q: "okta" } as never,
+      search: { tab: "connections", q: "okta" } as never,
     });
 
     expect(send).toHaveBeenCalledTimes(1);

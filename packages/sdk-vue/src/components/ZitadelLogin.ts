@@ -52,7 +52,7 @@ const Base = defineComponent({
     /**
      * The project id that the widget signs users in to.
      *
-     * Use it in an app that has no project handle. It is ignored when {@link ZitadelLoginProps.project} is set.
+     * Use it only in an app that registers no project. A project handle, or a project registered by `zitadel()` or `configureZitadel()`, takes precedence.
      * The component writes it as the `project-id` attribute, so it reaches server-rendered markup.
      *
      * @example
@@ -64,7 +64,7 @@ const Base = defineComponent({
     /**
      * The same-origin proxy path that the widget calls.
      *
-     * Use it in an app that has no project handle. It is ignored when {@link ZitadelLoginProps.project} is set.
+     * Use it only in an app that registers no project. A project handle, or a project registered by `zitadel()` or `configureZitadel()`, takes precedence.
      * The component writes it as the `proxy-path` attribute, so it reaches server-rendered markup.
      * The host or dev server of the app must serve the path.
      *

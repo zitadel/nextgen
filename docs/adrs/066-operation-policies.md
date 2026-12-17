@@ -944,3 +944,56 @@ ships it share one setting: `mfa_enabled` is set once for the hand-off, the
 token refresh and the session read. An operation that needs the same control
 later cannot list the rule, because a server upgrade never adds an earlier
 rule to a list, and gets a setting of its own.
+
+## Amendment (2026-12-09): no `require` decision
+
+[Decisions](#decisions) kept a third decision, `require`, for an operation
+that cannot go ahead yet, but can after the user does more, such as a sign-in
+that needs a second factor. It is not added. A decision is `allow` or `deny`,
+and a rule has no field that says what happens when it fails.
+
+The direction is that a policy does not decide what a request still needs.
+For a sign-in, the `authentication` policy says whether the proof meets the
+rules and which rules failed. The `auth.attempt.hand_off` operation decides
+which factors are still pending, and reports them as `required_factors`
+([ADR 097 §3](097-authentication-requirements.md#3-determining-required_factors)).
+
+Saying what happens after a failed rule is not the policy's job:
+
+- A rule is a yes/no check. What the user has to do next is another kind of
+  answer: a list of methods, "enroll one" or "ask an administrator".
+- Operations act differently on the same failed rule. When `mfa` fails,
+  `auth.attempt.hand_off` keeps the attempt open, and `token.refresh` and
+  `session.read` refuse the request.
+- A rule says what the proof must show, not which methods supply it. That is
+  why a new sign-in method needs no change to a policy.
+
+So the two have separate jobs:
+
+| | The policy | The operation |
+|---|---|---|
+| Answers | Does the request meet the rules? | What happens now? |
+| Returns | `allow`, or `deny` with the failed rules in `violations` | Its own response, with what the caller can do next |
+| On a failed rule | Reports it | Rejects the request, or keeps it open and asks the user for more |
+
+The policy never names a method, lists pending factors, adds a step to a
+flow or says what the user should do next. The operation does not complete
+on a `deny`: a sign-in is not handed off until the rules are met. The audit
+mode of [Enforcement modes](#enforcement-modes), which records a `deny` and
+does not block, would be the one exception.
+
+A caller gets two answers from the operation:
+
+- Why: the failed rules, in `violations`.
+- What to do next: the operation's own response, such as `required_factors`
+  on a sign-in attempt.
+
+This replaces the third outcome in [Decisions](#decisions) and "`require` is
+a field on a rule" in [The rule language: CEL](#the-rule-language-cel).
+Events ([ADR 093](093-policy-decision-events.md)), `evaluatePolicy` and
+`zitadel policy test` do not change.
+
+A `policy.evaluate.denied` event during a sign-in records a requirement that
+is not met yet, not a failed sign-in. The events of the sign-in itself say
+how it ended, and the request, flow and correlation IDs of the events join
+them into one journey.

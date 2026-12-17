@@ -18,10 +18,10 @@ import (
 	api "go.zitadel.com/zitadel/v5/api"
 )
 
-func projectMemberInvitation(relation api.InvitationProjectMemberPayloadRelation, name string) api.CreateInvitationProjectMemberRequest {
+func projectMemberInvitation(relation api.InvitationProjectMemberPayloadRole, name string) api.CreateInvitationProjectMemberRequest {
 	req := api.CreateInvitationProjectMemberRequest{
 		Type:          api.CreateInvitationProjectMemberRequestTypeProjectMember,
-		ProjectMember: api.InvitationProjectMemberPayload{Relation: relation},
+		ProjectMember: api.InvitationProjectMemberPayload{Role: relation},
 	}
 	if name != "" {
 		req.Metadata = api.NewOptInvitationMetadata(api.InvitationMetadata{Name: name})
@@ -61,7 +61,7 @@ func TestInvitationLifecycle(t *testing.T) {
 	t.Run("create, read, list and cancel", func(t *testing.T) {
 		t.Parallel()
 
-		created := create(t, projectMemberInvitation(api.InvitationProjectMemberPayloadRelationEditor, "John Doe"))
+		created := create(t, projectMemberInvitation(api.InvitationProjectMemberPayloadRoleEditor, "John Doe"))
 		assert.True(t, strings.HasPrefix(string(created.ID), "inv_"), created.ID)
 		assert.Equal(t, api.InvitationStatusPending, created.Status)
 		assert.Equal(t, "John Doe", created.Metadata.Value.Name)
@@ -81,7 +81,7 @@ func TestInvitationLifecycle(t *testing.T) {
 		member, ok := got.GetInvitationProjectMember()
 		require.True(t, ok)
 		assert.Equal(t, "John Doe", member.Metadata.Value.Name)
-		assert.Equal(t, api.InvitationProjectMemberPayloadRelationEditor, member.ProjectMember.Relation)
+		assert.Equal(t, api.InvitationProjectMemberPayloadRoleEditor, member.ProjectMember.Role)
 
 		listed, err := client.ListInvitations(t.Context(), api.ListInvitationsParams{
 			ProjectID: projectID,
@@ -115,8 +115,8 @@ func TestInvitationLifecycle(t *testing.T) {
 	t.Run("replace keeps the journey and moves the metadata", func(t *testing.T) {
 		t.Parallel()
 
-		original := create(t, projectMemberInvitation(api.InvitationProjectMemberPayloadRelationViewer, "Jane Doe"))
-		req := projectMemberInvitation(api.InvitationProjectMemberPayloadRelationAdmin, "")
+		original := create(t, projectMemberInvitation(api.InvitationProjectMemberPayloadRoleViewer, "Jane Doe"))
+		req := projectMemberInvitation(api.InvitationProjectMemberPayloadRoleAdmin, "")
 		req.ReplacesInvitationID = api.NewOptInvitationID(original.ID)
 		replacement := create(t, req)
 
@@ -138,7 +138,7 @@ func TestInvitationLifecycle(t *testing.T) {
 	t.Run("replacing an unknown invitation", func(t *testing.T) {
 		t.Parallel()
 
-		req := projectMemberInvitation(api.InvitationProjectMemberPayloadRelationViewer, "")
+		req := projectMemberInvitation(api.InvitationProjectMemberPayloadRoleViewer, "")
 		req.ReplacesInvitationID = api.NewOptInvitationID("inv_unknown")
 		resp, err := client.CreateInvitation(t.Context(), api.NewCreateInvitationProjectMemberRequestCreateInvitationRequest(req), api.CreateInvitationParams{ProjectID: projectID})
 		require.NoError(t, err)
@@ -156,12 +156,12 @@ func TestInvitationCreate_UnclaimedProject(t *testing.T) {
 	harness.SetProjectSecretOnApiClient(t, client, project)
 
 	resp, err := client.CreateInvitation(t.Context(),
-		api.NewCreateInvitationProjectMemberRequestCreateInvitationRequest(projectMemberInvitation(api.InvitationProjectMemberPayloadRelationViewer, "")),
+		api.NewCreateInvitationProjectMemberRequestCreateInvitationRequest(projectMemberInvitation(api.InvitationProjectMemberPayloadRoleViewer, "")),
 		api.CreateInvitationParams{ProjectID: api.ProjectID(project.ID)})
 	require.NoError(t, err)
 	conflict, ok := resp.(*api.CreateInvitationConflict)
 	require.True(t, ok, helpers.MustMarshal(t, resp))
-	assert.Equal(t, "inv.project_unclaimed", string(conflict.Code))
+	assert.Equal(t, "inv.project_unclaimed", string(conflict.Type))
 }
 
 // TestInvitationAdminLimits covers what #2852's review checked by hand: the
@@ -182,7 +182,7 @@ func TestInvitationAdminLimits(t *testing.T) {
 	}
 	create := func(t *testing.T, client *helpers.ApiClient, projectID api.ProjectID, replaces api.InvitationID) api.CreateInvitationRes {
 		t.Helper()
-		req := projectMemberInvitation(api.InvitationProjectMemberPayloadRelationViewer, "")
+		req := projectMemberInvitation(api.InvitationProjectMemberPayloadRoleViewer, "")
 		if replaces != "" {
 			req.ReplacesInvitationID = api.NewOptInvitationID(replaces)
 		}
@@ -222,7 +222,7 @@ func TestInvitationAdminLimits(t *testing.T) {
 
 		limited, ok := create(t, client, projectID, "").(*api.CreateInvitationConflict)
 		require.True(t, ok)
-		assert.Equal(t, "inv.pending_limit", string(limited.Code))
+		assert.Equal(t, "inv.pending_limit", string(limited.Type))
 		// A replace frees its original's place before the count.
 		createdID(t, create(t, client, projectID, last))
 
@@ -262,7 +262,7 @@ func TestInvitationAdminLimits(t *testing.T) {
 			wg.Go(func() {
 				resp, err := client.CreateInvitation(t.Context(),
 					api.NewCreateInvitationProjectMemberRequestCreateInvitationRequest(func() api.CreateInvitationProjectMemberRequest {
-						req := projectMemberInvitation(api.InvitationProjectMemberPayloadRelationViewer, "")
+						req := projectMemberInvitation(api.InvitationProjectMemberPayloadRoleViewer, "")
 						req.ReplacesInvitationID = api.NewOptInvitationID(original)
 						return req
 					}()),
@@ -351,7 +351,7 @@ func TestInvitationRedeem(t *testing.T) {
 	owner := sessionClient(t, ownerID)
 
 	// invite creates an invitation as the client and returns it with its token.
-	invite := func(t *testing.T, client *helpers.ApiClient, relation api.InvitationProjectMemberPayloadRelation) (api.CreateInvitationProjectMemberResponse, string) {
+	invite := func(t *testing.T, client *helpers.ApiClient, relation api.InvitationProjectMemberPayloadRole) (api.CreateInvitationProjectMemberResponse, string) {
 		t.Helper()
 		resp, err := client.CreateInvitation(t.Context(),
 			api.NewCreateInvitationProjectMemberRequestCreateInvitationRequest(projectMemberInvitation(relation, "Jane Doe")),
@@ -428,7 +428,7 @@ func TestInvitationRedeem(t *testing.T) {
 
 	t.Run("look up and accept", func(t *testing.T) {
 		t.Parallel()
-		created, token := invite(t, owner, api.InvitationProjectMemberPayloadRelationAdmin)
+		created, token := invite(t, owner, api.InvitationProjectMemberPayloadRoleAdmin)
 		colleagueID, colleague := newColleague(t)
 
 		// Before accepting, the colleague cannot read the project.
@@ -442,7 +442,7 @@ func TestInvitationRedeem(t *testing.T) {
 		require.True(t, ok)
 		assert.Equal(t, projectID, view.ProjectID)
 		assert.Equal(t, project.Name, view.ProjectName)
-		assert.Equal(t, api.InvitationProjectMemberPayloadRelationAdmin, view.ProjectMember.Relation)
+		assert.Equal(t, api.InvitationProjectMemberPayloadRoleAdmin, view.ProjectMember.Role)
 		assert.Equal(t, ownerID, view.CreatedBy.Value)
 		// The colleague cannot read platform users, so lookup names the inviter.
 		inviter, ok := view.Inviter.Get()
@@ -495,12 +495,12 @@ func TestInvitationRedeem(t *testing.T) {
 			require.NoError(t, json.Unmarshal(raw, &decoded))
 			inChain = append(inChain, decoded.EventType)
 		}
-		assert.Subset(t, inChain, []string{"invitation.created", "invitation.accepted", "authz.granted"})
+		assert.Subset(t, inChain, []string{"invitation.created", "invitation.accepted", "role_assignment.created"})
 	})
 
 	t.Run("decline", func(t *testing.T) {
 		t.Parallel()
-		created, token := invite(t, owner, api.InvitationProjectMemberPayloadRelationViewer)
+		created, token := invite(t, owner, api.InvitationProjectMemberPayloadRoleViewer)
 		colleagueID, colleague := newColleague(t)
 
 		resp, err := colleague.RejectInvitation(t.Context(), &api.InvitationTokenRequest{Token: token})
@@ -542,8 +542,9 @@ func TestInvitationRedeem(t *testing.T) {
 			return api.InvitationProjectMember{}, false
 		}
 		item, ok := listed(t, api.ListInvitationsParams{
-			Status: []api.InvitationStatus{api.InvitationStatusPending, api.InvitationStatusRejected},
-			Expand: []api.InvitationExpand{api.InvitationExpandInviter},
+			ProjectID: api.ProjectID(projectID),
+			Status:    []api.InvitationStatus{api.InvitationStatusPending, api.InvitationStatusRejected},
+			Expand:    []api.InvitationExpand{api.InvitationExpandInviter},
 		})
 		require.True(t, ok, "a rejected invitation matches pending or rejected")
 		assert.Equal(t, "Jane Doe", item.Metadata.Value.Name)
@@ -554,10 +555,10 @@ func TestInvitationRedeem(t *testing.T) {
 		assert.Equal(t, api.UserID(ownerID), inviter.UserID)
 		assert.NotEmpty(t, inviter.Identifier.Value)
 
-		item, ok = listed(t, api.ListInvitationsParams{Status: []api.InvitationStatus{api.InvitationStatusRejected}})
+		item, ok = listed(t, api.ListInvitationsParams{ProjectID: api.ProjectID(projectID), Status: []api.InvitationStatus{api.InvitationStatusRejected}})
 		require.True(t, ok)
 		assert.False(t, item.Inviter.Set, "inviter is omitted unless expanded")
-		_, ok = listed(t, api.ListInvitationsParams{Status: []api.InvitationStatus{api.InvitationStatusPending, api.InvitationStatusAccepted}})
+		_, ok = listed(t, api.ListInvitationsParams{ProjectID: api.ProjectID(projectID), Status: []api.InvitationStatus{api.InvitationStatusPending, api.InvitationStatusAccepted}})
 		assert.False(t, ok, "a rejected invitation matches neither pending nor accepted")
 
 		// The administrator removes the declined invitation, and its metadata with it.
@@ -571,14 +572,14 @@ func TestInvitationRedeem(t *testing.T) {
 
 	t.Run("a deactivated user can't redeem", func(t *testing.T) {
 		t.Parallel()
-		created, token := invite(t, owner, api.InvitationProjectMemberPayloadRelationViewer)
+		created, token := invite(t, owner, api.InvitationProjectMemberPayloadRoleViewer)
 		colleagueID, colleague := newColleague(t)
 		// Deactivation leaves the session usable; the redeem calls refuse it.
 		require.NoError(t, stmts.DeactivateUser(t.Context(), platform.ID, colleagueID))
 
-		require.IsType(t, &api.LookupInvitationUnauthorized{}, lookup(t, colleague, token))
-		require.IsType(t, &api.RejectInvitationUnauthorized{}, reject(t, colleague, token))
-		require.IsType(t, &api.AcceptInvitationUnauthorized{}, accept(t, colleague, token))
+		require.IsType(t, &api.UnauthorizedResponse{}, lookup(t, colleague, token))
+		require.IsType(t, &api.UnauthorizedResponse{}, reject(t, colleague, token))
+		require.IsType(t, &api.UnauthorizedResponse{}, accept(t, colleague, token))
 
 		got, err := owner.GetInvitation(t.Context(), api.GetInvitationParams{InvitationID: created.ID, ProjectID: projectID})
 		require.NoError(t, err)
@@ -591,22 +592,22 @@ func TestInvitationRedeem(t *testing.T) {
 
 	t.Run("refusals", func(t *testing.T) {
 		t.Parallel()
-		_, token := invite(t, owner, api.InvitationProjectMemberPayloadRelationEditor)
+		_, token := invite(t, owner, api.InvitationProjectMemberPayloadRoleEditor)
 
 		self, ok := accept(t, owner, token).(*api.AcceptInvitationForbidden)
 		require.True(t, ok)
-		assert.Equal(t, "inv.self_accept", string(self.Code))
+		assert.Equal(t, "inv.self_accept", string(self.Type))
 		declined, err := owner.RejectInvitation(t.Context(), &api.InvitationTokenRequest{Token: token})
 		require.NoError(t, err)
 		selfReject, ok := declined.(*api.RejectInvitationForbidden)
 		require.True(t, ok, helpers.MustMarshal(t, declined))
-		assert.Equal(t, "inv.self_reject", string(selfReject.Code))
+		assert.Equal(t, "inv.self_reject", string(selfReject.Type))
 
 		_, colleague := newColleague(t)
 		colleague.SetOmitCSRF(true)
 		csrf, ok := accept(t, colleague, token).(*api.AcceptInvitationForbidden)
 		require.True(t, ok)
-		assert.Equal(t, "auth.csrf_invalid", string(csrf.Code))
+		assert.Equal(t, "auth.csrf_invalid", string(csrf.Type))
 		// Lookup is a read: it needs no CSRF token.
 		require.IsType(t, &api.InvitationLookupResponse{}, lookup(t, colleague, token))
 
@@ -617,7 +618,7 @@ func TestInvitationRedeem(t *testing.T) {
 		outsider, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		outsider.SetSessionToken(cookie.Value)
-		require.IsType(t, &api.AcceptInvitationUnauthorized{}, accept(t, outsider, token))
+		require.IsType(t, &api.UnauthorizedResponse{}, accept(t, outsider, token))
 	})
 
 	t.Run("an inviter who lost admin", func(t *testing.T) {
@@ -626,29 +627,29 @@ func TestInvitationRedeem(t *testing.T) {
 		secret, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		harness.SetProjectSecretOnApiClient(t, secret, project)
-		granted, err := secret.CreateGrant(t.Context(), &api.CreateGrantRequest{
-			Relation: api.CreateGrantRequestRelationAdmin,
-			User:     api.NewOptUserLocator(api.UserLocator{UserID: api.NewOptUserID(api.UserID(adminID))}),
-		}, api.CreateGrantParams{ProjectID: projectID})
+		granted, err := secret.CreateRoleAssignment(t.Context(), &api.CreateRoleAssignmentRequest{
+			Role: api.CreateRoleAssignmentRequestRoleAdmin,
+			User: api.NewOptUserLocator(api.UserLocator{UserID: api.NewOptUserID(api.UserID(adminID))}),
+		}, api.CreateRoleAssignmentParams{ProjectID: projectID})
 		require.NoError(t, err)
-		grant, ok := granted.(*api.Grant)
+		grant, ok := granted.(*api.RoleAssignment)
 		require.True(t, ok, helpers.MustMarshal(t, granted))
 
-		_, token := invite(t, admin, api.InvitationProjectMemberPayloadRelationAdmin)
-		_, err = secret.DeleteGrant(t.Context(), api.DeleteGrantParams{GrantID: grant.ID, ProjectID: projectID})
+		_, token := invite(t, admin, api.InvitationProjectMemberPayloadRoleAdmin)
+		_, err = secret.DeleteRoleAssignment(t.Context(), api.DeleteRoleAssignmentParams{RoleAssignmentID: grant.ID, ProjectID: projectID})
 		require.NoError(t, err)
 
 		_, colleague := newColleague(t)
 		refused, ok := accept(t, colleague, token).(*api.AcceptInvitationForbidden)
 		require.True(t, ok)
-		assert.Equal(t, "inv.inviter_not_admin", string(refused.Code))
+		assert.Equal(t, "inv.inviter_not_admin", string(refused.Type))
 	})
 
 	t.Run("accept renews an expired grant", func(t *testing.T) {
 		t.Parallel()
 		colleagueID, colleague := newColleague(t)
 		expired := seedGrant(t, colleagueID, "admin", new(time.Now().Add(-time.Hour)))
-		_, token := invite(t, owner, api.InvitationProjectMemberPayloadRelationAdmin)
+		_, token := invite(t, owner, api.InvitationProjectMemberPayloadRoleAdmin)
 
 		accepted(t, accept(t, colleague, token))
 
@@ -672,38 +673,38 @@ func TestInvitationRedeem(t *testing.T) {
 		require.True(t, ok)
 		membership, ok := view.Membership.Get()
 		require.True(t, ok, "lookup names the role held")
-		assert.Equal(t, held, string(membership.Relation))
+		assert.Equal(t, held, string(membership.Role))
 
 		conflict, ok := accept(t, client, token).(*api.AcceptInvitationConflict)
 		require.True(t, ok, "accept")
-		assert.Equal(t, "inv.already_member", string(conflict.Code))
-		assert.JSONEq(t, `{"relation":"`+held+`"}`, string(conflict.Details.Value["details"]), "the error names the role held")
+		assert.Equal(t, "inv.already_member", string(conflict.Type))
+		assert.JSONEq(t, `{"role":"`+held+`"}`, string(conflict.InvAlreadyMember.Details.Value["details"]), "the error names the role held")
 		declined, ok := reject(t, client, token).(*api.RejectInvitationConflict)
 		require.True(t, ok, "decline")
-		assert.Equal(t, "inv.already_member", string(declined.Code))
+		assert.Equal(t, "inv.already_member", string(declined.Type))
 	}
 
 	t.Run("a user with access can't redeem, whatever gives it", func(t *testing.T) {
 		t.Parallel()
 		for _, tc := range []struct {
 			name     string
-			relation api.InvitationProjectMemberPayloadRelation
+			relation api.InvitationProjectMemberPayloadRole
 			// access gives the user access to the project and returns the role.
 			access func(t *testing.T, userID, teamID string) string
 		}{
-			{"a grant of the same role", api.InvitationProjectMemberPayloadRelationEditor, func(t *testing.T, userID, _ string) string {
+			{"a grant of the same role", api.InvitationProjectMemberPayloadRoleEditor, func(t *testing.T, userID, _ string) string {
 				seedGrant(t, userID, "editor", nil)
 				return "editor"
 			}},
-			{"a grant of a weaker role", api.InvitationProjectMemberPayloadRelationAdmin, func(t *testing.T, userID, _ string) string {
+			{"a grant of a weaker role", api.InvitationProjectMemberPayloadRoleAdmin, func(t *testing.T, userID, _ string) string {
 				seedGrant(t, userID, "viewer", nil)
 				return "viewer"
 			}},
-			{"a grant of a stronger role", api.InvitationProjectMemberPayloadRelationViewer, func(t *testing.T, userID, _ string) string {
+			{"a grant of a stronger role", api.InvitationProjectMemberPayloadRoleViewer, func(t *testing.T, userID, _ string) string {
 				seedGrant(t, userID, "admin", nil)
 				return "admin"
 			}},
-			{"a grant to a team they're in", api.InvitationProjectMemberPayloadRelationViewer, func(t *testing.T, _, teamID string) string {
+			{"a grant to a team they're in", api.InvitationProjectMemberPayloadRoleViewer, func(t *testing.T, _, teamID string) string {
 				asgn := &domain.AuthzAssignment{
 					ProjectID:     project.ID,
 					CatalogID:     domain.SystemCatalogID,
@@ -716,8 +717,8 @@ func TestInvitationRedeem(t *testing.T) {
 				require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), asgn))
 				return "editor"
 			}},
-			{"operating the deployment", api.InvitationProjectMemberPayloadRelationViewer, func(t *testing.T, userID, _ string) string {
-				grantPlatformOperator(t, userID)
+			{"operating the deployment", api.InvitationProjectMemberPayloadRoleViewer, func(t *testing.T, userID, _ string) string {
+				grantPlatformAdmin(t, userID)
 				return "admin"
 			}},
 		} {
@@ -746,7 +747,7 @@ func TestInvitationRedeem(t *testing.T) {
 		secret, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		harness.SetProjectSecretOnApiClient(t, secret, project)
-		_, token := invite(t, secret, api.InvitationProjectMemberPayloadRelationAdmin)
+		_, token := invite(t, secret, api.InvitationProjectMemberPayloadRoleAdmin)
 
 		refusedHolding(t, owner, token, "admin")
 		assert.Empty(t, grants(t, ownerID), "no grant beside the owning team")
@@ -754,7 +755,7 @@ func TestInvitationRedeem(t *testing.T) {
 
 	t.Run("a colleague without a role is not a member", func(t *testing.T) {
 		t.Parallel()
-		_, token := invite(t, owner, api.InvitationProjectMemberPayloadRelationViewer)
+		_, token := invite(t, owner, api.InvitationProjectMemberPayloadRoleViewer)
 		_, colleague := newColleague(t)
 
 		found, ok := lookup(t, colleague, token).(*api.InvitationLookupResponse)
@@ -766,7 +767,7 @@ func TestInvitationRedeem(t *testing.T) {
 
 	t.Run("of two concurrent accepts one wins", func(t *testing.T) {
 		t.Parallel()
-		_, token := invite(t, owner, api.InvitationProjectMemberPayloadRelationViewer)
+		_, token := invite(t, owner, api.InvitationProjectMemberPayloadRoleViewer)
 		firstID, first := newColleague(t)
 		secondID, second := newColleague(t)
 
@@ -800,8 +801,8 @@ func TestInvitationRedeem(t *testing.T) {
 
 	t.Run("one user accepting two links at once uses one", func(t *testing.T) {
 		t.Parallel()
-		_, firstToken := invite(t, owner, api.InvitationProjectMemberPayloadRelationEditor)
-		_, secondToken := invite(t, owner, api.InvitationProjectMemberPayloadRelationEditor)
+		_, firstToken := invite(t, owner, api.InvitationProjectMemberPayloadRoleEditor)
+		_, secondToken := invite(t, owner, api.InvitationProjectMemberPayloadRoleEditor)
 		colleagueID, colleague := newColleague(t)
 
 		results := make([]api.AcceptInvitationRes, 2)
@@ -822,7 +823,7 @@ func TestInvitationRedeem(t *testing.T) {
 			case *api.Invitation:
 				won++
 			case *api.AcceptInvitationConflict:
-				assert.Equal(t, "inv.already_member", string(resp.Code))
+				assert.Equal(t, "inv.already_member", string(resp.Type))
 				refused++
 			default:
 				t.Errorf("unexpected answer: %s", helpers.MustMarshal(t, resp))
@@ -835,11 +836,11 @@ func TestInvitationRedeem(t *testing.T) {
 
 	t.Run("an accept racing an administrator's grant", func(t *testing.T) {
 		t.Parallel()
-		_, token := invite(t, owner, api.InvitationProjectMemberPayloadRelationEditor)
+		_, token := invite(t, owner, api.InvitationProjectMemberPayloadRoleEditor)
 		colleagueID, colleague := newColleague(t)
 
 		var acceptResp api.AcceptInvitationRes
-		var grantResp api.CreateGrantRes
+		var grantResp api.CreateRoleAssignmentRes
 		var wg sync.WaitGroup
 		wg.Go(func() {
 			resp, err := colleague.AcceptInvitation(t.Context(), &api.InvitationTokenRequest{Token: token})
@@ -847,7 +848,7 @@ func TestInvitationRedeem(t *testing.T) {
 			acceptResp = resp
 		})
 		wg.Go(func() {
-			resp, err := owner.CreateGrant(t.Context(), userIDGrant(colleagueID, api.CreateGrantRequestRelationEditor), api.CreateGrantParams{ProjectID: projectID})
+			resp, err := owner.CreateRoleAssignment(t.Context(), userIDRoleAssignment(colleagueID, api.CreateRoleAssignmentRequestRoleEditor), api.CreateRoleAssignmentParams{ProjectID: projectID})
 			assert.NoError(t, err)
 			grantResp = resp
 		})
@@ -858,12 +859,12 @@ func TestInvitationRedeem(t *testing.T) {
 		switch resp := acceptResp.(type) {
 		case *api.Invitation:
 		case *api.AcceptInvitationConflict:
-			assert.Equal(t, "inv.already_member", string(resp.Code))
+			assert.Equal(t, "inv.already_member", string(resp.Type))
 		default:
 			t.Errorf("unexpected accept answer: %s", helpers.MustMarshal(t, acceptResp))
 		}
 		switch grantResp.(type) {
-		case *api.Grant, *api.CreateGrantConflict:
+		case *api.RoleAssignment, *api.CreateRoleAssignmentConflict:
 		default:
 			t.Errorf("unexpected grant answer: %s", helpers.MustMarshal(t, grantResp))
 		}
@@ -908,7 +909,7 @@ func TestInvitationRedeem(t *testing.T) {
 		secret, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
 		harness.SetProjectSecretOnApiClient(t, secret, project)
-		_, token := invite(t, secret, api.InvitationProjectMemberPayloadRelationViewer)
+		_, token := invite(t, secret, api.InvitationProjectMemberPayloadRoleViewer)
 		colleagueID, colleague := newColleague(t)
 
 		found, ok := lookup(t, colleague, token).(*api.InvitationLookupResponse)

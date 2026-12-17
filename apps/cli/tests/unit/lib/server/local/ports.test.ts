@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  answersOnIpv6Loopback,
-  listListeningTcpListeners,
-  type Run,
-  workingDirectories,
-} from "@/lib/server/local/ports";
-import { it as withPorts } from "./occupied-port";
+import { listListeningTcpListeners, type Run, workingDirectories } from "@/lib/server/local/ports";
 
 /**
  * A machine whose `lsof` prints `stdout`.
@@ -168,19 +162,5 @@ describe("workingDirectories", () => {
     const run = lsofFailingWith(Object.assign(new Error("spawn lsof ENOENT"), { code: "ENOENT" }));
 
     await expect(workingDirectories([4242], { run })).resolves.toEqual(new Map());
-  });
-});
-
-describe("answersOnIpv6Loopback", () => {
-  withPorts("is true when a program listens on [::1] at the port", async ({ occupiedPort }) => {
-    const port = await occupiedPort("::1");
-
-    await expect(answersOnIpv6Loopback(port)).resolves.toBe(true);
-  });
-
-  withPorts("is false when the port is held on 127.0.0.1 only", async ({ occupiedPort }) => {
-    const port = await occupiedPort("127.0.0.1");
-
-    await expect(answersOnIpv6Loopback(port)).resolves.toBe(false);
   });
 });

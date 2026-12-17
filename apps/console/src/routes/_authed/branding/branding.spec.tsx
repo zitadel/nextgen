@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -45,9 +46,9 @@ vi.mock("@/features/branding/components/login-preview", () => ({
   ),
 }));
 
-const LIST_URL = "http://localhost/api/v1/branding";
-const FLOWS_URL = "http://localhost/api/v1/flow_definitions";
-const REVISION_URL = "http://localhost/api/v1/branding/brnd_1";
+const LIST_URL = `http://localhost/api/v1/projects/:projectId/branding`;
+const FLOWS_URL = `http://localhost/api/v1/projects/:projectId/flow_definitions`;
+const REVISION_URL = `http://localhost/api/v1/projects/:projectId/branding/brnd_1`;
 
 const PUBLISHED = {
   typography: { font_family: "Arimo, sans-serif", font_url: "https://cdn.example.com/font.css" },
@@ -114,6 +115,33 @@ describe("branding screen", () => {
     expect(within(panel).getByText("Corner radius")).toBeInTheDocument();
     expect(within(panel).queryByRole("textbox")).not.toBeInTheDocument();
     expect(within(panel).queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("holds the controls, the preview and the panel in one card", async () => {
+    serveRevision();
+    await renderAt("/branding");
+
+    const panel = await screen.findByRole("region", { name: "Branding" });
+    const card = panel.closest("[data-slot=card]");
+    expect(card).not.toBeNull();
+    expect(
+      screen.getByRole("combobox", { name: "Previewed flow" }).closest("[data-slot=card]"),
+    ).toBe(card);
+    expect(screen.getByTestId("preview").closest("[data-slot=card]")).toBe(card);
+    // The page's h1 names the screen, so the panel starts at its first section.
+    expect(screen.getAllByRole("heading", { name: "Branding" })).toHaveLength(1);
+    expect(within(panel).getAllByRole("heading")[0]).toHaveTextContent("Appearance");
+  });
+
+  it("says how the values are changed, with the command to copy", async () => {
+    serveRevision();
+    await renderAt("/branding");
+
+    const panel = await screen.findByRole("region", { name: "Branding" });
+    expect(within(panel).getByText("Edit locally and deploy via CLI.")).toBeInTheDocument();
+    expect(
+      within(panel).getByRole("button", { name: "Copy npx @zitadel/cli@latest deploy" }),
+    ).toBeInTheDocument();
   });
 
   it("shows the maintained defaults when nothing has been published", async () => {
@@ -282,8 +310,7 @@ describe("branding screen", () => {
       ),
       http.get(FLOWS_URL, ({ request }) =>
         HttpResponse.json({
-          flow_definitions:
-            new URL(request.url).searchParams.get("project_id") === "proj_other" ? [FLOW] : [acme],
+          flow_definitions: projectOf(request.url) === "proj_other" ? [FLOW] : [acme],
         }),
       ),
     );

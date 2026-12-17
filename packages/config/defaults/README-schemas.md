@@ -183,7 +183,7 @@ for you.
 
 ## Turn password or passkey sign-in on and off
 
-Run `zitadel auth-method passkey enable` (or `disable`, or `password`
+Run `zitadel sign-in passkey enable` (or `disable`, or `password`
 instead of `passkey`). It sets `"enabled"` under `x-auth-methods` and
 edits nothing else. Pass `--schema` with the schema's file name or its
 `objectType` when this folder holds more than one schema.
@@ -202,8 +202,8 @@ Create another JSON file in this directory.
 
 ## Start from a different preset
 
-`zitadel setup` scaffolds this folder from a preset (`--preset
-password-first` or `--preset passkey-first`). The preset only decides the
+`zitadel project create` writes this folder from a preset (`--preset
+password-first`, `--preset passkey-first` or `--preset password-passkey`). The preset only decides the
 starting point — everything in it is editable afterwards.
 
 ------------------------------------------------------------------------

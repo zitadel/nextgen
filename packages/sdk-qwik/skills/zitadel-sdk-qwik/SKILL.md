@@ -16,12 +16,13 @@ shared SPA config/handler types.
 
 ## When to use
 
-- **Fresh Qwik app → use the CLI instead.** `npx @zitadel/cli@latest setup --framework qwik`
-  scaffolds auth into a new or detected Qwik project end to end (it wires this
-  SDK, the dev proxy, and config). Reach for the `zitadel-cli` skill for that.
-  Note the CLI scaffolds against **Qwik 2**, which this package also targets.
-- **This skill is for an existing or custom Qwik app** where you are adding the
-  components by hand — or adjusting a wiring the CLI already produced.
+Use this skill to wire Zitadel sign-in into a Qwik app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the Qwik part.
+
+This package targets **Qwik 2**.
 
 ## Install
 
@@ -29,7 +30,7 @@ shared SPA config/handler types.
 pnpm add @zitadel/sdk-qwik@latest
 ```
 
-The package declares a peer dependency on `@qwik.dev/core` (`^2.0.0-beta.45`),
+The package declares a peer dependency on `@qwik.dev/core` (`^2.0.0-rc.6`),
 so the host app must be on **Qwik 2**. TypeScript ≥ 5.0 is required — the
 published types re-export with `export type *`, a 5.0 feature.
 
@@ -44,6 +45,7 @@ import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-qwik';
 export default component$(() => {
   const project = configureZitadel({
     projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+    publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
     proxyPath: '/__nextgen',
   });
 
@@ -76,11 +78,61 @@ export default component$(() => {
   component that renders the header. A mounted hook reads again when
   `configureZitadel()` stores a configuration for the first time. The README has
   the result fields and the statuses.
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-qwik`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it. Do not put a `<Slot />` inside them: Qwik writes the slotted content into the page source while it is not shown. The component that you write them in must not need a value that exists only on the server, such as one from `useServerData`. Do not pass them to another component in a prop: Qwik cannot serialize them, and the server render fails. A `<Slot />` in that component works. On a server-rendered page, Qwik adds a hidden `<script>` element next to each of them, so sibling styles such as `:first-child`, `:last-child` and `:nth-child` count it.
 - For an app's own UI that needs only who is signed in, read the user with the
   `useUser()` hook, which takes no options. It is the user view of the
   session: it shares the read of `useSession`, loads the same way and never
   carries a token. The README has the result fields and the
   statuses.
+
+### Local development
+
+The widgets call `/__nextgen` on the app's own origin, so the Vite dev server
+forwards that path to Zitadel. Merge this into the app's `vite.config.*`,
+beside what it already holds:
+
+```ts
+import { defineConfig, loadEnv } from "vite";
+
+// The Zitadel server the env files name: `zitadel project create` writes ZITADEL_URL.
+// Only `vite dev` forwards to it, so a build or test run without the env files
+// (CI, a fresh clone, a host) falls back to the local server's address.
+const zitadelUrl = new URL(
+  loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL || "http://localhost:8080",
+).origin;
+
+// A plain forward that adds no credential (the browser sends the publishable
+// key itself). X-Forwarded-Prefix tells the server its issuer lives under the prefix.
+const toZitadel = (rewrite: (path: string) => string) => ({
+  target: zitadelUrl,
+  changeOrigin: true,
+  xfwd: true,
+  headers: { "X-Forwarded-Prefix": "/__nextgen" },
+  rewrite,
+});
+
+export default defineConfig({
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: {
+      "/__nextgen": toZitadel((path) => path.replace(/^\/__nextgen/, "").replace(/^(?!\/)/, "/")),
+      // RFC 8414 puts the well-known segment before the issuer's path.
+      "/.well-known/oauth-authorization-server/__nextgen": toZitadel((path) =>
+        path.replace("/__nextgen", ""),
+      ),
+    },
+  },
+});
+```
+
+- `strictPort` keeps the dev server on the port whose origin the project
+  admits (`--origin` of `project create`); a server that moves to another port
+  is refused.
+- `.env.local` holds `VITE_ZITADEL_PROJECT_ID` and
+  `VITE_ZITADEL_PUBLISHABLE_KEY` when the project was created with
+  `--public-prefix VITE_`. The publishable key is safe in a browser bundle;
+  `ZITADEL_PROJECT_SECRET` is not, so never give it a `VITE_` name.
 
 ## Widget props and events
 
@@ -139,15 +191,18 @@ Confirm the current surface before wiring — do not rely on memory:
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Server rendering.** If your app renders on the server, pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow. `ZitadelLogout` and `ZitadelSession` do the same, and the other string and boolean options (`purpose`, `flowName`, `postSignInUrl`, `forcePostSignInUrl`, `resumeFlowId`, `postSignOutUrl`, `variant`, `theme`, `heading`, `logoutLabel`, `lang`, `suppressHeader`, `suppressPasswordToggle`) are written as attributes too. A `project` handle contributes its `projectId`, `proxyPath`, `url` and `publishableKey` as attributes; the rest of the handle, and `locales`, are set as element properties after hydration, so a widget that needs `locales` still gets them only on the client.
-- **Qwik 2 only.** The peer dep is `@qwik.dev/core ^2.0.0-beta.45` and imports
+- **Qwik 2 only.** The peer dep is `@qwik.dev/core ^2.0.0-rc.6` and imports
   come from `@qwik.dev/core` (not `@builder.io/qwik`). A Qwik 1 app will not
   satisfy the peer range.
 - **Proxying is same-origin.** The widgets call `${proxyPath}/…` same-origin
-  (default `/__nextgen`). The CLI dev proxy covers local development. Per the
-  README, **production SPA deployment is not yet supported** — the same-origin
-  path must come from your hosting platform, and the CLI cannot scaffold those
-  configs yet.
+  (default `/__nextgen`). The dev proxy under Integrate covers local
+  development. Per the README, **production SPA deployment is not yet
+  supported** — the same-origin
+  path must come from your hosting platform.
 - **Local dev without the proxy.** You can point `proxyPath` straight at the
   backend cross-origin, e.g. `proxyPath: 'http://localhost:8080'` (the
   `zitadel start` local runtime default port).

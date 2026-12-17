@@ -10,6 +10,9 @@ import { SETTINGS_PATH } from "./user-menu";
 /** Route prefix of the selected project's Settings, whose pages have a list of their own (D40). */
 export const PROJECT_SETTINGS_PATH = "/project";
 
+/** Route of an open team, whose pages have a list of their own (Console ADR 0005 §2). */
+export const TEAM_PATH = "/teams/$teamId";
+
 export interface NavItem {
   /** Route path. */
   to: string;
@@ -63,7 +66,7 @@ export function useNavItems(view: NavView = "portal"): NavItem[] {
  * The platform project is the root, so its screens are a project's own, under
  * a project's names (Teams, Users, Deployments and the rest), each drawn for
  * the platform project: the row selects it (`project`). Overview is left out,
- * since the root's home is Projects, and so is the project's Settings row,
+ * since the root's home is Projects, and so is its Project settings row,
  * whose pages join the root's Settings list (`useSettingsListItems`). Anyone
  * else sees Projects and Settings: a customer's project is reached by
  * choosing it.

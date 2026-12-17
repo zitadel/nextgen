@@ -3,11 +3,14 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CLI_DEPLOY } from "@/components/cli-hint";
+import { DOCS_URL } from "@/lib/docs";
 import { formatDate } from "@/lib/date";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { expectPinnedMenu } from "@/test/pinned-menu";
 import { createAppRouter } from "../../../router";
+import { scopedParams } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -18,10 +21,10 @@ vi.mock("@/auth/session", async (importOriginal) => {
 });
 
 // Absolute base so requests parse under jsdom/undici and MSW can intercept.
-const FLOWS_URL = "http://localhost/api/v1/flow_definitions";
-const FLOW_URL = "http://localhost/api/v1/flow_definitions/flow_1";
-const SCHEMAS_URL = "http://localhost/api/v1/schemas";
-const BRANDING_URL = "http://localhost/api/v1/branding";
+const FLOWS_URL = `http://localhost/api/v1/projects/:projectId/flow_definitions`;
+const FLOW_URL = `http://localhost/api/v1/projects/:projectId/flow_definitions/flow_1`;
+const SCHEMAS_URL = `http://localhost/api/v1/projects/:projectId/schemas`;
+const BRANDING_URL = `http://localhost/api/v1/projects/:projectId/branding`;
 
 /**
  * A definition serving both purposes out of order, so the row's fixed purpose
@@ -83,10 +86,16 @@ describe("login flows list", () => {
   it("shows the empty state when there are no flow definitions", async () => {
     server.use(http.get(FLOWS_URL, () => HttpResponse.json({ flow_definitions: [] })));
     await renderAt("/flow-definitions");
-    expect(await screen.findByText("This project has no login flows.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No login flows yet" })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByText(CLI_DEPLOY)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Read documentation" })).toHaveAttribute(
+      "href",
+      `${DOCS_URL}/guides/edit-login-flow`,
+    );
   });
 
-  it("renders a row with its humanised name, purposes, steps and schema", async () => {
+  it("renders a row with its humanised name, purpose and schema", async () => {
     server.use(http.get(FLOWS_URL, () => HttpResponse.json(listResponse())));
     await renderAt("/flow-definitions");
 
@@ -95,8 +104,10 @@ describe("login flows list", () => {
     expect(await screen.findByRole("link", { name: "Default login" })).toBeInTheDocument();
     // Fixed order, not the object's: the response lists `register` first.
     expect(screen.getByText("Login + Register")).toBeInTheDocument();
-    expect(screen.getByText("identifier")).toBeInTheDocument();
-    expect(screen.getByText("passkey-upsell")).toBeInTheDocument();
+    // The steps read on the flow's own page, and a populated list carries no
+    // CLI hint under it.
+    expect(screen.queryByText("passkey-upsell")).not.toBeInTheDocument();
+    expect(screen.queryByText(/deploy via CLI/)).not.toBeInTheDocument();
     // The schema name comes from the `expand=user_schema` embed, not the id,
     // and links to the schema it names.
     const schema = screen.getByRole("link", { name: "Minimal" });
@@ -196,7 +207,7 @@ describe("login flows list", () => {
         http.get(FLOWS_URL, () =>
           HttpResponse.json({ code: "req.invalid", message: "invalid" }, { status: 400 }),
         ),
-        http.get("http://localhost/api/v1/users/me/projects", () =>
+        http.get("http://localhost/api/v1/platform/users/me/projects", () =>
           HttpResponse.json({ projects: [] }),
         ),
       );
@@ -263,6 +274,9 @@ describe("login flow detail", () => {
     expect(screen.getByRole("cell", { name: "submit, passkey" })).toBeInTheDocument();
     // A terminal step collects nothing and offers nothing.
     expect(screen.getAllByRole("cell", { name: "—" })).toHaveLength(2);
+    // The selected source tab controls the panel that shows the source.
+    const json = screen.getByRole("tab", { name: "JSON", selected: true });
+    expect(screen.getByRole("tabpanel")).toHaveAttribute("id", json.getAttribute("aria-controls"));
   });
 
   it("names the newest revision of the schema in the selected project", async () => {
@@ -275,7 +289,7 @@ describe("login flow detail", () => {
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
       http.get(SCHEMAS_URL, ({ request }) => {
-        queries.push(new URL(request.url).searchParams);
+        queries.push(scopedParams(request.url));
         return HttpResponse.json(schemasResponse());
       }),
     );

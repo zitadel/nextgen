@@ -26,6 +26,29 @@
 > way. Team-admin onboarding needs exactly that write path, and the shape it
 > takes is for the team-semantics use-case matrix to settle — this amendment
 > does not pre-empt it.
+>
+> **Amendment (2026-12-08):** `POST /users` takes `lifecycle_owner_team_id`,
+> the first write path for lifecycle ownership. It follows the naming rule
+> above: the plain `team_id` stays membership, and ownership is named after
+> its own relation.
+>
+> - The user is created owned by that team and an active member of it. A
+>   `team_id` beside it names the same team or the request is refused: a user
+>   is created into one team. This is a rule of the create, not of the model,
+>   in which a user's owner need not be on their roster.
+> - The team is active. A deactivated team has already deactivated the users
+>   it owned, and takes on no new one: the create locks the team, so a
+>   deactivation that overlaps it either reaches the new user or refuses it.
+> - The caller passes the team rule a membership asks for (ADR 094 §7). On the
+>   platform project only an operator creates such a user, as only an
+>   operator deactivates a team that owns one, and its admins do not stand in
+>   where no operator is named. ADR 094 §7 lists what stays open.
+> - `user.created` carries `lifecycle_owner_team_id` for such a user.
+>
+> Still open, and still the use-case matrix's to settle: changing or releasing
+> the owner of an existing user, whether a team may claim a self-owned user,
+> and what removing an owned user from the owning team does. No operation
+> changes an owner once the user exists.
 
 ## Context
 

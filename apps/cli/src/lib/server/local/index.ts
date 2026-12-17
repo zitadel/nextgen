@@ -40,7 +40,6 @@ export {
   removeRuntimeMetadata,
   resolveRuntimeBackend,
   runtimeSummary,
-  sameLocalServer,
   writeRuntimeMetadata,
 } from "./runtime";
 export type { RuntimeBackend, RuntimeMetadata, WritablePathProbe } from "./runtime";

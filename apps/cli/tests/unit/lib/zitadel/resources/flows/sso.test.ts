@@ -61,7 +61,7 @@ const ACME = slug("acme-sso");
 /**
  * The presets whose password step enabling a provider also edits.
  */
-const PRESETS: readonly SetupPreset[] = ["passkey-first", "password-first"];
+const PRESETS: readonly SetupPreset[] = ["passkey-first", "password-first", "password-passkey"];
 
 /**
  * The use cases a flow can be scaffolded for.
@@ -106,7 +106,7 @@ const SHIPPED = aShippedLoginFlow({ useCase: "minimal" });
 const ENABLED = new SsoGenerator(aFlow(SHIPPED)).withProvider(GOOGLE, BOTH_METHODS).document;
 
 /**
- * A flow that only registers. `auth-method sso enable` edits every flow bound
+ * A flow that only registers. `connection add` edits every flow bound
  * to the schema, and this one has nowhere to send someone who wants to sign
  * in: the validator rejects a transition that re-purposes to a purpose the
  * flow lacks.
@@ -386,7 +386,7 @@ function beforePasswordOffered(): JsonObject {
 }
 
 /**
- * The previous CLI's flow with a step `sso enable` does not write, carrying
+ * The previous CLI's flow with a step `connection add` does not write, carrying
  * both a legacy outcome and an action named after the outcome it is renamed to.
  *
  * @param old - The legacy outcome.
@@ -461,17 +461,17 @@ const COLLISIONS: readonly Collision[] = [
     }),
     provider: GITHUB,
     message:
-      'steps.identifier: action "sso_authenticated" uses a name auth-method sso enable writes as an outcome on this step',
+      'steps.identifier: action "sso_authenticated" uses a name connection add writes as an outcome on this step',
   },
   {
-    name: "callback renamed onto an action on a step sso enable does not write",
+    name: "callback renamed onto an action on a step connection add does not write",
     flow: withCustomCollision("callback", "sso_authenticated"),
     provider: GITHUB,
     message:
       'steps.custom: transition "callback" is renamed to "sso_authenticated", which is an action on this step',
   },
   {
-    name: "identity_unknown renamed onto an action on a step sso enable does not write",
+    name: "identity_unknown renamed onto an action on a step connection add does not write",
     flow: withCustomCollision("identity_unknown", "sso_user_not_found"),
     provider: GITHUB,
     message:
@@ -498,7 +498,7 @@ const COLLISIONS: readonly Collision[] = [
     }),
     provider: GOOGLE,
     message:
-      'steps.identifier: action "sso_authenticated" uses a name auth-method sso enable writes as an outcome on this step',
+      'steps.identifier: action "sso_authenticated" uses a name connection add writes as an outcome on this step',
   },
   {
     name: "an action named after a generated outcome on a login entry named register-password",
@@ -520,9 +520,48 @@ const COLLISIONS: readonly Collision[] = [
     },
     provider: GOOGLE,
     message:
-      'steps.register-password: action "sso_authenticated" uses a name auth-method sso enable writes as an outcome on this step',
+      'steps.register-password: action "sso_authenticated" uses a name connection add writes as an outcome on this step',
   },
 ];
+
+/**
+ * The shipped flow that asks for a passkey after the password.
+ */
+const PASSWORD_PASSKEY = aShippedLoginFlow({ useCase: "minimal", preset: "password-passkey" });
+
+/**
+ * The same flow once its `skip` actions are removed, as required before MFA.
+ */
+const WITHOUT_SKIP = ["passkey", "register-passkey"].reduce((flow, name) => {
+  return withStep(flow, name, (step) => {
+    const transitions = Object.entries(objectAt(step, "transitions")).filter((entry) => {
+      return entry[0] !== "skip";
+    });
+    const actions = listAt(step, "actions").filter((action) => {
+      return !isJsonObject(action) || action.name !== "skip";
+    });
+    return { ...step, actions, transitions: Object.fromEntries(transitions) };
+  });
+}, PASSWORD_PASSKEY);
+
+/**
+ * The same flow as enabling a provider left it before provider sign-ins went to
+ * a passkey step.
+ */
+const ENABLED_ENDING_ON_DONE = ["identifier", "register", "password"].reduce((flow, name) => {
+  return withStep(flow, name, (step) => {
+    return {
+      ...step,
+      sso_providers: [GOOGLE],
+      transitions: {
+        ...objectAt(step, "transitions"),
+        sso_authenticated: { target: "done" },
+        sso_user_not_found: { target: "register-sso" },
+        user_already_exists: { target: "sso-conflict" },
+      },
+    };
+  });
+}, PASSWORD_PASSKEY);
 
 describe("SsoGenerator.withProvider", () => {
   describe("with the shipped flow", () => {
@@ -649,6 +688,212 @@ describe("SsoGenerator.withProvider", () => {
       const { document } = new SsoGenerator(aFlow(passkeyFirst)).withProvider(GOOGLE, BOTH_METHODS);
 
       expect(actionsIn(document).password).toEqual(["submit", "passkey"]);
+    });
+  });
+
+  describe.each([
+    ["as shipped", PASSWORD_PASSKEY],
+    ["without its skip actions", WITHOUT_SKIP],
+  ])("with the password-passkey preset %s", (_name, shipped) => {
+    it.each([
+      ["identifier", "sso_authenticated", "passkey"],
+      ["password", "sso_authenticated", "passkey"],
+      ["register", "sso_authenticated", "passkey"],
+      ["sso-conflict", "sso_authenticated", "passkey"],
+      ["sso-conflict", "submit", "passkey"],
+      ["register-sso", "submit", "register-passkey"],
+      ["sso-conflict", "passkey", "done"],
+      ["identifier", "passkey", "done"],
+    ])("routes %s %s to %s", (step, outcome, target) => {
+      const document = enabled(shipped, GOOGLE);
+
+      expect(routesIn(document)[step]?.[outcome]).toBe(target);
+    });
+
+    it("changes nothing when the provider is enabled again", () => {
+      const once = enabled(shipped, GOOGLE);
+
+      const edit = new SsoGenerator(aFlow(once)).withProvider(GOOGLE, BOTH_METHODS);
+
+      expect(edit).toEqual({ document: once, changed: false, skipped: [] });
+    });
+
+    it("leaves no step alone when a second provider is enabled", () => {
+      const once = enabled(shipped, GOOGLE);
+
+      const edit = new SsoGenerator(aFlow(once)).withProvider(ACME, BOTH_METHODS);
+
+      expect(edit.skipped).toEqual([]);
+    });
+  });
+
+  describe("with a password-passkey flow that already ends a provider sign-in on done", () => {
+    it.each(["identifier", "register", "password"])("keeps the %s route", (step) => {
+      const document = enabled(ENABLED_ENDING_ON_DONE, ACME);
+
+      expect(routesIn(document)[step]?.sso_authenticated).toBe("done");
+    });
+  });
+
+  describe("with a password step routed to done by hand in a password-passkey flow", () => {
+    it("reports only that step's kept route when a second provider is enabled", () => {
+      const routed = withStep(enabled(PASSWORD_PASSKEY, GOOGLE), "password", (step) => {
+        return {
+          ...step,
+          transitions: {
+            ...objectAt(step, "transitions"),
+            sso_authenticated: { target: "done" },
+          },
+        };
+      });
+
+      const edit = new SsoGenerator(aFlow(routed)).withProvider(ACME, BOTH_METHODS);
+
+      expect(edit.skipped).toEqual([
+        {
+          step: "password",
+          region: "steps.password",
+          reason: "routes-kept",
+          routes: ["sso_authenticated"],
+        },
+        {
+          step: "passkey",
+          region: "steps.passkey",
+          reason: "skips-passkey",
+          routes: ["password.sso_authenticated"],
+        },
+      ]);
+    });
+
+    it("names the route when the same provider is enabled again", () => {
+      const routed = withStep(enabled(PASSWORD_PASSKEY, GOOGLE), "password", (step) => {
+        return {
+          ...step,
+          transitions: {
+            ...objectAt(step, "transitions"),
+            sso_authenticated: { target: "done" },
+          },
+        };
+      });
+
+      const edit = new SsoGenerator(aFlow(routed)).withProvider(GOOGLE, BOTH_METHODS);
+
+      expect(edit.skipped).toEqual([
+        {
+          step: "passkey",
+          region: "steps.passkey",
+          reason: "skips-passkey",
+          routes: ["password.sso_authenticated"],
+        },
+      ]);
+    });
+  });
+
+  describe("with a password-passkey flow routed to the passkey step only by a provider", () => {
+    it("keeps routing there once the password step is gone", () => {
+      const shipped = withoutStep(enabled(PASSWORD_PASSKEY, GOOGLE), "password");
+
+      const document = enabled(shipped, ACME);
+
+      expect(routesIn(document)["sso-conflict"]?.sso_authenticated).toBe("passkey");
+    });
+  });
+
+  describe("with a password-passkey flow without a register-passkey step", () => {
+    it("ends a new provider user on done", () => {
+      const shipped = withoutStep(PASSWORD_PASSKEY, "register-passkey");
+
+      const document = enabled(shipped, GOOGLE);
+
+      expect(routesIn(document)["register-sso"]?.submit).toBe("done");
+    });
+  });
+
+  describe("with a password-passkey flow that has an action named callback", () => {
+    it("still routes a provider sign-in to the passkey step", () => {
+      const shipped = withStep(PASSWORD_PASSKEY, "passkey", (step) => {
+        return {
+          ...step,
+          actions: [...listAt(step, "actions"), { name: "callback", kind: "navigate" }],
+          transitions: { ...objectAt(step, "transitions"), callback: { target: "done" } },
+        };
+      });
+
+      const document = enabled(shipped, GOOGLE);
+
+      expect(routesIn(document).identifier?.sso_authenticated).toBe("passkey");
+    });
+  });
+
+  describe("with a password-passkey flow whose register-sso submits to passkey by hand", () => {
+    it("reports no step when a second provider is enabled", () => {
+      const moved = withStep(enabled(PASSWORD_PASSKEY, GOOGLE), "register-sso", (step) => {
+        return {
+          ...step,
+          transitions: { ...objectAt(step, "transitions"), submit: { target: "passkey" } },
+        };
+      });
+
+      const edit = new SsoGenerator(aFlow(moved)).withProvider(ACME, BOTH_METHODS);
+
+      expect(edit.skipped).toEqual([]);
+    });
+  });
+
+  describe("with a partly moved flow whose conflict step was written without passkey", () => {
+    it("offers a second provider on the conflict step", () => {
+      const before = new SsoGenerator(aFlow(ENABLED_ENDING_ON_DONE)).withProvider(GOOGLE, {
+        password: true,
+        passkey: false,
+      }).document;
+      const moved = withStep(before, "password", (step) => {
+        return {
+          ...step,
+          transitions: {
+            ...objectAt(step, "transitions"),
+            sso_authenticated: { target: "passkey" },
+          },
+        };
+      });
+
+      const { document } = new SsoGenerator(aFlow(moved)).withProvider(ACME, BOTH_METHODS);
+
+      expect(stepsIn(document)["sso-conflict"]?.sso_providers).toEqual([GOOGLE, ACME]);
+    });
+  });
+
+  describe("with a password-passkey flow whose registration was removed", () => {
+    it("routes a provider sign-in to the passkey step", () => {
+      const retargeted = withStep(PASSWORD_PASSKEY, "register", (step) => {
+        return {
+          ...step,
+          transitions: { ...objectAt(step, "transitions"), submit: { target: "password" } },
+        };
+      });
+      const shipped = withoutStep(retargeted, "register-password");
+
+      const document = enabled(shipped, GOOGLE);
+
+      expect(routesIn(document).password?.sso_authenticated).toBe("passkey");
+    });
+  });
+
+  describe("with a password-passkey flow moved partly to the passkey step by hand", () => {
+    it("offers a second provider on the conflict step still on done", () => {
+      const before = enabled(ENABLED_ENDING_ON_DONE, GOOGLE);
+      const moved = withStep(before, "password", (step) => {
+        return {
+          ...step,
+          transitions: {
+            ...objectAt(step, "transitions"),
+            sso_authenticated: { target: "passkey" },
+          },
+        };
+      });
+
+      const { document } = new SsoGenerator(aFlow(moved)).withProvider(ACME, BOTH_METHODS);
+
+      expect(stepsIn(document)["sso-conflict"]?.sso_providers).toEqual([GOOGLE, ACME]);
     });
   });
 
@@ -1007,7 +1252,12 @@ describe("SsoGenerator.withProvider", () => {
       const { skipped } = new SsoGenerator(aFlow(flow)).withProvider(GOOGLE, BOTH_METHODS);
 
       expect(skipped).toEqual([
-        { step: "password", region: "steps.password", reason: "hand-edited" },
+        {
+          step: "password",
+          region: "steps.password",
+          reason: "hand-edited",
+          signIn: "done",
+        },
       ]);
     });
 
@@ -1074,7 +1324,15 @@ describe("SsoGenerator.withProvider", () => {
     it.each(["identifier", "register"])("does not name the %s step as left alone", (step) => {
       const { skipped } = new SsoGenerator(aFlow(flow)).withProvider(ACME, BOTH_METHODS);
 
-      expect(skipped).not.toContainEqual({ step, region: `steps.${step}`, reason: "hand-edited" });
+      const handEdited = skipped.filter((region) => {
+        return region.reason === "hand-edited";
+      });
+
+      expect(
+        handEdited.map((region) => {
+          return region.step;
+        }),
+      ).not.toContain(step);
     });
 
     it("still offers the provider on the step", () => {
@@ -1315,13 +1573,13 @@ describe("SsoGenerator.withoutProvider", () => {
     expect(stepsIn(document).identifier?.sso_providers).toEqual(["github"]);
   });
 
-  it("keeps the routes sso enable added", () => {
+  it("keeps the routes connection add added", () => {
     const { document } = new SsoGenerator(aFlow(ENABLED)).withoutProvider("google");
 
     expect(routesIn(document).identifier).toEqual(routesIn(ENABLED).identifier);
   });
 
-  it("keeps the steps sso enable added", () => {
+  it("keeps the steps connection add added", () => {
     const { document } = new SsoGenerator(aFlow(ENABLED)).withoutProvider("google");
 
     expect(stepNamesIn(document)).toContain("sso-conflict");

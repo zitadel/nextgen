@@ -1,3 +1,4 @@
+import type { Folder } from "@/lib/folder";
 import type { Parsed } from "@zitadel/config/idp";
 
 import type { Questions } from "@/lib/ui";
@@ -49,20 +50,27 @@ export interface ServerAddresses {
    *
    * @param value - The address.
    * @returns The origin.
-   * @throws {ZitadelError} `E_VALIDATION` when it is not an http(s) URL.
+   * @throws {EnvironmentError} `E_VALIDATION` when it is not an http(s) URL.
    */
   origin(value: string): string;
 }
 
 /** What {@link Environment.resolve} reads. */
 export type ResolveEnvironmentInput = Readonly<{
-  cwd: string;
+  /** The project folder the environment is read from. */
+  folder: Folder;
   env: NodeJS.ProcessEnv;
   serverFlag?: string;
   /** How a server address is told from what was given; the command's. */
   servers: ServerAddresses;
   envName?: string;
   envFile?: string;
+  /**
+   * The project `zitadel project use` chose, read last: only where nothing
+   * else names a project, in the development environment, and on its own
+   * server.
+   */
+  chosenProject?: Readonly<{ server: string; projectId: string }>;
 }>;
 
 /** What {@link Environment.requireInteractive} asks with, and whether it may. */

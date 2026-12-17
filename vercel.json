@@ -211,12 +211,6 @@
       }
     },
     {
-      "source": "/telemetry/datadog/(.*)",
-      "destination": {
-        "service": "cloud-functions"
-      }
-    },
-    {
       "source": "/docs",
       "destination": {
         "service": "docs"
@@ -289,7 +283,7 @@
       }
     },
     {
-      "source": "/:resource(auth_attempts|branding|deployments|events|flow|flow_definitions|grants|idps|policies|projects|releases|schemas|sessions|teams|users|variables)/:path(.*)?",
+      "source": "/:resource(auth_attempts|branding|deployments|events|flow|flow_definitions|role_assignments|connections|platform|policies|projects|releases|schemas|sessions|teams|users|variables)/:path(.*)?",
       "destination": {
         "service": "server"
       }
@@ -308,6 +302,10 @@
     },
     {
       "path": "/cron/jobs",
+      "schedule": "*/1 * * * *"
+    },
+    {
+      "path": "/cloud/cron/planetscale-metrics",
       "schedule": "*/1 * * * *"
     }
   ],

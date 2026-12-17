@@ -38,7 +38,7 @@ type Project = {
 const STAFF = ".zitadel/schemas/staff.json";
 const PARTNERS = ".zitadel/schemas/partners.json";
 const LOGIN = ".zitadel/flows/login.json";
-const GOOGLE = ".zitadel/idps/google.json";
+const GOOGLE = ".zitadel/connections/google.json";
 
 const ALL_OUTCOMES = ["sso_authenticated", "sso_user_not_found", "user_already_exists", "submit"];
 
@@ -122,24 +122,10 @@ type Expected = {
 /** One rule broken in one way: what to change in the valid project, and what must come back. */
 const broken: Array<{ name: string; edit: (project: Project) => void; expect: Expected[] }> = [
   {
-    name: "a step offers a provider, and the schema has sso switched off",
-    edit: (p) => {
-      schemaOf(p)["x-auth-methods"].sso = { enabled: false, providers: [] };
-    },
-    expect: [
-      {
-        rule: "sso/flow-enables-sso",
-        file: LOGIN,
-        steps: ["identifier"],
-        says: ["identifier", "not an enabled authentication method", "remove sso_providers"],
-      },
-    ],
-  },
-  {
     name: "a step offers google and the schema lists only github",
     edit: (p) => {
       schemaOf(p)["x-auth-methods"].sso.providers = ["github"];
-      p.connections[".zitadel/idps/github.json"] = {
+      p.connections[".zitadel/connections/github.json"] = {
         slug: "github",
         claim_mapping: { email: "e" },
       };
@@ -354,7 +340,7 @@ const accepted: Array<{ name: string; edit: (project: Project) => void }> = [
     edit: (p) => {
       schemaOf(p)["x-auth-methods"].sso.providers = ["google", "github"];
       stepOf(p, "identifier").sso_providers = ["google", "github"];
-      p.connections[".zitadel/idps/github.json"] = {
+      p.connections[".zitadel/connections/github.json"] = {
         slug: "github",
         claim_mapping: { email: "e" },
       };
@@ -363,7 +349,7 @@ const accepted: Array<{ name: string; edit: (project: Project) => void }> = [
   {
     name: "a connection found by its slug, not its file name",
     edit: (p) => {
-      p.connections = { ".zitadel/idps/sso.json": connectionOf(p) };
+      p.connections = { ".zitadel/connections/sso.json": connectionOf(p) };
     },
   },
   {
@@ -400,7 +386,7 @@ const accepted: Array<{ name: string; edit: (project: Project) => void }> = [
   {
     name: "a connection no schema lists and no flow offers",
     edit: (p) => {
-      p.connections[".zitadel/idps/spare.json"] = {
+      p.connections[".zitadel/connections/spare.json"] = {
         slug: "spare",
         claim_mapping: { typo: "x" },
         verified_claims: { other: "y" },
@@ -460,7 +446,10 @@ describe("how the rules read the project", () => {
   it("reports one cause once, however many steps it is made on", () => {
     const issues = validate((p) => {
       schemaOf(p)["x-auth-methods"].sso.providers = ["other"];
-      p.connections[".zitadel/idps/other.json"] = { slug: "other", claim_mapping: { email: "e" } };
+      p.connections[".zitadel/connections/other.json"] = {
+        slug: "other",
+        claim_mapping: { email: "e" },
+      };
       p.flows[LOGIN]?.body.steps.push(
         aStep("register", { sso_providers: ["google"] }),
         aStep("sso-conflict", { sso_providers: ["google"] }),
@@ -487,7 +476,10 @@ describe("how the rules read the project", () => {
   it("needs the register routes again when another provider on the step creates users", () => {
     const issues = validate((p) => {
       connectionOf(p).provisioning = { creation: "disabled" };
-      p.connections[".zitadel/idps/other.json"] = { slug: "other", claim_mapping: { email: "e" } };
+      p.connections[".zitadel/connections/other.json"] = {
+        slug: "other",
+        claim_mapping: { email: "e" },
+      };
       schemaOf(p)["x-auth-methods"].sso.providers = ["google", "other"];
       const identifier = stepOf(p, "identifier");
       identifier.sso_providers = ["google", "other"];
@@ -532,12 +524,12 @@ describe("how the rules read the project", () => {
     ]);
   });
 
-  it("does not also report the missing listing when sso is off, which one error already says", () => {
+  it("does not report the missing listing when sso is off, which the flow's own rule says", () => {
     const issues = validate((p) => {
       schemaOf(p)["x-auth-methods"].sso = { enabled: false, providers: [] };
     });
 
-    expect(issues.map((issue) => issue.rule)).toEqual(["sso/flow-enables-sso"]);
+    expect(issues).toEqual([]);
   });
 
   it("collects every issue instead of stopping at the first", () => {

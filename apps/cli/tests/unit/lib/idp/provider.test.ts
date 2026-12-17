@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { ZitadelError } from "@/lib/errors";
-import { ProviderChoice } from "@/lib/idp";
-import { ConfigError, ConflictError, Connection } from "@/lib/zitadel";
+import { IdpError, ProviderChoice } from "@/lib/idp";
+import { Connection, NotOidcConnectionError, UnusableSettingError } from "@/lib/zitadel";
 import { aFile, anOidcConnection } from "@tests/helpers/config";
 import { thrownBy } from "@tests/helpers/thrown-value";
 
@@ -19,13 +18,13 @@ const AT_A_TERMINAL = { interactive: true };
 /**
  * The file the `acme-sso` connection is read from.
  */
-const ACME_SSO_FILE = ".zitadel/idps/acme-sso.json";
+const ACME_SSO_FILE = ".zitadel/connections/acme-sso.json";
 
 /**
  * A custom run at a terminal that names nothing, so every setting is read
  * from the file or asked for.
  */
-const UNDESCRIBED = ProviderChoice.fromFlags({ provider: "custom" }, AT_A_TERMINAL);
+const UNDESCRIBED = ProviderChoice.fromFlags({ provider: "oidc" }, AT_A_TERMINAL);
 
 describe("ProviderChoice.fromFlags", () => {
   it("is a catalog provider by its name", () => {
@@ -39,8 +38,12 @@ describe("ProviderChoice.fromFlags", () => {
       return ProviderChoice.fromFlags({ provider: "nope" }, SCRIPTED);
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
-    expect(error).toMatchObject({ code: "E_VALIDATION", message: "Unknown provider nope" });
+    expect(error).toBeInstanceOf(IdpError);
+    expect(error).toMatchObject({
+      code: "E_VALIDATION",
+      reason: "connection-provider-unknown",
+      message: "Unknown provider nope",
+    });
   });
 
   it("refuses a custom setting beside a catalog provider", () => {
@@ -48,24 +51,25 @@ describe("ProviderChoice.fromFlags", () => {
       return ProviderChoice.fromFlags({ provider: "google", slug: "acme" }, SCRIPTED);
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
-    expect(error).toMatchObject({ code: "E_VALIDATION" });
+    expect(error).toBeInstanceOf(IdpError);
+    expect(error).toMatchObject({ code: "E_VALIDATION", reason: "connection-setting-needs-oidc" });
   });
 
   it("holds a script to the flags and names the ones a custom connection lacks", () => {
     const error = thrownBy(() => {
-      return ProviderChoice.fromFlags({ provider: "custom", slug: "acme" }, SCRIPTED);
+      return ProviderChoice.fromFlags({ provider: "oidc", slug: "acme" }, SCRIPTED);
     });
 
-    expect(error).toBeInstanceOf(ZitadelError);
+    expect(error).toBeInstanceOf(IdpError);
     expect(error).toMatchObject({
       code: "E_VALIDATION",
+      reason: "connection-oidc-incomplete",
       details: { missing: ["--display-name", "--issuer"] },
     });
   });
 
   it("leaves a person at a terminal to be asked for the settings they left out", () => {
-    const provider = ProviderChoice.fromFlags({ provider: "custom", slug: "acme" }, AT_A_TERMINAL);
+    const provider = ProviderChoice.fromFlags({ provider: "oidc", slug: "acme" }, AT_A_TERMINAL);
 
     expect(provider).toMatchObject({ selection: undefined, values: { slug: "acme" } });
   });
@@ -92,7 +96,7 @@ describe("ProviderChoice.readStoredSettings", () => {
         ),
       );
       const choice = ProviderChoice.fromFlags(
-        { provider: "custom", displayName: "Acme SSO" },
+        { provider: "oidc", displayName: "Acme SSO" },
         AT_A_TERMINAL,
       );
 
@@ -116,12 +120,13 @@ describe("ProviderChoice.readStoredSettings", () => {
         return UNDESCRIBED.readStoredSettings(acme);
       });
 
-      expect(error).toBeInstanceOf(ConfigError);
+      expect(error).toBeInstanceOf(UnusableSettingError);
       expect(error).toMatchObject({
+        code: "E_VALIDATION",
+        reason: "unusable-setting",
         message: expect.stringContaining(
           `${ACME_SSO_FILE} holds a display name that cannot be used: `,
         ),
-        hint: "Fix it in that file, or choose another slug.",
         details: { file: ACME_SSO_FILE, slug: "acme-sso" },
       });
     });
@@ -137,7 +142,7 @@ describe("ProviderChoice.readStoredSettings", () => {
         }),
       );
       const choice = ProviderChoice.fromFlags(
-        { provider: "custom", issuer: "https://sso.acme.example" },
+        { provider: "oidc", issuer: "https://sso.acme.example" },
         AT_A_TERMINAL,
       );
 
@@ -145,10 +150,11 @@ describe("ProviderChoice.readStoredSettings", () => {
         return choice.readStoredSettings(acme);
       });
 
-      expect(error).toBeInstanceOf(ConflictError);
+      expect(error).toBeInstanceOf(NotOidcConnectionError);
       expect(error).toMatchObject({
+        code: "E_CONFLICT",
+        reason: "not-oidc-connection",
         message: `${ACME_SSO_FILE} is already named acme-sso and is not an OIDC connection`,
-        hint: "Fix the file, or choose another slug, then run the command again.",
       });
     });
   });

@@ -1,8 +1,19 @@
+import { getDefaultHumanUserSchemaBody, getDefaultLoginFlow } from "@zitadel/config/defaults";
+import type { SetupPreset } from "@zitadel/config/defaults";
 import { describe, expect, it } from "vitest";
 
 import { BrokenFlowsError, type JsonObject } from "@/lib/zitadel";
+import { Flow } from "@/lib/zitadel/resources/flows/flow";
+import { toJsonObject } from "@/lib/zitadel/utils/json";
 import { assertFlowsIntact, assertMethodUnused, FLOW_RULES } from "@/lib/zitadel/rules/flows";
-import { aConfig, authMethods, aUserSchema } from "@tests/helpers/config";
+import {
+  aConfig,
+  aLoginFlow,
+  anAuthenticationPolicy,
+  authMethods,
+  aUserSchema,
+} from "@tests/helpers/config";
+import { slug } from "@tests/helpers/idp-values";
 import {
   aFlowOffering,
   aMethodEdit,
@@ -212,7 +223,7 @@ describe("assertFlowsIntact", () => {
     expect(error).toBeInstanceOf(BrokenFlowsError);
     expect(error).toMatchObject({
       message: expect.stringContaining("A login flow would stop validating after this change:"),
-      hint: "Fix the steps named above, then run the command again.",
+      reason: "flows-broken",
     });
   });
 
@@ -307,7 +318,7 @@ describe("assertFlowsIntact", () => {
       message: expect.stringContaining(
         "A login flow has errors, so it cannot be checked against the changed schema:",
       ),
-      hint: expect.stringContaining("zitadel deploy --dry-run"),
+      reason: "flows-unchecked",
     });
   });
 
@@ -389,11 +400,7 @@ describe("assertMethodUnused", () => {
       });
     });
 
-    it.each([
-      "point the purposes key it is the entry step of at another step",
-      "one marked via purposes.<key> follows that key instead",
-      "remove its passkey actions and their transitions",
-    ])("says %s in its hint", (advice) => {
+    it("is refused as passkey-in-use", () => {
       const config = aConfig({
         schemas: { [SCHEMA_FILE]: BOTH_METHODS },
         flows: { [FLOW_FILE]: PASSKEY_FIRST_FLOW },
@@ -405,15 +412,12 @@ describe("assertMethodUnused", () => {
       });
 
       expect(error).toBeInstanceOf(BrokenFlowsError);
-      expect(error).toMatchObject({ hint: expect.stringContaining(advice) });
+      expect(error).toMatchObject({ reason: "passkey-in-use" });
     });
   });
 
   describe("when steps still collect the password being turned off", () => {
-    it.each([
-      "remove its x-auth-methods#password field",
-      "Delete a step left with no field or sign-in method: retarget the transitions listed for it.",
-    ])("says %s in its hint", (advice) => {
+    it("is refused as password-in-use", () => {
       const config = aConfig({
         schemas: { [SCHEMA_FILE]: BOTH_METHODS },
         flows: { [FLOW_FILE]: PASSKEY_FIRST_FLOW },
@@ -425,10 +429,10 @@ describe("assertMethodUnused", () => {
       });
 
       expect(error).toBeInstanceOf(BrokenFlowsError);
-      expect(error).toMatchObject({ hint: expect.stringContaining(advice) });
+      expect(error).toMatchObject({ reason: "password-in-use" });
     });
 
-    it("does not ask to delete a step that keeps something", () => {
+    it("lists a step that keeps a field as still having it", () => {
       const config = aConfig({
         schemas: { [SCHEMA_FILE]: BOTH_METHODS },
         flows: { [FLOW_FILE]: PASSWORD_BESIDE_EMAIL_FLOW },
@@ -440,7 +444,9 @@ describe("assertMethodUnused", () => {
       });
 
       expect(error).toBeInstanceOf(BrokenFlowsError);
-      expect(error).toMatchObject({ hint: expect.not.stringContaining("Delete a step") });
+      expect(error).toMatchObject({
+        details: { steps: [{ step: "password", keeps: ['field "email"'] }] },
+      });
     });
   });
 
@@ -536,7 +542,7 @@ describe("assertMethodUnused", () => {
   });
 
   describe("when the only step left with nothing is an entry nothing leads to", () => {
-    it("asks to repoint its purpose and not to retarget anything", () => {
+    it("names the purpose the empty entry step is for", () => {
       const config = aConfig({
         schemas: { [SCHEMA_FILE]: PASSWORD_ONLY },
         flows: { [FLOW_FILE]: CHAINED_PASSWORD_FLOW },
@@ -549,11 +555,9 @@ describe("assertMethodUnused", () => {
 
       expect(error).toBeInstanceOf(BrokenFlowsError);
       expect(error).toMatchObject({
-        hint: expect.stringContaining(
-          "Delete a step left with no field or sign-in method: point the purposes key it is the entry step of at another step.",
-        ),
+        message: expect.stringContaining("Entry step of purposes.login."),
+        reason: "password-in-use",
       });
-      expect(error).toMatchObject({ hint: expect.not.stringContaining("retarget") });
     });
   });
 
@@ -607,6 +611,100 @@ describe("assertMethodUnused", () => {
   });
 });
 
+/**
+ * The project a preset scaffolds, with the authentication policy.
+ *
+ * @param preset - The preset.
+ * @param flow - The login flow, the preset's own by default.
+ * @param required - What `mfa_enabled` says.
+ * @returns The configuration.
+ */
+function aProject(
+  preset: SetupPreset,
+  flow = toJsonObject(getDefaultLoginFlow({ preset }), "flow"),
+  required = true,
+) {
+  return aConfig({
+    schemas: {
+      "human-user.json": toJsonObject(getDefaultHumanUserSchemaBody({ preset }), "schema"),
+    },
+    flows: { "default-login.json": flow },
+    policies: { "authentication.json": anAuthenticationPolicy(required) },
+  });
+}
+
+/**
+ * The start of every warning.
+ */
+const PREFIX = ".zitadel/flows/default-login.json: with mfa_enabled, ";
+
+/**
+ * The end of the warning about one route.
+ */
+const SUFFIX_ONE =
+  " ends the flow without a passkey action, and a user who has not used a passkey by then is refused once the policy is enforced";
+
+/**
+ * The end of the warning about several routes.
+ */
+const SUFFIX =
+  " each end the flow without a passkey action, and a user who has not used a passkey by then is refused once the policy is enforced";
+
+/**
+ * The route a sign-up with a password ends on.
+ */
+const SIGN_UP_ROUTE = '"submit" on step "register-password"';
+
+/**
+ * Both routes a password alone ends on.
+ */
+const PASSWORD_ROUTES = `"submit" on step "password" and ${SIGN_UP_ROUTE}`;
+
+/**
+ * The reference of a schema held elsewhere.
+ */
+const POINTER = "https://example.com/schemas/human-user.json";
+
+/**
+ * One step of a preset's login flow.
+ */
+type PresetStep = ReturnType<typeof getDefaultLoginFlow>["steps"][number];
+
+/**
+ * A preset's login flow with each step edited.
+ *
+ * @param preset - The preset.
+ * @param edit - What to make of a step.
+ * @returns The flow document.
+ */
+function anEditedFlow(preset: SetupPreset, edit: (step: PresetStep) => PresetStep): JsonObject {
+  const flow = getDefaultLoginFlow({ preset });
+  return toJsonObject({ ...flow, steps: flow.steps.map(edit) }, "flow");
+}
+
+/**
+ * A step without its "skip" action and transition.
+ *
+ * @param step - The step.
+ * @returns The step without them.
+ */
+function withoutSkip(step: PresetStep): PresetStep {
+  if (step.transitions === undefined) {
+    return step;
+  }
+  return {
+    ...step,
+    actions: step.actions?.filter((action) => {
+      return action.name !== "skip";
+    }),
+    transitions: Object.fromEntries(
+      Object.entries(step.transitions).filter(([outcome]) => {
+        return outcome !== "skip";
+      }),
+    ),
+  };
+}
+
 describe("FLOW_RULES", () => {
   describe("with the server's flow rules", () => {
     it("holds a flow to the schema it pins", () => {
@@ -622,6 +720,43 @@ describe("FLOW_RULES", () => {
       expect(issues).toContainEqual(
         expect.objectContaining({ severity: "error", file: FLOW_PATH }),
       );
+    });
+
+    it.each([
+      { name: "one step", offering: ["identifier"], where: 'step "identifier"' },
+      {
+        name: "two steps",
+        offering: ["identifier", "password"],
+        where: 'steps "identifier", "password"',
+      },
+    ])("reports sso_providers on a schema without sso once, for $name", ({ offering, where }) => {
+      const flow = offering.reduce<JsonObject>((current, step) => {
+        return withStepChanged(current, step, {
+          sso_providers: ["acme"],
+          transitions: {
+            submit: { target: step === "identifier" ? "password" : "done" },
+            sso_authenticated: { target: "done" },
+          },
+        });
+      }, PASSWORD_FLOW);
+      const config = aConfig({
+        schemas: { [SCHEMA_FILE]: PASSWORD_ONLY },
+        flows: { [FLOW_FILE]: flow },
+      });
+
+      const issues = FLOW_RULES.flatMap((rule) => {
+        return rule.check(config, {});
+      });
+
+      expect(issues).toEqual([
+        {
+          severity: "error",
+          rule: "sso/flow-enables-sso",
+          file: FLOW_PATH,
+          steps: offering,
+          message: `${where}: offers sso_providers but "sso" is not an enabled authentication method in ${SCHEMA_PATH}. Enable it there, or remove sso_providers.`,
+        },
+      ]);
     });
 
     it("finds nothing in a flow that agrees with the schema it pins", () => {
@@ -672,6 +807,154 @@ describe("FLOW_RULES", () => {
       });
 
       expect(issues).not.toContainEqual(expect.objectContaining({ rule: "flow/unpinned-schema" }));
+    });
+  });
+
+  describe("with flow/mfa-route", () => {
+    it.each<[SetupPreset, string]>([
+      ["password-passkey", '"skip" on step "passkey" and "skip" on step "register-passkey"'],
+      ["passkey-first", PASSWORD_ROUTES],
+    ])("names the routes of %s that check no passkey", (preset, routes) => {
+      const warnings = FLOW_RULES.flatMap((rule) => {
+        return rule.check(aProject(preset), {});
+      })
+        .filter((issue) => {
+          return issue.rule === "flow/mfa-route";
+        })
+        .map((issue) => {
+          return `${issue.file}: ${issue.message}`;
+        });
+
+      expect(warnings).toEqual([`${PREFIX}${routes}${SUFFIX}`]);
+    });
+
+    it("names every provider route of passkey-first with a provider", () => {
+      const preset = "passkey-first";
+      const flow = Flow.create({
+        path: ".zitadel/flows/default-login.json",
+        body: toJsonObject(getDefaultLoginFlow({ preset }), "flow"),
+      }).withProvider(slug("google"), { password: true, passkey: true }).document;
+
+      const warnings = FLOW_RULES.flatMap((rule) => {
+        return rule.check(aProject(preset, flow.body), {});
+      })
+        .filter((issue) => {
+          return issue.rule === "flow/mfa-route";
+        })
+        .map((issue) => {
+          return `${issue.file}: ${issue.message}`;
+        });
+
+      expect(warnings).toEqual([
+        `${PREFIX}"sso_authenticated" on step "passkey-first", "sso_authenticated" on step "identifier", "submit" on step "password", "sso_authenticated" on step "password", "sso_authenticated" on step "register", "submit" on step "register-password", "submit" on step "register-sso", "submit" on step "sso-conflict", and "sso_authenticated" on step "sso-conflict"${SUFFIX}`,
+      ]);
+    });
+
+    it.each<[string, ReturnType<typeof aConfig>]>([
+      ["the policy does not require MFA", aProject("password-passkey", undefined, false)],
+      [
+        "there is no authentication policy",
+        aConfig({ flows: { "default-login.json": aLoginFlow() } }),
+      ],
+      [
+        "the skip actions are removed",
+        aProject("password-passkey", anEditedFlow("password-passkey", withoutSkip)),
+      ],
+      [
+        "the schema signs nobody in",
+        aConfig({
+          schemas: {
+            "human-user.json": aUserSchema({ "x-auth-methods": { password: { enabled: false } } }),
+          },
+          flows: { "default-login.json": aLoginFlow() },
+          policies: { "authentication.json": anAuthenticationPolicy() },
+        }),
+      ],
+    ])("says nothing when %s", (_name, config) => {
+      const warnings = FLOW_RULES.flatMap((rule) => {
+        return rule.check(config, {});
+      })
+        .filter((issue) => {
+          return issue.rule === "flow/mfa-route";
+        })
+        .map((issue) => {
+          return `${issue.file}: ${issue.message}`;
+        });
+
+      expect(config.flows.all).toHaveLength(1);
+      expect(warnings).toEqual([]);
+    });
+
+    it("judges a flow whose schema only the server holds", () => {
+      const config = aConfig({
+        flows: { "default-login.json": aLoginFlow() },
+        policies: { "authentication.json": anAuthenticationPolicy() },
+      });
+
+      const warnings = FLOW_RULES.flatMap((rule) => {
+        return rule.check(config, {});
+      })
+        .filter((issue) => {
+          return issue.rule === "flow/mfa-route";
+        })
+        .map((issue) => {
+          return `${issue.file}: ${issue.message}`;
+        });
+
+      expect(warnings).toEqual([`${PREFIX}${PASSWORD_ROUTES}${SUFFIX}`]);
+    });
+
+    it.each<[string, NonNullable<PresetStep["transitions"]>[string]]>([
+      ["a purpose alone", { purpose: "login" }],
+      ["another flow", { action: "switch", target: "done" }],
+    ])("does not end a route on a transition to %s", (_name, transition) => {
+      const preset = "password-first";
+      const rerouted = anEditedFlow(preset, (step) => {
+        if (step.name !== "password") {
+          return step;
+        }
+        return { ...step, transitions: { ...step.transitions, submit: transition } };
+      });
+
+      const warnings = FLOW_RULES.flatMap((rule) => {
+        return rule.check(aProject(preset, rerouted), {});
+      })
+        .filter((issue) => {
+          return issue.rule === "flow/mfa-route";
+        })
+        .map((issue) => {
+          return `${issue.file}: ${issue.message}`;
+        });
+
+      expect(warnings).toEqual([`${PREFIX}${SIGN_UP_ROUTE}${SUFFIX_ONE}`]);
+    });
+
+    it("judges a flow whose schema is a pointer to one held elsewhere", () => {
+      const config = aConfig({
+        schemas: {
+          "human-user.json": {
+            kind: "schema-url",
+            $id: POINTER,
+            url: POINTER,
+          },
+        },
+        flows: {
+          "default-login.json": aLoginFlow({ userSchema: POINTER }),
+        },
+        policies: { "authentication.json": anAuthenticationPolicy() },
+      });
+
+      const warnings = FLOW_RULES.flatMap((rule) => {
+        return rule.check(config, {});
+      })
+        .filter((issue) => {
+          return issue.rule === "flow/mfa-route";
+        })
+        .map((issue) => {
+          return `${issue.file}: ${issue.message}`;
+        });
+
+      expect(warnings).toEqual([`${PREFIX}${PASSWORD_ROUTES}${SUFFIX}`]);
     });
   });
 });

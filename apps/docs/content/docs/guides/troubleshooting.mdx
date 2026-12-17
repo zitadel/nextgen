@@ -9,7 +9,7 @@ Each section names an error or symptom, its cause and the command that fixes it.
 
 ### Start a stopped local runtime
 
-`console` reports `E_LOCAL_SERVER_NOT_RUNNING` when the local runtime is stopped. So do the commands that call the server, such as `setup`, `deploy` or `variable`, when you run them with `--server local`. Without the flag, they use the server the environment resolves (`ZITADEL_URL`). Against a stopped local runtime they fail with `E_NETWORK` (`ECONNREFUSED`).
+`console` reports `E_LOCAL_SERVER_NOT_RUNNING` when the local runtime is stopped. So do the commands that call the server, such as `project create`, `deploy` or `variable`, when you run them with `--server local`. Without the flag, they use the server the environment resolves (`ZITADEL_URL`). Against a stopped local runtime they fail with `E_NETWORK` (`ECONNREFUSED`).
 
 In each case, start the local runtime again from the directory you first ran `start` in, the one with `.zitadel/local/`:
 

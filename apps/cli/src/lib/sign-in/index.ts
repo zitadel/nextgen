@@ -1,4 +1,4 @@
-import { ZitadelError } from "@/lib/errors";
+import { SignInError } from "./errors";
 import { telemetryConfigDir } from "@/lib/telemetry/identity";
 import { cliClientId, discoverAuthorization, type ServerAuthorization } from "./discovery";
 import { listenForCallback } from "./loopback";
@@ -7,6 +7,7 @@ import { SignInStore, signInsPath, STALE_LOCK_MS, type StoredSignIn } from "./st
 import { revokeRefreshToken, subjectOf, tokenRequest, type TokenResponse } from "./tokens";
 
 export { cliClientId } from "./discovery";
+export { SignInError } from "./errors";
 export type { StoredSignIn } from "./store";
 
 /** The scope that gives a grant its refresh token. */
@@ -47,20 +48,30 @@ export class SignIn {
    * @param server - The server's URL.
    * @param run - The run's environment and signal.
    * @returns The sign-in.
-   * @throws {ZitadelError} When the machine has no config directory to keep a sign-in in.
+   * @throws {SignInError} When the machine has no config directory to keep a sign-in in.
    */
   static at(server: string, run: SignInRun): SignIn {
     const dir = telemetryConfigDir(run.env);
     if (dir === undefined) {
-      throw new ZitadelError(
-        "E_VALIDATION",
-        "There is no config directory to keep the sign-in in",
-        {
-          hint: "Set XDG_CONFIG_HOME to a directory you own, then sign in again.",
-        },
-      );
+      throw new SignInError("There is no config directory to keep the sign-in in", {
+        code: "E_VALIDATION",
+        reason: "sign-in-no-config-dir",
+      });
     }
     return new SignIn(server, new SignInStore(signInsPath(dir)), run.signal);
+  }
+
+  /**
+   * The sign-in at `server` for this run, where one can be kept: a machine
+   * with no config directory has nobody signed in, which a command that only
+   * looks for a sign-in takes as that rather than as an error.
+   *
+   * @param server - The server's URL.
+   * @param run - The run's environment and signal.
+   * @returns The sign-in, or undefined when the machine has no config directory.
+   */
+  static findAt(server: string, run: SignInRun): SignIn | undefined {
+    return telemetryConfigDir(run.env) === undefined ? undefined : SignIn.at(server, run);
   }
 
   /**
@@ -80,7 +91,7 @@ export class SignIn {
    * @param present - Hands the authorization URL to the person: opens a browser, prints it.
    * @param timeoutMs - How long to wait for the browser.
    * @returns The stored sign-in.
-   * @throws {ZitadelError} When the browser step fails, times out, or answers from another issuer.
+   * @throws {SignInError} When the browser step fails, times out, or answers from another issuer.
    */
   async start(
     present: (authorizationUrl: string) => Promise<void>,
@@ -113,20 +124,17 @@ export class SignIn {
           ? authorization.issParameterSupported
           : callback.iss !== authorization.issuer
       ) {
-        throw new ZitadelError(
-          "E_AUTH",
+        throw new SignInError(
           `Sign-in answered without naming ${authorization.issuer} as its issuer`,
+          { code: "E_AUTH", reason: "sign-in-issuer-mismatch" },
         );
       }
       if (!callback.ok) {
-        throw new ZitadelError(
-          "E_AUTH",
-          `Sign-in failed: ${callback.description ?? callback.error}`,
-          {
-            details: { error: callback.error },
-            nextCommands: [{ id: "login" }],
-          },
-        );
+        throw new SignInError(`Sign-in failed: ${callback.description ?? callback.error}`, {
+          code: "E_AUTH",
+          reason: "sign-in-authorization-failed",
+          details: { error: callback.error },
+        });
       }
       const answer = await tokenRequest(
         authorization.tokenEndpoint,
@@ -141,9 +149,10 @@ export class SignIn {
         this.signal,
       );
       if (!answer.ok) {
-        throw new ZitadelError("E_AUTH", `Sign-in failed: ${answer.description ?? answer.error}`, {
+        throw new SignInError(`Sign-in failed: ${answer.description ?? answer.error}`, {
+          code: "E_AUTH",
+          reason: "sign-in-token-exchange-failed",
           details: { error: answer.error },
-          nextCommands: [{ id: "login" }],
         });
       }
       const signIn = stored(authorization, clientId, answer.tokens, new Date());
@@ -170,7 +179,7 @@ export class SignIn {
    * stored. A refresh token the server no longer honours forgets the sign-in.
    *
    * @returns The token, or undefined when nobody signed in at the server.
-   * @throws {ZitadelError} When the sign-in ended and the person must sign in again.
+   * @throws {SignInError} When the sign-in ended and the person must sign in again.
    */
   async accessToken(): Promise<string | undefined> {
     const current = await this.stored();
@@ -209,9 +218,9 @@ export class SignIn {
   }
 
   private async refresh(current: StoredSignIn, signal: AbortSignal): Promise<StoredSignIn> {
-    const ended = new ZitadelError("E_AUTH", `Your sign-in at ${this.server} ended`, {
-      hint: "Sign in again.",
-      nextCommands: [{ id: "login" }],
+    const ended = new SignInError(`Your sign-in at ${this.server} ended`, {
+      code: "E_AUTH",
+      reason: "sign-in-ended",
     });
     if (current.refresh_token === undefined) {
       throw ended;
@@ -231,9 +240,12 @@ export class SignIn {
         await this.store.remove(this.server);
         throw ended;
       }
-      throw new ZitadelError(
-        "E_AUTH",
+      throw new SignInError(
         `Refreshing your sign-in failed: ${answer.description ?? answer.error}`,
+        {
+          code: "E_AUTH",
+          reason: "sign-in-refresh-failed",
+        },
       );
     }
     const refreshed: StoredSignIn = {
@@ -256,7 +268,7 @@ export class SignIn {
  * @param timeoutMs - How long to wait.
  * @param signal - The run's signal.
  * @returns The callback.
- * @throws {ZitadelError} When the wait timed out.
+ * @throws {SignInError} When the wait timed out.
  */
 async function waitFor<T>(
   callback: Promise<T>,
@@ -269,9 +281,9 @@ async function waitFor<T>(
       reject(
         signal.aborted
           ? signal.reason
-          : new ZitadelError("E_AUTH", "Nobody signed in at the browser in time", {
-              hint: "Run `zitadel login` again, and open the link before --timeout passes.",
-              nextCommands: [{ id: "login" }],
+          : new SignInError("Nobody signed in at the browser in time", {
+              code: "E_AUTH",
+              reason: "sign-in-timed-out",
             }),
       );
     });

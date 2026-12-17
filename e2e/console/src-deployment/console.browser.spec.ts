@@ -16,7 +16,7 @@ test("a deep link lands on the sign-in screen, whose widget asks for an email", 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const violations = await recordPolicyViolations(page);
-  // Every response that failed, but the guard's GET /sessions/me, whose 401 is
+  // Every response that failed, but the guard's GET /platform/sessions/me, whose 401 is
   // what signed out looks like, and Vercel's analytics scripts, which no
   // contract here depends on.
   const failed: string[] = [];
@@ -24,7 +24,7 @@ test("a deep link lands on the sign-in screen, whose widget asks for an email", 
     const { pathname } = new URL(response.url());
     if (
       response.status() >= 400 &&
-      pathname !== "/api/v1/sessions/me" &&
+      pathname !== "/api/v1/platform/sessions/me" &&
       !pathname.startsWith("/_vercel/")
     ) {
       failed.push(`${response.status()} ${response.request().method()} ${pathname}`);
@@ -33,9 +33,7 @@ test("a deep link lands on the sign-in screen, whose widget asks for an email", 
 
   try {
     await page.goto("/console/users");
-    await expect(
-      page.getByRole("heading", { name: "Sign in to the Zitadel console" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
     await expect(page.getByLabel("Email")).toBeVisible();
 
     const url = new URL(page.url());

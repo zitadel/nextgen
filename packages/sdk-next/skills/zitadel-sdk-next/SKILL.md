@@ -16,13 +16,11 @@ verification into an App Router app.
 
 ## When to use
 
-Use this when adding or customizing Zitadel auth in an **existing or custom**
-Next.js app, or when you need to understand how the pieces fit together.
-
-For a brand-new app, prefer the CLI: `npx @zitadel/cli@latest setup --framework next` scaffolds
-the whole integration (middleware, login page, env) and wires it for you. Reach
-for this skill when that scaffold already exists and you are editing it, or when
-the app is bespoke and you are integrating by hand.
+Use this skill to wire Zitadel sign-in into a Next.js app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the Next.js part.
 
 ## Install
 
@@ -54,14 +52,19 @@ users on protected routes. **The filename and exported function depend on the
 Next.js major version** — `proxy.ts`/`proxy` is Next 16+, while Next 15 uses the
 request middleware:
 
-- **Next 16+:** create `src/proxy.ts` exporting `proxy`.
-- **Next 15:** create `src/middleware.ts` exporting `middleware`.
+- **Next 16+:** create `proxy.ts` exporting `proxy`.
+- **Next 15:** create `middleware.ts` exporting `middleware`.
+
+**The file must sit beside the `app` directory:** at the project root for
+`app/` (the `create-next-app` default), in `src/` only for `src/app/`. Next.js
+ignores the file anywhere else without a warning: protected pages answer
+signed out and `/__nextgen/*` answers 404.
 
 The body is the same either way (only the file and function name change):
 
 ```ts
-// Next 16+: src/proxy.ts, exporting `proxy`.
-// Next 15:  src/middleware.ts, exporting `middleware` (rename the function).
+// Next 16+: proxy.ts beside app/, exporting `proxy`.
+// Next 15:  middleware.ts beside app/, exporting `middleware` (rename the function).
 import { zitadelMiddleware } from '@zitadel/sdk-next/middleware';
 import type { NextRequest } from 'next/server';
 
@@ -78,8 +81,9 @@ export function proxy(req: NextRequest) {
 export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
 ```
 
-When unsure which the installed Next.js uses, check the CLI's own output — its
-patcher emits `middleware.ts` for Next 15 and `proxy.ts` for Next 16+.
+When unsure which one the app runs, read the `next` version in its
+`package.json` (or `node_modules/next/package.json`): 16 and later take
+`proxy.ts`, 15 takes `middleware.ts`. Keep only one of the two files.
 
 **2. Read the session server-side** with `getAuth()` (it re-verifies the tunnelled
 token — the header alone is never trusted):
@@ -98,10 +102,36 @@ async function Greeting() {
 
 **3. Seed client components** by rendering `ZitadelProvider` (server-only — it
 strips the raw token before the server→client boundary) in your root layout,
-then read with `useAuth()` in any client component. For chrome on pages the
+then read with `useAuth()` in any client component. It takes the `getAuth()`
+result as `session`, read inside `<Suspense>` so prerendering does not fail:
+
+```tsx
+// app/layout.tsx
+import { getAuth, ZitadelProvider } from '@zitadel/sdk-next/server';
+import { Suspense, type ReactNode } from 'react';
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html>
+      <body>
+        <Suspense>
+          <AuthProvider>{children}</AuthProvider>
+        </Suspense>
+      </body>
+    </html>
+  );
+}
+
+async function AuthProvider({ children }: { children: ReactNode }) {
+  const session = await getAuth();
+  return <ZitadelProvider session={session}>{children}</ZitadelProvider>;
+}
+```
+
+For chrome on pages the
 matcher does not cover, read client-side with `useSession()` from
 `@zitadel/sdk-next/components` instead — it fetches same-origin
-`{proxyPath}/api/v1/sessions/me`.
+`{proxyPath}/api/v1/projects/{projectId}/sessions/me`.
 
 **4. Login page.** Render `ZitadelLogin` from `@zitadel/sdk-next/components`
 client-side only (via `next/dynamic` with `ssr: false`); call
@@ -109,6 +139,12 @@ client-side only (via `next/dynamic` with `ssr: false`); call
 dynamic import, and set the `postSignInUrl` prop. `ZitadelLogout` and
 `ZitadelSession` exist for logout and profile UI. Sign-in/out navigate to `post-sign-in-url` /
 `post-sign-out-url`, so chrome re-reads on the next page load.
+
+**5. Pin the dev port.** The project admits the origin the app is served
+from, so run `next dev --port 3000` (the port of the origin it was created
+with) in the `dev` script. Without it Next.js moves to the next free port when
+3000 is taken, and sign-in is refused there because that origin is not
+admitted.
 
 ## Widget props and events
 
@@ -146,6 +182,9 @@ Confirm names against those before writing code.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Never import the package root from a `"use client"` module.** The root
   re-exports the server-only `getAuth()`; pulling it into a client graph fails the
   build. Client code imports `useSession` and `sessionStore` from `/components`, `useAuth` and `AuthContextProvider` from `/react`, and client types from `/session`.
@@ -154,7 +193,7 @@ Confirm names against those before writing code.
   into the RSC flight payload. To seed from client state, use
   `AuthContextProvider` from `/react` (typed as the token-less shape; it strips nothing).
 - **Same-origin proxy is required.** The widgets and `useSession()` hit
-  `{proxyPath}/api/v1/sessions/me` on the same origin; the middleware `matcher` must
+  `{proxyPath}/api/v1/projects/{projectId}/sessions/me` on the same origin; the middleware `matcher` must
   cover `{proxyPath}/:path*` or the proxy breaks.
 - **A protected route must be in the matcher too.** Next.js runs the
   middleware only on routes the matcher covers, so a `protectedRoutes` entry a
@@ -190,6 +229,8 @@ Confirm names against those before writing code.
   `configureZitadel()` set up in this browser page. A mounted hook also reads
   again when `configureZitadel()` stores a configuration for the first time. The
   README has the result fields and the statuses.
+
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-next/components`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 
 - Reading only the signed-in user from components: `useUser` from
   `@zitadel/sdk-next/components` (it takes no arguments). It is the user view of

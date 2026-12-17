@@ -1,4 +1,4 @@
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import { ApiError, HttpForbiddenError } from "@zitadel/api/runtime/fetch";
 
 /**
  * The message to show for a failed request.
@@ -7,6 +7,8 @@ import { ApiError } from "@zitadel/api/runtime/fetch";
  * the human-facing string, so it is rendered verbatim rather than mapped to
  * console-authored text — the console has no design source for error strings and
  * no i18n layer, so re-writing them would only fork the wording per client.
+ * Where a design does word a refusal, the form maps it by `code`
+ * ({@link errorCode}), never by matching this message.
  *
  * The message lives in the response *body* (`error-details.yaml`).
  * `ApiError.message` is a transport-level string (`POST /users returned 409`,
@@ -96,7 +98,7 @@ export async function nullOnForbidden<T>(read: Promise<T>): Promise<T | null> {
   try {
     return await read;
   } catch (cause) {
-    if (cause instanceof ApiError && cause.status === 403) return null;
+    if (cause instanceof HttpForbiddenError) return null;
     throw cause;
   }
 }

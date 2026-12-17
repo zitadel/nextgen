@@ -73,7 +73,7 @@ export class Flows extends PinnedCollection<Flow> {
    * A flow names its schema by the schema's `objectType`, which the platform
    * resolves it by, or its `$id`. Once a project has been deployed, a flow may
    * name it by an id the platform assigned, which the caller passes in as
-   * `published`. A schema with no `$id` is also named by the URL setup wrote,
+   * `published`. A schema with no `$id` is also named by the URL `project create` wrote,
    * whose last segment is the file name; a schema with an `$id` is not, since
    * its `$id` says what flows name it by, and guessing past it is how the
    * wrong flow would be edited. Each way is tried across every schema before
@@ -139,9 +139,7 @@ export class Flows extends PinnedCollection<Flow> {
     const flows = this.findForSchema(schema);
     if (flows.length === 0) {
       throw new NotFoundError(`No login flow runs against ${schema.name}`, {
-        hint:
-          "The provider is offered by a flow, and none of the files under .zitadel/flows/ " +
-          "names this schema. Check that the flow's user_schema names the schema's objectType.",
+        reason: "no-flow-for-schema",
         details: { schema: schema.path },
       });
     }

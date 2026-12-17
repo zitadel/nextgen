@@ -15,13 +15,13 @@ import (
 // origin.
 var idpEndpointsPartialCode = domain.ErrIDPEndpointsPartial(nil).Code
 
-func (h *Handler) PublishIdp(ctx context.Context, req *api.CreateIdpRequest, params api.PublishIdpParams) (api.PublishIdpRes, error) {
+func (h *Handler) PublishConnection(ctx context.Context, req *api.PublishConnectionRequest, params api.PublishConnectionParams) (api.PublishConnectionRes, error) {
 	if err := h.requireProjectAccess(ctx, string(params.ProjectID), idpAccess, opWrite); err != nil {
 		return nil, err
 	}
 	// The stored document is the decoded request written back out, so the
 	// defaults the decoder filled in are part of the revision.
-	document, err := req.Idp.MarshalJSON()
+	document, err := req.Connection.MarshalJSON()
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to encode identity provider connection")
 	}
@@ -30,7 +30,7 @@ func (h *Handler) PublishIdp(ctx context.Context, req *api.CreateIdpRequest, par
 		// The engine refuses this at sign-in too, where it is the server's
 		// fault. Only here is it the author's, so only here is it a 400.
 		errlog.Log(ctx, de)
-		refused := api.PublishIdpBadRequest(domainErrorDetails(de))
+		refused := domainErrorDetails(de)
 		return &refused, nil
 	}
 	if err != nil {
@@ -41,10 +41,10 @@ func (h *Handler) PublishIdp(ctx context.Context, req *api.CreateIdpRequest, par
 		return nil, err
 	}
 	if result.Created {
-		created := api.PublishIdpCreated(resp)
+		created := api.PublishConnectionCreated(resp)
 		return &created, nil
 	}
-	revised := api.PublishIdpOK(resp)
+	revised := api.PublishConnectionOK(resp)
 	return &revised, nil
 }
 
@@ -54,12 +54,12 @@ func (h *Handler) PublishIdp(ctx context.Context, req *api.CreateIdpRequest, par
 // index row of its own: its read resolves the connection it belongs to and
 // checks the grant on that.
 
-func (h *Handler) GetIdp(ctx context.Context, params api.GetIdpParams) (api.GetIdpRes, error) {
-	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), params.IdpID, idpAccess, opRead)
+func (h *Handler) GetConnection(ctx context.Context, params api.GetConnectionParams) (api.GetConnectionRes, error) {
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), params.ConnectionID, idpAccess, opRead)
 	if err != nil {
 		return nil, err
 	}
-	entity, err := h.idpConnectionService.Get(ctx, projectID, params.IdpID)
+	entity, err := h.idpConnectionService.Get(ctx, projectID, params.ConnectionID)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +70,7 @@ func (h *Handler) GetIdp(ctx context.Context, params api.GetIdpParams) (api.GetI
 	return &resp, nil
 }
 
-func (h *Handler) GetIdpRevision(ctx context.Context, params api.GetIdpRevisionParams) (api.GetIdpRevisionRes, error) {
+func (h *Handler) GetConnectionRevision(ctx context.Context, params api.GetConnectionRevisionParams) (api.GetConnectionRevisionRes, error) {
 	projectID := string(params.ProjectID)
 	entity, err := h.idpConnectionService.GetRevision(ctx, projectID, params.RevisionID)
 	if err != nil {
@@ -93,8 +93,8 @@ func (h *Handler) GetIdpRevision(ctx context.Context, params api.GetIdpRevisionP
 	return &resp, nil
 }
 
-func (h *Handler) ListIdpRevisions(ctx context.Context, params api.ListIdpRevisionsParams) (api.ListIdpRevisionsRes, error) {
-	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), params.IdpID, idpAccess, opRead)
+func (h *Handler) ListConnectionRevisions(ctx context.Context, params api.ListConnectionRevisionsParams) (api.ListConnectionRevisionsRes, error) {
+	projectID, err := h.requireResourceAccessInProject(ctx, string(params.ProjectID), params.ConnectionID, idpAccess, opRead)
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +105,7 @@ func (h *Handler) ListIdpRevisions(ctx context.Context, params api.ListIdpRevisi
 	ctx = service.WithAuthzListSkipOnce(ctx)
 	result, err := h.idpConnectionService.ListRevisions(ctx, service.ListIDPConnectionRevisionsInput{
 		ProjectID: projectID,
-		ID:        params.IdpID,
+		ID:        params.ConnectionID,
 		Limit:     int(params.Limit.Or(0)),
 		PageToken: string(params.PageToken.Or("")),
 	})
@@ -116,14 +116,14 @@ func (h *Handler) ListIdpRevisions(ctx context.Context, params api.ListIdpRevisi
 	if err != nil {
 		return nil, err
 	}
-	resp := &api.ListIdpRevisionsResponse{Revisions: revisions}
+	resp := &api.ListConnectionRevisionsResponse{Revisions: revisions}
 	if result.NextPageToken != "" {
 		resp.NextPageToken = api.NewOptNilPageToken(api.PageToken(result.NextPageToken))
 	}
 	return resp, nil
 }
 
-func (h *Handler) QueryIdps(ctx context.Context, req *api.QueryIdpsRequest, params api.QueryIdpsParams) (api.QueryIdpsRes, error) {
+func (h *Handler) QueryConnections(ctx context.Context, req *api.QueryConnectionsRequest, params api.QueryConnectionsParams) (api.QueryConnectionsRes, error) {
 	ctx, _, err := h.requireProjectListAccess(ctx, string(params.ProjectID), idpAccess, domain.ResourceKindIDPConnection)
 	if err != nil {
 		return nil, err
@@ -147,7 +147,7 @@ func (h *Handler) QueryIdps(ctx context.Context, req *api.QueryIdpsRequest, para
 	if err != nil {
 		return nil, err
 	}
-	resp := &api.QueryIdpsResponse{Idps: idps}
+	resp := &api.QueryConnectionsResponse{Connections: idps}
 	if result.NextPageToken != "" {
 		resp.NextPageToken = api.NewOptNilPageToken(api.PageToken(result.NextPageToken))
 	}
@@ -156,8 +156,8 @@ func (h *Handler) QueryIdps(ctx context.Context, req *api.QueryIdpsRequest, para
 
 /* ---------------- CONVERTERS ---------------- */
 
-func toAPIIdpResponse(entity *domain.IDPConnection) (api.IdpResponse, error) {
-	resp := api.IdpResponse{
+func toAPIIdpResponse(entity *domain.IDPConnection) (api.ConnectionResponse, error) {
+	resp := api.ConnectionResponse{
 		ID:         entity.ID,
 		RevisionID: entity.RevisionID,
 		Slug:       entity.Slug,
@@ -165,13 +165,13 @@ func toAPIIdpResponse(entity *domain.IDPConnection) (api.IdpResponse, error) {
 		UpdatedAt:  entity.UpdatedAt,
 	}
 	if err := resp.Definition.UnmarshalJSON(entity.Document); err != nil {
-		return api.IdpResponse{}, domain.ErrInternal(err).WithMessage("failed to decode stored identity provider connection")
+		return api.ConnectionResponse{}, domain.ErrInternal(err).WithMessage("failed to decode stored identity provider connection")
 	}
 	return resp, nil
 }
 
-func toAPIIdpResponses(entities []*domain.IDPConnection) ([]api.IdpResponse, error) {
-	out := make([]api.IdpResponse, 0, len(entities))
+func toAPIIdpResponses(entities []*domain.IDPConnection) ([]api.ConnectionResponse, error) {
+	out := make([]api.ConnectionResponse, 0, len(entities))
 	for _, entity := range entities {
 		resp, err := toAPIIdpResponse(entity)
 		if err != nil {
@@ -192,6 +192,8 @@ func idpErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrIDPConnectionPermissionDenied().Code:
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
 	case domain.ErrIDPConnectionRevisionConflict().Code:
+		return errorResponseWithStatusCode(http.StatusConflict, err)
+	case domain.ErrIDPIssuerTaken().Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
 	default:
 		return internalErrorResponse(err)

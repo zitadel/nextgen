@@ -5,7 +5,7 @@ import { server } from "@/test/msw";
 
 import { api, onAnswered } from "./zitadel";
 
-const TEAM_URL = "http://localhost/api/v1/teams/team_1";
+const TEAM_URL = "http://localhost/api/v1/projects/proj_1/teams/team_1";
 
 const stops: (() => void)[] = [];
 
@@ -23,7 +23,7 @@ describe("onAnswered", () => {
     server.use(http.get(TEAM_URL, () => HttpResponse.json({ id: "team_1", name: "Core" })));
     const listener = listen();
 
-    await api.getTeam("team_1");
+    await api.getTeam("proj_1", "team_1");
 
     expect(listener).toHaveBeenCalledExactlyOnceWith("getTeam");
   });
@@ -32,7 +32,7 @@ describe("onAnswered", () => {
     server.use(http.get(TEAM_URL, () => new HttpResponse(null, { status: 403 })));
     const listener = listen();
 
-    await expect(api.getTeam("team_1")).rejects.toThrow();
+    await expect(api.getTeam("proj_1", "team_1")).rejects.toThrow();
 
     expect(listener).not.toHaveBeenCalled();
   });
@@ -44,7 +44,7 @@ describe("onAnswered", () => {
     });
     const second = listen();
 
-    await expect(api.getTeam("team_1")).resolves.toMatchObject({
+    await expect(api.getTeam("proj_1", "team_1")).resolves.toMatchObject({
       id: "team_1",
     });
     expect(second).toHaveBeenCalledExactlyOnceWith("getTeam");
@@ -55,7 +55,7 @@ describe("onAnswered", () => {
     const listener = vi.fn();
     onAnswered(listener)();
 
-    await api.getTeam("team_1");
+    await api.getTeam("proj_1", "team_1");
 
     expect(listener).not.toHaveBeenCalled();
   });
