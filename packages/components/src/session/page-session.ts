@@ -51,9 +51,13 @@ export interface PageSessionSignOutOptions {
    * whether a session was revoked. A caller fires its sign-out event here: once the signed-out state
    * is published, a framework may have removed the element or the listener that needs the event.
    *
+   * A returned promise is waited for before the state is published, so work that a listener asked
+   * for is not cut off by a route guard reacting to the signed-out state.
+   *
    * @param ended - `true` when this call revoked a session, `false` when there was none to revoke.
+   * @returns Nothing, or the work to wait for before publishing.
    */
-  readonly beforePublish?: (ended: boolean) => void;
+  readonly beforePublish?: (ended: boolean) => void | Promise<void>;
 }
 
 /**
@@ -254,7 +258,7 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
     }
   }
 
-  function readNewSession(): void {
+  function readSignedInSession(): void {
     drop();
     publish(loadingPageSession);
     read();
@@ -292,16 +296,10 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
     return state;
   }
 
-  events.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, (event) => {
-    if (clock === 0) {
-      return;
+  events.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, () => {
+    if (clock > 0) {
+      read();
     }
-    const detail = (event as CustomEvent<{ change?: string } | null>).detail;
-    if (detail?.change === "signed-in") {
-      readNewSession();
-      return;
-    }
-    read();
   });
 
   return {
@@ -329,7 +327,7 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
       return newest();
     },
     signedIn() {
-      readNewSession();
+      readSignedInSession();
       return newest();
     },
     async signOut(init, options) {
@@ -337,7 +335,7 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
       const asked = clock;
       const ended = await revokeSession(getClient(project), project, init);
       try {
-        options?.beforePublish?.(ended);
+        await options?.beforePublish?.(ended);
       } finally {
         publishSignOut(asked, ended);
       }

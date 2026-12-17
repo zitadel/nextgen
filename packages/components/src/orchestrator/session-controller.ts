@@ -207,13 +207,12 @@ export class SessionController implements ReactiveController {
 
     this.signingOut = true;
     let attached = false;
-    let listeners = Promise.resolve();
     try {
       await pageSession(this.resolve().project).signOut(undefined, {
         beforePublish: () => {
           attached = this.host.isConnected;
           onRevoked?.();
-          listeners = emit(this.host, "zitadel-signout", signedOut, { waitForListeners: true });
+          return emit(this.host, "zitadel-signout", signedOut, { waitForListeners: true });
         },
       });
     } catch (error) {
@@ -229,11 +228,7 @@ export class SessionController implements ReactiveController {
       return false;
     }
 
-    try {
-      await listeners;
-    } finally {
-      this.signingOut = false;
-    }
+    this.signingOut = false;
     this.loading = false;
     this.host.requestUpdate();
     return attached;

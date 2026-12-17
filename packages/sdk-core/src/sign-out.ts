@@ -78,27 +78,33 @@ type Revoked = { work: Promise<void> };
  * Both requests share a ten-second limit. Calls made meanwhile share the revoke, so one that never
  * answered would otherwise block every sign-out on the page.
  */
-async function endSession(project: ZitadelProject): Promise<Revoked> {
-  const revoked: Revoked = { work: Promise.resolve() };
-  try {
-    await pageSession(project).signOut(
-      { signal: AbortSignal.timeout(10_000) },
-      {
-        beforePublish: (ended) => {
-          if (ended) {
-            revoked.work = fireSignout();
-          }
+function endSession(project: ZitadelProject): Promise<Revoked> {
+  // Resolves as soon as the event has fired. Waiting for the page session too would wait for the
+  // listeners' work, and a listener may be waiting for this very call.
+  return new Promise((resolve, reject) => {
+    pageSession(project)
+      .signOut(
+        { signal: AbortSignal.timeout(10_000) },
+        {
+          beforePublish: (ended) => {
+            const work = ended ? fireSignout() : Promise.resolve();
+            resolve({ work });
+            return work;
+          },
         },
-      },
-    );
-  } catch (error) {
-    throw new ZitadelRuntimeError(
-      "E_ZITADEL_SIGN_OUT_FAILED",
-      "Sign-out failed. Please try again.",
-      { cause: error },
-    );
-  }
-  return revoked;
+      )
+      .catch((error: unknown) => {
+        reject(
+          new ZitadelRuntimeError(
+            "E_ZITADEL_SIGN_OUT_FAILED",
+            "Sign-out failed. Please try again.",
+            {
+              cause: error,
+            },
+          ),
+        );
+      });
+  });
 }
 
 /**

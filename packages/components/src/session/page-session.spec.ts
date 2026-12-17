@@ -235,7 +235,7 @@ describe("createPageSession()", () => {
     expect([after, published]).toEqual([before, 0]);
   });
 
-  it("stops showing the previous user as soon as another tab signs someone in", async ({
+  it("keeps showing the user while it reads again after another tab signs in", async ({
     backend,
     events,
     session,
@@ -250,7 +250,7 @@ describe("createPageSession()", () => {
     read.release("signed-in");
     await session.settled();
 
-    expect([meanwhile.status, meanwhile.session]).toEqual(["loading", null]);
+    expect(meanwhile.status).toBe("authenticated");
   });
 
   it("keeps the last answer when a later read fails", async ({ backend, session }) => {
@@ -466,6 +466,33 @@ describe("PageSession.signOut()", () => {
       expect(seen).toEqual([[answer === "signed-in", "authenticated"]]);
     },
   );
+
+  it("keeps showing signed in until the work beforePublish returns is done", async ({
+    session,
+  }) => {
+    await session.settled();
+    let finish = (): void => {};
+    let entered = (): void => {};
+    const inside = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const call = session.signOut(undefined, {
+      beforePublish: () => {
+        entered();
+        return new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+      },
+    });
+    await inside;
+    await new Promise((resolve) => setTimeout(resolve));
+    const meanwhile = session.getState().status;
+
+    finish();
+    await call;
+
+    expect([meanwhile, session.getState().status]).toEqual(["authenticated", "unauthenticated"]);
+  });
 
   it("signs out even when beforePublish throws", async ({ session }) => {
     await session.settled();
