@@ -75,7 +75,10 @@ ${featurePages.join("\n")}
 
 - [Run Zitadel locally](/docs/guides/local-runtime.md): how the CLI starts and stores local Zitadel state
 - [Configuration as code](/docs/concepts/repo-config.md): how the app's auth configuration stays reviewable
+- [Product overview](/product): the features at a glance and what your agent can be handed
+- [Pricing](/pricing): the plans in our cloud; self-hosting is free
 - [Which Zitadel?](/choose-version): what this product has next to ${CLASSIC}, and which to pick
+- [${CLASSIC} overview](/classic): Zitadel's other product, its customers' links and our support commitment
 - [Source](https://github.com/zitadel/nextgen): the repository on GitHub
 - [Vision](https://github.com/zitadel/nextgen/blob/main/VISION.md): the four pillars and where each stands
 - [${CLASSIC}](https://zitadel.com): Zitadel's other product, formerly Zitadel v4, for SAML, SCIM and production SLAs today

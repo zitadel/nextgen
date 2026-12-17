@@ -38,6 +38,9 @@ export function sitemapXml(entries: Pick<Entry, "slug" | "date">[]): string {
     { path: "/" },
     ...FEATURES.map(({ slug }) => ({ path: featurePath(slug) })),
     { path: "/changelog", lastmod: entries[0] && day(entries[0].date) },
+    { path: "/product" },
+    { path: "/classic" },
+    { path: "/pricing" },
     { path: "/choose-version", lastmod: UPDATED },
     ...entries.map((entry) => ({ path: entryPath(entry.slug), lastmod: day(entry.date) })),
   ];

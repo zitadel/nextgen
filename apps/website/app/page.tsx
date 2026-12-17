@@ -9,7 +9,7 @@ import { CommandWords } from "./command-line";
 import { dryRunCommand, eventListCommand, rollbackCommand } from "./commands";
 import { ConnectAgentLink, StartButtons } from "./cta";
 import { links } from "./links";
-import { CLASSIC, SENTENCE } from "./message";
+import { CLASSIC, PRODUCT, SENTENCE } from "./message";
 import { featureOf, featurePath } from "./platform";
 import { SchemaDiff } from "./schema-diff-frame";
 import { Part, Unbroken } from "./sections";
@@ -18,6 +18,7 @@ import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { StartWindow } from "./start-window";
 import { Stories } from "./stories";
+import { ForYou, TwoProducts } from "./two-products";
 import { StructuredData } from "./structured-data";
 
 // The hero promises confidence in what your agent changes: you say how
@@ -154,11 +155,32 @@ export default function Home() {
         </section>
 
         <Part
+          id="for-you"
+          title="Your agent already writes your code. Now it runs your auth."
+          line={`${PRODUCT} is built for teams where coding agents are part of the team, not an experiment.`}
+          split
+          wide
+          divider={<Divider number="01" tag="Who it is for" shape="blade" />}
+        >
+          <ForYou />
+        </Part>
+
+        <Part
+          id="two-products"
+          title="Starting something new, or running identity at scale?"
+          line="Zitadel has two products. Both are open source, built by the same team, and run in our cloud or on your servers."
+          wide
+          divider={<Divider number="02" tag="Two products" shape="sphere" />}
+        >
+          <TwoProducts />
+        </Part>
+
+        <Part
           id="how-it-works"
           title="You ask. Your agent does the work."
           line="Your coding agent can add a login to your app and open the configuration diff for review. A connected agent can also look up what happened in a running project."
           wide
-          divider={<Divider number="01" tag="How it works" shape="slats" />}
+          divider={<Divider number="03" tag="How it works" shape="slats" />}
         >
           <Stories />
         </Part>
@@ -168,7 +190,7 @@ export default function Home() {
           // Each "your" stays with its noun, so no line ends on one.
           title={"Auth for your\u00a0users, your\u00a0customers and your\u00a0apps."}
           wide
-          divider={<Divider number="02" tag="What you get" shape="sphere" />}
+          divider={<Divider number="04" tag="What you get" shape="slats" />}
         >
           <Capabilities />
         </Part>
@@ -177,7 +199,7 @@ export default function Home() {
           id="in-charge"
           title="Know a change works before it ships."
           wide
-          divider={<Divider number="03" tag="You stay in charge" shape="rosette" />}
+          divider={<Divider number="05" tag="You stay in charge" shape="rosette" />}
         >
           {/* A bento: across the top, on the section's one light, a change
               as the diff you read (the company asked at sign-up) beside the

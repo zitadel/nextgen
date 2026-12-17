@@ -14,7 +14,9 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 
 - The website says what Zitadel is and why; the docs say how. Never list
   commands to follow: link the feature's docs guide.
-- The header is Platform ▾, Docs, Changelog and Zitadel Classic (`app/nav.ts`), in the shape
+- The header is the product's menu (its name, then Overview and the
+  platform's groups), Zitadel Classic, Docs, Pricing and Changelog, with
+  Sign in beside Get started (`app/nav.ts`), in the shape
   the agency gave zitadel.com's bar: few items, and a menu's panel hanging
   from the bar's left edge with its groups side by side, each a quiet
   heading over plain names. No Solutions menu, no second row and no row of
@@ -41,8 +43,14 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Claim only what ships today; check `apps/cli`, the OpenAPI source and
   `apps/docs`. Shared copy (`app/message.ts`, `commands.ts`' `agentAsks`,
   section 02's heading) names no planned feature.
+- Docs, Pricing, Sign in and Get started lead to this product; each page
+  of it that a Classic customer may land on (pricing, product) has one
+  quiet line to Classic's (`ClassicDoor`, `app/two-products.tsx`).
+  `/classic` is Classic's overview: its customers' links first, then its
+  features and our support commitment.
 - The front page says your agent can do the auth work and shows how, in
-  this order and nothing else: the hero (on the left only "The open-source
+  this order and nothing else: the hero, Who it is for (`ForYou`) and Two
+  products (`TwoProducts`, with the way back for Classic's customers), then (on the left only "The open-source
   auth platform", the title, one line, the ways to start and an existing-project connection link; on the right the start window, your
   agent's tab first with its ask typing through the asks, and the frameworks
   setup scaffolds at its foot, from `app/frameworks.ts`, never floating over

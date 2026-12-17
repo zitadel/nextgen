@@ -53,7 +53,7 @@ const STATUS_COLORS: Record<Status, string> = {
 export default function ChooseVersionPage() {
   return (
     <>
-      <SiteHeader />
+      <SiteHeader current="choose-version" />
       <main className="px-6 pt-12 pb-20 md:pt-20 md:pb-28">
         <div className="mx-auto max-w-3xl">
           <h1 className="font-heading text-4xl text-text-primary leading-tight tracking-[-0.025em] md:text-5xl">

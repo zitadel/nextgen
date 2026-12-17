@@ -25,8 +25,20 @@ export const links = {
   releases: "https://github.com/zitadel/nextgen/releases",
   changelogFeed: "/changelog/feed.xml",
   zitadel: "https://zitadel.com",
-  // Zitadel Classic, formerly Zitadel v4, lives on zitadel.com.
-  classic: "https://zitadel.com",
+  // This product's overview, pricing and the console's sign-in.
+  product: "/product",
+  pricing: "/pricing",
+  signIn: "/console",
+  // Zitadel Classic, formerly Zitadel v4: its overview here, everything else
+  // on zitadel.com, where its customers' links and bookmarks already point.
+  // TODO: confirm the Cloud portal's and status page's exact addresses.
+  classic: "/classic",
+  classicSite: "https://zitadel.com",
+  classicSignIn: "https://zitadel.com",
+  classicDocs: "https://zitadel.com/docs",
+  classicPricing: "https://zitadel.com/pricing",
+  classicReleases: "https://github.com/zitadel/zitadel/releases",
+  classicStatus: "https://zitadel.com",
   // The split licensing (repo-root LICENSING.md) and how to report a
   // vulnerability (SECURITY.md, which /.well-known/security.txt follows).
   licensing: "https://github.com/zitadel/nextgen/blob/main/LICENSING.md",
