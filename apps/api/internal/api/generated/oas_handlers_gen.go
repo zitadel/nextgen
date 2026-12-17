@@ -44048,9 +44048,9 @@ func (s *Server) handleRevokePlatformReleaseRequest(args [1]string, argsEscaped 
 // It takes the `session.delete` scope or a session cookie, and is allowed to the session's own user,
 // to an admin of its project and to the deployment's platform admins. A person signs out another of
 // their devices with the cookie of the one they are on. A request on the cookie carries the
-// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. The cookie's
-// own session is signed out with `revokeMySession` (`DELETE /sessions/me`), which also clears the
-// cookie.
+// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. Revoking the
+// cookie's own session by its id also clears the cookie, as `revokeMySession` (`DELETE /sessions/me`)
+// does; a cookie that revokes another session gets no `Set-Cookie`.
 //
 // A session that does not exist or was already revoked answers `404` `sess.not_found` on a session
 // cookie or a person's token. A project secret gets `204` for it, so it can repeat a revoke safely.
@@ -44708,9 +44708,9 @@ func (s *Server) handleRevokeReleaseRequest(args [2]string, argsEscaped bool, w 
 // It takes the `session.delete` scope or a session cookie, and is allowed to the session's own user,
 // to an admin of its project and to the deployment's platform admins. A person signs out another of
 // their devices with the cookie of the one they are on. A request on the cookie carries the
-// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. The cookie's
-// own session is signed out with `revokeMySession` (`DELETE /sessions/me`), which also clears the
-// cookie.
+// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. Revoking the
+// cookie's own session by its id also clears the cookie, as `revokeMySession` (`DELETE /sessions/me`)
+// does; a cookie that revokes another session gets no `Set-Cookie`.
 //
 // A session that does not exist or was already revoked answers `404` `sess.not_found` on a session
 // cookie or a person's token. A project secret gets `204` for it, so it can repeat a revoke safely.

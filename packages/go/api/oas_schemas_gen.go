@@ -108934,7 +108934,19 @@ func (*RevokeMySessionNotFound) revokeMyPlatformSessionRes() {}
 func (*RevokeMySessionNotFound) revokeMySessionRes()         {}
 
 // RevokePlatformSessionNoContent is response for RevokePlatformSession operation.
-type RevokePlatformSessionNoContent struct{}
+type RevokePlatformSessionNoContent struct {
+	SetCookie OptString
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *RevokePlatformSessionNoContent) GetSetCookie() OptString {
+	return s.SetCookie
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *RevokePlatformSessionNoContent) SetSetCookie(val OptString) {
+	s.SetCookie = val
+}
 
 func (*RevokePlatformSessionNoContent) revokePlatformSessionRes() {}
 
@@ -109512,7 +109524,19 @@ func (*RevokeSessionForbidden) revokePlatformSessionRes() {}
 func (*RevokeSessionForbidden) revokeSessionRes()         {}
 
 // RevokeSessionNoContent is response for RevokeSession operation.
-type RevokeSessionNoContent struct{}
+type RevokeSessionNoContent struct {
+	SetCookie OptString
+}
+
+// GetSetCookie returns the value of SetCookie.
+func (s *RevokeSessionNoContent) GetSetCookie() OptString {
+	return s.SetCookie
+}
+
+// SetSetCookie sets the value of SetCookie.
+func (s *RevokeSessionNoContent) SetSetCookie(val OptString) {
+	s.SetCookie = val
+}
 
 func (*RevokeSessionNoContent) revokeSessionRes() {}
 

@@ -1324,6 +1324,7 @@ func TestRevokeSessionWithSessionCookie(t *testing.T) {
 		require.Equal(t, http.StatusOK, listStatus(t, otherDeviceCookie))
 		res := revoke(t, newClient(t, cookie), otherDevice.ID)
 		require.IsType(t, &api.RevokeSessionNoContent{}, res, helpers.MustMarshal(t, res))
+		assert.False(t, res.(*api.RevokeSessionNoContent).SetCookie.IsSet(), "revoking another session leaves the caller's cookie alone")
 		assert.Equal(t, http.StatusUnauthorized, listStatus(t, otherDeviceCookie))
 		assert.Equal(t, http.StatusOK, listStatus(t, cookie), "the caller's own session stays")
 	})
@@ -1333,6 +1334,26 @@ func TestRevokeSessionWithSessionCookie(t *testing.T) {
 		res := revoke(t, newClient(t, cookie), stranger.ID)
 		require.IsType(t, &api.RevokeSessionNoContent{}, res, helpers.MustMarshal(t, res))
 		assert.Equal(t, http.StatusUnauthorized, listStatus(t, strangerCookie))
+	})
+
+	// Last: it signs out the cookie's own session, which the other subtests use.
+	t.Run("its own id clears the cookie", func(t *testing.T) {
+		client := newClient(t, cookie)
+		me, err := client.GetMySession(t.Context(), api.GetMySessionParams{ProjectID: api.ProjectID(home.ID)})
+		require.NoError(t, err)
+		own, ok := me.(*api.SessionResponseHeaders)
+		require.True(t, ok, helpers.MustMarshal(t, me))
+
+		res := revoke(t, client, string(own.Response.SessionID))
+		require.IsType(t, &api.RevokeSessionNoContent{}, res, helpers.MustMarshal(t, res))
+		setCookie, ok := res.(*api.RevokeSessionNoContent).SetCookie.Get()
+		require.True(t, ok, "revoking the cookie's own session by id clears the cookie")
+		cleared, err := http.ParseSetCookie(setCookie)
+		require.NoError(t, err)
+		assert.Equal(t, "__Host-zitadel_session", cleared.Name)
+		assert.Empty(t, cleared.Value)
+		assert.Less(t, cleared.MaxAge, 0, "the cookie is expired")
+		assert.Equal(t, http.StatusUnauthorized, listStatus(t, cookie))
 	})
 }
 

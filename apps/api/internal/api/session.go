@@ -346,7 +346,7 @@ func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionPara
 	projectID, err := h.requireResourceAccess(ctx, string(params.SessionID), sessionAccess, opDelete)
 	if err != nil {
 		if errors.Is(err, errResourceGone) {
-			return &api.RevokeSessionNoContent{}, nil
+			return &api.RevokeSessionNoContent{SetCookie: ownSessionCookieCleared(ctx, string(params.SessionID))}, nil
 		}
 		return nil, err
 	}
@@ -359,11 +359,25 @@ func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionPara
 	if err != nil {
 		return nil, err
 	}
-	// No Set-Cookie: this operation revokes a session by id, for a token, a
-	// secret or the cookie of another session, so the caller's own cookie is
-	// unrelated to the revoked session. Cookie clearing belongs to
-	// RevokeMySession, which acts on the cookie's own session.
-	return &api.RevokeSessionNoContent{}, nil
+	// The cookie is cleared only when it names the revoked session (the same
+	// session RevokeMySession would sign out). A token, a secret or the cookie
+	// of another session is unrelated to the revoked session, so the caller's
+	// cookie stays as it is.
+	return &api.RevokeSessionNoContent{SetCookie: ownSessionCookieCleared(ctx, string(params.SessionID))}, nil
+}
+
+// ownSessionCookieCleared returns the cleared session cookie when the request
+// was authenticated by the session cookie and that session is revoked, and
+// nothing otherwise.
+func ownSessionCookieCleared(ctx context.Context, revokedSessionID string) api.OptString {
+	if _, cookie := sessionCookieFromContext(ctx); !cookie {
+		return api.OptString{}
+	}
+	token, ok := sessionTokenFromContext(ctx)
+	if !ok || gu.Value(token.SessionID) != revokedSessionID {
+		return api.OptString{}
+	}
+	return api.NewOptString(deleteSessionCookie(ctx))
 }
 
 // RevokeMySession deletes the cookie's session and clears the cookie. With
