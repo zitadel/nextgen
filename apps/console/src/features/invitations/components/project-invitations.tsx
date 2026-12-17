@@ -179,7 +179,7 @@ export function InviteMemberButton({
 }) {
   return (
     <InviteMemberDialog projectId={projectId} projectName={projectName} onInvited={onInvited}>
-      <Button variant="secondary" size="sm" className={CARD_ACTION_BUTTON}>
+      <Button variant="outline" size="sm" className={CARD_ACTION_BUTTON}>
         <Plus aria-hidden />
         Invite member
       </Button>
