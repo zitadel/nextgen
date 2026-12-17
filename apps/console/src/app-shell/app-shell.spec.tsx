@@ -1971,7 +1971,7 @@ describe("search", () => {
     expect(asked).toContainEqual({ query: "sup", types: ["user"], limit_per_type: 5 });
     expect(asked).toContainEqual({
       query: "sup",
-      types: ["team", "application", "schema", "flow_definition", "idp"],
+      types: ["team", "application", "schema", "flow_definition", "connection"],
       limit_per_type: 5,
     });
     await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_s"));
@@ -2102,7 +2102,7 @@ describe("search", () => {
               subtitle: "login",
             },
             {
-              type: "idp",
+              type: "connection",
               id: "idp_1",
               project_id: "proj_1",
               title: "Partner Portal",
@@ -2801,7 +2801,13 @@ describe("search", () => {
     // Too short for users: one request without them.
     await userEvent.type(field, "su");
     await waitFor(() => expect(asked).toHaveLength(1));
-    expect(asked[0]?.types).toEqual(["team", "application", "schema", "flow_definition", "idp"]);
+    expect(asked[0]?.types).toEqual([
+      "team",
+      "application",
+      "schema",
+      "flow_definition",
+      "connection",
+    ]);
 
     await userEvent.type(field, "pp");
     await waitFor(() => expect(asked).toHaveLength(2));
@@ -2811,7 +2817,7 @@ describe("search", () => {
       "application",
       "schema",
       "flow_definition",
-      "idp",
+      "connection",
     ]);
   });
 

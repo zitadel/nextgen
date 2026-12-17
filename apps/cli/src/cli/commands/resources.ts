@@ -19,7 +19,7 @@ import {
   ListSchemasRevisions,
   QueryRoleAssignmentsBodyFilterItemOperation,
   QueryApplicationsBodyFilterItemOperation,
-  QueryIdpsBodyFilterItemOperation,
+  QueryConnectionsBodyFilterItemOperation,
   QueryProjectsBodyFilterItemOperation,
   QuerySessionsBodyFilterItemOperation,
   QueryTeamsBodyFilterItemOperation,
@@ -27,14 +27,14 @@ import {
 } from "@/lib/backend/model";
 import {
   CreateRoleAssignmentBody,
-  PublishIdpBody,
+  PublishConnectionBody,
   CreateTeamBody,
   CreateUserBody,
   GetBrandingResponse,
   GetFlowDefinitionResponse,
   GetRoleAssignmentResponse,
   GetApplicationResponse,
-  GetIdpResponse,
+  GetConnectionResponse,
   GetPolicyResponse,
   GetProjectResponse,
   GetSchemaResponse,
@@ -58,8 +58,8 @@ import {
   QueryRoleAssignmentsResponse,
   QueryApplicationsBody,
   QueryApplicationsResponse,
-  QueryIdpsBody,
-  QueryIdpsResponse,
+  QueryConnectionsBody,
+  QueryConnectionsResponse,
   ListMyProjectsResponse,
   QuerySessionsBody,
   QuerySessionsResponse,
@@ -391,7 +391,7 @@ const USER_OPERATIONS = general(QueryUsersBodyFilterItemOperation);
 const TEAM_OPERATIONS = general(QueryTeamsBodyFilterItemOperation);
 const SESSION_OPERATIONS = general(QuerySessionsBodyFilterItemOperation);
 const ROLE_ASSIGNMENT_OPERATIONS = general(QueryRoleAssignmentsBodyFilterItemOperation);
-const IDP_OPERATIONS = general(QueryIdpsBodyFilterItemOperation);
+const IDP_OPERATIONS = general(QueryConnectionsBodyFilterItemOperation);
 const APPLICATION_OPERATIONS = general(QueryApplicationsBodyFilterItemOperation);
 
 /** A filter operation any of the API's structured queries takes. */
@@ -400,7 +400,7 @@ type Operation =
   | QueryTeamsBodyFilterItemOperation
   | QuerySessionsBodyFilterItemOperation
   | QueryRoleAssignmentsBodyFilterItemOperation
-  | QueryIdpsBodyFilterItemOperation
+  | QueryConnectionsBodyFilterItemOperation
   | QueryApplicationsBodyFilterItemOperation
   | QueryProjectsBodyFilterItemOperation;
 
@@ -411,7 +411,7 @@ const OPERATIONS: readonly Operation[] = [
     ...Object.values(QueryTeamsBodyFilterItemOperation),
     ...Object.values(QuerySessionsBodyFilterItemOperation),
     ...Object.values(QueryRoleAssignmentsBodyFilterItemOperation),
-    ...Object.values(QueryIdpsBodyFilterItemOperation),
+    ...Object.values(QueryConnectionsBodyFilterItemOperation),
     ...Object.values(QueryApplicationsBodyFilterItemOperation),
     ...Object.values(QueryProjectsBodyFilterItemOperation),
   ]),
@@ -458,10 +458,10 @@ const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.
  * Identity provider connections carry ADR 063's shape already: a fixed `id`
  * shared by every revision, and a `revision_id` per revision. The revision
  * routes are not modelled, because the CLI has no grammar for a sub-resource
- * listing yet, so `idp revisions` is deliberately absent. The create body nests
+ * listing yet, so `connection revisions` is deliberately absent. The create body nests
  * the connection under `idp`; rooted there, the flags and `--set` paths address
  * the connection itself (`--oidc-issuer`), and `--file` takes the same document
- * as `.zitadel/idps/<slug>.json`. A slug that already exists is revised rather
+ * as `.zitadel/connections/<slug>.json`. A slug that already exists is revised rather
  * than duplicated. The generated schema makes the `oidc` block optional because
  * it cannot say that the protocol requires it, so the create example spells it
  * out.
@@ -483,7 +483,7 @@ const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.
  * Operation policies (ADR 066) are carried from `.zitadel/policies/` by
  * `deploy`, so only read here (`policy test` is a hand-written command). A
  * project has one policy per name, and the list shows each at its newest
- * revision; the revision routes are not modelled, for the reason `idp` gives.
+ * revision; the revision routes are not modelled, for the reason `connection` gives.
  * A policy id names the policy; a catalogued policy name resolves through the
  * list's filter, which answers with the policy of that name or nothing. Anything
  * else names no policy: sending it as the filter would be refused as a
@@ -699,7 +699,7 @@ const PROJECT_RESOURCES = {
       "user_id",
       "client_id",
       "grantor",
-      "idp_id",
+      "connection_id",
       "issuer",
       "scopes",
       "created_at",
@@ -713,7 +713,7 @@ const PROJECT_RESOURCES = {
       filters: [
         { field: "user_id", operations: ["equals"] },
         { field: "client_id", operations: ["equals"] },
-        { field: "idp_id", operations: ["equals"] },
+        { field: "connection_id", operations: ["equals"] },
         { field: "issuer", operations: ["equals"] },
         { field: "active", operations: ["equals"] },
       ],
@@ -907,18 +907,18 @@ const PROJECT_RESOURCES = {
     },
   }),
 
-  idp: resource({
+  connection: resource({
     group: CommandGroups.signIn,
     groupOrder: 2,
-    singular: "identity provider connection",
-    plural: "identity provider connections",
+    singular: "connection",
+    plural: "connections",
     idField: "id",
     columns: ["id", "slug", "definition.protocol", "definition.display_name", "created_at"],
     heading: "slug",
     detail: ["id", "revision_id", "slug", "created_at", "updated_at"],
     list: list({
-      body: QueryIdpsBody,
-      item: QueryIdpsResponse.shape.idps.element,
+      body: QueryConnectionsBody,
+      item: QueryConnectionsResponse.shape.connections.element,
       filters: [
         {
           field: "slug",
@@ -931,24 +931,24 @@ const PROJECT_RESOURCES = {
       ],
       sorts: ["slug", "created_at"],
       call: ({ client, projectId }, body) => {
-        return client.queryIdps(projectId, body);
+        return client.queryConnections(projectId, body);
       },
-      items: pagedFunctions.queryIdps.items,
-      next: pagedFunctions.queryIdps.next,
+      items: pagedFunctions.queryConnections.items,
+      next: pagedFunctions.queryConnections.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getIdp(projectId, id);
+        return client.getConnection(projectId, id);
       },
-      response: GetIdpResponse,
+      response: GetConnectionResponse,
     }),
     create: create(
-      PublishIdpBody,
+      PublishConnectionBody,
       ({ client, projectId }, body) => {
-        return client.publishIdp(projectId, body);
+        return client.publishConnection(projectId, body);
       },
       {
-        root: "idp",
+        root: "connection",
         example:
           "--slug acme-sso --protocol oidc --display-name 'Acme SSO' --oidc-issuer https://sso.acme.example --oidc-client-id <client_id> --oidc-client-secret '${{ ACME_SSO_CLIENT_SECRET }}' --oidc-scopes openid --oidc-scopes profile --oidc-scopes email",
       },

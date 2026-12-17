@@ -104,11 +104,11 @@ func TestConsoleManagementAcceptsSession(t *testing.T) {
 		created := owned.create(t, helpers.OIDCConnection("google"))
 
 		read := idpFixture{project: owned.project, client: session}
-		require.Contains(t, idpIDs(read.queryOK(t, &api.QueryIdpsRequest{}).Idps), created.ID)
+		require.Contains(t, idpIDs(read.queryOK(t, &api.QueryConnectionsRequest{}).Connections), created.ID)
 		got := read.get(t, created.ID)
-		require.IsType(t, &api.IdpResponse{}, got, helpers.MustMarshal(t, got))
+		require.IsType(t, &api.ConnectionResponse{}, got, helpers.MustMarshal(t, got))
 		revision := read.getRevision(t, created.RevisionID)
-		require.IsType(t, &api.IdpResponse{}, revision, helpers.MustMarshal(t, revision))
+		require.IsType(t, &api.ConnectionResponse{}, revision, helpers.MustMarshal(t, revision))
 	})
 
 	t.Run("configuration", func(t *testing.T) {
@@ -456,12 +456,12 @@ func TestConsoleManagementSessionWithoutAccess(t *testing.T) {
 
 		notFound := api.ErrorCode(domain.ErrIDPConnectionNotFound().Code)
 		stranger := idpFixture{project: other, client: session}
-		listed := stranger.query(t, &api.QueryIdpsRequest{})
-		require.IsType(t, &api.QueryIdpsNotFound{}, listed, helpers.MustMarshal(t, listed))
-		assert.Equal(t, notFound, api.ErrorCode(listed.(*api.QueryIdpsNotFound).Type))
+		listed := stranger.query(t, &api.QueryConnectionsRequest{})
+		require.IsType(t, &api.QueryConnectionsNotFound{}, listed, helpers.MustMarshal(t, listed))
+		assert.Equal(t, notFound, api.ErrorCode(listed.(*api.QueryConnectionsNotFound).Type))
 		got := stranger.get(t, connection.ID)
-		require.IsType(t, &api.GetIdpNotFound{}, got, helpers.MustMarshal(t, got))
-		assert.Equal(t, notFound, api.ErrorCode(got.(*api.GetIdpNotFound).Type))
+		require.IsType(t, &api.GetConnectionNotFound{}, got, helpers.MustMarshal(t, got))
+		assert.Equal(t, notFound, api.ErrorCode(got.(*api.GetConnectionNotFound).Type))
 	})
 
 	t.Run("cannot read another project's configuration", func(t *testing.T) {
@@ -758,12 +758,12 @@ func TestConsoleSessionReadsTargetProjectByID(t *testing.T) {
 		created := idpFixture{project: customer, client: customerSecret}.create(t, helpers.OIDCConnection("google"))
 
 		read := idpFixture{project: customer, client: session}
-		require.Contains(t, idpIDs(read.queryOK(t, &api.QueryIdpsRequest{}).Idps), created.ID)
+		require.Contains(t, idpIDs(read.queryOK(t, &api.QueryConnectionsRequest{}).Connections), created.ID)
 		got := read.get(t, created.ID)
-		require.IsType(t, &api.IdpResponse{}, got, helpers.MustMarshal(t, got))
-		revision, err := session.GetIdpRevision(t.Context(), api.GetIdpRevisionParams{ProjectID: api.ProjectID(customer.ID), RevisionID: created.RevisionID})
+		require.IsType(t, &api.ConnectionResponse{}, got, helpers.MustMarshal(t, got))
+		revision, err := session.GetConnectionRevision(t.Context(), api.GetConnectionRevisionParams{ProjectID: api.ProjectID(customer.ID), RevisionID: created.RevisionID})
 		require.NoError(t, err)
-		require.IsType(t, &api.IdpResponse{}, revision, helpers.MustMarshal(t, revision))
+		require.IsType(t, &api.ConnectionResponse{}, revision, helpers.MustMarshal(t, revision))
 	})
 
 	t.Run("configuration", func(t *testing.T) {

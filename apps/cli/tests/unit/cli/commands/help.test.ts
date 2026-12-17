@@ -50,8 +50,8 @@ Users and access
 
 Sign-in
   check                  Check that people can still sign up and sign in under your local configuration
-  auth-method            Configure how users sign in
-  idp                    Manage identity provider connections
+  connection             Connect sign-in providers such as Google or Claude
+  sign-in                Turn password and passkey sign-in on or off
   schema                 View user schemas
   branding               Manage the login branding
   flow-definition        View login flows

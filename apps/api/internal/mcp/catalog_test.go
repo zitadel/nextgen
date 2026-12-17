@@ -460,8 +460,8 @@ func TestToolSetsAreTheSpecsTags(t *testing.T) {
 	sets, err := ToolSets(openapibundled.Reader())
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		"applications", "branding", "configuration", "delegations", "events",
-		"flow_definitions", "identity_providers", "invitations",
+		"applications", "branding", "configuration", "connections", "delegations", "events",
+		"flow_definitions", "invitations",
 		"oauth_settings", "platform", "platform_accounts", "policies", "projects",
 		"role_assignments", "schemas", "search", "sessions", "set_configuration", "set_platform_configuration", "teams", "users",
 		"variables",
@@ -477,7 +477,7 @@ func TestSetName(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
 		"Users": "users", "Flow Definitions": "flow_definitions", "OAuth Settings": "oauth_settings",
-		"Identity Providers": "identity_providers", "setConfiguration": "set_configuration", "getOAuthSettings": "get_oauth_settings",
+		"Connections": "connections", "setConfiguration": "set_configuration", "getOAuthSettings": "get_oauth_settings",
 	} {
 		assert.Equal(t, want, setName(in), in)
 	}

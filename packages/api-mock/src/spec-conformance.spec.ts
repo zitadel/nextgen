@@ -1441,7 +1441,7 @@ describe("api-mock claim lifecycle — init / status / complete conformance", ()
 /**
  * The identity provider connection and variable endpoints the CLI's SSO journey
  * needs. The Go service does not exist yet (#1003), so this mock is the only
- * place `auth-method sso enable` / `plan` / `apply` can be driven end to end.
+ * place `connection add` / `plan` / `apply` can be driven end to end.
  */
 describe("api-mock idp connections and variables", () => {
   const connection = (over: Record<string, unknown> = {}) => ({
@@ -1470,10 +1470,10 @@ describe("api-mock idp connections and variables", () => {
   }
 
   async function putIdp(projectId: string, idp: object): Promise<Response> {
-    return fetch(`${API}/projects/${projectId}/idps`, {
+    return fetch(`${API}/projects/${projectId}/connections`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ idp }),
+      body: JSON.stringify({ connection: idp }),
     });
   }
 
@@ -1485,8 +1485,8 @@ describe("api-mock idp connections and variables", () => {
     expect(res.status).toBe(201);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.slug).toBe("google");
-    expect(String(body.id)).toMatch(/^idp_/);
-    expect(String(body.revision_id)).toMatch(/^idprev_/);
+    expect(String(body.id)).toMatch(/^conn_/);
+    expect(String(body.revision_id)).toMatch(/^connrev_/);
   });
 
   test("a second write of the same slug revises it under one id", async () => {
@@ -1537,7 +1537,7 @@ describe("api-mock idp connections and variables", () => {
         ["authorization_endpoint", "jwks_uri", "token_endpoint"],
       ],
     ])(
-      "refuses %s with idp.endpoints_partial, listing what is missing",
+      "refuses %s with conn.endpoints_partial, listing what is missing",
       async (_case, over, missing) => {
         const projectId = await newProject("idp-endpoints-partial");
 
@@ -1545,7 +1545,7 @@ describe("api-mock idp connections and variables", () => {
 
         expect(res.status).toBe(400);
         expect(await res.json()).toEqual({
-          code: "idp.endpoints_partial",
+          code: "conn.endpoints_partial",
           message: "identity provider connection: the endpoints are partially set",
           details: { details: { missing } },
         });
@@ -1559,7 +1559,7 @@ describe("api-mock idp connections and variables", () => {
       const res = await putIdp(projectId, withOidc({ jwks_uri: endpoints.jwks_uri }));
 
       expect(res.status).toBe(400);
-      expect(((await res.json()) as { code: string }).code).toBe("idp.endpoints_partial");
+      expect(((await res.json()) as { code: string }).code).toBe("conn.endpoints_partial");
     });
 
     test.each<[string, object]>([
@@ -1580,12 +1580,12 @@ describe("api-mock idp connections and variables", () => {
     const other = await newProject("idp-read-other");
     const created = (await (await putIdp(mine, connection())).json()) as { id: string };
 
-    const ok = await fetch(`${API}/projects/${mine}/idps/${created.id}`);
+    const ok = await fetch(`${API}/projects/${mine}/connections/${created.id}`);
     expect(ok.status).toBe(200);
 
-    const foreign = await fetch(`${API}/projects/${other}/idps/${created.id}`);
+    const foreign = await fetch(`${API}/projects/${other}/connections/${created.id}`);
     expect(foreign.status).toBe(404);
-    expect(((await foreign.json()) as { code: string }).code).toBe("idp.not_found");
+    expect(((await foreign.json()) as { code: string }).code).toBe("conn.not_found");
   });
 
   test("lists only the project's own connections", async () => {
@@ -1594,11 +1594,11 @@ describe("api-mock idp connections and variables", () => {
     await putIdp(mine, connection());
     await putIdp(other, connection({ slug: "github", template: "github" }));
 
-    const res = await fetch(`${API}/projects/${mine}/idps/query`, { method: "POST" });
+    const res = await fetch(`${API}/projects/${mine}/connections/query`, { method: "POST" });
 
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { idps: { slug: string }[] };
-    expect(body.idps.map((i) => i.slug)).toEqual(["google"]);
+    const body = (await res.json()) as { connections: { slug: string }[] };
+    expect(body.connections.map((i) => i.slug)).toEqual(["google"]);
   });
 
   test("stores a variable and reads it back", async () => {
@@ -1748,14 +1748,14 @@ describe("api-mock idp and variable contract details", () => {
   }
 
   const putIdp = (projectId: string, idp: object) =>
-    fetch(`${API}/projects/${projectId}/idps`, {
+    fetch(`${API}/projects/${projectId}/connections`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ idp }),
+      body: JSON.stringify({ connection: idp }),
     });
 
-  const queryIdps = (projectId: string, body: object) =>
-    fetch(`${API}/projects/${projectId}/idps/query`, {
+  const queryConnections = (projectId: string, body: object) =>
+    fetch(`${API}/projects/${projectId}/connections/query`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -1775,7 +1775,7 @@ describe("api-mock idp and variable contract details", () => {
 
     expect(repointed.status).toBe(400);
     expect(await repointed.json()).toMatchObject({
-      code: "idp.field_immutable",
+      code: "conn.field_immutable",
       details: { details: { fields: ["oidc.issuer"] } },
     });
 
@@ -1810,12 +1810,12 @@ describe("api-mock idp and variable contract details", () => {
     await putIdp(projectId, base);
     await putIdp(projectId, { ...base, slug: "acme", template: "oidc-generic" });
 
-    const res = await queryIdps(projectId, {
+    const res = await queryConnections(projectId, {
       filter: [{ field: "slug", operation: "equals", value: "acme" }],
     });
 
-    const body = (await res.json()) as { idps: { slug: string }[] };
-    expect(body.idps.map((i) => i.slug)).toEqual(["acme"]);
+    const body = (await res.json()) as { connections: { slug: string }[] };
+    expect(body.connections.map((i) => i.slug)).toEqual(["acme"]);
   });
 
   test("honours limit and sort direction", async () => {
@@ -1823,19 +1823,19 @@ describe("api-mock idp and variable contract details", () => {
     await putIdp(projectId, base);
     await putIdp(projectId, { ...base, slug: "acme", template: "oidc-generic" });
 
-    const res = await queryIdps(projectId, {
+    const res = await queryConnections(projectId, {
       limit: 1,
       sorting: { field: "slug", direction: "desc" },
     });
 
-    const body = (await res.json()) as { idps: { slug: string }[] };
-    expect(body.idps.map((i) => i.slug)).toEqual(["google"]);
+    const body = (await res.json()) as { connections: { slug: string }[] };
+    expect(body.connections.map((i) => i.slug)).toEqual(["google"]);
   });
 
   test("rejects a malformed query body rather than ignoring it", async () => {
     const projectId = await newProject("idp-badquery");
 
-    const res = await queryIdps(projectId, { limit: "lots" });
+    const res = await queryConnections(projectId, { limit: "lots" });
 
     expect(res.status).toBe(400);
   });
@@ -2172,7 +2172,7 @@ describe("api-mock configuration", () => {
     const listed = async () =>
       (
         (await (
-          await fetch(`${API}/projects/${project.id}/idps/query`, {
+          await fetch(`${API}/projects/${project.id}/connections/query`, {
             method: "POST",
             headers: {
               "content-type": "application/json",
@@ -2180,11 +2180,11 @@ describe("api-mock configuration", () => {
             },
             body: JSON.stringify({}),
           })
-        ).json()) as { idps: { slug: string }[] }
-      ).idps;
+        ).json()) as { connections: { slug: string }[] }
+      ).connections;
 
     const first = await setConfiguration(project, {
-      bundle: { schemas: [], flow_definitions: [], idps: [connection("${{ A }}")] },
+      bundle: { schemas: [], flow_definitions: [], connections: [connection("${{ A }}")] },
     });
 
     expect(first.status).toBe(200);
@@ -2198,7 +2198,7 @@ describe("api-mock configuration", () => {
     // A changed document revises the same connection, so the slug keeps
     // pointing at it rather than a second one appearing.
     await setConfiguration(project, {
-      bundle: { schemas: [], flow_definitions: [], idps: [connection("${{ B }}")] },
+      bundle: { schemas: [], flow_definitions: [], connections: [connection("${{ B }}")] },
     });
     expect(await listed()).toHaveLength(1);
   });
@@ -2269,7 +2269,7 @@ describe("api-mock configuration", () => {
       bundle: {
         schemas: [],
         flow_definitions: [],
-        idps: [connection("https://accounts.google.com")],
+        connections: [connection("https://accounts.google.com")],
       },
     });
 
@@ -2277,7 +2277,7 @@ describe("api-mock configuration", () => {
       bundle: {
         schemas: [],
         flow_definitions: [],
-        idps: [connection("https://login.microsoftonline.com")],
+        connections: [connection("https://login.microsoftonline.com")],
       },
     });
 
@@ -2289,7 +2289,7 @@ describe("api-mock configuration", () => {
           {
             kind: "idp",
             handle: "google",
-            code: "idp.field_immutable",
+            code: "conn.field_immutable",
             details: { details: { fields: ["oidc.issuer"] } },
           },
         ],

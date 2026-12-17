@@ -304,9 +304,9 @@ func TestSetConfigurationRefusals(t *testing.T) {
 		oidc := connection.Oidc.Value
 		oidc.ClientID = "${{ ZEBRA }}"
 		oidc.ClientSecret = "${{ GONE }}"
-		connection.Oidc = api.NewOptIdpConnectionOidc(oidc)
+		connection.Oidc = api.NewOptConnectionOidc(oidc)
 		bundle := brandingBundle(configurationTemplate)
-		bundle.Idps = []api.IdpConnection{connection}
+		bundle.Connections = []api.Connection{connection}
 
 		refused := fixture.set(t, &api.SetConfigurationRequest{Bundle: bundle})
 		require.IsType(t, &api.SetConfigurationBadRequest{}, refused, helpers.MustMarshal(t, refused))

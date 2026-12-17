@@ -260,22 +260,22 @@ describe("resources", () => {
         const app = await aSetUpApp();
         platform.refusesConnections();
 
-        const result = await app.run(["idp", "list", "--json"]);
+        const result = await app.run(["connection", "list", "--json"]);
 
         expect(result).toFailWith("E_NETWORK");
         expect(app.envelopeOf(result)).toEqual({
           status: "error",
           cli_version: cliVersion.version,
-          command: "idp:list",
+          command: "connection:list",
           source: MOCK_SERVER_URL,
           code: "E_NETWORK",
           message: expect.stringMatching(
-            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[^/]+\/idps\/query got no response$/,
+            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[^/]+\/connections\/query got no response$/,
           ),
           hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
           details: {
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/idps\/query/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/connections\/query/,
             ),
             reason: "unreachable",
           },
@@ -288,7 +288,7 @@ describe("resources", () => {
         const app = await aSetUpApp();
         const waiting = platform.hangs();
 
-        const result = app.run(["idp", "list", "--json"]);
+        const result = app.run(["connection", "list", "--json"]);
         await waiting;
         pressCtrlC();
 
@@ -296,7 +296,7 @@ describe("resources", () => {
         expect(app.envelopeOf(await result)).toEqual({
           status: "error",
           cli_version: cliVersion.version,
-          command: "idp:list",
+          command: "connection:list",
           source: MOCK_SERVER_URL,
           code: "E_CANCELLED",
           message: "Cancelled",
@@ -369,7 +369,7 @@ describe("resources", () => {
 
         const { data } = app.envelopeOf<{ items: ResourceRow[] }>(result);
         expect(data.items.map((row) => row.topic)).toEqual(
-          expect.arrayContaining(["user", "team", "session", "idp", "schema"]),
+          expect.arrayContaining(["user", "team", "session", "connection", "schema"]),
         );
       });
 
@@ -561,7 +561,7 @@ describe("resources", () => {
       it("registers a connection made from its nested fields", async () => {
         const app = await aSetUpApp();
 
-        await app.run(["idp", "create", ...ACME_CONNECTION_FLAGS, "--json"]);
+        await app.run(["connection", "create", ...ACME_CONNECTION_FLAGS, "--json"]);
 
         expect((await app.registeredIdps()).map((idp) => idp.slug)).toContain("acme-sso");
       });
@@ -569,17 +569,17 @@ describe("resources", () => {
       it("answers a created connection with the secret as the reference it was given", async () => {
         const app = await aSetUpApp();
 
-        const result = await app.run(["idp", "create", ...ACME_CONNECTION_FLAGS, "--json"]);
+        const result = await app.run(["connection", "create", ...ACME_CONNECTION_FLAGS, "--json"]);
 
         expect(app.envelopeOf(result)).toEqual({
           cli_version: cliVersion.version,
-          command: "idp:create",
+          command: "connection:create",
           source: MOCK_SERVER_URL,
           status: "ok",
           data: {
-            title: expect.stringMatching(/^Created identity provider connection idp_/),
-            id: expect.stringMatching(/^idp_/),
-            revision_id: expect.stringMatching(/^idprev_/),
+            title: expect.stringMatching(/^Created connection conn_/),
+            id: expect.stringMatching(/^conn_/),
+            revision_id: expect.stringMatching(/^connrev_/),
             slug: "acme-sso",
             created_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
             updated_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
@@ -599,7 +599,7 @@ describe("resources", () => {
             },
             next_commands: [
               expectedPublicCliCommand(
-                `idp get ${(await app.registeredIdps())[0]?.id} --json --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
+                `connection get ${(await app.registeredIdps())[0]?.id} --json --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
               ),
             ],
           },
@@ -610,7 +610,7 @@ describe("resources", () => {
       it("never prints the project secret", async () => {
         const app = await aSetUpApp();
 
-        const result = await app.run(["idp", "create", ...ACME_CONNECTION_FLAGS, "--json"]);
+        const result = await app.run(["connection", "create", ...ACME_CONNECTION_FLAGS, "--json"]);
 
         const { ZITADEL_PROJECT_SECRET } = await app.developmentValues();
         expect(result.stdout + result.stderr).not.toContain(ZITADEL_PROJECT_SECRET);

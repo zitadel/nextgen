@@ -25,7 +25,7 @@ takes you through the whole job and sends you here for the Angular part.
 npm install @zitadel/sdk-angular@latest
 ```
 
-Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` is stable from 19). Requires TypeScript ≥ 5.0 (the published types use `export type *`).
+Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` is stable from 19). Requires TypeScript ≥ 5.0.
 
 ## Integrate
 
@@ -195,6 +195,7 @@ Each widget event reaches the callback input in the last column, which receives 
 | `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
 | `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
+| `zitadel-session-error` | Loading the session or signing out failed, other than with no session. | `{ status?, code?, message, phase }` | Logout, Session | `onSessionError` |
 
 ```html
 <zitadel-auth-login theme="light" [onFlowComplete]="track" />
@@ -219,6 +220,7 @@ The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlow
   again when the registration stores a configuration for the first time. The
   README has the result fields and the statuses.
 
+- To show UI only to signed-in or only to signed-out visitors, use `*zitadelSignedIn` and `*zitadelSignedOut` (the `ZitadelSignedIn` and `ZitadelSignedOut` directives). They read the same session as `injectSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 - For an app's own UI that needs only who is signed in, read the user with the
   `injectUser()` function (it takes no arguments). It is the user view of the
   session: it shares the read of `injectSession`, loads the same way and never
@@ -233,12 +235,15 @@ exact names, inputs, and props, treat the installed package as authoritative:
   proxy/deployment notes.
 - The TypeScript types / exports (`node_modules/@zitadel/sdk-angular/dist/types/public-api.d.ts`)
   — the exported symbols (`ZitadelLogin`, `ZitadelLogout`,
-  `ZitadelSession`, `injectSession`, `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelConfig`,
+  `ZitadelSession`, `ZitadelSignedIn`, `ZitadelSignedOut`, `injectSession`, `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelConfig`,
   `ZitadelProject`, `businessLocales`) and every component `input()` and
   `input()`, callbacks included. Read them before using an input you are unsure of.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `zitadel-auth-login` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
 - **Selector is `zitadel-auth-login`, not `zitadel-login`.** The wrapper's
   selector is `zitadel-auth-login` (and `zitadel-auth-logout`,

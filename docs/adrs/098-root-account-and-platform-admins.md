@@ -154,8 +154,8 @@ and the resolver's path are unchanged.
   their only security scheme, so no token reaches them and `platform.write`
   is never minted. A platform admin needs the same session for a write that
   signs in as a platform-project user, their own account included:
-  `setUserPassword` (which now takes the cookie) and identifier changes
-  through `updateUser` and `updateMyUser`. The passkey registrations stay on
+  `setUserPassword` and `deleteUserPasskey` (which take the cookie) and
+  identifier changes through `updateUser` and `updateMyUser`. The passkey registrations stay on
   the application plane, which the platform project does not reach.
   `revokeUserConsents` only takes access away and stays open to tokens.
   **Deferred (decided 2026-12-12):** the platform project's sign-in

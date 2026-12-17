@@ -129,7 +129,7 @@ put:
     Applying writes revisions and replaces what the project serves, so it
     needs `release.write` and `deployment.write`, and the write scope of
     every kind the bundle carries a resource of: `schema.write`,
-    `flow_definition.write`, `branding.write`, `idp.write`,
+    `flow_definition.write`, `branding.write`, `connection.write`,
     `application.write`, `policy.write` and `oauth_settings.write`. A
     missing scope answers `403` with `rel.permission_denied`, naming the
     kind. An empty kind needs no scope. A dry run needs the same scopes.
@@ -252,12 +252,12 @@ put:
       x-zitadel-error-codes:
         - app.field_immutable
         - app.invalid
+        - conn.field_immutable
         - dep.invalid
         - dep.variables_missing
         - dep.variables_not_secret
         - evt.invalid
         - flowdef.invalid
-        - idp.field_immutable
         - pol.invalid
         - rel.invalid
         - rel.revision_unpinnable
@@ -309,8 +309,8 @@ put:
         - app.registered
         - app.revision_conflict
         - cfg.conflict
+        - conn.issuer_taken
         - dep.conflict
-        - idp.issuer_taken
         - pol.revision_conflict
         - rel.revoked
       description: |

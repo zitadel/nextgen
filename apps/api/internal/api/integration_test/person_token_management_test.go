@@ -74,7 +74,7 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 		t.Parallel()
 		session, _ := personWithPersonalTeam(t)
 		bearer := harness.AccessToken(t, session, helpers.EndpointAudience,
-			"variable.write", "schema.write", "session.read", "session.delete", "idp.write", "application.write", "release.write", "deployment.write", "user.set_password", "team.delete",
+			"variable.write", "schema.write", "session.read", "session.delete", "connection.write", "application.write", "release.write", "deployment.write", "user.set_password", "team.delete",
 			"project.write")
 		server := newMCPServer(t)
 		tools := func(below string) map[string]bool {
@@ -96,7 +96,7 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 		names := tools("")
 		for _, name := range []string{
 			"setVariables", "deleteVariable", "publishSchema", "querySessions", "getSession", "revokeSession",
-			"publishIdp", "publishApplication", "rotateApplicationClientSecret",
+			"publishConnection", "publishApplication", "rotateApplicationClientSecret",
 			"setUserPassword", "deactivateTeam",
 		} {
 			assert.True(t, names[name], name)

@@ -115,7 +115,7 @@ describe("errorSites", () => {
     expect(errorSites(await loadSpec())).toEqual(
       expect.arrayContaining([
         { code: "proj.not_found", statuses: [404] },
-        { code: "idp.endpoints_partial", statuses: [400, 500] },
+        { code: "conn.endpoints_partial", statuses: [400, 500] },
       ]),
     );
   });

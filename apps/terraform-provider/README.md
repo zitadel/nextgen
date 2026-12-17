@@ -27,7 +27,7 @@ provider's again.
 | `zitadel_project` | A project: the boundary of a product's users, sessions and configuration |
 | `zitadel_project_origin` | An origin pattern the project accepts requests from |
 | `zitadel_variable` | A project variable or secret, referenced by documents as `${{ NAME }}` |
-| `zitadel_configuration` | What the project serves on its primary origins, applied in one step from the `.zitadel/` documents: schemas, flows, IdPs, applications, policies, branding, OAuth settings |
+| `zitadel_configuration` | What the project serves on its primary origins, applied in one step from the `.zitadel/` documents: schemas, flows, connections, applications, policies, branding, OAuth settings |
 | `zitadel_user` | A user, whose attributes satisfy a user schema |
 | `zitadel_team`, `zitadel_team_membership` | Teams, such as customers, and their members |
 | `zitadel_role_assignment` | A user's or team's `viewer`, `editor` or `admin` role on a project |

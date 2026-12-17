@@ -183,7 +183,7 @@ for you.
 
 ## Turn password or passkey sign-in on and off
 
-Run `zitadel auth-method passkey enable` (or `disable`, or `password`
+Run `zitadel sign-in passkey enable` (or `disable`, or `password`
 instead of `passkey`). It sets `"enabled"` under `x-auth-methods` and
 edits nothing else. Pass `--schema` with the schema's file name or its
 `objectType` when this folder holds more than one schema.

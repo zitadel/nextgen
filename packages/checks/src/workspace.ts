@@ -293,7 +293,7 @@ export async function pointConnectionsAtDouble(
   idp: Pick<IdpDouble, "issuer">,
 ): Promise<Variables> {
   const variables: Variables = {};
-  const dir = join(zitadelDir, "idps");
+  const dir = join(zitadelDir, "connections");
   const files = await readdir(dir).catch(() => [] as string[]);
   for (const file of files.filter((name) => name.endsWith(".json"))) {
     const path = join(dir, file);

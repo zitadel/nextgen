@@ -97,13 +97,11 @@ test("enables the mock provider", async () => {
   await runCli(
     metadata,
     [
-      "auth-method",
-      "sso",
-      "enable",
+      "connection",
+      "add",
+      "oidc",
       "--non-interactive",
       "--json",
-      "--provider",
-      "custom",
       "--slug",
       OIDC_MOCK_SLUG,
       "--display-name",

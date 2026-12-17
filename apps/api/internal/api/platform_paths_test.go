@@ -40,7 +40,7 @@ func TestPlatformPathsServeThePlatformProject(t *testing.T) {
 		"/api/v1/platform/flows/flow_1/submit":               "/api/v1/projects/proj_platform/flows/flow_1/submit",
 		"/api/v1/platform/auth_attempts/att_1/handoff":       "/api/v1/projects/proj_platform/auth_attempts/att_1/handoff",
 		"/api/v1/platform/branding/brand_1":                  "/api/v1/projects/proj_platform/branding/brand_1",
-		"/api/v1/platform/idps/query":                        "/api/v1/projects/proj_platform/idps/query",
+		"/api/v1/platform/connections/query":                 "/api/v1/projects/proj_platform/connections/query",
 		"/api/v1/platform/members":                           "",
 		"/api/v1/platform/role_assignments":                  "",
 		"/api/v1/platform/configuration":                     "/api/v1/projects/proj_platform/configuration",
