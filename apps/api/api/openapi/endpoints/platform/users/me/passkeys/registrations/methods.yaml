@@ -29,6 +29,10 @@ post:
     such as one who signs in only through an external provider, cannot add a
     passkey here.
 
+    A passkey without user verification, such as a security key that only asks
+    for a touch, cannot be the check for adding another passkey. A user who has
+    only such passkeys needs an administrator to add their next one.
+
     The relying party is taken from the request's origin, which must be one the
     project allows. Finish the ceremony within five minutes. Nothing is stored
     for the user until then.

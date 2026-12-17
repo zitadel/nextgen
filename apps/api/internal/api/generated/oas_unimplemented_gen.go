@@ -550,6 +550,10 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 // session. A user who has neither a passkey nor a password, such as one who signs in only through an
 // external provider, cannot add a passkey here.
 //
+// A passkey without user verification, such as a security key that only asks for a touch, cannot be
+// the check for adding another passkey. A user who has only such passkeys needs an administrator to
+// add their next one.
+//
 // The relying party is taken from the request's origin, which must be one the project allows. Finish
 // the ceremony within five minutes. Nothing is stored for the user until then.
 //
@@ -615,6 +619,10 @@ func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req
 // answers `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the
 // session. A user who has neither a passkey nor a password, such as one who signs in only through an
 // external provider, cannot add a passkey here.
+//
+// A passkey without user verification, such as a security key that only asks for a touch, cannot be
+// the check for adding another passkey. A user who has only such passkeys needs an administrator to
+// add their next one.
 //
 // The relying party is taken from the request's origin, which must be one the project allows. Finish
 // the ceremony within five minutes. Nothing is stored for the user until then.
