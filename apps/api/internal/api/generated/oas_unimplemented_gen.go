@@ -180,6 +180,61 @@ func (UnimplementedHandler) CancelInvitation(ctx context.Context, params CancelI
 	return r, ht.ErrNotImplemented
 }
 
+// CompleteMyPasskeyRegistration implements completeMyPasskeyRegistration operation.
+//
+// Verifies the browser's answer and stores the new passkey for the signed-in user. `registration_id`
+// is the one that `createMyPasskeyRegistration` (`POST /users/me/passkeys/registrations`) returned to
+// this session; a registration of another session or user answers `404 att.not_found`.
+//
+// `auth_attempt_id` is checked again, as `createMyPasskeyRegistration` checks it, in the transaction
+// that stores the passkey. The attempt is deleted with it, so one attempt adds one passkey.
+//
+// A rejected attestation leaves the ceremony open for a retry. An expired ceremony answers
+// `att.stale_challenge`: begin a new registration.
+//
+// Adding a passkey emits `auth.factor.passkey.enrolled` and leaves the user's sessions and personal
+// access tokens as they are.
+//
+// With `project_id`, the passkey is stored only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// POST /projects/{project_id}/users/me/passkeys/registrations/{registration_id}
+func (UnimplementedHandler) CompleteMyPasskeyRegistration(ctx context.Context, req *CompleteMyPasskeyRegistrationRequest, params CompleteMyPasskeyRegistrationParams) (r CompleteMyPasskeyRegistrationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CompleteMyPlatformPasskeyRegistration implements completeMyPlatformPasskeyRegistration operation.
+//
+// Verifies the browser's answer and stores the new passkey for the signed-in user. `registration_id`
+// is the one that `createMyPasskeyRegistration` (`POST /users/me/passkeys/registrations`) returned to
+// this session; a registration of another session or user answers `404 att.not_found`.
+//
+// `auth_attempt_id` is checked again, as `createMyPasskeyRegistration` checks it, in the transaction
+// that stores the passkey. The attempt is deleted with it, so one attempt adds one passkey.
+//
+// A rejected attestation leaves the ceremony open for a retry. An expired ceremony answers
+// `att.stale_challenge`: begin a new registration.
+//
+// Adding a passkey emits `auth.factor.passkey.enrolled` and leaves the user's sessions and personal
+// access tokens as they are.
+//
+// With `project_id`, the passkey is stored only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// The platform's own `completeMyPasskeyRegistration`: the same operation for the platform project,
+// whose users are the people who sign in to the console and manage projects.
+//
+// POST /platform/users/me/passkeys/registrations/{registration_id}
+func (UnimplementedHandler) CompleteMyPlatformPasskeyRegistration(ctx context.Context, req *CompleteMyPasskeyRegistrationRequest, params CompleteMyPlatformPasskeyRegistrationParams) (r CompleteMyPlatformPasskeyRegistrationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CompletePlatformUserPasskeyRegistration implements completePlatformUserPasskeyRegistration operation.
 //
 // Verifies the attestation against the registration ceremony and stores the new passkey for the user.
@@ -473,6 +528,41 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 	return r, ht.ErrNotImplemented
 }
 
+// CreateMyPasskeyRegistration implements createMyPasskeyRegistration operation.
+//
+// Starts adding a passkey to the signed-in user's account, and returns the creation options for
+// `navigator.credentials.create()`. A passkey is added in two steps: this one returns options for the
+// browser, and `completeMyPasskeyRegistration`
+// (`POST /users/me/passkeys/registrations/{registration_id}`) verifies the browser's answer and stores
+// the passkey.
+//
+// A session alone does not allow this. `auth_attempt_id` names an auth attempt on this session, which
+// `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
+// needs a project secret with `auth_attempt.write`, so the application's backend makes it. In that
+// attempt, within the last 15 minutes, the user must have completed:
+//
+//   - a check of one of their passkeys, with user verification, when they have a passkey;
+//   - a check of their current password, when they have no passkey.
+//
+// A check copied from the session, a passkey registered in the attempt and an external sign-in do not
+// count. An attempt that does not prove the change, or a user whose schema does not enable passkeys,
+// answers `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the
+// session.
+//
+// The relying party is taken from the request's origin, which must be one the project allows. Finish
+// the ceremony within five minutes. Nothing is stored for the user until then.
+//
+// With `project_id`, the ceremony starts only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// POST /projects/{project_id}/users/me/passkeys/registrations
+func (UnimplementedHandler) CreateMyPasskeyRegistration(ctx context.Context, req *CreateMyPasskeyRegistrationRequest, params CreateMyPasskeyRegistrationParams) (r CreateMyPasskeyRegistrationRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateMyPersonalAccessToken implements createMyPersonalAccessToken operation.
 //
 // Creates a personal access token for the signed-in person and returns it once, with its record.
@@ -500,6 +590,44 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 //
 // POST /platform/users/me/personal_access_tokens
 func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req *CreatePersonalAccessTokenRequest) (r CreateMyPersonalAccessTokenRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateMyPlatformPasskeyRegistration implements createMyPlatformPasskeyRegistration operation.
+//
+// Starts adding a passkey to the signed-in user's account, and returns the creation options for
+// `navigator.credentials.create()`. A passkey is added in two steps: this one returns options for the
+// browser, and `completeMyPasskeyRegistration`
+// (`POST /users/me/passkeys/registrations/{registration_id}`) verifies the browser's answer and stores
+// the passkey.
+//
+// A session alone does not allow this. `auth_attempt_id` names an auth attempt on this session, which
+// `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
+// needs a project secret with `auth_attempt.write`, so the application's backend makes it. In that
+// attempt, within the last 15 minutes, the user must have completed:
+//
+//   - a check of one of their passkeys, with user verification, when they have a passkey;
+//   - a check of their current password, when they have no passkey.
+//
+// A check copied from the session, a passkey registered in the attempt and an external sign-in do not
+// count. An attempt that does not prove the change, or a user whose schema does not enable passkeys,
+// answers `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the
+// session.
+//
+// The relying party is taken from the request's origin, which must be one the project allows. Finish
+// the ceremony within five minutes. Nothing is stored for the user until then.
+//
+// With `project_id`, the ceremony starts only when the session belongs to that project. The request
+// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
+//
+// The root account is managed by configuration only, so the request is refused with
+// `user.root_protected`, whoever asks.
+//
+// The platform's own `createMyPasskeyRegistration`: the same operation for the platform project, whose
+// users are the people who sign in to the console and manage projects.
+//
+// POST /platform/users/me/passkeys/registrations
+func (UnimplementedHandler) CreateMyPlatformPasskeyRegistration(ctx context.Context, req *CreateMyPasskeyRegistrationRequest, params CreateMyPlatformPasskeyRegistrationParams) (r CreateMyPlatformPasskeyRegistrationRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

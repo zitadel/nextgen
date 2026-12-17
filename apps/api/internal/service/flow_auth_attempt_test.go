@@ -587,3 +587,11 @@ func TestFlowAuthAttempts_Handoff_PropagatesServiceError(t *testing.T) {
 	})
 	require.EqualError(t, err, "boom")
 }
+
+func (f *fakeAuthAttempts) BeginMyPasskeyEnrollment(context.Context, service.BeginMyPasskeyEnrollmentInput) (*service.BeginPasskeyEnrollmentOutput, error) {
+	return nil, errors.New("not used by FlowAuthAttempts")
+}
+
+func (f *fakeAuthAttempts) FinishMyPasskeyEnrollment(context.Context, service.FinishMyPasskeyEnrollmentInput) (*service.FinishPasskeyEnrollmentOutput, error) {
+	return nil, errors.New("not used by FlowAuthAttempts")
+}

@@ -1,0 +1,277 @@
+//go:build postgres_integration || sqlite_integration
+
+package integration_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/url"
+	"testing"
+	"time"
+
+	"github.com/descope/virtualwebauthn"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
+	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/service"
+	api "go.zitadel.com/zitadel/v5/api"
+)
+
+// A person adds a passkey to their own account on their session cookie, once
+// an auth attempt on that session proves it.
+func TestMyPasskeyRegistration(t *testing.T) {
+	t.Parallel()
+
+	origin := passkeyOrigin(t, harness.EnsureTestServer(t).URL)
+	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+	require.NoError(t, err)
+	schemaURL := harness.CreateUserSchema(t, project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
+	stmts := harness.EnsureServiceDB(t).Statements()
+
+	newUser := func(t *testing.T) string {
+		t.Helper()
+		userID := "user_addpk" + helpers.RandString(10)
+		email, err := domain.NewCreateAttribute("email", userID+"@example.com", domain.AttributeUniquenessUnspecified)
+		require.NoError(t, err)
+		require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+			ProjectID:  project.ID,
+			SchemaURL:  schemaURL,
+			ID:         userID,
+			Attributes: domain.CreateAttributes{*email},
+		}))
+		return userID
+	}
+	withPassword := func(t *testing.T) string {
+		t.Helper()
+		userID := newUser(t)
+		require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
+			ProjectID:   project.ID,
+			UserID:      userID,
+			EncodedHash: "not-a-real-hash",
+		}))
+		return userID
+	}
+	clientOf := func(t *testing.T, session *domain.Session) *helpers.ApiClient {
+		t.Helper()
+		client, err := helpers.NewApiClient(origin.String())
+		require.NoError(t, err)
+		client.SetSessionToken(harness.SessionToken(t, session))
+		return client
+	}
+	signedIn := func(t *testing.T, userID string) (*domain.Session, *helpers.ApiClient) {
+		t.Helper()
+		session := harness.CreateActiveSession(t, project.ID, userID)
+		return session, clientOf(t, session)
+	}
+	proofFor := func(t *testing.T, session *domain.Session, userID string, factors ...domain.AuthCheck) string {
+		t.Helper()
+		attempt := &domain.AuthAttempt{
+			ProjectID:  project.ID,
+			SessionID:  &session.ID,
+			TimeToLive: new(domain.AuthAttemptTTL),
+			Checks:     append([]domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}}, factors...),
+		}
+		require.NoError(t, stmts.CreateAuthAttempt(t.Context(), attempt))
+		t.Cleanup(func() { _ = stmts.DeleteAuthAttemptByID(context.Background(), project.ID, attempt.ID) })
+		return attempt.ID
+	}
+	password := func() domain.AuthCheck {
+		return domain.SetAuthFactorPassword(time.Now().Add(5 * time.Second))
+	}
+	begin := func(t *testing.T, client *helpers.ApiClient, attemptID string) api.CreateMyPasskeyRegistrationRes {
+		t.Helper()
+		resp, err := client.CreateMyPasskeyRegistration(t.Context(),
+			&api.CreateMyPasskeyRegistrationRequest{AuthAttemptID: api.AttemptID(attemptID)},
+			api.CreateMyPasskeyRegistrationParams{ProjectID: api.ProjectID(project.ID), Origin: api.NewOptURI(*origin)})
+		require.NoError(t, err)
+		return resp
+	}
+	began := func(t *testing.T, client *helpers.ApiClient, attemptID string) *api.CreateMyPasskeyRegistrationResponse {
+		t.Helper()
+		resp := begin(t, client, attemptID)
+		require.IsType(t, &api.CreateMyPasskeyRegistrationResponse{}, resp, helpers.MustMarshal(t, resp))
+		return resp.(*api.CreateMyPasskeyRegistrationResponse)
+	}
+	complete := func(t *testing.T, client *helpers.ApiClient, attemptID string, begun *api.CreateMyPasskeyRegistrationResponse) api.CompleteMyPasskeyRegistrationRes {
+		t.Helper()
+		rp := virtualwebauthn.RelyingParty{ID: origin.Hostname(), Name: origin.Hostname(), Origin: origin.String()}
+		authenticator := virtualwebauthn.NewAuthenticator()
+		credential := virtualwebauthn.NewCredential(virtualwebauthn.KeyTypeEC2)
+		authenticator.AddCredential(credential)
+		options, err := json.Marshal(begun.Options)
+		require.NoError(t, err)
+		parsed, err := virtualwebauthn.ParseAttestationOptions(string(options))
+		require.NoError(t, err)
+		var attestation api.CompleteMyPasskeyRegistrationRequestAttestation
+		require.NoError(t, json.Unmarshal([]byte(virtualwebauthn.CreateAttestationResponse(rp, authenticator, credential, *parsed)), &attestation))
+		resp, err := client.CompleteMyPasskeyRegistration(t.Context(),
+			&api.CompleteMyPasskeyRegistrationRequest{
+				AuthAttemptID: api.AttemptID(attemptID),
+				Attestation:   attestation,
+				Name:          api.NewOptString("Work laptop"),
+			},
+			api.CompleteMyPasskeyRegistrationParams{ProjectID: api.ProjectID(project.ID), RegistrationID: begun.RegistrationID})
+		require.NoError(t, err)
+		return resp
+	}
+	stored := func(t *testing.T, userID string) int {
+		t.Helper()
+		passkeys, err := harness.EnsureUserPasskeyFixture(t).ListByUser(t.Context(), project.ID, userID)
+		require.NoError(t, err)
+		return len(passkeys)
+	}
+	requireUnmet := func(t *testing.T, resp api.CreateMyPasskeyRegistrationRes) {
+		t.Helper()
+		require.IsType(t, &api.CreateMyPasskeyRegistrationConflict{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode(domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code), api.ErrorCode(resp.(*api.CreateMyPasskeyRegistrationConflict).Type))
+	}
+
+	t.Run("a password check adds the first passkey", func(t *testing.T) {
+		t.Parallel()
+		userID := withPassword(t)
+		session, client := signedIn(t, userID)
+		attemptID := proofFor(t, session, userID, password())
+
+		resp := complete(t, client, attemptID, began(t, client, attemptID))
+
+		require.IsType(t, &api.FinishUserPasskeyRegistrationResponse{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, "Work laptop", resp.(*api.FinishUserPasskeyRegistrationResponse).Name)
+		assert.Equal(t, 1, stored(t, userID))
+	})
+
+	t.Run("a real check of a passkey adds another one", func(t *testing.T) {
+		t.Parallel()
+		userID := newUser(t)
+		session, client := signedIn(t, userID)
+		_, authenticator, credential := registerSignInPasskey(t, project.ID, userID)
+		attemptID, err := verifyWithPasskeyOn(t, service.CreateAuthAttemptInput{ProjectID: project.ID, SessionID: &session.ID}, userID, authenticator, credential)
+		require.NoError(t, err)
+
+		resp := complete(t, client, attemptID, began(t, client, attemptID))
+
+		require.IsType(t, &api.FinishUserPasskeyRegistrationResponse{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, 2, stored(t, userID))
+	})
+
+	t.Run("an attempt without a check of its own is refused", func(t *testing.T) {
+		t.Parallel()
+		userID := withPassword(t)
+		session, client := signedIn(t, userID)
+
+		requireUnmet(t, begin(t, client, proofFor(t, session, userID)))
+	})
+
+	t.Run("a password is not enough for a user who has a passkey", func(t *testing.T) {
+		t.Parallel()
+		userID := withPassword(t)
+		session, client := signedIn(t, userID)
+		registerSignInPasskey(t, project.ID, userID)
+
+		requireUnmet(t, begin(t, client, proofFor(t, session, userID, password())))
+		assert.Equal(t, 1, stored(t, userID))
+	})
+
+	t.Run("an attempt of another session is refused", func(t *testing.T) {
+		t.Parallel()
+		userID := withPassword(t)
+		other, _ := signedIn(t, userID)
+		_, client := signedIn(t, userID)
+
+		requireUnmet(t, begin(t, client, proofFor(t, other, userID, password())))
+	})
+
+	t.Run("an attempt of another user is refused", func(t *testing.T) {
+		t.Parallel()
+		userID := withPassword(t)
+		session, client := signedIn(t, userID)
+
+		requireUnmet(t, begin(t, client, proofFor(t, session, withPassword(t), password())))
+	})
+
+	t.Run("an attempt that does not exist is refused", func(t *testing.T) {
+		t.Parallel()
+		_, client := signedIn(t, withPassword(t))
+
+		requireUnmet(t, begin(t, client, "att_"+helpers.RandString(12)))
+	})
+
+	t.Run("one attempt adds one passkey", func(t *testing.T) {
+		t.Parallel()
+		userID := withPassword(t)
+		session, client := signedIn(t, userID)
+		attemptID := proofFor(t, session, userID, password())
+		require.IsType(t, &api.FinishUserPasskeyRegistrationResponse{}, complete(t, client, attemptID, began(t, client, attemptID)))
+
+		requireUnmet(t, begin(t, client, attemptID))
+	})
+
+	t.Run("a proof that is gone before the ceremony finishes stores nothing", func(t *testing.T) {
+		t.Parallel()
+		userID := withPassword(t)
+		session, client := signedIn(t, userID)
+		attemptID := proofFor(t, session, userID, password())
+		begun := began(t, client, attemptID)
+		require.NoError(t, stmts.DeleteAuthAttemptByID(t.Context(), project.ID, attemptID))
+
+		resp := complete(t, client, attemptID, begun)
+
+		require.IsType(t, &api.CompleteMyPasskeyRegistrationConflict{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, 0, stored(t, userID))
+	})
+
+	t.Run("another session cannot finish the ceremony", func(t *testing.T) {
+		t.Parallel()
+		userID := withPassword(t)
+		session, client := signedIn(t, userID)
+		begun := began(t, client, proofFor(t, session, userID, password()))
+		other, otherClient := signedIn(t, userID)
+
+		resp := complete(t, otherClient, proofFor(t, other, userID, password()), begun)
+
+		require.IsType(t, &api.CompleteMyPasskeyRegistrationNotFound{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, 0, stored(t, userID))
+	})
+
+	t.Run("adding a passkey leaves the user's other sessions", func(t *testing.T) {
+		t.Parallel()
+		userID := withPassword(t)
+		session, client := signedIn(t, userID)
+		other, _ := signedIn(t, userID)
+		attemptID := proofFor(t, session, userID, password())
+
+		require.IsType(t, &api.FinishUserPasskeyRegistrationResponse{}, complete(t, client, attemptID, began(t, client, attemptID)))
+
+		_, err := stmts.GetSessionByID(t.Context(), project.ID, other.ID)
+		assert.NoError(t, err)
+	})
+
+	t.Run("a request without the CSRF header is refused", func(t *testing.T) {
+		t.Parallel()
+		userID := withPassword(t)
+		session, client := signedIn(t, userID)
+		client.SetOmitCSRF(true)
+
+		resp := begin(t, client, proofFor(t, session, userID, password()))
+
+		require.IsType(t, &api.CreateMyPasskeyRegistrationForbidden{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(resp.(*api.CreateMyPasskeyRegistrationForbidden).Type))
+	})
+
+	t.Run("another project's id is refused", func(t *testing.T) {
+		t.Parallel()
+		elsewhere, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
+		require.NoError(t, err)
+		userID := withPassword(t)
+		session, client := signedIn(t, userID)
+
+		resp, err := client.CreateMyPasskeyRegistration(t.Context(),
+			&api.CreateMyPasskeyRegistrationRequest{AuthAttemptID: api.AttemptID(proofFor(t, session, userID, password()))},
+			api.CreateMyPasskeyRegistrationParams{ProjectID: api.ProjectID(elsewhere.ID), Origin: api.NewOptURI(url.URL{Scheme: origin.Scheme, Host: origin.Host})})
+		require.NoError(t, err)
+
+		require.IsType(t, &api.CreateMyPasskeyRegistrationForbidden{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("sess.project_mismatch"), api.ErrorCode(resp.(*api.CreateMyPasskeyRegistrationForbidden).Type))
+	})
+}

@@ -26,6 +26,23 @@ type CancelInvitationParams struct {
 	ProjectID ProjectID
 }
 
+// CompleteMyPasskeyRegistrationParams is parameters of completeMyPasskeyRegistration operation.
+type CompleteMyPasskeyRegistrationParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// The `registration_id` that `createUserPasskeyRegistration`
+	// (`POST /users/{user_id}/passkeys/registrations`) returns.
+	RegistrationID string
+}
+
+// CompleteMyPlatformPasskeyRegistrationParams is parameters of completeMyPlatformPasskeyRegistration operation.
+type CompleteMyPlatformPasskeyRegistrationParams struct {
+	// The `registration_id` that `createUserPasskeyRegistration`
+	// (`POST /users/{user_id}/passkeys/registrations`) returns.
+	RegistrationID string
+}
+
 // CompletePlatformUserPasskeyRegistrationParams is parameters of completePlatformUserPasskeyRegistration operation.
 type CompletePlatformUserPasskeyRegistrationParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
@@ -109,6 +126,23 @@ type CreateInvitationParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
+}
+
+// CreateMyPasskeyRegistrationParams is parameters of createMyPasskeyRegistration operation.
+type CreateMyPasskeyRegistrationParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+	// Standard browser `Origin` header. The WebAuthn relying-party ID and the allowed origin of the
+	// ceremony are derived from it. Browsers send it automatically; no client action is required.
+	Origin OptURI `json:",omitempty,omitzero"`
+}
+
+// CreateMyPlatformPasskeyRegistrationParams is parameters of createMyPlatformPasskeyRegistration operation.
+type CreateMyPlatformPasskeyRegistrationParams struct {
+	// Standard browser `Origin` header. The WebAuthn relying-party ID and the allowed origin of the
+	// ceremony are derived from it. Browsers send it automatically; no client action is required.
+	Origin OptURI `json:",omitempty,omitzero"`
 }
 
 // CreatePlatformAuthAttemptChallengeParams is parameters of createPlatformAuthAttemptChallenge operation.
