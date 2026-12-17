@@ -42,7 +42,7 @@ const POINTER_KIND_LABELS: Record<ReleasePointerKind, { label: string; noun: str
   schema: { label: "User schemas", noun: "schema" },
   flow_definition: { label: "Login flows", noun: "definition" },
   branding: { label: "Branding", noun: "branding" },
-  idp: { label: "Identity providers", noun: "connection" },
+  idp: { label: "Connections", noun: "connection" },
   application: { label: "Applications", noun: "application" },
   policy: { label: "Policies", noun: "policy" },
   oauth: { label: "OAuth settings", noun: "settings" },
@@ -90,12 +90,12 @@ export async function resolvePointer(
   try {
     switch (pointer.kind) {
       case "schema": {
-        const body = await api.getSchema(pointer.revision_id, { project_id: projectId });
+        const body = await api.getSchema(projectId, pointer.revision_id);
         const schema = body.schema as UserSchema;
         return { ...base, name: schemaDisplayName(schema, pointer.handle), document: schema };
       }
       case "flow_definition": {
-        const entry = await api.getFlowDefinition(pointer.revision_id);
+        const entry = await api.getFlowDefinition(projectId, pointer.revision_id);
         return {
           ...base,
           name: flowDisplayName(entry.flow_definition),
@@ -103,27 +103,23 @@ export async function resolvePointer(
         };
       }
       case "branding": {
-        const body = await api.getBranding(pointer.revision_id);
+        const body = await api.getBranding(projectId, pointer.revision_id);
         return { ...base, name: handleName(pointer), document: body.branding };
       }
       case "oauth": {
-        const body = await api.getOAuthSettings(pointer.revision_id);
+        const body = await api.getOAuthSettings(projectId, pointer.revision_id);
         return { ...base, name: handleName(pointer), document: body.oauth };
       }
       case "idp": {
-        const body = await api.getIdpRevision(pointer.revision_id, { project_id: projectId });
+        const body = await api.getConnectionRevision(projectId, pointer.revision_id);
         return { ...base, name: handleName(pointer), document: body.definition };
       }
       case "application": {
-        const body = await api.getApplicationRevision(pointer.revision_id, {
-          project_id: projectId,
-        });
+        const body = await api.getApplicationRevision(projectId, pointer.revision_id);
         return { ...base, name: body.definition.name, document: body.definition };
       }
       case "policy": {
-        const revision = await api.getPolicyRevision(pointer.revision_id, {
-          project_id: projectId,
-        });
+        const revision = await api.getPolicyRevision(projectId, pointer.revision_id);
         return {
           ...base,
           name: handleName(pointer),
@@ -189,8 +185,7 @@ export async function listDeployableReleases(projectId: string): Promise<Release
   const releases: ReleaseSummary[] = [];
   let pageToken: string | undefined;
   do {
-    const page = await api.listReleases({
-      project_id: projectId,
+    const page = await api.listReleases(projectId, {
       limit: RELEASE_PAGE_SIZE,
       page_token: pageToken,
     });
@@ -200,14 +195,11 @@ export async function listDeployableReleases(projectId: string): Promise<Release
   return releases.filter((release) => release.revoked_at === null);
 }
 
-/** `POST /releases/{id}/revoke` refuses with this while an origin serves the release. */
-export const RELEASE_IN_USE = "rel.in_use";
-
 /**
  * Revokes the release, so it is never served again. Already revoked, the
  * server answers with the release unchanged; still served by an origin, it
- * refuses with {@link RELEASE_IN_USE}.
+ * refuses with `RelInUseError` (`rel.in_use`).
  */
 export function revokeRelease(projectId: string, releaseId: string) {
-  return api.revokeRelease(releaseId, { project_id: projectId });
+  return api.revokeRelease(projectId, releaseId);
 }

@@ -1,5 +1,6 @@
 post:
   operationId: createSession
+  x-zitadel-availability: both
   x-zitadel-plane: app
   x-zitadel-returns-secret: true
   summary: Create an anonymous session
@@ -35,6 +36,8 @@ post:
     writes the first authentication factor.
   tags:
     - Sessions
+  parameters:
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - session.write

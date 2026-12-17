@@ -1,13 +1,11 @@
 post:
   operationId: queryUsers
   x-zitadel-cli: user list
+  x-zitadel-availability: both
   x-zitadel-read-only: true
   summary: Query users
   description: |
     Returns the users of a project, paginated with a cursor.
-
-    `project_id` names the project to list; without it, the credential's own
-    project is listed.
 
     Accepts either a project secret (`oauth2`) or a user-bound console
     session cookie (`sessionCookie`). Cookie-authenticated requests
@@ -31,7 +29,7 @@ post:
         - user.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../components/parameters/project-id-query.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
   requestBody:
     description: Request to query the users of a project.
     required: true

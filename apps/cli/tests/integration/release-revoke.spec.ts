@@ -49,13 +49,13 @@ describe("release revoke", () => {
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
             new RegExp(
-              `^POST http://mock\\.zitadel\\.test/api/v1/releases/${A_RELEASE_ID}/revoke\\?project_id=proj-[0-9a-f]+ returned 404`,
+              `^POST http://mock\\.zitadel\\.test/api/v1/projects/proj-[0-9a-f]+/releases/${A_RELEASE_ID}/revoke returned 404`,
             ),
           ),
           details: {
             status: 404,
             url: expect.stringMatching(
-              new RegExp(`/api/v1/releases/${A_RELEASE_ID}/revoke\\?project_id=proj-[0-9a-f]+$`),
+              new RegExp(`/api/v1/projects/proj-[0-9a-f]+/releases/${A_RELEASE_ID}/revoke$`),
             ),
             body: { raw: "<html>not here</html>" },
           },
@@ -87,7 +87,7 @@ describe("release revoke", () => {
           details: {
             status: 503,
             url: expect.stringMatching(
-              new RegExp(`/api/v1/releases/${A_RELEASE_ID}/revoke\\?project_id=proj-[0-9a-f]+$`),
+              new RegExp(`/api/v1/projects/proj-[0-9a-f]+/releases/${A_RELEASE_ID}/revoke$`),
             ),
             body: { code: "unavailable", message: "down" },
           },
@@ -382,7 +382,7 @@ describe("release revoke", () => {
           details: {
             status: 404,
             url: expect.stringMatching(
-              new RegExp(`/api/v1/releases/${A_RELEASE_ID}/revoke\\?project_id=proj-[0-9a-f]+$`),
+              new RegExp(`/api/v1/projects/proj-[0-9a-f]+/releases/${A_RELEASE_ID}/revoke$`),
             ),
             body: { code: "rel.not_found", message: "release: not found" },
           },

@@ -261,7 +261,7 @@ its tools may change, and on by default.
   | `/api/v1/mcp/x/{set,...}/readonly` | the sets named, reads only |
 
   - A tool set is the operations of one of the spec's tags, named in
-    snake_case (`identity_providers`), or every one of them (`all`). Each
+    snake_case (`oauth_settings`), or every one of them (`all`). Each
     operation that is a tool has exactly one tag. The names are in URLs
     people configure, so they are contract, and a test holds them.
   - What a URL does not list is not called. A write on a URL that reads only,

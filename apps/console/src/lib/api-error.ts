@@ -1,4 +1,4 @@
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import { ApiError, HttpForbiddenError } from "@zitadel/api/runtime/fetch";
 
 /**
  * The message to show for a failed request.
@@ -96,7 +96,7 @@ export async function nullOnForbidden<T>(read: Promise<T>): Promise<T | null> {
   try {
     return await read;
   } catch (cause) {
-    if (cause instanceof ApiError && cause.status === 403) return null;
+    if (cause instanceof HttpForbiddenError) return null;
     throw cause;
   }
 }

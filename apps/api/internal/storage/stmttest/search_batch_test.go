@@ -45,7 +45,7 @@ func TestSearchAcrossProjectsStatements(t *testing.T) {
 			for i, projectID := range projects {
 				one := params
 				one.ProjectID = projectID
-				allowed, foothold, err := d.stmts.CheckAuthz(t.Context(), one)
+				allowed, foothold, _, err := d.stmts.CheckAuthz(t.Context(), one)
 				require.NoError(t, err)
 				assert.Equal(t, domain.AuthzCheckResult{Allowed: allowed, Foothold: foothold}, batch[i], projectID)
 			}

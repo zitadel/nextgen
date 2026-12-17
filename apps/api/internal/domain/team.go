@@ -49,6 +49,25 @@ func ErrTeamUserNotActive() Error {
 	return newError(PrefixTeam.ErrorCodePrefix("user_not_active"), "The user is not active, so they cannot be added to the team.", nil, nil)
 }
 
+// ErrTeamMemberNotFound refuses to give a team role to a user who is not an
+// active member of the team (ADR 099 §1: a team's roles go with membership).
+func ErrTeamMemberNotFound() Error {
+	return newError(PrefixTeam.ErrorCodePrefix("member_not_found"), "The user is not an active member of the team. Add them to the team first.", nil, nil)
+}
+
+// ErrTeamRoleNotFound answers a read of the role of a member who holds none
+// on the team: membership alone gives nothing (ADR 099 §2).
+func ErrTeamRoleNotFound() Error {
+	return newError(PrefixTeam.ErrorCodePrefix("role_not_found"), "The user holds no role on the team.", nil, nil)
+}
+
+// ErrTeamLastAdmin refuses taking team.admin from the team's last active
+// admin, by a role change or by removing them, so every team keeps someone
+// who manages it. The last active member may still leave.
+func ErrTeamLastAdmin() Error {
+	return newError(PrefixTeam.ErrorCodePrefix("last_admin"), "This user is the team's last active admin. Make another member the team's admin, then try again.", nil, nil)
+}
+
 // ErrTeamOwnsProject refuses to deactivate a team that still owns a project.
 // No API operation releases that ownership yet (recovery is zitadel/nextgen#1261).
 func ErrTeamOwnsProject() Error {
@@ -66,6 +85,13 @@ type Team struct {
 	Status    TeamStatus
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	// PersonalOwnerUserID is the user sign-in made the team for, as their
+	// personal team; empty for every other team. Only provisioning sets it,
+	// when it creates the team (or adopts one made before teams recorded
+	// their owner), and nothing changes it after: a personal team is the team
+	// made for its user, whatever roles anyone holds on it. Team reads carry
+	// it.
+	PersonalOwnerUserID string
 }
 
 func NewTeam(projectID, name string) (*Team, error) {

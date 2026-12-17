@@ -77,10 +77,14 @@ between files are the sign the component is missing.
   toggle or account row. Never remember one of its pages as the way back
   (`back-to-app.ts`).
 - The reserved platform project is the root, never a project to choose (D42):
-  read its id only from `getPlatformProjectId()`, and send `exclude_platform`
-  with every `listMyProjects`.
+  read its id only from `getPlatformProjectId()`; `listMyProjects` never
+  lists it.
 - Its screens are the project screens with it selected: never add a route or
   a copy of a screen for the root. A row that opens one sets `project` to it.
+- The URL never names it (D44, amended 2026-12-12): no `?project=` is the root,
+  so the platform's Users is `/users`. `validateProjectScopeSearch` fills it in
+  and `leavePlatformOutOfUrl` keeps it out of every link; a customer's project
+  is always `?project=proj_…`.
 - The chrome treats that selection as the root (`usePlatformSelected`): never
   show the platform project's name, or list or remember it as a project.
 - The bar names where the person is (D44): on a root screen the root alone

@@ -15,7 +15,7 @@ let compiled: RegExp | undefined;
 export function isSupportedIssuer(value: string): boolean {
   const pattern = connectionLimits.issuer.pattern;
   if (pattern === undefined) {
-    throw new Error("idp-connection.json no longer states properties.oidc.issuer.pattern");
+    throw new Error("connection.json no longer states properties.oidc.issuer.pattern");
   }
   compiled ??= new RegExp(pattern);
   return compiled.test(value.trim());

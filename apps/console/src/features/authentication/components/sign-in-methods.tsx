@@ -41,7 +41,7 @@ export function IdentityLinks({
     <ul className="flex flex-col">
       {links.map((link) => {
         const idp = byId.get(link.connection_id);
-        // The connection list may be refused (`idp.read`); the id is still the
+        // The connection list may be refused (`connection.read`); the id is still the
         // honest name for it.
         const linked = idp && linkIdps;
         const name = idp ? (
@@ -59,8 +59,8 @@ export function IdentityLinks({
           <li key={link.id} className={METHOD_ROW}>
             {idp && linkIdps ? (
               <Link
-                to="/authentication/idps/$idpId"
-                params={{ idpId: idp.id }}
+                to="/authentication/connections/$connectionId"
+                params={{ connectionId: idp.id }}
                 className={`${SECONDARY_LINK} min-w-0`}
               >
                 {name}

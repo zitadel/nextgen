@@ -1,3 +1,4 @@
+import { RelInUseError } from "@zitadel/api/generated/errors";
 import {
   type BuildRelease200,
   type BuildRelease201,
@@ -117,9 +118,7 @@ export class ReleaseService extends ApiService {
    * @returns The release, with the revisions it points at.
    */
   async get(releaseId: string): Promise<ReleaseRecord> {
-    return this.client.getRelease(releaseId, {
-      project_id: this.projectId,
-    });
+    return this.client.getRelease(this.projectId, releaseId);
   }
 
   /**
@@ -135,14 +134,12 @@ export class ReleaseService extends ApiService {
    * to that release, and a revoked release can never be served.
    */
   async create(input: ReleaseInput): Promise<Release> {
-    const release = await this.client.buildRelease(input, {
-      project_id: this.projectId,
-    });
+    const release = await this.client.buildRelease(this.projectId, input);
     if (release.revoked_at) {
       throw new ConflictError(
         `This content was already released as ${release.id}, which is revoked`,
         {
-          hint: "A revoked release can never be served again. Change the configuration so it builds a new release.",
+          refused: "backend-release-revoked",
           details: {
             release_id: release.id,
             content_hash: release.content_hash,
@@ -165,12 +162,10 @@ export class ReleaseService extends ApiService {
    */
   async revoke(releaseId: string): Promise<RevokeOutcome> {
     try {
-      const release = await this.client.revokeRelease(releaseId, {
-        project_id: this.projectId,
-      });
+      const release = await this.client.revokeRelease(this.projectId, releaseId);
       return { outcome: "revoked", release };
     } catch (error) {
-      if (error instanceof ConflictError && error.serverCode === "rel.in_use") {
+      if (error instanceof ConflictError && error.cause instanceof RelInUseError) {
         const served = InUseBody.safeParse(error.body);
         if (served.success) {
           return { outcome: "in-use", origins: served.data.details.origins };

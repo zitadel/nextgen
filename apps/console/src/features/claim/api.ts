@@ -1,4 +1,16 @@
-import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
+import {
+  AuthCsrfInvalidError,
+  ClaimPersonalTeamNotActiveError,
+} from "@zitadel/api/generated/errors";
+import {
+  ApiError,
+  HttpBadRequestError,
+  HttpConflictError,
+  HttpForbiddenError,
+  HttpGoneError,
+  HttpNotFoundError,
+  HttpUnauthorizedError,
+} from "@zitadel/api/runtime/fetch";
 
 import { api } from "@/api/zitadel";
 import { describeError } from "@/lib/api-error";
@@ -78,24 +90,25 @@ export async function completeProjectClaim(
     if (cause instanceof ApiError) {
       // ADR 030: the API owns the human-facing copy; render it verbatim.
       const message = describeError(cause, "The claim could not be completed.");
-      switch (cause.status) {
-        case 401:
-          return { kind: "unauthenticated" };
-        case 403:
-          if (apiErrorCode(cause) === "auth.csrf_invalid") {
-            return { kind: "csrf_refused", message };
-          }
-          return personalTeamOutcome(message, cause.body);
-        case 400:
-        case 404:
-          return { kind: "invalid_challenge", message };
-        case 409:
-          return { kind: "already_claimed", message, ...alreadyClaimedDetails(cause.body) };
-        case 410:
-          return { kind: "expired", message };
-        default:
-          return { kind: "error", message };
+      if (cause instanceof HttpUnauthorizedError) {
+        return { kind: "unauthenticated" };
       }
+      if (cause instanceof HttpForbiddenError) {
+        if (cause instanceof AuthCsrfInvalidError) {
+          return { kind: "csrf_refused", message };
+        }
+        return personalTeamOutcome(message, cause);
+      }
+      if (cause instanceof HttpBadRequestError || cause instanceof HttpNotFoundError) {
+        return { kind: "invalid_challenge", message };
+      }
+      if (cause instanceof HttpConflictError) {
+        return { kind: "already_claimed", message, ...alreadyClaimedDetails(cause.body) };
+      }
+      if (cause instanceof HttpGoneError) {
+        return { kind: "expired", message };
+      }
+      return { kind: "error", message };
     }
     return { kind: "error", message: describeError(cause, "The claim could not be completed.") };
   }
@@ -127,9 +140,10 @@ function alreadyClaimedDetails(body: unknown): { teamId?: string; dashboardUrl?:
  * end — the server never said this account is permanently stuck, and offering a
  * retry that fails is kinder than refusing one that would have worked.
  */
-function personalTeamOutcome(message: string, body: unknown): ClaimOutcome {
+function personalTeamOutcome(message: string, cause: ApiError): ClaimOutcome {
+  const body = cause.body;
   const record = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-  if (apiErrorCode(body) === "claim.personal_team_not_active") {
+  if (cause instanceof ClaimPersonalTeamNotActiveError) {
     return {
       kind: "personal_team_not_active",
       message,

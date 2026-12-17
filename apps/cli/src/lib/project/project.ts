@@ -3,13 +3,13 @@ import { parseEnv } from "node:util";
 
 import { SERVER } from "@/constants";
 import type { Scaffold } from "@/lib/zitadel";
-import { ZitadelError } from "@/lib/errors";
 import type { ZitadelClient } from "@/lib/backend";
 import { File, type Folder } from "@/lib/folder";
 import { sameLocalServer } from "@/lib/host";
 import { stableStringify } from "@/lib/json";
 
 import { EnvFile } from "./env-file";
+import { ProjectError } from "./errors";
 import { Gitignore, type GitignoreRule } from "./gitignore";
 import { configuredMcpUrl, MCP_CONFIG_FILE, mcpEndpointOf, upsertMcpServer } from "./mcp-client";
 import { ProjectConfig } from "./project-config";
@@ -117,7 +117,7 @@ export class Project {
    * @param key - The variable.
    * @param value - Its value.
    * @returns The line, without its line break.
-   * @throws {@link ZitadelError} When the value has a line break, or no
+   * @throws {@link ProjectError} When the value has a line break, or no
    *   quoting reads it back unchanged.
    */
   static envLine(key: string, value: string): string {
@@ -172,7 +172,7 @@ export class Project {
    * Reads `zitadel.json`.
    *
    * @returns The project's configuration.
-   * @throws {@link ZitadelError} When there is no `zitadel.json`.
+   * @throws {@link ProjectError} When there is no `zitadel.json`.
    */
   config(): Promise<ProjectConfig> {
     return ProjectConfig.read(this.folder);
@@ -199,8 +199,8 @@ export class Project {
    * machine. A project whose file records no server reads as before.
    *
    * @returns The server's origin.
-   * @throws {@link ZitadelError} When there is no `zitadel.json`.
-   * @throws {@link ZitadelError} `E_VALIDATION` when `.env.development.local` records another server.
+   * @throws {@link ProjectError} When there is no `zitadel.json`.
+   * @throws {@link ProjectError} `E_VALIDATION` when `.env.development.local` records another server.
    */
   async server(): Promise<string> {
     const configured = (await this.config()).server ?? SERVER;
@@ -208,11 +208,12 @@ export class Project {
     const text = await File.of(join(this.folder.rootDir, file)).readIfExists();
     const recorded = text === undefined ? undefined : parseEnv(text).ZITADEL_URL || undefined;
     if (recorded !== undefined && !sameLocalServer(recorded, configured)) {
-      throw new ZitadelError(
-        "E_VALIDATION",
+      throw new ProjectError(
         `zitadel.json names server ${configured} but ${file} records ${recorded}, so the project's credential is not sent`,
         {
-          hint: `Put back the server zitadel.json named, or set ZITADEL_URL in ${file} to the server the project is on.`,
+          code: "E_VALIDATION",
+          reason: "project-server-mismatch",
+          details: { file, configured, recorded },
         },
       );
     }
@@ -233,7 +234,7 @@ export class Project {
    * Reads and validates `.zitadel/secret`.
    *
    * @returns The secret.
-   * @throws {@link ZitadelError} When there is none.
+   * @throws {@link ProjectError} When there is none.
    * @throws {Error} When it lacks a required field.
    */
   secret(): Promise<ProjectSecret> {
