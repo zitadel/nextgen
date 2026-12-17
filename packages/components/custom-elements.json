@@ -6293,7 +6293,7 @@
             {
               "name": "host",
               "type": {
-                "text": "HTMLElement"
+                "text": "EventTarget"
               }
             },
             {
@@ -6761,6 +6761,58 @@
           "declaration": {
             "name": "property",
             "module": "src/internal/property.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/internal/sign-out-target.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "REFUSED",
+          "type": {
+            "text": "string"
+          },
+          "default": "\"Refused to navigate: the target URL must use http or https.\"",
+          "description": "Shown when a `post-sign-out-url` may not be opened."
+        },
+        {
+          "kind": "function",
+          "name": "isHttpUrl",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "target",
+              "type": {
+                "text": "string"
+              },
+              "description": "The URL, resolved against the document base."
+            }
+          ],
+          "description": "Whether an app-supplied URL may be navigated to."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "REFUSED",
+          "declaration": {
+            "name": "REFUSED",
+            "module": "src/internal/sign-out-target.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "isHttpUrl",
+          "declaration": {
+            "name": "isHttpUrl",
+            "module": "src/internal/sign-out-target.ts"
           }
         }
       ]
@@ -9722,15 +9774,15 @@
               },
               "parameters": [
                 {
-                  "name": "onRevoked",
+                  "name": "redirectTo",
                   "optional": true,
                   "type": {
-                    "text": "() => void"
+                    "text": "string"
                   },
-                  "description": "Called once the revoke call has resolved, before\n`zitadel-signout` fires; `<zitadel-logout>` uses it to close its menu."
+                  "description": "Where to go once signed out, already checked to be safe to open."
                 }
               ],
-              "description": "Signs out through the page session of the host's project, then fires `zitadel-signout` (after\n`onRevoked`). A session that is already gone, or one of another project, leaves nobody signed in\nhere, so sign-out completes too."
+              "description": "Signs out through the page session of the host's project, which fires `zitadel-signout` from the\nhost and navigates to `redirectTo`. A failure is shown on the host."
             },
             {
               "kind": "method",
@@ -12255,34 +12307,7 @@
                   "text": ""
                 }
               },
-              "description": "Signs out and closes the menu, then navigates to `postSignOutUrl` when one\nis set, or otherwise stops rendering, since nobody is signed in any more.\nA refused `postSignOutUrl` keeps the avatar menu, which shows why; a\nprojected template has nowhere to show it, so it stops rendering too."
-            },
-            {
-              "kind": "method",
-              "name": "navigateTo",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "target",
-                  "type": {
-                    "text": "string"
-                  },
-                  "description": "The app-supplied URL to navigate to."
-                },
-                {
-                  "name": "assign",
-                  "type": {
-                    "text": "(url: string) => void"
-                  },
-                  "description": "Performs the navigation once the scheme is allowed."
-                }
-              ],
-              "description": "Navigates the browser to `target` when it resolves to an `http:` or\n`https:` URL against the document base; any other scheme (`javascript:`,\n`data:`, …) is refused and shown as the error message in the open menu."
+              "description": "Signs out through the page session, which also navigates to `postSignOutUrl`. A refused\n`postSignOutUrl` still signs out and is shown in the open menu; a projected template has nowhere\nto show it, so it stops rendering."
             },
             {
               "kind": "method",
@@ -12548,34 +12573,7 @@
                   "text": "Promise<void>"
                 }
               },
-              "description": "Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put. A page that is\nnot left stops showing the identity."
-            },
-            {
-              "kind": "method",
-              "name": "navigateTo",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "target",
-                  "type": {
-                    "text": "string"
-                  },
-                  "description": "The app-supplied URL to navigate to."
-                },
-                {
-                  "name": "assign",
-                  "type": {
-                    "text": "(url: string) => void"
-                  },
-                  "description": "Performs the navigation once the scheme is allowed."
-                }
-              ],
-              "description": "Navigates the browser to `target` when it resolves to an `http:` or\n`https:` URL against the document base; any other scheme (`javascript:`,\n`data:`, …) is refused and shown as the error message."
+              "description": "Signs out through the page session, which also navigates to `postSignOutUrl`; a failure stays\nput. A refused `postSignOutUrl` still signs out and is shown as the error message."
             },
             {
               "kind": "method",
@@ -13384,6 +13382,23 @@
             }
           ],
           "description": "Builds the session of one project. A page uses pageSession; a test builds its own, with an\nevent target of its own.\n\nAnswers are ordered by one counter. Every read and every sign-out takes the next number when it\nstarts, so \"which is newer\" is a comparison of two numbers:\n\n- a read publishes only while it is the newest read;\n- a sign-out that revoked a session outranks every read that started before it answered. If one\n  of them started after it asked, the user may have signed in meanwhile, so it reads again;\n- a sign-out that found no session outranks every read, except one that started after it asked\n  and has already answered;\n- a failed read says nothing about the session, so it never replaces a sign-out's answer."
+        },
+        {
+          "kind": "variable",
+          "name": "listeners",
+          "default": "new Set<(state: PageSessionState) => void>()"
+        },
+        {
+          "kind": "variable",
+          "name": "answered",
+          "type": {
+            "text": "number"
+          },
+          "default": "0"
+        },
+        {
+          "kind": "variable",
+          "name": "shown"
         },
         {
           "kind": "function",

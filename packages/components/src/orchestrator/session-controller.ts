@@ -189,32 +189,25 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Signs out through the page session of the host's project, then fires `zitadel-signout` (after
-   * `onRevoked`). A session that is already gone, or one of another project, leaves nobody signed in
-   * here, so sign-out completes too.
+   * Signs out through the page session of the host's project, which fires `zitadel-signout` from the
+   * host and navigates to `redirectTo`. A failure is shown on the host.
    *
-   * @param onRevoked - Called once the revoke call has resolved, before
-   *   `zitadel-signout` fires; `<zitadel-logout>` uses it to close its menu.
-   * @returns `true` when the host was attached when the revoke answered, also if showing the user
-   *   as signed out has removed it since; `false` when the revoke failed or the host was removed
-   *   before that, so the caller does not navigate a page it has left.
+   * @param redirectTo - Where to go once signed out, already checked to be safe to open.
+   * @returns `false` when the session could not be revoked.
    */
-  async signOut(onRevoked?: () => void): Promise<boolean> {
+  async signOut(redirectTo?: string): Promise<boolean> {
     this.loading = true;
     this.errorMessage = "";
     this.host.requestUpdate();
-    const signedOut = { display: this.display, identifier: this.identifier };
-
     this.signingOut = true;
-    let attached = false;
     try {
-      await pageSession(this.resolve().project).signOut(undefined, {
-        beforePublish: () => {
-          attached = this.host.isConnected;
-          onRevoked?.();
-          return emit(this.host, "zitadel-signout", signedOut, { waitForListeners: true });
-        },
+      await pageSession(this.resolve().project).signOut({
+        redirectTo,
+        target: this.host,
+        detail: { display: this.display, identifier: this.identifier },
+        always: true,
       });
+      return true;
     } catch (error) {
       this.signingOut = false;
       if (this.page) {
@@ -222,16 +215,13 @@ export class SessionController implements ReactiveController {
       }
       const detail = sessionErrorDetail(error, "signout");
       this.errorMessage = detail.message;
-      this.loading = false;
-      this.host.requestUpdate();
       void emit(this.host, "zitadel-session-error", detail);
       return false;
+    } finally {
+      this.signingOut = false;
+      this.loading = false;
+      this.host.requestUpdate();
     }
-
-    this.signingOut = false;
-    this.loading = false;
-    this.host.requestUpdate();
-    return attached;
   }
 
   /**

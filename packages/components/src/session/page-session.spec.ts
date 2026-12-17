@@ -448,72 +448,12 @@ describe("PageSession.signOut()", () => {
     },
   );
 
-  it.for<Answer>(["signed-in", "signed-out"])(
-    "runs beforePublish while the page still shows signed in, when the revoke answers %s",
-    async (answer, { backend, session }) => {
-      await session.settled();
-      const revoke = backend.holdRevoke();
-      const seen: [boolean, string][] = [];
-      const call = session.signOut(undefined, {
-        beforePublish: (ended) => {
-          seen.push([ended, session.getState().status]);
-        },
-      });
-
-      revoke.release(answer);
-      await call;
-
-      expect(seen).toEqual([[answer === "signed-in", "authenticated"]]);
-    },
-  );
-
-  it("keeps showing signed in until the work beforePublish returns is done", async ({
-    session,
-  }) => {
-    await session.settled();
-    let finish = (): void => {};
-    let entered = (): void => {};
-    const inside = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
-    const call = session.signOut(undefined, {
-      beforePublish: () => {
-        entered();
-        return new Promise<void>((resolve) => {
-          finish = resolve;
-        });
-      },
-    });
-    await inside;
-    await new Promise((resolve) => setTimeout(resolve));
-    const meanwhile = session.getState().status;
-
-    finish();
-    await call;
-
-    expect([meanwhile, session.getState().status]).toEqual(["authenticated", "unauthenticated"]);
-  });
-
-  it("signs out even when beforePublish throws", async ({ session }) => {
-    await session.settled();
-
-    await session
-      .signOut(undefined, {
-        beforePublish: () => {
-          throw new Error("a caller's own bug");
-        },
-      })
-      .catch(() => {});
-
-    expect(session.getState().status).toBe("unauthenticated");
-  });
-
   it("changes nothing and rejects when the server refuses the revoke", async ({ session }) => {
     const before = await session.settled();
     const controller = new AbortController();
     controller.abort();
 
-    await expect(session.signOut({ signal: controller.signal })).rejects.toThrow();
+    await expect(session.signOut({ init: { signal: controller.signal } })).rejects.toThrow();
     expect(session.getState()).toBe(before);
   });
 });

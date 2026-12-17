@@ -6,6 +6,7 @@ import { initialOf, pageLanguage } from "../internal/text-case.js";
 import { applyBaseTokens, applyBrandingTokens } from "./branding-to-tokens.js";
 import { resolveApi } from "./resolve-api.js";
 import { leavesDocument } from "../internal/leaves-document.js";
+import { isHttpUrl, REFUSED } from "../internal/sign-out-target.js";
 import { SessionController } from "./session-controller.js";
 import { ZitadelConfigured, stampTheme } from "./surface.js";
 import { ThemeController, type ThemeMode } from "./theme-controller.js";
@@ -322,62 +323,33 @@ export class ZitadelLogout extends ZitadelConfigured {
   }
 
   /**
-   * Signs out and closes the menu, then navigates to `postSignOutUrl` when one
-   * is set, or otherwise stops rendering, since nobody is signed in any more.
-   * A refused `postSignOutUrl` keeps the avatar menu, which shows why; a
-   * projected template has nowhere to show it, so it stops rendering too.
+   * Signs out through the page session, which also navigates to `postSignOutUrl`. A refused
+   * `postSignOutUrl` still signs out and is shown in the open menu; a projected template has nowhere
+   * to show it, so it stops rendering.
    *
    * @returns Once the sign-out has settled and any navigation has started.
    */
   private async doLogout(): Promise<void> {
-    const closeMenu = () => {
-      this.open = false;
-    };
-    if (!(await this.session.signOut(closeMenu))) return;
-    if (this.postSignOutUrl && typeof window !== "undefined") {
-      const navigated = this.navigateTo(this.postSignOutUrl, (url) => {
-        window.location.href = url;
-      });
-      if (navigated && leavesDocument(this.postSignOutUrl)) {
-        return;
+    const target = this.postSignOutUrl;
+    const allowed = isHttpUrl(target);
+    if (!(await this.session.signOut(target && allowed ? target : undefined))) {
+      return;
+    }
+    this.open = false;
+    if (target && !allowed) {
+      this.session.errorMessage = REFUSED;
+      this.open = true;
+      if (this.templateMode) {
+        this.session.clearIdentity();
+        this.projectTemplate();
       }
-      if (!navigated) {
-        if (this.templateMode) {
-          this.session.clearIdentity();
-          this.projectTemplate();
-        }
-        return;
-      }
+      return;
+    }
+    if (target && leavesDocument(target)) {
+      return;
     }
     this.session.showSession();
     this.projectTemplate();
-  }
-
-  /**
-   * Navigates the browser to `target` when it resolves to an `http:` or
-   * `https:` URL against the document base; any other scheme (`javascript:`,
-   * `data:`, …) is refused and shown as the error message in the open menu.
-   *
-   * @param target - The app-supplied URL to navigate to.
-   * @param assign - Performs the navigation once the scheme is allowed.
-   * @returns Whether the navigation went ahead.
-   */
-  private navigateTo(target: string, assign: (url: string) => void): boolean {
-    let allowed = false;
-    try {
-      const { protocol } = new URL(target, document.baseURI);
-      allowed = protocol === "http:" || protocol === "https:";
-    } catch {
-      allowed = false;
-    }
-    if (!allowed) {
-      this.session.errorMessage = "Refused to navigate: the target URL must use http or https.";
-      this.open = true;
-      this.requestUpdate();
-      return false;
-    }
-    assign(target);
-    return true;
   }
 
   private handleSignOutClick(event: Event): void {

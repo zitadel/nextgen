@@ -541,28 +541,6 @@ describe("<zitadel-logout>", () => {
     );
   });
 
-  it("does not navigate to post-sign-out-url when removed before the sign-out answers", async () => {
-    signIn({ display: "Alice", identifier: "alice@acme.com" });
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...window.location, href: "" },
-      writable: true,
-    });
-    const element = mount();
-    element.postSignOutUrl = "https://app.test/done";
-    await flush(element);
-    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-    await element.updateComplete;
-    const signedOut = nextEvent(element, "zitadel-signout");
-
-    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    element.remove();
-    await signedOut;
-    await flush(element);
-
-    expect(window.location.href).toBe("");
-  });
-
   it("still navigates to post-sign-out-url when a zitadel-signout listener removes the widget", async () => {
     signIn({ display: "Alice", identifier: "alice@acme.com" });
     Object.defineProperty(window, "location", {
