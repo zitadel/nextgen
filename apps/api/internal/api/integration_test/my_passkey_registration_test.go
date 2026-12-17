@@ -210,8 +210,9 @@ func TestMyPasskeyRegistration(t *testing.T) {
 			"x-auth-methods": {
 				"password": { "enabled": true }
 			},
+			"x-identifier": "email",
 			"properties": {
-				"email": { "type": "string" }
+				"email": { "type": "string", "format": "email", "x-unique": "project" }
 			}
 		}`, helpers.BuiltinSchemaBaseURL))
 		userID := "user_addpk" + helpers.RandString(10)
