@@ -1342,11 +1342,10 @@ func (s *userService) GetPasswordState(ctx context.Context, input GetPasswordInp
 	ctx, end := startSpan(ctx, "UserService.GetPasswordState")
 	defer end(&err)
 
-	pins, err := runtimePins(ctx, domain.ReleasePointerKindSchema)
-	if errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
-		pins = nil
-	} else if err != nil {
-		return nil, false, err
+	// No release on the context pins nothing, the same as an empty pin set.
+	var pins domain.ReleasePins
+	if resolution := RuntimeResolutionFromContext(ctx); resolution != nil && resolution.Release != nil {
+		pins = resolution.Release.Pins(domain.ReleasePointerKindSchema)
 	}
 	stmts := s.v2Pool.Statements()
 	user, err := stmts.GetUser(ctx, database.And(
