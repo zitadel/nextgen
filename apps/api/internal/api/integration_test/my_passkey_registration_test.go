@@ -35,6 +35,8 @@ func TestMyPasskeyRegistration(t *testing.T) {
     }`, `"password": {
       "enabled": true
     }`, 1)
+	withPasswords = strings.Replace(withPasswords, `"x-auth-methods"`, `"x-identifier": "email", "x-auth-methods"`, 1)
+	withPasswords = strings.Replace(withPasswords, `"x-unique": "team"`, `"x-unique": "project"`, 1)
 	require.NotEqual(t, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema, withPasswords)
 	schemaURL := harness.CreateUserSchema(t, project, withPasswords)
 	stmts := harness.EnsureServiceDB(t).Statements()
