@@ -94,9 +94,9 @@ type Handler interface {
 	//
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-	// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-	// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-	// token with that scope. An empty kind needs no scope.
+	// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
+	// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
+	// Request a token with that scope. An empty kind needs no scope.
 	//
 	// Building a release does not deploy it. A release is not tied to an origin, and the same release can
 	// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -136,9 +136,9 @@ type Handler interface {
 	//
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-	// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-	// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-	// token with that scope. An empty kind needs no scope.
+	// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
+	// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
+	// Request a token with that scope. An empty kind needs no scope.
 	//
 	// Building a release does not deploy it. A release is not tied to an origin, and the same release can
 	// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -3191,15 +3191,15 @@ type Handler interface {
 	// refused when it is released. On the platform project, the block lets an organization's people use
 	// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
 	// connection at most: a second `id_jag` block with the same issuer is refused with
-	// `409 idp.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
+	// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
 	// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
-	// `idp_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled` to
-	// `false` to turn Cross App Access off.
+	// `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
+	// to `false` to turn Cross App Access off.
 	//
-	// The document is validated against the `idp-connection.json` schema before anything is stored. The
-	// rules the server applies when it starts a sign-in then run on the document, so a document that could
-	// never start one is refused here with `idp.endpoints_partial`: the OIDC block sets an endpoint
-	// without the others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
+	// The document is validated against the `connection.json` schema before anything is stored. The rules
+	// the server applies when it starts a sign-in then run on the document, so a document that could never
+	// start one is refused here with `conn.endpoints_partial`: the OIDC block sets an endpoint without the
+	// others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
 	// `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
 	// `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
 	// the missing endpoints.
@@ -3308,15 +3308,15 @@ type Handler interface {
 	// refused when it is released. On the platform project, the block lets an organization's people use
 	// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
 	// connection at most: a second `id_jag` block with the same issuer is refused with
-	// `409 idp.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
+	// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
 	// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
-	// `idp_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled` to
-	// `false` to turn Cross App Access off.
+	// `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
+	// to `false` to turn Cross App Access off.
 	//
-	// The document is validated against the `idp-connection.json` schema before anything is stored. The
-	// rules the server applies when it starts a sign-in then run on the document, so a document that could
-	// never start one is refused here with `idp.endpoints_partial`: the OIDC block sets an endpoint
-	// without the others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
+	// The document is validated against the `connection.json` schema before anything is stored. The rules
+	// the server applies when it starts a sign-in then run on the document, so a document that could never
+	// start one is refused here with `conn.endpoints_partial`: the OIDC block sets an endpoint without the
+	// others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
 	// `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
 	// `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
 	// the missing endpoints.
@@ -3469,8 +3469,8 @@ type Handler interface {
 	//
 	// Delegations of every state are returned, revoked and expired ones too; each says whether it is
 	// `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
-	// `user_id`, `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
-	// `created_at` or `expires_at` with a comparison.
+	// `user_id`, `client_id`, `connection_id`, `resource`, `type`, `issuer` or `active` with `equals`, and
+	// by `created_at` or `expires_at` with a comparison.
 	//
 	// Requires the `delegation.read` scope and the admin role on the project.
 	//
@@ -3512,8 +3512,8 @@ type Handler interface {
 	//
 	// Delegations of every state are returned, revoked and expired ones too; each says whether it is
 	// `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
-	// `user_id`, `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
-	// `created_at` or `expires_at` with a comparison.
+	// `user_id`, `client_id`, `connection_id`, `resource`, `type`, `issuer` or `active` with `equals`, and
+	// by `created_at` or `expires_at` with a comparison.
 	//
 	// Requires the `delegation.read` scope and the admin role on the project.
 	//
@@ -4143,7 +4143,7 @@ type Handler interface {
 	//  - `team`: its name
 	//  - `schema`: the `title` and the `objectType` of a user schema
 	//  - `flow_definition`: its name
-	//  - `idp`: the `slug` and the `display_name` of an identity provider connection
+	//  - `connection`: the `slug` and the `display_name` of a connection
 	//  - `application`: the `slug` and the `name` of an application, at its newest revision
 	//
 	// A user matches from the start of a value. Every other type matches from the start of a name or of a
@@ -4161,8 +4161,9 @@ type Handler interface {
 	// Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 	// preview secret is refused, as on every management operation. An access token issued for a person
 	// also needs the read scope of each type it names in `types`, the one that type's own list names:
-	// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `idp.read` or `application.read`.
-	// Without one the request answers `403` `auth.scope_insufficient` and names the scope.
+	// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `connection.read` or
+	// `application.read`. Without one the request answers `403` `auth.scope_insufficient` and names the
+	// scope.
 	//
 	// Results come best match first, at most `limit_per_type` of each type across every searched project,
 	// and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page

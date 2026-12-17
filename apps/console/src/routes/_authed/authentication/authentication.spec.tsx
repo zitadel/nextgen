@@ -84,7 +84,7 @@ const LOGIN_FLOW = {
 
 /**
  * The reads both screens make. `idps` is what the query answers, or `403` for
- * a caller without `idp.read`. Returns the bodies the query was sent, so a
+ * a caller without `connection.read`. Returns the bodies the query was sent, so a
  * spec can assert on the sorting.
  */
 function serve({
@@ -102,7 +102,10 @@ function serve({
       const body = (await request.json()) as Record<string, unknown>;
       bodies.push(body);
       if (idps === 403) {
-        return HttpResponse.json({ code: "idp.permission_denied", message: "no" }, { status: 403 });
+        return HttpResponse.json(
+          { code: "conn.permission_denied", message: "no" },
+          { status: 403 },
+        );
       }
       return HttpResponse.json({ connections: idps });
     }),
@@ -114,7 +117,7 @@ function serve({
       );
       return found
         ? HttpResponse.json(found)
-        : HttpResponse.json({ code: "idp.not_found", message: "not found" }, { status: 404 });
+        : HttpResponse.json({ code: "conn.not_found", message: "not found" }, { status: 404 });
     }),
   );
   return bodies;
@@ -221,7 +224,7 @@ describe("authentication screen", () => {
     );
   });
 
-  it("without idp.read, hides the Identity providers tab and shows raw slugs", async () => {
+  it("without connection.read, hides the Identity providers tab and shows raw slugs", async () => {
     serve({ idps: 403 });
     const router = await renderAt("/authentication?tab=identity-providers");
 

@@ -9,7 +9,7 @@ import type { IdpConnection, UserIdentityLink, Passkey } from "./model";
  * as shown, and the slugs schemas and flows reference resolved from it. Or
  * `null` when the caller may not read them.
  *
- * `null` is the screen's only signal for `idp.read`: the console has no
+ * `null` is the screen's only signal for `connection.read`: the console has no
  * effective-permissions read, so the refusal itself is the answer (the same
  * reading `fetchUsers` gives a refused expansion). It hides the Identity
  * providers tab and leaves the Sign-in tab on raw slugs. Any other failure is

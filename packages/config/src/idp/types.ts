@@ -68,7 +68,7 @@ export function validated<T>(parsed: Parsed<T>): T {
 const ok = <T>(value: T): Parsed<T> => ({ ok: true, value });
 const refuse = <T>(problem: string): Parsed<T> => ({ ok: false, problem });
 
-/** The shape a slug must have, as `idp-connection.json` states it. */
+/** The shape a slug must have, as `connection.json` states it. */
 const SLUG_PATTERN = new RegExp(connectionLimits.slug.pattern ?? "^$");
 const SLUG_MAX = connectionLimits.slug.maxLength ?? 0;
 const DISPLAY_NAME_MAX = connectionLimits.displayName.maxLength ?? 0;

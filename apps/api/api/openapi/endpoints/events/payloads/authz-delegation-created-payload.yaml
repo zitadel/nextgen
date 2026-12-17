@@ -11,7 +11,7 @@ required:
   - resource
   - scopes
   - issuer
-  - idp_id
+  - connection_id
   - expires_at
 properties:
   type:
@@ -40,7 +40,7 @@ properties:
   issuer:
     type: string
     description: The issuer of the identity assertion it was given on.
-  idp_id:
+  connection_id:
     type: string
     description: The identity provider connection with an `id_jag` block whose issuer signed the assertion.
   expires_at:

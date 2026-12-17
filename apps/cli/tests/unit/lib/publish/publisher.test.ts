@@ -28,7 +28,7 @@ import { rejectionOf } from "@tests/helpers/thrown-value";
  * A bundle already built and checked, as `prepare` hands one over.
  */
 const PREPARED: PreparedRelease = {
-  bundle: { schemas: [], flow_definitions: [], idps: [] },
+  bundle: { schemas: [], flow_definitions: [], connections: [] },
   resourceCount: 0,
   report: {},
   warnings: [],
@@ -130,7 +130,7 @@ function listing(...slugs: readonly string[]) {
 /**
  * A connection listing the token may not read.
  */
-const REFUSED_LISTING = refusal(403, "idp.permission_denied");
+const REFUSED_LISTING = refusal(403, "conn.permission_denied");
 
 /**
  * A connection listing that fails with something that is not a server answer:

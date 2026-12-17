@@ -51,7 +51,7 @@ describe("IdpService.deployedSlugs", () => {
   });
 
   it("answers undefined when the listing cannot be read", async ({ server, client }) => {
-    answering(server, "queryConnections", refusal(403, "idp.permission_denied"));
+    answering(server, "queryConnections", refusal(403, "conn.permission_denied"));
 
     expect(await new IdpService(client, "proj_1").deployedSlugs()).toBeUndefined();
   });

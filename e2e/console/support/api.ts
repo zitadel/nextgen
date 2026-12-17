@@ -81,7 +81,7 @@ export async function createIdpConnection(
 ): Promise<{ id: string }> {
   return withErrorBody(
     zitadel.api.publishConnection(zitadel.handle.projectId, {
-      idp: {
+      connection: {
         ...idp,
         protocol: "oidc",
         oidc: {

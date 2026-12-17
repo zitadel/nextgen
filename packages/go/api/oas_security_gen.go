@@ -195,10 +195,10 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"branding.read",
 	},
 	GetConnectionOperation: []string{
-		"idp.read",
+		"connection.read",
 	},
 	GetConnectionRevisionOperation: []string{
-		"idp.read",
+		"connection.read",
 	},
 	GetDelegationOperation: []string{
 		"delegation.read",
@@ -252,10 +252,10 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"branding.read",
 	},
 	GetPlatformConnectionOperation: []string{
-		"idp.read",
+		"connection.read",
 	},
 	GetPlatformConnectionRevisionOperation: []string{
-		"idp.read",
+		"connection.read",
 	},
 	GetPlatformDelegationOperation: []string{
 		"delegation.read",
@@ -342,7 +342,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"branding.read",
 	},
 	ListConnectionRevisionsOperation: []string{
-		"idp.read",
+		"connection.read",
 	},
 	ListDeploymentVariablesOperation: []string{
 		"deployment.read",
@@ -403,7 +403,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"branding.read",
 	},
 	ListPlatformConnectionRevisionsOperation: []string{
-		"idp.read",
+		"connection.read",
 	},
 	ListPlatformDeploymentVariablesOperation: []string{
 		"deployment.read",
@@ -487,7 +487,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"branding.write",
 	},
 	PublishConnectionOperation: []string{
-		"idp.write",
+		"connection.write",
 	},
 	PublishFlowDefinitionOperation: []string{
 		"flow_definition.write",
@@ -499,7 +499,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"branding.write",
 	},
 	PublishPlatformConnectionOperation: []string{
-		"idp.write",
+		"connection.write",
 	},
 	PublishPlatformFlowDefinitionOperation: []string{
 		"flow_definition.write",
@@ -520,7 +520,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"application.read",
 	},
 	QueryConnectionsOperation: []string{
-		"idp.read",
+		"connection.read",
 	},
 	QueryDelegationsOperation: []string{
 		"delegation.read",
@@ -529,7 +529,7 @@ var oauth2ScopesOAuth2 = map[string][]string{
 		"application.read",
 	},
 	QueryPlatformConnectionsOperation: []string{
-		"idp.read",
+		"connection.read",
 	},
 	QueryPlatformDelegationsOperation: []string{
 		"delegation.read",

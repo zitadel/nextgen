@@ -85,8 +85,8 @@ describe("zitadel resources", () => {
     ).data.items.find((resource) => resource.topic === "connection");
     const field = (name: string) => idps?.create_fields?.find((entry) => entry.name === name);
 
-    // The fields are the connection's own, as `.zitadel/idps/<slug>.json` spells them.
-    expect(idps?.document_root).toBe("idp");
+    // The fields are the connection's own, as `.zitadel/connections/<slug>.json` spells them.
+    expect(idps?.document_root).toBe("connection");
     expect(idps?.create_fields).toHaveLength(23);
     expect(field("oidc.issuer")).toMatchObject({
       flag: "--oidc-issuer",

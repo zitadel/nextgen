@@ -5,7 +5,7 @@ export type SearchResultType =
   | "application"
   | "schema"
   | "flow_definition"
-  | "idp";
+  | "connection";
 
 /** One match: a reference to a resource, not the resource. */
 export interface SearchHit {
@@ -46,7 +46,7 @@ export const OTHER_TYPES = [
   "application",
   "schema",
   "flow_definition",
-  "idp",
+  "connection",
 ] as const satisfies readonly SearchResultType[];
 
 /** The server matches users from this many characters; a shorter search is not sent. */

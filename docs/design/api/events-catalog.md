@@ -168,7 +168,7 @@ event's payload equals its `correlation_id`.
   `auth.sso.exchange.succeeded`.
 - A credential or an identity of a user: `auth.factor.password.set`,
   `auth.factor.passkey.enrolled`, `auth.factor.passkey.removed`,
-  `auth.factor.passkey.renamed`, `idp.identity_link.created`.
+  `auth.factor.passkey.renamed`, `connection.identity_link.created`.
 - A role assignment to a user: `role_assignment.created`, `role_assignment.deleted`.
 - A delegation of a user's authority: `authz.delegation.created`,
   `authz.delegation.revoked`.
@@ -238,9 +238,9 @@ tracked below.
 | `CreateTeam` | `team.created` | `admin` | `team` | `name` |
 | `UpdateTeam` | `team.updated` | `admin` | `team` | delta: `name` |
 | `DeactivateTeam` (when status changed) | `team.deactivated` | `admin` | `team` | _(empty)_ |
-| jwt-bearer grant on the platform issuer with an identity assertion (ID-JAG) of the issuer of an identity provider connection with an `id_jag` block | `authz.delegation.created` | `authz` | `delegation` | `type` (`id_jag`), `client_id`, `grantor`, `resource`, `scopes`, `issuer`, `idp_id`, `expires_at`; envelope `user_id` is the user acted for, `client_id` the client; an `auth.token.issued` follows |
-| `revokeDelegation` (when the delegation was not revoked yet, an expired one included) | `authz.delegation.revoked` | `authz` | `delegation` | `reason` (`admin_revoked`), `client_id`, `grantor`, `issuer`, `idp_id`; envelope `user_id` is the user acted for, actor and `client_id` the request's |
-| `publishConnection` revising a Cross App Access connection (one event per delegation granted on it not revoked yet) | `authz.delegation.revoked` | `authz` | `delegation` | as above, `reason` `idp_revised` |
+| jwt-bearer grant on the platform issuer with an identity assertion (ID-JAG) of the issuer of an identity provider connection with an `id_jag` block | `authz.delegation.created` | `authz` | `delegation` | `type` (`id_jag`), `client_id`, `grantor`, `resource`, `scopes`, `issuer`, `connection_id`, `expires_at`; envelope `user_id` is the user acted for, `client_id` the client; an `auth.token.issued` follows |
+| `revokeDelegation` (when the delegation was not revoked yet, an expired one included) | `authz.delegation.revoked` | `authz` | `delegation` | `reason` (`admin_revoked`), `client_id`, `grantor`, `issuer`, `connection_id`; envelope `user_id` is the user acted for, actor and `client_id` the request's |
+| `publishConnection` revising a Cross App Access connection (one event per delegation granted on it not revoked yet) | `authz.delegation.revoked` | `authz` | `delegation` | as above, `reason` `connection_revised` |
 | `createTeamMembership` / `deleteTeamMembership` (when the membership changed) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` |
 | `createUser` with a team, and the personal team a person's first sign-in to the platform creates (`EnsurePersonalTeam`) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` (`active`) |
 | `DeactivateTeam` and `DeleteUserByID` ending memberships (one event per membership that was not removed already: the team's own and those of the users it deactivates; the deleted user's) | `team.membership.updated` | `admin` | `team` | `user_id`, `team_id`, `status` (`removed`) |
@@ -290,12 +290,12 @@ tracked below.
 | A policy gate admits its operation, written the same way when it decides, when the server records every decision | `policy.evaluate.allowed` | `policy` | `policy` | `operation`, `revision_id` |
 | ReleaseService create | `release.created` | `admin` | `release` | `content_hash`, `message`, `git_sha`, `git_dirty`, `pointers` |
 | ReleaseService revoke | `release.revoked` | `admin` | `release` | `content_hash` |
-| IDPConnectionService create (new slug) | `idp.created` | `admin` | `idp_connection` | `slug`, `protocol`, `template`, `display_name`, `revision_id` |
-| IDPConnectionService revise (existing slug) | `idp.updated` | `admin` | `idp_connection` | `revision_id`; delta: `display_name`, `template` (when changed) |
+| IDPConnectionService create (new slug) | `connection.created` | `admin` | `connection` | `slug`, `protocol`, `template`, `display_name`, `revision_id` |
+| IDPConnectionService revise (existing slug) | `connection.updated` | `admin` | `connection` | `revision_id`; delta: `display_name`, `template` (when changed) |
 | ApplicationService create (new slug; a release build for a declared one) | `application.created` | `admin` | `application` | `slug`, `name`, `client_ids[]`, `revision_id` |
 | ApplicationService revise (existing slug; a release build for a declared one) | `application.updated` | `admin` | `application` | `revision_id`; delta: `name` (when changed), `client_ids[]` (the clients the revision added) |
 | ApplicationService retry of a keyed `POST /applications` (same `Idempotency-Key` and body; none when no client is rotated), and `rotateApplicationClientSecret` (one client) | `application.client_secret.rotated` | `admin` | `application` | `client_ids[]` (the clients whose secrets were replaced), `revision_id` (the newest), `previous_secrets_end_at` |
-| `CreateIDPIdentityLink` (SSO sign-in creates the user and links the provider account, same TX) | `idp.identity_link.created` | `entity` | `idp_identity_link` | `connection_id`, `user_id` (secondary; never the provider subject or claims) |
+| `CreateIDPIdentityLink` (SSO sign-in creates the user and links the provider account, same TX) | `connection.identity_link.created` | `entity` | `identity_link` | `connection_id`, `user_id` (secondary; never the provider subject or claims) |
 | DeploymentService create (deploy and rollback alike; one event per deployment, whatever the number of targets) | `deployment.created` | `admin` | `deployment` | `release_id`, `targets`, `reason`, `message`, `rollback_to` |
 | VariableService set (one event per row written; entering and replacing are the same event, since the value is the only difference and it never appears; a value written for both kinds is two rows) | `variable.set` | `entity` | `variable` | `kind` (with `entity_id`, the row key), `secret` |
 | VariableService delete, a `null` in a patch, or a secret patched without a kind clearing its preview value (one event per row actually removed; a name the project did not hold emits nothing) | `variable.removed` | `entity` | `variable` | `kind` (no `secret`: a removal learns nothing about the row) |

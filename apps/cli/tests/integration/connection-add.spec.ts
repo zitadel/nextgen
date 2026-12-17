@@ -134,9 +134,9 @@ const HAND_EDITED_WARNING = "steps.password has been edited by hand";
  * What the command warns when a flag differs from the connection it keeps.
  */
 const SCOPES_NOT_APPLIED =
-  ".zitadel/idps/acme-sso.json already exists, so the scopes you gave was not applied. Edit the file to change it.";
+  ".zitadel/connections/acme-sso.json already exists, so the scopes you gave was not applied. Edit the file to change it.";
 const DISPLAY_NAME_NOT_APPLIED =
-  ".zitadel/idps/acme-sso.json already exists, so the display name you gave was not applied. Edit the file to change it.";
+  ".zitadel/connections/acme-sso.json already exists, so the display name you gave was not applied. Edit the file to change it.";
 
 /**
  * A display name with an escape sequence in it.
@@ -401,11 +401,11 @@ describe("connection add", () => {
               connection: {
                 action: "create",
                 slug: provider.slug,
-                file: `.zitadel/idps/${provider.slug}.json`,
+                file: `.zitadel/connections/${provider.slug}.json`,
                 ...DEFAULT_CONNECTION,
               },
               callback_uri: `http://localhost:3000/__nextgen/idp/${provider.slug}/callback`,
-              changed: [SCHEMA_FILE, FLOW_FILE, `.zitadel/idps/${provider.slug}.json`],
+              changed: [SCHEMA_FILE, FLOW_FILE, `.zitadel/connections/${provider.slug}.json`],
               notices: [],
               client_id: { variable: `${provider.variables}_CLIENT_ID`, published: "stored" },
               secret: { variable: `${provider.variables}_CLIENT_SECRET`, published: "stored" },
@@ -500,7 +500,7 @@ describe("connection add", () => {
                 connection: {
                   action: "reuse",
                   slug: provider.slug,
-                  file: `.zitadel/idps/${provider.slug}.json`,
+                  file: `.zitadel/connections/${provider.slug}.json`,
                   ...DEFAULT_CONNECTION,
                 },
                 callback_uri: `http://localhost:3000/__nextgen/idp/${provider.slug}/callback`,
@@ -655,7 +655,7 @@ describe("connection add", () => {
               connection: {
                 action: "reuse",
                 slug: GOOGLE,
-                file: ".zitadel/idps/google.json",
+                file: ".zitadel/connections/google.json",
                 ...DEFAULT_CONNECTION,
               },
               callback_uri: "http://localhost:3000/__nextgen/idp/google/callback",
@@ -714,11 +714,11 @@ describe("connection add", () => {
               connection: {
                 action: "create",
                 slug: GOOGLE,
-                file: ".zitadel/idps/google.json",
+                file: ".zitadel/connections/google.json",
                 ...DEFAULT_CONNECTION,
               },
               callback_uri: "http://localhost:3000/__nextgen/idp/google/callback",
-              changed: [SCHEMA_FILE, FLOW_FILE, ".zitadel/idps/google.json"],
+              changed: [SCHEMA_FILE, FLOW_FILE, ".zitadel/connections/google.json"],
               notices: [
                 { severity: "warning", message: expect.stringContaining(HAND_EDITED_WARNING) },
               ],
@@ -780,11 +780,11 @@ describe("connection add", () => {
               connection: {
                 action: "create",
                 slug: GOOGLE,
-                file: ".zitadel/idps/google.json",
+                file: ".zitadel/connections/google.json",
                 ...DEFAULT_CONNECTION,
               },
               callback_uri: "http://localhost:3000/__nextgen/idp/google/callback",
-              changed: [SCHEMA_FILE, FLOW_FILE, ".zitadel/idps/google.json"],
+              changed: [SCHEMA_FILE, FLOW_FILE, ".zitadel/connections/google.json"],
               notices: [],
               client_id: { variable: "GOOGLE_CLIENT_ID", published: "stored" },
               secret: { variable: "GOOGLE_CLIENT_SECRET", published: "stored" },
@@ -900,7 +900,7 @@ describe("connection add", () => {
               connection: {
                 action: "reuse",
                 slug: ACME.slug,
-                file: ".zitadel/idps/acme-sso.json",
+                file: ".zitadel/connections/acme-sso.json",
                 ...DEFAULT_CONNECTION,
               },
               callback_uri: "http://localhost:3000/__nextgen/idp/acme-sso/callback",
@@ -934,7 +934,7 @@ describe("connection add", () => {
               connection: {
                 action: "reuse",
                 slug: ACME.slug,
-                file: ".zitadel/idps/acme-sso.json",
+                file: ".zitadel/connections/acme-sso.json",
                 ...DEFAULT_CONNECTION,
                 scopes: ["openid", "groups"],
               },
@@ -971,7 +971,7 @@ describe("connection add", () => {
               connection: {
                 action: "reuse",
                 slug: ACME.slug,
-                file: ".zitadel/idps/acme-sso.json",
+                file: ".zitadel/connections/acme-sso.json",
                 ...DEFAULT_CONNECTION,
               },
               callback_uri: "http://localhost:3000/__nextgen/idp/acme-sso/callback",
@@ -1004,7 +1004,7 @@ describe("connection add", () => {
               connection: {
                 action: "reuse",
                 slug: ACME.slug,
-                file: ".zitadel/idps/acme-sso.json",
+                file: ".zitadel/connections/acme-sso.json",
                 ...DEFAULT_CONNECTION,
               },
               callback_uri: "http://localhost:3000/__nextgen/idp/acme-sso/callback",
@@ -1035,10 +1035,10 @@ describe("connection add", () => {
             command: "connection:add",
             source: MOCK_SERVER_URL,
             code: "E_CONFLICT",
-            message: ".zitadel/idps/acme-sso.json and acme_sso both use ACME_SSO_CLIENT_ID",
+            message: ".zitadel/connections/acme-sso.json and acme_sso both use ACME_SSO_CLIENT_ID",
             hint: "Point one of them at a variable of its own, then run the command again.",
             details: {
-              file: ".zitadel/idps/acme-sso.json",
+              file: ".zitadel/connections/acme-sso.json",
               slug: "acme_sso",
               other_slug: "acme-sso",
               variable: "ACME_SSO_CLIENT_ID",
@@ -1063,10 +1063,10 @@ describe("connection add", () => {
             source: MOCK_SERVER_URL,
             code: "E_CONFLICT",
             message:
-              ".zitadel/idps/acme-sso.json is already named acme-sso and connects to https://sso.acme.example, not https://sso.other.example",
+              ".zitadel/connections/acme-sso.json is already named acme-sso and connects to https://sso.acme.example, not https://sso.other.example",
             hint: "An applied connection keeps its issuer, and the server compares it exactly, so even a trailing slash names another provider. Choose another slug for this connection, then move the schemas and flows that name the old one to it.",
             details: {
-              file: ".zitadel/idps/acme-sso.json",
+              file: ".zitadel/connections/acme-sso.json",
               slug: "acme-sso",
               issuer: "https://sso.other.example",
               existing_issuer: "https://sso.acme.example",
@@ -1161,11 +1161,11 @@ describe("connection add", () => {
               connection: {
                 action: "create",
                 slug: ACME.slug,
-                file: ".zitadel/idps/acme-sso.json",
+                file: ".zitadel/connections/acme-sso.json",
                 ...DEFAULT_CONNECTION,
               },
               callback_uri: "http://localhost:3000/__nextgen/idp/acme-sso/callback",
-              changed: [SCHEMA_FILE, FLOW_FILE, ".zitadel/idps/acme-sso.json"],
+              changed: [SCHEMA_FILE, FLOW_FILE, ".zitadel/connections/acme-sso.json"],
               notices: [],
               client_id: { variable: "ACME_SSO_CLIENT_ID", published: "stored" },
               secret: { variable: "ACME_SSO_CLIENT_SECRET", published: "stored" },
@@ -1341,11 +1341,11 @@ describe("connection add", () => {
               connection: {
                 action: "create",
                 slug: GOOGLE,
-                file: ".zitadel/idps/google.json",
+                file: ".zitadel/connections/google.json",
                 ...DEFAULT_CONNECTION,
               },
               callback_uri: "http://localhost:3000/__nextgen/idp/google/callback",
-              changed: [SCHEMA_FILE, FLOW_FILE, ".zitadel/idps/google.json"],
+              changed: [SCHEMA_FILE, FLOW_FILE, ".zitadel/connections/google.json"],
               notices: [],
               client_id: null,
               secret: null,
@@ -1514,7 +1514,7 @@ describe("connection add", () => {
 
         const result = await app.enableSsoRendered(GOOGLE, CREDENTIALS);
 
-        expect(result).toPrint("Wrote .zitadel/idps/google.json");
+        expect(result).toPrint("Wrote .zitadel/connections/google.json");
       });
 
       it("says to deploy it, once", async () => {

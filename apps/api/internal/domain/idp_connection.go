@@ -7,14 +7,14 @@ import (
 	"time"
 )
 
-// PrefixIDPConnection namespaces connection ids ("idp_01KWH3B..."), the id an
+// PrefixIDPConnection namespaces connection ids ("conn_01KWH3B..."), the id an
 // identity link references.
-const PrefixIDPConnection ResourcePrefix = "idp"
+const PrefixIDPConnection ResourcePrefix = "conn"
 
-// PrefixIDPConnectionRevision namespaces revision ids ("idprev_01KWH3B..."),
+// PrefixIDPConnectionRevision namespaces revision ids ("connrev_01KWH3B..."),
 // what attempts and releases pin. A revision is a row of its own, so it carries
 // its own prefix rather than reusing the connection's.
-const PrefixIDPConnectionRevision ResourcePrefix = "idprev"
+const PrefixIDPConnectionRevision ResourcePrefix = "connrev"
 
 func ErrIDPConnectionNotFound() Error {
 	return newError(PrefixIDPConnection.ErrorCodePrefix("not_found"), "identity provider connection: not found", nil, nil)

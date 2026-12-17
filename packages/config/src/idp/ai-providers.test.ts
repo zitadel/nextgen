@@ -10,7 +10,7 @@ import { ClaudeProvider } from "./claude.js";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const validateConnection = new Ajv2020({ strict: false, validateFormats: false }).compile(
-  JSON.parse(readFileSync(join(packageRoot, "meta-schemas/idp-connection.json"), "utf8")) as object,
+  JSON.parse(readFileSync(join(packageRoot, "meta-schemas/connection.json"), "utf8")) as object,
 );
 
 const PROFILE_SCHEMA_PROPERTIES = ["email", "givenName", "familyName"];
@@ -20,7 +20,7 @@ describe("the Claude connection", () => {
   const connection = () =>
     new ClaudeProvider().connection({ schemaProperties: PROFILE_SCHEMA_PROPERTIES });
 
-  it("passes idp-connection.json", () => {
+  it("passes connection.json", () => {
     expect(validateConnection(connection())).toBe(true);
   });
 
@@ -59,7 +59,7 @@ describe("the ChatGPT connection", () => {
   const connection = () =>
     new ChatGptProvider().connection({ schemaProperties: PROFILE_SCHEMA_PROPERTIES });
 
-  it("passes idp-connection.json", () => {
+  it("passes connection.json", () => {
     expect(validateConnection(connection())).toBe(true);
   });
 

@@ -14,7 +14,7 @@ properties:
     description: |
       A unique ID, generated when the identity provider is created and shared
       by every revision. The identity links reference this ID.
-    example: idp_01KWH3B72K7M7F0N9WD3P2E4YM
+    example: conn_01KWH3B72K7M7F0N9WD3P2E4YM
   revision_id:
     type: string
     description: |
@@ -22,7 +22,7 @@ properties:
       attempts and releases. `getConnection` (`GET /connections/{connection_id}`) and `queryConnections` (`POST /connections/query`)
       return the newest one; `getConnectionRevision` (`GET /connections/revisions/{revision_id}`)
       (`GET /connections/revisions/{revision_id}`) returns the requested revision.
-    example: idprev_01KWH3B72K7M7F0N9WD3P2E4YN
+    example: connrev_01KWH3B72K7M7F0N9WD3P2E4YN
   slug:
     type: string
     description: |

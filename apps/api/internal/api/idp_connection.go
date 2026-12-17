@@ -21,7 +21,7 @@ func (h *Handler) PublishConnection(ctx context.Context, req *api.PublishConnect
 	}
 	// The stored document is the decoded request written back out, so the
 	// defaults the decoder filled in are part of the revision.
-	document, err := req.Idp.MarshalJSON()
+	document, err := req.Connection.MarshalJSON()
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to encode identity provider connection")
 	}

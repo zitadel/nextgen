@@ -97,10 +97,10 @@ var payloadByEventType = map[string]string{
 	"application.updated":               "application-payload.yaml",
 	"application.client_secret.rotated": "application-payload.yaml",
 
-	"idp.created": "idp-payload.yaml",
-	"idp.updated": "idp-payload.yaml",
+	"connection.created": "connection-payload.yaml",
+	"connection.updated": "connection-payload.yaml",
 
-	"idp.identity_link.created": "idp-identity-link-created-payload.yaml",
+	"connection.identity_link.created": "connection-identity-link-created-payload.yaml",
 
 	"deployment.created": "deployment-created-payload.yaml",
 
@@ -271,11 +271,11 @@ var webhookByEventType = map[string]webhookDoc{
 		"the clients the first request created. The payload holds those clients, the application's newest revision " +
 		"and when the secrets they held before stop working; the event's actor is who replaced them."},
 
-	"idp.created": {description: "An identity provider (IdP) connection was created."},
-	"idp.updated": {description: "An IdP connection was revised. The payload holds the new " +
+	"connection.created": {description: "A connection was created."},
+	"connection.updated": {description: "A connection was revised. The payload holds the new " +
 		"revision and the fields that changed."},
 
-	"idp.identity_link.created": {description: "A user was created by a sign-in through an identity provider (SSO) " +
+	"connection.identity_link.created": {description: "A user was created by a sign-in through an identity provider (SSO) " +
 		"and linked to the provider account."},
 
 	"deployment.created": {description: "A release was deployed, or a deployment rolled back. One event " +

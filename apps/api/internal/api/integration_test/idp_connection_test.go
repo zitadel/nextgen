@@ -65,7 +65,7 @@ func (f idpFixture) projectID() api.ProjectID { return api.ProjectID(f.project.I
 
 func (f idpFixture) put(t *testing.T, idp api.Connection) api.PublishConnectionRes {
 	t.Helper()
-	resp, err := f.client.PublishConnection(t.Context(), &api.PublishConnectionRequest{Idp: idp}, api.PublishConnectionParams{ProjectID: f.projectID()})
+	resp, err := f.client.PublishConnection(t.Context(), &api.PublishConnectionRequest{Connection: idp}, api.PublishConnectionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	return resp
 }
@@ -228,22 +228,22 @@ func TestCreateIdpRejectsInvalidDocuments(t *testing.T) {
 	}{
 		{
 			name:     "a literal client secret",
-			body:     `{"idp":{"slug":"literal","protocol":"oidc","display_name":"X","oidc":{` + oidcBlock + `,"client_secret":"hunter2"}}}`,
-			property: "idp.oidc.client_secret",
+			body:     `{"connection":{"slug":"literal","protocol":"oidc","display_name":"X","oidc":{` + oidcBlock + `,"client_secret":"hunter2"}}}`,
+			property: "connection.oidc.client_secret",
 		},
 		{
 			name:     "a cleartext endpoint",
-			body:     `{"idp":{"slug":"cleartext","protocol":"oidc","display_name":"X","oidc":{"issuer":"http://accounts.example.com","client_id":"id","scopes":["openid"],"client_secret":"${{ S }}"}}}`,
-			property: "idp.oidc.issuer",
+			body:     `{"connection":{"slug":"cleartext","protocol":"oidc","display_name":"X","oidc":{"issuer":"http://accounts.example.com","client_id":"id","scopes":["openid"],"client_secret":"${{ S }}"}}}`,
+			property: "connection.oidc.issuer",
 		},
 		{
 			name:     "a protocol without its block",
-			body:     `{"idp":{"slug":"blockless","protocol":"oidc","display_name":"X"}}`,
+			body:     `{"connection":{"slug":"blockless","protocol":"oidc","display_name":"X"}}`,
 			property: "oidc",
 		},
 		{
 			name: "an oauth2 connection",
-			body: `{"idp":{"slug":"github","protocol":"oauth2","display_name":"GitHub","subject_claim":"id","oauth2":{` +
+			body: `{"connection":{"slug":"github","protocol":"oauth2","display_name":"GitHub","subject_claim":"id","oauth2":{` +
 				`"authorization_endpoint":"https://github.com/login/oauth/authorize","token_endpoint":"https://github.com/login/oauth/access_token",` +
 				`"userinfo_endpoint":"https://api.github.com/user","client_id":"id","client_secret":"${{ S }}"}}}`,
 			// The request decoder refuses the unknown oauth2 block before the
@@ -251,7 +251,7 @@ func TestCreateIdpRejectsInvalidDocuments(t *testing.T) {
 		},
 		{
 			name:     "a strategy pointer",
-			body:     `{"idp":{"slug":"pointer","protocol":"oidc","display_name":"X","verified_claims":{"email":"$supplementary_fetch"},"oidc":{` + oidcBlock + `,"client_secret":"${{ S }}"}}}`,
+			body:     `{"connection":{"slug":"pointer","protocol":"oidc","display_name":"X","verified_claims":{"email":"$supplementary_fetch"},"oidc":{` + oidcBlock + `,"client_secret":"${{ S }}"}}}`,
 			property: "verified_claims",
 		},
 	}
@@ -423,7 +423,7 @@ func TestIdpRevisions(t *testing.T) {
 	other := newIdpFixture(t)
 	foreign := other.create(t, helpers.OIDCConnection("foreign"))
 	for name, ids := range map[string]struct{ id, revisionID string }{
-		"an unknown id":                {"idp_does_not_exist", "idprev_does_not_exist"},
+		"an unknown id":                {"idp_does_not_exist", "connrev_does_not_exist"},
 		"another project's connection": {foreign.ID, foreign.RevisionID},
 	} {
 		t.Run(name+" is not found", func(t *testing.T) {
@@ -536,7 +536,7 @@ func TestQueryConnectionsPartialGrant(t *testing.T) {
 	hiddenRevision := f.getRevision(t, hidden.RevisionID)
 	require.IsType(t, &api.GetConnectionRevisionNotFound{}, hiddenRevision, helpers.MustMarshal(t, hiddenRevision))
 	assertAuthzError(t, hiddenRevision, notFound)
-	unknownRevision := f.getRevision(t, "idprev_01KX4SB9C8E1F0N9WD3P2E4YM5")
+	unknownRevision := f.getRevision(t, "connrev_01KX4SB9C8E1F0N9WD3P2E4YM5")
 	require.IsType(t, &api.GetConnectionRevisionNotFound{}, unknownRevision, helpers.MustMarshal(t, unknownRevision))
 	assert.Equal(t, helpers.MustMarshal(t, hiddenRevision), helpers.MustMarshal(t, unknownRevision))
 }

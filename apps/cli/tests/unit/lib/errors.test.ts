@@ -421,7 +421,7 @@ describe("toZitadelError", () => {
     const err = responseFailure(
       400,
       "http://localhost:8140/connections?project_id=p",
-      { code: "idp.endpoints_partial", details: { details: { missing: ["token_endpoint"] } } },
+      { code: "conn.endpoints_partial", details: { details: { missing: ["token_endpoint"] } } },
       "Bad Request",
     );
 

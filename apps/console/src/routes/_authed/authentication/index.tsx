@@ -56,7 +56,7 @@ function AuthenticationScreen() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
 
-  // Without `idp.read` the tab does not exist, so a link to it opens Sign-in
+  // Without `connection.read` the tab does not exist, so a link to it opens Sign-in
   // methods rather than an empty strip, and the URL drops the tab it cannot
   // show.
   const canReadIdps = loaded.idps !== null;

@@ -34,7 +34,7 @@ import type { SchemaEntry } from "@/features/schemas/model";
 /** What the loader hands the tabs. */
 export interface Loaded {
   schemas: SchemaEntry[];
-  /** `null` without `idp.read`. */
+  /** `null` without `connection.read`. */
   idps: IdpConnection[] | null;
 }
 

@@ -715,7 +715,7 @@ Each invocation prints one JSON object:
   diff), including rapid same-size edits and untracked configuration files.
   The diff never carries colour codes, and any other control character a file
   holds is shown escaped, so a file cannot hide a line of the change.
-  It covers `schemas/`, `flows/`, `branding/`, `idps/`, `applications/` and
+  It covers `schemas/`, `flows/`, `branding/`, `connections/`, `applications/` and
   `oauth/` under `.zitadel/`,
   the `*.json` files at the top of `.zitadel/policies/` but not their
   `*.test.json` test files, and any file a branding descriptor's `$file`
@@ -1096,7 +1096,7 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   `--dry-run` asks for and reads no credentials: it prints the callback URI and
   where to register the client. `data.connection`, `data.changed` and
   `data.would_store` name the connection file, the files the run would write
-  (a new connection's `.zitadel/idps/<slug>.json` first, then the schema and
+  (a new connection's `.zitadel/connections/<slug>.json` first, then the schema and
   flow files) and the project variables it would store. The text output lists
   them as `Would write <file>` and `Would store <variables> on the project`,
   and a notice about a region left alone says it "would be" left alone. A
@@ -1121,7 +1121,7 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   is named by its slug, as in `connection remove acme-sso`.
   A provider the schema and its flows do not offer fails with `E_NOT_FOUND`,
   listing the offered providers and connections, unless the catalog lists it or
-  a `.zitadel/idps/` connection names it; then the run is an `ok` no-op.
+  a `.zitadel/connections/` connection names it; then the run is an `ok` no-op.
   It keeps the connection file, its variables and the `register-sso` /
   `sso-conflict` steps, and says so in `data.notices`. When nothing else offers
   the provider, `data.next_actions` says to delete the file before deploying

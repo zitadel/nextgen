@@ -1671,12 +1671,14 @@ describe("nested bodies", () => {
   };
 
   /** Capture the connection `POST /connections` receives. */
-  const capturingIdps = (server: SetupServer): { idp?: Record<string, unknown> }[] => {
-    const seen: { idp?: Record<string, unknown> }[] = [];
+  const capturingConnections = (
+    server: SetupServer,
+  ): { connection?: Record<string, unknown> }[] => {
+    const seen: { connection?: Record<string, unknown> }[] = [];
     server.use(
       http.post(`${SERVER}/api/v1/projects/:projectId/connections`, async ({ request }) => {
-        seen.push((await request.json()) as { idp?: Record<string, unknown> });
-        return HttpResponse.json({ id: "idp_1", slug: "acme-sso" }, { status: 201 });
+        seen.push((await request.json()) as { connection?: Record<string, unknown> });
+        return HttpResponse.json({ id: "conn_1", slug: "acme-sso" }, { status: 201 });
       }),
     );
     return seen;
@@ -1687,12 +1689,12 @@ describe("nested bodies", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    const seen = capturingIdps(server);
+    const seen = capturingConnections(server);
 
     const res = await run(cwd, ["connection", "create", ...CONNECTION_FLAGS]);
 
     expect(res.exitCode).toBe(0);
-    expect(seen.at(-1)?.idp).toMatchObject(connection);
+    expect(seen.at(-1)?.connection).toMatchObject(connection);
   });
 
   it("takes the connection document inline, its client_secret a reference", async ({
@@ -1700,12 +1702,12 @@ describe("nested bodies", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    const seen = capturingIdps(server);
+    const seen = capturingConnections(server);
 
     const res = await run(cwd, ["connection", "create", "--data", JSON.stringify(connection)]);
 
     expect(res.exitCode).toBe(0);
-    expect(seen.at(-1)?.idp).toMatchObject(connection);
+    expect(seen.at(-1)?.connection).toMatchObject(connection);
   });
 
   it("refuses a literal client secret on the command line, pointing at a reference", async ({
@@ -1729,7 +1731,7 @@ describe("nested bodies", () => {
     dir: cwd,
   }) => {
     await makeProject(cwd);
-    const seen = capturingIdps(server);
+    const seen = capturingConnections(server);
 
     const res = await run(cwd, [
       "connection",
@@ -1887,7 +1889,8 @@ describe("nested bodies", () => {
     expect(res.exitCode).toBe(0);
     expect(res.stdout).not.toContain("«redacted»");
     expect(
-      (parseJson(res.stdout) as { data: { body: { idp: Record<string, unknown> } } }).data.body.idp,
+      (parseJson(res.stdout) as { data: { body: { connection: Record<string, unknown> } } }).data
+        .body.connection,
     ).toMatchObject({ oidc: { client_secret: "${{ ACME_SSO_CLIENT_SECRET }}" } });
   });
 });

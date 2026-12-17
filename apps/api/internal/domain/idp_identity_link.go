@@ -2,10 +2,10 @@ package domain
 
 import "time"
 
-// PrefixIDPIdentityLink namespaces identity link ids ("idplink_01KWH3B...").
+// PrefixIDPIdentityLink namespaces identity link ids ("connlink_01KWH3B...").
 // No API addresses a link by id; GET /users/{user_id}/identity_links lists a
 // user's links.
-const PrefixIDPIdentityLink ResourcePrefix = "idplink"
+const PrefixIDPIdentityLink ResourcePrefix = "connlink"
 
 // IDPIdentityLink pins one provider subject on one connection to one user.
 // ConnectionID is the connection's id (idp_...), never a revision id: the link

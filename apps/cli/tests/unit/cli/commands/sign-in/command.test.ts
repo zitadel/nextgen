@@ -1089,8 +1089,12 @@ describe("readSchemaTarget", () => {
   describe("with a file of another kind its contract refuses", () => {
     it("refuses the run, naming the file", async ({ dir }) => {
       const cwd = await makeProject(dir, { schemas: { customers: defaultSchema } });
-      await mkdir(join(cwd, ".zitadel/idps"), { recursive: true });
-      await writeJson(cwd, ".zitadel/idps/broken.json", anOidcConnection({ protocol: "saml" }));
+      await mkdir(join(cwd, ".zitadel/connections"), { recursive: true });
+      await writeJson(
+        cwd,
+        ".zitadel/connections/broken.json",
+        anOidcConnection({ protocol: "saml" }),
+      );
 
       const error = await rejectionOf(() => {
         return target(cwd);
@@ -1099,7 +1103,7 @@ describe("readSchemaTarget", () => {
       expect(error).toBeInstanceOf(BrokenFilesError);
       expect(error).toMatchObject({
         problems: expect.arrayContaining([
-          expect.objectContaining({ path: ".zitadel/idps/broken.json" }),
+          expect.objectContaining({ path: ".zitadel/connections/broken.json" }),
         ]),
       });
     });

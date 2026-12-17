@@ -371,7 +371,7 @@ without duplicating connections across re-runs.
 
 ### Scan & Match Logic
 
-* **Identity-Based Scan:** Scans `.zitadel/idps/*.json` matching on `template`
+* **Identity-Based Scan:** Scans `.zitadel/connections/*.json` matching on `template`
   (equal to catalog key) or the protocol block's `issuer` (equal to
   `https://accounts.google.com`).
   Endpoints take precedence if `template` conflicts.
@@ -400,8 +400,8 @@ Selecting `google` on the default scaffold touches the following target files:
 
 | Artifact | Change |
 | :--- | :--- |
-| **`.zitadel/idps/google.json`** | New connection file containing the captured `client_id`. |
-| **`.zitadel/meta/idp-connection.json`** | Local copy of the meta-schema. |
+| **`.zitadel/connections/google.json`** | New connection file containing the captured `client_id`. |
+| **`.zitadel/meta/connection.json`** | Local copy of the meta-schema. |
 | **`.zitadel/schemas/default-human-user.json`** | Sets `x-auth-methods.sso: { "enabled": true, "providers": ["google"] }`. |
 | **`.zitadel/flows/default-login.json`** | The SSO routing delta below. |
 | **`.zitadel/state.json`** | Connection state entry. |

@@ -97,7 +97,7 @@ func storedGoogleConnection() *domain.IDPConnection {
 		ProjectID:  idpProjectID,
 		ID:         "idp_1",
 		Slug:       "google",
-		RevisionID: "idprev_1",
+		RevisionID: "connrev_1",
 		Document:   googleConnection("https://accounts.google.com", "Google"),
 		CreatedAt:  time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC),
 	}
@@ -114,7 +114,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 			func(_ context.Context, c *domain.IDPConnection) error {
 				assert.Equal(t, idpProjectID, c.ProjectID)
 				assert.Equal(t, "google", c.Slug)
-				c.ID, c.RevisionID = "idp_new", "idprev_new"
+				c.ID, c.RevisionID = "idp_new", "connrev_new"
 				return nil
 			},
 		)
@@ -128,10 +128,10 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 		ev := (*f.events)[0]
 		assert.Equal(t, domain.EventTypeIDPCreated, ev.EventType)
 		assert.Equal(t, domain.EventCategoryAdmin, ev.Category)
-		assert.Equal(t, "idp_connection", *ev.EntityType)
+		assert.Equal(t, "connection", *ev.EntityType)
 		assert.Equal(t, "idp_new", *ev.EntityID)
 		assert.JSONEq(t,
-			`{"slug":"google","protocol":"oidc","display_name":"Google","revision_id":"idprev_new"}`,
+			`{"slug":"google","protocol":"oidc","display_name":"Google","revision_id":"connrev_new"}`,
 			string(ev.Payload), "the payload is the allowlist only: no document, no client_secret")
 	})
 
@@ -145,7 +145,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 			func(_ context.Context, c *domain.IDPConnection) error {
 				assert.Equal(t, stored.ID, c.ID)
 				assert.Equal(t, stored.CreatedAt, c.CreatedAt)
-				c.RevisionID = "idprev_2"
+				c.RevisionID = "connrev_2"
 				return nil
 			},
 		)
@@ -154,13 +154,13 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, got.Created)
 		assert.Equal(t, "idp_1", got.Connection.ID)
-		assert.Equal(t, "idprev_2", got.Connection.RevisionID)
+		assert.Equal(t, "connrev_2", got.Connection.RevisionID)
 
 		require.Len(t, *f.events, 1)
 		ev := (*f.events)[0]
 		assert.Equal(t, domain.EventTypeIDPUpdated, ev.EventType)
 		assert.Equal(t, "idp_1", *ev.EntityID)
-		assert.JSONEq(t, `{"display_name":"Sign in with Google","revision_id":"idprev_2"}`, string(ev.Payload))
+		assert.JSONEq(t, `{"display_name":"Sign in with Google","revision_id":"connrev_2"}`, string(ev.Payload))
 	})
 
 	// The stored revision carries a template; the next one either drops it or
@@ -171,11 +171,11 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 	}{
 		"removing the template sends an empty template": {
 			next: googleConnection("https://accounts.google.com", "Google"),
-			want: `{"template":"","revision_id":"idprev_2"}`,
+			want: `{"template":"","revision_id":"connrev_2"}`,
 		},
 		"an unchanged template stays out of the delta": {
 			next: withTemplate(googleConnection("https://accounts.google.com", "Google")),
-			want: `{"revision_id":"idprev_2"}`,
+			want: `{"revision_id":"connrev_2"}`,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -187,7 +187,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 			f.expectLockedRead(stored)
 			f.tx.EXPECT().ReviseIDPConnection(gomock.Any(), gomock.Any()).DoAndReturn(
 				func(_ context.Context, c *domain.IDPConnection) error {
-					c.RevisionID = "idprev_2"
+					c.RevisionID = "connrev_2"
 					return nil
 				},
 			)
@@ -212,7 +212,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 		f.expectLockedRead(current)
 		f.tx.EXPECT().ReviseIDPConnection(gomock.Any(), gomock.Any()).DoAndReturn(
 			func(_ context.Context, c *domain.IDPConnection) error {
-				c.RevisionID = "idprev_3"
+				c.RevisionID = "connrev_3"
 				return nil
 			},
 		)
@@ -220,7 +220,7 @@ func TestIDPConnectionService_CreateOrRevise(t *testing.T) {
 		_, err := f.svc.CreateOrRevise(t.Context(), idpProjectID, googleConnection("https://accounts.google.com", "B"))
 		require.NoError(t, err)
 		require.Len(t, *f.events, 1)
-		assert.JSONEq(t, `{"revision_id":"idprev_3"}`, string((*f.events)[0].Payload))
+		assert.JSONEq(t, `{"revision_id":"connrev_3"}`, string((*f.events)[0].Payload))
 	})
 
 	t.Run("losing the create race revises the connection that won", func(t *testing.T) {
@@ -478,9 +478,9 @@ func TestIDPConnectionService_Reads(t *testing.T) {
 	t.Run("an unknown revision is not found", func(t *testing.T) {
 		t.Parallel()
 		f := newIDPConnectionFixture(t)
-		f.pool.EXPECT().GetIDPConnectionRevision(gomock.Any(), idpProjectID, "idprev_missing").Return(nil, database.NewNoRowFoundError(nil))
+		f.pool.EXPECT().GetIDPConnectionRevision(gomock.Any(), idpProjectID, "connrev_missing").Return(nil, database.NewNoRowFoundError(nil))
 
-		_, err := f.svc.GetRevision(t.Context(), idpProjectID, "idprev_missing")
+		_, err := f.svc.GetRevision(t.Context(), idpProjectID, "connrev_missing")
 		assert.ErrorIs(t, err, domain.ErrIDPConnectionNotFound())
 	})
 
@@ -553,21 +553,21 @@ func TestResolveExistingIDP_HistoricalMatchReuses(t *testing.T) {
 		ProjectID:  idpProjectID,
 		ID:         "idp_1",
 		Slug:       "google",
-		RevisionID: "idprev_1",
+		RevisionID: "connrev_1",
 		Document:   googleConnection("https://accounts.google.com", "A"),
 		CreatedAt:  time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 	}
 	want := googleConnection("https://accounts.google.com", "B")
 	matched := *stale
 	matched.Document = want
-	matched.RevisionID = "idprev_2"
+	matched.RevisionID = "connrev_2"
 
 	stmts.EXPECT().ListIDPConnectionRevisions(gomock.Any(), idpProjectID, "idp_1", gomock.Any()).
 		Return(&database.ListResult[*domain.IDPConnection]{Items: []*domain.IDPConnection{&matched, stale}}, nil)
 
 	got, err := service.ResolveExistingIDP(svc, t.Context(), stmts, stale, want)
 	require.NoError(t, err)
-	assert.Equal(t, "idprev_2", got.Connection.RevisionID)
+	assert.Equal(t, "connrev_2", got.Connection.RevisionID)
 }
 
 // A Cross App Access connection is decided by its newest revision, so a document
@@ -586,7 +586,7 @@ func TestResolveExistingIDP_IDJAGIgnoresHistoricalMatch(t *testing.T) {
 		ProjectID:  idpProjectID,
 		ID:         "idp_1",
 		Slug:       "claude",
-		RevisionID: "idprev_2",
+		RevisionID: "connrev_2",
 		Document:   idjag(true),
 	}
 	// No ListIDPConnectionRevisions: the older revision that turned it off
@@ -623,13 +623,13 @@ func TestResolveExistingIDP_PostLockEqualitySkipsRevise(t *testing.T) {
 		ProjectID:  idpProjectID,
 		ID:         "idp_1",
 		Slug:       "google",
-		RevisionID: "idprev_1",
+		RevisionID: "connrev_1",
 		Document:   googleConnection("https://accounts.google.com", "A"),
 	}
 	want := googleConnection("https://accounts.google.com", "B")
 	locked := *stale
 	locked.Document = want
-	locked.RevisionID = "idprev_2"
+	locked.RevisionID = "connrev_2"
 
 	stmts.EXPECT().ListIDPConnectionRevisions(gomock.Any(), idpProjectID, "idp_1", gomock.Any()).
 		Return(&database.ListResult[*domain.IDPConnection]{Items: []*domain.IDPConnection{stale}}, nil)
@@ -640,7 +640,7 @@ func TestResolveExistingIDP_PostLockEqualitySkipsRevise(t *testing.T) {
 
 	got, err := service.ResolveExistingIDP(svc, t.Context(), stmts, stale, want)
 	require.NoError(t, err)
-	assert.Equal(t, "idprev_2", got.Connection.RevisionID)
+	assert.Equal(t, "connrev_2", got.Connection.RevisionID)
 }
 
 func TestResolveOrCreate_SlugTakenReentersResolve(t *testing.T) {
@@ -654,7 +654,7 @@ func TestResolveOrCreate_SlugTakenReentersResolve(t *testing.T) {
 		ProjectID:  idpProjectID,
 		ID:         "idp_1",
 		Slug:       "google",
-		RevisionID: "idprev_1",
+		RevisionID: "connrev_1",
 		Document:   doc,
 	}
 

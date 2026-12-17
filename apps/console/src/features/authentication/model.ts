@@ -125,7 +125,7 @@ export interface SignInMethodRow {
   /**
    * A listed slug no connection has. The CLI validator rejects this, but the
    * server can still hold it, and hiding it would make a broken sign-in
-   * option look absent rather than broken. Never set without `idp.read`.
+   * option look absent rather than broken. Never set without `connection.read`.
    */
   missing?: boolean;
 }
@@ -136,7 +136,7 @@ export interface SignInMethodRow {
  * name. A connection no schema lists is not a way anyone signs in, so it has
  * no row here; the Identity providers tab shows it as `Not used`.
  *
- * With `idps` `null` — no `idp.read` — provider rows carry the raw slug, and
+ * With `idps` `null` — no `connection.read` — provider rows carry the raw slug, and
  * whether a connection backs it is not known.
  */
 export function signInMethodRows(

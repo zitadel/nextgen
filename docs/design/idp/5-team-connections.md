@@ -26,7 +26,7 @@ configuration, the sign-in and the limits.
 | Team | A group of users inside a Project. In the app's Project, a Team stands for one customer of the app, such as Acme. |
 | Provider | The system where a company keeps its accounts, such as Okta or Entra ID. Also called identity provider or IdP. |
 | Connection | Tells Zitadel how to talk to one provider. It has a slug: a short name that schemas and steps use to point to it. |
-| Project connection | A connection for the whole Project. This is the only kind that exists today. "Sign in with Google" is one. It is a config file under `.zitadel/idps/`. |
+| Project connection | A connection for the whole Project. This is the only kind that exists today. "Sign in with Google" is one. It is a config file under `.zitadel/connections/`. |
 | Team connection | A connection that belongs to exactly one Team. This is new. It is written through the API and is not in the config folder. |
 | Flow definition | A config file that describes the steps of a sign-in or a registration. A Project can have several, and the server picks one for each visitor. |
 | Flow | One sign-in or registration of one visitor, step by step. The app starts it with `POST /projects/{project_id}/flows`. |
@@ -127,7 +127,7 @@ two kinds differ in how they are written:
 
 | | Project connection | Team connection |
 | --- | --- | --- |
-| Where it lives | A file in `.zitadel/idps/` | On the server only |
+| Where it lives | A file in `.zitadel/connections/` | On the server only |
 | Who writes it | `zitadel deploy` | `POST /projects/{project_id}/connections`, the call behind `zitadel connection create` |
 | Which revision a sign-in uses | The one the live release holds | The newest one |
 | The provider's client secret | A project variable that the file names | Sent with the write, stored beside the connection |

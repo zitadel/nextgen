@@ -95,7 +95,7 @@ const STEPS_STAY_NOTICE = {
 const GOOGLE_STAYS_NOTICE = {
   severity: "info",
   message:
-    ".zitadel/idps/google.json and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay, so adding google again does not ask for its credentials. Deploys publish the connection until you delete the file; the server keeps it either way, as deleting a connection is not supported yet.",
+    ".zitadel/connections/google.json and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay, so adding google again does not ask for its credentials. Deploys publish the connection until you delete the file; the server keeps it either way, as deleting a connection is not supported yet.",
 };
 
 /**
@@ -104,7 +104,7 @@ const GOOGLE_STAYS_NOTICE = {
 const ACME_STAYS_NOTICE = {
   severity: "info",
   message:
-    ".zitadel/idps/acme-sso.json and the project variables ACME_SSO_CLIENT_ID and ACME_SSO_CLIENT_SECRET stay, so adding acme-sso again does not ask for its credentials. Deploys publish the connection until you delete the file; the server keeps it either way, as deleting a connection is not supported yet.",
+    ".zitadel/connections/acme-sso.json and the project variables ACME_SSO_CLIENT_ID and ACME_SSO_CLIENT_SECRET stay, so adding acme-sso again does not ask for its credentials. Deploys publish the connection until you delete the file; the server keeps it either way, as deleting a connection is not supported yet.",
 };
 
 /**
@@ -200,7 +200,7 @@ describe("connection remove", () => {
               ],
             ],
             next_actions: [
-              "To stop publishing the connection, delete .zitadel/idps/google.json before the deploy below.",
+              "To stop publishing the connection, delete .zitadel/connections/google.json before the deploy below.",
               `Once that deploy is live, remove its credentials: ${expectedPublicCliCommand(`variable rm GOOGLE_CLIENT_ID --server ${MOCK_SERVER_URL} --cwd ${app.path}`)} and ${expectedPublicCliCommand(`variable rm GOOGLE_CLIENT_SECRET --server ${MOCK_SERVER_URL} --cwd ${app.path}`)}`,
             ],
             next_commands: [
@@ -248,7 +248,7 @@ describe("connection remove", () => {
               ],
             ],
             next_actions: [
-              "To stop publishing the connection, delete .zitadel/idps/acme-sso.json before the deploy below.",
+              "To stop publishing the connection, delete .zitadel/connections/acme-sso.json before the deploy below.",
               `Once that deploy is live, remove its credentials: ${expectedPublicCliCommand(`variable rm ACME_SSO_CLIENT_ID --server ${MOCK_SERVER_URL} --cwd ${app.path}`)} and ${expectedPublicCliCommand(`variable rm ACME_SSO_CLIENT_SECRET --server ${MOCK_SERVER_URL} --cwd ${app.path}`)}`,
             ],
             next_commands: [
@@ -300,7 +300,7 @@ describe("connection remove", () => {
               ],
             ],
             next_actions: [
-              "To stop publishing the connection, delete .zitadel/idps/google.json before the deploy below.",
+              "To stop publishing the connection, delete .zitadel/connections/google.json before the deploy below.",
               `Once that deploy is live, remove its credentials: ${expectedPublicCliCommand(`variable rm GOOGLE_CLIENT_ID --server ${MOCK_SERVER_URL} --cwd ${app.path}`)} and ${expectedPublicCliCommand(`variable rm GOOGLE_CLIENT_SECRET --server ${MOCK_SERVER_URL} --cwd ${app.path}`)}`,
             ],
             next_commands: [
@@ -516,7 +516,7 @@ describe("connection remove", () => {
             source: "",
             code: "E_NOT_FOUND",
             message: "default-human-user has no provider named gogle",
-            hint: "default-human-user offers: google. Connections under .zitadel/idps/: google.",
+            hint: "default-human-user offers: google. Connections under .zitadel/connections/: google.",
             details: {
               requested: UNKNOWN_PROVIDER,
               offered: [GOOGLE],
@@ -537,7 +537,7 @@ describe("connection remove", () => {
             source: "",
             code: "E_NOT_FOUND",
             message: `default-human-user has no provider named ${HOSTILE_PROVIDER}`,
-            hint: "default-human-user offers: google. Connections under .zitadel/idps/: google.",
+            hint: "default-human-user offers: google. Connections under .zitadel/connections/: google.",
             details: {
               requested: HOSTILE_PROVIDER,
               offered: [GOOGLE],
@@ -815,7 +815,7 @@ describe("connection remove", () => {
         const result = await app.disableSsoRendered(GOOGLE);
 
         expect(result).toPrint(
-          "To stop publishing the connection, delete .zitadel/idps/google.json before the deploy below.",
+          "To stop publishing the connection, delete .zitadel/connections/google.json before the deploy below.",
         );
       });
 

@@ -15,8 +15,8 @@ import {
 import { fragmentOf } from "@/cli/core/crud/assign";
 import type { ZodLike } from "@/cli/core/crud/zod";
 
-const connection = documentSchemaOf(PublishConnectionBody, "idp");
-const connectionFields = describeBody(PublishConnectionBody, { root: "idp" });
+const connection = documentSchemaOf(PublishConnectionBody, "connection");
+const connectionFields = describeBody(PublishConnectionBody, { root: "connection" });
 const user = documentSchemaOf(CreateUserBody);
 const userFields = describeBody(CreateUserBody);
 const set = (raw: string) => readAssignment(raw, connection, connectionFields);

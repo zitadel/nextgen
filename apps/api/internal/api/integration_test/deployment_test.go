@@ -988,7 +988,7 @@ func TestDeploymentRefusesAMissingVariable(t *testing.T) {
 	oidc.ClientID = "${{ ZEBRA }}"
 	oidc.ClientSecret = "${{ GONE }}"
 	connection.Oidc = api.NewOptConnectionOidc(oidc)
-	created, err := fixture.client.PublishConnection(t.Context(), &api.PublishConnectionRequest{Idp: connection}, api.PublishConnectionParams{
+	created, err := fixture.client.PublishConnection(t.Context(), &api.PublishConnectionRequest{Connection: connection}, api.PublishConnectionParams{
 		ProjectID: api.ProjectID(fixture.project),
 	})
 	require.NoError(t, err)

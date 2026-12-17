@@ -372,7 +372,7 @@ func (a *ssoLinkAction) Apply(ctx context.Context, stmts AllStatements) error {
 		Type:       domain.EventTypeIDPIdentityLinkCreated,
 		Category:   domain.EventCategoryEntity,
 		ProjectID:  link.ProjectID,
-		EntityType: "idp_identity_link",
+		EntityType: "identity_link",
 		EntityID:   link.ID,
 		UserID:     link.UserID,
 		Payload:    domain.IDPIdentityLinkCreatedPayload{ConnectionID: link.ConnectionID, UserID: link.UserID},

@@ -41,7 +41,7 @@ export function IdentityLinks({
     <ul className="flex flex-col">
       {links.map((link) => {
         const idp = byId.get(link.connection_id);
-        // The connection list may be refused (`idp.read`); the id is still the
+        // The connection list may be refused (`connection.read`); the id is still the
         // honest name for it.
         const linked = idp && linkIdps;
         const name = idp ? (
