@@ -528,11 +528,7 @@ func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPa
 		UserID:       string(params.UserID),
 		UserVerified: true,
 	}
-	setAt, err := h.userService.GetPasswordSetAt(ctx, input)
-	if err != nil {
-		return nil, err
-	}
-	enabled, err := h.userService.PasswordSignInEnabled(ctx, input)
+	setAt, enabled, err := h.userService.GetPasswordState(ctx, input)
 	if err != nil {
 		return nil, err
 	}
@@ -556,11 +552,7 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 		ProjectID: self.ProjectID(),
 		UserID:    self.UserID(),
 	}
-	setAt, err := h.userService.GetPasswordSetAt(ctx, input)
-	if err != nil {
-		return nil, err
-	}
-	enabled, err := h.userService.PasswordSignInEnabled(ctx, input)
+	setAt, enabled, err := h.userService.GetPasswordState(ctx, input)
 	if err != nil {
 		return nil, err
 	}

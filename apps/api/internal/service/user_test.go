@@ -1586,7 +1586,6 @@ func TestUserService_SubResourceReadsSkipUserExistsWhenVerified(t *testing.T) {
 	stmts.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserPasskey]{}, nil)
 	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
 	stmts.EXPECT().ListUserTeams(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserTeam]{}, nil)
-	stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(nil, database.NewNoRowFoundError(nil))
 
 	passkeys, _, err := svc.ListPasskeys(t.Context(), service.ListPasskeysInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
 	require.NoError(t, err)
@@ -1599,13 +1598,9 @@ func TestUserService_SubResourceReadsSkipUserExistsWhenVerified(t *testing.T) {
 	teams, err := svc.ListUserTeams(t.Context(), service.ListUserTeamsInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
 	require.NoError(t, err)
 	assert.Empty(t, teams.Items)
-
-	setAt, err := svc.GetPasswordSetAt(t.Context(), service.GetPasswordInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
-	require.NoError(t, err)
-	assert.Nil(t, setAt)
 }
 
-func TestUserService_PasswordSignInEnabled(t *testing.T) {
+func TestUserService_GetPasswordState(t *testing.T) {
 	t.Parallel()
 
 	const (
@@ -1615,48 +1610,76 @@ func TestUserService_PasswordSignInEnabled(t *testing.T) {
 		objectType   = "human-user"
 		passwordOff  = `{"type": "object", "x-auth-methods": {"password": {"enabled": false}}}`
 	)
+	pinned := []domain.ReleasePointer{{
+		Kind:       domain.ReleasePointerKindSchema,
+		Handle:     objectType,
+		RevisionID: pinnedSchema,
+	}}
 	tests := []struct {
 		name          string
+		verified      bool
 		pointers      []domain.ReleasePointer
-		schemas       map[string]string
+		userErr       error
 		userSchema    *domain.JSONSchema
 		userSchemaErr error
-		want          bool
+		schemas       map[string]string
+		password      bool
+		wantEnabled   bool
+		wantSetAt     bool
+		wantErr       error
 	}{
 		{
-			name: "pinned revision turns password off",
-			pointers: []domain.ReleasePointer{{
-				Kind:       domain.ReleasePointerKindSchema,
-				Handle:     objectType,
-				RevisionID: pinnedSchema,
-			}},
-			schemas: map[string]string{pinnedSchema: passwordOff},
-			want:    false,
+			name:        "pinned revision turns password off",
+			pointers:    pinned,
+			schemas:     map[string]string{pinnedSchema: passwordOff},
+			password:    true,
+			wantEnabled: false,
+			wantSetAt:   true,
 		},
 		{
-			name:     "no schema pin turns nothing off",
-			pointers: nil,
-			want:     true,
+			name:        "user on the pinned revision reads it once",
+			pointers:    pinned,
+			userSchema:  &domain.JSONSchema{URL: pinnedSchema, ObjectType: new(objectType), Schema: []byte(passwordOff)},
+			password:    true,
+			wantEnabled: false,
+			wantSetAt:   true,
 		},
 		{
-			name: "user schema without an object type turns nothing off",
-			pointers: []domain.ReleasePointer{{
-				Kind:       domain.ReleasePointerKindSchema,
-				Handle:     objectType,
-				RevisionID: pinnedSchema,
-			}},
-			userSchema: &domain.JSONSchema{URL: userSchemaID, Schema: []byte(`{"type": "object"}`)},
-			want:       true,
+			name:        "no schema pin turns nothing off and reads no password",
+			wantEnabled: true,
 		},
 		{
-			name: "user schema that is gone turns nothing off",
-			pointers: []domain.ReleasePointer{{
-				Kind:       domain.ReleasePointerKindSchema,
-				Handle:     objectType,
-				RevisionID: pinnedSchema,
-			}},
+			name:     "user schema without an object type turns nothing off",
+			pointers: pinned,
+			userSchema: &domain.JSONSchema{
+				URL:    userSchemaID,
+				Schema: []byte(`{"type": "object"}`),
+			},
+			wantEnabled: true,
+		},
+		{
+			name:          "user schema that is gone turns nothing off",
+			pointers:      pinned,
 			userSchemaErr: &database.NoRowFoundError{},
-			want:          true,
+			wantEnabled:   true,
+		},
+		{
+			name:    "self read of an unknown user is not found",
+			userErr: &database.NoRowFoundError{},
+			wantErr: domain.ErrUserNotFound(),
+		},
+		{
+			name:        "administrator read of an unknown user with no pin answers as before",
+			verified:    true,
+			userErr:     &database.NoRowFoundError{},
+			wantEnabled: true,
+		},
+		{
+			name:     "administrator read of an unknown user with a pin is not found",
+			verified: true,
+			pointers: pinned,
+			userErr:  &database.NoRowFoundError{},
+			wantErr:  domain.ErrUserNotFound(),
 		},
 	}
 	for _, tt := range tests {
@@ -1667,26 +1690,43 @@ func TestUserService_PasswordSignInEnabled(t *testing.T) {
 			ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
 				Release: &domain.Release{ID: "rel_1", ProjectID: projectID, Pointers: tt.pointers},
 			})
-			objectTypeValue := objectType
 			userSchema := tt.userSchema
-			if userSchema == nil {
+			if userSchema == nil && tt.wantErr == nil && tt.userErr == nil {
+				objectTypeValue := objectType
 				userSchema = &domain.JSONSchema{URL: userSchemaID, ObjectType: &objectTypeValue, Schema: []byte(`{"type": "object"}`)}
 			}
-			// With no schema pin the answer is true before the user is read.
-			if len(tt.pointers) > 0 {
-				stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).
-					Return(&domain.User{ID: "user_1", ProjectID: projectID, SchemaURL: userSchemaID}, nil)
+			var user *domain.User
+			if tt.userErr == nil {
+				user = &domain.User{ID: "user_1", ProjectID: projectID, SchemaURL: userSchemaID}
+			}
+			stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(user, tt.userErr)
+			if tt.userErr == nil {
+				passwordErr := database.NewNoRowFoundError(nil)
+				var password *domain.UserPassword
+				if tt.password {
+					password = &domain.UserPassword{CreatedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)}
+					passwordErr = nil
+				}
+				stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(password, passwordErr)
+			}
+			if len(tt.pointers) > 0 && tt.userErr == nil {
+				// The user's schema is read once; the pinned one only when the user is on another revision.
 				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, userSchemaID).
-					Return(userSchema, tt.userSchemaErr)
+					Return(userSchema, tt.userSchemaErr).Times(1)
 			}
 			for revisionID, schema := range tt.schemas {
 				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, revisionID).
 					Return(&domain.JSONSchema{URL: revisionID, Schema: []byte(schema)}, nil)
 			}
 
-			got, err := svc.PasswordSignInEnabled(ctx, service.GetPasswordInput{ProjectID: projectID, UserID: "user_1"})
+			setAt, enabled, err := svc.GetPasswordState(ctx, service.GetPasswordInput{ProjectID: projectID, UserID: "user_1", UserVerified: tt.verified})
+			if tt.wantErr != nil {
+				assert.ErrorIs(t, err, tt.wantErr)
+				return
+			}
 			require.NoError(t, err)
-			assert.Equal(t, tt.want, got)
+			assert.Equal(t, tt.wantEnabled, enabled)
+			assert.Equal(t, tt.wantSetAt, setAt != nil)
 		})
 	}
 }

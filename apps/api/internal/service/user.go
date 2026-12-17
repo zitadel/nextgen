@@ -243,12 +243,10 @@ type UserService interface {
 	GetUserByID(ctx context.Context, input GetUserInput) (*domain.User, error)
 	PatchUser(ctx context.Context, input PatchUserInput) (*domain.User, error)
 	SetPassword(ctx context.Context, input SetPasswordInput) (err error)
-	// GetPasswordSetAt reports when the user's current password was set, or
-	// nil when the user has none.
-	GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (*time.Time, error)
-	// PasswordSignInEnabled reports whether the user's schema turns password
-	// sign-in on, in the revision the release carried by ctx pins.
-	PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (bool, error)
+	// GetPasswordState reports when the user's current password was set, nil
+	// when the user has none, and whether password sign-in is on, in the
+	// revision of the user's schema the release carried by ctx pins.
+	GetPasswordState(ctx context.Context, input GetPasswordInput) (setAt *time.Time, enabled bool, err error)
 	GetMyUser(ctx context.Context, input GetMyUserInput) (*domain.User, error)
 	GetMyUserSchema(ctx context.Context, input GetMyUserInput) (*domain.JSONSchema, error)
 	PatchMyUser(ctx context.Context, input PatchMyUserInput) (*domain.User, error)
@@ -1340,59 +1338,55 @@ func (s *userService) RenameMyPasskey(ctx context.Context, input RenameMyPasskey
 	return passkey, nil
 }
 
-func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {
-	ctx, end := startSpan(ctx, "UserService.GetPasswordSetAt")
-	defer end(&err)
-
-	password, err := s.v2Pool.Statements().GetUserPassword(ctx, database.And(
-		database.Equal(database.Col(domain.UserPasswordFieldProjectID), input.ProjectID),
-		database.Equal(database.Col(domain.UserPasswordFieldUserID), input.UserID),
-	))
-	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		if input.UserVerified {
-			return nil, nil
-		}
-		// No password is an answer only for a user that exists.
-		return nil, s.requireUser(ctx, input.ProjectID, input.UserID)
-	}
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to get user password from database")
-	}
-	return &password.CreatedAt, nil
-}
-
-// PasswordSignInEnabled implements [UserService]. A request with no release,
-// a user with no schema, or a release that pins no revision of the schema
-// turns nothing off, so the answer is true.
-func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (_ bool, err error) {
-	ctx, end := startSpan(ctx, "UserService.PasswordSignInEnabled")
+func (s *userService) GetPasswordState(ctx context.Context, input GetPasswordInput) (_ *time.Time, _ bool, err error) {
+	ctx, end := startSpan(ctx, "UserService.GetPasswordState")
 	defer end(&err)
 
 	pins, err := runtimePins(ctx, domain.ReleasePointerKindSchema)
 	if errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
-		return true, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	if len(pins) == 0 {
-		return true, nil
+		pins = nil
+	} else if err != nil {
+		return nil, false, err
 	}
 	stmts := s.v2Pool.Statements()
 	user, err := stmts.GetUser(ctx, database.And(
 		database.Equal(database.Col(domain.UserFieldProjectID), input.ProjectID),
 		database.Equal(database.Col(domain.UserFieldID), input.UserID),
 	), UserQueryOptions{})
-	if err != nil {
-		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-			return false, domain.ErrUserNotFound()
+	if _, missing := errors.AsType[*database.NoRowFoundError](err); missing {
+		// With no pinned schema nothing reads the user, so an administrator's
+		// read answers as before: no password, and sign-in on.
+		if input.UserVerified && len(pins) == 0 {
+			return nil, true, nil
 		}
-		return false, domain.ErrInternal(err).WithMessage("failed to get user from database")
+		return nil, false, domain.ErrUserNotFound()
 	}
-	if user.SchemaURL == "" {
+	if err != nil {
+		return nil, false, domain.ErrInternal(err).WithMessage("failed to get user from database")
+	}
+	password, err := stmts.GetUserPassword(ctx, database.And(
+		database.Equal(database.Col(domain.UserPasswordFieldProjectID), input.ProjectID),
+		database.Equal(database.Col(domain.UserPasswordFieldUserID), input.UserID),
+	))
+	var setAt *time.Time
+	if err == nil {
+		setAt = &password.CreatedAt
+	} else if _, missing := errors.AsType[*database.NoRowFoundError](err); !missing {
+		return nil, false, domain.ErrInternal(err).WithMessage("failed to get user password from database")
+	}
+	enabled, err := passwordSignInEnabled(ctx, stmts, pins, input.ProjectID, user.SchemaURL)
+	return setAt, enabled, err
+}
+
+// passwordSignInEnabled reports whether the schema the user is on turns
+// password sign-in off in the revision pins holds. A request with no release,
+// a user with no schema, or a release that pins no revision of the schema
+// turns nothing off, so the answer is true.
+func passwordSignInEnabled(ctx context.Context, stmts userSchemaReader, pins domain.ReleasePins, projectID, schemaURL string) (bool, error) {
+	if len(pins) == 0 || schemaURL == "" {
 		return true, nil
 	}
-	document, _, err := pinnedUserSchema(ctx, stmts, pins, input.ProjectID, user.SchemaURL)
+	document, _, err := pinnedUserSchema(ctx, stmts, pins, projectID, schemaURL)
 	if err != nil {
 		return false, err
 	}

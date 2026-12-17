@@ -225,11 +225,8 @@ func (s *stubQueryUsersService) GetUserByID(context.Context, service.GetUserInpu
 func (s *stubQueryUsersService) SetPassword(context.Context, service.SetPasswordInput) error {
 	return errors.New("unexpected SetPassword")
 }
-func (s *stubQueryUsersService) GetPasswordSetAt(context.Context, service.GetPasswordInput) (*time.Time, error) {
-	return nil, errors.New("unexpected GetPasswordSetAt")
-}
-func (s *stubQueryUsersService) PasswordSignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
-	return false, errors.New("unexpected PasswordSignInEnabled")
+func (s *stubQueryUsersService) GetPasswordState(context.Context, service.GetPasswordInput) (*time.Time, bool, error) {
+	return nil, false, errors.New("unexpected GetPasswordState")
 }
 func (s *stubQueryUsersService) GetMyUser(context.Context, service.GetMyUserInput) (*domain.User, error) {
 	return nil, errors.New("unexpected GetMyUser")

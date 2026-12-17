@@ -272,13 +272,9 @@ func (s *myUserService) ListIdentityLinks(_ context.Context, input service.ListI
 	return nil, "", nil
 }
 
-func (s *myUserService) GetPasswordSetAt(_ context.Context, input service.GetPasswordInput) (*time.Time, error) {
+func (s *myUserService) GetPasswordState(_ context.Context, input service.GetPasswordInput) (*time.Time, bool, error) {
 	s.serve(input.ProjectID, input.UserID)
-	return nil, nil
-}
-
-func (s *myUserService) PasswordSignInEnabled(context.Context, service.GetPasswordInput) (bool, error) {
-	return true, nil
+	return nil, true, nil
 }
 
 func myUser(self domain.Self) *domain.User {
