@@ -1,7 +1,6 @@
 package service
 
 import (
-	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -142,7 +141,7 @@ func (s *consentService) nameClients(ctx context.Context, projectID string, page
 		if i < 0 {
 			continue
 		}
-		names[client.ClientID] = cmp.Or(document.Clients[i].Name, document.Name)
+		names[client.ClientID] = document.ClientDisplayName(document.Clients[i])
 	}
 	pinned, err := s.pinnedClientNames(ctx, projectID, clientIDs)
 	if err != nil {
@@ -194,7 +193,7 @@ func (s *consentService) pinnedClientNames(ctx context.Context, projectID string
 			if entry.ClientID == nil || !wanted[*entry.ClientID] {
 				continue
 			}
-			names[*entry.ClientID] = cmp.Or(entry.Name, document.Name)
+			names[*entry.ClientID] = document.ClientDisplayName(entry)
 		}
 	}
 	return names, nil
