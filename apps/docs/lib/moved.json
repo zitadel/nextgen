@@ -101,10 +101,5 @@
   "/docs/reference/api/identity-providers/getIdp": "/docs/reference/api/connections/getConnection",
   "/docs/reference/api/identity-providers/getIdpRevision": "/docs/reference/api/connections/getConnectionRevision",
   "/docs/reference/api/identity-providers/queryIdps": "/docs/reference/api/connections/queryConnections",
-  "/docs/reference/api/identity-providers/listIdpRevisions": "/docs/reference/api/connections/listConnectionRevisions",
-  "/docs/reference/api/platform/publishPlatformIdp": "/docs/reference/api/platform/publishPlatformConnection",
-  "/docs/reference/api/platform/getPlatformIdp": "/docs/reference/api/platform/getPlatformConnection",
-  "/docs/reference/api/platform/getPlatformIdpRevision": "/docs/reference/api/platform/getPlatformConnectionRevision",
-  "/docs/reference/api/platform/queryPlatformIdps": "/docs/reference/api/platform/queryPlatformConnections",
-  "/docs/reference/api/platform/listPlatformIdpRevisions": "/docs/reference/api/platform/listPlatformConnectionRevisions"
+  "/docs/reference/api/identity-providers/listIdpRevisions": "/docs/reference/api/connections/listConnectionRevisions"
 }
