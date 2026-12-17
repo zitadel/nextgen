@@ -11,6 +11,7 @@ import {
   ResourceMenuHead,
   ResourceTitle,
   ResourceScrollCard,
+  RESOURCE_COLUMN,
 } from "@/components/resource-list";
 import { Page } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -86,19 +87,18 @@ function DeploymentsScreen() {
       </ResourceTitle>
 
       <ResourceScrollCard className={RESOURCE_TABLE_TOP}>
-        {/* The design draws five near-equal columns around a short id; a real
-            release id is thirty characters, and it is the one thing in the row
+        {/* A release id is thirty characters, and it is the one thing in the row
             that must not clip. Its column takes what the others leave, the
             width a full id needs at the table's narrowest, and below that the
             table scrolls. */}
-        <Table className={cn(RESOURCE_TABLE_FIXED, "min-w-[54rem]")}>
+        <Table className={cn(RESOURCE_TABLE_FIXED, "min-w-[60rem]")}>
           <TableHeader>
             <ResourceHeaderRow>
               <ResourceHeadCell>Release</ResourceHeadCell>
-              <ResourceHeadCell className="w-[15%]">Deployed to</ResourceHeadCell>
-              <ResourceHeadCell className="w-[14%]">Status</ResourceHeadCell>
-              <ResourceHeadCell className="w-[18%]">Deployed</ResourceHeadCell>
-              <ResourceMenuHead narrow="phone" className="w-[10%]" />
+              <ResourceHeadCell className="w-[16%]">Deployed to</ResourceHeadCell>
+              <ResourceHeadCell className={RESOURCE_COLUMN.status}>Status</ResourceHeadCell>
+              <ResourceHeadCell className={RESOURCE_COLUMN.date}>Deployed</ResourceHeadCell>
+              <ResourceMenuHead narrow="phone" />
             </ResourceHeaderRow>
           </TableHeader>
           <TableBody>
