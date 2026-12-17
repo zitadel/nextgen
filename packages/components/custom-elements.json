@@ -13385,16 +13385,19 @@
         },
         {
           "kind": "variable",
-          "name": "listeners",
-          "default": "new Set<(state: PageSessionState) => void>()"
-        },
-        {
-          "kind": "variable",
           "name": "answered",
           "type": {
             "text": "number"
           },
           "default": "0"
+        },
+        {
+          "kind": "variable",
+          "name": "joined",
+          "type": {
+            "text": "PageSessionSignOutOptions[]"
+          },
+          "default": "[]"
         },
         {
           "kind": "variable",

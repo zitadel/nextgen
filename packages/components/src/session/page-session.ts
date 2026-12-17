@@ -317,12 +317,12 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
   }
 
   /**
-   * One revoke and what hangs off it: the server's answer, the work of the event's listeners, and
+   * One revoke and what hangs off it: the server's answer, the sign-out buttons that joined it, and
    * the moment the page shows the user as signed out.
    */
   type Revoke = {
     answered: Promise<boolean>;
-    listeners: Promise<void>[];
+    joined: PageSessionSignOutOptions[];
     shown: Promise<void>;
   };
   /**
@@ -359,32 +359,23 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
     if (revoking) {
       const shared = revoking;
       if (options.always) {
-        void shared.answered.then(
-          () => {
-            shared.listeners.push(fire(options));
-          },
-          () => {},
-        );
+        shared.joined.push(options);
       }
       return shared;
     }
     clock += 1;
     const asked = clock;
     const answered = revokeSession(getClient(project), project, options.init);
-    const listeners: Promise<void>[] = [];
+    const joined: PageSessionSignOutOptions[] = [];
     const shown = answered.then(async (ended) => {
-      if (ended || options.always) {
-        listeners.push(fire(options));
-      }
+      const firing = ended || options.always ? [options, ...joined] : joined;
       try {
-        for (const listener of listeners) {
-          await listener;
-        }
+        await Promise.all(firing.map(fire));
       } finally {
         publishSignOut(asked, ended);
       }
     });
-    const run: Revoke = { answered, listeners, shown };
+    const run: Revoke = { answered, joined, shown };
     revoking = run;
     const clear = (): void => {
       revoking = undefined;

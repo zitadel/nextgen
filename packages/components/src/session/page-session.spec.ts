@@ -308,6 +308,26 @@ describe("createPageSession()", () => {
 });
 
 describe("PageSession.signOut()", () => {
+  it("fires for a sign-out button that joins a revoke before showing signed out", async ({
+    backend,
+    session,
+  }) => {
+    await session.settled();
+    const target = new EventTarget();
+    const seen: string[] = [];
+    target.addEventListener("zitadel-signout", () => {
+      seen.push(session.getState().status);
+    });
+
+    const revoke = backend.holdRevoke();
+    const calls = [session.signOut(), session.signOut({ target, always: true })];
+    revoke.release("signed-out");
+
+    await Promise.all(calls);
+
+    expect(seen).toEqual(["authenticated"]);
+  });
+
   it.for<[Answer, boolean]>([
     ["signed-in", true],
     ["signed-out", false],
