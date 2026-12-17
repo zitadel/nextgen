@@ -51,17 +51,15 @@ x-step: &step
     - ${CELLS_DATA_DIR:-./.data}/state:/state
 
 services:
-  # The stack keeps its files on the host, under CELLS_DATA_DIR
-  # (deploy/cells/.data): state (the root's login, its PAT, us1's join
-  # token), platform and us1 (each server's data directory, with its SQLite
-  # database zitadel.db). This makes the directories and hands the servers'
-  # to the user the image runs as.
+  # The bootstrap's state (the root's login, its PAT, us1's join token) is on
+  # the host, under CELLS_DATA_DIR (deploy/cells/.data/state). The servers'
+  # data directories, with their SQLite databases, are Docker volumes: SQLite
+  # needs every reader on one kernel, and Docker Desktop's file sharing with
+  # macOS is not that, so a bind-mounted database can corrupt. This makes the
+  # state directory.
   data:
     image: node:24-alpine
-    entrypoint:
-      - /bin/sh
-      - -c
-      - mkdir -p /data/state /data/platform /data/us1 && chown 65532:65532 /data/platform /data/us1
+    entrypoint: ["/bin/sh", "-c", "mkdir -p /data/state"]
     volumes:
       - ${CELLS_DATA_DIR:-./.data}:/data
 
@@ -91,7 +89,7 @@ services:
       NEXTGEN_CELL_ID: eu1
       NEXTGEN_CELL_JURISDICTION: eu
     volumes:
-      - ${CELLS_DATA_DIR:-./.data}/platform:/var/lib/zitadel/nextgen-data
+      - platform-data:/var/lib/zitadel/nextgen-data
       - ${CELLS_DATA_DIR:-./.data}/state:/state:ro
     ports:
       - "127.0.0.1:${CELLS_PLATFORM_PORT:-8081}:8080"
@@ -145,7 +143,7 @@ services:
       # The platform itself, on the network: the router refuses /_cp.
       NEXTGEN_CELL_PLATFORM_URL: http://platform:8080
     volumes:
-      - ${CELLS_DATA_DIR:-./.data}/us1:/var/lib/zitadel/nextgen-data
+      - us1-data:/var/lib/zitadel/nextgen-data
       - ${CELLS_DATA_DIR:-./.data}/state:/state:ro
     ports:
       - "127.0.0.1:${CELLS_US1_PORT:-8082}:8080"
@@ -168,3 +166,7 @@ services:
       us1:
         condition: service_healthy
 
+volumes:
+  # Each server's data directory: zitadel.db and its master keys.
+  platform-data:
+  us1-data:
