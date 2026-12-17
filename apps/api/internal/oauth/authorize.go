@@ -11,6 +11,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -44,6 +45,10 @@ const (
 	// identifier is an address, a phone number or a name, and none is
 	// longer than an address's 254 bytes.
 	maxLoginHintBytes = 254
+	// chatGPTTargetFlow is the `target_flow` ChatGPT adds when a person
+	// chooses Continue with ChatGPT on a connector: it asks for the sign-in
+	// with ChatGPT, which the catalog's `chatgpt` template names.
+	chatGPTTargetFlow = "chatgpt_siwc"
 	// temporarilyUnavailable tells the client it may retry (RFC 6749
 	// §4.1.2.1). The library has no constructor for it.
 	temporarilyUnavailable = "temporarily_unavailable"
@@ -100,6 +105,9 @@ func (s opServer) VerifyAuthRequest(ctx context.Context, r *op.Request[oidc.Auth
 	// leaves them out would store requests no flow can serve.
 	if settings.DeploymentID == "" || settings.ReleaseID == "" {
 		return nil, metadataError(domain.ErrInternal(errors.New("the OAuth settings name no deployment or release")))
+	}
+	if settings.Resolution != nil {
+		ctx = service.WithRuntimeResolution(ctx, settings.Resolution)
 	}
 	// RFC 6749 §3.1: GET or POST, and no parameter twice. A HEAD would store a
 	// request no browser follows, and with a repeated parameter this server
@@ -192,6 +200,7 @@ func (s opServer) Authorize(ctx context.Context, r *op.ClientRequest[oidc.AuthRe
 		Prompt:        slices.DeleteFunc(slices.Clone([]string(req.Prompt)), func(prompt string) bool { return !slices.Contains(domain.AuthRequestPrompts, prompt) }),
 		MaxAge:        maxAge(req.MaxAge),
 		LoginHint:     loginHint(req.LoginHint),
+		IDPHint:       idpHint(r.Form),
 		Issuer:        issuer.URL.String(),
 		DeploymentID:  c.settings.DeploymentID,
 		ReleaseID:     c.settings.ReleaseID,
@@ -398,6 +407,25 @@ func loginHint(hint string) string {
 	return hint
 }
 
+// idpHintPattern is a connection slug's shape (connection.json), which
+// a catalog template shares.
+var idpHintPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+
+// idpHint is the sign-in the request asks the login to start without a
+// click, or "" for none: `idp_hint` as Claude sends it (`idp_hint=claude`),
+// else `chatgpt` for ChatGPT's `target_flow=chatgpt_siwc`. Like login_hint it
+// only suggests, so a value that cannot name a connection is ignored rather
+// than refused, and the login offers its usual choice.
+func idpHint(form url.Values) string {
+	if hint := form.Get("idp_hint"); idpHintPattern.MatchString(hint) {
+		return hint
+	}
+	if form.Get("target_flow") == chatGPTTargetFlow {
+		return "chatgpt"
+	}
+	return ""
+}
+
 // ProtectedAPI is an API an issuer's tokens may be issued for (RFC 8707).
 type ProtectedAPI struct {
 	// Identifiers are the values of `resource` that name the API. A token
@@ -412,6 +440,14 @@ type ProtectedAPI struct {
 	// Scopes reads the scopes the API defines. A request for the API may ask
 	// for these and for no other.
 	Scopes func() ([]string, error)
+	// Asserted is the one identifier an identity assertion (ID-JAG) of an
+	// Cross App Access connection's issuer gets a token for: the MCP endpoint's. Empty,
+	// the issuer takes no assertion.
+	Asserted string
+	// AssertedScopes reads the scopes such a token may hold, and holds when
+	// neither the request nor the assertion names any: the read scopes a
+	// person's token can use. Nil, the issuer takes no assertion.
+	AssertedScopes func() ([]string, error)
 }
 
 // resourceOf is the resource a request names, as the issuer reads it: an

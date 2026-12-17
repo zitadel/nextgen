@@ -67,14 +67,17 @@
       "session": {
         "description": "View and revoke sessions."
       },
+      "delegation": {
+        "description": "View and revoke what agents may do for users."
+      },
       "event": {
         "description": "View events."
       },
-      "grant": {
-        "description": "Manage access grants."
+      "role-assignment": {
+        "description": "Assign roles on a project to users and teams."
       },
       "project": {
-        "description": "View and update projects."
+        "description": "Create, view and update projects."
       },
       "schema": {
         "description": "View user schemas."
@@ -82,17 +85,14 @@
       "branding": {
         "description": "Manage the login branding."
       },
-      "auth-method": {
-        "description": "Configure how users sign in."
+      "sign-in": {
+        "description": "Turn password and passkey sign-in on or off."
       },
-      "auth-method:password": {
+      "sign-in:password": {
         "description": "Turn password sign-in on or off."
       },
-      "auth-method:passkey": {
+      "sign-in:passkey": {
         "description": "Turn passkey sign-in on or off."
-      },
-      "auth-method:sso": {
-        "description": "Add or remove identity providers."
       },
       "settings": {
         "description": "Change the project's protocol settings."
@@ -121,8 +121,8 @@
       "variable": {
         "description": "Manage project variables."
       },
-      "idp": {
-        "description": "Manage identity provider connections."
+      "connection": {
+        "description": "Connect sign-in providers such as Google or Claude."
       },
       "flow-definition": {
         "description": "View login flows."
@@ -139,11 +139,26 @@
       "api": {
         "description": "Call any operation of the Zitadel API."
       },
-      "skills": {
-        "description": "Give coding agents the Zitadel skills."
+      "platform": {
+        "description": "Manage the people who sign in to Zitadel, their teams, sessions and admins."
       },
-      "tests": {
-        "description": "Add end-to-end tests of the sign-in."
+      "platform:user": {
+        "description": "Create and manage the platform's users."
+      },
+      "platform:team": {
+        "description": "Create and manage the platform's teams."
+      },
+      "platform:team:member": {
+        "description": "Add and remove members of the platform's teams."
+      },
+      "platform:team:role": {
+        "description": "Give members of the platform's teams admin, editor or viewer on a team."
+      },
+      "platform:session": {
+        "description": "View and revoke the platform's sessions."
+      },
+      "platform:admin": {
+        "description": "List the platform admins."
       }
     }
   },
@@ -152,7 +167,6 @@
     "build": "tsdown && oclif manifest",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.spec.json",
     "test": "vitest run --coverage",
-    "check-advisories": "vitest run --config vitest.advisories.config.ts",
     "readme": "oclif readme",
     "prepack": "publint --strict",
     "lint": "biome check . && knip --directory ../.. --workspace @zitadel/cli --reporter symbols --reporter github-actions"

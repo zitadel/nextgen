@@ -50,6 +50,7 @@ func TestBranding(t *testing.T) {
 
 	t.Run("get by id round-trips the stored configuration", func(t *testing.T) {
 		getResp, err := client.GetBranding(t.Context(), api.GetBrandingParams{
+			ProjectID:  api.ProjectID(project.ID),
 			BrandingID: rev1.ID,
 		})
 		require.NoError(t, err)
@@ -61,12 +62,13 @@ func TestBranding(t *testing.T) {
 
 	t.Run("unknown revision id is a 404", func(t *testing.T) {
 		getResp, err := client.GetBranding(t.Context(), api.GetBrandingParams{
+			ProjectID:  api.ProjectID(project.ID),
 			BrandingID: "brnd_does_not_exist",
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, getResp, "get branding: %s", helpers.MustMarshal(t, getResp))
-		errResp := getResp.(*api.ErrorDetails)
-		assert.Equal(t, api.ErrorCode("brnd.not_found"), errResp.Code)
+		require.IsType(t, &api.GetBrandingNotFound{}, getResp, "get branding: %s", helpers.MustMarshal(t, getResp))
+		errResp := getResp.(*api.GetBrandingNotFound)
+		assert.Equal(t, api.ErrorCode("brnd.not_found"), api.ErrorCode(errResp.Type))
 	})
 
 	t.Run("lexical gate rejects a hostile template", func(t *testing.T) {
@@ -74,16 +76,16 @@ func TestBranding(t *testing.T) {
 			LiquidTemplate: api.NewOptString(`<img src=x onerror="alert(1)">`),
 		}, params)
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
-		errResp := resp.(*api.ErrorDetails)
-		assert.Equal(t, api.ErrorCode("brnd.invalid"), errResp.Code)
+		require.IsType(t, &api.PublishBrandingBadRequest{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
+		errResp := resp.(*api.PublishBrandingBadRequest)
+		assert.Equal(t, api.ErrorCode("brnd.invalid"), api.ErrorCode(errResp.Type))
 	})
 
 	t.Run("management API is bound to the token's project", func(t *testing.T) {
 		// A second, real project: its secret must not manage the first
-		// project's branding, and the answers must not reveal that the
-		// foreign project exists (identical to the nonexistent-project
-		// responses).
+		// project's branding. The secret is for another project than the path
+		// names, so each call is refused before anything is looked up, the
+		// same answer as for a project that does not exist.
 		other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
 		deployPrimary(t, other.ID)
@@ -95,25 +97,20 @@ func TestBranding(t *testing.T) {
 			LiquidTemplate: api.NewOptString(templateRev1),
 		}, params)
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, createResp, "cross-project create: %s", helpers.MustMarshal(t, createResp))
-		createErr := createResp.(*api.ErrorDetails)
-		assert.Equal(t, api.ErrorCode("brnd.invalid"), createErr.Code)
+		assertProjectMismatch(t, createResp)
 
 		getResp, err := foreign.GetBranding(t.Context(), api.GetBrandingParams{
+			ProjectID:  api.ProjectID(project.ID),
 			BrandingID: "brnd_irrelevant",
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, getResp, "cross-project get: %s", helpers.MustMarshal(t, getResp))
-		getErr := getResp.(*api.ErrorDetails)
-		assert.Equal(t, api.ErrorCode("brnd.not_found"), getErr.Code)
+		assertProjectMismatch(t, getResp)
 
 		listResp, err := foreign.ListBranding(t.Context(), api.ListBrandingParams{
 			ProjectID: api.ProjectID(project.ID),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListBrandingErrorResponseStatusCode{}, listResp, "cross-project list: %s", helpers.MustMarshal(t, listResp))
-		listErr := listResp.(*api.ListBrandingErrorResponseStatusCode)
-		assert.Equal(t, 404, listErr.StatusCode)
+		assertProjectMismatch(t, listResp)
 	})
 
 	t.Run("preview secret cannot touch the management API", func(t *testing.T) {
@@ -129,28 +126,23 @@ func TestBranding(t *testing.T) {
 			LiquidTemplate: api.NewOptString(templateRev1),
 		}, params)
 		require.NoError(t, err)
-		require.IsType(t, &api.PublishBrandingErrorResponseStatusCode{}, createResp, "preview create: %s", helpers.MustMarshal(t, createResp))
-		createErr := createResp.(*api.PublishBrandingErrorResponseStatusCode)
-		assert.Equal(t, 403, createErr.StatusCode)
-		assert.True(t, createErr.Response.IsBrndPermissionDenied(), helpers.MustMarshal(t, createResp))
+		require.IsType(t, &api.PublishBrandingForbidden{}, createResp, "preview create: %s", helpers.MustMarshal(t, createResp))
+		createErr := createResp.(*api.PublishBrandingForbidden)
+		assert.True(t, createErr.IsBrndPermissionDenied(), helpers.MustMarshal(t, createResp))
 
 		listResp, err := preview.ListBranding(t.Context(), api.ListBrandingParams{
 			ProjectID: api.ProjectID(project.ID),
 		})
 		require.NoError(t, err)
-		require.IsType(t, &api.ListBrandingErrorResponseStatusCode{}, listResp, "preview list: %s", helpers.MustMarshal(t, listResp))
-		listErr := listResp.(*api.ListBrandingErrorResponseStatusCode)
-		assert.Equal(t, 403, listErr.StatusCode)
+		require.IsType(t, &api.ListBrandingForbidden{}, listResp, "preview list: %s", helpers.MustMarshal(t, listResp))
 	})
 
-	t.Run("unknown project is a 400, not a 500", func(t *testing.T) {
+	t.Run("unknown project is refused, not a 500", func(t *testing.T) {
 		resp, err := client.PublishBranding(t.Context(), &api.Branding{
 			LiquidTemplate: api.NewOptString(templateRev1),
 		}, api.PublishBrandingParams{ProjectID: api.ProjectID("proj_does_not_exist")})
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
-		errResp := resp.(*api.ErrorDetails)
-		assert.Equal(t, api.ErrorCode("brnd.invalid"), errResp.Code)
+		assertProjectMismatch(t, resp)
 	})
 
 	t.Run("font_url without a font family is rejected", func(t *testing.T) {
@@ -162,9 +154,9 @@ func TestBranding(t *testing.T) {
 			}),
 		}, params)
 		require.NoError(t, err)
-		require.IsType(t, &api.ErrorDetails{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
-		errResp := resp.(*api.ErrorDetails)
-		assert.Equal(t, api.ErrorCode("brnd.invalid"), errResp.Code)
+		require.IsType(t, &api.PublishBrandingBadRequest{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
+		errResp := resp.(*api.PublishBrandingBadRequest)
+		assert.Equal(t, api.ErrorCode("brnd.invalid"), api.ErrorCode(errResp.Type))
 	})
 
 	// Two gates sit in front of an appearance value, and a caller can tell them
@@ -181,7 +173,7 @@ func TestBranding(t *testing.T) {
 	postBranding := func(t *testing.T, body string) (int, string) {
 		t.Helper()
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-			harness.APIBaseURL(t)+"/branding?project_id="+project.ID,
+			harness.APIBaseURL(t)+"/projects/"+project.ID+"/branding",
 			strings.NewReader(body))
 		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
@@ -282,7 +274,7 @@ func TestBranding(t *testing.T) {
 		require.IsType(t, &api.BrandingRevisionResponse{}, resp, "create branding: %s", helpers.MustMarshal(t, resp))
 		created := resp.(*api.BrandingRevisionResponse)
 
-		getResp, err := ownClient.GetBranding(t.Context(), api.GetBrandingParams{BrandingID: created.ID})
+		getResp, err := ownClient.GetBranding(t.Context(), api.GetBrandingParams{ProjectID: api.ProjectID(ownProject.ID), BrandingID: created.ID})
 		require.NoError(t, err)
 		require.IsType(t, &api.BrandingRevisionResponse{}, getResp, "get branding: %s", helpers.MustMarshal(t, getResp))
 		got := getResp.(*api.BrandingRevisionResponse).Branding
@@ -301,9 +293,8 @@ func TestBranding(t *testing.T) {
 	t.Run("flow responses carry the latest revision", func(t *testing.T) {
 		schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 		defResp, err := client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-			ProjectID:      api.ProjectID(project.ID),
 			FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-		})
+		}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(project.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 
@@ -370,8 +361,7 @@ func TestBranding(t *testing.T) {
 				PageToken: api.NewOptPageToken("not-a-cursor"),
 			})
 			require.NoError(t, err)
-			require.IsType(t, &api.ListBrandingErrorResponseStatusCode{}, resp, "bad token: %s", helpers.MustMarshal(t, resp))
-			assert.Equal(t, 400, resp.(*api.ListBrandingErrorResponseStatusCode).StatusCode)
+			require.IsType(t, &api.BadRequestResponse{}, resp, "bad token: %s", helpers.MustMarshal(t, resp))
 		})
 	})
 
@@ -386,9 +376,8 @@ func TestBranding(t *testing.T) {
 
 		schemaURL := apischemas.DefaultHumanUserSchemaURL(helpers.BuiltinSchemaBaseURL)
 		defResp, err := bareClient.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-			ProjectID:      api.ProjectID(bare.ID),
 			FlowDefinition: passwordLoginFlowDefinition(schemaURL),
-		})
+		}, api.PublishFlowDefinitionParams{ProjectID: api.ProjectID(bare.ID)})
 		require.NoError(t, err)
 		require.IsType(t, &api.FlowDefinitionResponse{}, defResp, "create flow definition: %s", helpers.MustMarshal(t, defResp))
 
@@ -402,9 +391,8 @@ func createBrandingTestFlow(t *testing.T, client *helpers.ApiClient, projectID s
 	t.Helper()
 	deployPrimary(t, projectID)
 	resp, err := client.CreateFlow(t.Context(), &api.CreateFlowRequest{
-		ProjectID: api.ProjectID(projectID),
-		Purpose:   api.CreateFlowRequestPurposeLogin,
-	}, api.CreateFlowParams{})
+		Purpose: api.CreateFlowRequestPurposeLogin,
+	}, api.CreateFlowParams{ProjectID: api.ProjectID(projectID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, "create flow: %s", helpers.MustMarshal(t, resp))
 	withHeaders := resp.(*api.FlowResponseHeaders)

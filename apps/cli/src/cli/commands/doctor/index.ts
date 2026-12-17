@@ -1,3 +1,4 @@
+import { wordedError } from "@/cli/core/advice";
 import { dirname, join } from "node:path";
 import { Flags } from "@oclif/core";
 import { z } from "zod";
@@ -9,7 +10,7 @@ import { Cmd } from "@/lib/cmd";
 import { Consent } from "@/lib/consent";
 import { Environment } from "@/lib/environment";
 import { Folder } from "@/lib/folder";
-import { errorMessage, ZitadelError } from "@/lib/errors";
+import { errorMessage, ZitadelError, toZitadelError } from "@/lib/errors";
 import { Output, warnings as invocationWarnings } from "@/lib/ui";
 import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, nonBlankString } from "@/cli/core";
@@ -22,7 +23,6 @@ import {
   renderNextSteps,
   stepsOf,
 } from "@/cli/core/next-steps";
-import { createOrca } from "@/lib/orca";
 import {
   Guidance,
   shellCommand,
@@ -274,9 +274,17 @@ export function failureAdvice(
     return check.code !== undefined && check.hint !== undefined;
   });
   if (typed?.hint !== undefined) {
+    const repairable = failed.some((check) => {
+      return (
+        check.hint === undefined &&
+        check.name !== "environment" &&
+        !LOCAL_RUNTIME_CHECK_NAMES.has(check.name)
+      );
+    });
+
     return {
       hint: typed.hint,
-      nextCommands: [again.rerun],
+      nextCommands: repairable ? [again.repair, again.rerun] : [again.rerun],
     };
   }
 
@@ -364,7 +372,7 @@ export function advisoryForWarnings(
   ) {
     nextActions.push(
       "Start Docker Desktop, Docker Engine, or a Docker-compatible runtime such as Colima.",
-      "If you are not using the managed local runtime, run setup with --server <url> instead.",
+      "If you are not using the managed local runtime, pass --server <url> to the command you ran.",
     );
     nextCommands.push(shellCommand("docker", "version"), again.rerun);
   }
@@ -399,8 +407,8 @@ export function advisoryForWarnings(
           ? Claim.windowClosedNudge(
               local({ id: "claim" }),
               local({
-                id: "setup",
-                flags: { cwd: Claim.FRESH_DIRECTORY },
+                id: "project:create",
+                flags: { origin: "<url>", cwd: Claim.FRESH_DIRECTORY },
               }),
             )
           : Claim.nudge(local({ id: "claim" }), undefined),
@@ -507,7 +515,7 @@ export function advisoryForWarnings(
  * exist locally), only the connection the environment resolves.
  */
 async function runEnvironmentChecks(input: {
-  cwd: string;
+  folder: Folder;
   env: NodeJS.ProcessEnv;
   envName?: string;
   envFile?: string;
@@ -519,7 +527,7 @@ async function runEnvironmentChecks(input: {
   }
   const resolved = await Environment.resolve({
     servers: ZitadelRuntime,
-    cwd: input.cwd,
+    folder: input.folder,
     env: input.env,
     envName: input.envName,
     envFile: input.envFile,
@@ -563,7 +571,7 @@ async function runEnvironmentChecks(input: {
         }
         const project = await createZitadelClient({
           userAgent: Runtime.current().userAgent(),
-          baseUrl: server,
+          baseUrl: await LocalRuntime.addressFor(input.folder.rootDir, server),
           token,
           signal: input.signal,
         }).getProject(projectId);
@@ -659,8 +667,7 @@ export default class Doctor extends Telemetered(
    */
   protected async preview({ flags }: Admitted<typeof Doctor>): Promise<CommandResult> {
     const ctx: CheckContext = {
-      cwd: this.cwd,
-      orca: createOrca(LocalRuntime.DIR),
+      folder: this.folder,
       cliVersion: this.cliVersion,
       suggest: this.suggest,
       dryRun: true,
@@ -683,8 +690,7 @@ export default class Doctor extends Telemetered(
    */
   protected async apply({ flags }: Admitted<typeof Doctor>): Promise<CommandResult> {
     const ctx: CheckContext = {
-      cwd: this.cwd,
-      orca: createOrca(LocalRuntime.DIR),
+      folder: this.folder,
       cliVersion: this.cliVersion,
       suggest: this.suggest,
       dryRun: false,
@@ -707,9 +713,9 @@ export default class Doctor extends Telemetered(
    * person's to approve, not one that failed, so it is said, the other repairs
    * still run, and the check afterwards still reports what is left.
    *
-   * The claim check reads the local `.zitadel/secret`, which is setup's
-   * project, so a claim is suggested only pinned to the file setup wrote for
-   * it, as setup's own claim suggestion is: `--env-file` outranks the process
+   * The claim check reads the local `.zitadel/secret`, which is `project create`'s
+   * project, so a claim is suggested only pinned to the file `project create` wrote for
+   * it, as `project create`'s own claim suggestion is: `--env-file` outranks the process
    * environment and the other `.env` files, which a bare claim would read
    * first and could name another project. Without a file that names that very
    * project nothing a command can carry selects it, so the advice says so
@@ -768,7 +774,7 @@ export default class Doctor extends Telemetered(
             parentRuntimeDir,
           ).run()
         : [];
-    const hasConfig = await Project.at(this.cwd).hasConfig();
+    const hasConfig = await Project.at(this.folder).hasConfig();
 
     if (hasConfig && flags.fix) {
       const before = await Promise.all(
@@ -786,8 +792,9 @@ export default class Doctor extends Telemetered(
           if (error instanceof ZitadelError && error.code === "E_CANCELLED") {
             throw error;
           }
-          if (Consent.isRefusal(error) && error instanceof ZitadelError) {
-            invocationWarnings.report(`${error.message}. ${error.hint ?? ""}`.trim());
+          if (Consent.isRefusal(error)) {
+            const refusal = toZitadelError(wordedError(error, ctx.folder.rootDir));
+            invocationWarnings.report(`${refusal.message}. ${refusal.hint ?? ""}`.trim());
             continue;
           }
           this.debug(`doctor --fix: ${check.name} repair failed`, error);
@@ -804,7 +811,7 @@ export default class Doctor extends Telemetered(
         )
       : [];
     const environmentChecks = await runEnvironmentChecks({
-      cwd: this.cwd,
+      folder: this.folder,
       env: this.env,
       envName: flags.env,
       envFile: flags.envFile,
@@ -823,12 +830,12 @@ export default class Doctor extends Telemetered(
     const warnings = checks.filter((check) => {
       return check.status === "warn";
     });
-    const projectId = (await Project.at(this.cwd)
+    const projectId = (await Project.at(this.folder)
       .hasSecret()
       .catch(() => {
         return false;
       }))
-      ? await Project.at(this.cwd)
+      ? await Project.at(this.folder)
           .secret()
           .then(
             (secret) => {
@@ -840,7 +847,7 @@ export default class Doctor extends Telemetered(
           )
       : undefined;
     const projectServer = hasConfig
-      ? await Project.at(this.cwd)
+      ? await Project.at(this.folder)
           .server()
           .catch(() => {
             return flags.server;
@@ -850,7 +857,7 @@ export default class Doctor extends Telemetered(
       projectId !== undefined &&
       (await Environment.resolve({
         servers: ZitadelRuntime,
-        cwd: this.cwd,
+        folder: this.folder,
         env: this.env,
       }).then(
         (environment) => {
@@ -863,10 +870,10 @@ export default class Doctor extends Telemetered(
     const developmentEnvFile = join(this.cwd, ".env.development.local");
     const namesProject =
       projectId !== undefined &&
-      (await Folder.of(this.cwd).stat(".env.development.local")) !== undefined &&
+      (await this.folder.stat(".env.development.local")) !== undefined &&
       (await Environment.resolve({
         servers: ZitadelRuntime,
-        cwd: dirname(developmentEnvFile),
+        folder: Folder.of(dirname(developmentEnvFile)),
         env: {},
         envFile: developmentEnvFile,
       }).then(
@@ -1115,7 +1122,7 @@ export default class Doctor extends Telemetered(
    * The server of a project set up against a hosted server, for which doctor
    * checks no local runtime: no local server runs for it, so the runtime says
    * nothing about it, and a port another app holds would fail it. `undefined`
-   * (check the runtime) before setup, for a project on a local server or with
+   * (check the runtime) before `project create`, for a project on a local server or with
    * a `zitadel.json` that does not parse, where a server was started in the
    * directory or a parent, and when a flag asks about the runtime.
    */
@@ -1126,22 +1133,21 @@ export default class Doctor extends Telemetered(
     if (flags.port !== undefined || flags.runtime !== undefined || flags.image !== undefined) {
       return undefined;
     }
+    const project = Project.at(Folder.of(cwd));
     if (
       (await LocalRuntime.findUpward(cwd, LocalRuntime.FILE)) !== undefined ||
-      !(await Project.at(cwd).hasConfig())
+      !(await project.hasConfig())
     ) {
       return undefined;
     }
-    const server = await Project.at(cwd)
-      .config()
-      .then(
-        (config) => {
-          return config.server ?? ZitadelRuntime.DEFAULT;
-        },
-        () => {
-          return undefined;
-        },
-      );
+    const server = await project.config().then(
+      (config) => {
+        return config.server ?? ZitadelRuntime.DEFAULT;
+      },
+      () => {
+        return undefined;
+      },
+    );
     if (server === undefined || ZitadelRuntime.fromUrl(server).isLoopback()) {
       return undefined;
     }

@@ -2,7 +2,6 @@ import { Flags } from "@oclif/core";
 import { z } from "zod";
 
 import { ForbiddenError, OriginService, type ZitadelClient } from "@/lib/backend";
-import { ZitadelError } from "@/lib/errors";
 import { CommandGroups } from "@/cli/commands/groups";
 import { type Admitted, type CommandResult, CREDENTIALS, PREVIEW_CREDENTIAL } from "@/cli/core";
 import { filled, reads, type Refused } from "@/cli/core/flags";
@@ -12,7 +11,7 @@ import { PreviewExpiries, PreviewUrls } from "@/lib/preview";
 import { deployMessage, MESSAGE_MAX_LENGTH, messageTooLong, Publisher } from "@/lib/publish";
 import { runsInCi } from "@/lib/telemetry/dimensions/ci-provider";
 import { escapeControlCharacters } from "@/lib/terminal-text";
-import { Ttl, TtlError } from "@/lib/ttl";
+import { Ttl } from "@/lib/ttl";
 import { warnings } from "@/lib/ui";
 import { ServerCommand } from "@/cli/commands/server-command";
 import { Previewable } from "@/cli/core/previewable";
@@ -61,22 +60,14 @@ const ORIGIN = {
 
 /**
  * How long a preview stays live, as `7d`, `12h` or `90m`. A value that is not
- * a duration is refused as `E_VALIDATION` with `Ttl`'s own message and hint;
- * the schema refuses one outside the server's fixed limits of a minute and
- * 365 days.
+ * a duration is refused as `E_VALIDATION` with `Ttl`'s own message; the schema
+ * refuses one outside the server's fixed limits of a minute and 365 days.
  */
 const TTL = {
   schema: z
     .string()
     .transform((input) => {
-      try {
-        return Ttl.parse(input);
-      } catch (error) {
-        if (error instanceof TtlError) {
-          throw new ZitadelError("E_VALIDATION", error.message, { hint: error.hint });
-        }
-        throw error;
-      }
+      return Ttl.parse(input);
     })
     .refine((ttl) => {
       return ttl.ms >= TTL_MINIMUM_MS && ttl.ms <= TTL_MAXIMUM_MS;

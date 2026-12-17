@@ -21,11 +21,12 @@ import (
 // [State.PendingChallenge].
 type AuthAttemptService interface {
 	Start(ctx context.Context, in CreateAttemptInput) (attemptID string, err error)
-	// Usable reports whether the attempt still takes submissions: it has
-	// neither expired nor been handed off.
+	// Usable reports whether the attempt still takes submissions: it exists,
+	// has not expired and has not been handed off.
 	Usable(ctx context.Context, projectID, attemptID string) (bool, error)
 	// Completed reports whether the attempt has proven who the person is: it
-	// is usable, and a handoff of it would succeed.
+	// is usable, and a handoff of it would succeed. It returns
+	// ErrFlowRestartRequired when the attempt is deleted.
 	Completed(ctx context.Context, projectID, attemptID string) (bool, error)
 	SubmitIdentifier(ctx context.Context, in SubmitIdentifierInput) (userID string, err error)
 	SubmitPassword(ctx context.Context, in SubmitPasswordInput) error
@@ -54,6 +55,7 @@ type CreateAttemptInput struct {
 	ProjectID      string
 	FlowID         string
 	SessionID      *string
+	NewSession     bool
 	RequiredChecks []domain.AuthCheckType
 }
 
@@ -95,11 +97,13 @@ type ChallengeParams interface {
 // the engine derives from the request. RPOrigins are the allowed origins;
 // UserVerification is the requirement (empty defaults to the library
 // default). RP params are needed only at issue time — verification re-reads
-// them from the persisted challenge.
+// them from the persisted challenge. UserSchemaURL is the flow's user schema
+// revision, which can raise UserVerification under mfa_enabled.
 type PasskeyChallengeParams struct {
 	RPID             string
 	RPOrigins        []string
 	UserVerification string
+	UserSchemaURL    string
 }
 
 func (PasskeyChallengeParams) CheckType() domain.AuthCheckType {

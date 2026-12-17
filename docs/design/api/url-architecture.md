@@ -54,7 +54,7 @@ We deliberately do not encode scope hints into IDs. That would leak hierarchy st
 
 ## DAL-level tenant isolation
 
-Authorization at the middleware layer is necessary but not sufficient. Every query against project-scoped data must constrain by `project_id`. We don't rely on code-review discipline for this — we enforce it mechanically at the DAL layer, engine-agnostic (portable across Postgres, Spanner, and anything else we might pick).
+Authorization at the middleware layer is necessary but not sufficient. Every query against project-scoped data must constrain by `project_id`. We don't rely on code-review discipline for this — we enforce it mechanically at the DAL layer, engine-agnostic (portable across Postgres, SQLite, and anything else we might pick).
 
 **LOCKED: scope-bound repositories.** Project-scoped tables are only reachable through repository functions that take a `ScopeContext` carrying the resolved `project_id` (and `team_id` where relevant). The repository layer is the *only* call site that issues queries against those tables; raw database access is not exposed for scoped tables.
 
@@ -68,7 +68,7 @@ This is defense-in-depth at the code-structure level: the primary mechanism (the
 
 > **Note:** Build a lint that fails CI if a project-scoped table is added without a matching repository function that takes a `ScopeContext`, or if raw query access to the table is exported. This is the portable equivalent of what Postgres RLS would give on a single-engine deployment.
 
-> **Why not database-level RLS?** Postgres RLS is a powerful per-row policy engine bound to session variables. Spanner and other targets we may deploy on do not have an equivalent. Relying on RLS would fork the enforcement story by engine. The scope-bound repository pattern enforces the same invariant uniformly regardless of the underlying store.
+> **Why not database-level RLS?** Postgres RLS is a powerful per-row policy engine bound to session variables. SQLite and other targets we may deploy on do not have an equivalent. Relying on RLS would fork the enforcement story by engine. The scope-bound repository pattern enforces the same invariant uniformly regardless of the underlying store.
 
 ## Action verbs — LOCKED (slash)
 

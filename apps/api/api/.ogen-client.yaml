@@ -52,13 +52,18 @@ generator:
   # Operation filtering configuration options.
   filters:
     # Regular expression to filter paths. If empty, all paths are accepted. Default is empty string.
-    path_regex: ".*"
+    # Every path: the platform's operations are its own methods
+    # (QueryPlatformUsers), never a project's called with the platform's id.
+    # TestTheGoClientHasEveryPath (internal/api) holds this to the spec.
+    path_regex: ""
     # HTTP methods to keep. If empty, all methods are accepted. Default is empty list.
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE"]
 
   # Not implemented functions to skip during generation. "all" means skip all not-implemented generation errors. Default is empty list.
   ignore_not_implemented: ["all"]
-  # Controls convenient error helper generation. See https://ogen.dev/docs/concepts/convenient_errors. Default is "auto".
-  convenient_errors: "auto"
+  # On for the public client: every operation shares one default error
+  # response, which the client then returns as a Go error. "on" fails
+  # generation if an operation ever stops sharing it.
+  convenient_errors: "on"
   # Default encoding to use for wildcard content types (e.g. */* or application/*). If empty, wildcard content types are treated as unsupported. Default is empty string.
   wildcard_content_type_default: "application/json"

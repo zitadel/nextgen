@@ -57,7 +57,6 @@ func newSSOCollectionFixture(t *testing.T) *ssoCollectionFixture {
 	}`)
 	submit := api.StepAction{Name: "submit", Kind: api.StepActionKindSubmit, Primary: api.NewOptBool(true)}
 	defResp, err := f.client.PublishFlowDefinition(t.Context(), &api.CreateFlowDefinitionRequest{
-		ProjectID: f.projectID(),
 		FlowDefinition: api.FlowDefinition{
 			Name:       "sso-collection",
 			UserSchema: schemaURL,
@@ -91,7 +90,7 @@ func newSSOCollectionFixture(t *testing.T) *ssoCollectionFixture {
 				},
 			},
 		},
-	})
+	}, api.PublishFlowDefinitionParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 	f.definitionName = "sso-collection"
@@ -191,8 +190,8 @@ func TestSSOCollectionSubmitCreatesUserAndLinkAtomically(t *testing.T) {
 	// A double submit with the same cookie: the attempt is handed off, so the
 	// flow restarts instead of creating a second user.
 	again := f.submit(t, flow, map[string]string{"email": "alice@example.com", "username": "alice"})
-	require.IsType(t, &api.ErrorDetails{}, again, helpers.MustMarshal(t, again))
-	assert.Equal(t, "flow.restart_required", string(again.(*api.ErrorDetails).Code))
+	require.IsType(t, &api.SubmitFlowStepConflict{}, again, helpers.MustMarshal(t, again))
+	assert.Equal(t, "flow.restart_required", string(again.(*api.SubmitFlowStepConflict).Type))
 }
 
 // An edited address the provider did not verify would get an account linked

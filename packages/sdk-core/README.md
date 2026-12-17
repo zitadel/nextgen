@@ -14,7 +14,7 @@ building your own middleware or need the types without a framework wrapper.
 | `@zitadel/sdk-core` | The middleware, JWT, and runtime-resolution exports in one namespace. The `/types` widget contract is **not** re-exported from the root — import it from `@zitadel/sdk-core/types` |
 | `@zitadel/sdk-core/types` | The SPA widget contract (`ZitadelFlowStepDetail` and the other widget event/config/handler/props types the SPA SDKs re-export) |
 | `@zitadel/sdk-core/jwt` | `verifyJwt`, `decodeJwt`, `isJwtShaped`, `JWKS_TTL_MS` |
-| `@zitadel/sdk-core/session` | The browser's view of the session: `getSession()`, one read of `GET /sessions/me`, and `sessionStore()`, the shared, subscribable read the SPA SDKs bind their hooks to |
+| `@zitadel/sdk-core/session` | The browser's view of the session: `getSession()`, one read of `GET /projects/{project_id}/sessions/me`, and `sessionStore()`, the shared, subscribable read the SPA SDKs bind their hooks to, plus the `signIn()` and `signOut()` functions every SDK re-exports |
 | `@zitadel/sdk-core/middleware` | The middleware layer: `ZitadelAuthSession`, `ZitadelAuthResult`, `ZitadelMiddlewareOptions`, route matching (`matchesRoutes`), response-header filtering (`filterResponseHeaders`, `HOP_BY_HOP`), session judgement (`resolveSession`, the opaque session check `checkOpaqueSessionToken`), and the session cookie per project (`sessionCookieName`, `proxySessionCookies`, `serializeSessionCookie`) |
 
 It also exports `resolveZitadelRuntime` / `resolveZitadelRuntimeEnv` and
@@ -45,7 +45,7 @@ middleware runs (`verifyJwt`):
 10. `aud` must name the app's project (`projectId`).
 
 Opaque (non-JWT) session tokens are validated against the backend's
-`GET /sessions/me?project_id=…` instead, bounded by `opaqueTokenTimeoutMs`
+`GET /projects/{project_id}/sessions/me` instead, bounded by `opaqueTokenTimeoutMs`
 (`checkOpaqueSessionToken`). That is a call to the server, so a middleware
 whose render layer checks the session itself can skip it where it decides
 nothing: with `checkOpaqueSession: false`, `resolveSession` hands the token on
@@ -56,7 +56,7 @@ A session belongs to one project, while a browser sends the session cookie
 to every app on the same host, including the Console of a local server. So a
 session counts as signed in only in the app's own project: `projectId`, which
 each SDK otherwise reads from `ZITADEL_PROJECT_ID` (then its framework's public
-project id variable, as `zitadel setup` writes both). The backend refuses an
+project id variable, as `zitadel project create --public-prefix` writes both). The backend refuses an
 opaque session of another project (`403 sess.project_mismatch`), and the SDK
 checks the project the answer names as well. A session of another project
 reads as signed out and keeps its cookie, since it is live in its own app.
@@ -99,11 +99,11 @@ plant.
   that cookie when the backend refuses its session.
 - **A session kept under the server's name**, on `localhost` by the Console, is
   read only where the server holds it to the app's project: by the middleware,
-  and by the proxy for the session probe `GET /sessions/me?project_id=…`. A
+  and by the proxy for the session probe `GET /projects/{project_id}/sessions/me`. A
   session that signs a user of this project in is copied to the app's cookie,
   and the server's cookie stays: the Console may share the project. When the
-  app next signs a user in (`POST /sessions/exchange`) or out
-  (`DELETE /sessions/me`), the proxy retires it: cleared when it holds a session
+  app next signs a user in (`POST /projects/{project_id}/sessions/exchange`) or out
+  (`DELETE /projects/{project_id}/sessions/me`), the proxy retires it: cleared when it holds a session
   of this project (and on sign-out that session is ended), or a dead one; left
   when it holds another project's.
 - **Every response that sets a session cookie** sends

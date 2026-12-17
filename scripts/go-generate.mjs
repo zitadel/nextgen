@@ -77,7 +77,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { isDirectRun, run, runCapture } from "./dev-process.mjs";
-import { collectGeneratedFiles } from "./generated-outputs.mjs";
+import { collectEditedFiles, collectGeneratedFiles } from "./generated-outputs.mjs";
 import { mapAll } from "./map-all.mjs";
 import { serverModuleRoot } from "./server-build.mjs";
 
@@ -292,7 +292,7 @@ async function generateInCopy(copy, log) {
   deleteGeneratedFiles(copy, log);
   await goGenerate({ moduleRoot: serverModuleRoot(copy), log });
 
-  const produced = collectGeneratedFiles(copy).generated;
+  const produced = [...collectGeneratedFiles(copy).generated, ...collectEditedFiles(copy)];
   const kept = new Set(produced);
   return {
     changed: produced.filter(

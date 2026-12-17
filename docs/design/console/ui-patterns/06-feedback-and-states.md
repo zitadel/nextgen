@@ -8,7 +8,7 @@ Canonical owner of **loading, empty, filtered-empty, error, success, mutation pe
 
 ## 2. Anatomy
 
-**EXISTING:** Use `ResourceEmptyRow` for list-empty presentation, `FormError` for mutation errors, `Button loading`/`useSubmit` for pending submissions, `LoadMore` for pagination, and the existing Alert, Empty, Badge and Sonner components where applicable. Preserve ADR 030's API error behavior: show the actual returned server message where appropriate, not an invented transport message; preserve readable multiline wrapping.
+**EXISTING:** Use `ResourceEmpty` for a directory or tab with nothing in it yet where the design draws a card, `ResourceEmptyRow` for a search or filter that matches nothing and for a list whose design draws no such card, `FormError` for mutation errors, `Button loading`/`useSubmit` for pending submissions, `LoadMore` for pagination, and the existing Alert, Empty, Badge and Sonner components where applicable. Preserve ADR 030's API error behavior: show the actual returned server message where appropriate, not an invented transport message; preserve readable multiline wrapping.
 
 ## 3. Visual Rules
 

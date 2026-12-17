@@ -1,10 +1,16 @@
-import { appPath, deployCommand, dryRunCommand, setupCommand, startCommand } from "../commands";
+import {
+  appPath,
+  deployCommand,
+  dryRunCommand,
+  projectCreateCommand,
+  startCommand,
+} from "../commands";
 import type { Page, Screen, Session } from "./types";
 
 // The login's screens the steps show, drawn live from its atoms
 // (login-preview.tsx) in the default template's English copy
 // (packages/components/src/orchestrator/locales/en.ts), with the fields the
-// recorded session's pages had: the sign-in setup serves, step by step to
+// recorded session's pages had: the sign-in the app serves, step by step to
 // signed in, the registration form before and after the schema change, and
 // the sign-in after the flow change, which the brand step themes.
 const email = {
@@ -45,7 +51,7 @@ const signInWithPassword: Screen = { ...signIn, fields: [email, password] };
 // The flow's last step; its action is the signed-in page's, back to the start.
 const done: Screen = { title: "You're signed in", fields: [], action: "Sign out" };
 
-// The default login flow, identifier → password → done, at the URL setup's
+// The default login flow, identifier → password → done, at the URL the app's
 // login page serves it.
 const login: Page = { url: "localhost:3000/login", screens: [signIn, enterPassword, done] };
 
@@ -55,16 +61,16 @@ const registration: Page = { url: "localhost:3000/register", screens: [register]
 // password too; the brand step themes it.
 export const loginAfterFlowChange: Page = { url: login.url, screens: [signInWithPassword, done] };
 
-// The showcase's recorded steps, from zitadel/new-website's narrative redesign
-// (its homepage's terminalSection), re-recorded on 10 November 2026 with
-// @zitadel/cli 0.5.0, the hero's commands: the first step is what that
-// session's start printed; the second the files its setup wrote (the rest it
-// summed up as "env, project config, the editable user schema and login
-// flow"); the next two its recorded diffs and command output, each change
-// committed before its dry run and each deploy's digest cut short. The pages
-// beside them are the screens above, as that session's app served them.
-// Re-record rather than edit when the CLI changes (AGENTS.md). The last step,
-// the brand, is live (brand-row.tsx).
+// The showcase's steps, from zitadel/new-website's narrative redesign (its
+// homepage's terminalSection), recorded on 10 November 2026 with
+// @zitadel/cli 0.5.0: the first step is what that session's start printed;
+// the next two after the second its recorded diffs and command output, each
+// change committed before its dry run and each deploy's digest cut short. The
+// second, the files `project create` writes, follows the command's code
+// (apps/cli/src/cli/commands/project/create.ts) until a release ships it;
+// re-record it then. The pages beside them are the screens above, as that
+// session's app served them. Re-record rather than edit when the CLI changes
+// (AGENTS.md). The last step, the brand, is live (brand-row.tsx).
 export const sessions: Session[] = [
   {
     label: "Start Zitadel",
@@ -77,25 +83,24 @@ export const sessions: Session[] = [
     },
   },
   {
-    label: "Add the login",
+    label: "Create the project",
     description:
-      "`setup` writes the login pages into your app, with your user model and login flow as files beside them. `npm run dev` serves them.",
+      "`project create` makes the project for your app's URL and writes its keys, your user model and your login flow as files. Your agent adds the login with the `zitadel-add-login` skill, and `npm run dev` serves it.",
     scaffold: {
       root: appPath,
-      command: setupCommand,
+      command: projectCreateCommand,
       entries: [
-        { path: "app/login/page.tsx", note: "Login page", page: login },
-        { path: "app/register/page.tsx", note: "Registration page", page: registration },
-        { path: "app/profile/page.tsx", note: "Profile page" },
-        { path: "proxy.ts", note: "Next.js proxy" },
+        { path: ".env.local", note: "Project keys, git-ignored" },
+        { path: "zitadel.json", note: "Project config" },
         {
           path: ".zitadel/schemas/default-human-user.json",
           note: "User model",
           highlight: true,
         },
         { path: ".zitadel/flows/default-login.json", note: "Login flow", highlight: true },
+        { path: ".mcp.json", note: "Your agent's Zitadel MCP server" },
       ],
-      rest: "+ package.json, .env.local, zitadel.json and more",
+      rest: "+ .env.development.local, .zitadel/secret and the rest of .zitadel/",
     },
     result: login,
   },

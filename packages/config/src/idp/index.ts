@@ -1,5 +1,5 @@
 /**
- * The providers `zitadel setup` and `auth-method sso enable` can scaffold a
+ * The providers `connection add` can scaffold a
  * connection for.
  *
  * Adding a catalog one means adding a class, naming it in {@link IDP_PROVIDERS}
@@ -13,12 +13,14 @@
  * describes, and {@link ProviderSelection} is how a caller says which of the two
  * it holds.
  */
+import { ChatGptProvider } from "./chatgpt.js";
+import { ClaudeProvider } from "./claude.js";
 import { CUSTOM_PROVIDER, CustomOidcProvider, type CustomOidcInput } from "./custom.js";
 import { GoogleProvider } from "./google.js";
 import type { IdpProvider } from "./provider.js";
 
-/** Every catalog provider's id. The `--provider` flag takes one, or `custom`. */
-export const IDP_PROVIDERS = Object.freeze(["google"] as const);
+/** Every catalog provider's id. `zitadel connection add` takes one, or `oidc`. */
+export const IDP_PROVIDERS = Object.freeze(["google", "claude", "chatgpt"] as const);
 
 /** What a connection may not be called: a provider the catalog names, or the word that selects a custom one. */
 export const RESERVED_SLUGS: readonly string[] = [...IDP_PROVIDERS, CUSTOM_PROVIDER];
@@ -31,6 +33,8 @@ type CatalogProvider = IdpProvider & { readonly template: string };
 
 const REGISTRY: Readonly<Record<CatalogProviderId, CatalogProvider>> = Object.freeze({
   google: new GoogleProvider(),
+  claude: new ClaudeProvider(),
+  chatgpt: new ChatGptProvider(),
 });
 
 /** The text names a provider goes by on a command line and in a result. */
@@ -92,6 +96,8 @@ export {
   type CustomOidcInput,
 } from "./custom.js";
 export { missingEndpoints, OIDC_ENDPOINTS, type OidcEndpoint } from "./endpoints.js";
+export { ChatGptProvider } from "./chatgpt.js";
+export { ClaudeProvider } from "./claude.js";
 export { GoogleProvider } from "./google.js";
 export { isLoopbackIssuer } from "./issuer.js";
 export { OidcProvider } from "./oidc-provider.js";

@@ -4,7 +4,7 @@ import { join, relative, resolve } from "node:path";
 import { SERVER } from "@/constants";
 import type { Parsed } from "@zitadel/config/idp";
 
-import { ZitadelError, errorMessage } from "@/lib/errors";
+import { errorMessage } from "@/lib/errors";
 import { Folder } from "@/lib/folder";
 import { currentUser } from "@/lib/uidgid";
 
@@ -66,15 +66,16 @@ import {
   RuntimeFileStore,
   type RuntimeMetadata,
   runtimeSummary,
-  sameLocalServer,
   type StopBinaryRuntimeResult,
   TcpPorts,
   withStartLock,
   writeRuntimeMetadata,
 } from "./local";
-import { answersOnIpv6Loopback } from "./local/ports";
 import { PsLocalServers } from "./local/processes";
-import { isLoopbackHost } from "./host";
+import { ServerUrlError } from "./url-error";
+import { homedir } from "node:os";
+import { ancestors } from "@/lib/paths";
+import { isLoopbackHost, sameLocalServer } from "@/lib/host";
 
 /** What a runtime is, as telemetry and decisions bucket it. */
 export type RuntimeKind = "cloud" | "local" | "self_hosted" | "unknown";
@@ -111,7 +112,7 @@ export type ResolveServerInput = {
 export abstract class ZitadelRuntime {
   /**
    * Server URL used when nothing else resolves (`SERVER` in `src/constants.ts`).
-   * Also surfaced in hints and the interactive setup
+   * Also surfaced in hints and the interactive `project create`
    * prompt as the suggested value.
    */
   static readonly DEFAULT: string = SERVER;
@@ -140,16 +141,16 @@ export abstract class ZitadelRuntime {
   }
 
   /**
-   * Resolves which server `setup` should create its project on: the `--server`
+   * Resolves which server `project create` should create its project on: the `--server`
    * flag, else {@link ZitadelRuntime.DEFAULT}. Every other command takes its server
    * from `ZITADEL_URL` (see `Environment.resolve`), because a project belongs
    * to the server that created it and the default says nothing about that. A
    * flag value is validated to a normalised origin; an invalid URL throws a
-   * `ZitadelError` rather than silently falling through.
+   * `ServerUrlError` rather than silently falling through.
    *
    * @param input - The project directory and the `--server` flag, when given.
    * @returns The server and where it came from.
-   * @throws {ZitadelError} `E_VALIDATION` when the flag is not an http(s) URL,
+   * @throws {ServerUrlError} `E_VALIDATION` when the flag is not an http(s) URL,
    *   or the local server's own error when `local` is not running.
    */
   static async resolve(input: ResolveServerInput): Promise<ResolvedServer> {
@@ -202,18 +203,22 @@ export abstract class ZitadelRuntime {
    *
    * @param value - The server's address.
    * @returns The origin.
-   * @throws {ZitadelError} `E_VALIDATION` when it is not an http(s) URL.
+   * @throws {ServerUrlError} `E_VALIDATION` when it is not an http(s) URL.
    */
   static origin(value: string): string {
     if (!URL.canParse(value)) {
-      throw new ZitadelError("E_VALIDATION", `Invalid server "${value}"`, {
-        hint: `Use a URL like ${ZitadelRuntime.DEFAULT}.`,
+      throw new ServerUrlError(`Invalid server "${value}"`, {
+        code: "E_VALIDATION",
+        reason: "server-url-invalid",
+        details: { example: ZitadelRuntime.DEFAULT },
       });
     }
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") {
-      throw new ZitadelError("E_VALIDATION", `Server URL must use http(s): ${value}`, {
-        hint: `Use a URL like ${ZitadelRuntime.DEFAULT}.`,
+      throw new ServerUrlError(`Server URL must use http(s): ${value}`, {
+        code: "E_VALIDATION",
+        reason: "server-url-not-http",
+        details: { example: ZitadelRuntime.DEFAULT },
       });
     }
     return url.origin;
@@ -254,7 +259,7 @@ export abstract class ZitadelRuntime {
    * serves it apart from the API, and `/ui/console/` on any other server.
    *
    * @returns The console's address, with its trailing slash.
-   * @throws {ZitadelError} `E_VALIDATION` when the address is not an http(s) URL.
+   * @throws {ServerUrlError} `E_VALIDATION` when the address is not an http(s) URL.
    */
   consoleUrl(): string {
     if (this.isCloud()) {
@@ -319,7 +324,7 @@ export class CloudRuntime extends ZitadelRuntime {
 /** What a local runtime belongs to and works through. */
 export type LocalDirectory = Readonly<{
   /** The folder it belongs to. */
-  cwd: string;
+  folder: Folder;
   /** The CLI release that starts it. */
   cliVersion: string;
   /** Where it says what it is doing. */
@@ -539,14 +544,14 @@ export class LocalRuntime extends ZitadelRuntime {
   static readonly NO_ENV: typeof EMPTY_SUMMARY = EMPTY_SUMMARY;
 
   /**
-   * The record in a directory.
+   * The record in a folder.
    *
-   * @param cwd - The directory.
+   * @param folder - The folder.
    * @returns The record, or `undefined` when none was written there.
    * @throws {LocalServerError} `record-unreadable` or `record-malformed` when it cannot be used.
    */
-  static read(cwd: string): Promise<RuntimeMetadata | undefined> {
-    return readRuntimeMetadata(cwd);
+  static read(folder: Folder): Promise<RuntimeMetadata | undefined> {
+    return readRuntimeMetadata(folder);
   }
 
   /**
@@ -633,6 +638,35 @@ export class LocalRuntime extends ZitadelRuntime {
   }
 
   /**
+   * The address to send a credential to for a server the user named. An address
+   * that names this project's local server, under any spelling, such as
+   * `localhost`, comes back as the address the server was recorded at,
+   * whether or not it runs now: another spelling can reach a different program
+   * listening on `[::1]`, and a stopped server then refuses the connection. An
+   * address that is not on this machine, or names no local server of this
+   * project, comes back as it is, and no local record is read for it.
+   *
+   * @param cwd - The project folder.
+   * @param address - The server as the user named it.
+   * @returns The address to connect to.
+   */
+  static async addressFor(cwd: string, address: string): Promise<string> {
+    if (URL.canParse(address) && isLoopbackHost(new URL(address).hostname)) {
+      for (const dir of ancestors(cwd, homedir())) {
+        const runtime = await readRuntimeMetadata(Folder.of(dir)).catch(() => {
+          return undefined;
+        });
+        if (runtime !== undefined && LocalRuntime.same(runtime.server_url, address)) {
+          return runtime.server_url;
+        }
+      }
+      return address;
+    } else {
+      return address;
+    }
+  }
+
+  /**
    * Whether two addresses name the same local server.
    *
    * @param a - One address.
@@ -660,13 +694,13 @@ export class LocalRuntime extends ZitadelRuntime {
   }
 
   /**
-   * Writes the record of a directory; the lifecycle does this, and tests arrange one by it.
+   * Writes the record of a folder; the lifecycle does this, and tests arrange one by it.
    *
-   * @param cwd - The directory.
+   * @param folder - The folder.
    * @param metadata - The record.
    */
-  static write(cwd: string, metadata: RuntimeMetadata): Promise<void> {
-    return writeRuntimeMetadata(cwd, metadata);
+  static write(folder: Folder, metadata: RuntimeMetadata): Promise<void> {
+    return writeRuntimeMetadata(folder, metadata);
   }
 
   /**
@@ -698,18 +732,15 @@ export class LocalRuntime extends ZitadelRuntime {
   /**
    * Whether a record's own server is running and known to be the one that answers at its
    * address, so a credential may be sent there: its process, whose identity must be confirmed
-   * rather than merely not refuted, or its container, and nothing else listening on `[::1]` at
-   * its port, where `localhost` reaches first.
+   * rather than merely not refuted, or its container.
    *
    * @param runtime - The record.
    * @returns Whether that server runs and is known to be it.
    */
   static async isRecordedServerOurs(runtime: RuntimeMetadata): Promise<boolean> {
-    const runs =
-      runtime.backend === "binary"
-        ? await BinaryLauncher.isRecordOurs(runtime)
-        : await LocalRuntime.isRecordedServerRunning(runtime);
-    return runs && !(await answersOnIpv6Loopback(runtime.port));
+    return runtime.backend === "binary"
+      ? BinaryLauncher.isRecordOurs(runtime)
+      : LocalRuntime.isRecordedServerRunning(runtime);
   }
 
   /**
@@ -756,13 +787,13 @@ export class LocalRuntime extends ZitadelRuntime {
    * suggest are rendered by the run that reports them, so they carry the
    * `--cwd` the run was given.
    *
-   * @param cwd - The directory the server belongs to.
+   * @param folder - The folder the server belongs to.
    * @param options - The CLI release that starts it and what it works through (see {@link FolderOptions}).
    * @returns The directory's local runtime.
    */
-  static forFolder(cwd: string, options: FolderOptions): LocalRuntime {
+  static forFolder(folder: Folder, options: FolderOptions): LocalRuntime {
     return new LocalRuntime(LocalRuntime.DEFAULT_URL, {
-      cwd,
+      folder,
       cliVersion: options.cliVersion,
       docker: options.docker ?? DockerLauncher,
       processes: options.processes ?? BinaryLauncher,
@@ -775,7 +806,12 @@ export class LocalRuntime extends ZitadelRuntime {
 
   /** The directory this runtime belongs to. */
   private get cwd(): string {
-    return this.directory.cwd;
+    return this.directory.folder.rootDir;
+  }
+
+  /** The folder this runtime belongs to. */
+  private get folder(): Folder {
+    return this.directory.folder;
   }
 
   /** The CLI release that starts this runtime. */
@@ -785,7 +821,7 @@ export class LocalRuntime extends ZitadelRuntime {
 
   /**
    * The server version this CLI ships. A server another CLI release started
-   * serves that release's API, so `start` and `setup` compare it with a running
+   * serves that release's API, so `start` and `project create` compare it with a running
    * server's before reusing it. `undefined` when it cannot be read.
    *
    * @returns The version, or `undefined` when it cannot be read.
@@ -801,7 +837,7 @@ export class LocalRuntime extends ZitadelRuntime {
    * A URL alone is not enough. After a directory's server stops, another
    * directory's can take its port, and then "something answers at the recorded
    * URL" is true of the wrong server: the console would send this directory's
-   * admin password there and `setup` would create projects in someone else's
+   * admin password there and `project create` would create projects in someone else's
    * data. So the record's own process or container must be the one running.
    * There is no fallback to a default port, for the same reason.
    *
@@ -835,7 +871,7 @@ export class LocalRuntime extends ZitadelRuntime {
       ];
       for (const dataDir of dataDirs) {
         const directory = resolve(dataDir, relative(LOCAL_DATA_DIR, "."));
-        const record = await peekRuntimeMetadata(directory);
+        const record = await peekRuntimeMetadata(Folder.of(directory));
         if (record && (await checkLocalServerHealth(record.server_url, undefined, fetcher))) {
           throw localServerNotRunning({ running: { directory, server_url: record.server_url } });
         }
@@ -857,7 +893,7 @@ export class LocalRuntime extends ZitadelRuntime {
   }
 
   /**
-   * {@link resolveUrl} for optional UI such as the setup wizard's server
+   * {@link resolveUrl} for optional UI such as the `project create` wizard's server
    * choice: it never throws, and a malformed record or a server that is not
    * running yields `undefined` (`doctor` owns diagnosing those states).
    *
@@ -924,7 +960,7 @@ export class LocalRuntime extends ZitadelRuntime {
    */
   ensureAdmin(builtinSchemaBase?: string): Promise<{ admin: LocalAdmin; userFile: string }> {
     return withStartLock(this.startLockFile(), () => {
-      return ensureLocalAdmin(this.cwd, builtinSchemaBase);
+      return ensureLocalAdmin(this.folder, builtinSchemaBase);
     });
   }
 
@@ -939,7 +975,7 @@ export class LocalRuntime extends ZitadelRuntime {
    * @returns The record, or `undefined` when the folder never started one or its record cannot be read (`stop` and `start` report that, with the way out).
    */
   record(): Promise<RuntimeMetadata | undefined> {
-    return peekRuntimeMetadata(this.cwd);
+    return peekRuntimeMetadata(this.folder);
   }
 
   /**
@@ -975,7 +1011,7 @@ export class LocalRuntime extends ZitadelRuntime {
    * @returns The admin, or `undefined` when none was created.
    */
   admin(): Promise<LocalAdmin | undefined> {
-    return readLocalAdmin(this.cwd);
+    return readLocalAdmin(this.folder);
   }
 
   /**
@@ -997,7 +1033,7 @@ export class LocalRuntime extends ZitadelRuntime {
    * @returns The address.
    */
   async url(): Promise<string> {
-    const recorded = await peekRuntimeMetadata(this.cwd);
+    const recorded = await peekRuntimeMetadata(this.folder);
     if (recorded === undefined) {
       return LocalRuntime.DEFAULT_URL;
     } else {
@@ -1022,7 +1058,7 @@ export class LocalRuntime extends ZitadelRuntime {
     if (nearest === undefined) {
       return undefined;
     } else {
-      return LocalRuntime.forFolder(nearest.dir, options);
+      return LocalRuntime.forFolder(Folder.of(nearest.dir), options);
     }
   }
 
@@ -1035,7 +1071,7 @@ export class LocalRuntime extends ZitadelRuntime {
    * @returns The plan.
    */
   async plan(request: StartRequest): Promise<StartPlan> {
-    const recorded = await peekRuntimeMetadata(this.cwd);
+    const recorded = await peekRuntimeMetadata(this.folder);
     const envImage = request.shell.ZITADEL_LOCAL_IMAGE;
     const backend = resolveRuntimeBackend({
       image: request.image,
@@ -1085,7 +1121,7 @@ export class LocalRuntime extends ZitadelRuntime {
     request: StartRequest,
   ): Promise<{ runtime: RuntimeMetadata; alreadyRunning: boolean }> {
     const plan = await this.plan(request);
-    await ensureLocalState(this.cwd);
+    await ensureLocalState(this.folder);
     const env = await loadProjectEnv(this.cwd, request.shell);
     const serverEnv = { ...request.shell, ...env.values };
     const pinned = serverEnv.NEXTGEN_PLATFORM_PROJECT_ID;
@@ -1117,7 +1153,7 @@ export class LocalRuntime extends ZitadelRuntime {
    * restarted on the same data.
    *
    * Port rules, each there for a reason. The directory keeps the port it had,
-   * because the URLs `setup` wrote into the app's configuration name it. With no
+   * because the URLs `project create` wrote into the app's configuration name it. With no
    * record it takes the first free port from 8080, so a second directory never
    * competes for the first one's. A port passed as `options.port` is taken as
    * asked or refused, never moved, because a server where the caller did not
@@ -1141,7 +1177,7 @@ export class LocalRuntime extends ZitadelRuntime {
     // One start at a time per directory: two at once would pick the same port
     // and run two servers over one data directory. The second finds the first's.
     return withStartLock(this.startLockFile(), async () => {
-      const existing = await readRuntimeMetadata(this.cwd);
+      const existing = await readRuntimeMetadata(this.folder);
       const paths = localRuntimePaths(this.cwd);
       // The server another backend left. It is stopped to make way for this one,
       // but not for a port that cannot be had: a refused move leaves it running.
@@ -1156,7 +1192,7 @@ export class LocalRuntime extends ZitadelRuntime {
       }
       if (config.backend === "binary") {
         // A server another CLI release started serves that release's API, and
-        // `setup` against it fails halfway, after the project exists. So a
+        // `project create` against it fails halfway, after the project exists. So a
         // running server is reused only when it is the version this CLI ships;
         // the Docker backend compares the image for the same reason. `version` is
         // `undefined` only when the package cannot be read, and then any running
@@ -1211,7 +1247,7 @@ export class LocalRuntime extends ZitadelRuntime {
           containerName: localContainerName(this.cwd),
           image,
           dataDir: paths.dataDir,
-          identity: await ensureContainerIdentity(this.cwd, currentUser()),
+          identity: await ensureContainerIdentity(this.folder, currentUser()),
           env: config.env,
           userFile: config.userFile,
         }),
@@ -1236,7 +1272,7 @@ export class LocalRuntime extends ZitadelRuntime {
    * @returns The status.
    */
   async status(): Promise<ServerStatus> {
-    const runtime = await readRuntimeMetadata(this.cwd);
+    const runtime = await readRuntimeMetadata(this.folder);
     const inspectContainer = async () => {
       if (runtime?.backend !== "docker") {
         return { container: undefined, dockerError: undefined };
@@ -1293,7 +1329,7 @@ export class LocalRuntime extends ZitadelRuntime {
    * nothing was stopped instead of failing, so scripts can run it twice.
    */
   async stop(): Promise<StopReport> {
-    return this.halt(await readRuntimeMetadata(this.cwd));
+    return this.halt(await readRuntimeMetadata(this.folder));
   }
 
   /**
@@ -1324,7 +1360,7 @@ export class LocalRuntime extends ZitadelRuntime {
       );
     }
     // A record that cannot be read must not stop the reset that is its way out.
-    const record = await peekRuntimeMetadata(this.cwd);
+    const record = await peekRuntimeMetadata(this.folder);
     const report = await this.halt(record);
     const orphans: Array<{
       process: ManagedRuntimeProcess;
@@ -1336,16 +1372,14 @@ export class LocalRuntime extends ZitadelRuntime {
       // stopped before the data is deleted from under them.
       const discovery = await this.directory.servers.current();
       if (!discovery.supported) {
-        const recordExists = await Folder.of(this.cwd)
-          .readIfExists(LOCAL_RUNTIME_FILE)
-          .then(
-            (raw) => {
-              return raw !== undefined;
-            },
-            () => {
-              return false;
-            },
-          );
+        const recordExists = await this.folder.readIfExists(LOCAL_RUNTIME_FILE).then(
+          (raw) => {
+            return raw !== undefined;
+          },
+          () => {
+            return false;
+          },
+        );
         if (recordExists) {
           throw new LocalServerError(
             "processes-unlistable",
@@ -1396,8 +1430,8 @@ export class LocalRuntime extends ZitadelRuntime {
         );
       }
     }
-    await removeLocalData(this.cwd);
-    await removeRuntimeMetadata(this.cwd);
+    await removeLocalData(this.folder);
+    await removeRuntimeMetadata(this.folder);
     return {
       ...report,
       stopped:
@@ -1467,7 +1501,7 @@ export class LocalRuntime extends ZitadelRuntime {
 
   /** The directory's record, which reading the log needs: the log is found by it. */
   private async recordedRuntime(): Promise<RuntimeMetadata> {
-    const runtime = await readRuntimeMetadata(this.cwd);
+    const runtime = await readRuntimeMetadata(this.folder);
     if (!runtime) {
       throw new LocalServerError(
         "not-started",
@@ -1523,7 +1557,7 @@ export class LocalRuntime extends ZitadelRuntime {
       Extract<RuntimeMetadata, { backend: B }>
     >(
       {
-        store: new RuntimeFileStore(this.cwd, backend),
+        store: new RuntimeFileStore(this.folder, backend),
         launcher,
         ports: new TcpPorts(),
         health: new HttpHealth(),

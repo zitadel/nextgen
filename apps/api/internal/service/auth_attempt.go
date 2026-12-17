@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ianlancetaylor/jsonschema"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -35,6 +36,16 @@ type AuthAttemptService interface {
 	//
 	// errors: domain.ErrAuthAttemptNotFound, domain.ErrInternal
 	GetByID(ctx context.Context, projectID, attemptID string) (*domain.AuthAttempt, error)
+
+	// CheckRequirements evaluates the authentication policy of the release
+	// the attempt was created under and sets attempt.RequirementsUnmet. Call
+	// it before the attempt's state is reported. refusing reports that the
+	// caller refuses its operation on a denial, which is then recorded as an
+	// event. An attempt without a release, or one whose release has no
+	// authentication policy, has no requirements.
+	//
+	// errors: domain.ErrInternal
+	CheckRequirements(ctx context.Context, attempt *domain.AuthAttempt, refusing bool) error
 
 	// IssueChallenge creates and returns a new challenge for the given check type.
 	// An existing challenge of the same type will be overwritten.
@@ -124,6 +135,9 @@ type CreateAuthAttemptInput struct {
 	ProjectID string
 	// SessionID is set for step-up auth against a session the caller proved it holds.
 	SessionID *string
+	// NewSession indicates SessionID was just created as an empty anonymous
+	// shell in this request (zero factors), so Create skips loading it.
+	NewSession bool
 	// RequiredChecks overrides the project's default policy.
 	// Used by the OIDC adapter (acr_values) and flow engine.
 	// If nil the project's DefaultRequiredChecks are used.
@@ -231,8 +245,11 @@ func (PasswordChallenge) ChallengeCheckType() domain.AuthCheckType {
 }
 
 // PasskeyChallenge carries the raw WebAuthn assertion response bytes.
+// UserSchemaURL is the user schema revision of the flow that asks; empty
+// outside a flow.
 type PasskeyChallenge struct {
 	UserVerification string
+	UserSchemaURL    string
 	RPID             string
 	RPOrigins        []url.URL
 }
@@ -341,6 +358,7 @@ type authAttemptService struct {
 	hashers  ProjectHasherResolver
 	// defaultVerifier verifies when a project's hasher cannot be resolved.
 	defaultVerifier crypto.HashVerifier
+	requirements    *AuthenticationPolicy
 }
 
 // verifyOnly checks a password without computing a new hash, for a verifier
@@ -357,6 +375,7 @@ func NewAuthAttemptService(
 	users UserLookup,
 	hashers ProjectHasherResolver,
 	defaultVerifier crypto.HashVerifier,
+	requirements *AuthenticationPolicy,
 ) AuthAttemptService {
 	return &authAttemptService{
 		stmts:           stmts,
@@ -364,6 +383,7 @@ func NewAuthAttemptService(
 		users:           users,
 		hashers:         hashers,
 		defaultVerifier: defaultVerifier,
+		requirements:    requirements,
 	}
 }
 
@@ -384,14 +404,18 @@ func (s *authAttemptService) Create(ctx context.Context, input CreateAuthAttempt
 
 	opts := make([]domain.AuthAttemptOption, 0, 1)
 	if input.SessionID != nil {
-		session, err := s.sessions.Get(ctx, input.ProjectID, *input.SessionID)
-		if err != nil {
-			if errors.Is(err, domain.ErrSessionNotFound()) {
-				return nil, domain.ErrAuthAttemptInvalidRequest().WithParent(err).WithMessage("The session was not found.")
+		if input.NewSession {
+			opts = append(opts, domain.WithSession(input.SessionID))
+		} else {
+			session, err := s.sessions.Get(ctx, input.ProjectID, *input.SessionID)
+			if err != nil {
+				if errors.Is(err, domain.ErrSessionNotFound()) {
+					return nil, domain.ErrAuthAttemptInvalidRequest().WithParent(err).WithMessage("The session was not found.")
+				}
+				return nil, domain.ErrInternal(err).WithMessage("Failed to load the session.")
 			}
-			return nil, domain.ErrInternal(err).WithMessage("Failed to load the session.")
+			opts = append(opts, domain.WithSession(input.SessionID, session.Factors...))
 		}
-		opts = append(opts, domain.WithSession(input.SessionID, session.Factors...))
 	}
 
 	attempt, err := domain.NewAuthAttempt(input.ProjectID, requiredChecks, opts...)
@@ -454,12 +478,78 @@ func (s *authAttemptService) GetByID(ctx context.Context, projectID, attemptID s
 	return attempt, nil
 }
 
+func (s *authAttemptService) CheckRequirements(ctx context.Context, attempt *domain.AuthAttempt, refusing bool) (err error) {
+	ctx, end := startSpan(ctx, "AuthAttemptService.CheckRequirements")
+	defer end(&err)
+
+	// Every call decides afresh: a denial an earlier evaluation set on the
+	// same attempt would otherwise make it look incomplete and skip this one,
+	// and with it the decision a refusing caller records.
+	attempt.RequirementsUnmet = false
+	// Only an attempt that would complete has a decision to report, so an
+	// attempt in progress costs no read. A handed-off attempt passed the
+	// evaluation of its handoff.
+	if attempt.ReleaseID == "" || attempt.Internal || attempt.IsExpired() || attempt.IsHandedOff() || !attempt.IsCompleted() {
+		return nil
+	}
+	// The attempt's release, not the request's: a deployment made after the
+	// attempt was created does not change its requirements. As for the
+	// passkey challenge, the release is read even when revoked.
+	release, err := s.stmts.Statements().GetReleaseByID(ctx, attempt.ProjectID, attempt.ReleaseID)
+	if err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to get the release of the auth attempt")
+	}
+	decision, err := s.requirements.Check(WithRuntimeResolution(ctx, &RuntimeResolution{Release: release}), attempt.ProjectID, attempt.ResolvedUserID(), attempt.Checks, refusing)
+	if err != nil {
+		return err
+	}
+	attempt.RequirementsUnmet = !decision.Allow
+	return nil
+}
+
+type requestAttemptCacheKey struct{}
+
+// requestAttemptCache holds one auth attempt loaded during a single
+// FlowService.Submit call so Usable -> IssueChallenge -> VerifyProof -> Handoff
+// reuse the same attempt instead of re-reading it from the database on each
+// call. Only FlowService.Submit attaches it to ctx; every direct write or error
+// invalidates it. The cached attempt mirrors the stored row: a caller that only
+// reports on it evaluates a copy, so no request-local decision leaks into the
+// calls after it.
+type requestAttemptCache struct {
+	projectID string
+	attemptID string
+	attempt   *domain.AuthAttempt
+}
+
+func withRequestAttemptCache(ctx context.Context) context.Context {
+	return context.WithValue(ctx, requestAttemptCacheKey{}, &requestAttemptCache{})
+}
+
+func invalidateRequestAttemptCache(ctx context.Context) {
+	if c, ok := ctx.Value(requestAttemptCacheKey{}).(*requestAttemptCache); ok && c != nil {
+		c.projectID = ""
+		c.attemptID = ""
+		c.attempt = nil
+	}
+}
+
 // loadAuthAttempt reads the attempt a request acts on and puts the request
 // into the attempt's chain, before the request writes anything.
 func loadAuthAttempt(ctx context.Context, stmts AuthAttemptStatements, projectID, attemptID string) (*domain.AuthAttempt, error) {
+	c, _ := ctx.Value(requestAttemptCacheKey{}).(*requestAttemptCache)
+	if c != nil && c.attempt != nil && c.projectID == projectID && c.attemptID == attemptID {
+		audit.JoinCorrelation(ctx, c.attempt.CorrelationID)
+		return c.attempt, nil
+	}
 	attempt, err := stmts.GetAuthAttemptByID(ctx, projectID, attemptID)
 	if err != nil {
 		return nil, err
+	}
+	if c != nil {
+		c.projectID = projectID
+		c.attemptID = attemptID
+		c.attempt = attempt
 	}
 	audit.JoinCorrelation(ctx, attempt.CorrelationID)
 	return attempt, nil
@@ -478,10 +568,12 @@ func (s *authAttemptService) IssueChallenge(ctx context.Context, input IssueChal
 
 	challenge, err := s.buildChallenge(ctx, attempt, input.Challenge)
 	if err != nil {
+		invalidateRequestAttemptCache(ctx)
 		return nil, err
 	}
 
 	if err := s.stmts.Statements().SetAuthAttemptChallenge(ctx, input.ProjectID, input.AttemptID, challenge); err != nil {
+		invalidateRequestAttemptCache(ctx)
 		return nil, err
 	}
 
@@ -506,6 +598,7 @@ func (s *authAttemptService) IssueSSOState(ctx context.Context, input IssueSSOSt
 	if err != nil {
 		return nil, err
 	}
+	invalidateRequestAttemptCache(ctx)
 	if err := s.stmts.Statements().IssueSSOState(ctx, input.ProjectID, input.AttemptID, state.Check); err != nil {
 		return nil, err
 	}
@@ -579,6 +672,7 @@ func (s *authAttemptService) VerifyProof(ctx context.Context, input VerifyProofI
 
 	challenge, factor, txExtra, err := s.verify(ctx, attempt, input.Proof, input.ChallengeID)
 	if err != nil {
+		invalidateRequestAttemptCache(ctx)
 		userProof, ok := input.Proof.(UserProof)
 		s.recordProofFailure(ctx, attempt, challenge, !ok || !userProof.Register)
 		return nil, err
@@ -593,12 +687,16 @@ func (s *authAttemptService) VerifyProof(ctx context.Context, input VerifyProofI
 				return err
 			}
 		}
-		if err := tx.Statements().AuthAttemptChallengeSucceeded(ctx, input.ProjectID, input.AttemptID, factor, challenge.GetID()); err != nil {
+		if err := tx.Statements().AuthAttemptChallengeSucceeded(ctx, input.ProjectID, input.AttemptID, factor, challenge.GetID(), checkUserID(attempt, factor)); err != nil {
 			return err
 		}
 		return emitAuthCheck(ctx, tx.Statements(), attempt, challenge, factor)
 	})
 	if err != nil {
+		invalidateRequestAttemptCache(ctx)
+		if guarded := attemptUserGuardError(err); guarded != nil {
+			return nil, guarded
+		}
 		// A provisional registration's create-user action can lose the
 		// uniqueness race inside the transaction. Surfacing the stable code
 		// explicitly also puts user.already_exists into the generated error
@@ -615,6 +713,9 @@ func (s *authAttemptService) VerifyProof(ctx context.Context, input VerifyProofI
 		return nil, err
 	}
 	attempt.SetCheck(factor) // Update the attempt with the successful factor for accurate state in the response
+	if txExtra != nil {
+		invalidateRequestAttemptCache(ctx)
+	}
 
 	return attempt, nil
 }
@@ -630,7 +731,11 @@ func (s *authAttemptService) Handoff(ctx context.Context, input HandoffInput) (_
 		return nil, err
 	}
 
+	if err := s.CheckRequirements(ctx, attempt, true); err != nil {
+		return nil, err
+	}
 	if err := attempt.PrepareHandoff(); err != nil {
+		invalidateRequestAttemptCache(ctx)
 		return nil, err
 	}
 
@@ -650,6 +755,7 @@ func (s *authAttemptService) Handoff(ctx context.Context, input HandoffInput) (_
 		})
 	})
 	if err != nil {
+		invalidateRequestAttemptCache(ctx)
 		return nil, err
 	}
 	return attempt, nil
@@ -659,13 +765,28 @@ func (s *authAttemptService) Handoff(ctx context.Context, input HandoffInput) (_
 // emits its auth.check.succeeded event, inside the caller's transaction. A
 // direct write is legitimate only when the fact was just established by other
 // verified means in the same transaction: a created user during sign-up, or a
-// user resolved cryptographically from a discoverable assertion.
-func recordDirectAuthFactor(ctx context.Context, stmts AllStatements, attempt *domain.AuthAttempt, factor domain.AuthFactor) (string, error) {
-	checkID, err := stmts.SetAuthAttemptFactor(ctx, attempt.ProjectID, attempt.ID, factor)
+// user resolved cryptographically from a discoverable assertion. userID is
+// the user the factor belongs to; storage refuses the write with a
+// [*database.GuardError] when the attempt's user does not allow it.
+func recordDirectAuthFactor(ctx context.Context, stmts AllStatements, attempt *domain.AuthAttempt, factor domain.AuthFactor, userID string) (string, error) {
+	invalidateRequestAttemptCache(ctx)
+	checkID, err := stmts.SetAuthAttemptFactor(ctx, attempt.ProjectID, attempt.ID, factor, userID)
 	if err != nil {
 		return "", err
 	}
 	return checkID, emitDirectAuthFactor(ctx, stmts, attempt, factor, checkID)
+}
+
+// attemptUserGuardError answers a factor write storage refused because the
+// attempt's user does not allow it as the in-memory checks do
+// ([domain.AuthAttempt.PrepareUserVerification]): the attempt this request
+// read was stale, a concurrent request verified a factor for another user.
+// It returns nil for any other error.
+func attemptUserGuardError(err error) error {
+	if !errors.Is(err, &database.GuardError{Guard: database.GuardAuthAttemptUser}) {
+		return nil
+	}
+	return domain.ErrAuthAttemptInvalidRequest().WithParent(err).WithMessage("The user must not be changed after it was authenticated.")
 }
 
 // emitDirectAuthFactor records the audit event for a factor written without a
@@ -758,6 +879,65 @@ func parseOrigins(raw []string) ([]url.URL, error) {
 	return origins, nil
 }
 
+// passkeyUserVerification is the user verification a passkey sign-in
+// challenge asks for: the caller's, unless the release the attempt was created
+// under sets mfa_enabled in its authentication policy. Then the user schema
+// decides, in the revision that release pins. The flow names its schema, and
+// otherwise the attempt's user does. The release is read even when revoked.
+func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attempt *domain.AuthAttempt, userID string, challenge PasskeyChallenge) (string, error) {
+	if attempt.ReleaseID == "" {
+		return challenge.UserVerification, nil
+	}
+	stmts := s.stmts.Statements()
+	release, err := stmts.GetReleaseByID(ctx, attempt.ProjectID, attempt.ReleaseID)
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("failed to get the release of the auth attempt")
+	}
+	pin, ok := release.Pins(domain.ReleasePointerKindPolicy)[domain.PolicyAuthentication]
+	if !ok {
+		return challenge.UserVerification, nil
+	}
+	policy, err := stmts.GetPolicyRevision(ctx, attempt.ProjectID, pin.RevisionID)
+	if err != nil {
+		return "", domain.ErrInternal(err).WithMessage("failed to get the authentication policy")
+	}
+	mfaEnabled, err := domain.PolicyMFAEnabled(policy)
+	if err != nil {
+		return "", err
+	}
+	if !mfaEnabled {
+		return challenge.UserVerification, nil
+	}
+	schemaURL := challenge.UserSchemaURL
+	if schemaURL == "" && userID != "" {
+		user, err := stmts.GetUser(ctx, database.And(
+			database.Equal(database.Col(domain.UserFieldProjectID), attempt.ProjectID),
+			database.Equal(database.Col(domain.UserFieldID), userID),
+		), UserQueryOptions{})
+		// A user deleted after the identifier check has no schema to read:
+		// the challenge goes on as for a user not known yet.
+		switch {
+		case isNoRowFound(err):
+		case err != nil:
+			return "", domain.ErrInternal(err).WithMessage("failed to get user from database")
+		default:
+			schemaURL = user.SchemaURL
+		}
+	}
+	var document *jsonschema.Schema
+	if schemaURL != "" {
+		pinned, declared, err := pinnedUserSchema(ctx, stmts, release.Pins(domain.ReleasePointerKindSchema), attempt.ProjectID, schemaURL)
+		if err != nil {
+			return "", err
+		}
+		if !declared {
+			return "", domain.ErrInternal(domain.ErrJSONSchemaNotFound()).WithMessage("failed to get the user schema")
+		}
+		document = pinned
+	}
+	return domain.PasskeyUserVerificationUnderMFA(challenge.UserVerification, document)
+}
+
 // buildChallenge constructs the challenge for the given check type.
 func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain.AuthAttempt, challenge Challenge) (domain.AuthChallenge, error) {
 	switch typ := challenge.(type) {
@@ -785,7 +965,11 @@ func (s *authAttemptService) buildChallenge(ctx context.Context, attempt *domain
 				return nil, domain.ErrInternal(err).WithMessage("failed to load user passkeys")
 			}
 		}
-		passkeyChallenge, err := domain.CreatePasskeyChallenge(userID, passkeys, typ.UserVerification, typ.RPID, typ.RPOrigins)
+		verification, err := s.passkeyUserVerification(ctx, attempt, userID, typ)
+		if err != nil {
+			return nil, err
+		}
+		passkeyChallenge, err := domain.CreatePasskeyChallenge(userID, passkeys, verification, typ.RPID, typ.RPOrigins)
 		if err != nil {
 			return nil, err
 		}
@@ -1005,7 +1189,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		if userFactor == nil && verification.UserID != "" {
 			resolvedUser := attempt.SetUserFactor(&domain.User{ID: verification.UserID})
 			txExtra = func(ctx context.Context, stmts AllStatements) error {
-				_, err := recordDirectAuthFactor(ctx, stmts, attempt, resolvedUser)
+				_, err := recordDirectAuthFactor(ctx, stmts, attempt, resolvedUser, resolvedUser.UserID)
 				return err
 			}
 		}
@@ -1064,7 +1248,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 			factor.PasskeyID = newPasskey.ID
 			factor.Name = newPasskey.Name
 			if !hadUserFactor {
-				if _, err := recordDirectAuthFactor(ctx, stmts, attempt, userFactor); err != nil {
+				if _, err := recordDirectAuthFactor(ctx, stmts, attempt, userFactor, userFactor.UserID); err != nil {
 					return err
 				}
 			}
@@ -1122,7 +1306,7 @@ func (s *authAttemptService) BeginPasskeyEnrollment(ctx context.Context, input B
 	// the ceremony non-provisional.
 	userFactor := attempt.SetUserFactor(&domain.User{ID: input.UserID})
 	if err := s.stmts.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
-		_, err := recordDirectAuthFactor(ctx, tx.Statements(), attempt, userFactor)
+		_, err := recordDirectAuthFactor(ctx, tx.Statements(), attempt, userFactor, userFactor.UserID)
 		return err
 	}); err != nil {
 		return nil, err
@@ -1196,7 +1380,7 @@ func (s *authAttemptService) FinishPasskeyEnrollment(ctx context.Context, input 
 				return err
 			}
 		}
-		if err := tx.Statements().AuthAttemptChallengeSucceeded(ctx, attempt.ProjectID, attempt.ID, factor, challenge.GetID()); err != nil {
+		if err := tx.Statements().AuthAttemptChallengeSucceeded(ctx, attempt.ProjectID, attempt.ID, factor, challenge.GetID(), checkUserID(attempt, factor)); err != nil {
 			return err
 		}
 		if err := emitAuthCheck(ctx, tx.Statements(), attempt, challenge, factor); err != nil {
@@ -1209,6 +1393,10 @@ func (s *authAttemptService) FinishPasskeyEnrollment(ctx context.Context, input 
 		return tx.Statements().DeleteAuthAttemptByID(ctx, attempt.ProjectID, attempt.ID)
 	})
 	if err != nil {
+		invalidateRequestAttemptCache(ctx)
+		if guarded := attemptUserGuardError(err); guarded != nil {
+			return nil, guarded
+		}
 		if de, ok := errors.AsType[domain.Error](err); ok {
 			return nil, de
 		}

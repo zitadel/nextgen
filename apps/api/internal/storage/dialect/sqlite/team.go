@@ -11,14 +11,47 @@ import (
 )
 
 const (
-	createTeamStmt = `INSERT INTO teams (project_id, id, name, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?) RETURNING project_id, id, name, status, created_at, updated_at`
+	createTeamStmt = `INSERT INTO teams (project_id, id, name, created_at, updated_at, personal_owner_user_id)
+VALUES (?, ?, ?, ?, ?, NULLIF(?, '')) RETURNING project_id, id, name, status, created_at, updated_at, COALESCE(personal_owner_user_id, '')`
 
 	updateTeamStmt = `UPDATE teams SET name = ?, updated_at = ?
 WHERE project_id = ? AND id = ? AND status = ?
-RETURNING project_id, id, name, status, created_at, updated_at`
+RETURNING project_id, id, name, status, created_at, updated_at, COALESCE(personal_owner_user_id, '')`
+
+	// No FOR SHARE: the write lock is held from BEGIN IMMEDIATE (see
+	// lockProjectStmt). The select only reports a team that is not active.
+	lockActiveTeamStmt = `SELECT id FROM teams WHERE project_id = ? AND id = ? AND status = ?`
 
 	deactivateTeamStmt = `UPDATE teams SET status = ?, updated_at = ? WHERE project_id = ? AND id = ? AND status = ?`
+
+	// revokeTeamRolesStmt revokes the roles held on a team that is being
+	// deactivated (ADR 099 §1): a deactivated team gives nobody anything.
+	revokeTeamRolesStmt = `
+UPDATE authz_assignments
+SET revoked_at = ?, updated_at = ?
+WHERE project_id = ? AND object_type = 'team' AND scope_kind = 'team' AND scope_team_id = ?
+  AND revoked_at IS NULL
+RETURNING id, project_id, catalog_id,
+          principal_type, principal_id, object_type, relation,
+          scope_kind, scope_team_id, scope_resource_id,
+          grantor_type, grantor_id, delegation_id,
+          expires_at, revoked_at, created_at, updated_at`
+
+	// revokeOwnedUsersTeamRolesStmt revokes what the users whose lifecycle
+	// the team owns hold on the other teams of the project, as their
+	// memberships there end with the team (deactivateOwnedUsersMembershipsStmt):
+	// removing a member takes what is scoped to the team from them too.
+	revokeOwnedUsersTeamRolesStmt = `
+UPDATE authz_assignments
+SET revoked_at = ?, updated_at = ?
+WHERE project_id = ? AND principal_type = 'user' AND scope_kind = 'team'
+  AND revoked_at IS NULL
+  AND principal_id IN (SELECT id FROM users WHERE project_id = ? AND lifecycle_owner_team_id = ?)
+RETURNING id, project_id, catalog_id,
+          principal_type, principal_id, object_type, relation,
+          scope_kind, scope_team_id, scope_resource_id,
+          grantor_type, grantor_id, delegation_id,
+          expires_at, revoked_at, created_at, updated_at`
 
 	deactivateTeamMembershipsStmt = `UPDATE team_memberships SET status = ?, updated_at = ?
 WHERE project_id = ? AND team_id = ? AND status <> ?
@@ -33,7 +66,7 @@ WHERE project_id = ? AND status <> ?
   AND user_id IN (SELECT id FROM users WHERE project_id = ? AND lifecycle_owner_team_id = ?)
 RETURNING team_id, user_id`
 
-	getTeamQuery = `SELECT project_id, id, name, status, created_at, updated_at FROM teams`
+	getTeamQuery = `SELECT project_id, id, name, status, created_at, updated_at, COALESCE(personal_owner_user_id, '') FROM teams`
 )
 
 type teamStatements struct{ statement }
@@ -49,7 +82,7 @@ func (ts teamStatements) CreateTeam(ctx context.Context, team *domain.Team) erro
 	}
 	now := nowUnixNano()
 	return withTransaction(ctx, ts.client, func(ctx context.Context, tx queryExecutor) error {
-		row := tx.QueryRow(ctx, createTeamStmt, team.ProjectID, team.ID, team.Name, now, now)
+		row := tx.QueryRow(ctx, createTeamStmt, team.ProjectID, team.ID, team.Name, now, now, team.PersonalOwnerUserID)
 		if err := scanTeamRow(row, team); err != nil {
 			return wrapError(err)
 		}
@@ -67,6 +100,12 @@ func (ts teamStatements) GetTeamByID(ctx context.Context, projectID, id string) 
 		database.Equal(database.Col(domain.TeamFieldProjectID), projectID),
 		database.Equal(database.Col(domain.TeamFieldID), id),
 	))
+}
+
+// LockActiveTeam implements [service.TeamStatements].
+func (ts teamStatements) LockActiveTeam(ctx context.Context, projectID, id string) error {
+	var locked string
+	return wrapError(ts.client.QueryRow(ctx, lockActiveTeamStmt, projectID, id, domain.TeamStatusActive.String()).Scan(&locked))
 }
 
 // GetTeam implements [service.TeamStatements].
@@ -198,7 +237,7 @@ func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, i
 			return nil
 		}
 		// Users before memberships: keep the step order in step with Postgres
-		// (LockUserAccess locks users then memberships). SQLite itself cannot
+		// (a delete locks the user, then LockUserAccess the memberships). SQLite itself cannot
 		// deadlock here with one writer.
 		if err := query(deactivateTeamOwnedUsersStmt, user, userDeactivated, now, projectID, id, userDeactivated); err != nil {
 			return err
@@ -209,6 +248,23 @@ func (ts teamStatements) DeactivateTeamCascade(ctx context.Context, projectID, i
 		if err := query(deactivateOwnedUsersMembershipsStmt, membership, membershipRemoved, now, projectID, membershipRemoved, projectID, id); err != nil {
 			return err
 		}
+		roles, err := tx.Query(ctx, revokeTeamRolesStmt, now, now, projectID, id)
+		if err != nil {
+			return wrapError(err)
+		}
+		changed.RevokedRoles, err = collectRows(roles, scanAuthzAssignment)
+		if err != nil {
+			return wrapError(err)
+		}
+		roles, err = tx.Query(ctx, revokeOwnedUsersTeamRolesStmt, now, now, projectID, projectID, id)
+		if err != nil {
+			return wrapError(err)
+		}
+		owned, err := collectRows(roles, scanAuthzAssignment)
+		if err != nil {
+			return wrapError(err)
+		}
+		changed.RevokedRoles = append(changed.RevokedRoles, owned...)
 		deactivation = changed
 		edges := newAuthzMembershipEdgeStatements(tx)
 		return edges.DeleteAuthzMembershipEdgesForTeamDeactivate(ctx, projectID, id)
@@ -224,7 +280,7 @@ func scanTeamRow(row *sql.Row, team *domain.Team) error {
 		statusStr            string
 		createdNano, updNano int64
 	)
-	if err := row.Scan(&team.ProjectID, &team.ID, &team.Name, &statusStr, &createdNano, &updNano); err != nil {
+	if err := row.Scan(&team.ProjectID, &team.ID, &team.Name, &statusStr, &createdNano, &updNano, &team.PersonalOwnerUserID); err != nil {
 		return err
 	}
 	team.Status = domain.TeamStatus(statusStr)
@@ -239,7 +295,7 @@ func scanTeam(rows *sql.Rows) (*domain.Team, error) {
 		statusStr            string
 		createdNano, updNano int64
 	)
-	if err := rows.Scan(&team.ProjectID, &team.ID, &team.Name, &statusStr, &createdNano, &updNano); err != nil {
+	if err := rows.Scan(&team.ProjectID, &team.ID, &team.Name, &statusStr, &createdNano, &updNano, &team.PersonalOwnerUserID); err != nil {
 		return nil, err
 	}
 	team.Status = domain.TeamStatus(statusStr)

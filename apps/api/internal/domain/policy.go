@@ -32,6 +32,18 @@ const PolicyClientAdmission = "client_admission"
 // OperationClientAdmit is the operation that admits a client by its document.
 const OperationClientAdmit = "auth.client.admit"
 
+// PolicyAuthentication is the policy that sets what every session in the
+// project has to prove (ADR 097).
+const PolicyAuthentication = "authentication"
+
+// OperationAuthAttemptHandOff is the operation the handoff of an auth attempt
+// is: the one the authentication policy refuses at sign-in.
+const OperationAuthAttemptHandOff = "auth.attempt.hand_off"
+
+// PolicyFactorEnrollment is the policy a method enrollment is evaluated
+// against (ADR 097). Enrollment does not read it yet.
+const PolicyFactorEnrollment = "factor_enrollment"
+
 func ErrPolicyNotFound() Error {
 	return newError(PrefixPolicy.ErrorCodePrefix("not_found"), "policy: not found", nil, nil)
 }
@@ -53,6 +65,15 @@ func ErrPolicyPermissionDenied() Error {
 // the policy won. Retrying publishes on top of it.
 func ErrPolicyRevisionConflict() Error {
 	return newError(PrefixPolicy.ErrorCodePrefix("revision_conflict"), "policy: another revision of the same policy was published at the same instant; retry", nil, nil)
+}
+
+// PolicyDenialDetails is the client-facing detail of a policy denial: the
+// policy, the operation that evaluated it, and each failed rule with the
+// value of the setting it reads, e.g. {"min_length": 12}.
+type PolicyDenialDetails struct {
+	Policy     string         `json:"policy"`
+	Operation  string         `json:"operation"`
+	Violations map[string]any `json:"violations"`
 }
 
 // PolicyInvalidDetails lists every way a published instance does not fit

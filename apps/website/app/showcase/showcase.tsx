@@ -22,7 +22,7 @@ export function stepLink(label: string) {
 
 /**
  * The hero's commands step by step, then what they let you change
- * (zitadel/new-website's TerminalShowcase): start, setup, a field, the flow,
+ * (zitadel/new-website's TerminalShowcase): start, the project, a field, the flow,
  * the brand, and the way on, where the stepper ends in green. The steps hang
  * off a spine at their left, in a rail from a tablet up and in the gutter on
  * a phone, which fills as the visitor reads down (spine.tsx).

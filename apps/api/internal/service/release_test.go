@@ -87,8 +87,9 @@ func expectHandleReads(statements *servicemocks.MockAllStatements) {
 		GetFlowDefinitionByID(gomock.Any(), "proj_1", "flowdef_1").
 		Return(loginFlow(), nil).AnyTimes()
 	statements.EXPECT().
-		GetIDPConnectionRevision(gomock.Any(), "proj_1", "idprev_1").
-		Return(&domain.IDPConnection{ProjectID: "proj_1", ID: "idp_1", Slug: "google", RevisionID: "idprev_1"}, nil).AnyTimes()
+		GetIDPConnectionRevision(gomock.Any(), "proj_1", "connrev_1").
+		Return(&domain.IDPConnection{ProjectID: "proj_1", ID: "idp_1", Slug: "google", RevisionID: "connrev_1",
+			Document: []byte(`{"slug":"google","protocol":"oidc","display_name":"Google","oidc":{"issuer":"https://accounts.google.com"}}`)}, nil).AnyTimes()
 	statements.EXPECT().
 		GetBrandingByID(gomock.Any(), "proj_1", "brnd_1").
 		Return(&domain.Branding{ProjectID: "proj_1", ID: "brnd_1"}, nil).AnyTimes()
@@ -334,24 +335,24 @@ func TestReleaseServiceCreateReferencesIDPConnection(t *testing.T) {
 	result, err := svc.Create(t.Context(), service.CreateReleaseInput{
 		ProjectID: "proj_1",
 		Pointers: []service.CreateReleasePointer{
-			{Kind: domain.ReleasePointerKindIDP, RevisionID: "idprev_1"},
+			{Kind: domain.ReleasePointerKindIDP, RevisionID: "connrev_1"},
 		},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []domain.ReleasePointer{
-		{Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "idprev_1"},
+		{Kind: domain.ReleasePointerKindIDP, Handle: "google", RevisionID: "connrev_1"},
 	}, result.Release.Pointers)
 }
 
 func TestReleaseServiceCreateRejectsUnknownIDPRevision(t *testing.T) {
 	svc, statements := newMockedReleaseService(t)
 	statements.EXPECT().
-		GetIDPConnectionRevision(gomock.Any(), "proj_1", "idprev_gone").
+		GetIDPConnectionRevision(gomock.Any(), "proj_1", "connrev_gone").
 		Return(nil, new(database.NoRowFoundError))
 
 	_, err := svc.Create(t.Context(), service.CreateReleaseInput{
 		ProjectID: "proj_1",
-		Pointers:  []service.CreateReleasePointer{{Kind: domain.ReleasePointerKindIDP, RevisionID: "idprev_gone"}},
+		Pointers:  []service.CreateReleasePointer{{Kind: domain.ReleasePointerKindIDP, RevisionID: "connrev_gone"}},
 	})
 	assert.ErrorIs(t, err, domain.ErrReleaseRevisionNotFound(nil))
 }

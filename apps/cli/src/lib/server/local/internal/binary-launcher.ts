@@ -448,8 +448,7 @@ export class BinaryLauncher implements Launcher<BinaryRuntimeMetadata> {
    */
   static async readLog(logPath: string): Promise<string> {
     return (
-      (await Folder.of(dirname(logPath)).readIfExists(basename(logPath), { credential: true })) ??
-      ""
+      (await Folder.of(dirname(logPath)).readIfExists(basename(logPath), { sensitive: true })) ?? ""
     );
   }
 
@@ -753,7 +752,9 @@ function resolveServerPackageManifest(): string {
   try {
     return require.resolve(`${SERVER_NPM_PACKAGE}/package.json`);
   } catch (error) {
-    throw new Error(`Missing ${SERVER_NPM_PACKAGE}. Reinstall @zitadel/cli.`, { cause: error });
+    throw new LocalServerError("package-missing", "E_VALIDATION", `Missing ${SERVER_NPM_PACKAGE}`, {
+      message: errorMessage(error),
+    });
   }
 }
 

@@ -19,18 +19,11 @@ proxy path.
 
 ## When to use
 
-Reach for this skill when integrating Zitadel into an **existing or custom** Vue
-app, where you are adding the components by hand.
-
-For a **fresh** scaffold, prefer the CLI instead — it wires the proxy, env, and
-components for you:
-
-```sh
-npx @zitadel/cli@latest setup --framework vue --non-interactive --json
-```
-
-Use this skill when `setup` is not appropriate (an app with its own structure,
-a partial integration, or customizing what the CLI produced).
+Use this skill to wire Zitadel sign-in into a Vue app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the Vue part.
 
 ## Install
 
@@ -42,30 +35,43 @@ Peer dependencies: `vue >=3.2`. Requires TypeScript ≥ 5.0 (the published types
 
 ## Integrate
 
-Configure once with `configureZitadel(...)`, then pass the returned handle as
-`:project` to each component. The components register the underlying web
-components on import — no Vue plugin or `app.use(...)` is needed.
+Register the project once with the plugin, in `main.ts`. The components and
+composables then need no `:project` prop:
+
+```ts
+import { createApp } from 'vue';
+import { zitadel } from '@zitadel/sdk-vue';
+import App from './App.vue';
+
+createApp(App)
+  .use(zitadel({
+    projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
+    publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
+    proxyPath: '/__nextgen',
+  }))
+  .mount('#app');
+```
+
+The plugin registers the project in `app.use`, before the app mounts, so
+`useSession()`, `useUser()` and the widgets read it from the first render.
+`configureZitadel(...)` and the `:project` prop still work, and the prop wins
+when both are given.
 
 ```vue
 <script setup lang="ts">
-import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-vue';
-
-const project = configureZitadel({
-  projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID,
-  proxyPath: '/__nextgen',
-});
+import { ZitadelLogin } from '@zitadel/sdk-vue';
 </script>
 
 <template>
-  <ZitadelLogin :project="project" purpose="login" postSignInUrl="/" />
+  <ZitadelLogin purpose="login" postSignInUrl="/" />
 </template>
 ```
 
-Logout and the signed-in session card take the same `:project` handle:
+Logout and the signed-in session card need no project prop either:
 
 ```vue
-<ZitadelLogout :project="project" postSignOutUrl="/login" />
-<ZitadelSession :project="project" />
+<ZitadelLogout postSignOutUrl="/login" />
+<ZitadelSession />
 ```
 
 - `purpose` on `ZitadelLogin` is `"login"` by default (also accepts the other
@@ -91,10 +97,60 @@ Logout and the signed-in session card take the same `:project` handle:
   that `configureZitadel()` set up in this browser page. A mounted hook also
   reads again when `configureZitadel()` stores a configuration for the first
   time. The README has the result fields and the statuses.
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-vue`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 - For an app's own UI that needs only who is signed in, read the user with the
   `useUser()` composable (it takes no arguments). It is the user view of the
   session: it shares the read of `useSession`, loads the same way and never
   carries a token. The README has the result fields and the statuses.
+
+### Local development
+
+The widgets call `/__nextgen` on the app's own origin, so the Vite dev server
+forwards that path to Zitadel. Merge this into the app's `vite.config.*`,
+beside what it already holds:
+
+```ts
+import { defineConfig, loadEnv } from "vite";
+
+// The Zitadel server the env files name: `zitadel project create` writes ZITADEL_URL.
+// Only `vite dev` forwards to it, so a build or test run without the env files
+// (CI, a fresh clone, a host) falls back to the local server's address.
+const zitadelUrl = new URL(
+  loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL || "http://localhost:8080",
+).origin;
+
+// A plain forward that adds no credential (the browser sends the publishable
+// key itself). X-Forwarded-Prefix tells the server its issuer lives under the prefix.
+const toZitadel = (rewrite: (path: string) => string) => ({
+  target: zitadelUrl,
+  changeOrigin: true,
+  xfwd: true,
+  headers: { "X-Forwarded-Prefix": "/__nextgen" },
+  rewrite,
+});
+
+export default defineConfig({
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: {
+      "/__nextgen": toZitadel((path) => path.replace(/^\/__nextgen/, "").replace(/^(?!\/)/, "/")),
+      // RFC 8414 puts the well-known segment before the issuer's path.
+      "/.well-known/oauth-authorization-server/__nextgen": toZitadel((path) =>
+        path.replace("/__nextgen", ""),
+      ),
+    },
+  },
+});
+```
+
+- `strictPort` keeps the dev server on the port whose origin the project
+  admits (`--origin` of `project create`); a server that moves to another port
+  is refused.
+- `.env.local` holds `VITE_ZITADEL_PROJECT_ID` and
+  `VITE_ZITADEL_PUBLISHABLE_KEY` when the project was created with
+  `--public-prefix VITE_`. The publishable key is safe in a browser bundle;
+  `ZITADEL_PROJECT_SECRET` is not, so never give it a `VITE_` name.
 
 ## Widget props and events
 
@@ -103,7 +159,7 @@ Logout and the signed-in session card take the same `:project` handle:
 | Prop | Type | Default | Widgets | Description |
 | --- | --- | --- | --- | --- |
 | `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle from `configureZitadel(...)`. Wins over `projectId` and `proxyPath`. |
-| `projectId` | `string` | unset | Login, Logout, Session | Project id, read when no `project` handle is passed. |
+| `projectId` | `string` | unset | Login, Logout, Session | Project id, read only when no project handle is passed and the app registers no project. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Flow purpose. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
@@ -145,7 +201,7 @@ writing code, and treat it as authoritative over anything here:
 - `node_modules/@zitadel/sdk-vue/README.md` — the installed README.
 - `node_modules/@zitadel/sdk-vue/dist/index.d.ts` — the TypeScript types: the
   exact exports and every component prop. The public exports are
-  `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `configureZitadel`,
+  `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `zitadel`, `configureZitadel`,
   `getApi`, `getZitadelConfig`, the `ZitadelConfig` / `ZitadelProject` types,
   and `businessLocales`.
 
@@ -155,11 +211,13 @@ evolve.
 
 ## Gotchas
 
-- **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
+- **Server rendering.** A plugin-only app resolves the project in the browser, so if your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
 - **Production SPA deployment is not yet supported.** The same-origin proxy path
-  must come from your hosting platform, and the CLI cannot scaffold those host
-  configs yet (see ADR 036 and zitadel/nextgen#560). The CLI dev proxy covers
-  local development only.
+  must come from your hosting platform (see ADR 036 and zitadel/nextgen#560).
+  The dev proxy under Integrate covers local development only.
 - **Same-origin by default.** Unless you override `proxyPath`, the widgets
   expect `/__nextgen` to be proxied to the backend on the same origin — a bare
   SPA with no proxy will fail its auth calls.

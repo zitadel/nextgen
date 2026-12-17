@@ -19,6 +19,16 @@ type EvaluatePolicyInput struct {
 	UserCreate *UserCreateEvaluation
 	// ClientAdmit is the request of an [domain.PolicyClientAdmission] dry run.
 	ClientAdmit *ClientAdmitEvaluation
+	// Authentication is the request of a [domain.PolicyAuthentication] dry run.
+	Authentication *AuthenticationEvaluation
+}
+
+// AuthenticationEvaluation is a sign-in as a dry run states it: the operation
+// to evaluate for, and the checks a real one reads from the attempt or the
+// session.
+type AuthenticationEvaluation struct {
+	Operation string
+	Checks    []domain.AuthCheck
 }
 
 // PasswordSetEvaluation is a password set as a dry run states it: the
@@ -103,6 +113,28 @@ func (s *PolicyService) Evaluate(ctx context.Context, in EvaluatePolicyInput) (_
 		}
 		gate := &ClientAdmissionPolicy{engine: s.engine, resolver: instanceResolver{inst}}
 		return clientAdmitDecision(gate.Check(ctx, "", "", in.ClientAdmit.ClientID))
+	case domain.PolicyAuthentication:
+		if in.Authentication == nil {
+			return nil, domain.ErrInternal(errors.New("no sign-in to evaluate"))
+		}
+		gate, err := NewAuthenticationPolicy(gates, in.Authentication.Operation)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to evaluate the authentication policy")
+		}
+		decision, err := gate.Check(ctx, "", "", in.Authentication.Checks, false)
+		if err != nil {
+			return nil, err
+		}
+		result := &PolicyDecision{Allowed: decision.Allow, Violations: decision.Violations}
+		// Only the handoff refuses on the decision; a token refresh and a
+		// session read have no refusal yet, so no code. Without a verified
+		// credential the handoff returns att.not_completed, which is not the
+		// policy's refusal.
+		credential := (&domain.AuthAttempt{Checks: in.Authentication.Checks}).IsCompleted()
+		if !decision.Allow && credential && in.Authentication.Operation == domain.OperationAuthAttemptHandOff {
+			result.Code = domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code
+		}
+		return result, nil
 	default:
 		// The config passed its template, so the policy exists; it only has
 		// no dry run yet. TestPolicyService_EvaluateCoversEveryTemplate fails
@@ -125,7 +157,7 @@ func passwordDecision(err error) (*PolicyDecision, error) {
 	if errors.Is(err, domain.ErrUserPasswordPolicyViolation(nil)) {
 		decision := &PolicyDecision{Code: domain.ErrUserPasswordPolicyViolation(nil).Code}
 		if de, ok := errors.AsType[domain.Error](err); ok {
-			if details, ok := de.Details.(domain.PasswordPolicyViolations); ok {
+			if details, ok := de.Details.(domain.PolicyDenialDetails); ok {
 				decision.Violations = details.Violations
 			}
 		}

@@ -74,7 +74,7 @@ describe("initRuntime", () => {
     const result = await initRuntime();
 
     expect(result).toEqual({ ok: true, runtime: { mode: "standalone" } });
-    // The login screen renders its `zitadel setup` hint off this empty id.
+    // The login screen renders its `project create` hint off this empty id.
     expect(getConsoleProjectId()).toBe("");
   });
 

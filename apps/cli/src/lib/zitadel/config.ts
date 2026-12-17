@@ -150,7 +150,7 @@ export class ZitadelConfig {
   readonly flows: Flows;
 
   /**
-   * The identity-provider connections under `.zitadel/idps/`, in path order.
+   * The identity-provider connections under `.zitadel/connections/`, in path order.
    */
   readonly connections: Connections;
 
@@ -482,7 +482,7 @@ export class ZitadelConfig {
       flow_definitions: this.flows.all.map((flow) => {
         return flow.toWireBody(store);
       }),
-      idps: this.connections.all.map((connection) => {
+      connections: this.connections.all.map((connection) => {
         return connection.toWireBody(store);
       }),
       ...policies,
@@ -507,12 +507,16 @@ export class ZitadelConfig {
       }).length;
     if (fileCount === 0) {
       throw new ConfigError("There is nothing in .zitadel/ to deploy", {
-        hint: "Add a schema, flow, policy, branding, application or OAuth settings under .zitadel/, or run `zitadel setup` to scaffold one.",
+        reason: "nothing-to-deploy",
       });
     }
     if (fileCount > ZitadelConfig.MAX_BUNDLE_RESOURCES) {
       throw new ConfigError(
         `A release pins at most ${ZitadelConfig.MAX_BUNDLE_RESOURCES} resources, but .zitadel/ holds ${fileCount}`,
+        {
+          reason: "bundle-too-large",
+          details: { limit: ZitadelConfig.MAX_BUNDLE_RESOURCES, count: fileCount },
+        },
       );
     }
     return { bundle, resourceCount };
@@ -550,7 +554,7 @@ export class ZitadelConfig {
       const directory = CONFIG_DIRECTORIES[kind];
       throw new ConfigError(
         `A release carries at most one ${what}, but ${directory}/ holds ${count}`,
-        { hint: `A project has a single ${what}; keep one descriptor under ${directory}/.` },
+        { reason: "second-descriptor", details: { what, directory, count } },
       );
     }
   }
@@ -844,7 +848,7 @@ export class ZitadelConfig {
     }
     if (kept === undefined) {
       throw new ConfigError(`${PasswordPolicy.PATH} is not a valid password policy`, {
-        hint: "Setup keeps an existing policy file and deploys it, so fix it against .zitadel/meta/policy.json or move it aside to start from an empty one.",
+        reason: "password-policy-invalid",
         details: { file: PasswordPolicy.PATH },
       });
     }
@@ -872,7 +876,7 @@ export class ZitadelConfig {
     const kept = this.policies.signup;
     if (kept === undefined) {
       throw new ConfigError(`${SignupPolicy.PATH} is not a valid sign-up policy`, {
-        hint: "Setup keeps an existing policy file and deploys it, so fix it against .zitadel/meta/policy.json or move it aside to start from the default.",
+        reason: "signup-policy-invalid",
         details: { file: SignupPolicy.PATH },
       });
     }

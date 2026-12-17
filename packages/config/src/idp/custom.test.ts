@@ -10,7 +10,7 @@ import { displayName, issuer, slug } from "./test-support.js";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const validateConnection = new Ajv2020({ strict: false, validateFormats: false }).compile(
-  JSON.parse(readFileSync(join(packageRoot, "meta-schemas/idp-connection.json"), "utf8")) as object,
+  JSON.parse(readFileSync(join(packageRoot, "meta-schemas/connection.json"), "utf8")) as object,
 );
 
 const input = {
@@ -23,11 +23,11 @@ const input = {
 describe("CustomOidcProvider", () => {
   const provider = new CustomOidcProvider(input);
   const document = (schemaProperties: string[]) =>
-    provider.connection({ schemaProperties, schemaRef: "../meta/idp-connection.json" });
+    provider.connection({ schemaProperties, schemaRef: "../meta/connection.json" });
 
   it("writes the developer's own name, display name and issuer", () => {
     expect(document(["email"])).toMatchObject({
-      $schema: "../meta/idp-connection.json",
+      $schema: "../meta/connection.json",
       slug: "acme-sso",
       protocol: "oidc",
       display_name: "Acme SSO",

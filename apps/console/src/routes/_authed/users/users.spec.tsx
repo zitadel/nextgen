@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -15,9 +16,9 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const USERS_URL = "http://localhost/api/v1/users";
+const USERS_URL = `http://localhost/api/v1/projects/:projectId/users`;
 const USERS_QUERY_URL = `${USERS_URL}/query`;
-const SCHEMAS_URL = "http://localhost/api/v1/schemas";
+const SCHEMAS_URL = `http://localhost/api/v1/projects/:projectId/schemas`;
 
 async function renderUsers(path = scopedPath("/users")) {
   const router = createAppRouter({
@@ -102,7 +103,7 @@ describe("users screen", () => {
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
       http.post(USERS_QUERY_URL, async ({ request }) => {
-        projects.push(new URL(request.url).searchParams.get("project_id"));
+        projects.push(projectOf(request.url));
         const body = (await request.json()) as { page_token?: string };
         return HttpResponse.json(
           body.page_token
@@ -149,7 +150,7 @@ describe("users screen", () => {
         );
       }),
       http.get(`${SCHEMAS_URL}/:id`, ({ params, request }) => {
-        schemaProjects[params.id as string] = new URL(request.url).searchParams.get("project_id");
+        schemaProjects[params.id as string] = projectOf(request.url);
         return HttpResponse.json({ schema: { type: "object", properties: {} } });
       }),
     );
@@ -461,7 +462,7 @@ describe("users screen", () => {
     expect(json).toHaveTextContent('"email": "maya@acme.com"');
     expect(popover.getByRole("tab", { name: "YAML" })).toBeInTheDocument();
     // Data, not configuration: no CLI hint about applying it.
-    expect(popover.queryByText(/deploy your changes/)).not.toBeInTheDocument();
+    expect(popover.queryByText(/deploy via CLI/)).not.toBeInTheDocument();
     expect(popover.getByRole("link", { name: "View user" })).toHaveAttribute(
       "href",
       scopedPath("/users/user_1"),
@@ -1155,15 +1156,15 @@ describe("users screen", () => {
       }),
     );
     server.use(
-      http.get("*/api/v1/users/user_1", () =>
+      http.get("*/api/v1/projects/:projectId/users/user_1", () =>
         HttpResponse.json({ id: "user_1", identifier: "maya@acme.com", attributes: {} }),
       ),
       // The detail the row opens reads these; this spec only checks where it lands.
-      http.get("*/api/v1/users/user_1/:section", () => HttpResponse.json({})),
-      http.get("*/api/v1/teams/team_1", () =>
+      http.get("*/api/v1/projects/:projectId/users/user_1/:section", () => HttpResponse.json({})),
+      http.get("*/api/v1/projects/:projectId/teams/team_1", () =>
         HttpResponse.json({ id: "team_1", name: "Acme Web", status: "active" }),
       ),
-      http.post("*/api/v1/teams/query", () => HttpResponse.json({ teams: [] })),
+      http.post("*/api/v1/projects/:projectId/teams/query", () => HttpResponse.json({ teams: [] })),
     );
     const router = await renderUsers();
     const table = within(await screen.findByRole("table"));
@@ -1177,7 +1178,9 @@ describe("users screen", () => {
     expect(router.state.resolvedLocation?.pathname).toBe("/users");
 
     await userEvent.click(screen.getByRole("link", { name: "Acme Web" }));
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_1"));
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_1/users"),
+    );
   });
 
   it("asks for the memberships and lists every team a user is on", async () => {
@@ -1241,6 +1244,121 @@ describe("users screen", () => {
     // The Member of cell: third from the end, before the ID and the row menu.
     const soloCells = within(soloRow as HTMLElement).getAllByRole("cell");
     expect(soloCells.at(-3)).toHaveTextContent("—");
+  });
+
+  it("adds a user to a team picked from the row's menu, leaving out their own", async () => {
+    // The row's embedded teams stop at a cap, so the picker reads the user's
+    // memberships itself, to the last page: Acme Web is on the second.
+    recordQueries(() =>
+      HttpResponse.json({
+        users: [
+          {
+            id: "user_1",
+            identifier: "maya@acme.com",
+            identifier_property: "email",
+            attributes: { email: "maya@acme.com" },
+            teams: [{ id: "team_0", name: "Acme Ops", membership_status: "active" }],
+            teams_truncated: true,
+          },
+        ],
+      }),
+    );
+    const teamQueries: Record<string, unknown>[] = [];
+    let added: { url: string; body: unknown } | undefined;
+    server.use(
+      http.get("*/api/v1/projects/:projectId/users/user_1/teams", ({ request }) =>
+        new URL(request.url).searchParams.get("page_token") === "next"
+          ? HttpResponse.json({
+              teams: [
+                { id: "team_1", name: "Acme Web", membership_status: "active" },
+                // Not active: adding makes it so, so it stays on offer.
+                { id: "team_2", name: "Platform", membership_status: "inactive" },
+              ],
+            })
+          : HttpResponse.json({
+              teams: [{ id: "team_0", name: "Acme Ops", membership_status: "active" }],
+              next_page_token: "next",
+            }),
+      ),
+      http.post("*/api/v1/projects/:projectId/teams/query", async ({ request }) => {
+        teamQueries.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({
+          teams: [
+            { id: "team_1", name: "Acme Web", status: "active" },
+            { id: "team_2", name: "Platform", status: "active" },
+          ],
+        });
+      }),
+      http.post("*/api/v1/projects/:projectId/teams/:teamId/memberships", async ({ request }) => {
+        added = { url: new URL(request.url).pathname, body: await request.json() };
+        return HttpResponse.json({ team_id: "team_2", user_id: "user_1", status: "active" });
+      }),
+    );
+    await renderUsers();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for maya@acme.com" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add to team" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add to team" }));
+    const submit = dialog.getByRole("button", { name: "Add to team" });
+    expect(submit).toBeDisabled();
+
+    await userEvent.click(dialog.getByRole("combobox", { name: "Team" }));
+    // Only active teams are asked for, and the one Maya is on is left out.
+    expect(await screen.findByRole("option", { name: "Platform" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Acme Web" })).not.toBeInTheDocument();
+    expect(teamQueries.at(-1)?.filter).toEqual([
+      { field: "status", operation: "equals", value: "active" },
+    ]);
+    await userEvent.click(screen.getByRole("option", { name: "Platform" }));
+    await userEvent.click(submit);
+
+    await waitFor(() =>
+      expect(added).toEqual({
+        url: "/api/v1/projects/proj_test/teams/team_2/memberships",
+        body: { user_id: "user_1" },
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    // Opening it again starts blank.
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for maya@acme.com" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add to team" }));
+    const reopened = within(await screen.findByRole("dialog", { name: "Add to team" }));
+    expect(reopened.getByRole("combobox", { name: "Team" })).toHaveTextContent("Select team");
+    expect(reopened.getByRole("button", { name: "Add to team" })).toBeDisabled();
+  });
+
+  it("says so when the user is already on every team to pick from", async () => {
+    const team = { id: "team_1", name: "Acme Web" };
+    recordQueries(() =>
+      HttpResponse.json({
+        users: [
+          {
+            id: "user_1",
+            identifier: "maya@acme.com",
+            teams: [{ ...team, membership_status: "active" }],
+          },
+        ],
+      }),
+    );
+    server.use(
+      http.post("*/api/v1/projects/:projectId/teams/query", () =>
+        HttpResponse.json({ teams: [{ ...team, status: "active" }] }),
+      ),
+      http.get("*/api/v1/projects/:projectId/users/user_1/teams", () =>
+        HttpResponse.json({ teams: [{ ...team, membership_status: "active" }] }),
+      ),
+    );
+    await renderUsers();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Actions for maya@acme.com" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Add to team" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add to team" }));
+    await userEvent.click(dialog.getByRole("combobox", { name: "Team" }));
+
+    expect(await screen.findByText("Already on every team.")).toBeInTheDocument();
+    await userEvent.type(screen.getByPlaceholderText("Search by name"), "acme");
+    expect(await screen.findByText("Already on every matching team.")).toBeInTheDocument();
   });
 
   it("says when a user is on more teams than the row carries", async () => {
@@ -1723,7 +1841,8 @@ describe("users screen", () => {
     const schemaReads: string[] = [];
     const countSchemaReads = ({ request }: { request: Request }) => {
       const url = new URL(request.url);
-      if (url.pathname === "/api/v1/schemas") schemaReads.push(url.pathname + url.search);
+      if (/^\/api\/v1\/projects\/[^/]+\/schemas$/.test(url.pathname))
+        schemaReads.push(url.pathname + url.search);
     };
     await renderUsers(`${scopedPath("/users")}&schema=business&revision=older`);
     await screen.findByText("No users match this filter.");

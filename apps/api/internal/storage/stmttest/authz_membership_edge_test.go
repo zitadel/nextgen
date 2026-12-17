@@ -3,6 +3,8 @@
 package stmttest
 
 import (
+	"time"
+
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -137,7 +139,7 @@ func TestAuthzMembershipEdgeStatements_DeleteByMemberAndSet(t *testing.T) {
 	})
 }
 
-func TestAuthzMembershipEdgeStatements_HasActiveTeamMember(t *testing.T) {
+func TestAuthzMembershipEdgeStatements_HasActiveTeamAdmin(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
 		teamID := "team-members-" + uniqueSuffix(t)
@@ -148,25 +150,43 @@ func TestAuthzMembershipEdgeStatements_HasActiveTeamMember(t *testing.T) {
 		}
 		has := func(teamID string) bool {
 			t.Helper()
-			got, err := d.stmts.HasActiveTeamMember(t.Context(), projectID, teamID)
+			got, err := d.stmts.HasActiveTeamAdmin(t.Context(), projectID, teamID)
 			require.NoError(t, err)
 			return got
 		}
-		assert.False(t, has(teamID), "a team without members")
+		assert.False(t, has(teamID), "a team without admins")
 
 		member := newTestUser(t, projectID, schemaURL, "usr-member-"+uniqueSuffix(t), "member-"+uniqueSuffix(t)+"@example.com", "Member")
 		member.LifecycleOwnerTeamID = &lifecycleTeamID
 		require.NoError(t, d.stmts.CreateUser(t.Context(), member))
-		require.NoError(t, d.stmts.UpsertAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdge(projectID, otherTeamID, member.ID)))
-		assert.False(t, has(teamID), "another team's member")
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), domain.NewTeamAdminAssignment(projectID, otherTeamID, member.ID)))
+		assert.False(t, has(teamID), "another team's admin")
 
 		require.NoError(t, d.stmts.UpsertAuthzMembershipEdge(t.Context(), domain.NewUserTeamMembershipEdge(projectID, teamID, member.ID)))
-		assert.True(t, has(teamID), "an active user's membership")
+		assert.False(t, has(teamID), "a plain member is no admin (ADR 099 §2)")
+
+		viewer := domain.NewTeamRoleAssignment(projectID, teamID, member.ID, domain.ProjectRoleViewer)
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), viewer))
+		assert.False(t, has(teamID), "a team viewer is no admin")
+
+		// The other team's admin row is that user's; an expired role on this
+		// team counts for nothing.
+		lapsedUser := newTestUser(t, projectID, schemaURL, "usr-lapsed-"+uniqueSuffix(t), "lapsed-"+uniqueSuffix(t)+"@example.com", "Lapsed")
+		require.NoError(t, d.stmts.CreateUser(t.Context(), lapsedUser))
+		lapsed := domain.NewTeamAdminAssignment(projectID, teamID, lapsedUser.ID)
+		past := time.Now().Add(-time.Hour)
+		lapsed.ExpiresAt = &past
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), lapsed))
+		assert.False(t, has(teamID), "an expired team admin role")
+
+		admin := domain.NewTeamAdminAssignment(projectID, teamID, member.ID)
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), admin))
+		assert.True(t, has(teamID), "an active user's team admin role")
 
 		// Deactivating the team that owns the user's lifecycle deactivates
 		// the user (ADR 024).
 		_, err := d.stmts.DeactivateTeam(t.Context(), projectID, lifecycleTeamID)
 		require.NoError(t, err)
-		assert.False(t, has(teamID), "a deactivated user is no active member")
+		assert.False(t, has(teamID), "a deactivated user is no active admin")
 	})
 }

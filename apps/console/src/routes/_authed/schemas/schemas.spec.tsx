@@ -8,6 +8,7 @@ import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { expectPinnedMenu } from "@/test/pinned-menu";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -17,7 +18,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const SCHEMAS_URL = "http://localhost/api/v1/schemas";
+const SCHEMAS_URL = `http://localhost/api/v1/projects/:projectId/schemas`;
 
 /**
  * Shaped like the shipped presets: `x-auth-methods` with passkey on and
@@ -327,7 +328,12 @@ describe("user schema detail", () => {
     const table = () => within(screen.getByRole("table"));
     expect(table().getByRole("columnheader", { name: "Field" })).toBeInTheDocument();
     expect(table().getByRole("columnheader", { name: "Req." })).toBeInTheDocument();
-    expect(table().getByRole("cell", { name: "Required" })).toBeInTheDocument();
+    // One property is required; the rest say so in words, not with a cross.
+    expect(table().getByRole("cell", { name: "Yes" })).toHaveClass("text-foreground");
+    for (const optional of table().getAllByRole("cell", { name: "No" })) {
+      expect(optional).toHaveClass("text-muted-foreground");
+    }
+    expect(screen.getByRole("table").querySelector("td:last-child svg")).toBeNull();
 
     // Drilling in replaces the table with the object's own properties and
     // extends the path, which walks back up.
@@ -493,12 +499,12 @@ describe("user schema detail", () => {
         HttpResponse.json({ id: "proj_other", name: "Other project" }),
       ),
       http.get(`${SCHEMAS_URL}/sch_business`, ({ request }) => {
-        projects.push(new URL(request.url).searchParams.get("project_id"));
+        projects.push(projectOf(request.url));
         return HttpResponse.json(envelope("sch_business", BUSINESS));
       }),
       // The history and latest reads are scoped the same way.
       http.get(SCHEMAS_URL, ({ request }) => {
-        projects.push(new URL(request.url).searchParams.get("project_id"));
+        projects.push(projectOf(request.url));
         return HttpResponse.json({ schemas: [envelope("sch_business", BUSINESS)] });
       }),
     );
@@ -608,11 +614,25 @@ describe("user schema detail", () => {
     await renderAt("/schemas/sch_business");
     await screen.findByRole("heading", { name: "Business" });
 
-    const code = () => screen.getByRole("tabpanel").querySelector("pre")?.textContent;
+    // The viewer's panel sits inside the page's Fields panel.
+    const code = () => screen.getAllByRole("tabpanel").at(-1)?.querySelector("pre")?.textContent;
     expect(code()).toContain('"objectType": "human-user"');
 
     await userEvent.click(screen.getByRole("tab", { name: "YAML" }));
     expect(code()).toContain("objectType: human-user");
+  });
+
+  it("makes the source its viewer's one tab stop", async () => {
+    serveBusiness();
+    await renderAt("/schemas/sch_business");
+    await screen.findByRole("heading", { name: "Business" });
+
+    // WebKit does not focus an overflow scroller on its own, so the source
+    // takes the tab stop explicitly and the panel around it takes none.
+    const panel = screen.getAllByRole("tabpanel").at(-1)!;
+    const source = panel.querySelector("pre")!;
+    expect(source).toHaveAttribute("tabindex", "0");
+    expect(panel).toHaveAttribute("tabindex", "-1");
   });
 
   it("names the CLI as the only way to change a schema (D0b)", async () => {
@@ -620,7 +640,11 @@ describe("user schema detail", () => {
     await renderAt("/schemas/sch_business");
     await screen.findByRole("heading", { name: "Business" });
 
-    expect(screen.getByText(/Deploying creates a new revision/)).toBeInTheDocument();
+    expect(screen.getByText("Edit locally and deploy via CLI.")).toBeInTheDocument();
+    expect(screen.queryByText(/creates a new revision/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Copy npx @zitadel/cli@latest deploy" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("npx @zitadel/cli@latest deploy")).toBeInTheDocument();
   });
 });

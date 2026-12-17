@@ -43,7 +43,13 @@ const DESTRUCTIVE = [
   ["user", "delete", "user_1", "Cannot delete user user_1", "Delete user user_1"],
   ["team", "deactivate", "team_1", "Cannot deactivate team team_1", "Deactivate team team_1"],
   ["session", "revoke", "sess_1", "Cannot revoke session sess_1", "Revoke session sess_1"],
-  ["grant", "delete", "asgn_1", "Cannot delete grant asgn_1", "Delete grant asgn_1"],
+  [
+    "role-assignment",
+    "delete",
+    "asgn_1",
+    "Cannot delete role assignment asgn_1",
+    "Delete role assignment asgn_1",
+  ],
 ];
 
 const WRONG_KIND: readonly { args: string[]; list: string; message: string }[] = [
@@ -99,14 +105,14 @@ async function aUser(app: ScaffoldedApp): Promise<string> {
 }
 
 /**
- * Grant a new team the viewer role on the project.
+ * Assign a new team the viewer role on the project.
  *
  * @param app - The app to run the command in.
- * @returns The grant's id.
+ * @returns The role assignment's id.
  */
-async function aGrant(app: ScaffoldedApp): Promise<string> {
+async function aRoleAssignment(app: ScaffoldedApp): Promise<string> {
   const teamId = await aTeam(app);
-  return aCreated(app, ["grant", "create", "--relation", "viewer", "--team-team-id", teamId]);
+  return aCreated(app, ["role-assignment", "create", "--role", "viewer", "--team-team-id", teamId]);
 }
 
 /**
@@ -117,8 +123,7 @@ async function aGrant(app: ScaffoldedApp): Promise<string> {
  * @returns The session's id.
  */
 async function aSession(app: ScaffoldedApp): Promise<string> {
-  const { ZITADEL_PROJECT_ID } = await app.developmentValues();
-  const result = await app.api("createSession", "--field", `project_id=${ZITADEL_PROJECT_ID}`);
+  const result = await app.api("createSession");
   expect(result, "arranging the session should have succeeded").toSucceed();
   return app.envelopeOf<{ session: { session_id: string } }>(result).data.session.session_id;
 }
@@ -167,11 +172,11 @@ const READ_BACK: readonly [
     },
   ],
   [
-    "grant",
+    "role-assignment",
     "delete",
-    aGrant,
+    aRoleAssignment,
     () => {
-      return ["grant", "list"];
+      return ["role-assignment", "list"];
     },
   ],
 ];
@@ -192,7 +197,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 17 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -217,7 +222,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 17 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -242,7 +247,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 17 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -260,22 +265,22 @@ describe("resources", () => {
         const app = await aSetUpApp();
         platform.refusesConnections();
 
-        const result = await app.run(["idp", "list", "--json"]);
+        const result = await app.run(["connection", "list", "--json"]);
 
         expect(result).toFailWith("E_NETWORK");
         expect(app.envelopeOf(result)).toEqual({
           status: "error",
           cli_version: cliVersion.version,
-          command: "idp:list",
+          command: "connection:list",
           source: MOCK_SERVER_URL,
           code: "E_NETWORK",
           message: expect.stringMatching(
-            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/idps\/query\?project_id=proj-\S+ got no response$/,
+            /^POST http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[^/]+\/connections\/query got no response$/,
           ),
           hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
           details: {
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/idps\/query\?project_id=proj-/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/connections\/query/,
             ),
             reason: "unreachable",
           },
@@ -288,7 +293,7 @@ describe("resources", () => {
         const app = await aSetUpApp();
         const waiting = platform.hangs();
 
-        const result = app.run(["idp", "list", "--json"]);
+        const result = app.run(["connection", "list", "--json"]);
         await waiting;
         pressCtrlC();
 
@@ -296,7 +301,7 @@ describe("resources", () => {
         expect(app.envelopeOf(await result)).toEqual({
           status: "error",
           cli_version: cliVersion.version,
-          command: "idp:list",
+          command: "connection:list",
           source: MOCK_SERVER_URL,
           code: "E_CANCELLED",
           message: "Cancelled",
@@ -352,7 +357,7 @@ describe("resources", () => {
           source: "",
           status: "ok",
           data: {
-            title: "Found 13 resources",
+            title: "Found 17 resources",
             items: expect.any(Array),
             count: expect.any(Number),
             truncated: false,
@@ -369,7 +374,7 @@ describe("resources", () => {
 
         const { data } = app.envelopeOf<{ items: ResourceRow[] }>(result);
         expect(data.items.map((row) => row.topic)).toEqual(
-          expect.arrayContaining(["user", "team", "session", "idp", "schema"]),
+          expect.arrayContaining(["user", "team", "session", "connection", "schema"]),
         );
       });
 
@@ -567,14 +572,14 @@ describe("resources", () => {
           expect(await app.run(["session", "get", id, "--json"])).toFailWith("E_NOT_FOUND");
         });
 
-        it("leaves a deleted grant out of the list", async () => {
+        it("leaves a deleted role assignment out of the list", async () => {
           const app = await aSetUpApp();
-          const id = await aGrant(app);
+          const id = await aRoleAssignment(app);
 
-          await app.run(["grant", "delete", id, "--force", "--json"]);
+          await app.run(["role-assignment", "delete", id, "--force", "--json"]);
 
-          expect(await readBack(app, ["grant", "list"])).toEqual({
-            title: "No grants found",
+          expect(await readBack(app, ["role-assignment", "list"])).toEqual({
+            title: "No role assignments found",
             items: [],
             count: 0,
             truncated: false,
@@ -586,7 +591,7 @@ describe("resources", () => {
       it("registers a connection made from its nested fields", async () => {
         const app = await aSetUpApp();
 
-        await app.run(["idp", "create", ...ACME_CONNECTION_FLAGS, "--json"]);
+        await app.run(["connection", "create", ...ACME_CONNECTION_FLAGS, "--json"]);
 
         expect((await app.registeredIdps()).map((idp) => idp.slug)).toContain("acme-sso");
       });
@@ -594,17 +599,17 @@ describe("resources", () => {
       it("answers a created connection with the secret as the reference it was given", async () => {
         const app = await aSetUpApp();
 
-        const result = await app.run(["idp", "create", ...ACME_CONNECTION_FLAGS, "--json"]);
+        const result = await app.run(["connection", "create", ...ACME_CONNECTION_FLAGS, "--json"]);
 
         expect(app.envelopeOf(result)).toEqual({
           cli_version: cliVersion.version,
-          command: "idp:create",
+          command: "connection:create",
           source: MOCK_SERVER_URL,
           status: "ok",
           data: {
-            title: expect.stringMatching(/^Created identity provider connection idp_/),
-            id: expect.stringMatching(/^idp_/),
-            revision_id: expect.stringMatching(/^idprev_/),
+            title: expect.stringMatching(/^Created connection conn_/),
+            id: expect.stringMatching(/^conn_/),
+            revision_id: expect.stringMatching(/^connrev_/),
             slug: "acme-sso",
             created_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
             updated_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/),
@@ -624,7 +629,7 @@ describe("resources", () => {
             },
             next_commands: [
               expectedPublicCliCommand(
-                `idp get ${(await app.registeredIdps())[0]?.id} --json --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
+                `connection get ${(await app.registeredIdps())[0]?.id} --json --server ${MOCK_SERVER_URL} --cwd ${app.path}`,
               ),
             ],
           },
@@ -635,7 +640,7 @@ describe("resources", () => {
       it("never prints the project secret", async () => {
         const app = await aSetUpApp();
 
-        const result = await app.run(["idp", "create", ...ACME_CONNECTION_FLAGS, "--json"]);
+        const result = await app.run(["connection", "create", ...ACME_CONNECTION_FLAGS, "--json"]);
 
         const { ZITADEL_PROJECT_SECRET } = await app.developmentValues();
         expect(result.stdout + result.stderr).not.toContain(ZITADEL_PROJECT_SECRET);

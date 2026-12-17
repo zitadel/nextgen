@@ -27,6 +27,31 @@ description: Read whether a user is signed in, and who, from Svelte components.
 
 It returns a readable Svelte store of the result, so you read it as `$session`. `refresh` is also on the store itself, as `session.refresh()`.
 
+## Show content by session
+
+`ZitadelSignedIn` shows its content only while a user is signed in, and `ZitadelSignedOut` only while no user is signed in. They take no props.
+
+```svelte
+<script lang="ts">
+  import { ZitadelSignedIn, ZitadelSignedOut } from "@zitadel/sdk-svelte";
+</script>
+
+<ZitadelSignedIn>
+  <a href="/profile">Profile</a>
+</ZitadelSignedIn>
+<ZitadelSignedOut>
+  <a href="/login">Sign in</a>
+</ZitadelSignedOut>
+```
+
+They read the same session as `useSession()`. Neither shows anything on the server, while the session is loading or when the first read failed. To render those states, use `useSession()`. A session that is revoked elsewhere shows after `refresh()` or a reload.
+
+They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
+
+Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page.
+
+Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+
 ## Setup
 
 The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/svelte#wire-the-sdk-into-your-app).

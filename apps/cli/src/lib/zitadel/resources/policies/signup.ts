@@ -9,7 +9,7 @@ import { CONFIG_DIRECTORIES } from "@/lib/zitadel/types";
 
 /**
  * The sign-up policy under `.zitadel/policies/`: the policy a sign-up is
- * checked against, which `setup` writes and keeps (ADR 088 §5).
+ * checked against, which `project create` writes and keeps (ADR 088 §5).
  */
 export class SignupPolicy extends Policy {
   /**
@@ -60,7 +60,7 @@ export class SignupPolicy extends Policy {
   }
 
   /**
-   * The sign-up policy `setup` writes for a new project.
+   * The sign-up policy `project create` writes for a new project.
    *
    * @remarks
    * The default, which restates the server's own protection: a proof of work

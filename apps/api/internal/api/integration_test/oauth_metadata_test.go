@@ -51,6 +51,8 @@ var rfc8414Fields = map[string]bool{
 	"device_authorization_endpoint":                  true,
 	"authorization_response_iss_parameter_supported": true,
 	"client_id_metadata_document_supported":          true,
+	// The identity assertion JWT authorization grant draft's.
+	"authorization_grant_profiles_supported": true,
 }
 
 // forwarded is the header set of a request that reached the server through
@@ -106,7 +108,15 @@ func assertMetadata(t *testing.T, resp *http.Response, body []byte, issuer, back
 	assert.Equal(t, backChannel+"/token", doc["token_endpoint"])
 	assert.Equal(t, backChannel+"/jwks", doc["jwks_uri"])
 	assert.Equal(t, []any{"code"}, doc["response_types_supported"])
-	assert.Equal(t, []any{"authorization_code", "refresh_token"}, doc["grant_types_supported"])
+	// The platform issuer also trades an identity assertion (ID-JAG) of an
+	// Cross App Access connection's issuer, for the MCP endpoint.
+	if issuer == helpers.ConsoleOrigin+"/oauth" {
+		assert.Equal(t, []any{"authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"}, doc["grant_types_supported"])
+		assert.Equal(t, []any{"urn:ietf:params:oauth:grant-profile:id-jag"}, doc["authorization_grant_profiles_supported"])
+	} else {
+		assert.Equal(t, []any{"authorization_code", "refresh_token"}, doc["grant_types_supported"])
+		assert.NotContains(t, doc, "authorization_grant_profiles_supported")
+	}
 	assert.Equal(t, []any{"client_secret_basic", "client_secret_post", "none"}, doc["token_endpoint_auth_methods_supported"])
 	assert.Contains(t, doc["scopes_supported"], "offline_access", "a client asks for a refresh token only when the document lists the scope")
 	assert.Equal(t, []any{"S256"}, doc["code_challenge_methods_supported"])
@@ -156,7 +166,7 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	revisionID := release.Pointers[0].RevisionID
 	assert.True(t, domain.PrefixOAuthSettings.Matches(revisionID), revisionID)
 
-	read, err := client.GetOAuthSettings(t.Context(), api.GetOAuthSettingsParams{OAuthSettingsID: revisionID})
+	read, err := client.GetOAuthSettings(t.Context(), api.GetOAuthSettingsParams{ProjectID: api.ProjectID(project.ID), OAuthSettingsID: revisionID})
 	require.NoError(t, err)
 	require.IsType(t, &api.OAuthSettingsRevisionResponse{}, read, helpers.MustMarshal(t, read))
 	revision := read.(*api.OAuthSettingsRevisionResponse)
@@ -171,16 +181,15 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	require.IsType(t, &api.BuildReleaseOK{}, again, helpers.MustMarshal(t, again))
 	assert.Equal(t, release.ID, api.Release(*again.(*api.BuildReleaseOK)).ID)
 
-	// A revision of another project is not readable through this one.
+	// Another project's secret is refused on this project's path.
 	other, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, false)
 	require.NoError(t, err)
 	foreign, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 	require.NoError(t, err)
 	harness.SetProjectSecretOnApiClient(t, foreign, other)
-	denied, err := foreign.GetOAuthSettings(t.Context(), api.GetOAuthSettingsParams{OAuthSettingsID: revisionID})
+	denied, err := foreign.GetOAuthSettings(t.Context(), api.GetOAuthSettingsParams{ProjectID: api.ProjectID(project.ID), OAuthSettingsID: revisionID})
 	require.NoError(t, err)
-	require.IsType(t, &api.ErrorDetails{}, denied, helpers.MustMarshal(t, denied))
-	assert.Equal(t, api.ErrorCode(domain.ErrOAuthSettingsNotFound().Code), denied.(*api.ErrorDetails).Code)
+	assertProjectMismatch(t, denied)
 
 	// Deploying the release to the primary origins turns the issuers on.
 	_, err = harness.EnsureDeploymentService(t).Deploy(t.Context(), service.DeployInput{

@@ -39,12 +39,12 @@ describe("trackEvent", () => {
 
   it("sends the header, the page and the event's properties", () => {
     vi.stubEnv("WEBSITE_VERSION", "fa1eade");
-    trackEvent("copied_command", { snippet: "setup", placement: "hero" });
+    trackEvent("copied_command", { snippet: "project_create", placement: "hero" });
     expect(track).toHaveBeenCalledWith("copied_command", {
       surface: "website",
       website_version: "fa1eade",
       page: "home",
-      snippet: "setup",
+      snippet: "project_create",
       placement: "hero",
     });
   });

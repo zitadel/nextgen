@@ -192,6 +192,20 @@ export const de: Locale = {
   "passkey-first.action.passkey": "Weiter mit Passkey",
   "passkey-first.action.email_fallback": "Auf andere Weise anmelden",
 
+  // --- Step: passkey (nach dem Passwort im Preset password-passkey) ---
+  "passkey.title": "Weiter mit Passkey",
+  "passkey.description": "Verwende deinen Passkey oder erstelle einen für dieses Konto",
+  "passkey.action.passkey": "Passkey verwenden",
+  "passkey.action.passkey_register": "Passkey erstellen",
+  "passkey.action.skip": "Jetzt überspringen",
+
+  // --- Step: register-passkey (nach dem Passwort bei der Registrierung) ---
+  "register-passkey.title": "Passkey einrichten",
+  "register-passkey.description":
+    "Melde dich nächstes Mal schneller mit einem Passkey auf diesem Gerät an",
+  "register-passkey.action.passkey_register": "Passkey erstellen",
+  "register-passkey.action.skip": "Jetzt überspringen",
+
   // --- Passwort-Wiederherstellung ---
   "recover.title": "E-Mail prüfen",
   "recover.description":
@@ -262,6 +276,8 @@ export const de: Locale = {
   "error.outcome_unhandled":
     "Dieser Schritt konnte nicht fortgesetzt werden. Bitte versuche es erneut.",
   "error.sign_in_first": "Bitte melde dich zuerst bei deinem Konto an.",
+  "error.unmet_authentication_requirements":
+    "Zum Fortfahren ist eine weitere Bestätigung nötig. Verwende eine andere Methode oder einen Passkey mit PIN oder biometrischer Prüfung.",
   "error.signup_check_failed": "Wir konnten dein Konto nicht erstellen. Bitte versuche es erneut.",
   "error.signup_rate_limited":
     "Zu viele Versuche. Bitte warte eine Minute und versuche es dann erneut.",
@@ -293,11 +309,14 @@ export const de: Locale = {
   "error.field_min_length": "{0} ist zu kurz.",
   "error.field_max_length": "{0} ist zu lang.",
   "error.field_min_length_value": "{0} muss mindestens {1} Zeichen lang sein.",
+  "error.field_min_length_value.one": "{0} muss mindestens {1} Zeichen lang sein.",
   "error.field_max_length_value": "{0} darf höchstens {1} Zeichen lang sein.",
+  "error.field_max_length_value.one": "{0} darf höchstens {1} Zeichen lang sein.",
   "error.field_invalid": "Bitte überprüfe {0}.",
 
   // --- Feldhinweise aus Validierungsregeln ({0} = Grenzwert der Regel) ---
   "hint.field_min_length": "Mindestens {0} Zeichen.",
+  "hint.field_min_length.one": "Mindestens {0} Zeichen.",
 
   // --- Formular-Alerts ---
   "error.sign_in_server.title": "Anmeldung konnte nicht abgeschlossen werden.",

@@ -1,18 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { ZitadelError } from "@/lib/errors";
-import AuthMethodSsoEnable from "@/cli/commands/auth-method/sso/enable";
-import Setup from "@/cli/commands/setup";
+import ConnectionAdd from "@/cli/commands/connection/add";
 import {
   checkGivenCustomFlags,
   customExample,
   ENABLE_FLAG_KEYS,
-  SETUP_FLAG_KEYS,
   customFlagValues,
   ENABLE_FLAG_NAMES,
   givenCustomFlags,
+  IdpError,
   loopbackIssuerWarning,
-  SETUP_FLAG_NAMES,
   selectionFromFlags,
 } from "@/lib/idp";
 
@@ -26,19 +23,21 @@ const valid = {
 
 /** The connection a command line describes, as the command would see it. */
 function custom(values: Parameters<typeof selectionFromFlags>[1], names = flag) {
-  const selection = selectionFromFlags("custom", values, names, "e.g.");
+  const selection = selectionFromFlags("oidc", values, names, "e.g.");
   if (selection.kind !== "custom") {
     throw new Error("expected a custom selection");
   }
   return selection.connection;
 }
 
-function refusal(run: () => unknown): ZitadelError {
+function refusal(run: () => unknown): IdpError {
   try {
     run();
   } catch (error) {
-    expect(error).toBeInstanceOf(ZitadelError);
-    return error as ZitadelError;
+    if (error instanceof IdpError) {
+      return error;
+    }
+    throw error;
   }
   throw new Error("expected a refusal");
 }
@@ -68,11 +67,15 @@ describe("selectionFromFlags for a custom connection", () => {
   });
 
   it("names every missing setting at once, with an example to copy", () => {
-    const error = refusal(() => selectionFromFlags("custom", {}, flag, "--provider custom ..."));
+    const error = refusal(() => selectionFromFlags("oidc", {}, flag, "oidc ..."));
 
     expect(error.code).toBe("E_VALIDATION");
     expect(error.message).toBe("A custom connection needs --slug, --display-name, --issuer");
-    expect(error.hint).toContain("--provider custom ...");
+    expect(error.reason).toBe("connection-oidc-incomplete");
+    expect(error.details).toEqual({
+      missing: ["--slug", "--display-name", "--issuer"],
+      example: "oidc ...",
+    });
   });
 
   it.each([
@@ -81,7 +84,7 @@ describe("selectionFromFlags for a custom connection", () => {
     ["a slug with a space", { slug: "acme sso" }, "--slug"],
     ["a slug over 64 characters", { slug: "a".repeat(65) }, "--slug"],
     ["the name of a built-in provider", { slug: "google" }, "built-in provider"],
-    ["the name custom, which is not a connection", { slug: "custom" }, "built-in provider"],
+    ["the name oidc, which is not a connection", { slug: "oidc" }, "built-in provider"],
     ["a blank display name", { displayName: "  " }, "--display-name"],
     ["a display name over 256 characters", { displayName: "x".repeat(257) }, "--display-name"],
     ["an http issuer", { issuer: "http://sso.acme.example" }, "--issuer"],
@@ -92,6 +95,7 @@ describe("selectionFromFlags for a custom connection", () => {
     const error = refusal(() => custom({ ...valid, ...over }));
 
     expect(error.code).toBe("E_VALIDATION");
+    expect(error.reason).toBe("connection-setting-invalid");
     expect(error.message).toContain(expected);
   });
 
@@ -102,7 +106,7 @@ describe("selectionFromFlags for a custom connection", () => {
   });
 
   it("names the flag the way the calling command spells it", () => {
-    const setup = {
+    const other = {
       provider: "--sso",
       slug: "--sso-slug",
       displayName: "--sso-display-name",
@@ -110,7 +114,7 @@ describe("selectionFromFlags for a custom connection", () => {
       scopes: "--sso-scopes",
     };
 
-    expect(refusal(() => selectionFromFlags("custom", {}, setup, "e.g.")).message).toContain(
+    expect(refusal(() => selectionFromFlags("oidc", {}, other, "e.g.")).message).toContain(
       "--sso-slug, --sso-display-name, --sso-issuer",
     );
   });
@@ -130,7 +134,8 @@ describe("selectionFromFlags for a catalog provider", () => {
     );
 
     expect(error.message).toBe("--issuer, --scopes only applies to a custom connection");
-    expect(error.hint).toBe("Add --provider custom, or remove them.");
+    expect(error.reason).toBe("connection-settings-need-oidc");
+    expect(error.details).toEqual({ flags: ["--issuer", "--scopes"], provider: "<provider>" });
   });
 
   it("refuses a name nothing answers to", () => {
@@ -158,53 +163,35 @@ describe("customFlagValues", () => {
       scopes: undefined,
     });
   });
-
-  it("reads setup's own keys, not enable's", () => {
-    expect(
-      customFlagValues(
-        {
-          ssoSlug: "a",
-          ssoScopes: "openid",
-        },
-        SETUP_FLAG_KEYS,
-      ),
-    ).toEqual({
-      slug: "a",
-      displayName: undefined,
-      issuer: undefined,
-      scopes: "openid",
-    });
-  });
 });
 
 describe("the flag keys and the names built from them", () => {
-  it.each([
-    ["enable", ENABLE_FLAG_KEYS, ENABLE_FLAG_NAMES],
-    ["setup", SETUP_FLAG_KEYS, SETUP_FLAG_NAMES],
-  ])("name each %s flag after its key", (_command, keys, names) => {
-    expect(names).toEqual(
-      Object.fromEntries(Object.entries(keys).map(([setting, key]) => [setting, `--${key}`])),
-    );
-  });
+  it.each([["enable", ENABLE_FLAG_KEYS, ENABLE_FLAG_NAMES]])(
+    "name each %s flag after its key",
+    (_command, keys, names) => {
+      expect(names).toEqual(
+        Object.fromEntries(
+          Object.entries(keys).map(([setting, key]) => {
+            // The provider is the command's argument, the rest are flags.
+            return [setting, setting === "provider" ? `<${key}>` : `--${key}`];
+          }),
+        ),
+      );
+    },
+  );
 
-  it("defines every enable key as a flag of auth-method sso enable", () => {
-    expect(Object.keys(AuthMethodSsoEnable.flags)).toEqual(
+  it("defines every enable key as a flag or the argument of connection add", () => {
+    expect([...Object.keys(ConnectionAdd.flags), ...Object.keys(ConnectionAdd.args)]).toEqual(
       expect.arrayContaining(Object.values(ENABLE_FLAG_KEYS)),
-    );
-  });
-
-  it("defines every setup key as a flag of setup", () => {
-    expect(Object.keys(Setup.flags)).toEqual(
-      expect.arrayContaining(Object.values(SETUP_FLAG_KEYS)),
     );
   });
 });
 
 describe("givenCustomFlags", () => {
   it("names the settings that were given, as the command spells them", () => {
-    expect(givenCustomFlags({ slug: "a", scopes: "openid" }, SETUP_FLAG_NAMES)).toEqual([
-      "--sso-slug",
-      "--sso-scopes",
+    expect(givenCustomFlags({ slug: "a", scopes: "openid" }, ENABLE_FLAG_NAMES)).toEqual([
+      "--slug",
+      "--scopes",
     ]);
   });
 });
@@ -233,7 +220,7 @@ describe("checkGivenCustomFlags", () => {
 describe("loopbackIssuerWarning", () => {
   it("warns about an issuer on this machine and names the allow list", () => {
     const selection = selectionFromFlags(
-      "custom",
+      "oidc",
       { ...valid, issuer: "http://localhost:9100" },
       flag,
       "e.g.",
@@ -245,7 +232,7 @@ describe("loopbackIssuerWarning", () => {
 
   it("is silent on a local server that may fetch from loopback", () => {
     const selection = selectionFromFlags(
-      "custom",
+      "oidc",
       { ...valid, issuer: "http://localhost:9100" },
       flag,
       "e.g.",
@@ -256,7 +243,7 @@ describe("loopbackIssuerWarning", () => {
 
   it("points a container server at the process runtime", () => {
     const selection = selectionFromFlags(
-      "custom",
+      "oidc",
       { ...valid, issuer: "http://localhost:9100" },
       flag,
       "e.g.",
@@ -269,7 +256,7 @@ describe("loopbackIssuerWarning", () => {
     "spells no command in backticks when the reach is %s",
     (reach) => {
       const selection = selectionFromFlags(
-        "custom",
+        "oidc",
         { ...valid, issuer: "http://localhost:9100" },
         flag,
         "e.g.",
@@ -280,9 +267,7 @@ describe("loopbackIssuerWarning", () => {
   );
 
   it("says nothing about an issuer elsewhere or about a catalog provider", () => {
-    expect(
-      loopbackIssuerWarning(selectionFromFlags("custom", valid, flag, "e.g.")),
-    ).toBeUndefined();
+    expect(loopbackIssuerWarning(selectionFromFlags("oidc", valid, flag, "e.g."))).toBeUndefined();
     expect(loopbackIssuerWarning(selectionFromFlags("google", {}, flag, "e.g."))).toBeUndefined();
   });
 });
@@ -290,7 +275,7 @@ describe("loopbackIssuerWarning", () => {
 describe("customExample", () => {
   it("spells the example with the flag names it is given", () => {
     const renamed = {
-      provider: "--which",
+      provider: "<which>",
       slug: "--conn-slug",
       displayName: "--label",
       issuer: "--idp",
@@ -298,7 +283,7 @@ describe("customExample", () => {
     };
 
     expect(customExample(renamed)).toBe(
-      "--which custom --conn-slug acme-sso --label 'Acme SSO' --idp https://sso.acme.example",
+      "oidc --conn-slug acme-sso --label 'Acme SSO' --idp https://sso.acme.example",
     );
   });
 
@@ -312,7 +297,7 @@ describe("customExample", () => {
     expect(customExample(ENABLE_FLAG_NAMES)).not.toContain("--scopes");
   });
 
-  it("is what auth-method sso enable shows as its examples", () => {
-    expect(AuthMethodSsoEnable.examples.join("\n")).toContain(customExample(ENABLE_FLAG_NAMES));
+  it("is what connection add shows as its examples", () => {
+    expect(ConnectionAdd.examples.join("\n")).toContain(customExample(ENABLE_FLAG_NAMES));
   });
 });

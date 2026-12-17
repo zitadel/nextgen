@@ -1,11 +1,11 @@
-import type { QueryIdps200IdpsItem } from "@zitadel/api/generated/model";
+import type { QueryConnections200ConnectionsItem } from "@zitadel/api/generated/model";
 
 import { ApiService } from "@/lib/backend/api-service";
 import type { ZitadelClient } from "@/lib/backend/client";
 import { BackendError } from "@/lib/backend/errors";
 
 /** An identity-provider connection, at its newest revision, as the list of them returns it. */
-export type IdpSummary = QueryIdps200IdpsItem;
+export type IdpSummary = QueryConnections200ConnectionsItem;
 
 /**
  * The identity-provider connections of one project: listing them.
@@ -38,12 +38,7 @@ export class IdpService extends ApiService {
    * @returns Every connection the project has, each at its newest revision.
    */
   async list(): Promise<readonly IdpSummary[]> {
-    return this.client.queryIdps.all(
-      {},
-      {
-        project_id: this.projectId,
-      },
-    );
+    return this.client.queryConnections.all(this.projectId, {});
   }
 
   /**

@@ -1,18 +1,18 @@
+import { RoleAssignmentNotFoundError } from "@zitadel/api/generated/errors";
 import { toast } from "sonner";
 
 import { api } from "@/api/zitadel";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import type { MemberRow, RowAction } from "@/features/project-settings/members";
-import { errorCode } from "@/lib/api-error";
 import { formatDate } from "@/lib/date";
 import { joinAnd } from "@/lib/text";
 
 /**
  * The confirmation behind a members row's menu: `Remove access` revokes every
- * grant the row holds, `Remove role` the grants of its weakest role, which its
+ * role assignment the row holds, `Remove role` the role assignments of its weakest role, which its
  * strongest already includes.
  *
- * `DELETE /grants/{grant_id}` revokes one grant on the project the page names,
+ * `DELETE /role_assignments/{role_assignment_id}` revokes one role assignment on the project the page names,
  * never the console's own (#1238), and touches nothing else the person holds.
  * The members list names a person for a team only where the team gives them
  * their strongest role, so the copy never claims a loss it cannot know: a
@@ -46,17 +46,19 @@ export function RemoveMemberDialog({
       }
       onConfirm={async () => {
         const results = await Promise.allSettled(
-          action.grantIds.map((grantId) => api.deleteGrant(grantId, { project_id: projectId })),
+          action.roleAssignmentIds.map((roleAssignmentId) =>
+            api.deleteRoleAssignment(projectId, roleAssignmentId),
+          ),
         );
-        // A grant someone else revoked first is gone either way. The server
+        // A role assignment someone else revoked first is gone either way. The server
         // also answers `not_found` to a viewer who lost access to the project,
         // so only a delete that went through claims success; the reload shows
         // the rest.
         const gone = (result: PromiseSettledResult<unknown>) =>
-          result.status === "fulfilled" || errorCode(result.reason) === "grant.not_found";
+          result.status === "fulfilled" || result.reason instanceof RoleAssignmentNotFoundError;
         const failed = results.find((result) => !gone(result));
         if (failed?.status === "rejected") {
-          // A grant that went is gone whatever happened to the others, so the
+          // A role assignment that went is gone whatever happened to the others, so the
           // table reloads to show what is left, and the dialog shows the error.
           if (results.some(gone)) onRemoved();
           throw failed.reason;
@@ -72,6 +74,9 @@ export function RemoveMemberDialog({
 
 function describe(row: MemberRow, action: RowAction): string {
   if (action.kind === "remove-role") {
+    if (action.keeps === undefined) {
+      return `${row.name} still owns this project, and its members keep the roles they hold on the team.`;
+    }
     const until = action.keepsUntil ? ` until ${formatDate(action.keepsUntil)}` : "";
     return `${row.name} keeps ${action.keeps} access to this project${until}.`;
   }

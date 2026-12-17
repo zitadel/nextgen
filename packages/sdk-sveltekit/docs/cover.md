@@ -3,8 +3,8 @@
 The server side of Zitadel sign-in for SvelteKit 3. It is a `handle` hook plus
 a few helpers: the hook proxies the auth backend same-origin, verifies the
 session on every request, and guards the routes you mark as protected. It is
-for developers wiring Zitadel into a SvelteKit app by hand; the `zitadel setup`
-CLI scaffolds the same wiring for a new project. The login and session
+for developers wiring Zitadel into a SvelteKit app; `zitadel project create`
+creates the project and writes its keys to `.env.local`. The login and session
 widgets are built in `@zitadel/sdk-svelte`, and this package re-exports them from
 `@zitadel/sdk-sveltekit/components`, so an app imports everything for SvelteKit
 from one package.
@@ -32,7 +32,7 @@ re-exports them. The hook sits in front of every request:
 
 - `/__nextgen/*` is forwarded to your Zitadel server, so the browser only ever
   talks to your own origin. The project secret is attached as the bearer on
-  the `POST /sessions/exchange` handoff alone and never reaches the browser.
+  the `POST /projects/{project_id}/sessions/exchange` handoff alone and never reaches the browser.
 - Every other request has its session token verified against the server's
   JWKS with Web Crypto, and the result is written to `event.locals.zitadelAuth`.
   `App.Locals` is augmented for you, so {@link server!getAuth} is typed.

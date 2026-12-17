@@ -71,7 +71,7 @@ export type ConfigKind = (typeof CONFIG_KINDS)[number];
 export const CONFIG_DIRECTORIES = {
   schemas: ".zitadel/schemas",
   flows: ".zitadel/flows",
-  connections: ".zitadel/idps",
+  connections: ".zitadel/connections",
   policies: ".zitadel/policies",
   branding: ".zitadel/branding",
   applications: ".zitadel/applications",
@@ -149,7 +149,7 @@ export type ScaffoldedProvider = {
  *
  * @typeParam P - The provider as the caller chose it.
  */
-export type ScaffoldedConnection<P extends ScaffoldedProvider = ScaffoldedProvider> = {
+type ScaffoldedConnection<P extends ScaffoldedProvider = ScaffoldedProvider> = {
   /**
    * The provider, as the caller handed it in.
    */
@@ -273,7 +273,7 @@ export type ConfigurationBundle = {
   /**
    * Every connection's wire body.
    */
-  readonly idps: readonly JsonObject[];
+  readonly connections: readonly JsonObject[];
   /**
    * Every policy's wire body; absent when there are none.
    */

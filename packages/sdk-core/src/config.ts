@@ -34,6 +34,14 @@ export { DEFAULT_PROXY_PATH } from "@zitadel/api/config";
 export { ZITADEL_CONFIGURED_EVENT } from "@zitadel/api/config";
 
 /**
+ * The name of the event the components dispatch on `document` when another tab of the site signed
+ * in or out, or the Back button restored the page, so a store reads the session again.
+ *
+ * @internal
+ */
+export { ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
+
+/**
  * The input of `configureZitadel`: which project the app signs users in to and how the
  * widgets reach the server.
  *
@@ -118,6 +126,11 @@ export interface ZitadelProject {
    * The publishable key of the project, sent as the bearer on the public calls when it is set.
    */
   readonly publishableKey?: string;
+  /**
+   * Whether the project is the platform. Its flows and sessions are at `/platform/flows` and
+   * `/platform/sessions`, not under a project's path. Only Zitadel's own console signs in to it.
+   */
+  readonly platform?: boolean;
 }
 
 /**

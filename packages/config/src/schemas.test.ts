@@ -7,9 +7,11 @@ import { describe, expect, it } from "vitest";
 import { getDefaultLoginFlow } from "./defaults.js";
 import {
   applicationConfigSchema,
+  authenticationPolicyFileSchema,
   brandingConfigSchema,
   declaredApplicationIssues,
   DEFAULT_USER_CREATE_POLICY,
+  factorEnrollmentPolicyFileSchema,
   flowConfigSchema,
   oauthConfigSchema,
   policyConfigSchema,
@@ -532,6 +534,35 @@ describe("policyTestFileSchema", () => {
     ).toBe(false);
   });
 
+  it("takes an authentication case with its operation and no input", () => {
+    const authentication = {
+      policy: "authentication",
+      cases: [
+        {
+          name: "password only",
+          operation: "auth.attempt.hand_off",
+          facts: {
+            completed_factors: [{ method: "password", verified_at: "2026-04-28T15:32:00Z" }],
+          },
+          expect: { allowed: false, violations: ["mfa"] },
+        },
+      ],
+    };
+    const [testCase] = authentication.cases;
+    expect(parses(authentication)).toBe(true);
+    expect(parses({ ...authentication, cases: [{ ...testCase, facts: undefined }] })).toBe(true);
+    expect(parses({ ...authentication, cases: [{ ...testCase, operation: undefined }] })).toBe(
+      false,
+    );
+    expect(parses({ ...authentication, cases: [{ ...testCase, operation: "user.create" }] })).toBe(
+      false,
+    );
+    expect(parses({ ...authentication, cases: [{ ...testCase, input: {} }] })).toBe(false);
+    expect(
+      parses({ ...authentication, cases: [{ ...testCase, facts: { completed_factor: [] } }] }),
+    ).toBe(false);
+  });
+
   it("has a branch for every policy the evaluate body takes", () => {
     expect(policyTestFileSchema.options.flatMap((branch) => branch.shape.policy.options)).toEqual(
       EvaluatePolicyBody.options.flatMap((branch) => branch.shape.policy.options),
@@ -559,10 +590,25 @@ describe("policyConfigSchema", () => {
     // No host named admits none, and no list admits any.
     expect(parses({ policy: "client_admission", config: { document_hosts: [] } })).toBe(true);
     expect(parses({ policy: "client_admission", config: {} })).toBe(true);
+    expect(parses({ policy: "authentication", config: { mfa_enabled: true } })).toBe(true);
+    expect(
+      parses({
+        policy: "factor_enrollment",
+        config: { first_enrollment: "none", factor_enrollment_link_seconds: 86400 },
+      }),
+    ).toBe(true);
   });
 
   it.each([
     ["another policy's setting", { policy: "sign_up", config: { min_length: 15 } }],
+    [
+      "an authentication setting the template lacks",
+      { policy: "authentication", config: { phishing_resistance_enabled: true } },
+    ],
+    [
+      "a first enrollment the template lacks",
+      { policy: "factor_enrollment", config: { first_enrollment: "admin" } },
+    ],
     [
       "a challenge the server cannot issue",
       { policy: "sign_up", config: { challenge: "turnstile" } },
@@ -599,6 +645,12 @@ describe("policyConfigSchema", () => {
     expect(policyConfigSchema.options.flatMap((branch) => branch.shape.policy.options)).toEqual(
       PublishPolicyBody.options.flatMap((branch) => branch.shape.policy.options),
     );
+  });
+
+  // The file schemas take their branch of the publish body by position.
+  it("exports each file schema under its own policy", () => {
+    expect(authenticationPolicyFileSchema.shape.policy.options).toEqual(["authentication"]);
+    expect(factorEnrollmentPolicyFileSchema.shape.policy.options).toEqual(["factor_enrollment"]);
   });
 
   it("ships the default sign-up policy as a valid file", () => {

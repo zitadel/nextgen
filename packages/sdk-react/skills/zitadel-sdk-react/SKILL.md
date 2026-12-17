@@ -14,14 +14,11 @@ React wrappers around the Zitadel auth-UI web components, for client-side SPAs.
 
 ## When to use
 
-Use this skill to drop the Zitadel auth UI into an **existing or custom** React
-app — your own routes, your own bundler (Vite, TanStack Start, etc.) — by
-rendering the SDK's components on your login/profile pages.
-
-If the user instead wants a **fresh** app scaffolded, the CLI does that:
-`npx @zitadel/cli@latest setup --framework react` generates a wired React project. Reach for
-this skill when there is already an app to integrate into and the CLI's
-scaffolding would overwrite or not fit it.
+Use this skill to wire Zitadel sign-in into a React app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the React part.
 
 ## Install
 
@@ -48,6 +45,7 @@ import {
 // Configure once, module scope, before rendering.
 const project = configureZitadel({
   projectId: import.meta.env.VITE_ZITADEL_PROJECT_ID, // or your env source
+  publishableKey: import.meta.env.VITE_ZITADEL_PUBLISHABLE_KEY,
   proxyPath: "/__nextgen", // same-origin path your deploy proxies to the backend
 });
 
@@ -85,10 +83,60 @@ export function ProfilePage() {
   `configureZitadel()` set up in this browser page. A mounted hook also reads
   again when `configureZitadel()` stores a configuration for the first time. The
   README has the result fields and the statuses.
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-react`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 - For an app's own UI that needs only who is signed in, read the user with the
   `useUser()` hook (it takes no arguments). It is the user view of the session:
   it shares the read of `useSession`, loads the same way and never carries a
   token. The README has the result fields and the statuses.
+
+### Local development
+
+The widgets call `/__nextgen` on the app's own origin, so the Vite dev server
+forwards that path to Zitadel. Merge this into the app's `vite.config.*`,
+beside what it already holds:
+
+```ts
+import { defineConfig, loadEnv } from "vite";
+
+// The Zitadel server the env files name: `zitadel project create` writes ZITADEL_URL.
+// Only `vite dev` forwards to it, so a build or test run without the env files
+// (CI, a fresh clone, a host) falls back to the local server's address.
+const zitadelUrl = new URL(
+  loadEnv("development", process.cwd(), "ZITADEL_").ZITADEL_URL || "http://localhost:8080",
+).origin;
+
+// A plain forward that adds no credential (the browser sends the publishable
+// key itself). X-Forwarded-Prefix tells the server its issuer lives under the prefix.
+const toZitadel = (rewrite: (path: string) => string) => ({
+  target: zitadelUrl,
+  changeOrigin: true,
+  xfwd: true,
+  headers: { "X-Forwarded-Prefix": "/__nextgen" },
+  rewrite,
+});
+
+export default defineConfig({
+  server: {
+    port: 5173,
+    strictPort: true,
+    proxy: {
+      "/__nextgen": toZitadel((path) => path.replace(/^\/__nextgen/, "").replace(/^(?!\/)/, "/")),
+      // RFC 8414 puts the well-known segment before the issuer's path.
+      "/.well-known/oauth-authorization-server/__nextgen": toZitadel((path) =>
+        path.replace("/__nextgen", ""),
+      ),
+    },
+  },
+});
+```
+
+- `strictPort` keeps the dev server on the port whose origin the project
+  admits (`--origin` of `project create`); a server that moves to another port
+  is refused.
+- `.env.local` holds `VITE_ZITADEL_PROJECT_ID` and
+  `VITE_ZITADEL_PUBLISHABLE_KEY` when the project was created with
+  `--public-prefix VITE_`. The publishable key is safe in a browser bundle;
+  `ZITADEL_PROJECT_SECRET` is not, so never give it a `VITE_` name.
 
 ## Widget props and events
 
@@ -147,6 +195,9 @@ independently and a hardcoded API list here would drift.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow. React 19 does not apply an object property such as `project` while hydrating a server-rendered custom element, so on a server-rendered page pass `projectId` and `proxyPath` as strings instead of a `project` handle.
 - **TypeScript ≥ 5.0 required** — the published types use `export type *`, which
   older TypeScript cannot parse.
@@ -160,7 +211,7 @@ independently and a hardcoded API list here would drift.
   Production SPA deployment is not yet fully supported — see
   [ADR 036](https://github.com/zitadel/nextgen/blob/main/docs/adrs/036-api-credential-planes.md)
   and [zitadel/nextgen#560](https://github.com/zitadel/nextgen/issues/560). The
-  CLI dev proxy covers local development.
+  dev proxy under Integrate covers local development.
 - **Local dev without a proxy.** You can point `proxyPath` straight at the
   backend cross-origin, e.g. `proxyPath: "http://localhost:8080"` (the
   `zitadel start` default port).

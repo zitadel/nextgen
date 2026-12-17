@@ -13,18 +13,21 @@ import (
 )
 
 const (
+	lockActiveTeamMembershipStmt = `SELECT user_id FROM team_memberships WHERE project_id = ? AND team_id = ? AND user_id = ? AND status = ?`
+
 	createTeamMembershipStmt = `INSERT INTO team_memberships (project_id, team_id, user_id, status, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?) RETURNING created_at, updated_at`
 
 	updateTeamMembershipStatusStmt = `UPDATE team_memberships SET status = ?, updated_at = ?
-WHERE project_id = ? AND team_id = ? AND user_id = ?`
+WHERE project_id = ? AND team_id = ? AND user_id = ? AND status <> ?`
 
 	teamMembershipQuery = `SELECT project_id, team_id, user_id, status, created_at, updated_at FROM team_memberships`
 
 	// userTeamQuery is the roster read: memberships joined to the team they
 	// point at, so one page carries each team's name. The aliases `m` and `t`
 	// are the ones userteam.Schema qualifies its column names with.
-	userTeamQuery = `SELECT m.project_id, m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at
+	userTeamQuery = `SELECT m.project_id, m.user_id, m.team_id, t.name, m.status, m.created_at, m.updated_at,
+  COALESCE(t.personal_owner_user_id = m.user_id, 0)
 FROM team_memberships m
 JOIN teams t ON t.project_id = m.project_id AND t.id = m.team_id`
 )
@@ -75,6 +78,12 @@ func (s teamMembershipStatements) GetTeamMembership(ctx context.Context, project
 		return nil, wrapError(err)
 	}
 	return m, nil
+}
+
+// LockActiveTeamMembership implements [service.TeamMembershipStatements].
+func (s teamMembershipStatements) LockActiveTeamMembership(ctx context.Context, projectID, teamID, userID string) error {
+	var locked string
+	return wrapError(s.client.QueryRow(ctx, lockActiveTeamMembershipStmt, projectID, teamID, userID, domain.MembershipStatusActive.String()).Scan(&locked))
 }
 
 // ListTeamMemberships implements [service.TeamMembershipStatements].
@@ -128,19 +137,20 @@ func (s teamMembershipStatements) ListUserTeams(ctx context.Context, filter *dat
 }
 
 // UpdateTeamMembershipStatus implements [service.TeamMembershipStatements].
-func (s teamMembershipStatements) UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) error {
+func (s teamMembershipStatements) UpdateTeamMembershipStatus(ctx context.Context, projectID, teamID, userID string, status domain.MembershipStatus) (changed bool, err error) {
 	now := nowUnixNano()
-	return withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
-		n, err := execAffected(ctx, tx, updateTeamMembershipStatusStmt, status.String(), now, projectID, teamID, userID)
+	err = withTransaction(ctx, s.client, func(ctx context.Context, tx queryExecutor) error {
+		n, err := execAffected(ctx, tx, updateTeamMembershipStatusStmt, status.String(), now, projectID, teamID, userID, status.String())
 		if err != nil {
 			return err
 		}
-		if n == 0 {
-			return database.NewNoRowFoundError(nil)
+		if changed = n > 0; !changed {
+			return nil
 		}
 		edges := newAuthzMembershipEdgeStatements(tx)
 		return service.SyncUserTeamMembershipEdge(ctx, &edges, projectID, teamID, userID, status)
 	})
+	return changed, err
 }
 
 func scanTeamMembership(rows *sql.Rows) (*domain.TeamMembership, error) {
@@ -169,7 +179,7 @@ func scanUserTeam(rows *sql.Rows) (*domain.UserTeam, error) {
 	)
 	if err := rows.Scan(
 		&team.ProjectID, &team.UserID, &team.TeamID, &team.TeamName,
-		&statusStr, &createdNano, &updNano,
+		&statusStr, &createdNano, &updNano, &team.Personal,
 	); err != nil {
 		return nil, err
 	}
@@ -180,3 +190,43 @@ func scanUserTeam(rows *sql.Rows) (*domain.UserTeam, error) {
 }
 
 var _ service.TeamMembershipStatements = (*teamMembershipStatements)(nil)
+
+const (
+	lockActiveTeamAdminsStmt = `SELECT m.user_id
+FROM team_memberships m
+JOIN users u ON u.project_id = m.project_id AND u.id = m.user_id AND u.status = ?
+WHERE m.project_id = ? AND m.team_id = ? AND m.status = ?
+  AND EXISTS (
+    SELECT 1 FROM authz_assignments a
+    WHERE a.project_id = m.project_id AND a.principal_type = 'user' AND a.principal_id = m.user_id
+      AND a.object_type = 'team' AND a.relation = 'admin' AND a.scope_kind = 'team' AND a.scope_team_id = m.team_id
+      AND a.revoked_at IS NULL AND (a.expires_at IS NULL OR a.expires_at > ?)
+  )
+ORDER BY m.user_id`
+	countActiveTeamMembersStmt = `SELECT count(*) FROM team_memberships WHERE project_id = ? AND team_id = ? AND status = ?`
+)
+
+// LockActiveTeamAdmins implements [service.TeamMembershipStatements].
+func (s teamMembershipStatements) LockActiveTeamAdmins(ctx context.Context, projectID, teamID string) ([]string, int, error) {
+	rows, err := s.client.Query(ctx, lockActiveTeamAdminsStmt, domain.UserStatusActive.String(), projectID, teamID, domain.MembershipStatusActive.String(), nowUnixNano())
+	if err != nil {
+		return nil, 0, wrapError(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var admins []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, 0, wrapError(err)
+		}
+		admins = append(admins, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, wrapError(err)
+	}
+	var members int
+	if err := s.client.QueryRow(ctx, countActiveTeamMembersStmt, projectID, teamID, domain.MembershipStatusActive.String()).Scan(&members); err != nil {
+		return nil, 0, wrapError(err)
+	}
+	return admins, members, nil
+}

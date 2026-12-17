@@ -25,12 +25,12 @@ func (h *Harness) EnsureIDPConnectionService(t testing.TB) service.IDPConnection
 
 // OIDCConnection is a minimal valid OIDC connection document. Tests change the
 // fields they are about on the returned value.
-func OIDCConnection(slug string) api.IdpConnection {
-	return api.IdpConnection{
+func OIDCConnection(slug string) api.Connection {
+	return api.Connection{
 		Slug:        slug,
-		Protocol:    api.IdpProtocolOidc,
+		Protocol:    api.NewOptConnectionProtocol(api.ConnectionProtocolOidc),
 		DisplayName: "Google",
-		Oidc: api.NewOptIdpConnectionOidc(api.IdpConnectionOidc{
+		Oidc: api.NewOptConnectionOidc(api.ConnectionOidc{
 			Issuer:       "https://accounts.google.com",
 			ClientID:     "google-client",
 			ClientSecret: "${{ GOOGLE_CLIENT_SECRET }}",

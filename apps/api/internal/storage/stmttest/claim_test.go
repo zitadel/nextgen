@@ -3,6 +3,7 @@
 package stmttest
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -133,19 +134,48 @@ func TestClaimStatements_MarkChallengeCompleted(t *testing.T) {
 	})
 }
 
-// addActiveMembership creates a team, a user, and an active membership binding
-// the user to that team, returning the team ID.
+// addActiveMembership creates a user and the team sign-up makes for them, as
+// their personal team, with their active membership and team.admin on it, and
+// returns the team ID.
 func addActiveMembership(t *testing.T, stmts service.AllStatements, projectID, schemaURL, teamID, userID string) string {
 	t.Helper()
-	require.NoError(t, stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamID)))
 	require.NoError(t, stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Member")))
-	require.NoError(t, stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
-		ProjectID: projectID,
-		TeamID:    teamID,
-		UserID:    userID,
-		Status:    domain.MembershipStatusActive,
-	}))
+	ownTeam(t, stmts, projectID, teamID, userID)
 	return teamID
+}
+
+// ownTeam creates teamID as userID's personal team, as sign-up does: the team
+// names them its owner, and they are its active member and admin.
+func ownTeam(t *testing.T, stmts service.AllStatements, projectID, teamID, userID string) *domain.AuthzAssignment {
+	t.Helper()
+	team := newTestTeam(projectID, teamID)
+	team.PersonalOwnerUserID = userID
+	require.NoError(t, stmts.CreateTeam(t.Context(), team))
+	require.NoError(t, stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+		ProjectID: projectID, TeamID: teamID, UserID: userID, Status: domain.MembershipStatusActive,
+	}))
+	return makeTeamAdmin(t, stmts, projectID, teamID, userID)
+}
+
+// joinTeam creates a team that is no one's personal team and an active
+// membership of userID on it. With admin, the user also gets team.admin on it.
+func joinTeam(t *testing.T, stmts service.AllStatements, projectID, teamID, userID string, admin bool) {
+	t.Helper()
+	require.NoError(t, stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamID)))
+	require.NoError(t, stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+		ProjectID: projectID, TeamID: teamID, UserID: userID, Status: domain.MembershipStatusActive,
+	}))
+	if admin {
+		makeTeamAdmin(t, stmts, projectID, teamID, userID)
+	}
+}
+
+// makeTeamAdmin gives userID team.admin on teamID and returns the row.
+func makeTeamAdmin(t *testing.T, stmts service.AllStatements, projectID, teamID, userID string) *domain.AuthzAssignment {
+	t.Helper()
+	asgn := domain.NewTeamAdminAssignment(projectID, teamID, userID)
+	require.NoError(t, stmts.CreateAuthzAssignment(t.Context(), asgn))
+	return asgn
 }
 
 func TestClaimStatements_GetPersonalTeamForUser(t *testing.T) {
@@ -171,35 +201,55 @@ func TestClaimStatements_GetPersonalTeamForUser(t *testing.T) {
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		})
 
-		t.Run("multiple_memberships_earliest_wins", func(t *testing.T) {
+		t.Run("a_team_the_user_was_added_to_never_counts_even_as_admin", func(t *testing.T) {
+			// Anyone who admins a team can add a user who has no team yet, and
+			// make them admin. That team must not become the one the user's
+			// projects go to.
 			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
-			userID := "usr-pt-multi-" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Multi")))
+			userID := "usr-pt-adopted-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Adopted")))
+			adopting := "team-a-" + uniqueSuffix(t)
+			joinTeam(t, d.stmts, projectID, adopting, userID, true)
 
-			// team-a is created (and joined) first, so it is the earliest membership;
-			// its id also sorts before team-b, so the created_at, team_id tiebreak agrees.
-			teamA := "team-a-" + uniqueSuffix(t)
-			teamB := "team-b-" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamA)))
-			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
-				ProjectID: projectID, TeamID: teamA, UserID: userID, Status: domain.MembershipStatusActive,
-			}))
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamB)))
-			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
-				ProjectID: projectID, TeamID: teamB, UserID: userID, Status: domain.MembershipStatusActive,
-			}))
+			_, err := d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+			_, err = d.stmts.GetPersonalTeamMembership(t.Context(), projectID, userID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError), "no team was made for the user, so sign-up provisions one")
+
+			// The team sign-up makes for them is theirs, though the adopting
+			// membership is earlier and also admin.
+			own := "team-b-" + uniqueSuffix(t)
+			ownTeam(t, d.stmts, projectID, own, userID)
+			got, err := d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
+			require.NoError(t, err)
+			assert.Equal(t, own, got.ID)
+			personal, err := d.stmts.GetPersonalTeamMembership(t.Context(), projectID, userID)
+			require.NoError(t, err)
+			assert.Equal(t, own, personal.TeamID)
+		})
+
+		t.Run("roles_on_the_own_team_do_not_decide", func(t *testing.T) {
+			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+			userID := "usr-pt-revoked-" + uniqueSuffix(t)
+			teamID := "team-a-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Revoked")))
+			admin := ownTeam(t, d.stmts, projectID, teamID, userID)
+			require.NoError(t, d.stmts.RevokeAuthzAssignment(t.Context(), projectID, admin.ID))
 
 			got, err := d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
 			require.NoError(t, err)
-			assert.Equal(t, teamA, got.ID)
+			assert.Equal(t, teamID, got.ID)
+		})
 
-			// Deactivating the earliest team must NOT fall back to the next active
-			// team: the earliest membership is selected unconditionally, so once its
-			// team is inactive the resolve returns not-found rather than teamB.
-			_, err = d.stmts.DeactivateTeam(t.Context(), projectID, teamA)
-			require.NoError(t, err)
-			_, err = d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
-			assert.ErrorIs(t, err, new(database.NoRowFoundError))
+		t.Run("one_personal_team_per_user", func(t *testing.T) {
+			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+			userID := "usr-pt-one-" + uniqueSuffix(t)
+			addActiveMembership(t, d.stmts, projectID, schemaURL, "team-a-"+uniqueSuffix(t), userID)
+
+			second := newTestTeam(projectID, "team-b-"+uniqueSuffix(t))
+			second.PersonalOwnerUserID = userID
+			err := d.stmts.CreateTeam(t.Context(), second)
+			assert.ErrorAs(t, err, new(*database.UniqueError))
 		})
 
 		t.Run("non_active_membership_excluded", func(t *testing.T) {
@@ -207,81 +257,76 @@ func TestClaimStatements_GetPersonalTeamForUser(t *testing.T) {
 			userID := "usr-pt-inactive-" + uniqueSuffix(t)
 			teamID := addActiveMembership(t, d.stmts, projectID, schemaURL, "team-pt-inactive-"+uniqueSuffix(t), userID)
 
-			// Flip the (only) membership to removed while its team stays active: the
+			// Flip the membership to removed while its team stays active: the
 			// m.status = 'active' filter must now exclude it.
-			require.NoError(t, d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, userID, domain.MembershipStatusRemoved))
+			_, err := d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, userID, domain.MembershipStatusRemoved)
+			require.NoError(t, err)
 
-			_, err := d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
+			_, err = d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		})
 
-		t.Run("removed_earliest_membership_does_not_fall_back", func(t *testing.T) {
+		t.Run("an_inactive_personal_team_does_not_fall_back", func(t *testing.T) {
 			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
 			userID := "usr-pt-nofallback-" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "NoFallback")))
-
-			// team-a is joined first (earliest membership); team-b is a later
-			// membership on another team that stays fully active.
-			teamA := "team-a-" + uniqueSuffix(t)
+			teamA := addActiveMembership(t, d.stmts, projectID, schemaURL, "team-a-"+uniqueSuffix(t), userID)
 			teamB := "team-b-" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamA)))
-			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
-				ProjectID: projectID, TeamID: teamA, UserID: userID, Status: domain.MembershipStatusActive,
-			}))
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamB)))
-			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
-				ProjectID: projectID, TeamID: teamB, UserID: userID, Status: domain.MembershipStatusActive,
-			}))
+			joinTeam(t, d.stmts, projectID, teamB, userID, true)
 
-			// Flip only the earliest membership to removed; team-a itself stays
-			// active and team-b's membership stays active. The earliest membership
-			// is still the one selected, so an inactive membership alone (with no
-			// team deactivation) yields not-found without falling back to team-b.
-			require.NoError(t, d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamA, userID, domain.MembershipStatusRemoved))
+			// Removing the user from their own team, or deactivating it, never
+			// makes another team they admin theirs.
+			_, err := d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamA, userID, domain.MembershipStatusRemoved)
+			require.NoError(t, err)
+			_, err = d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
+			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 
-			_, err := d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
+			_, err = d.stmts.DeactivateTeam(t.Context(), projectID, teamA)
+			require.NoError(t, err)
+			_, err = d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
 			assert.ErrorIs(t, err, new(database.NoRowFoundError))
 		})
 	})
 }
 
-// TestClaimStatements_GetEarliestTeamMembership pins the other half of the
+// TestClaimStatements_GetPersonalTeamMembership pins the other half of the
 // personal-team resolution (#527). GetPersonalTeamForUser answers "may this
-// user claim" and so collapses "holds no membership" and "personal team is
-// deactivated" into one NoRowFoundError. Provisioning has to tell those apart,
+// user claim" and so collapses "has no personal team" and "personal team is
+// not active" into one NoRowFoundError. Provisioning has to tell those apart,
 // because the first needs a team created and the second must be left alone, so
-// it asks this question instead: the same earliest pick, no active filters.
-func TestClaimStatements_GetEarliestTeamMembership(t *testing.T) {
+// it asks this question instead: the same team, no active filters.
+func TestClaimStatements_GetPersonalTeamMembership(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
-		t.Run("no membership at all is not-found", func(t *testing.T) {
+		t.Run("no personal team is not-found", func(t *testing.T) {
 			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
 			userID := "usr-em-none-" + uniqueSuffix(t)
 			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "NoTeam")))
 
-			_, err := d.stmts.GetEarliestTeamMembership(t.Context(), projectID, userID)
+			_, err := d.stmts.GetPersonalTeamMembership(t.Context(), projectID, userID)
 			assert.ErrorIs(t, err, new(database.NoRowFoundError),
-				"only a user with no membership at all may be provisioned a team")
+				"only a user with no personal team may be provisioned one")
 		})
 
-		t.Run("deactivated earliest membership is returned, not hidden", func(t *testing.T) {
+		t.Run("a removed membership is returned, not hidden", func(t *testing.T) {
 			// The distinction the split exists for: GetPersonalTeamForUser
 			// reports not-found here (pinned above by non_active_membership_excluded),
 			// so provisioning would read that as "no team" and mint a second one.
 			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
 			userID := "usr-em-removed-" + uniqueSuffix(t)
 			teamID := addActiveMembership(t, d.stmts, projectID, schemaURL, "team-em-removed-"+uniqueSuffix(t), userID)
-			require.NoError(t, d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, userID, domain.MembershipStatusRemoved))
+			_, err := d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamID, userID, domain.MembershipStatusRemoved)
+			require.NoError(t, err)
 
-			_, err := d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
-			require.ErrorIs(t, err, new(database.NoRowFoundError), "claim still refuses the deactivated team")
+			_, err = d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
+			require.ErrorIs(t, err, new(database.NoRowFoundError), "claim still refuses the inactive team")
 
-			got, err := d.stmts.GetEarliestTeamMembership(t.Context(), projectID, userID)
+			got, err := d.stmts.GetPersonalTeamMembership(t.Context(), projectID, userID)
 			require.NoError(t, err, "provisioning must still see the membership")
 			assert.Equal(t, teamID, got.TeamID)
+			assert.Equal(t, userID, got.UserID)
 			assert.Equal(t, domain.MembershipStatusRemoved, got.Status)
 		})
 
-		t.Run("deactivated earliest team is returned, not hidden", func(t *testing.T) {
+		t.Run("a deactivated personal team is returned, not hidden", func(t *testing.T) {
 			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
 			userID := "usr-em-deacteam-" + uniqueSuffix(t)
 			teamID := addActiveMembership(t, d.stmts, projectID, schemaURL, "team-em-deac-"+uniqueSuffix(t), userID)
@@ -291,38 +336,39 @@ func TestClaimStatements_GetEarliestTeamMembership(t *testing.T) {
 			_, err = d.stmts.GetPersonalTeamForUser(t.Context(), projectID, userID)
 			require.ErrorIs(t, err, new(database.NoRowFoundError))
 
-			got, err := d.stmts.GetEarliestTeamMembership(t.Context(), projectID, userID)
+			got, err := d.stmts.GetPersonalTeamMembership(t.Context(), projectID, userID)
 			require.NoError(t, err, "the membership row survives its team's deactivation")
 			assert.Equal(t, teamID, got.TeamID)
+			assert.Equal(t, domain.MembershipStatusRemoved, got.Status)
 		})
 
-		t.Run("picks the earliest membership, never a later one", func(t *testing.T) {
+		t.Run("a personal team without the owner's membership reads as removed", func(t *testing.T) {
+			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+			userID := "usr-em-nomember-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "NoMember")))
+			team := newTestTeam(projectID, "team-em-nm-"+uniqueSuffix(t))
+			team.PersonalOwnerUserID = userID
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
+
+			got, err := d.stmts.GetPersonalTeamMembership(t.Context(), projectID, userID)
+			require.NoError(t, err)
+			assert.Equal(t, team.ID, got.TeamID)
+			assert.Equal(t, domain.MembershipStatusRemoved, got.Status)
+		})
+
+		t.Run("returns the own team, never an earlier one", func(t *testing.T) {
 			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
 			userID := "usr-em-earliest-" + uniqueSuffix(t)
 			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Earliest")))
 
 			teamA := "team-em-a-" + uniqueSuffix(t)
 			teamB := "team-em-b-" + uniqueSuffix(t)
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamA)))
-			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
-				ProjectID: projectID, TeamID: teamA, UserID: userID, Status: domain.MembershipStatusActive,
-			}))
-			require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamB)))
-			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
-				ProjectID: projectID, TeamID: teamB, UserID: userID, Status: domain.MembershipStatusActive,
-			}))
+			joinTeam(t, d.stmts, projectID, teamA, userID, true)
+			ownTeam(t, d.stmts, projectID, teamB, userID)
 
-			got, err := d.stmts.GetEarliestTeamMembership(t.Context(), projectID, userID)
+			got, err := d.stmts.GetPersonalTeamMembership(t.Context(), projectID, userID)
 			require.NoError(t, err)
-			assert.Equal(t, teamA, got.TeamID, "must agree with GetPersonalTeamForUser on which membership is earliest")
-
-			// And it keeps agreeing once the earliest is removed: the same row
-			// comes back, now carrying the status that explains claim's refusal.
-			require.NoError(t, d.stmts.UpdateTeamMembershipStatus(t.Context(), projectID, teamA, userID, domain.MembershipStatusRemoved))
-			got, err = d.stmts.GetEarliestTeamMembership(t.Context(), projectID, userID)
-			require.NoError(t, err)
-			assert.Equal(t, teamA, got.TeamID, "no fallback to the later active membership")
-			assert.Equal(t, domain.MembershipStatusRemoved, got.Status)
+			assert.Equal(t, teamB, got.TeamID, "must agree with GetPersonalTeamForUser on which team is personal")
 		})
 	})
 }
@@ -424,5 +470,79 @@ func TestClaimStatements_OwningTeamGrant(t *testing.T) {
 			require.NoError(t, err)
 			assert.False(t, owns, "an admin grant does not make the team the owner")
 		})
+	})
+}
+
+func TestClaimStatements_AdoptPersonalTeam(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		t.Run("a member's team of that name is adopted once", func(t *testing.T) {
+			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+			userID := "usr-adopt-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Old")))
+			team := newTestTeam(projectID, "team-adopt-"+uniqueSuffix(t))
+			team.Name = "Personal " + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
+			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+				ProjectID: projectID, TeamID: team.ID, UserID: userID, Status: domain.MembershipStatusRemoved,
+			}))
+
+			require.NoError(t, d.stmts.AdoptPersonalTeam(t.Context(), projectID, userID, team.Name))
+			got, err := d.stmts.GetPersonalTeamMembership(t.Context(), projectID, userID)
+			require.NoError(t, err)
+			assert.Equal(t, team.ID, got.TeamID)
+			assert.Equal(t, domain.MembershipStatusRemoved, got.Status)
+
+			assert.ErrorIs(t, d.stmts.AdoptPersonalTeam(t.Context(), projectID, userID, team.Name), new(database.NoRowFoundError),
+				"a team that has an owner is not adopted again")
+		})
+
+		t.Run("a team the user is no member of is not adopted", func(t *testing.T) {
+			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+			userID := "usr-adopt-out-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Out")))
+			team := newTestTeam(projectID, "team-adopt-out-"+uniqueSuffix(t))
+			team.Name = "Personal " + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
+
+			assert.ErrorIs(t, d.stmts.AdoptPersonalTeam(t.Context(), projectID, userID, team.Name), new(database.NoRowFoundError))
+		})
+
+		t.Run("the name is matched as team names are unique, whatever its case", func(t *testing.T) {
+			projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+			userID := "usr-adopt-case-" + uniqueSuffix(t)
+			require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Case")))
+			team := newTestTeam(projectID, "team-adopt-case-"+uniqueSuffix(t))
+			team.Name = "PERSONAL " + strings.ToUpper(uniqueSuffix(t))
+			require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
+			require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+				ProjectID: projectID, TeamID: team.ID, UserID: userID, Status: domain.MembershipStatusActive,
+			}))
+
+			require.NoError(t, d.stmts.AdoptPersonalTeam(t.Context(), projectID, userID, strings.ToLower(team.Name)))
+		})
+	})
+}
+
+func TestClaimStatements_ReleasePersonalTeam(t *testing.T) {
+	forEachDialect(t, func(t *testing.T, d dialect) {
+		projectID, schemaURL := ensureUserTestProject(t, d.stmts)
+		userID := "usr-release-" + uniqueSuffix(t)
+		require.NoError(t, d.stmts.CreateUser(t.Context(), newTestUser(t, projectID, schemaURL, userID, userID+"@example.com", "Gone")))
+		team := newTestTeam(projectID, "team-release-"+uniqueSuffix(t))
+		team.Name = "Personal " + uniqueSuffix(t)
+		require.NoError(t, d.stmts.CreateTeam(t.Context(), team))
+		require.NoError(t, d.stmts.CreateTeamMembership(t.Context(), &domain.TeamMembership{
+			ProjectID: projectID, TeamID: team.ID, UserID: userID, Status: domain.MembershipStatusActive,
+		}))
+		require.NoError(t, d.stmts.AdoptPersonalTeam(t.Context(), projectID, userID, team.Name))
+
+		require.NoError(t, d.stmts.ReleasePersonalTeam(t.Context(), projectID, userID))
+		_, err := d.stmts.GetPersonalTeamMembership(t.Context(), projectID, userID)
+		assert.ErrorIs(t, err, new(database.NoRowFoundError), "the user has no personal team any more")
+		got, err := d.stmts.GetTeamByID(t.Context(), projectID, team.ID)
+		require.NoError(t, err)
+		assert.Empty(t, got.PersonalOwnerUserID, "the team is an ordinary one")
+
+		require.NoError(t, d.stmts.ReleasePersonalTeam(t.Context(), projectID, userID), "a user with no personal team releases nothing")
 	})
 }

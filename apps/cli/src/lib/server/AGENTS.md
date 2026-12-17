@@ -19,14 +19,14 @@ A runtime is where Zitadel runs. There are two kinds, and the type says which:
 
 An address alone is never manageable, even `http://localhost:8080`, because
 only a folder says which server it started. `kind` says where a runtime is
-(telemetry and setup read it); the class says what the CLI may do to it.
+(telemetry and `project create` read it); the class says what the CLI may do to it.
 Passing a `CloudRuntime` where a `LocalRuntime` is wanted fails to compile,
 which is why `stop`, `logs` and `status` ask for a `LocalRuntime`.
 
 ## Why a folder, and why walking up
 
 A local server belongs to the folder `zitadel start` ran in, which is often a
-parent of the app. Readers (`console`, `logs`, `setup`, `doctor`) find it by
+parent of the app. Readers (`console`, `logs`, `project create`, `doctor`) find it by
 walking up to the nearest `.zitadel/local/runtime.json`; writers (`start`,
 `stop`, `reset`) act on exactly the folder they are given. Mixing the two
 manages the wrong server: see [`local/AGENTS.md`](local/AGENTS.md).
@@ -41,7 +41,7 @@ manages the wrong server: see [`local/AGENTS.md`](local/AGENTS.md).
 - Setup asks about this machine through the `LocalMachine` interface
   (`local-machine.ts`). Production passes `RealMachine`; tests pass the real,
   in-memory `FakeMachine` (`tests/helpers/local-machine.ts`). That is why
-  setup's tests need no `vi.mock` of the server.
+  its callers' tests need no `vi.mock` of the server.
 - `doctor` owns its own probes (`DoctorMachine`, `src/cli/commands/doctor/checks/machine.ts`);
   the server package has no interface for them.
 
@@ -68,7 +68,7 @@ All three reviewers named the same central smell: about 35
 namespace over loose functions. They disagreed on order, and this is the call:
 
 1. **Typed failures, no CLI wording in the package.** The package throws
-   `ServerError` subclasses carrying a code and plain data, and optionally emits
+   `LocalServerError` subclasses carrying a code and plain data, and optionally emits
    progress events; a presenter in `src/cli` turns them into hints and
    suggested commands. Destructive `reset` takes a capability token, not
    `Consent`. A layering test (`tests/unit/lib/server/layering.test.ts`) forbids
@@ -95,7 +95,7 @@ name or an address.
 
 Every failure of the package is a `LocalServerError`: a `kind`, a code, a
 message and the facts behind it, never a hint or a next command. The commands
-say what to do about each kind (`src/lib/suggestion/local-server-advice.ts`,
+say what to do about each kind (`src/cli/core/advice.ts`,
 applied by `BaseCommand`), and `start` words its own refusals from the
 lifecycle's errors (`DockerUnavailableError`, `PortInUseError`,
 `NoFreePortError`, `ServerStartError`, `ServerStopError`, all subclasses) in

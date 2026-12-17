@@ -51,7 +51,7 @@ export type DestructiveChange<Ready = undefined> = Omit<Gate, "message"> & {
  * consent without asking, is this mixin's flag: a command that is not
  * destructive never takes it. A command whose `--force` also means more than
  * consent says so in `forces`, which is what the flag's help reads
- * (`setup` overwriting files).
+ * (`project create` overwriting files).
  *
  * @param Base - The command class to extend.
  * @param forces - What `--force` does for this command, where the default sentence is not all of it.
@@ -126,7 +126,7 @@ export function Destructive<
 
     /**
      * Ask for consent outside {@link confirmed}, for a command whose dry run
-     * or skip is its own (`auth-method`'s last-method guard, `doctor --fix`).
+     * or skip is its own (the last-method guard of `sign-in` and `connection`, `doctor --fix`).
      * `undefined` is a no. It throws during a dry run, which must answer first
      * (`preview`).
      *

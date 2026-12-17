@@ -130,7 +130,7 @@ export function inlineFileReferences(
         return omitted;
       }
       throw new ConfigError(`$file ${JSON.stringify(ref)} cannot be read`, {
-        hint: "Create the referenced file or fix the path.",
+        reason: "reference-unreadable",
       });
     }
     if (isJsonArray(node)) {
@@ -168,9 +168,47 @@ export function inlineFileReferences(
  */
 export function outsideProject(ref: string): ConfigError {
   return new ConfigError(`$file ${JSON.stringify(ref)} points outside the project`, {
-    hint:
-      "Keep referenced files inside the project, next to the file that references them; " +
-      "a symlink on the way must resolve inside the project too.",
+    reason: "reference-outside-project",
+  });
+}
+
+/**
+ * The files a `$file` reference must not name, since a deploy would upload a
+ * secret: an `.env*` file other than `.env.example`, `.zitadel/secret` and its
+ * temporary copies, and anything under `.zitadel/local/`.
+ */
+export const SECRET_FILE =
+  /(^|\/)(\.env(?!\.example$)[^/]*|\.zitadel\/(secret[^/]*|local(\/.*)?))$/i;
+
+/**
+ * A name Windows can open another file under: a trailing dot or space, a `:` stream, or a short
+ * name such as `ENV~1.LOC`, which {@link SECRET_FILE} would not recognise. The same rule as
+ * `Folder.isWindowsAlias`, written again because this library imports nothing outside itself.
+ */
+export const WINDOWS_ALIAS = /[. ]$|:|^(?=[^.]{1,8}(\.|$))[^.~]{1,6}~\d{1,6}(\.[^.]{0,3})?$/;
+
+/**
+ * The failure for a `$file` reference with a name Windows can read as another file.
+ *
+ * @param ref - The reference as written.
+ * @returns The error to throw.
+ */
+export function aliasReference(ref: string): ConfigError {
+  return new ConfigError(
+    `$file ${JSON.stringify(ref)} has a name Windows can read as another file`,
+    { reason: "reference-alias" },
+  );
+}
+
+/**
+ * The failure for a `$file` reference that names a secret file.
+ *
+ * @param ref - The reference as written.
+ * @returns The error to throw.
+ */
+export function secretReference(ref: string): ConfigError {
+  return new ConfigError(`$file ${JSON.stringify(ref)} points at a secret file`, {
+    reason: "reference-secret",
   });
 }
 
@@ -189,7 +227,7 @@ export const CONFIG_ROOT = ".zitadel";
  */
 export function outsideConfig(path: string): ConfigError {
   return new ConfigError(`${path} points outside ${CONFIG_ROOT}/`, {
-    hint: "Files are only written and removed inside .zitadel/.",
+    reason: "outside-config",
     details: { file: path },
   });
 }

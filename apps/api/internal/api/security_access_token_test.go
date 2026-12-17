@@ -356,7 +356,7 @@ func TestAPersonsTokenReadsWhatIsTheirOwn(t *testing.T) {
 		ctx, err := accessTokenHandler(&stubAccessTokens{token: personToken(testAPIAudience, scope)}).
 			HandleOAuth2(t.Context(), operation, api.OAuth2{Token: testAccessToken, Scopes: []string{scope}})
 		require.NoError(t, err, operation)
-		self, err := requireSelf(ctx, api.OptProjectID{})
+		self, err := requireSelf(ctx, "")
 		require.NoError(t, err, operation)
 		assert.Equal(t, "user_1", self.UserID(), "%s reads the person the token was issued to", operation)
 
@@ -398,4 +398,67 @@ func TestThroughEndpointMarksTheCallAsTheMCPEndpoints(t *testing.T) {
 	assert.Equal(t, middleware.InvokedByMCP, middleware.InvokedByFromContext(marked))
 	assert.Equal(t, middleware.InvokedByMCP, middleware.InvokedByFromContext(ThroughEndpointContext(t.Context())))
 	assert.Empty(t, middleware.InvokedByFromContext(t.Context()))
+}
+
+func TestCredentialOfBearer_AttachContextReusesVerifiedBearer(t *testing.T) {
+	t.Parallel()
+
+	t.Run("access token verified once across CredentialOfBearer and HandleOAuth2", func(t *testing.T) {
+		t.Parallel()
+		verifier := &stubAccessTokens{token: personToken(testEndpointAudience, "user.read")}
+		handler := accessTokenHandler(verifier)
+
+		through := ThroughEndpointContext(t.Context())
+		cred, ok, err := handler.CredentialOfBearer(through, testAccessToken)
+		require.NoError(t, err)
+		require.True(t, ok)
+		assert.Equal(t, 1, verifier.calls)
+
+		innerCtx := cred.AttachContext(through)
+		authCtx, err := handler.HandleOAuth2(innerCtx, api.GetUserOperation, api.OAuth2{
+			Token:  testAccessToken,
+			Scopes: []string{"user.read"},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, 1, verifier.calls, "inner HandleOAuth2 must reuse the verified access token")
+		scope, found := GetScopeContext(authCtx)
+		require.True(t, found)
+		assert.Equal(t, "user_1", scope.PrincipalID)
+
+		// Operation-specific scope checks still run against the reused token.
+		_, err = handler.HandleOAuth2(innerCtx, api.DeleteUserOperation, api.OAuth2{
+			Token:  testAccessToken,
+			Scopes: []string{"user.delete"},
+		})
+		require.ErrorIs(t, err, domain.ErrAuthScopeInsufficient())
+		assert.Equal(t, 1, verifier.calls)
+	})
+
+	t.Run("project secret introspected once across CredentialOfBearer and HandleOAuth2", func(t *testing.T) {
+		t.Parallel()
+		ctrl := gomock.NewController(t)
+		tokens := mocks.NewMockTokenService(ctrl)
+		secret := "a.five.part.encrypted.secret"
+		tokens.EXPECT().IntrospectToken(gomock.Any(), secret).Return(&domain.Token{
+			ProjectID: "proj_1",
+			TokenID:   "tkn_secret",
+			Type:      domain.TokenTypeProjectToken,
+			Scope:     []string{"project.write", "user.read"},
+		}, nil).Times(1)
+
+		handler := NewSecurityHandler(tokens)
+		cred, ok, err := handler.CredentialOfBearer(t.Context(), secret)
+		require.NoError(t, err)
+		require.True(t, ok)
+
+		innerCtx := cred.AttachContext(t.Context())
+		authCtx, err := handler.HandleOAuth2(innerCtx, api.GetUserOperation, api.OAuth2{
+			Token:  secret,
+			Scopes: []string{"user.read"},
+		})
+		require.NoError(t, err)
+		scope, found := GetScopeContext(authCtx)
+		require.True(t, found)
+		assert.Equal(t, "proj_1", scope.ProjectID)
+	})
 }

@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+	slogctx "github.com/veqryn/slog-context"
 
 	"github.com/zitadel/nextgen/internal/bootstrap/platform"
 	"github.com/zitadel/nextgen/internal/bootstrap/users"
@@ -25,7 +27,7 @@ func newSeedCommand(configPath *string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:           "seed",
 		Short:         "Seed the database and exit",
-		Long:          "Create the platform project and deploy the configuration the server ships for it (platform.bootstrap_project), import the bootstrap users and reconcile the platform operators, then exit. Run it after migrate, with the master key the servers are configured with; it changes nothing that is already in place.",
+		Long:          "Create the platform project and deploy the configuration the server ships for it (platform.bootstrap_project), import the bootstrap users and reconcile the platform admins, then exit. Run it after migrate, with the master key the servers are configured with; it changes nothing that is already in place.",
 		Args:          noArguments,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -65,7 +67,7 @@ type seeder struct {
 
 // seed writes what the configuration asks the database to hold: the platform
 // project and the release the server ships for it, the bootstrap users, and
-// the platform operators. Every step finds what an earlier seeding left and
+// the platform admins. Every step finds what an earlier seeding left and
 // changes nothing that is in place, so it runs at every start of a server that
 // seeds, on several replicas at once, and again in every deployment.
 func (s seeder) seed(ctx context.Context, cfg Config, userFiles []string) error {
@@ -88,10 +90,33 @@ func (s seeder) seed(ctx context.Context, cfg Config, userFiles []string) error 
 	if err := users.Import(ctx, s.pool, s.hashes, users.DialectFromConfig(cfg.Database.Raw), s.builtinBases, userFiles); err != nil {
 		return fmt.Errorf("failed to bootstrap users: %w", err)
 	}
-	// After the import, so a bootstrap admin named in platform.operators
-	// exists by the time it is granted (ADR 075 §4).
-	if err := platform.ReconcileOperators(ctx, s.pool, cfg.Platform.ResolvedProjectID(), cfg.Platform.Operators); err != nil {
-		return fmt.Errorf("failed to reconcile platform operators: %w", err)
+	// After the import, so a bootstrap admin named in platform.operators, or
+	// the root account, exists by the time it is granted (ADR 075 §4, ADR
+	// 098 §2).
+	if err := platform.ReconcilePlatformAdmins(ctx, s.pool, cfg.Platform.ResolvedProjectID(), cfg.Platform.Admins()); err != nil {
+		return fmt.Errorf("failed to reconcile platform admins: %w", err)
 	}
+	ensurePersonalTeams(ctx, s.pool, cfg.Platform.ProvisioningProjectID(), userFiles)
 	return nil
+}
+
+// ensurePersonalTeams gives every bootstrap user of the platform project the
+// personal team sign-in would give them, so the local admin creates and
+// claims projects before their first sign-in. The team a user file names is
+// not it: other users may share that team. Best-effort, like the ensure at
+// sign-in: a user whose personal team is not active keeps that state.
+func ensurePersonalTeams(ctx context.Context, pool service.StatementPool, platformProjectID string, userFiles []string) {
+	if platformProjectID == "" {
+		return
+	}
+	ensurer := service.NewPersonalTeamService(pool, platformProjectID)
+	for _, path := range userFiles {
+		doc, err := users.ParseFile(path)
+		if err != nil || doc.Header.ProjectID != platformProjectID {
+			continue
+		}
+		if err := ensurer.EnsurePersonalTeam(ctx, platformProjectID, doc.Header.ID); err != nil {
+			slog.WarnContext(ctx, "bootstrap user has no personal team", "user_id", doc.Header.ID, slogctx.Err(err))
+		}
+	}
 }

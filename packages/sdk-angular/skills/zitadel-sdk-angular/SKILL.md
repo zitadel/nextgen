@@ -1,12 +1,10 @@
 ---
 name: zitadel-sdk-angular
 description: >-
-  Integrate Zitadel authentication into an Angular app with
-  @zitadel/sdk-angular — the client-side SPA components for login,
-  registration, logout, and the signed-in session card. Use when adding or
-  wiring Zitadel auth, a login or registration screen, or session handling into
-  an Angular app, and especially when the app already exists and the CLI's
-  setup stops on it (then wire it in by hand with this skill).
+  Integrate Zitadel authentication into an Angular app with @zitadel/sdk-angular
+  — the client-side SPA components for login, registration, logout, and the
+  signed-in session card. Use when adding or wiring Zitadel auth, a login or
+  registration screen, or session handling into an Angular app, new or existing.
 ---
 
 # @zitadel/sdk-angular
@@ -15,16 +13,11 @@ Angular wrapper components for the Zitadel auth UI in a client-side SPA.
 
 ## When to use
 
-You are adding Zitadel login, registration, logout, or session handling to an
-Angular app and wiring the auth UI in by hand.
-
-The `zitadel` CLI scaffolds a *fresh* Angular app
-(`npx @zitadel/cli@latest setup --framework angular`) with this SDK already wired in. In an
-**existing** Angular app it writes the root component to `src/app/app.ts`, and
-stops with `E_CONFLICT` when the app has one there, or when `src/main.ts`
-bootstraps a root from another file (Angular 19's
-`src/app/app.component.ts`). When setup stops, follow this skill to install the
-package and wire the components in manually.
+Use this skill to wire Zitadel sign-in into a Angular app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the Angular part.
 
 ## Install
 
@@ -32,41 +25,58 @@ package and wire the components in manually.
 npm install @zitadel/sdk-angular@latest
 ```
 
-Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` is stable from 19). Requires TypeScript ≥ 5.0 (the published types use `export type *`).
+Peer dependencies: `@angular/core` and `@angular/common`, both `>=19` (signal `input()` is stable from 19). Requires TypeScript ≥ 5.0.
 
 ## Integrate
 
-The components are **standalone** — import them directly into a component's
-`imports`. There is no NgModule, provider, or route guard to register.
+The components are **standalone**: import them directly into a component's
+`imports`. Register the project once in the application's providers. Every widget
+and hook then reads it without a `project` input.
 
-1. Build a project handle once with `configureZitadel(...)` and pass it to the
-   components via the `[project]` input:
+1. Add `provideZitadel(...)` to `app.config.ts`:
+
+   ```ts
+   import type { ApplicationConfig } from '@angular/core';
+   import { provideZitadel } from '@zitadel/sdk-angular';
+   import { ZITADEL_PROJECT_ID, ZITADEL_PUBLISHABLE_KEY } from './zitadel-project';
+
+   export const appConfig: ApplicationConfig = {
+     providers: [
+       provideZitadel({
+         projectId: ZITADEL_PROJECT_ID,
+         publishableKey: ZITADEL_PUBLISHABLE_KEY,
+         proxyPath: '/__nextgen',
+       }),
+     ],
+   };
+   ```
+
+   The project is registered before the first component renders, so `injectSession()`
+   and the widgets see it on the first render, including in lazy-loaded routes.
 
    ```ts
    import { Component } from '@angular/core';
-   import { ZitadelLogin, configureZitadel } from '@zitadel/sdk-angular';
-
-   const project = configureZitadel({ projectId: '…', proxyPath: '/__nextgen' });
+   import { ZitadelLogin } from '@zitadel/sdk-angular';
 
    @Component({
      standalone: true,
      imports: [ZitadelLogin],
      template: `<zitadel-auth-login
-       [project]="project"
        purpose="login"
        postSignInUrl="/"
      />`,
    })
-   export class LoginPage {
-     project = project;
-   }
+   export class LoginPage {}
    ```
 
-2. Logout and the signed-in session card follow the same shape:
+   `configureZitadel(...)` and the `[project]` input still work. Use them when a
+   component needs a different project than the app's own.
+
+2. Logout and the signed-in session card need no project input either:
 
    ```html
-   <zitadel-auth-logout [project]="project" postSignOutUrl="/login" />
-   <zitadel-auth-session [project]="project" postSignOutUrl="/login" />
+   <zitadel-auth-logout postSignOutUrl="/login" />
+   <zitadel-auth-session postSignOutUrl="/login" />
    ```
 
 3. Wire them into your routes as ordinary standalone components, e.g. a
@@ -81,6 +91,76 @@ The components are **standalone** — import them directly into a component's
    (cross-origin), e.g. `proxyPath: 'http://localhost:8080'` (the `zitadel start`
    local runtime default port).
 
+### Local development
+
+Angular's CLI hands no environment variable to browser code, so a small script
+writes the project's id and publishable key from `.env.local` into a module
+the app imports. The publishable key is safe in a browser bundle; the secret
+in the same file is never copied. Add `scripts/zitadel-project.mjs`:
+
+```js
+// Writes src/app/zitadel-project.ts from .env.local, which `zitadel project create` writes.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { parseEnv } from "node:util";
+
+const env = {
+  ...(existsSync(".env.local") ? parseEnv(readFileSync(".env.local", "utf8")) : {}),
+  ...process.env,
+};
+for (const name of ["ZITADEL_PROJECT_ID", "ZITADEL_PUBLISHABLE_KEY"]) {
+  if (!env[name]) {
+    throw new Error(`${name} is not set: add it to .env.local or to the environment.`);
+  }
+}
+writeFileSync(
+  "src/app/zitadel-project.ts",
+  `export const ZITADEL_PROJECT_ID = ${JSON.stringify(env.ZITADEL_PROJECT_ID)};\n` +
+    `export const ZITADEL_PUBLISHABLE_KEY = ${JSON.stringify(env.ZITADEL_PUBLISHABLE_KEY)};\n`,
+);
+```
+
+Run it before Angular in `package.json` (`"prestart": "node scripts/zitadel-project.mjs"`,
+and the same as `prebuild` and `pretest`), and add `src/app/zitadel-project.ts`
+to `.gitignore`.
+
+The widgets call `/__nextgen` on the app's own origin, so the dev server
+forwards that path to Zitadel. Add `proxy.conf.cjs`:
+
+```js
+const { existsSync, readFileSync } = require("node:fs");
+const { parseEnv } = require("node:util");
+
+const env = existsSync(".env.local") ? parseEnv(readFileSync(".env.local", "utf8")) : {};
+const target = process.env.ZITADEL_URL ?? env.ZITADEL_URL;
+if (!target) {
+  throw new Error("ZITADEL_URL is not set: add it to .env.local or to the environment.");
+}
+
+// A plain forward that adds no credential (the browser sends the publishable key itself).
+// X-Forwarded-Prefix tells the server its issuer lives under the prefix.
+const toZitadel = (rewrite) => ({
+  target,
+  changeOrigin: true,
+  xfwd: true,
+  headers: { "X-Forwarded-Prefix": "/__nextgen" },
+  pathRewrite: rewrite,
+  rewrite,
+});
+
+module.exports = {
+  "/__nextgen": toZitadel((path) => path.replace(/^\/__nextgen/, "").replace(/^(?!\/)/, "/")),
+  // RFC 8414 puts the well-known segment before the issuer's path.
+  "/.well-known/oauth-authorization-server/__nextgen": toZitadel((path) =>
+    path.replace("/__nextgen", ""),
+  ),
+};
+```
+
+and name it in `angular.json`, under the project's
+`architect.serve.options`: `"proxyConfig": "proxy.conf.cjs"`. Serve on the port
+whose origin the project admits (`--origin` of `project create`, 4200 by
+default).
+
 ## Widget props and events
 
 `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` take the props below, spelled the same in every SPA SDK. An unset prop keeps the widget's own default. They are signal inputs, bound in templates the usual way.
@@ -88,7 +168,7 @@ The components are **standalone** — import them directly into a component's
 | Prop | Type | Default | Widgets | Description |
 | --- | --- | --- | --- | --- |
 | `project` | `ZitadelProject` | unset | Login, Logout, Session | The handle from `configureZitadel(...)`. Wins over `projectId` and `proxyPath`. |
-| `projectId` | `string` | unset | Login, Logout, Session | Project id, read when no `project` handle is passed. |
+| `projectId` | `string` | unset | Login, Logout, Session | Project id, read only when neither a `project` handle nor a registered project is set. |
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Flow purpose. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
@@ -115,9 +195,10 @@ Each widget event reaches the callback input in the last column, which receives 
 | `zitadel-flow-redirect` | The widget hands the browser to an identity provider; nobody is signed in yet. | `{ redirect_url, step }` | Login | `onFlowRedirect` |
 | `zitadel-flow-error` | The flow reports an error. | `{ message }` | Login | `onFlowError` |
 | `zitadel-signout` | The user signs out. | `{ display, identifier }` | Logout, Session | `onSignout` |
+| `zitadel-session-error` | Loading the session or signing out failed, other than with no session. | `{ status?, code?, message, phase }` | Logout, Session | `onSessionError` |
 
 ```html
-<zitadel-auth-login [project]="project" theme="light" [onFlowComplete]="track" />
+<zitadel-auth-login theme="light" [onFlowComplete]="track" />
 ```
 
 The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlowComplete`, `onFlowRedirect`, `onFlowError` and `onSignout` — not outputs, so bind the function itself: `[onFlowComplete]="track"`. The component registers whatever a callback returns on the `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details' `waitUntil`, so an `async` callback finishes before the widget navigates; call `waitUntil` by hand only for work the callback starts after it returns.
@@ -135,10 +216,11 @@ The widget's events are callback inputs — `onFlowStep`, `onFlowInput`, `onFlow
   which fires before the sign-in is exchanged for the session cookie; an app
   that completes a sign-in in place and exchanges the handoff itself calls
   `refresh` once its exchange is done. It reads the project that
-  `configureZitadel()` set up in this browser page. A mounted hook also reads
-  again when `configureZitadel()` stores a configuration for the first time. The
+  the project registered in this browser page, by `provideZitadel()` or `configureZitadel()`. A mounted hook also reads
+  again when the registration stores a configuration for the first time. The
   README has the result fields and the statuses.
 
+- To show UI only to signed-in or only to signed-out visitors, use `*zitadelSignedIn` and `*zitadelSignedOut` (the `ZitadelSignedIn` and `ZitadelSignedOut` directives). They read the same session as `injectSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 - For an app's own UI that needs only who is signed in, read the user with the
   `injectUser()` function (it takes no arguments). It is the user view of the
   session: it shares the read of `injectSession`, loads the same way and never
@@ -153,19 +235,22 @@ exact names, inputs, and props, treat the installed package as authoritative:
   proxy/deployment notes.
 - The TypeScript types / exports (`node_modules/@zitadel/sdk-angular/dist/types/public-api.d.ts`)
   — the exported symbols (`ZitadelLogin`, `ZitadelLogout`,
-  `ZitadelSession`, `injectSession`, `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelConfig`,
+  `ZitadelSession`, `ZitadelSignedIn`, `ZitadelSignedOut`, `injectSession`, `configureZitadel`, `getApi`, `getZitadelConfig`, `ZitadelConfig`,
   `ZitadelProject`, `businessLocales`) and every component `input()` and
   `input()`, callbacks included. Read them before using an input you are unsure of.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `zitadel-auth-login` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
 - **Selector is `zitadel-auth-login`, not `zitadel-login`.** The wrapper's
   selector is `zitadel-auth-login` (and `zitadel-auth-logout`,
   `zitadel-auth-session`); `<zitadel-login>` is the underlying custom element
   the wrapper renders internally — don't use it directly.
 - **Production SPA deployment is not yet supported.** The same-origin
-  `${proxyPath}` must be provided by your hosting platform, and the CLI cannot
-  yet scaffold those configs. The CLI dev proxy covers local development only.
+  `${proxyPath}` must be provided by your hosting platform. The dev proxy under
+  Integrate covers local development only.
 - **Session card export name.** `<zitadel-auth-session>` is exported as
   `ZitadelSession`.

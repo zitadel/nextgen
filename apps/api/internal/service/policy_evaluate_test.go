@@ -137,6 +137,69 @@ func TestPolicyService_EvaluateClientAdmit(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrPolicyInvalid(nil, nil))
 }
 
+// A dry run of the authentication policy returns the failed rule for the
+// operation in the request, and the code only for the handoff: a token
+// refresh and a session read have no refusal yet.
+func TestPolicyService_EvaluateAuthentication(t *testing.T) {
+	ctx := context.Background()
+	evaluate := func(config map[string]any, operation string, checks ...domain.AuthCheck) service.EvaluatePolicyInput {
+		return service.EvaluatePolicyInput{
+			Name:           domain.PolicyAuthentication,
+			Config:         config,
+			Authentication: &service.AuthenticationEvaluation{Operation: operation, Checks: checks},
+		}
+	}
+	required := map[string]any{"mfa_enabled": true}
+	denied := service.PolicyDecision{Violations: map[string]any{"mfa": true}}
+	for name, tc := range map[string]struct {
+		in   service.EvaluatePolicyInput
+		want service.PolicyDecision
+	}{
+		"a password alone at a handoff": {
+			in:   evaluate(required, "auth.attempt.hand_off", &domain.AuthFactorPassword{}),
+			want: service.PolicyDecision{Code: domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code, Violations: denied.Violations},
+		},
+		"an identifier alone at a handoff": {
+			in:   evaluate(required, "auth.attempt.hand_off", &domain.AuthFactorUser{}),
+			want: denied,
+		},
+		"no checks at a handoff": {
+			in:   evaluate(required, "auth.attempt.hand_off"),
+			want: denied,
+		},
+		"an external sign-in alone at a handoff": {
+			in:   evaluate(required, "auth.attempt.hand_off", &domain.AuthFactorSSO{}),
+			want: service.PolicyDecision{Code: domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code, Violations: denied.Violations},
+		},
+		"a password alone at a token refresh": {
+			in:   evaluate(required, "token.refresh", &domain.AuthFactorPassword{}),
+			want: denied,
+		},
+		"a password alone at a session read": {
+			in:   evaluate(required, "session.read", &domain.AuthFactorPassword{}),
+			want: denied,
+		},
+		"a passkey with user verification": {
+			in:   evaluate(required, "auth.attempt.hand_off", &domain.AuthFactorPasskey{UserVerified: true}),
+			want: service.PolicyDecision{Allowed: true},
+		},
+		"a policy that sets nothing": {
+			in:   evaluate(map[string]any{}, "auth.attempt.hand_off", &domain.AuthFactorPassword{}),
+			want: service.PolicyDecision{Allowed: true},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := newEvaluateService(t).Evaluate(ctx, tc.in)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, *got)
+		})
+	}
+
+	// The handler admits only the operations the template lists.
+	_, err := newEvaluateService(t).Evaluate(ctx, evaluate(required, "user.create"))
+	assert.ErrorIs(t, err, domain.ErrInternal(nil))
+}
+
 // The config is checked as a publish checks it, so a dry run of an invalid
 // config is refused the same way, not evaluated.
 func TestPolicyService_EvaluateChecksTheConfigLikeAPublish(t *testing.T) {
@@ -169,6 +232,14 @@ func TestPolicyService_EvaluateCoversEveryTemplate(t *testing.T) {
 				in.UserCreate = &service.UserCreateEvaluation{SolvedChallenge: domain.SignupGateProvider}
 			case domain.PolicyClientAdmission:
 				in.ClientAdmit = &service.ClientAdmitEvaluation{ClientID: "https://client.example.com/oauth/client-metadata.json"}
+			case domain.PolicyAuthentication:
+				in.Authentication = &service.AuthenticationEvaluation{Operation: "auth.attempt.hand_off"}
+			case domain.PolicyFactorEnrollment:
+				// The evaluate request has no branch for the policy yet.
+				_, err := newEvaluateService(t).Evaluate(context.Background(), in)
+				require.ErrorIs(t, err, domain.ErrPolicyInvalid(nil, nil))
+				assert.ErrorContains(t, err, "no dry run for policy "+operation)
+				return
 			default:
 				t.Fatalf("no dry run input for %s: add its case to Evaluate and here", operation)
 			}

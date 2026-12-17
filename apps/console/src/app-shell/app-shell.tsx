@@ -16,38 +16,44 @@ import {
   SidebarRail,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { ZitadelLogo } from "@/components/zitadel-logo";
 
 import { EventFilters, EventViewPicker } from "@/features/events/components/events-nav";
 
 import { ContextSwitcher } from "./context-switcher";
-import { ZitadelLogo } from "./logo";
 import { SearchDialog, SearchTrigger, useSearchShortcut } from "./search";
 import {
   PROJECT_SETTINGS_PATH,
+  TEAM_PATH,
   useAccountListItems,
   useNavItems,
   useSettingsListItems,
 } from "./use-nav-items";
 import { useRootSearch } from "@/features/platform/access";
 import { usePlatformSelected } from "@/features/projects/project-scope";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { SIDEBAR_EXTENDED_QUERY } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import type { NavView } from "@/nav";
 import { SETTINGS_PATH, type ShellUser, UserMenuItem } from "./user-menu";
 
 /**
  * Console shell built on shadcn's `Sidebar` block. `collapsible="icon"` gives
- * the 256px → icon-rail collapse with tooltips, ⌘/Ctrl+B, mobile off-canvas, and
- * rail — all from the component. The sidebar's header carries the logo and the
- * collapse toggle, and search heads its list; the context bar (project and
- * team switchers) sits at the top of the content column. Colours come from `@zitadel/design-tokens` via the shadcn utility names;
- * the sidebar surface uses `background` per the design (see `ui/sidebar.tsx`).
+ * the 256px → 48px icon-rail collapse with tooltips, ⌘/Ctrl+B, mobile
+ * off-canvas, and rail, all from the component. It starts extended from 1024px
+ * and as the rail below, until the person chooses (`useSidebarOpen`). The
+ * sidebar's header carries the logo and the collapse toggle, and search heads
+ * its list; the context bar (project and team switchers) sits at the top of
+ * the content column. Colours come from `@zitadel/design-tokens` via the
+ * shadcn utility names; the sidebar surface uses `background` per the design
+ * (see `ui/sidebar.tsx`).
  *
  * Every screen is drawn in this one frame (D27). What changes with where the
  * person is is the sidebar's list (`useShellView`) and the bar, never the
  * frame, so going from a project to Projects, and from there into Settings,
  * moves nothing else. Those are the root's, which holds the root as the
- * selection, never the project left behind (D44). Both Settings rows open a list of
- * their own: Projects' the root settings, a project's that project's (D40).
+ * selection, never the project left behind (D44). Settings and Project settings
+ * each open a list of their own: the root's settings, and that project's (D40).
  * Opening a list from a row of another slides it in from the right, and the
  * way back from the left (`useListEntrance`).
  */
@@ -66,9 +72,10 @@ export function AppShell({
   // The platform project is the root, so its Events search above every project.
   const atPlatform = usePlatformSelected();
   const [searchOpen, setSearchOpen] = useSearchShortcut();
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen();
 
   return (
-    <SidebarProvider defaultOpen={readSidebarOpen()}>
+    <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen}>
       <SearchDialog
         open={searchOpen}
         onOpenChange={setSearchOpen}
@@ -114,6 +121,7 @@ const EVENTS_PATH = "/events";
  * the platform project's own Settings pages, which are the root's; `/project`
  * with anything beneath it lists the selected project's Settings pages (D40);
  * `/events` with anything beneath it lists Events' views and filters (D30);
+ * a team with anything beneath it lists the team's pages (Console ADR 0005 §2);
  * everything else lists the selected project's. Deriving it from the URL
  * rather than from component state is what lets a settings or events URL
  * survive a refresh, and it keeps the shell consistent with ADR 0001's
@@ -131,6 +139,7 @@ function useShellView(): NavView {
     return atPlatform ? "settings" : "project-settings";
   }
   if (matchRoute({ to: EVENTS_PATH, fuzzy: true })) return "events";
+  if (matchRoute({ to: TEAM_PATH, fuzzy: true })) return "team";
   return atHome || atAccount || atPlatform ? "account" : "portal";
 }
 
@@ -147,33 +156,44 @@ function HomeLink({ className }: { className: string }) {
       aria-label="Home"
       className={`inline-flex items-center ${className}`}
     >
-      <ZitadelLogo className="h-[21px] w-auto" />
+      <ZitadelLogo className="h-auto w-20" />
     </Link>
   );
 }
 
-/** Restore the collapse state shadcn persists in the `sidebar_state` cookie. */
-function readSidebarOpen(): boolean {
-  if (typeof document === "undefined") return true;
+/**
+ * Whether the sidebar is extended. Until the person opens or closes it (the
+ * toggle, ⌘/Ctrl+B, or Events' button to its filters), the viewport decides,
+ * and follows a resize. Their choice then holds at every width: the component
+ * keeps it in the `sidebar_state` cookie, which is read back here.
+ */
+function useSidebarOpen(): [boolean, (open: boolean) => void] {
+  const wide = useMediaQuery(SIDEBAR_EXTENDED_QUERY);
+  const [chosen, setChosen] = useState(readSidebarChoice);
+  return [chosen ?? wide, setChosen];
+}
+
+function readSidebarChoice(): boolean | undefined {
+  if (typeof document === "undefined") return undefined;
   const match = document.cookie.match(/(?:^|;\s*)sidebar_state=(true|false)/);
-  return match ? match[1] === "true" : true;
+  return match ? match[1] === "true" : undefined;
 }
 
 /**
- * The sidebar's top band: the logo with the collapse toggle beside it, 56px
- * tall, level with the top bar. The logo starts 20px in, on the rows' glyphs.
- * In the icon rail the logo goes and the toggle centres — there is no room for
+ * The sidebar's top band: the logo with the collapse toggle beside it, 60px
+ * tall. The logo starts 16px in, on the rows' glyphs. In the icon rail the
+ * logo goes and the toggle stands on the rows' squares: there is no room for
  * both, and the toggle brings the logo back.
  */
 const BRAND_HEADER =
-  "h-14 shrink-0 flex-row items-center justify-between py-0 pr-3 pl-5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0";
+  "h-15 shrink-0 flex-row items-center justify-between px-4 py-0 group-data-[collapsible=icon]:px-2.5";
 
 /** The design's `Sidebar / Header Button`: 28px square around a 16px glyph. */
 const HEADER_BUTTON = "size-7! text-sidebar-foreground";
 
 /**
  * The sidebar: the brand header, search, the list `view` names, and the
- * account in the footer. Every list collapses to the same 56px icon rail.
+ * account in the footer. Every list collapses to the same 48px icon rail.
  */
 function AppSidebar({
   view,
@@ -191,10 +211,10 @@ function AppSidebar({
       <BrandHeader />
 
       {/* Clips sideways so a list sliding in never draws a scrollbar. */}
-      <SidebarContent className="overflow-x-hidden">
+      <SidebarContent className="gap-0 overflow-x-hidden">
         {/* Search heads the list, as Vercel's `Find` does: in the top bar it
             sat a row above a list's own search (D27). */}
-        <SidebarGroup className="pt-4 pb-0">
+        <SidebarGroup className="py-0">
           <SidebarMenu>
             <SearchTrigger onOpen={onSearch} />
           </SidebarMenu>
@@ -230,6 +250,7 @@ const NAV_LABEL: Record<NavView, string> = {
   settings: "Settings",
   "project-settings": "Project settings",
   events: "Events",
+  team: "Team",
 };
 
 /**
@@ -244,17 +265,20 @@ const NAV_LABEL: Record<NavView, string> = {
  * platform project's Settings pages, then what an add-on lists
  * (`useSettingsListItems`). A row stays marked on the screens
  * beneath it, so a resource's detail keeps its list marked. The project's
- * Settings row opens a list the same way, under a heading that leads back to
- * the project: its General and Members pages (D40).
+ * Project settings row opens a list the same way, under a heading that leads
+ * back to the project: its General and Members pages (D40).
  *
  * Events is one screen's own list, under a heading that leads back to the
  * project's, or to the root's for the platform project's Events (D42): a
  * picker of the list's views, not routes, and its filters in a group of
  * their own (D30). The events feature draws both.
  *
- * Rows are Vercel's: 36px with a 1px gap, the glyph 12px in and the label 10px
- * after it. They keep that height in the rail, so collapsing moves nothing
- * vertically.
+ * A team's list is its pages, Users then Team settings, under a heading that
+ * leads back to Teams (Console ADR 0005 §2). Their paths carry the team's id, which each row's
+ * link keeps from the URL.
+ *
+ * Rows are 32px with no gap, the glyph 8px in and the label 8px after it.
+ * They keep that height in the rail, so collapsing moves nothing vertically.
  */
 function NavList({ view }: { view: NavView }) {
   const own = useNavItems(view);
@@ -270,11 +294,13 @@ function NavList({ view }: { view: NavView }) {
   return (
     // Keyed by the list, so a new one mounts and plays its entrance once.
     <div key={view} className={cn("flex flex-col gap-2", entrance)}>
-      <SidebarGroup role="navigation" aria-label={NAV_LABEL[view]} className="pt-2 pb-0">
-        <SidebarMenu className="gap-px">
+      <SidebarGroup role="navigation" aria-label={NAV_LABEL[view]} className="py-3">
+        <SidebarMenu className="gap-0">
           {/* Projects is the account list's first screen. */}
           {view === "settings" && <ListHeading name="Settings" to="/projects" back="Projects" />}
-          {view === "project-settings" && <ListHeading name="Settings" to="/" back="the project" />}
+          {view === "project-settings" && (
+            <ListHeading name={NAV_LABEL["project-settings"]} to="/" back="the project" />
+          )}
           {/* `/` is where a project lands, whichever screen that is. */}
           {view === "events" &&
             (atPlatform ? (
@@ -283,20 +309,24 @@ function NavList({ view }: { view: NavView }) {
               <ListHeading name="Events" to="/" back="the project" />
             ))}
           {view === "events" && <EventViewPicker />}
+          {view === "team" && <ListHeading name="Team" to="/teams" back="Teams" />}
           {items.map(({ to, project, nav: { icon: Icon, label: name } }) => (
             <SidebarMenuItem key={to}>
               <SidebarMenuButton
                 asChild
                 // A row of the platform project's is marked only while the
                 // screen is drawn for it: Projects' own rows read the selection.
+                // A project's Overview is marked on itself alone: the others
+                // sit beneath its path.
                 isActive={!!matchRoute({ to, fuzzy: to !== "/" }) && (!project || atPlatform)}
                 tooltip={name}
+                className={NAV_ROW}
               >
                 {/* A row of the root's that is the platform project's screen
                     selects that project (D42); every other row keeps the
                     selection, which `_authed` retains. */}
                 <Link to={to} search={project ? { project } : undefined} title={name}>
-                  <Icon aria-hidden />
+                  <Icon aria-hidden strokeWidth={1.5} />
                   {/* Cut short itself: with the arrow after it, it is no
                       longer the button's last child, which is what the
                       button truncates. */}
@@ -306,6 +336,7 @@ function NavList({ view }: { view: NavView }) {
                     // as this row opens a list. Not drawn in the rail.
                     <ChevronRight
                       aria-hidden
+                      strokeWidth={1.5}
                       data-opens-list
                       className="text-sidebar-foreground ml-auto group-data-[collapsible=icon]:hidden"
                     />
@@ -321,9 +352,13 @@ function NavList({ view }: { view: NavView }) {
   );
 }
 
+/** A row at rest is muted; the screen it is on is not, at the same weight. */
+const NAV_ROW = "text-muted-foreground data-[active=true]:font-normal";
+
 /**
  * How deep each list sits: Projects' and a project's are where the console
- * starts; both Settings' and Events' open from a row of one (D29, D30, D40).
+ * starts; both Settings' and Events' open from a row of one (D29, D30, D40),
+ * and a team's from a row of the Teams screen.
  */
 const LIST_DEPTH: Record<NavView, number> = {
   portal: 0,
@@ -331,6 +366,7 @@ const LIST_DEPTH: Record<NavView, number> = {
   settings: 1,
   "project-settings": 1,
   events: 1,
+  team: 1,
 };
 
 /** The list a row's screen shows, where it is not the project's or the account's. */
@@ -339,13 +375,14 @@ function listOf(to: string): NavView | undefined {
   if (under(SETTINGS_PATH)) return "settings";
   if (under(PROJECT_SETTINGS_PATH)) return "project-settings";
   if (under(EVENTS_PATH)) return "events";
+  if (under(TEAM_PATH)) return "team";
   return undefined;
 }
 
 /**
  * Whether a row of the list `view` names swaps the sidebar for a list one
- * level down (Events and Settings in a project's list, Settings in the
- * account's), rather than opening a screen beside it. Such a row carries an
+ * level down (Events and Project settings in a project's list, Settings in
+ * the account's), rather than opening a screen beside it. Such a row carries an
  * arrow, so the swap is no surprise. A row of the list it is already in (Settings' Profile) does
  * not: the rule is the depth, so a new list needs no change here.
  */
@@ -395,16 +432,16 @@ function ListHeading({
   back,
 }: {
   name: string;
-  to: "/projects" | "/";
+  to: "/projects" | "/" | "/teams";
   /** Where the row leads, as a sentence ends: "Back to Projects". */
   back: string;
 }) {
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild tooltip={`Back to ${back}`} className="font-medium">
+      <SidebarMenuButton asChild tooltip={`Back to ${back}`} className={NAV_ROW}>
         {/* The name keeps the visible label and says where the row leads. */}
         <Link to={to} aria-label={`${name}: back to ${back}`}>
-          <ChevronLeft aria-hidden />
+          <ChevronLeft aria-hidden strokeWidth={1.5} />
           <span>{name}</span>
         </Link>
       </SidebarMenuButton>
@@ -414,9 +451,9 @@ function ListHeading({
 
 /**
  * The top bar: the way from the root down to the project, and the team on a
- * team's page (D44). 56px and ruled underneath, level with the sidebar's brand
- * header. Search and the collapse toggle live in the sidebar and the theme in
- * the account menu, so the bar carries none of them.
+ * team's page (D44). 56px and ruled underneath. Search and the collapse toggle
+ * live in the sidebar and the theme in the account menu, so the bar carries
+ * none of them.
  */
 function ContextBar({ view, userId }: { view: NavView; userId?: string }) {
   // The root's screens: those above every project (Projects, Settings, the
@@ -432,6 +469,6 @@ function ContextBar({ view, userId }: { view: NavView; userId?: string }) {
   );
 }
 
-/** 56px, ruled underneath, level with the sidebar's brand header. */
+/** 56px, ruled underneath. */
 const TOP_BAR =
   "sticky top-0 z-10 flex h-14 shrink-0 items-center gap-4 border-b border-border bg-background px-2 md:px-4";

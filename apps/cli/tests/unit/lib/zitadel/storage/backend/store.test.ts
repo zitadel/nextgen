@@ -550,7 +550,7 @@ describe("Store.writeText", () => {
         expect(error).toBeInstanceOf(ConfigError);
         expect(error).toMatchObject({
           message: `${path} cannot be written (ENOTDIR)`,
-          hint: `Remove ${TEMPLATE}, which is a file where a directory is needed, then run the command again.`,
+          reason: "file-blocked",
           details: { file: path, code: "ENOTDIR", blocker: TEMPLATE },
         });
       },
@@ -725,6 +725,63 @@ describe("Store.inlineReferences", () => {
       },
     );
 
+    it.for([
+      "../../.env",
+      "../../.env.local",
+      "../../.ENV.production",
+      "../secret",
+      "../secret.tmp-abc",
+      "../local/runtime.json",
+    ])("refuses a reference to the secret file %s", async (ref, { dir, other }) => {
+      const { store } = open(dir, other);
+
+      const error = thrownBy(() => {
+        return store.inlineReferences(aBrandingReferencing(ref), "omit");
+      });
+
+      expect(error).toMatchObject({
+        message: `$file ${JSON.stringify(ref)} points at a secret file`,
+      });
+    });
+
+    it("refuses a reference through a symlink to a secret file", async ({ dir, other }) => {
+      const { store, project } = open(dir, other);
+      await project.write({ ".env.local": "TOKEN=x" });
+      await project.symlink(".env.local", TEMPLATE);
+
+      const error = thrownBy(() => {
+        return store.inlineReferences(aBrandingReferencing("./login.liquid"), "omit");
+      });
+
+      expect(error).toMatchObject({ message: '$file "./login.liquid" points at a secret file' });
+    });
+
+    it.for(["../../ENV~1.LOC", "../../.zitadel./secret", "./login.liquid::$DATA"])(
+      "refuses %s on Windows, which can read it as another file",
+      async (ref, { dir, other, terminal }) => {
+        const { store } = open(dir, other);
+        terminal.platform("win32");
+
+        const error = thrownBy(() => {
+          return store.inlineReferences(aBrandingReferencing(ref), "omit");
+        });
+
+        expect(error).toBeInstanceOf(ConfigError);
+        expect(error).toMatchObject({
+          message: `$file ${JSON.stringify(ref)} has a name Windows can read as another file`,
+        });
+      },
+    );
+
+    it("inlines .env.example, which holds no secret", async ({ dir, other }) => {
+      const { store, project } = open(dir, other);
+      await project.write({ ".env.example": "TOKEN=" });
+
+      const body = store.inlineReferences(aBrandingReferencing("../../.env.example"), "throw");
+
+      expect(Object.values(body)).toContain("TOKEN=");
+    });
+
     it("refuses a reference that climbs out of the project", async ({ dir, other }) => {
       const { store } = open(dir, other);
 
@@ -820,14 +877,16 @@ describe("Store with .zitadel linked outside the project", () => {
       });
 
       expect(error).toBeInstanceOf(ConfigError);
-      expect(await rejectionOf(() => project.text(`${elsewhere}/idps/a.json`))).toMatchObject({
+      expect(
+        await rejectionOf(() => project.text(`${elsewhere}/connections/a.json`)),
+      ).toMatchObject({
         code: "ENOENT",
       });
     });
 
     it("refuses to remove, and leaves the file where the link points", async ({ dir, other }) => {
       const { store, project } = open(dir, other);
-      const elsewhere = await project.outside({ "idps/a.json": "{}" });
+      const elsewhere = await project.outside({ "connections/a.json": "{}" });
       await project.symlink(elsewhere, ".zitadel");
 
       const error = await rejectionOf(() => {
@@ -835,12 +894,12 @@ describe("Store with .zitadel linked outside the project", () => {
       });
 
       expect(error).toBeInstanceOf(ConfigError);
-      expect(await project.text(`${elsewhere}/idps/a.json`)).toBe("{}");
+      expect(await project.text(`${elsewhere}/connections/a.json`)).toBe("{}");
     });
 
     it("refuses to read the files where the link points", async ({ dir, other }) => {
       const { store, project } = open(dir, other);
-      const elsewhere = await project.outside({ "idps/a.json": '{"slug":"a"}' });
+      const elsewhere = await project.outside({ "connections/a.json": '{"slug":"a"}' });
       await project.symlink(elsewhere, ".zitadel");
 
       const error = await rejectionOf(() => {

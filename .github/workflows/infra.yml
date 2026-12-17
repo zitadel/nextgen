@@ -1,211 +1,142 @@
+# The OpenTofu root in deploy/cloud/base (the hosted cloud's basics on
+# Google Cloud). Pull requests only validate, with no credentials. Main
+# plans with a read-only identity. Applying is a manual run on main, in the
+# `infra` environment, of the plan that same run made.
 name: infra
-
-# OpenTofu for the AWS accounts and Datadog (infra/). This repository is
-# public, so the job logs are too: plans print only which resources change,
-# never attribute values, and no plan file is uploaded.
 
 on:
   pull_request:
     paths:
-      - "infra/**"
-      - ".github/workflows/infra.yml"
+      - deploy/cloud/base/**
+      - .github/workflows/infra.yml
   push:
     branches: [main]
     paths:
-      - "infra/**"
-      - ".github/workflows/infra.yml"
+      - deploy/cloud/base/**
+      - .github/workflows/infra.yml
   workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the plan this run makes
+        type: boolean
+        default: false
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
-  group: infra-${{ github.ref }}
+  group: infra
   cancel-in-progress: false
 
 env:
-  TOFU_VERSION: "1.10.7"
-  TF_IN_AUTOMATION: "true"
-  TF_INPUT: "false"
+  TOFU_VERSION: 1.13.11
+  WORKDIR: deploy/cloud/base
+  # Not secret: Google checks the token, not these names.
+  WIF_PROVIDER: projects/42811773565/locations/global/workloadIdentityPools/github/providers/nextgen
+  TF_PLAN_SA: tf-plan@zitadel-cloud-infra.iam.gserviceaccount.com
+  TF_APPLY_SA: tf-apply@zitadel-cloud-infra.iam.gserviceaccount.com
 
 jobs:
-  check:
-    name: fmt and validate
-    runs-on: ubuntu-latest
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
           tofu_wrapper: false
-      - run: tofu fmt -check -recursive infra
-      - name: validate every root
+      - working-directory: ${{ env.WORKDIR }}
         run: |
-          for root in infra/aws/bootstrap infra/aws/org infra/aws/preview infra/aws/prod infra/datadog/preview infra/datadog/org infra/datadog/prod; do
-            tofu -chdir="$root" init -backend=false -input=false >/dev/null
-            tofu -chdir="$root" validate
-          done
+          tofu fmt -check -recursive
+          tofu init -backend=false -input=false
+          tofu validate
 
   plan:
-    name: plan ${{ matrix.root }}
-    needs: check
-    # Forks get no OIDC token; only branches of this repository plan.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
-    strategy:
-      fail-fast: false
-      matrix:
-        root: [aws/preview, aws/prod, aws/org]
-    # Datadog roots are applied on main only: their plan needs the Datadog
-    # keys, which pull requests do not get.
     steps:
-      # Until the account is bootstrapped (infra/aws/bootstrap) the plan role
-      # secret is empty; skip instead of failing every pull request. Each
-      # secret is named outright (no secrets[...] lookup, which would hand
-      # every secret to the runner), and each guard names its own root, so an
-      # unset secret never falls through to another account's role.
-      - id: ready
-        env:
-          ROLE: ${{ matrix.root == 'aws/preview' && secrets.AWS_PREVIEW_PLAN_ROLE_ARN || matrix.root == 'aws/prod' && secrets.AWS_PROD_PLAN_ROLE_ARN || matrix.root == 'aws/org' && secrets.AWS_ORG_PLAN_ROLE_ARN || '' }}
-        run: |
-          if [ -z "$ROLE" ]; then
-            echo "::notice::${{ matrix.root }} is not bootstrapped yet (plan role secret unset); skipping plan."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.ready.outputs.ok == 'true'
-        uses: actions/checkout@v5
-      - if: steps.ready.outputs.ok == 'true'
-        uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.TF_PLAN_SA }}
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
           tofu_wrapper: false
-      - if: steps.ready.outputs.ok == 'true'
-        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
-        with:
-          role-to-assume: ${{ matrix.root == 'aws/preview' && secrets.AWS_PREVIEW_PLAN_ROLE_ARN || matrix.root == 'aws/prod' && secrets.AWS_PROD_PLAN_ROLE_ARN || matrix.root == 'aws/org' && secrets.AWS_ORG_PLAN_ROLE_ARN || '' }}
-          aws-region: eu-central-1
-          mask-aws-account-id: true
-      - name: plan (summary only)
-        if: steps.ready.outputs.ok == 'true'
-        env:
-          TF_VAR_account_id: ${{ matrix.root == 'aws/preview' && secrets.AWS_PREVIEW_ACCOUNT_ID || matrix.root == 'aws/prod' && secrets.AWS_PROD_ACCOUNT_ID || matrix.root == 'aws/org' && secrets.AWS_ORG_ACCOUNT_ID || '' }}
-          TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
+      - name: Plan
+        working-directory: ${{ env.WORKDIR }}
+        # tf-plan may read the state but not write a lock.
         run: |
-          tofu -chdir="infra/${{ matrix.root }}" init -input=false >/dev/null
-          tofu -chdir="infra/${{ matrix.root }}" plan -lock=false -out=plan.bin >/dev/null
-          tofu -chdir="infra/${{ matrix.root }}" show -json plan.bin \
-            | jq -r '.resource_changes[] | select(.change.actions != ["no-op"]) | "\(.change.actions | join(",")) \(.address)"' \
-            | tee -a "$GITHUB_STEP_SUMMARY"
-          rm -f "infra/${{ matrix.root }}/plan.bin"
+          tofu init -input=false
+          tofu plan -input=false -lock=false -no-color -out=tfplan
+          tofu show -json tfplan > plan.json
+      - name: Summary
+        working-directory: ${{ env.WORKDIR }}
+        run: |
+          {
+            echo "## OpenTofu plan"
+            echo
+            risky="$(jq -r '.resource_changes[] | select(.change.actions | index("delete")) | "- **\(.change.actions | join("/"))** `\(.address)`"' plan.json)"
+            if [ -n "$risky" ]; then
+              echo "### Deletes and replaces"
+              echo "$risky"
+              echo
+            fi
+            echo "### All changes"
+            jq -r '.resource_changes[] | select(.change.actions != ["no-op"]) | "- \(.change.actions | join("/")) `\(.address)`"' plan.json
+            echo
+            echo '<details><summary>Full plan</summary>'
+            echo
+            echo '```'
+            tofu show -no-color tfplan
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tfplan
+          path: ${{ env.WORKDIR }}/tfplan
+          retention-days: 1
 
   apply:
-    name: apply ${{ matrix.root }}
-    needs: check
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: infra
     permissions:
       contents: read
       id-token: write
-    strategy:
-      fail-fast: true
-      max-parallel: 1
-      matrix:
-        include:
-          - root: aws/preview
-            environment: infra-preview
-          - root: datadog/preview
-            environment: infra-preview
-          - root: aws/org
-            environment: infra-org
-          - root: datadog/org
-            environment: infra-org
-          - root: aws/prod
-            environment: infra-prod
-          - root: datadog/prod
-            environment: infra-prod
-    # Each environment has required reviewers; the AWS apply role trusts
-    # only tokens issued for its environment.
-    environment: ${{ matrix.environment }}
     steps:
-      - id: ready
-        env:
-          ROLE: ${{ secrets.AWS_APPLY_ROLE_ARN }}
-          DD_API_KEY: ${{ secrets.DD_API_KEY }}
-          DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
-        run: |
-          if [ -z "$ROLE" ]; then
-            echo "::notice::${{ matrix.environment }} has no AWS_APPLY_ROLE_ARN secret yet; skipping apply."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          elif [ "${{ startsWith(matrix.root, 'datadog/') }}" = "true" ] && [ -z "$DD_APP_KEY" ]; then
-            # Skip rather than fail, so a missing key does not hold up the
-            # roots after this one.
-            echo "::warning::${{ matrix.environment }} has no DD_APP_KEY secret; skipping ${{ matrix.root }}."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          elif [ -z "$DD_API_KEY" ]; then
-            # The AWS roots' log forwarders read it from Secrets Manager; the
-            # step below writes it there after apply.
-            echo "::error::${{ matrix.environment }} has no DD_API_KEY secret; set it before applying ${{ matrix.root }}."
-            exit 1
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.ready.outputs.ok == 'true'
-        uses: actions/checkout@v5
-      - if: steps.ready.outputs.ok == 'true'
-        uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.TF_APPLY_SA }}
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
           tofu_wrapper: false
-      - if: steps.ready.outputs.ok == 'true'
-        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
+      - uses: actions/download-artifact@v8
         with:
-          role-to-assume: ${{ secrets.AWS_APPLY_ROLE_ARN }}
-          aws-region: eu-central-1
-          mask-aws-account-id: true
-      - name: apply (summary only)
-        if: steps.ready.outputs.ok == 'true'
-        env:
-          TF_VAR_account_id: ${{ secrets.AWS_ACCOUNT_ID }}
-          TF_VAR_vercel_egress_cidrs: ${{ vars.VERCEL_EGRESS_CIDRS }}
-          TF_VAR_notify: ${{ vars.DATADOG_NOTIFY }}
-          DD_API_KEY: ${{ secrets.DD_API_KEY }}
-          DD_APP_KEY: ${{ secrets.DD_APP_KEY }}
-          DD_HOST: ${{ vars.DD_HOST }}
+          name: tfplan
+          path: ${{ env.WORKDIR }}
+      - name: Apply the reviewed plan
+        working-directory: ${{ env.WORKDIR }}
         run: |
-          rc=0
-          tofu -chdir="infra/${{ matrix.root }}" init -input=false >/dev/null
-          tofu -chdir="infra/${{ matrix.root }}" apply -auto-approve -no-color >apply.log 2>&1 || rc=$?
-          # Resource ids are dropped. Errors come last in the log; from the
-          # first one on every non-blank line is kept, so the provider's
-          # detail (the API's answer) shows.
-          awk '/^(│ )?Error/ { err = 1 }
-               err && !/^[[:space:]│]*$/ { print; next }
-               /^Apply complete|: (Creating|Modifying|Destroying|Creation complete|Modifications complete|Destruction complete)/ { print }' apply.log \
-            | sed -E 's/\[id=[^]]*\]//' || true
-          rm -f apply.log
-          exit "$rc"
-      # The Datadog API key goes into the log forwarders' Secrets Manager
-      # secrets here, never into OpenTofu state (the plan roles can read
-      # state). The version token is derived from the value, so a run with an
-      # unchanged key changes nothing.
-      - name: write the Datadog key for the log forwarders
-        if: steps.ready.outputs.ok == 'true' && startsWith(matrix.root, 'aws/')
-        env:
-          DD_API_KEY: ${{ secrets.DD_API_KEY }}
-        run: |
-          umask 077
-          body="$RUNNER_TEMP/dd-api-key.json"
-          jq -n --arg k "$DD_API_KEY" '{api_key: $k}' >"$body"
-          token=$(sha256sum "$body" | cut -c1-64)
-          tofu -chdir="infra/${{ matrix.root }}" output -json datadog_secret_arns | jq -r '.[]' |
-            while read -r arn; do
-              aws secretsmanager put-secret-value --region "$(cut -d: -f4 <<<"$arn")" --secret-id "$arn" \
-                --client-request-token "$token" --secret-string "file://$body" >/dev/null
-            done
-          rm -f "$body"
-          echo "Datadog key is in place for the log forwarders."
+          tofu init -input=false
+          tofu apply -input=false tfplan

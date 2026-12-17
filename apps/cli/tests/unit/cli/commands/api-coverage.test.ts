@@ -45,6 +45,7 @@ const queryCollections = (operations: ClientOperations): ReadonlySet<string> =>
 /** Collections with no resource commands at all, and why. */
 const NOT_RESOURCES: Readonly<Record<string, string>> = {
   livez: "liveness probe, not a resource",
+  origins: "a project's origins, served by the hand-written `zitadel origin` commands (STANDALONE)",
   readyz: "readiness probe, not a resource",
   flows: "the runtime login flow protocol, driven by the login UI and the SDKs",
   auth_attempts: "the runtime authentication protocol, driven by the login UI and the SDKs",
@@ -53,6 +54,8 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
   // history is that command's to read. Registry CRUD would offer a `create`
   // that skips the release construction the command exists to do.
   deployments: "created and read through `zitadel deploy` orchestration, not registry CRUD (#529)",
+  members: "who can act on a project; no command reads them yet",
+  claim: "the browser claim flow, driven by `zitadel claim`",
   search: "finds resources across types (ADR 087); a `zitadel search` command is not built yet",
   // OAuth settings are written only through a release, so there is nothing to
   // create or update here; reading them is `zitadel oauth`'s, which comes with
@@ -67,11 +70,19 @@ const NOT_RESOURCES: Readonly<Record<string, string>> = {
  * is drift.
  */
 const NOT_CALLED: Readonly<Record<string, string>> = {
+  deleteMyPasskey: "the end user's own passkey, on their own session cookie",
+  updateMyPasskey: "the end user's own passkey, renamed on their own session cookie",
   // Bootstrap and the claim flow belong to their own commands.
-  createProject:
-    "unauthenticated bootstrap minting secrets; `zitadel setup` and `zitadel env add` own it",
+  createProject: "unauthenticated bootstrap minting secrets; `zitadel project create` owns it",
+  queryProjects:
+    "answers with the one project the calling secret is bound to; `zitadel project list` lists the projects you can act on, as you",
   createProjectClaim: "the browser claim flow; `zitadel claim` calls it",
   getProjectClaimStatus: "the browser claim flow; `zitadel claim` calls it",
+  // Making or ending a platform admin takes a fresh console sign-in and
+  // answers a token 401 (ADR 098 §3), so the CLI, which holds a token, only
+  // lists them.
+  createPlatformAdmin: "takes the console session alone (ADR 098 §3); a token is refused",
+  deletePlatformAdmin: "takes the console session alone (ADR 098 §3); a token is refused",
   // These two are reached by nothing in the CLI at all — not the registry, not
   // `zitadel claim`. Either the claim flow is incomplete or they are dead
   // generated surface; recorded as a question rather than implied to be owned.
@@ -113,7 +124,6 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   getMySession: "the end user's own session, on their own credential",
   getMySessionCsrfToken:
     "the session's CSRF token (ADR 053 §5), read on the session's own credential; only the local-admin claim helper, not a command, uses it",
-  listMyProjects: "the projects the signed-in user can act on, read on their own credential",
   revokeMySession: "the end user's own session, on their own credential",
   // A person's own OAuth consents (ADR 082, amendment of 2026-12-02): listed
   // on their own credential, revoked on their session only.
@@ -132,19 +142,19 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // ADR 063's revision routes. The CLI has no grammar for a sub-resource
   // listing (`idp revisions <id>`) and inventing verbs for one resource is
   // what ADR 064 §4 rules out, so these wait for that shape to be decided.
-  listIdpRevisions: "sub-resource listing; the CLI has no grammar for it yet (ADR 063)",
+  listConnectionRevisions: "sub-resource listing; the CLI has no grammar for it yet (ADR 063)",
   // Declared applications are written under `.zitadel/applications/` by
   // `application create` and shipped by `deploy` (ADR 082 §3); the CLI does
   // not call `publishApplication`.
   publishApplication:
     "declared applications: `application create` writes `.zitadel/applications/` (ADR 082 §3)",
   getApplicationRevision:
-    "reads one revision by revision id; same grammar question as `listIdpRevisions`",
+    "reads one revision by revision id; same grammar question as `listConnectionRevisions`",
   // Policies are written from .zitadel/policies/ by `deploy` (ADR 066).
   publishPolicy: "configuration: `deploy` publishes .zitadel/policies/ in the release bundle",
-  listPolicyRevisions: "sub-resource listing; same grammar question as `listIdpRevisions`",
+  listPolicyRevisions: "sub-resource listing; same grammar question as `listConnectionRevisions`",
   getPolicyRevision: "reads one revision by revision id; same shape question as above",
-  getIdpRevision: "reads one revision by revision id; same shape question as above",
+  getConnectionRevision: "reads one revision by revision id; same shape question as above",
   evaluatePolicy:
     "a dry run `policy test` sends per case from commands/policy/test.ts; no registry verb evaluates",
 
@@ -155,6 +165,8 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   listUserPasskeys: "not yet exposed — follow-up, a user sub-resource listing",
   listUserIdentityLinks: "not yet exposed — follow-up, a user sub-resource listing",
   getUserPasswordState: "not yet exposed — follow-up, a user sub-resource read",
+  deleteUserPasskey:
+    "not yet exposed — follow-up, a user sub-resource write; `zitadel api` reaches it",
   revokeUserConsents:
     "not yet exposed — follow-up, a user sub-resource write; `zitadel api` reaches it",
   addProjectOrigin:
@@ -177,11 +189,31 @@ type ClientOperations = ReadonlyMap<string, string>;
  *
  * @returns Each operation's client name, with its collection.
  */
+/**
+ * The collection a path reads: its first segment past the scope, so
+ * `/projects/{project_id}/users/query` and `/projects` read `users`
+ * and `projects`.
+ *
+ * @param path - The operation's path.
+ * @returns The collection.
+ */
+const collectionOf = (path: string): string => {
+  const segments = path.split("/").filter(Boolean);
+  if (segments[0] === "projects" && segments[1] === "{project_id}" && segments.length > 2) {
+    return segments[2] ?? "";
+  }
+  if (segments[0] === "platform") {
+    // `/platform` itself is the platform project's record.
+    return segments[1] ?? "projects";
+  }
+  return segments[0] ?? "";
+};
+
 const clientOperations = (): ClientOperations => {
   const named = specOperations.map((operation) => {
     return [
       operation.id.charAt(0).toLowerCase() + operation.id.slice(1),
-      operation.path.split("/")[1] ?? "",
+      collectionOf(operation.path),
     ] as const;
   });
   expect(named.length, "no operations found in the generated client").toBeGreaterThan(20);
@@ -237,8 +269,21 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
     "personal-access-token/revoke",
   ],
   // A membership has a team and a user for its key and no list or get of its
-  // own, so it is added and removed by these rather than by the registry.
-  teamMemberships: ["team/member/add", "team/member/rm"],
+  // own, so it is added and removed by these rather than by the registry. The
+  // platform's teams have the same commands under `platform`, which run its
+  // twins, and only they hold roles a member holds on the team (ADR 099 §1).
+  teamMemberships: [
+    "team/member/add",
+    "team/member/rm",
+    "platform/team/member/add",
+    "platform/team/member/rm",
+    "platform/team/role/get",
+    "platform/team/role/set",
+    "platform/team/role/rm",
+  ],
+  // The platform admins act as the signed-in person on the platform alone,
+  // and only list: their writes take the console session (ADR 098 §3).
+  admins: ["platform/admin/list"],
 };
 
 /**
@@ -317,6 +362,7 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
     invitations: ["services/invitation.ts"],
     personalAccessTokens: ["services/personal-access-token.ts"],
     teamMemberships: ["services/team.ts", "services/user.ts"],
+    admins: ["services/platform-admin.ts"],
   };
   return new Map(
     await Promise.all(
@@ -368,7 +414,11 @@ const verbOperations = async (): Promise<ReadonlyMap<string, ReadonlySet<string>
         await spec.call(context, ref as never).catch(() => undefined);
       }
       // A delete may be named after what it does instead (`deactivate`).
-      operations.set(`${topic} ${verb === "delete" ? (spec.verb ?? verb) : verb}`, called);
+      // A scoped topic is typed in words: `platform user list`.
+      operations.set(
+        `${topic.replaceAll(":", " ")} ${verb === "delete" ? (spec.verb ?? verb) : verb}`,
+        called,
+      );
     }
   }
   return operations;
@@ -447,6 +497,63 @@ const specCommands = async (): Promise<ReadonlyMap<string, string>> => {
   return commands;
 };
 
+/**
+ * The platform's twin of each operation that has one, by the operation it is
+ * the twin of: `queryUsers` to `queryPlatformUsers`. The client has no
+ * function of its own for a twin: a call with the platform project's id goes
+ * to the twin's path, so a `platform` command that calls `queryUsers` runs
+ * `queryPlatformUsers`.
+ */
+const platformTwins = async (): Promise<ReadonlyMap<string, string>> => {
+  const camel = (id: string): string => `${id.charAt(0).toLowerCase()}${id.slice(1)}`;
+  const twins = new Map<string, string>();
+  const files = (await readdir(join(SPEC_ENDPOINTS, "platform"), { recursive: true })).filter(
+    (file) => file.endsWith("methods.yaml"),
+  );
+  for (const file of files) {
+    const source = await readFile(join(SPEC_ENDPOINTS, "platform", file), "utf8");
+    const ids = [...source.matchAll(/^ +operationId: *(\S+) *$/gm)].map(([, id = ""]) => id);
+    const of = [...source.matchAll(/^ +x-zitadel-platform-of: *(\S+) *$/gm)].map(
+      ([, id = ""]) => id,
+    );
+    if (of.length === 0) {
+      continue;
+    }
+    expect(of.length, `${file}: every twin names the operation it is the twin of`).toBe(ids.length);
+    ids.forEach((id, index) => {
+      twins.set(camel(of[index] ?? ""), camel(id));
+    });
+  }
+  return twins;
+};
+
+/**
+ * Each command with the operations it runs: a `platform` command runs the
+ * platform's twin of each operation it calls.
+ */
+const commandOperations = async (): Promise<ReadonlyMap<string, ReadonlySet<string>>> => {
+  const twins = await platformTwins();
+  return new Map(
+    [...(await verbOperations()), ...(await standaloneCommandOperations())].map(
+      ([command, called]) => [
+        command,
+        command.startsWith("platform ")
+          ? new Set([...called].map((operation) => twins.get(operation) ?? operation))
+          : new Set(called),
+      ],
+    ),
+  );
+};
+
+/**
+ * The platform's own operations (`createPlatformUser`, `getPlatformBranding`,
+ * `getPlatform` and the like, api/cmd/gen_platform_paths): the same operations
+ * as a project's, for the platform. Its account commands act as the person
+ * (`zitadel platform user list`); the rest configure the platform, which has no
+ * folder to deploy from, so the CLI has no command for them.
+ */
+const PLATFORM_OPERATION = /^[a-z]+(?:My)?Platform(?:[A-Z]|$)/;
+
 describe("the CLI covers the API client", () => {
   it("calls, or explains, every operation the client offers", async () => {
     const called = await calledOperations();
@@ -454,6 +561,9 @@ describe("the CLI covers the API client", () => {
     const unaccounted = [...clientOperations()]
       .filter(([operation, collection]) => {
         if (called.has(operation) || standalone.has(operation) || operation in NOT_CALLED) {
+          return false;
+        }
+        if (PLATFORM_OPERATION.test(operation)) {
           return false;
         }
         return !(collection in NOT_RESOURCES);
@@ -581,10 +691,7 @@ const SHARES_OPERATION: Readonly<Record<string, string>> = {
 describe("the spec names the command behind each operation", () => {
   it("names one operation of every command with that command", async () => {
     const named = await specCommands();
-    const commands = new Map([
-      ...(await verbOperations()),
-      ...(await standaloneCommandOperations()),
-    ]);
+    const commands = await commandOperations();
     const unnamed = [...commands]
       .filter(([command]) => !(command in SHARES_OPERATION))
       .filter(
@@ -602,10 +709,7 @@ describe("the spec names the command behind each operation", () => {
 
   it("keeps every shared-operation reason pointed at something real", async () => {
     const named = await specCommands();
-    const commands = new Map([
-      ...(await verbOperations()),
-      ...(await standaloneCommandOperations()),
-    ]);
+    const commands = await commandOperations();
 
     for (const [command, shownAs] of Object.entries(SHARES_OPERATION)) {
       const called = commands.get(command);
@@ -623,10 +727,7 @@ describe("the spec names the command behind each operation", () => {
   });
 
   it("names only a command that calls the operation", async () => {
-    const commands = new Map([
-      ...(await verbOperations()),
-      ...(await standaloneCommandOperations()),
-    ]);
+    const commands = await commandOperations();
     const wrong = [...(await specCommands())]
       .filter(([operation, command]) => !commands.get(command)?.has(operation))
       .map(([operation, command]) => `${operation}: x-zitadel-cli: ${command}`);

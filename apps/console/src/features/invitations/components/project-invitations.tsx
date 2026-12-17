@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { CARD_ACTION_BUTTON } from "@/components/detail-page";
 import { FormError } from "@/components/form-error";
+import { ResourceEmpty } from "@/components/resource-empty";
 import {
   LoadMore,
   RESOURCE_CELL,
@@ -18,15 +19,6 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableHeader } from "@/components/ui/table";
 import { useLoadMore } from "@/hooks/use-load-more";
 import { formatDate } from "@/lib/date";
@@ -48,7 +40,7 @@ import { InviteMemberDialog } from "./invite-member-dialog";
 
 /**
  * A project's invitations (root ADR 086 §6, #2855): every link an
- * administrator made, newest first, with what it grants and where it stands.
+ * administrator made, newest first, with what it gives and where it stands.
  * It is a table of its own, apart from the members: an invitation names no
  * account until somebody accepts it.
  *
@@ -82,19 +74,9 @@ export function ProjectInvitations({
     // Labelled so the section is a landmark assistive tech can jump to.
     <section aria-label="Invitations" className="flex flex-col">
       {"denied" in read ? (
-        <Card className="items-center gap-0 p-6">
-          <Empty className="w-full">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <UserCog aria-hidden className="stroke-[1.5]" />
-              </EmptyMedia>
-              <EmptyTitle>Invitations are for admins</EmptyTitle>
-              <EmptyDescription>
-                Only project admins can see and create invitations.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </Card>
+        <ResourceEmpty icon={UserCog} title="Invitations are for admins">
+          Only project admins can see and create invitations.
+        </ResourceEmpty>
       ) : "error" in read ? (
         <FormError message={read.error} />
       ) : (
@@ -134,29 +116,11 @@ function InvitationsTable({
   const [replaced, setReplaced] = useState<CreatedInvitation | undefined>(undefined);
 
   if (invitations.length === 0) {
+    // Invite member stays on the tabs' row; the card only says how to start.
     return (
-      <Card className="items-center gap-0 p-6">
-        <Empty className="w-full">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <UserCog aria-hidden className="stroke-[1.5]" />
-            </EmptyMedia>
-            <EmptyTitle>No invitations yet</EmptyTitle>
-            <EmptyDescription>Create a link to invite someone to this project.</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <InviteMemberDialog
-              projectId={projectId}
-              projectName={projectName}
-              onInvited={onChanged}
-            >
-              <Button size="sm" className="px-2.5 text-xs">
-                Invite member
-              </Button>
-            </InviteMemberDialog>
-          </EmptyContent>
-        </Empty>
-      </Card>
+      <ResourceEmpty icon={UserCog} title="No invitations yet">
+        Create a link to invite someone to this project.
+      </ResourceEmpty>
     );
   }
 
@@ -215,7 +179,7 @@ export function InviteMemberButton({
 }) {
   return (
     <InviteMemberDialog projectId={projectId} projectName={projectName} onInvited={onInvited}>
-      <Button variant="secondary" size="sm" className={CARD_ACTION_BUTTON}>
+      <Button variant="outline" size="sm" className={CARD_ACTION_BUTTON}>
         <Plus aria-hidden />
         Invite member
       </Button>

@@ -14,7 +14,8 @@ import { PREVIEW_PATTERN, PREVIEW_URL, PRIMARY_ORIGIN } from "@tests/helpers/rec
 const platform = usePlatformMock();
 
 const DEFAULT_ENVIRONMENT = "development";
-const DEPLOYMENTS_URL = /^http:\/\/mock\.zitadel\.test\/api\/v1\/deployments\?project_id=proj-/;
+const DEPLOYMENTS_URL =
+  /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments/;
 const DEPLOYMENT_ID = /^dep_[a-zA-Z0-9_-]+$/;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
 
@@ -34,7 +35,9 @@ describe("deployment list", () => {
           command: "deployment:list",
           source: MOCK_SERVER_URL,
           code: "E_NOT_FOUND",
-          message: expect.stringMatching(/^GET http:\/\/mock\.zitadel\.test\/api\/v1\/deployments/),
+          message: expect.stringMatching(
+            /^GET http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/deployments/,
+          ),
           details: {
             status: 404,
             url: expect.stringMatching(DEPLOYMENTS_URL),
@@ -162,7 +165,7 @@ describe("deployment list", () => {
                 deployed_at: expect.stringMatching(TIMESTAMP),
                 metadata: {
                   reason: "deploy",
-                  message: "Initial deployment from setup",
+                  message: "Default configuration",
                   rollback_to: null,
                   deployed_by: null,
                   deployed_by_type: "service",
@@ -337,7 +340,7 @@ describe("deployment list", () => {
                 deployed_at: expect.stringMatching(TIMESTAMP),
                 metadata: {
                   reason: "deploy",
-                  message: "Initial deployment from setup",
+                  message: "Default configuration",
                   rollback_to: null,
                   deployed_by: null,
                   deployed_by_type: "service",

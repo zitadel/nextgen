@@ -10,7 +10,6 @@ import { snapshotPlatformStore } from "@zitadel/api-mock/platform";
 import { expect, onTestFinished, vi } from "vitest";
 import { z } from "zod";
 
-import { aFakeAppGeneratorPath } from "./app-generator";
 import { aFakeServerBinary, trackLocalServerDir, type ServerShape } from "./local-server";
 import { COMMANDS } from "@/index";
 import { EXIT_CODES } from "@/lib/errors";
@@ -19,6 +18,7 @@ import { telemetryConfigDir } from "@/lib/telemetry/identity";
 import { parseJsonOrUndefined } from "@/lib/json";
 import type { JsonObject } from "@/lib/zitadel";
 import { toJsonObject } from "@/lib/zitadel/utils/json";
+import { anAuthenticationPolicy } from "./config";
 import { cliPackageRoot } from "./oclif-build";
 import { nextPort } from "./ports";
 import { scratchDir } from "@tests/fixtures/scratch";
@@ -141,7 +141,7 @@ export interface ProjectOrigin {
 }
 
 /**
- * The origin `zitadel setup` registers for the app it scaffolds: the development
+ * The origin `zitadel project create` registers for the app: the development
  * server, as a primary pattern, because only a primary one admits the app's own
  * requests. A fresh project already holds it.
  */
@@ -162,8 +162,8 @@ export interface PublishedPolicy {
 /** The operation the password policy guards, and its file's name. */
 export const PASSWORD_POLICY = "password";
 
-/** The sign-up policy `setup` publishes beside it: the default, the built-in proof of work. */
-export const DEFAULT_SIGNUP_POLICY = {
+/** The sign-up policy `project create` writes beside it: the default, the built-in proof of work. */
+const DEFAULT_SIGNUP_POLICY = {
   policy: "sign_up",
   config: { challenge: "zitadel_pow" },
 };
@@ -352,7 +352,7 @@ class CommittedFiles {
   async idpConnection(
     slug: string,
   ): Promise<{ oidc: { client_id: string; client_secret: string } }> {
-    return CommittedIdpConnection.parse(await this.read(`.zitadel/idps/${slug}.json`));
+    return CommittedIdpConnection.parse(await this.read(`.zitadel/connections/${slug}.json`));
   }
 
   /** The ejected branding descriptor. */
@@ -368,7 +368,7 @@ class CommittedFiles {
   /** Every committed configuration document as one string. */
   async asText(slug: string): Promise<string> {
     const documents = await Promise.all([
-      this.read(`.zitadel/idps/${slug}.json`),
+      this.read(`.zitadel/connections/${slug}.json`),
       this.read(SCHEMA_FILE),
       this.read(FLOW_FILE),
     ]);
@@ -397,7 +397,7 @@ export type CustomConnection = {
   scopes?: string;
 };
 
-/** The flags describing a connection, under `--` for `auth-method sso enable` or `--sso-` for `setup`. */
+/** The flags describing a connection, under `prefix`: `--` for `connection add`. */
 function customFlags(connection: CustomConnection, prefix: string): string[] {
   return [
     `${prefix}slug`,
@@ -417,18 +417,6 @@ function customFlags(connection: CustomConnection, prefix: string): string[] {
  * and not how it stores things: a corrupt file matters only insofar as a later
  * command surfaces it. Sync state and the mock's own store are never read.
  */
-/**
- * The identity the developer committed with, as `git -c` gives it: setup commits
- * as the developer on every machine, a CI runner with no git identity included.
- */
-const DEVELOPER_GIT = {
-  GIT_CONFIG_COUNT: "2",
-  GIT_CONFIG_KEY_0: "user.name",
-  GIT_CONFIG_VALUE_0: "Dev",
-  GIT_CONFIG_KEY_1: "user.email",
-  GIT_CONFIG_VALUE_1: "dev@example.com",
-};
-
 export class ScaffoldedApp {
   readonly path: string;
   readonly committed: CommittedFiles;
@@ -436,58 +424,6 @@ export class ScaffoldedApp {
   constructor(path: string) {
     this.path = path;
     this.committed = new CommittedFiles(path);
-  }
-
-  async setup(
-    extraArgs: string[] = [],
-    { install = false }: { install?: boolean } = {},
-    env: NodeJS.ProcessEnv = {},
-  ): Promise<CliResult> {
-    if (!install) {
-      return this.cli(["setup", "--non-interactive", "--json", "--skip-install", ...extraArgs], {
-        ...DEVELOPER_GIT,
-        ...env,
-      });
-    }
-    const npm = await fakePackageManager();
-    this.installLogPath = npm.logPath;
-    return this.cli(["setup", "--non-interactive", "--json", ...extraArgs], {
-      ...DEVELOPER_GIT,
-      PACKAGE_MANAGER_LOG: npm.logPath,
-      PATH: `${npm.binDir}:${process.env.PATH ?? ""}`,
-    });
-  }
-
-  /**
-   * Runs `tests add`, with a fake npm on `PATH` that records the install when
-   * `install` is set, and `--skip-install` otherwise.
-   */
-  async addTests(
-    extraArgs: string[] = [],
-    { install = false }: { install?: boolean } = {},
-    env: NodeJS.ProcessEnv = {},
-  ): Promise<CliResult> {
-    if (!install) {
-      return this.cli(["tests", "add", "--skip-install", ...extraArgs], env);
-    }
-    const npm = await fakePackageManager();
-    this.installLogPath = npm.logPath;
-    return this.cli(["tests", "add", ...extraArgs], {
-      PACKAGE_MANAGER_LOG: npm.logPath,
-      PATH: `${npm.binDir}:${process.env.PATH ?? ""}`,
-      ...env,
-    });
-  }
-
-  /**
-   * Runs setup with a git that does everything but commit, as a full disk or a
-   * broken git would: setup creates the repository and then cannot commit.
-   */
-  async setupWithGitThatCannotCommit(): Promise<CliResult> {
-    const git = await gitThatCannotCommit();
-    return this.cli(["setup", "--non-interactive", "--json", "--skip-install"], {
-      PATH: `${git}:${process.env.PATH ?? ""}`,
-    });
   }
 
   /**
@@ -607,62 +543,16 @@ export class ScaffoldedApp {
     }
   }
 
-  /** `setup` without `--json`, for a spec asserting what the developer reads. */
-  setupRendered(extraArgs: string[] = [], env: NodeJS.ProcessEnv = {}): Promise<CliResult> {
-    return this.cli(["setup", "--non-interactive", "--skip-install", ...extraArgs], {
-      ...DEVELOPER_GIT,
-      ...env,
-    });
-  }
-
   /**
-   * `setup --framework next` in a directory without an app, so setup creates
-   * one: with stand-ins for the generator on PATH, nothing is downloaded.
-   */
-  async setupNewApp(extraArgs: string[] = []): Promise<CliResult> {
-    return this.cli(
-      [
-        "setup",
-        "--non-interactive",
-        "--json",
-        "--skip-install",
-        "--framework",
-        "next",
-        ...extraArgs,
-      ],
-      {
-        ...DEVELOPER_GIT,
-        PATH: await aFakeAppGeneratorPath(),
-      },
-    );
-  }
-
-  /** The client secret is never a flag, so it is piped as a script would. */
-  setupWithSso(provider: string, credentials: Credentials): Promise<CliResult> {
-    return this.pipingSecret(credentials.secret, () =>
-      this.setup([
-        "--framework",
-        "next",
-        "--sso",
-        provider,
-        "--sso-client-id",
-        credentials.clientId,
-      ]),
-    );
-  }
-
-  /**
-   * `auth-method sso enable` without `--json`, for a spec asserting what the
+   * `connection add` without `--json`, for a spec asserting what the
    * developer reads.
    */
   enableSsoRendered(provider: string, credentials: Credentials): Promise<CliResult> {
     return this.pipingStdin(credentials.secret, () =>
       this.cli([
-        "auth-method",
-        "sso",
-        "enable",
+        "connection",
+        "add",
         "--non-interactive",
-        "--provider",
         provider,
         "--client-id",
         credentials.clientId,
@@ -670,16 +560,14 @@ export class ScaffoldedApp {
     );
   }
 
-  /** `auth-method sso enable --dry-run` without `--json`, for a spec asserting what the developer reads. */
+  /** `connection add --dry-run` without `--json`, for a spec asserting what the developer reads. */
   enableSsoDryRun(provider: string, credentials: Credentials): Promise<CliResult> {
     return this.pipingStdin(credentials.secret, () =>
       this.cli([
-        "auth-method",
-        "sso",
-        "enable",
+        "connection",
+        "add",
         "--non-interactive",
         "--dry-run",
-        "--provider",
         provider,
         "--client-id",
         credentials.clientId,
@@ -690,12 +578,10 @@ export class ScaffoldedApp {
   enableSso(provider: string, credentials: Credentials): Promise<CliResult> {
     return this.pipingSecret(credentials.secret, () =>
       this.cli([
-        "auth-method",
-        "sso",
-        "enable",
+        "connection",
+        "add",
         "--non-interactive",
         "--json",
-        "--provider",
         provider,
         "--client-id",
         credentials.clientId,
@@ -703,118 +589,63 @@ export class ScaffoldedApp {
     );
   }
 
-  /** `auth-method password|passkey enable`. */
+  /** `sign-in password|passkey enable`. */
   enableMethod(method: "password" | "passkey", extraArgs: string[] = []): Promise<CliResult> {
-    return this.cli(["auth-method", method, "enable", "--non-interactive", "--json", ...extraArgs]);
+    return this.cli(["sign-in", method, "enable", "--non-interactive", "--json", ...extraArgs]);
   }
 
-  /** `auth-method password|passkey disable`. */
+  /** `sign-in password|passkey disable`. */
   disableMethod(method: "password" | "passkey", extraArgs: string[] = []): Promise<CliResult> {
-    return this.cli([
-      "auth-method",
-      method,
-      "disable",
-      "--non-interactive",
-      "--json",
-      ...extraArgs,
-    ]);
+    return this.cli(["sign-in", method, "disable", "--non-interactive", "--json", ...extraArgs]);
   }
 
   /**
-   * `auth-method password|passkey enable` without `--json`, for what the
+   * `sign-in password|passkey enable` without `--json`, for what the
    * developer reads.
    */
   enableMethodRendered(method: "password" | "passkey"): Promise<CliResult> {
-    return this.cli(["auth-method", method, "enable", "--non-interactive"]);
+    return this.cli(["sign-in", method, "enable", "--non-interactive"]);
   }
 
   /**
-   * `auth-method password|passkey disable` without `--json`, for what the
+   * `sign-in password|passkey disable` without `--json`, for what the
    * developer reads.
    */
   disableMethodRendered(method: "password" | "passkey"): Promise<CliResult> {
-    return this.cli(["auth-method", method, "disable", "--non-interactive"]);
+    return this.cli(["sign-in", method, "disable", "--non-interactive"]);
   }
 
   /**
-   * `auth-method sso disable` without `--json`, for what the developer reads.
+   * `connection remove` without `--json`, for what the developer reads.
    */
   disableSsoRendered(provider: string): Promise<CliResult> {
-    return this.cli(["auth-method", "sso", "disable", "--non-interactive", "--provider", provider]);
+    return this.cli(["connection", "remove", "--non-interactive", provider]);
   }
 
-  /** `auth-method sso disable`. */
+  /** `connection remove`. */
   disableSso(provider: string, extraArgs: string[] = []): Promise<CliResult> {
     return this.cli([
-      "auth-method",
-      "sso",
-      "disable",
+      "connection",
+      "remove",
       "--non-interactive",
       "--json",
-      "--provider",
       provider,
       ...extraArgs,
     ]);
   }
 
-  /** `auth-method sso enable` for a connection the developer describes, secret piped as a script would. */
+  /** `connection add` for a connection the developer describes, secret piped as a script would. */
   enableCustomSso(connection: CustomConnection, credentials: Credentials): Promise<CliResult> {
     return this.enableSsoWith(
-      [
-        "--provider",
-        "custom",
-        ...customFlags(connection, "--"),
-        "--client-id",
-        credentials.clientId,
-      ],
+      ["oidc", ...customFlags(connection, "--"), "--client-id", credentials.clientId],
       credentials.secret,
     );
   }
 
-  /** `auth-method sso enable` with exactly these flags, for a spec asserting how it refuses. */
+  /** `connection add` with exactly these flags, for a spec asserting how it refuses. */
   enableSsoWith(args: string[], secret = "a-client-secret"): Promise<CliResult> {
     return this.pipingSecret(secret, () =>
-      this.cli(["auth-method", "sso", "enable", "--non-interactive", "--json", ...args]),
-    );
-  }
-
-  /** `setup` with a custom connection, without `--json`, for a spec asserting what the developer reads. */
-  setupWithCustomSsoRendered(
-    connection: CustomConnection,
-    credentials: Credentials,
-  ): Promise<CliResult> {
-    return this.pipingSecret(credentials.secret, () =>
-      this.cli([
-        "setup",
-        "--non-interactive",
-        "--skip-install",
-        "--framework",
-        "next",
-        "--sso",
-        "custom",
-        ...customFlags(connection, "--sso-"),
-        "--sso-client-id",
-        credentials.clientId,
-      ]),
-    );
-  }
-
-  /** `setup` with exactly these flags and this on stdin, for a spec asserting how it refuses. */
-  setupSsoWith(args: string[], secret: string): Promise<CliResult> {
-    return this.pipingSecret(secret, () => this.setup(["--framework", "next", ...args]));
-  }
-
-  /** `setup` with a custom connection described on the command line. */
-  setupWithCustomSso(connection: CustomConnection, credentials: Credentials): Promise<CliResult> {
-    return this.setupSsoWith(
-      [
-        "--sso",
-        "custom",
-        ...customFlags(connection, "--sso-"),
-        "--sso-client-id",
-        credentials.clientId,
-      ],
-      credentials.secret,
+      this.cli(["connection", "add", "--non-interactive", "--json", ...args]),
     );
   }
 
@@ -1308,7 +1139,7 @@ export class ScaffoldedApp {
    * @returns The invitation's id.
    */
   async invite(): Promise<string> {
-    const result = await this.cli(["invitation", "create", "--relation", "viewer", "--json"]);
+    const result = await this.cli(["invitation", "create", "--role", "viewer", "--json"]);
     expect(result, "invitation create should have succeeded").toSucceed();
     return this.envelopeOf<{ id: string }>(result).data.id;
   }
@@ -1867,7 +1698,7 @@ export class ScaffoldedApp {
 
   /** The providers the platform has registered. */
   registeredIdps(): Promise<RegisteredIdp[]> {
-    return this.listed<RegisteredIdp>("idp");
+    return this.listed<RegisteredIdp>("connection");
   }
 
   /** The policies the platform holds, each at its newest revision. */
@@ -2027,14 +1858,14 @@ export class ScaffoldedApp {
   }
 
   /**
-   * Runs `auth-method password|passkey disable`, failing the arrange if it
+   * Runs `sign-in password|passkey disable`, failing the arrange if it
    * does not succeed.
    *
    * @param method - The method to turn off.
    */
   async hasDisabledMethod(method: "password" | "passkey"): Promise<void> {
     const result = await this.disableMethod(method);
-    expect(result, `arranging auth-method ${method} disable should have succeeded`).toSucceed();
+    expect(result, `arranging sign-in ${method} disable should have succeeded`).toSucceed();
   }
 
   /**
@@ -2060,7 +1891,7 @@ export class ScaffoldedApp {
   }
 
   /**
-   * Runs `auth-method sso enable` with exactly these flags and this secret
+   * Runs `connection add` with exactly these flags and this secret
    * piped, failing the arrange if it does not succeed.
    *
    * @param args - The flags naming the provider and its client id.
@@ -2068,7 +1899,7 @@ export class ScaffoldedApp {
    */
   async hasEnabledSsoWith(args: string[], secret: string): Promise<void> {
     const result = await this.enableSsoWith(args, secret);
-    expect(result, "arranging auth-method sso enable should have succeeded").toSucceed();
+    expect(result, "arranging connection add should have succeeded").toSucceed();
   }
 
   /**
@@ -2079,7 +1910,7 @@ export class ScaffoldedApp {
    */
   async hasEnabledSso(provider: string, credentials: Credentials): Promise<void> {
     const result = await this.enableSso(provider, credentials);
-    expect(result, "arranging auth-method sso enable should have succeeded").toSucceed();
+    expect(result, "arranging connection add should have succeeded").toSucceed();
   }
 
   /**
@@ -2091,17 +1922,17 @@ export class ScaffoldedApp {
    */
   async hasEnabledCustomSso(connection: CustomConnection, credentials: Credentials): Promise<void> {
     const result = await this.enableCustomSso(connection, credentials);
-    expect(result, "arranging auth-method sso enable should have succeeded").toSucceed();
+    expect(result, "arranging connection add should have succeeded").toSucceed();
   }
 
   /**
-   * Runs `auth-method sso disable`, failing the arrange if it does not succeed.
+   * Runs `connection remove`, failing the arrange if it does not succeed.
    *
    * @param provider - The provider to remove.
    */
   async hasDisabledSso(provider: string): Promise<void> {
     const result = await this.disableSso(provider);
-    expect(result, "arranging auth-method sso disable should have succeeded").toSucceed();
+    expect(result, "arranging connection remove should have succeeded").toSucceed();
   }
 
   /** What the fake npm was asked to do, for the install leg of setup. */
@@ -2257,20 +2088,20 @@ export class ScaffoldedApp {
 
   /** Edits a committed connection file, as the developer owning it would. */
   editConnection(slug: string, edit: (connection: ConnectionDocument) => void): Promise<void> {
-    return this.editDocument(`.zitadel/idps/${slug}.json`, ConnectionDocumentSchema, edit);
+    return this.editDocument(`.zitadel/connections/${slug}.json`, ConnectionDocumentSchema, edit);
   }
 
   /** Adds a second connection file that claims the same slug as an existing one. */
   async copyConnection(slug: string, name: string): Promise<void> {
     await this.writeProjectFile(
-      `.zitadel/idps/${name}.json`,
-      await this.readProjectFile(`.zitadel/idps/${slug}.json`),
+      `.zitadel/connections/${name}.json`,
+      await this.readProjectFile(`.zitadel/connections/${slug}.json`),
     );
   }
 
   /** The project-relative path of a connection's file, as a command reports it. */
   connectionFile(slug: string): string {
-    return `.zitadel/idps/${slug}.json`;
+    return `.zitadel/connections/${slug}.json`;
   }
 
   /** Adds a connection no schema lists, so removing it breaks nothing else. */
@@ -2301,7 +2132,7 @@ export class ScaffoldedApp {
 
   /** Removes a committed connection file, as the developer owning it would. */
   removeConnection(slug: string): Promise<void> {
-    return this.deleteProjectFile(`.zitadel/idps/${slug}.json`);
+    return this.deleteProjectFile(`.zitadel/connections/${slug}.json`);
   }
 
   /**
@@ -2368,6 +2199,19 @@ export class ScaffoldedApp {
     await this.writeProjectFile(
       `.zitadel/policies/${PASSWORD_POLICY}.test.json`,
       `${JSON.stringify({ $schema: "../meta/policy-test.json", policy: PASSWORD_POLICY, cases }, null, 2)}\n`,
+    );
+  }
+
+  /** Requires MFA with both policy files, as a developer turning it on would. */
+  async requireMfa(): Promise<void> {
+    await mkdir(join(this.path, ".zitadel/policies"), { recursive: true });
+    await this.writeProjectFile(
+      ".zitadel/policies/authentication.json",
+      `${JSON.stringify(anAuthenticationPolicy(), null, 2)}\n`,
+    );
+    await this.writeProjectFile(
+      ".zitadel/policies/factor_enrollment.json",
+      `${JSON.stringify({ policy: "factor_enrollment", config: { first_enrollment: "none" } }, null, 2)}\n`,
     );
   }
 
@@ -3108,7 +2952,13 @@ function assertDataShape(where: string, envelope: ContractEnvelope): void {
       `${where}: a list envelope says whether more remain in \`truncated\`, true exactly when it has a cursor`,
     ).toBe(token !== null);
   }
-  if (verb === "rm" || verb === "delete" || verb === "remove") {
+  // `connection remove` takes a connection off the login and keeps its file and
+  // credentials, so it reports what changed rather than a deletion.
+  if (
+    verb === "rm" ||
+    verb === "delete" ||
+    (verb === "remove" && command !== "connection:remove")
+  ) {
     expect(
       "deleted" in data && data.deleted === true,
       `${where}: a \`${verb}\` command must confirm with \`deleted: true\` (use deletedData())`,
@@ -3157,57 +3007,67 @@ export async function anApp({
   return new ScaffoldedApp(path);
 }
 
-/**
- * An empty directory for setup to create a new app in, under a name npm
- * accepts for a package unless a `name` says otherwise.
- */
-export async function aNewAppDirectory(name = "my-app"): Promise<ScaffoldedApp> {
-  const parent = await scratchDir("zitadel-new-");
-  const path = join(parent, name);
-  await mkdir(path);
-  return new ScaffoldedApp(path);
-}
+/** The origin the app under test is served from, as `project create` registers it. */
+const APP_ORIGIN = "http://localhost:3000";
 
 /**
- * A directory for setup to create a new app in that does not exist yet, under
- * one that does: how `--cwd` names the folder a new app should live in.
- */
-export async function aMissingAppDirectory(): Promise<ScaffoldedApp> {
-  const parent = await scratchDir("zitadel-new-");
-  return new ScaffoldedApp(join(parent, "my-app"));
-}
-
-/**
- * An app already through `setup`, for specs about the commands after it.
+ * Creates the app's project (`project create`) and publishes the configuration
+ * it wrote (`deploy`): where a developer stands after the first two steps of
+ * the add-login skill. Arrange only: the specs of those commands own what
+ * they do.
  *
- * Setup's git commit is turned off here: this is the arrange for every other
- * command's spec, and a repository of setup's making is not what they are
- * about. Setup's spec drives setup with it on, and owns what it does.
+ * @param app - The app to give a project.
+ * @param extraArgs - More flags for `project create`, such as `--preset`.
  */
+async function createAndDeploy(app: ScaffoldedApp, extraArgs: string[] = []): Promise<void> {
+  const created = await app.run([
+    "project",
+    "create",
+    "--origin",
+    APP_ORIGIN,
+    "--non-interactive",
+    "--json",
+    ...extraArgs,
+  ]);
+  expect(created, "arranging project create should have succeeded").toSucceed();
+  const deployed = await app.run([
+    "deploy",
+    "--message",
+    "Default configuration",
+    "--non-interactive",
+    "--json",
+  ]);
+  expect(deployed, "arranging the first deploy should have succeeded").toSucceed();
+}
+
+/** An app with a project and its first deploy, for specs about the commands after them. */
 export async function aSetUpApp(extraArgs: string[] = []): Promise<ScaffoldedApp> {
   const app = await anApp();
-  const result = await app.setup(["--no-git", ...extraArgs]);
-  expect(result, "arranging setup should have succeeded").toSucceed();
+  await createAndDeploy(app, extraArgs);
   return app;
 }
 
 /**
- * A set-up app with a second environment, `staging`, that `env add` bound and
- * nothing has been deployed to: setup deploys its own project, so this is
- * where a spec finds a first deploy. Address it with `--env staging`.
+ * A set-up app with a second environment, `staging`, bound to a project of its
+ * own that nothing has been deployed to: the `.env.staging.local` a teammate
+ * hands over. Address it with `--env staging`.
  */
 export async function anUndeployedEnvironment(): Promise<ScaffoldedApp> {
   const app = await aSetUpApp();
-  const added = await app.run([
-    "env",
-    "add",
-    "staging",
-    "--app-url",
+  const staging = await anApp();
+  const created = await staging.run([
+    "project",
+    "create",
+    "--origin",
     "https://staging.acme.com",
     "--non-interactive",
     "--json",
   ]);
-  expect(added, "arranging env add should have succeeded").toSucceed();
+  expect(created, "arranging the staging project should have succeeded").toSucceed();
+  const values = (await staging.readProjectFile(".env.development.local"))
+    .split("\n")
+    .filter((line) => line.startsWith("ZITADEL_") && !line.startsWith("ZITADEL_ENVIRONMENT="));
+  await app.writeProjectFile(".env.staging.local", `${values.join("\n")}\n`);
   return app;
 }
 
@@ -3248,13 +3108,30 @@ export async function aFreshCheckoutHoldingARefusedSchemaOf(
 }
 
 /**
- * An app through `setup` with its commit kept, so a release built from it
- * records a git sha and a later deploy has a baseline to diff against.
+ * A set-up app whose files are all committed before its first deploy, so the
+ * release records a git sha and a later deploy has a baseline to diff against.
  */
 export async function aCommittedApp(): Promise<ScaffoldedApp> {
   const app = await anApp();
-  const result = await app.setup();
-  expect(result, "arranging setup should have succeeded").toSucceed();
+  await app.underVersionControl();
+  const created = await app.run([
+    "project",
+    "create",
+    "--origin",
+    APP_ORIGIN,
+    "--non-interactive",
+    "--json",
+  ]);
+  expect(created, "arranging project create should have succeeded").toSucceed();
+  await app.commitEverything();
+  const deployed = await app.run([
+    "deploy",
+    "--message",
+    "Default configuration",
+    "--non-interactive",
+    "--json",
+  ]);
+  expect(deployed, "arranging the first deploy should have succeeded").toSucceed();
   return app;
 }
 
@@ -3314,18 +3191,6 @@ ${outcome === "slow" ? "setTimeout(() => {" : ""}process.stdout.write(${JSON.str
   );
   await chmod(binPath, 0o755);
   return { binDir, logPath };
-}
-
-/** A `git` on PATH that runs the real one for everything but `commit`, which it refuses. Returns its directory. */
-async function gitThatCannotCommit(): Promise<string> {
-  const binDir = await scratchDir("zitadel-git-no-commit-");
-  const { stdout } = await execFileAsync("sh", ["-c", "command -v git"]);
-  await writeFile(
-    join(binDir, "git"),
-    `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = "commit" ]; then\n    echo "fatal: cannot commit" >&2\n    exit 1\n  fi\ndone\nexec "${stdout.trim()}" "$@"\n`,
-  );
-  await chmod(join(binDir, "git"), 0o755);
-  return binDir;
 }
 
 /** A fake `docker` on PATH, so doctor's runtime probe needs no daemon. */

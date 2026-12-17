@@ -1,3 +1,4 @@
+import { QuestionError } from "@/lib/ui/errors";
 import { dryRunResult } from "@/cli/core/crud/shared";
 import { resolve } from "node:path";
 import { Flags } from "@oclif/core";
@@ -5,7 +6,7 @@ import { z } from "zod";
 
 import { Origins } from "@/lib/backend";
 import { Cmd } from "@/lib/cmd";
-import { confirmationHint, ZitadelError } from "@/lib/errors";
+import { ZitadelError } from "@/lib/errors";
 import { CommandGroups } from "@/cli/commands/groups";
 import type { Admitted, Connection, CommandResult } from "@/cli/core";
 import { reads, type Refused } from "@/cli/core/flags";
@@ -57,7 +58,7 @@ const MESSAGE = {
 
 /**
  * What a deploy with no primary origin to land on tells the developer, naming
- * the step that gives the project one. A project `zitadel setup` 0.1.0 created
+ * the step that gives the project one. A project the `setup` command of CLI 0.1.0 created
  * holds its issuer as a preview origin, which `origin add --kind primary`
  * refuses as a conflict: `doctor --fix` makes it primary for the project
  * `.zitadel/secret` records, the one doctor repairs, and any other project
@@ -231,15 +232,13 @@ export default class Deploy extends Telemetered(
     const diff = this.said(prepared);
     const question = await this.lockoutQuestion(prepared.lockouts);
     if (question !== undefined && this.nonInteractive && !this.force) {
-      throw new ZitadelError(
-        "E_CONFIRMATION_REQUIRED",
-        `Cannot ${LOCKOUT_ACTION} without --force in non-interactive mode`,
-        {
-          hint: confirmationHint(question),
-          details: { question },
-          nextCommands: [await this.again("deploy", { with: { dryRun: true, force: true } })],
+      throw new QuestionError(`Cannot ${LOCKOUT_ACTION} without --force in non-interactive mode`, {
+        reason: "question-unconfirmed",
+        details: { question },
+        advice: {
+          retry: await this.again("deploy", { with: { dryRun: true, force: true } }),
         },
-      );
+      });
     }
     const { resourceCount } = prepared;
     this.annotate({ resources: resourceCount });
@@ -481,7 +480,7 @@ export default class Deploy extends Telemetered(
     if (origins.primary.length > 0) {
       return;
     }
-    const setupProject = await Project.at(this.cwd)
+    const setupProject = await Project.at(this.folder)
       .secret()
       .then(
         (secret) => {

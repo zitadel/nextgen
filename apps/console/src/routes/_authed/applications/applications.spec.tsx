@@ -7,6 +7,7 @@ import { CLI_DEPLOY } from "@/components/cli-hint";
 import { server } from "@/test/msw";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { createAppRouter } from "../../../router";
+import { projectOf } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -18,7 +19,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 
 // Absolute base so requests parse under jsdom/undici and MSW can intercept.
 const API = "http://localhost/api/v1";
-const APPLICATION_URL = `${API}/applications/app_1`;
+const APPLICATION_URL = `${API}/projects/:projectId/applications/app_1`;
 
 const WEB = {
   slug: "web",
@@ -102,7 +103,7 @@ describe("application detail", () => {
     expect(web.querySelector("pre")?.textContent).toContain('"slug": "web"');
     expect(within(web).getByRole("tab", { name: "YAML" })).toBeInTheDocument();
     // A registered application is not revised by a deploy, so nothing says it is.
-    expect(within(web).queryByText(/deploy your changes/)).toBeNull();
+    expect(within(web).queryByText(/deploy via CLI/)).toBeNull();
 
     // Only the first client starts open.
     expect(screen.queryByRole("region", { name: "worker" })).toBeNull();
@@ -135,7 +136,7 @@ describe("application detail", () => {
     expect(within(overview).queryByText("Issuer URL")).toBeNull();
     // A deploy never revises a registered application.
     const web = await screen.findByRole("region", { name: "web" });
-    expect(within(web).queryByText(/Edit the client locally/)).toBeNull();
+    expect(within(web).queryByText(/deploy via CLI/)).toBeNull();
   });
 
   it("marks a declared application's source and says how to change a client", async () => {
@@ -163,9 +164,7 @@ describe("application detail", () => {
     // The secret row names the variable: its value is unknown until a deploy.
     expect(within(web).getByText("${{ WEB_CLIENT_SECRET }}")).toBeInTheDocument();
     expect(within(web).queryByText("Configured")).toBeNull();
-    expect(
-      within(web).getByText(/Edit the client locally, then deploy your changes/),
-    ).toBeInTheDocument();
+    expect(within(web).getByText("Edit locally and deploy via CLI.")).toBeInTheDocument();
     expect(within(web).getByText(CLI_DEPLOY)).toBeInTheDocument();
     // The document names the variable, never a secret.
     expect(web.querySelector("pre")?.textContent).toContain("${{ WEB_CLIENT_SECRET }}");
@@ -175,7 +174,7 @@ describe("application detail", () => {
     let requestedProject: string | null = null;
     server.use(
       http.get(APPLICATION_URL, ({ request }) => {
-        requestedProject = new URL(request.url).searchParams.get("project_id");
+        requestedProject = projectOf(request.url);
         return HttpResponse.json(application());
       }),
     );

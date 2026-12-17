@@ -32,6 +32,7 @@ type Operation = {
   "x-zitadel-returns-secret"?: unknown;
   "x-zitadel-cookie"?: unknown;
   "x-zitadel-self"?: unknown;
+  "x-zitadel-platform-of"?: unknown;
 };
 type PathItem = { parameters?: Parameter[] } & Partial<Record<(typeof METHODS)[number], Operation>>;
 
@@ -88,6 +89,10 @@ function operationOf(path: string, method: string, item: PathItem, operation: Op
     plane: plane(operation),
     returnsSecret: operation["x-zitadel-returns-secret"] === true,
     cookie: cookie(parameters, operation),
+    platformOf:
+      typeof operation["x-zitadel-platform-of"] === "string"
+        ? operation["x-zitadel-platform-of"]
+        : null,
   };
 }
 
@@ -355,6 +360,12 @@ export type ApiOperation = Readonly<{
    * one \`x-zitadel-cookie\` names, or \`null\` when it reads none.
    */
   cookie: string | null;
+  /**
+   * The project operation this is the platform's own of, the same request on
+   * \`/platform\` (\`x-zitadel-platform-of\`): \`queryUsers\` for
+   * \`queryPlatformUsers\`. \`null\` for every other operation.
+   */
+  platformOf: string | null;
 }>;
 
 /** Every operation of the API, in the order the spec declares them. */

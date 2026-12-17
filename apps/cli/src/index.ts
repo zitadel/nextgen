@@ -4,12 +4,12 @@ import { Autocomplete, Commands, Help, Version, Which } from "./cli/commands/bui
 import Api from "./cli/commands/api/index";
 import ApiLs from "./cli/commands/api/ls";
 import ApplicationCreate from "./cli/commands/application/create";
-import AuthMethodPasskeyDisable from "./cli/commands/auth-method/passkey/disable";
-import AuthMethodPasskeyEnable from "./cli/commands/auth-method/passkey/enable";
-import AuthMethodPasswordDisable from "./cli/commands/auth-method/password/disable";
-import AuthMethodPasswordEnable from "./cli/commands/auth-method/password/enable";
-import AuthMethodSsoDisable from "./cli/commands/auth-method/sso/disable";
-import AuthMethodSsoEnable from "./cli/commands/auth-method/sso/enable";
+import SignInPasskeyDisable from "./cli/commands/sign-in/passkey/disable";
+import SignInPasskeyEnable from "./cli/commands/sign-in/passkey/enable";
+import SignInPasswordDisable from "./cli/commands/sign-in/password/disable";
+import SignInPasswordEnable from "./cli/commands/sign-in/password/enable";
+import ConnectionRemove from "./cli/commands/connection/remove";
+import ConnectionAdd from "./cli/commands/connection/add";
 import BrandingEject from "./cli/commands/branding/eject";
 import PolicyTest from "./cli/commands/policy/test";
 import Claim from "./cli/commands/claim";
@@ -20,9 +20,7 @@ import DeploymentGet from "./cli/commands/deployment/get";
 import DeploymentList from "./cli/commands/deployment/list";
 import DeploymentRollback from "./cli/commands/deployment/rollback";
 import Doctor from "./cli/commands/doctor/index";
-import Eject from "./cli/commands/eject";
 import Env from "./cli/commands/env/index";
-import EnvAdd from "./cli/commands/env/add";
 import EnvList from "./cli/commands/env/list";
 import InvitationCancel from "./cli/commands/invitation/cancel";
 import InvitationCreate from "./cli/commands/invitation/create";
@@ -38,6 +36,14 @@ import PatCreate from "./cli/commands/personal-access-token/create";
 import PatList from "./cli/commands/personal-access-token/list";
 import PatRevoke from "./cli/commands/personal-access-token/revoke";
 import Preview from "./cli/commands/preview/index";
+import PlatformAdminList from "./cli/commands/platform/admin/list";
+import PlatformTeamMemberAdd from "./cli/commands/platform/team/member/add";
+import PlatformTeamMemberRm from "./cli/commands/platform/team/member/rm";
+import PlatformTeamRoleGet from "./cli/commands/platform/team/role/get";
+import PlatformTeamRoleRm from "./cli/commands/platform/team/role/rm";
+import PlatformTeamRoleSet from "./cli/commands/platform/team/role/set";
+import ProjectCreate from "./cli/commands/project/create";
+import ProjectUse from "./cli/commands/project/use";
 import PreviewList from "./cli/commands/preview/list";
 import PreviewRm from "./cli/commands/preview/rm";
 import Pull from "./cli/commands/pull";
@@ -47,14 +53,11 @@ import Reset from "./cli/commands/server/reset";
 import { RESOURCE_COMMANDS, type ResourceTable } from "./cli/commands/resources";
 import ResourcesList from "./cli/commands/resources-list";
 import SettingsOauthEnable from "./cli/commands/settings/oauth/enable";
-import Setup from "./cli/commands/setup/index";
-import SkillsAdd from "./cli/commands/skills/add";
 import Start from "./cli/commands/server/start";
 import Status from "./cli/commands/server/status";
 import Stop from "./cli/commands/server/stop";
 import TeamMemberAdd from "./cli/commands/team/member/add";
 import TeamMemberRm from "./cli/commands/team/member/rm";
-import TestsAdd from "./cli/commands/tests/add";
 import Upgrade from "./cli/commands/upgrade";
 import VariableGet from "./cli/commands/variable/get";
 import VariableList from "./cli/commands/variable/list";
@@ -82,7 +85,6 @@ export const WORKFLOW_COMMANDS = {
   console: Console,
   deploy: Deploy,
   doctor: Doctor,
-  eject: Eject,
   env: Env,
   login: Login,
   logout: Logout,
@@ -91,17 +93,16 @@ export const WORKFLOW_COMMANDS = {
   pull: Pull,
   reset: Reset,
   resources: ResourcesList,
-  setup: Setup,
   start: Start,
   status: Status,
   stop: Stop,
   upgrade: Upgrade,
-  "auth-method:password:enable": AuthMethodPasswordEnable,
-  "auth-method:password:disable": AuthMethodPasswordDisable,
-  "auth-method:passkey:enable": AuthMethodPasskeyEnable,
-  "auth-method:passkey:disable": AuthMethodPasskeyDisable,
-  "auth-method:sso:enable": AuthMethodSsoEnable,
-  "auth-method:sso:disable": AuthMethodSsoDisable,
+  "sign-in:password:enable": SignInPasswordEnable,
+  "sign-in:password:disable": SignInPasswordDisable,
+  "sign-in:passkey:enable": SignInPasskeyEnable,
+  "sign-in:passkey:disable": SignInPasskeyDisable,
+  "connection:add": ConnectionAdd,
+  "connection:remove": ConnectionRemove,
   "api:ls": ApiLs,
   "application:create": ApplicationCreate,
   "branding:eject": BrandingEject,
@@ -109,7 +110,6 @@ export const WORKFLOW_COMMANDS = {
   "deployment:get": DeploymentGet,
   "deployment:list": DeploymentList,
   "deployment:rollback": DeploymentRollback,
-  "env:add": EnvAdd,
   "env:list": EnvList,
   "invitation:cancel": InvitationCancel,
   "invitation:create": InvitationCreate,
@@ -124,13 +124,19 @@ export const WORKFLOW_COMMANDS = {
   "policy:test": PolicyTest,
   "preview:list": PreviewList,
   "preview:rm": PreviewRm,
+  "platform:admin:list": PlatformAdminList,
+  "platform:team:member:add": PlatformTeamMemberAdd,
+  "platform:team:member:rm": PlatformTeamMemberRm,
+  "platform:team:role:get": PlatformTeamRoleGet,
+  "platform:team:role:rm": PlatformTeamRoleRm,
+  "platform:team:role:set": PlatformTeamRoleSet,
+  "project:create": ProjectCreate,
+  "project:use": ProjectUse,
   "release:create": ReleaseCreate,
   "release:revoke": ReleaseRevoke,
   "settings:oauth:enable": SettingsOauthEnable,
-  "skills:add": SkillsAdd,
   "team:member:add": TeamMemberAdd,
   "team:member:rm": TeamMemberRm,
-  "tests:add": TestsAdd,
   "variable:set": VariableSet,
   "variable:get": VariableGet,
   "variable:list": VariableList,
@@ -146,8 +152,6 @@ export const NO_PLURAL: Readonly<Record<string, string>> = {
   api: "names the API, which is one thing, and calls an operation of it",
   branding: "a mass noun: a project has branding, not brandings",
   settings: "named in the plural already",
-  skills: "named in the plural already",
-  tests: "named in the plural already",
 };
 
 /**

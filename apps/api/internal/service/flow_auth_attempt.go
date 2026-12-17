@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/zitadel/nextgen/internal/domain"
@@ -22,6 +23,9 @@ type FlowAuthAttempts struct {
 	// protection spends the sign-up proof a provisional passkey registration
 	// needs before it creates its user, as a password sign-up does.
 	protection SignupProtection
+	// root is the deployment's root account, which a flow enrolls no
+	// passkey for: configuration manages its credentials (ADR 098 §2).
+	root domain.RootAccount
 }
 
 func NewFlowAuthAttempts(attempts AuthAttemptService, db StatementPool, schemaStore domain.JSONSchemaStore, protection SignupProtection) *FlowAuthAttempts {
@@ -34,6 +38,7 @@ func (a *FlowAuthAttempts) Start(ctx context.Context, in flowengine.CreateAttemp
 	attempt, err := a.attempts.Create(ctx, CreateAuthAttemptInput{
 		ProjectID:      in.ProjectID,
 		SessionID:      in.SessionID,
+		NewSession:     in.NewSession,
 		RequiredChecks: in.RequiredChecks,
 		FlowID:         in.FlowID,
 	})
@@ -44,7 +49,12 @@ func (a *FlowAuthAttempts) Start(ctx context.Context, in flowengine.CreateAttemp
 }
 
 func (a *FlowAuthAttempts) Usable(ctx context.Context, projectID, attemptID string) (bool, error) {
-	attempt, err := a.db.Statements().GetAuthAttemptByID(ctx, projectID, attemptID)
+	attempt, err := loadAuthAttempt(ctx, a.db.Statements(), projectID, attemptID)
+	// A passkey removal deletes the person's attempts in progress, which leaves
+	// the flow as dead as an expired attempt does.
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return false, nil
+	}
 	if err != nil {
 		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
 	}
@@ -52,11 +62,22 @@ func (a *FlowAuthAttempts) Usable(ctx context.Context, projectID, attemptID stri
 }
 
 func (a *FlowAuthAttempts) Completed(ctx context.Context, projectID, attemptID string) (bool, error) {
-	attempt, err := a.db.Statements().GetAuthAttemptByID(ctx, projectID, attemptID)
+	attempt, err := loadAuthAttempt(ctx, a.db.Statements(), projectID, attemptID)
+	// An error, not false: false skips the consent step.
+	if errors.Is(err, domain.ErrAuthAttemptNotFound()) {
+		return false, domain.ErrFlowRestartRequired()
+	}
 	if err != nil {
 		return false, fmt.Errorf("flow auth attempts: read auth attempt: %w", err)
 	}
-	return !attempt.IsExpired() && !attempt.IsHandedOff() && attempt.IsCompleted(), nil
+	// The attempt may be the request's cached one, which Handoff reads next:
+	// this report-only evaluation works on a copy so its decision stays here
+	// and the handoff evaluates, and records, its own.
+	view := *attempt
+	if err := a.attempts.CheckRequirements(ctx, &view, false); err != nil {
+		return false, err
+	}
+	return !view.IsExpired() && !view.IsHandedOff() && view.IsCompleted(), nil
 }
 
 func (a *FlowAuthAttempts) SubmitIdentifier(ctx context.Context, in flowengine.SubmitIdentifierInput) (string, error) {
@@ -174,6 +195,7 @@ func (a *FlowAuthAttempts) issuePasskeyChallenge(ctx context.Context, in floweng
 		AttemptID: in.AttemptID,
 		Challenge: PasskeyChallenge{
 			UserVerification: params.UserVerification,
+			UserSchemaURL:    params.UserSchemaURL,
 			RPID:             params.RPID,
 			RPOrigins:        origins,
 		},
@@ -249,6 +271,9 @@ func (a *FlowAuthAttempts) issuePasskeyRegistrationChallenge(ctx context.Context
 	registrationCh, ok := ch.(*domain.AuthChallengePasskeyRegistration)
 	if !ok {
 		return flowengine.IssuedChallenge{}, fmt.Errorf("flow auth attempts: unexpected registration challenge type %T", ch)
+	}
+	if a.root.Is(in.ProjectID, registrationCh.UserID) {
+		return flowengine.IssuedChallenge{}, domain.ErrUserRootProtected()
 	}
 	options, err := domain.BuildPasskeyCreationOptions(registrationCh)
 	if err != nil {

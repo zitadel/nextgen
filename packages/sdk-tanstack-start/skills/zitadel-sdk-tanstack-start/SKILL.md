@@ -3,8 +3,7 @@ name: zitadel-sdk-tanstack-start
 description: >-
   Integrate Zitadel authentication into an existing or custom TanStack Start app
   with @zitadel/sdk-tanstack-start. Use when the user wants login, logout,
-  session handling, or protected routes in a TanStack Start (React) app and is
-  wiring the SDK by hand rather than letting the CLI scaffold a fresh project —
+  session handling, or protected routes in a TanStack Start (React) app —
   registering the request middleware in `src/start.ts`, guarding a route with a
   server function, or rendering the `ZitadelLogin` / `ZitadelSession` widgets.
 ---
@@ -20,11 +19,11 @@ package is enough.
 
 ## When to use
 
-The `zitadel` CLI (`zitadel setup --framework tanstack-start`) scaffolds
-`src/start.ts`, login/register/profile routes, and `.env.local` into a fresh or
-detected TanStack Start project — prefer it for greenfield work. Reach for
-**this skill** when you are adding auth to an **existing or custom** TanStack
-Start app by hand, or adjusting a scaffolded wiring.
+Use this skill to wire Zitadel sign-in into a TanStack Start app, new or existing, or to
+change a wiring that is already there. It covers the app's code. The project,
+its secret, the env files and the login configuration come from
+`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
+takes you through the whole job and sends you here for the TanStack Start part.
 
 ## Install
 
@@ -38,7 +37,10 @@ Peer deps: `@tanstack/react-start >=1.168.10`, `react >=18`, `react-dom >=18`.
 
 **1. Request middleware.** Register it in `src/start.ts`, the file TanStack Start
 auto-loads, via `requestMiddleware`. Having this file turns off the automatic
-CSRF protection for server functions, so list `createCsrfMiddleware` before auth:
+CSRF protection for server functions, so list `createCsrfMiddleware` before auth.
+When the app already has a `src/start.ts`, keep what it registers: add the two
+middlewares to its `requestMiddleware` list (CSRF first, then auth, before the
+app's own) rather than replacing the file:
 
 ```ts
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
@@ -65,6 +67,12 @@ export const startInstance = createStart(() => ({
 Sessions count only in the app's own project: `projectId`, else
 `ZITADEL_PROJECT_ID`, else `VITE_ZITADEL_PROJECT_ID`. With none set, nobody is
 signed in.
+
+**Pin the dev port.** The project admits the origin the app is served from, so
+run Vite with `--port 3000 --strictPort` (the port of the origin it was created
+with) in the `dev` script. Without `--strictPort` Vite moves to the next free
+port when that one is taken, and sign-in is refused there because that origin
+is not admitted.
 
 The same proxy/verify/protect decision is exported as the framework-agnostic
 `handleZitadelRequest(request, options)` for a custom server entry.
@@ -134,6 +142,9 @@ than assuming.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Import widgets from `/components`, not `/client`.** `/client` only configures the
   SDK and exports no components.
 - **The widgets render nothing on the server and during hydration.** They mount
@@ -163,6 +174,8 @@ than assuming.
   `configureZitadel()` set up in this browser page. A mounted hook also reads
   again when `configureZitadel()` stores a configuration for the first time. The
   README has the result fields and the statuses.
+
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-tanstack-start/components`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 
 - Reading only the signed-in user from components: `useUser` from
   `@zitadel/sdk-tanstack-start/components` (it takes no arguments). It is the

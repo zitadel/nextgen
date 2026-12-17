@@ -1,5 +1,6 @@
 post:
   operationId: createAuthAttemptHandoff
+  x-zitadel-availability: both
   x-zitadel-plane: app
   x-zitadel-returns-secret: true
   summary: Complete an authentication attempt and create a handoff token
@@ -10,6 +11,15 @@ post:
     to the session exchange. Call this after every required factor is verified and
     the attempt is in `completed` state. Otherwise it answers `409` with
     `att.not_completed`: verify the remaining factors, then call again.
+
+    The release the attempt was created under can hold an `authentication`
+    policy, for example with `mfa_enabled`. When the verified factors do not
+    meet that policy, the attempt stays `in_progress` and this call returns
+    `409` with `att.unmet_authentication_requirements`: verify another factor,
+    such as a passkey after a password, then call again. The refusal is
+    recorded as a `policy.evaluate.denied` event, which the webhook of the
+    same name delivers. The event is best-effort, and it is not recorded when
+    the server records no denied decisions.
 
     Exchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60
     seconds to receive the session and its `session_token`. The handoff token is:
@@ -27,6 +37,7 @@ post:
     - oauth2:
         - auth_attempt.write
   parameters:
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/attempt-id.yaml
     - $ref: ../../../../components/parameters/idempotency-key.yaml
       description: |
@@ -42,18 +53,27 @@ post:
           schema:
             $ref: handoff-response.yaml
     '409':
+      $ref: errors/createAuthAttemptHandoff-conflict.yaml
       description: |
         The attempt is not complete (`att.not_completed`). Verify the
         remaining required factors, then call again.
+    '400':
+      $ref: errors/createAuthAttemptHandoff-bad-request.yaml
+    '401':
+      $ref: ../../../../components/responses/unauthorized-response.yaml
+    '404':
+      $ref: errors/createAuthAttemptHandoff-not-found.yaml
+    '500':
+      $ref: ../../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../../components/responses/service-unavailable-response.yaml
+    '403':
+      $ref: errors/createAuthAttemptHandoff-forbidden.yaml
+    default:
+      description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
-          examples:
-            not_completed:
-              summary: The attempt is not complete
-              value:
-                code: att.not_completed
-                message: 'authentication attempt is not completed'
-    default:
-      $ref: createAuthAttemptHandoff-error-response.yaml

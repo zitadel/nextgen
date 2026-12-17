@@ -18,7 +18,7 @@ const (
 // version the server's telemetry reports (instrumentation.service_name and
 // service_version), the release the binary was built as when the version is
 // empty. A log backend that reads these attributes as the line's own
-// (Datadog's service and version) files a line that reaches it some other
+// service and version files a line that reaches it some other
 // way than the server's OTLP export, such as stderr through a log drain,
 // under the service and deployment of the request's spans.
 func NewLogger(h slog.Handler, service, version string) *slog.Logger {

@@ -2,6 +2,8 @@
 
 > **Status:** Planning notes  
 > **Area:** 1 of 4 (see [`README.md`](README.md))
+>
+> **Amended 2026-12-07:** a connection can belong to one Team (a team connection). [ADR 102](../../adrs/102-team-connections.md) holds the decisions, and [Team connections](5-team-connections.md) explains the model. Passages below that describe connections as Project-level only are changed by the stories that implement it.
 
 An Identity Provider (IdP) connection is a tenant-owned configuration file that
 defines how Zitadel interacts with external authentication providers (such as
@@ -22,19 +24,19 @@ surface.
 customize the behavior.
 
 ### File Structure & Identity
-**Location**: One file per connection, stored under `.zitadel/idps/`.
+**Location**: One file per connection, stored under `.zitadel/connections/`.
 
 **Identity** (`slug`): The `slug` is the stable identifier referenced by user
 schemas and flow steps.
 
 **Schema:** Validated against a Zitadel-published JSON Schema (e.g.,
-`idp-connection.json`).
+`connection.json`).
 
 ## Key Decisions
 
 | Decision | Why                                                                                                                                                                                                                                                                                                                    |
 | --- |------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Files under `.zitadel/idps/` | Maintains consistent GitOps surface area.                                                                                                                                                                                                                                                                              |
+| Files under `.zitadel/connections/` | Maintains consistent GitOps surface area.                                                                                                                                                                                                                                                                              |
 | Based on Zitadel-defined JSON Schema | Same pattern as `flow-definition.json`                                                                                                                                                                                                                                                                                 |
 | Validation | Schema checks single-file rules; a separate validator handles cross-file rules.                                                                                                                                                                                                                                        |
 | Protocol details live in a nested `oidc` block | OIDC is the only protocol. A new protocol adds a block instead of restructuring committed files                                                                                                                                                                                                                       |
@@ -209,7 +211,7 @@ non-breaking changes.
 | `is_linking_allowed`, `auto_linking` | When the deferred account-linking journey is designed and implemented. |
 | `creation: auto_only` | When the engine has the error branch for incomplete claims ([Provisioning](#provisioning)). Additive enum value. |
 | `is_auto_update` | When per-property verification state exists |
-| `enabled` | **Not planned.** An unlisted connection is already inert. Furthermore, a config flag is a poor mechanism for an emergency disable (due to release latency, and rollbacks would inadvertently re-enable it). Imperative runtime disabling remains an open point. |
+| `enabled` | **Team connections only** ([ADR 102 §2](../../adrs/102-team-connections.md#2-enabled-switches-a-team-connection-off)). It switches one team connection off. It is not valid on a project connection: an unlisted connection is already inert. A team connection is written through the API and is in no release, so the switch takes effect at once and a rollback does not undo it. For a project connection, imperative runtime disabling remains an open point. |
 | `kind`, `audience`, `default_schema` | **Cut completely.** No identified use case or need. |
 
 ## Claim Mapping
@@ -347,7 +349,7 @@ provisional (see [Open points](#open-points)).
 
 | Rule / Constraint | Severity | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | :--- | :--- |:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| **Slug Uniqueness** | Error | `slug` must be unique across all `.zitadel/idps/` files.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **Slug Uniqueness** | Error | `slug` must be unique across all `.zitadel/connections/` files.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | **Slug Modification** | Error | Cannot change the `slug` on a state-tracked file. A true rename requires creating a new one (see [Lifecycle](#connection-lifecycle)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | **Identity-Critical Revision** | Error | An identity field changed on a state-tracked connection: `protocol`, `subject_claim`, or `oidc.issuer`. Identity links key on the connection id, so the edit would hand existing accounts to whoever holds the same subjects at the new authority. Like slug, these fields are fixed for the life of a connection; a real change is a new connection (see [Lifecycle](#connection-lifecycle)). The explicit OIDC endpoints are not identity fields: a revision may change them, or switch between naming them all and leaving them to discovery, as long as the block stays all or nothing ([Partial Endpoint Block](#validator-rules)). The `issuer` pins the authority on its own, because the `id_token` must carry it as `iss` and discovery must return it ([area 3](3-social-login-flow.md#callback-processing)), so an endpoint change is a repair, not a change of who answers for a subject. State records a content hash, not field values (`ResourceEntry`, `apps/cli/src/lib/sync/types.ts`), so the CLI can name the changed field only by fetching the stored revision; the server's refusal on revise is the authoritative one.                                                                                                                                                  |
 | **File Move** | *Handled* | An orphaned state entry paired with a new file using the same `slug` is treated as a file move. State is rekeyed, and the platform is not touched.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -373,7 +375,7 @@ provisional (see [Open points](#open-points)).
 | **Literal Secret** | Error | A hardcoded `client_secret` is present (returns a friendly error message, though the schema strictly rejects it anyway).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | **Reserved Authorize Parameter** | Error | A `static_authorize_parameters` key names an engine-owned protocol parameter (`client_id`, `redirect_uri`, `response_type`, `scope`, `state`, `nonce`, `code_challenge`, `code_challenge_method`) or one the engine reserves (`response_mode`, `request`, `request_uri`: the callback accepts the query response mode only, and the engine composes the request itself), or a credential (`client_secret`, `client_assertion`). A config override of `state` or `nonce` would silently defeat CSRF and token binding, and a credential here would be committed to source control and appended to the public authorize URL. The schema's `propertyNames` already rejects the keys; this rule restates the failure with a friendly message. |
 | **Cleartext Endpoint** | Error | An endpoint URL (`issuer`, `jwks_uri`, `authorization_endpoint`, `token_endpoint`, `userinfo_endpoint`) is not `https://`. The schema `pattern` already rejects it, with a `http://localhost` / `http://127.0.0.1` exception for local development.                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| **Partial Endpoint Block** | Error | An `oidc` block sets some endpoints but not all. If none of `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` is set, discovery fills them. Otherwise `authorization_endpoint`, `jwks_uri`, and `token_endpoint` are required, plus `userinfo_endpoint` unless `id_token_mapping` is `true`. Setting `userinfo_endpoint` alone under `id_token_mapping` still sets an endpoint and is refused. The CLI checks it at `plan`, so the error surfaces before anything is applied; the server runs the engine's connection parse at create and revise, after the schema, and refuses the document with `400 idp.endpoints_partial`, whose details list the missing endpoints. |
+| **Partial Endpoint Block** | Error | An `oidc` block sets some endpoints but not all. If none of `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` is set, discovery fills them. Otherwise `authorization_endpoint`, `jwks_uri`, and `token_endpoint` are required, plus `userinfo_endpoint` unless `id_token_mapping` is `true`. Setting `userinfo_endpoint` alone under `id_token_mapping` still sets an endpoint and is refused. The CLI checks it at `plan`, so the error surfaces before anything is applied; the server runs the engine's connection parse at create and revise, after the schema, and refuses the document with `400 conn.endpoints_partial`, whose details list the missing endpoints. |
 
 ## Immutability and Revisions
 
@@ -467,6 +469,9 @@ steps (`sso_providers`), always reference connections by their `slug`
       connection with a new ID, and users must sign up again under it.
       Preserving links across an authority change is not included in this
       design.
+      For a team connection this does not work in the first iteration: the
+      email already has an account, so the new connection gives no link
+      ([ADR 102](../../adrs/102-team-connections.md#negative--risks)).
 
 **What a revision may change**: A connection's core identity is defined by its
 slug, its authority, and its subject rule.
@@ -492,9 +497,8 @@ environment serving the request, at the point of use.
 here: `client_id` is wanted at `authorize`, `client_id` and `client_secret` at
 `callback`. Resolving the whole document at `authorize` would decrypt a
 credential that step never uses and hand it to code with no reason to hold it.
-Each step fetches the names it needs (ADR 062 §7 and §9,
-`GetDecryptedVariables`),
-which costs the same — one query plus one key lookup — and keeps the cleartext
+Each step fetches the names it needs from the deployment's frozen set
+(ADR 062 §7 and §9, `secretVariable`), which costs the same — one query plus one key lookup — and keeps the cleartext
 secret out of anything the `authorize` step carries or logs.
 
 This is the pattern the section below was written to constrain, now decided.
@@ -641,12 +645,12 @@ Behaviors this design relies on but does not implement.
 | `is_auto_update` must never silently overwrite a verified property with an unverified value. | [`3-social-login-flow.md`](3-social-login-flow.md) / Engine |
 | Strict linking coverage rules must be enforced when the feature returns. | Deferred account-linking journey |
 | Slug-to-revision resolution must be securely recorded during release-bundle construction. | [#545](https://github.com/zitadel/nextgen/issues/545) bundle constructor, under the [#529](https://github.com/zitadel/nextgen/issues/529) releases epic |
-| The API resolves a slug through the query endpoint (`POST /idps/query` with a `slug` `equals` filter) and strictly enforces uniqueness on creation. There is no get-by-slug endpoint. | Server CRUD API |
+| The API resolves a slug through the query endpoint (`POST /projects/{project_id}/connections/query` with a `slug` `equals` filter) and strictly enforces uniqueness on creation. There is no get-by-slug endpoint. | Server CRUD API |
 | A unique, revision-stable connection id must be established to safely maintain user identity links. | Server CRUD API + Deletion semantics |
-| The identity fields (`protocol`, `subject_claim`, `oidc.issuer`) belong to the connection, not the revision: a revise whose body changes one is refused with `400 idp.field_immutable`. The slug is not compared: it selects the connection, so a body with an existing slug appends a revision and a body with a new slug creates a new connection. The explicit OIDC endpoints stay revisable, all or none (`idp.endpoints_partial`). Hand-authored API writes bypass the CLI check. | Server CRUD API |
+| The identity fields (`protocol`, `subject_claim`, `oidc.issuer`) belong to the connection, not the revision: a revise whose body changes one is refused with `400 conn.field_immutable`. The slug is not compared: it selects the connection, so a body with an existing slug appends a revision and a body with a new slug creates a new connection. The explicit OIDC endpoints stay revisable, all or none (`conn.endpoints_partial`). Hand-authored API writes bypass the CLI check. | Server CRUD API |
 | A resolved client-secret value must be obtainable during the token exchange step. | Deferred secret-store spec (production); the development-runtime env join is [#851](https://github.com/zitadel/nextgen/issues/851) execution work (see [Open Points](#open-points)) |
 | A presence check for each referenced secret, per environment, at release deployment. | Secret-store design ([#534](https://github.com/zitadel/nextgen/issues/534)), under the [#529](https://github.com/zitadel/nextgen/issues/529) releases epic |
-| The server must validate every connection body against `idp-connection.json` at create and revise, before a revision is stored. Client-side validation does not cover hand-authored API writes (ADR 035 keeps direct CRUD first-class), and revisions are immutable, so a stored literal secret could never be scrubbed. | Server CRUD API |
+| The server must validate every connection body against `connection.json` at create and revise, before a revision is stored. Client-side validation does not cover hand-authored API writes (ADR 035 keeps direct CRUD first-class), and revisions are immutable, so a stored literal secret could never be scrubbed. | Server CRUD API |
 | The Go server must mirror and enforce the error-grade cross-resource validator rules where it has the inputs. | Server validator |
 
 ## Open Points
@@ -685,8 +689,12 @@ Behaviors this design relies on but does not implement.
   This mechanism must be per-environment, execute in seconds, and remain immune
   to config rollbacks.
   Because of these requirements, it must be specified as part of the runtime
-  surface, never as a configuration field.
-  Attempts pin a revision at start
+  surface, not as a configuration field.
+  A team connection has its `enabled` field for this: it is written through
+  the API, takes effect at once and is in no release
+  ([ADR 102 §2](../../adrs/102-team-connections.md#2-enabled-switches-a-team-connection-off)).
+  It is not per environment, and it is not checked again at the callback
+  (ADR 102 §5). For a project connection: attempts pin a revision at start
   ([Immutability and Revisions](#immutability-and-revisions)), so the disable is
   checked again at callback; otherwise it takes effect only for new attempts.
 - **Deletion semantics:** A choice must be made between a "refuse-while-pinned"
