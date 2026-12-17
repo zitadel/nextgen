@@ -125,6 +125,10 @@ var payloadByEventType = map[string]string{
 
 	"claim.challenge_created": "claim-challenge-created-payload.yaml",
 	"claim.completed":         "claim-completed-payload.yaml",
+
+	"cell.created":   "cell-created-payload.yaml",
+	"cell.joined":    "cell-key-payload.yaml",
+	"cell.key_added": "cell-key-payload.yaml",
 }
 
 // webhookTag groups the webhooks; the spec root declares it.
@@ -309,6 +313,13 @@ var webhookByEventType = map[string]webhookDoc{
 	"claim.completed": {description: "A claim of the project finished: the challenge completed and the owning " +
 		"team's role assignment was written. The `entity_id` is the challenge's stored hash; the payload names the team. " +
 		"The role assignment itself is recorded as `role_assignment.created`."},
+
+	"cell.created": {description: "A platform admin added a cell, which is pending until it joins. Recorded in " +
+		"the platform project; the join token never appears."},
+	"cell.joined": {description: "A cell joined the platform with its one-time join token and its first public " +
+		"key, and is active. Recorded in the platform project, with the system as actor."},
+	"cell.key_added": {description: "A cell added a newer public key, signed with a key it had; its older keys " +
+		"retire at `retire_after`. Recorded in the platform project, with the system as actor."},
 }
 
 func main() {

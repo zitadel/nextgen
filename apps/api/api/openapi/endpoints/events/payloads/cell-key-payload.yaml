@@ -1,0 +1,14 @@
+title: CellKeyPayload
+type: object
+description: Payload for `cell.joined` and `cell.key_added` events.
+properties:
+  cell_id:
+    type: string
+    description: The cell's id.
+  key_id:
+    type: string
+    description: The RFC 7638 thumbprint of the public key the cell signs with from now.
+  retire_after:
+    type: string
+    format: date-time
+    description: For `cell.key_added`, when the cell's older keys stop being accepted.

@@ -1,0 +1,25 @@
+type: object
+title: CreateCellRequest
+additionalProperties: false
+required:
+  - id
+  - jurisdiction
+  - url
+properties:
+  id:
+    type: string
+    description: The cell's id, 2 to 16 lowercase letters or digits, starting with a letter. Used once.
+    pattern: '^[a-z][a-z0-9]{1,15}$'
+    x-zitadel-pattern-message: 'must be a cell ID: 2 to 16 lowercase letters or digits, starting with a letter'
+    example: us1
+  jurisdiction:
+    type: string
+    description: Where the cell keeps its projects' data, 2 to 8 lowercase letters.
+    pattern: '^[a-z]{2,8}$'
+    x-zitadel-pattern-message: 'must be a jurisdiction: 2 to 8 lowercase letters'
+    example: us
+  url:
+    type: string
+    format: uri
+    description: Where the cell is served, an absolute http or https URL with no path.
+    example: https://us1.example.com

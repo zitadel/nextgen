@@ -1,0 +1,11 @@
+type: object
+title: ListCellsResponse
+additionalProperties: false
+required:
+  - cells
+properties:
+  cells:
+    type: array
+    description: Every cell of the deployment, oldest first.
+    items:
+      $ref: cell.yaml

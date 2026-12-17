@@ -688,6 +688,7 @@ func holdsSessionToProject(operation api.OperationName) bool {
 // tells a deactivated user from an anonymous session.
 var sessionCookieOperations = map[api.OperationName]bool{
 	api.CreatePlatformAdminOperation:   true,
+	api.CreateCellOperation:            true,
 	api.DeletePlatformAdminOperation:   true,
 	api.GetMySessionOperation:          true,
 	api.GetMySessionCsrfTokenOperation: true,
@@ -718,6 +719,8 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.ListPlatformAdminsOperation:   true,
 	api.CreatePlatformAdminOperation:  true,
 	api.DeletePlatformAdminOperation:  true,
+	api.ListCellsOperation:            true,
+	api.CreateCellOperation:           true,
 	api.CreateRoleAssignmentOperation: true,
 	api.GetRoleAssignmentOperation:    true,
 	api.DeleteRoleAssignmentOperation: true,

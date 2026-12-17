@@ -109,6 +109,18 @@ type CancelInvitationRes interface {
 	cancelInvitationRes()
 }
 
+type CellCreatedRes interface {
+	cellCreatedRes()
+}
+
+type CellJoinedRes interface {
+	cellJoinedRes()
+}
+
+type CellKeyAddedRes interface {
+	cellKeyAddedRes()
+}
+
 type ClaimChallengeCreatedRes interface {
 	claimChallengeCreatedRes()
 }
@@ -139,6 +151,10 @@ type CreateAuthAttemptHandoffRes interface {
 
 type CreateAuthAttemptRes interface {
 	createAuthAttemptRes()
+}
+
+type CreateCellRes interface {
+	createCellRes()
 }
 
 type CreateDeploymentRes interface {
@@ -599,6 +615,10 @@ type InvitationRejectedRes interface {
 
 type ListBrandingRes interface {
 	listBrandingRes()
+}
+
+type ListCellsRes interface {
+	listCellsRes()
 }
 
 type ListDeploymentVariablesRes interface {

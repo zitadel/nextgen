@@ -81,6 +81,8 @@ const NOT_CALLED: Readonly<Record<string, string>> = {
   // lists them.
   createPlatformAdmin: "takes the console session alone (ADR 098 §3); a token is refused",
   deletePlatformAdmin: "takes the console session alone (ADR 098 §3); a token is refused",
+  createCell:
+    "answers a join token and takes the console session alone (ADR 102 §7); a token is refused",
   // These two are reached by nothing in the CLI at all — not the registry, not
   // `zitadel claim`. Either the claim flow is incomplete or they are dead
   // generated surface; recorded as a question rather than implied to be owned.
@@ -280,6 +282,9 @@ const STANDALONE: Readonly<Record<string, readonly string[]>> = {
   // The platform admins act as the signed-in person on the platform alone,
   // and only list: their writes take the console session (ADR 098 §3).
   admins: ["platform/admin/list"],
+  // The cells, likewise: adding one answers its join token, which takes the
+  // console session (ADR 102 §7, the class of ADR 098 §3).
+  cells: ["platform/cell/list"],
 };
 
 /**
@@ -359,6 +364,7 @@ const standaloneCommandOperations = async (): Promise<ReadonlyMap<string, Readon
     personalAccessTokens: ["services/personal-access-token.ts"],
     teamMemberships: ["services/team.ts", "services/user.ts"],
     admins: ["services/platform-admin.ts"],
+    cells: ["services/platform-cell.ts"],
   };
   return new Map(
     await Promise.all(
