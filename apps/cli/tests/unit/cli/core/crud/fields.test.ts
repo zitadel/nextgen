@@ -1,6 +1,6 @@
 import {
   CreateRoleAssignmentBody,
-  PublishIdpBody,
+  PublishConnectionBody,
   CreateTeamBody,
   CreateUserBody,
   UpdateProjectBody,
@@ -86,20 +86,20 @@ describe("describeBody", () => {
   });
 
   it("addresses the document under a root rather than the request around it", () => {
-    const fields = byName(PublishIdpBody, { root: "idp" });
+    const fields = byName(PublishConnectionBody, { root: "idp" });
     expect(fields.slug?.flag).toBe("slug");
     expect(fields["oidc.client_id"]?.flag).toBe("oidc-client-id");
     expect(fields["idp.slug"]).toBeUndefined();
   });
 
   it("gives every leaf of a connection a flag of its own", () => {
-    const fields = describeBody(PublishIdpBody, { root: "idp" });
+    const fields = describeBody(PublishConnectionBody, { root: "idp" });
     expect(fields.length).toBe(23);
     expect(fields.every((field) => field.flag !== undefined)).toBe(true);
   });
 
   it("makes a field required with its optional object, not with every body", () => {
-    const fields = byName(PublishIdpBody, { root: "idp" });
+    const fields = byName(PublishConnectionBody, { root: "idp" });
     expect(fields["oidc.issuer"]).toMatchObject({ required: false, requiredWith: ["oidc"] });
     // Optional within the block too, so nothing makes it required.
     expect(fields["oidc.jwks_uri"]?.requiredWith).toBeUndefined();
@@ -117,7 +117,7 @@ describe("describeBody", () => {
   });
 
   it("reads lists, booleans, integers and defaults from the schema", () => {
-    const connection = byName(PublishIdpBody, { root: "idp" });
+    const connection = byName(PublishConnectionBody, { root: "idp" });
     expect(connection["oidc.scopes"]).toMatchObject({ kind: "list", item: "string" });
     expect(connection["oidc.pkce_enabled"]).toMatchObject({
       kind: "boolean",
@@ -199,14 +199,14 @@ describe("bodyFieldFlags", () => {
   });
 
   it("groups nested flags by their object and says what makes them required", () => {
-    const flags = flagsOf(PublishIdpBody, { root: "idp" });
+    const flags = flagsOf(PublishConnectionBody, { root: "idp" });
     expect(flags["oidc-issuer"]?.helpGroup).toBe("OIDC FIELD");
     expect(flags["oidc-issuer"]?.description).toMatch(/^\(required with oidc\.\*\) /);
     expect(flags["provisioning-creation"]?.helpGroup).toBe("PROVISIONING FIELD");
   });
 
   it("lets a boolean be turned off, and a list take one value per use", () => {
-    const flags = flagsOf(PublishIdpBody, { root: "idp" });
+    const flags = flagsOf(PublishConnectionBody, { root: "idp" });
     expect(flags["oidc-pkce-enabled"]).toMatchObject({ type: "boolean", allowNo: true });
     expect(flags["oidc-scopes"]).toMatchObject({ multiple: true });
   });
@@ -267,7 +267,7 @@ describe("bodyFromFlags", () => {
   it("nests a nested field's value at its path", () => {
     expect(
       bodyFromFlags(
-        describeBody(PublishIdpBody, { root: "idp" }),
+        describeBody(PublishConnectionBody, { root: "idp" }),
         asRead({
           slug: "acme",
           "oidc-issuer": "https://sso.acme.example",
@@ -338,7 +338,7 @@ describe("bodyFromFlags", () => {
   it("keeps a string where a record's values may be a string or something else", async () => {
     // `verified_claims` takes a claim name or `true`; `email=true` names a
     // claim called "true", and `email:=true` is the boolean.
-    const fields = describeBody(PublishIdpBody, { root: "idp" });
+    const fields = describeBody(PublishConnectionBody, { root: "idp" });
     expect(await read(fields, { "verified-claims": ["email=true", "phone:=true"] })).toEqual({
       verified_claims: { email: "true", phone: true },
     });

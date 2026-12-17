@@ -1470,7 +1470,7 @@ describe("api-mock idp connections and variables", () => {
   }
 
   async function putIdp(projectId: string, idp: object): Promise<Response> {
-    return fetch(`${API}/projects/${projectId}/idps`, {
+    return fetch(`${API}/projects/${projectId}/connections`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ idp }),
@@ -1580,10 +1580,10 @@ describe("api-mock idp connections and variables", () => {
     const other = await newProject("idp-read-other");
     const created = (await (await putIdp(mine, connection())).json()) as { id: string };
 
-    const ok = await fetch(`${API}/projects/${mine}/idps/${created.id}`);
+    const ok = await fetch(`${API}/projects/${mine}/connections/${created.id}`);
     expect(ok.status).toBe(200);
 
-    const foreign = await fetch(`${API}/projects/${other}/idps/${created.id}`);
+    const foreign = await fetch(`${API}/projects/${other}/connections/${created.id}`);
     expect(foreign.status).toBe(404);
     expect(((await foreign.json()) as { code: string }).code).toBe("idp.not_found");
   });
@@ -1594,11 +1594,11 @@ describe("api-mock idp connections and variables", () => {
     await putIdp(mine, connection());
     await putIdp(other, connection({ slug: "github", template: "github" }));
 
-    const res = await fetch(`${API}/projects/${mine}/idps/query`, { method: "POST" });
+    const res = await fetch(`${API}/projects/${mine}/connections/query`, { method: "POST" });
 
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { idps: { slug: string }[] };
-    expect(body.idps.map((i) => i.slug)).toEqual(["google"]);
+    const body = (await res.json()) as { connections: { slug: string }[] };
+    expect(body.connections.map((i) => i.slug)).toEqual(["google"]);
   });
 
   test("stores a variable and reads it back", async () => {
@@ -1748,14 +1748,14 @@ describe("api-mock idp and variable contract details", () => {
   }
 
   const putIdp = (projectId: string, idp: object) =>
-    fetch(`${API}/projects/${projectId}/idps`, {
+    fetch(`${API}/projects/${projectId}/connections`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ idp }),
     });
 
-  const queryIdps = (projectId: string, body: object) =>
-    fetch(`${API}/projects/${projectId}/idps/query`, {
+  const queryConnections = (projectId: string, body: object) =>
+    fetch(`${API}/projects/${projectId}/connections/query`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -1810,12 +1810,12 @@ describe("api-mock idp and variable contract details", () => {
     await putIdp(projectId, base);
     await putIdp(projectId, { ...base, slug: "acme", template: "oidc-generic" });
 
-    const res = await queryIdps(projectId, {
+    const res = await queryConnections(projectId, {
       filter: [{ field: "slug", operation: "equals", value: "acme" }],
     });
 
-    const body = (await res.json()) as { idps: { slug: string }[] };
-    expect(body.idps.map((i) => i.slug)).toEqual(["acme"]);
+    const body = (await res.json()) as { connections: { slug: string }[] };
+    expect(body.connections.map((i) => i.slug)).toEqual(["acme"]);
   });
 
   test("honours limit and sort direction", async () => {
@@ -1823,19 +1823,19 @@ describe("api-mock idp and variable contract details", () => {
     await putIdp(projectId, base);
     await putIdp(projectId, { ...base, slug: "acme", template: "oidc-generic" });
 
-    const res = await queryIdps(projectId, {
+    const res = await queryConnections(projectId, {
       limit: 1,
       sorting: { field: "slug", direction: "desc" },
     });
 
-    const body = (await res.json()) as { idps: { slug: string }[] };
-    expect(body.idps.map((i) => i.slug)).toEqual(["google"]);
+    const body = (await res.json()) as { connections: { slug: string }[] };
+    expect(body.connections.map((i) => i.slug)).toEqual(["google"]);
   });
 
   test("rejects a malformed query body rather than ignoring it", async () => {
     const projectId = await newProject("idp-badquery");
 
-    const res = await queryIdps(projectId, { limit: "lots" });
+    const res = await queryConnections(projectId, { limit: "lots" });
 
     expect(res.status).toBe(400);
   });
@@ -2135,13 +2135,13 @@ describe("api-mock releases and deployments", () => {
     // The connection is the project's now, created by the build rather than by
     // a separate write before it.
     const listed = (await (
-      await fetch(`${API}/projects/${project.id}/idps/query`, {
+      await fetch(`${API}/projects/${project.id}/connections/query`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify({}),
       })
-    ).json()) as { idps: { slug: string }[] };
-    expect(listed.idps.map((idp) => idp.slug)).toEqual(["google"]);
+    ).json()) as { connections: { slug: string }[] };
+    expect(listed.connections.map((idp) => idp.slug)).toEqual(["google"]);
 
     // A changed document revises the same connection, so the slug keeps
     // pointing at it rather than a second one appearing.
@@ -2149,13 +2149,13 @@ describe("api-mock releases and deployments", () => {
       bundle: { schemas: [], flow_definitions: [], idps: [connection("${{ B }}")] },
     });
     const again = (await (
-      await fetch(`${API}/projects/${project.id}/idps/query`, {
+      await fetch(`${API}/projects/${project.id}/connections/query`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${project.secret}` },
         body: JSON.stringify({}),
       })
-    ).json()) as { idps: { slug: string }[] };
-    expect(again.idps).toHaveLength(1);
+    ).json()) as { connections: { slug: string }[] };
+    expect(again.connections).toHaveLength(1);
   });
 
   test("pins a bundled application and serves the revision it pins", async () => {

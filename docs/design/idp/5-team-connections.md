@@ -99,7 +99,7 @@ API contract story adds them
 ### The connection names the Team
 
 ```http
-POST /projects/<id of the app's Project>/idps HTTP/1.1
+POST /projects/<id of the app's Project>/connections HTTP/1.1
 
 {
   "idp": {
@@ -128,7 +128,7 @@ two kinds differ in how they are written:
 | | Project connection | Team connection |
 | --- | --- | --- |
 | Where it lives | A file in `.zitadel/idps/` | On the server only |
-| Who writes it | `zitadel deploy` | `POST /projects/{project_id}/idps`, the call behind `zitadel idp create` |
+| Who writes it | `zitadel deploy` | `POST /projects/{project_id}/connections`, the call behind `zitadel connection create` |
 | Which revision a sign-in uses | The one the live release holds | The newest one |
 | The provider's client secret | A project variable that the file names | Sent with the write, stored beside the connection |
 
@@ -190,7 +190,7 @@ write carries the secret:
   keeps it. So switching a connection off does not need the secret again.
 - A team connection holds no reference to a project variable. Its
   `client_id` is written out, and the server refuses a reference there.
-- `publishIdp` gets the mark `x-zitadel-takes-secret`, as ADR 094 §5 asks for
+- `publishConnection` gets the mark `x-zitadel-takes-secret`, as ADR 094 §5 asks for
   an operation whose body holds a secret. The mark is on the operation, so
   it also holds for a write of a project connection.
 - A sign-in that is in flight while the secret or the `client_id` is
@@ -612,7 +612,7 @@ leaves it out. The server rejects the field on a project connection.
 is switched off as today: remove its slug from the schema and from the flow.
 
 A change of `enabled` is a new revision of the connection, written with
-`POST /projects/{project_id}/idps`. It takes effect at once, for every sign-in that starts after
+`POST /projects/{project_id}/connections`. It takes effect at once, for every sign-in that starts after
 the write. No deployment is needed.
 
 Before this change, the IdP notes said two things about such a field:
@@ -742,7 +742,7 @@ For the people who build the stories. Paths are relative to `apps/api`.
 | A release holds one revision per resource. | `Pointers` of `Release` in `internal/domain/release.go` |
 | A connection gets into a release when the deployment sends its file, or when a schema or a step names its slug. A release holds at most 50 resources. | `Build`, `autoPinReferences` and `maxReleasePointers` in `internal/service/release_build.go` |
 | A sign-in finds a connection only through the release today. | `pinnedIDPConnection` in `internal/service/flow_sso_provider_resolver.go` |
-| `POST /projects/{project_id}/idps` creates a connection, or a new revision when the slug exists. | `publishIdp` in `api/openapi/endpoints/idps/methods.yaml` |
+| `POST /projects/{project_id}/connections` creates a connection, or a new revision when the slug exists. | `publishConnection` in `api/openapi/endpoints/connections/methods.yaml` |
 | A deployment freezes the project's variables, and the callback reads the client secret from that set. | `resolveDeploymentVariableSet` in `internal/service/deployment_variables.go`, `resolveClientSecret` in `internal/service/flow_sso_callback.go` |
 | An application is declared in a release or registered through the API. | `IsDeclared` in `internal/domain/application.go` |
 | A user that a Team owns. | `CreateUserInput.LifecycleOwnerTeamID` in `internal/service/user.go` |

@@ -15023,10 +15023,10 @@ func (*BadRequestResponse) getApplicationRes()                  {}
 func (*BadRequestResponse) getApplicationRevisionRes()          {}
 func (*BadRequestResponse) getAuthAttemptRes()                  {}
 func (*BadRequestResponse) getBrandingRes()                     {}
+func (*BadRequestResponse) getConnectionRes()                   {}
+func (*BadRequestResponse) getConnectionRevisionRes()           {}
 func (*BadRequestResponse) getDelegationRes()                   {}
 func (*BadRequestResponse) getDeploymentRes()                   {}
-func (*BadRequestResponse) getIdpRes()                          {}
-func (*BadRequestResponse) getIdpRevisionRes()                  {}
 func (*BadRequestResponse) getInvitationRes()                   {}
 func (*BadRequestResponse) getLiveRes()                         {}
 func (*BadRequestResponse) getMyPasswordStateRes()              {}
@@ -15044,10 +15044,10 @@ func (*BadRequestResponse) getPlatformApplicationRes()          {}
 func (*BadRequestResponse) getPlatformApplicationRevisionRes()  {}
 func (*BadRequestResponse) getPlatformAuthAttemptRes()          {}
 func (*BadRequestResponse) getPlatformBrandingRes()             {}
+func (*BadRequestResponse) getPlatformConnectionRes()           {}
+func (*BadRequestResponse) getPlatformConnectionRevisionRes()   {}
 func (*BadRequestResponse) getPlatformDelegationRes()           {}
 func (*BadRequestResponse) getPlatformDeploymentRes()           {}
-func (*BadRequestResponse) getPlatformIdpRes()                  {}
-func (*BadRequestResponse) getPlatformIdpRevisionRes()          {}
 func (*BadRequestResponse) getPlatformOAuthSettingsRes()        {}
 func (*BadRequestResponse) getPlatformPolicyRes()               {}
 func (*BadRequestResponse) getPlatformPolicyRevisionRes()       {}
@@ -15075,9 +15075,9 @@ func (*BadRequestResponse) getUserPasswordStateRes()            {}
 func (*BadRequestResponse) getUserRes()                         {}
 func (*BadRequestResponse) getVariableRes()                     {}
 func (*BadRequestResponse) listBrandingRes()                    {}
+func (*BadRequestResponse) listConnectionRevisionsRes()         {}
 func (*BadRequestResponse) listDeploymentVariablesRes()         {}
 func (*BadRequestResponse) listDeploymentsRes()                 {}
-func (*BadRequestResponse) listIdpRevisionsRes()                {}
 func (*BadRequestResponse) listInvitationsRes()                 {}
 func (*BadRequestResponse) listMyConsentsRes()                  {}
 func (*BadRequestResponse) listMyIdentityLinksRes()             {}
@@ -15091,9 +15091,9 @@ func (*BadRequestResponse) listMyProjectsRes()                  {}
 func (*BadRequestResponse) listMyTeamsRes()                     {}
 func (*BadRequestResponse) listPlatformAdminsRes()              {}
 func (*BadRequestResponse) listPlatformBrandingRes()            {}
+func (*BadRequestResponse) listPlatformConnectionRevisionsRes() {}
 func (*BadRequestResponse) listPlatformDeploymentVariablesRes() {}
 func (*BadRequestResponse) listPlatformDeploymentsRes()         {}
-func (*BadRequestResponse) listPlatformIdpRevisionsRes()        {}
 func (*BadRequestResponse) listPlatformPoliciesRes()            {}
 func (*BadRequestResponse) listPlatformPolicyRevisionsRes()     {}
 func (*BadRequestResponse) listPlatformPreviewsRes()            {}
@@ -15114,11 +15114,11 @@ func (*BadRequestResponse) listUserTeamsRes()                   {}
 func (*BadRequestResponse) listVariablesRes()                   {}
 func (*BadRequestResponse) lookupInvitationRes()                {}
 func (*BadRequestResponse) queryApplicationsRes()               {}
+func (*BadRequestResponse) queryConnectionsRes()                {}
 func (*BadRequestResponse) queryDelegationsRes()                {}
-func (*BadRequestResponse) queryIdpsRes()                       {}
 func (*BadRequestResponse) queryPlatformApplicationsRes()       {}
+func (*BadRequestResponse) queryPlatformConnectionsRes()        {}
 func (*BadRequestResponse) queryPlatformDelegationsRes()        {}
-func (*BadRequestResponse) queryPlatformIdpsRes()               {}
 func (*BadRequestResponse) queryPlatformTeamsRes()              {}
 func (*BadRequestResponse) queryPlatformUsersRes()              {}
 func (*BadRequestResponse) queryTeamsRes()                      {}
@@ -20840,10 +20840,10 @@ type ConfigurationBundle struct {
 	Schemas []ConfigurationBundleSchemasItem `json:"schemas"`
 	// Flow definitions, one per `.zitadel/flows/*.json`.
 	FlowDefinitions []FlowDefinition `json:"flow_definitions"`
-	// IdP connections, one per `.zitadel/idps/<slug>.json`, each the connection document `POST /idps`
-	// takes as `idp`. Secrets appear only as `${{ NAME }}` references to variables, never as values, so a
-	// bundle carries no credentials.
-	Idps []IdpConnection `json:"idps"`
+	// IdP connections, one per `.zitadel/connections/<slug>.json`, each the connection document
+	// `POST /connections` takes as `idp`. Secrets appear only as `${{ NAME }}` references to variables,
+	// never as values, so a bundle carries no credentials.
+	Idps []Connection `json:"idps"`
 	// Declared applications, one per `.zitadel/applications/<slug>.json`, each the document
 	// `POST /applications` takes as `application`. The handle is `slug`. A release is the only writer of a
 	// declared application: the build refuses a slug an application registered through
@@ -20899,7 +20899,7 @@ func (s *ConfigurationBundle) GetFlowDefinitions() []FlowDefinition {
 }
 
 // GetIdps returns the value of Idps.
-func (s *ConfigurationBundle) GetIdps() []IdpConnection {
+func (s *ConfigurationBundle) GetIdps() []Connection {
 	return s.Idps
 }
 
@@ -20934,7 +20934,7 @@ func (s *ConfigurationBundle) SetFlowDefinitions(val []FlowDefinition) {
 }
 
 // SetIdps sets the value of Idps.
-func (s *ConfigurationBundle) SetIdps(val []IdpConnection) {
+func (s *ConfigurationBundle) SetIdps(val []Connection) {
 	s.Idps = val
 }
 
@@ -21024,6 +21024,788 @@ func (s ConfigurationBundleSchemasItem) GetSchemaURL() (v SchemaURL, ok bool) {
 func NewSchemaURLConfigurationBundleSchemasItem(v SchemaURL) ConfigurationBundleSchemasItem {
 	var s ConfigurationBundleSchemasItem
 	s.SetSchemaURL(v)
+	return s
+}
+
+// Ref: #
+type Connection struct {
+	// Editor affordance: path or URL of this schema so editors validate and autocomplete the file
+	// (scaffolded connection files point at `.zitadel/meta/idp-connection.json`). Ignored by the platform.
+	Schema OptString `json:"$schema"`
+	// Stable identifier of the identity provider. User schemas (`x-auth-methods.sso.providers`) and flow
+	// steps (`sso_providers`) reference it. Unique within the project.
+	Slug     string                `json:"slug"`
+	Protocol OptConnectionProtocol `json:"protocol"`
+	// A hint for rendering the provider (logo, colors). It also lets a client's `idp_hint` (such as
+	// `claude`) name the connection when one connection on the step has this template. It carries no
+	// protocol behavior: behavior comes only from the protocol blocks.
+	Template OptString `json:"template"`
+	// Shown to the user on the sign-in button.
+	DisplayName string `json:"display_name"`
+	// The claim (a named piece of user data the provider returns) that carries the provider's stable
+	// subject identifier. Optional; the server uses `sub`, as the OIDC specification defines. Override it
+	// where `sub` is pairwise, for example Entra `oid`.
+	SubjectClaim OptString `json:"subject_claim"`
+	// Maps user schema property names (keys) to provider claim names (values). A value is an exact
+	// top-level claim key: no path syntax, and a dot is part of the key, so nested claims (OIDC `address`)
+	// are not addressable yet. `$`-prefixed strings and non-string values are reserved for future mapping
+	// forms. Add properties defined in the user schemas; unmatched entries are ignored.
+	ClaimMapping OptConnectionClaimMapping `json:"claim_mapping"`
+	// Maps a verifiable user schema property to its verification source: a claim name (read the claim) or
+	// the literal `true` (trust this provider unconditionally). Values starting with `$` are reserved for
+	// future sources. Distinct from `claim_mapping`, which carries values, not verification state.
+	VerifiedClaims OptConnectionVerifiedClaims `json:"verified_claims"`
+	// How far this provider's data is trusted. `creation` defines what happens to a subject that has no
+	// account yet. With `disabled`, a user is not created. With `auto`, the user is created without a
+	// collection step (the step that asks the user for missing data) when the mapped claims fill every
+	// required property of the schema. A required property with an `x-unique` scope must also arrive
+	// verified according to `verified_claims`. When a required property is missing or such a property is
+	// unverified, the collection step is shown instead, prefilled with the claims. Gating on other
+	// properties is not available yet. These are not available yet either: the `auto_only` value, which
+	// creates the user from complete claims or fails without collecting; the linking policy
+	// (`is_linking_allowed`, `auto_linking`), together with the account-linking journey; and
+	// `is_auto_update`, together with per-property verification state.
+	Provisioning OptConnectionProvisioning `json:"provisioning"`
+	// OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its
+	// `.well-known` document). A provider that exposes no `.well-known` document names them all instead:
+	// `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless
+	// `id_token_mapping` is set. Setting any endpoint without the others is rejected with
+	// `idp.endpoints_partial`; set all of them or none.
+	Oidc OptConnectionOidc `json:"oidc"`
+	// Cross App Access settings: an issuer whose identity assertions (ID-JAG, the identity assertion JWT
+	// authorization grant) get tokens for the project's users with the JWT bearer grant (RFC 7523). It may
+	// sit on a sign-in connection, such as a company's Okta that also issues ID-JAGs, or alone on a
+	// connection without `protocol`, such as a Claude organization's
+	// `https://identity.anthropic.com/issuers/<id>`. On the platform project, it lets that organization's
+	// people use Zitadel's MCP endpoint, read-only, as their own platform users. It creates no users. An
+	// assertion names its user by `email`: an active user of the project whose email is that address, at
+	// one of `domains`. A revision that changes this block, or drops it, revokes every delegation granted
+	// on the connection's assertions; a revision that leaves it as it was revokes none.
+	IDJag OptConnectionIDJag `json:"id_jag"`
+}
+
+// GetSchema returns the value of Schema.
+func (s *Connection) GetSchema() OptString {
+	return s.Schema
+}
+
+// GetSlug returns the value of Slug.
+func (s *Connection) GetSlug() string {
+	return s.Slug
+}
+
+// GetProtocol returns the value of Protocol.
+func (s *Connection) GetProtocol() OptConnectionProtocol {
+	return s.Protocol
+}
+
+// GetTemplate returns the value of Template.
+func (s *Connection) GetTemplate() OptString {
+	return s.Template
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *Connection) GetDisplayName() string {
+	return s.DisplayName
+}
+
+// GetSubjectClaim returns the value of SubjectClaim.
+func (s *Connection) GetSubjectClaim() OptString {
+	return s.SubjectClaim
+}
+
+// GetClaimMapping returns the value of ClaimMapping.
+func (s *Connection) GetClaimMapping() OptConnectionClaimMapping {
+	return s.ClaimMapping
+}
+
+// GetVerifiedClaims returns the value of VerifiedClaims.
+func (s *Connection) GetVerifiedClaims() OptConnectionVerifiedClaims {
+	return s.VerifiedClaims
+}
+
+// GetProvisioning returns the value of Provisioning.
+func (s *Connection) GetProvisioning() OptConnectionProvisioning {
+	return s.Provisioning
+}
+
+// GetOidc returns the value of Oidc.
+func (s *Connection) GetOidc() OptConnectionOidc {
+	return s.Oidc
+}
+
+// GetIDJag returns the value of IDJag.
+func (s *Connection) GetIDJag() OptConnectionIDJag {
+	return s.IDJag
+}
+
+// SetSchema sets the value of Schema.
+func (s *Connection) SetSchema(val OptString) {
+	s.Schema = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *Connection) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetProtocol sets the value of Protocol.
+func (s *Connection) SetProtocol(val OptConnectionProtocol) {
+	s.Protocol = val
+}
+
+// SetTemplate sets the value of Template.
+func (s *Connection) SetTemplate(val OptString) {
+	s.Template = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *Connection) SetDisplayName(val string) {
+	s.DisplayName = val
+}
+
+// SetSubjectClaim sets the value of SubjectClaim.
+func (s *Connection) SetSubjectClaim(val OptString) {
+	s.SubjectClaim = val
+}
+
+// SetClaimMapping sets the value of ClaimMapping.
+func (s *Connection) SetClaimMapping(val OptConnectionClaimMapping) {
+	s.ClaimMapping = val
+}
+
+// SetVerifiedClaims sets the value of VerifiedClaims.
+func (s *Connection) SetVerifiedClaims(val OptConnectionVerifiedClaims) {
+	s.VerifiedClaims = val
+}
+
+// SetProvisioning sets the value of Provisioning.
+func (s *Connection) SetProvisioning(val OptConnectionProvisioning) {
+	s.Provisioning = val
+}
+
+// SetOidc sets the value of Oidc.
+func (s *Connection) SetOidc(val OptConnectionOidc) {
+	s.Oidc = val
+}
+
+// SetIDJag sets the value of IDJag.
+func (s *Connection) SetIDJag(val OptConnectionIDJag) {
+	s.IDJag = val
+}
+
+// Maps user schema property names (keys) to provider claim names (values). A value is an exact
+// top-level claim key: no path syntax, and a dot is part of the key, so nested claims (OIDC `address`)
+// are not addressable yet. `$`-prefixed strings and non-string values are reserved for future mapping
+// forms. Add properties defined in the user schemas; unmatched entries are ignored.
+type ConnectionClaimMapping map[string]string
+
+func (s *ConnectionClaimMapping) init() ConnectionClaimMapping {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// The field to filter or sort identity providers by, one of:
+//
+//   - `slug`: unique within the project. `equals` returns the newest revision of that identity provider
+//   - `created_at`: RFC3339 timestamp
+//
+// Ref: #
+type ConnectionFilterField string
+
+const (
+	ConnectionFilterFieldSlug      ConnectionFilterField = "slug"
+	ConnectionFilterFieldCreatedAt ConnectionFilterField = "created_at"
+)
+
+// AllValues returns all ConnectionFilterField values.
+func (ConnectionFilterField) AllValues() []ConnectionFilterField {
+	return []ConnectionFilterField{
+		ConnectionFilterFieldSlug,
+		ConnectionFilterFieldCreatedAt,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionFilterField) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionFilterFieldSlug:
+		return []byte(s), nil
+	case ConnectionFilterFieldCreatedAt:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionFilterField) UnmarshalText(data []byte) error {
+	switch ConnectionFilterField(data) {
+	case ConnectionFilterFieldSlug:
+		*s = ConnectionFilterFieldSlug
+		return nil
+	case ConnectionFilterFieldCreatedAt:
+		*s = ConnectionFilterFieldCreatedAt
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Cross App Access settings: an issuer whose identity assertions (ID-JAG, the identity assertion JWT
+// authorization grant) get tokens for the project's users with the JWT bearer grant (RFC 7523). It may
+// sit on a sign-in connection, such as a company's Okta that also issues ID-JAGs, or alone on a
+// connection without `protocol`, such as a Claude organization's
+// `https://identity.anthropic.com/issuers/<id>`. On the platform project, it lets that organization's
+// people use Zitadel's MCP endpoint, read-only, as their own platform users. It creates no users. An
+// assertion names its user by `email`: an active user of the project whose email is that address, at
+// one of `domains`. A revision that changes this block, or drops it, revokes every delegation granted
+// on the connection's assertions; a revision that leaves it as it was revokes none.
+type ConnectionIDJag struct {
+	// The assertions' `iss`, compared as an exact string. Their keys come from the issuer's discovery
+	// document (`.well-known/openid-configuration`). Fixed while the block is there; a project trusts an
+	// issuer on one connection at most. Set it even where it equals `oidc.issuer`: an Okta org can issue
+	// the assertions while people sign in through one of its custom authorization servers.
+	Issuer string `json:"issuer"`
+	// The email domains whose users the issuer may name, compared exactly with the part of the assertion's
+	// `email` after the `@`, lowercased: `example.com` does not cover `sub.example.com`. An assertion for
+	// an address elsewhere gets no token, even when a user has it.
+	Domains []string `json:"domains"`
+	// Whether assertions of the issuer get tokens. `false` turns the connection off; the revision that
+	// does so also revokes its delegations.
+	Enabled OptBool `json:"enabled"`
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *ConnectionIDJag) GetIssuer() string {
+	return s.Issuer
+}
+
+// GetDomains returns the value of Domains.
+func (s *ConnectionIDJag) GetDomains() []string {
+	return s.Domains
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *ConnectionIDJag) GetEnabled() OptBool {
+	return s.Enabled
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *ConnectionIDJag) SetIssuer(val string) {
+	s.Issuer = val
+}
+
+// SetDomains sets the value of Domains.
+func (s *ConnectionIDJag) SetDomains(val []string) {
+	s.Domains = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *ConnectionIDJag) SetEnabled(val OptBool) {
+	s.Enabled = val
+}
+
+// OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its
+// `.well-known` document). A provider that exposes no `.well-known` document names them all instead:
+// `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless
+// `id_token_mapping` is set. Setting any endpoint without the others is rejected with
+// `idp.endpoints_partial`; set all of them or none.
+type ConnectionOidc struct {
+	// Discovery base. Endpoints are resolved from its `.well-known` document unless the document names
+	// them all.
+	Issuer string `json:"issuer"`
+	// JWKS endpoint, for a provider that exposes no .well-known document. Set together with the other
+	// endpoints.
+	JwksURI OptString `json:"jwks_uri"`
+	// Read user claims from the id_token instead of the userinfo endpoint, for providers that populate
+	// only the former.
+	IDTokenMapping OptBool `json:"id_token_mapping"`
+	// For a provider that exposes no .well-known document. Set together with the other endpoints.
+	AuthorizationEndpoint OptString `json:"authorization_endpoint"`
+	// For a provider that exposes no .well-known document. Set together with the other endpoints.
+	TokenEndpoint OptString `json:"token_endpoint"`
+	// For a provider that exposes no .well-known document. Set together with the other endpoints; not
+	// needed when id_token_mapping is set.
+	UserinfoEndpoint OptString `json:"userinfo_endpoint"`
+	// Either a literal, when all environments use the same client, or a `${{ NAME }}` reference to a
+	// variable, when each environment has its own client.
+	ClientID string `json:"client_id"`
+	// A reference to the variable holding the client secret, never the secret itself. A secret may only be
+	// referenced as the entire value: text around the placeholder would be rendered into the resolved
+	// credential, so it is rejected. The server resolves it against the environment serving the request,
+	// and a deploy is refused while the variable has no value or holds a plain value instead of a secret.
+	ClientSecret string `json:"client_secret"`
+	// How the client authenticates at the token endpoint.
+	TokenEndpointAuthMethod OptConnectionOidcTokenEndpointAuthMethod `json:"token_endpoint_auth_method"`
+	// Must contain `openid`: without it the provider returns no id_token and the sign-in is not OIDC. An
+	// omitted `scopes` is rejected. The default (`openid`, `profile`, `email`) only pre-fills editors;
+	// validators never inject it.
+	Scopes []string `json:"scopes"`
+	// Send PKCE (`code_challenge` and `code_verifier`), which binds the code exchange to the client that
+	// started it. Providers that do not support PKCE typically ignore the parameters, so `true` is safe
+	// and future-proofs; set `false` only for a provider whose token endpoint rejects them.
+	PkceEnabled OptBool `json:"pkce_enabled"`
+	// Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server
+	// sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override
+	// of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and
+	// `client_assertion` are rejected as they could be appended to the public authorize URL.
+	StaticAuthorizeParameters OptConnectionOidcStaticAuthorizeParameters `json:"static_authorize_parameters"`
+}
+
+// GetIssuer returns the value of Issuer.
+func (s *ConnectionOidc) GetIssuer() string {
+	return s.Issuer
+}
+
+// GetJwksURI returns the value of JwksURI.
+func (s *ConnectionOidc) GetJwksURI() OptString {
+	return s.JwksURI
+}
+
+// GetIDTokenMapping returns the value of IDTokenMapping.
+func (s *ConnectionOidc) GetIDTokenMapping() OptBool {
+	return s.IDTokenMapping
+}
+
+// GetAuthorizationEndpoint returns the value of AuthorizationEndpoint.
+func (s *ConnectionOidc) GetAuthorizationEndpoint() OptString {
+	return s.AuthorizationEndpoint
+}
+
+// GetTokenEndpoint returns the value of TokenEndpoint.
+func (s *ConnectionOidc) GetTokenEndpoint() OptString {
+	return s.TokenEndpoint
+}
+
+// GetUserinfoEndpoint returns the value of UserinfoEndpoint.
+func (s *ConnectionOidc) GetUserinfoEndpoint() OptString {
+	return s.UserinfoEndpoint
+}
+
+// GetClientID returns the value of ClientID.
+func (s *ConnectionOidc) GetClientID() string {
+	return s.ClientID
+}
+
+// GetClientSecret returns the value of ClientSecret.
+func (s *ConnectionOidc) GetClientSecret() string {
+	return s.ClientSecret
+}
+
+// GetTokenEndpointAuthMethod returns the value of TokenEndpointAuthMethod.
+func (s *ConnectionOidc) GetTokenEndpointAuthMethod() OptConnectionOidcTokenEndpointAuthMethod {
+	return s.TokenEndpointAuthMethod
+}
+
+// GetScopes returns the value of Scopes.
+func (s *ConnectionOidc) GetScopes() []string {
+	return s.Scopes
+}
+
+// GetPkceEnabled returns the value of PkceEnabled.
+func (s *ConnectionOidc) GetPkceEnabled() OptBool {
+	return s.PkceEnabled
+}
+
+// GetStaticAuthorizeParameters returns the value of StaticAuthorizeParameters.
+func (s *ConnectionOidc) GetStaticAuthorizeParameters() OptConnectionOidcStaticAuthorizeParameters {
+	return s.StaticAuthorizeParameters
+}
+
+// SetIssuer sets the value of Issuer.
+func (s *ConnectionOidc) SetIssuer(val string) {
+	s.Issuer = val
+}
+
+// SetJwksURI sets the value of JwksURI.
+func (s *ConnectionOidc) SetJwksURI(val OptString) {
+	s.JwksURI = val
+}
+
+// SetIDTokenMapping sets the value of IDTokenMapping.
+func (s *ConnectionOidc) SetIDTokenMapping(val OptBool) {
+	s.IDTokenMapping = val
+}
+
+// SetAuthorizationEndpoint sets the value of AuthorizationEndpoint.
+func (s *ConnectionOidc) SetAuthorizationEndpoint(val OptString) {
+	s.AuthorizationEndpoint = val
+}
+
+// SetTokenEndpoint sets the value of TokenEndpoint.
+func (s *ConnectionOidc) SetTokenEndpoint(val OptString) {
+	s.TokenEndpoint = val
+}
+
+// SetUserinfoEndpoint sets the value of UserinfoEndpoint.
+func (s *ConnectionOidc) SetUserinfoEndpoint(val OptString) {
+	s.UserinfoEndpoint = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *ConnectionOidc) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetClientSecret sets the value of ClientSecret.
+func (s *ConnectionOidc) SetClientSecret(val string) {
+	s.ClientSecret = val
+}
+
+// SetTokenEndpointAuthMethod sets the value of TokenEndpointAuthMethod.
+func (s *ConnectionOidc) SetTokenEndpointAuthMethod(val OptConnectionOidcTokenEndpointAuthMethod) {
+	s.TokenEndpointAuthMethod = val
+}
+
+// SetScopes sets the value of Scopes.
+func (s *ConnectionOidc) SetScopes(val []string) {
+	s.Scopes = val
+}
+
+// SetPkceEnabled sets the value of PkceEnabled.
+func (s *ConnectionOidc) SetPkceEnabled(val OptBool) {
+	s.PkceEnabled = val
+}
+
+// SetStaticAuthorizeParameters sets the value of StaticAuthorizeParameters.
+func (s *ConnectionOidc) SetStaticAuthorizeParameters(val OptConnectionOidcStaticAuthorizeParameters) {
+	s.StaticAuthorizeParameters = val
+}
+
+// Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server
+// sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override
+// of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and
+// `client_assertion` are rejected as they could be appended to the public authorize URL.
+type ConnectionOidcStaticAuthorizeParameters map[string]string
+
+func (s *ConnectionOidcStaticAuthorizeParameters) init() ConnectionOidcStaticAuthorizeParameters {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// How the client authenticates at the token endpoint.
+type ConnectionOidcTokenEndpointAuthMethod string
+
+const (
+	ConnectionOidcTokenEndpointAuthMethodClientSecretBasic ConnectionOidcTokenEndpointAuthMethod = "client_secret_basic"
+	ConnectionOidcTokenEndpointAuthMethodClientSecretPost  ConnectionOidcTokenEndpointAuthMethod = "client_secret_post"
+)
+
+// AllValues returns all ConnectionOidcTokenEndpointAuthMethod values.
+func (ConnectionOidcTokenEndpointAuthMethod) AllValues() []ConnectionOidcTokenEndpointAuthMethod {
+	return []ConnectionOidcTokenEndpointAuthMethod{
+		ConnectionOidcTokenEndpointAuthMethodClientSecretBasic,
+		ConnectionOidcTokenEndpointAuthMethodClientSecretPost,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionOidcTokenEndpointAuthMethod) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionOidcTokenEndpointAuthMethodClientSecretBasic:
+		return []byte(s), nil
+	case ConnectionOidcTokenEndpointAuthMethodClientSecretPost:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionOidcTokenEndpointAuthMethod) UnmarshalText(data []byte) error {
+	switch ConnectionOidcTokenEndpointAuthMethod(data) {
+	case ConnectionOidcTokenEndpointAuthMethodClientSecretBasic:
+		*s = ConnectionOidcTokenEndpointAuthMethodClientSecretBasic
+		return nil
+	case ConnectionOidcTokenEndpointAuthMethodClientSecretPost:
+		*s = ConnectionOidcTokenEndpointAuthMethodClientSecretPost
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The sign-in protocol of the connection: `oidc`, with the `oidc` block. A connection without one
+// signs nobody in and only trusts an issuer for Cross App Access (`id_jag`). Fixed for the life of the
+// connection, absent included.
+// Ref: #
+type ConnectionProtocol string
+
+const (
+	ConnectionProtocolOidc ConnectionProtocol = "oidc"
+)
+
+// AllValues returns all ConnectionProtocol values.
+func (ConnectionProtocol) AllValues() []ConnectionProtocol {
+	return []ConnectionProtocol{
+		ConnectionProtocolOidc,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionProtocol) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionProtocolOidc:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionProtocol) UnmarshalText(data []byte) error {
+	switch ConnectionProtocol(data) {
+	case ConnectionProtocolOidc:
+		*s = ConnectionProtocolOidc
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// How far this provider's data is trusted. `creation` defines what happens to a subject that has no
+// account yet. With `disabled`, a user is not created. With `auto`, the user is created without a
+// collection step (the step that asks the user for missing data) when the mapped claims fill every
+// required property of the schema. A required property with an `x-unique` scope must also arrive
+// verified according to `verified_claims`. When a required property is missing or such a property is
+// unverified, the collection step is shown instead, prefilled with the claims. Gating on other
+// properties is not available yet. These are not available yet either: the `auto_only` value, which
+// creates the user from complete claims or fails without collecting; the linking policy
+// (`is_linking_allowed`, `auto_linking`), together with the account-linking journey; and
+// `is_auto_update`, together with per-property verification state.
+type ConnectionProvisioning struct {
+	Creation OptConnectionProvisioningCreation `json:"creation"`
+}
+
+// GetCreation returns the value of Creation.
+func (s *ConnectionProvisioning) GetCreation() OptConnectionProvisioningCreation {
+	return s.Creation
+}
+
+// SetCreation sets the value of Creation.
+func (s *ConnectionProvisioning) SetCreation(val OptConnectionProvisioningCreation) {
+	s.Creation = val
+}
+
+type ConnectionProvisioningCreation string
+
+const (
+	ConnectionProvisioningCreationDisabled ConnectionProvisioningCreation = "disabled"
+	ConnectionProvisioningCreationAuto     ConnectionProvisioningCreation = "auto"
+)
+
+// AllValues returns all ConnectionProvisioningCreation values.
+func (ConnectionProvisioningCreation) AllValues() []ConnectionProvisioningCreation {
+	return []ConnectionProvisioningCreation{
+		ConnectionProvisioningCreationDisabled,
+		ConnectionProvisioningCreationAuto,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionProvisioningCreation) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionProvisioningCreationDisabled:
+		return []byte(s), nil
+	case ConnectionProvisioningCreationAuto:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionProvisioningCreation) UnmarshalText(data []byte) error {
+	switch ConnectionProvisioningCreation(data) {
+	case ConnectionProvisioningCreationDisabled:
+		*s = ConnectionProvisioningCreationDisabled
+		return nil
+	case ConnectionProvisioningCreationAuto:
+		*s = ConnectionProvisioningCreationAuto
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// An identity provider, with its connection document as `definition`.
+// Ref: #
+type ConnectionResponse struct {
+	// A unique ID, generated when the identity provider is created and shared by every revision. The
+	// identity links reference this ID.
+	ID string `json:"id"`
+	// The ID of the revision this entry holds, pinned by authentication attempts and releases.
+	// `getConnection` (`GET /connections/{connection_id}`) and `queryConnections`
+	// (`POST /connections/query`) return the newest one; `getConnectionRevision`
+	// (`GET /connections/revisions/{revision_id}`) (`GET /connections/revisions/{revision_id}`) returns
+	// the requested revision.
+	RevisionID string `json:"revision_id"`
+	// The identifier by which user schemas and flow definitions reference the identity provider. Fixed for
+	// the life of the identity provider.
+	Slug string `json:"slug"`
+	// When the identity provider was created.
+	CreatedAt time.Time `json:"created_at"`
+	// When this revision was created. On the newest revision, that is when the identity provider was last
+	// revised.
+	UpdatedAt time.Time `json:"updated_at"`
+	// The stored connection document.
+	Definition Connection `json:"definition"`
+}
+
+// GetID returns the value of ID.
+func (s *ConnectionResponse) GetID() string {
+	return s.ID
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *ConnectionResponse) GetRevisionID() string {
+	return s.RevisionID
+}
+
+// GetSlug returns the value of Slug.
+func (s *ConnectionResponse) GetSlug() string {
+	return s.Slug
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ConnectionResponse) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *ConnectionResponse) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// GetDefinition returns the value of Definition.
+func (s *ConnectionResponse) GetDefinition() Connection {
+	return s.Definition
+}
+
+// SetID sets the value of ID.
+func (s *ConnectionResponse) SetID(val string) {
+	s.ID = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *ConnectionResponse) SetRevisionID(val string) {
+	s.RevisionID = val
+}
+
+// SetSlug sets the value of Slug.
+func (s *ConnectionResponse) SetSlug(val string) {
+	s.Slug = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ConnectionResponse) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *ConnectionResponse) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// SetDefinition sets the value of Definition.
+func (s *ConnectionResponse) SetDefinition(val Connection) {
+	s.Definition = val
+}
+
+func (*ConnectionResponse) getConnectionRes()                 {}
+func (*ConnectionResponse) getConnectionRevisionRes()         {}
+func (*ConnectionResponse) getPlatformConnectionRes()         {}
+func (*ConnectionResponse) getPlatformConnectionRevisionRes() {}
+
+// Maps a verifiable user schema property to its verification source: a claim name (read the claim) or
+// the literal `true` (trust this provider unconditionally). Values starting with `$` are reserved for
+// future sources. Distinct from `claim_mapping`, which carries values, not verification state.
+type ConnectionVerifiedClaims map[string]ConnectionVerifiedClaimsItem
+
+func (s *ConnectionVerifiedClaims) init() ConnectionVerifiedClaims {
+	m := *s
+	if m == nil {
+		m = map[string]ConnectionVerifiedClaimsItem{}
+		*s = m
+	}
+	return m
+}
+
+// ConnectionVerifiedClaimsItem represents sum type.
+type ConnectionVerifiedClaimsItem struct {
+	// Type selects the active sum variant, switch on this field.
+	Type   ConnectionVerifiedClaimsItemType
+	Bool   bool
+	String string
+}
+
+// ConnectionVerifiedClaimsItemType is oneOf type of ConnectionVerifiedClaimsItem.
+type ConnectionVerifiedClaimsItemType string
+
+// Possible values for ConnectionVerifiedClaimsItemType.
+const (
+	BoolConnectionVerifiedClaimsItem   ConnectionVerifiedClaimsItemType = "bool"
+	StringConnectionVerifiedClaimsItem ConnectionVerifiedClaimsItemType = "string"
+)
+
+// IsBool reports whether ConnectionVerifiedClaimsItem is bool.
+func (s ConnectionVerifiedClaimsItem) IsBool() bool {
+	return s.Type == BoolConnectionVerifiedClaimsItem
+}
+
+// IsString reports whether ConnectionVerifiedClaimsItem is string.
+func (s ConnectionVerifiedClaimsItem) IsString() bool {
+	return s.Type == StringConnectionVerifiedClaimsItem
+}
+
+// SetBool sets ConnectionVerifiedClaimsItem to bool.
+func (s *ConnectionVerifiedClaimsItem) SetBool(v bool) {
+	s.Type = BoolConnectionVerifiedClaimsItem
+	s.Bool = v
+}
+
+// GetBool returns bool and true boolean if ConnectionVerifiedClaimsItem is bool.
+func (s ConnectionVerifiedClaimsItem) GetBool() (v bool, ok bool) {
+	if !s.IsBool() {
+		return v, false
+	}
+	return s.Bool, true
+}
+
+// NewBoolConnectionVerifiedClaimsItem returns new ConnectionVerifiedClaimsItem from bool.
+func NewBoolConnectionVerifiedClaimsItem(v bool) ConnectionVerifiedClaimsItem {
+	var s ConnectionVerifiedClaimsItem
+	s.SetBool(v)
+	return s
+}
+
+// SetString sets ConnectionVerifiedClaimsItem to string.
+func (s *ConnectionVerifiedClaimsItem) SetString(v string) {
+	s.Type = StringConnectionVerifiedClaimsItem
+	s.String = v
+}
+
+// GetString returns string and true boolean if ConnectionVerifiedClaimsItem is string.
+func (s ConnectionVerifiedClaimsItem) GetString() (v string, ok bool) {
+	if !s.IsString() {
+		return v, false
+	}
+	return s.String, true
+}
+
+// NewStringConnectionVerifiedClaimsItem returns new ConnectionVerifiedClaimsItem from string.
+func NewStringConnectionVerifiedClaimsItem(v string) ConnectionVerifiedClaimsItem {
+	var s ConnectionVerifiedClaimsItem
+	s.SetString(v)
 	return s
 }
 
@@ -23967,26 +24749,6 @@ func (s *CreateFlowRequestPurpose) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
-}
-
-// The request body for creating or revising an identity provider.
-// Ref: #
-type CreateIdpRequest struct {
-	// The connection document, in the shape of a `.zitadel/idps/<slug>.json` file. If its slug does not
-	// already exist, a new identity provider is created. If one with that slug already exists, this
-	// becomes a new revision of it. The document is validated against the `idp-connection.json` schema,
-	// and returned as the `definition` in the response.
-	Idp IdpConnection `json:"idp"`
-}
-
-// GetIdp returns the value of Idp.
-func (s *CreateIdpRequest) GetIdp() IdpConnection {
-	return s.Idp
-}
-
-// SetIdp sets the value of Idp.
-func (s *CreateIdpRequest) SetIdp(val IdpConnection) {
-	s.Idp = val
 }
 
 // CreateInvitationBadRequest represents sum type.
@@ -35265,18 +36027,18 @@ func (s *ErrorDetails) SetDetails(val OptErrorDetailsDetails) {
 	s.Details = val
 }
 
-func (*ErrorDetails) completeProjectClaimRes()  {}
-func (*ErrorDetails) createPlatformTeamRes()    {}
-func (*ErrorDetails) createProjectRes()         {}
-func (*ErrorDetails) createRoleAssignmentRes()  {}
-func (*ErrorDetails) createTeamRes()            {}
-func (*ErrorDetails) getProjectClaimStatusRes() {}
-func (*ErrorDetails) getProjectClaimWindowRes() {}
-func (*ErrorDetails) publishIdpRes()            {}
-func (*ErrorDetails) publishPlatformIdpRes()    {}
-func (*ErrorDetails) queryPlatformTeamsRes()    {}
-func (*ErrorDetails) queryProjectsRes()         {}
-func (*ErrorDetails) queryTeamsRes()            {}
+func (*ErrorDetails) completeProjectClaimRes()      {}
+func (*ErrorDetails) createPlatformTeamRes()        {}
+func (*ErrorDetails) createProjectRes()             {}
+func (*ErrorDetails) createRoleAssignmentRes()      {}
+func (*ErrorDetails) createTeamRes()                {}
+func (*ErrorDetails) getProjectClaimStatusRes()     {}
+func (*ErrorDetails) getProjectClaimWindowRes()     {}
+func (*ErrorDetails) publishConnectionRes()         {}
+func (*ErrorDetails) publishPlatformConnectionRes() {}
+func (*ErrorDetails) queryPlatformTeamsRes()        {}
+func (*ErrorDetails) queryProjectsRes()             {}
+func (*ErrorDetails) queryTeamsRes()                {}
 
 // Additional error-specific context.
 type ErrorDetailsDetails map[string]jx.Raw
@@ -35376,13 +36138,13 @@ func (*ErrorDetailsStatusCode) getApplicationRes()                          {}
 func (*ErrorDetailsStatusCode) getApplicationRevisionRes()                  {}
 func (*ErrorDetailsStatusCode) getAuthAttemptRes()                          {}
 func (*ErrorDetailsStatusCode) getBrandingRes()                             {}
+func (*ErrorDetailsStatusCode) getConnectionRes()                           {}
+func (*ErrorDetailsStatusCode) getConnectionRevisionRes()                   {}
 func (*ErrorDetailsStatusCode) getDelegationRes()                           {}
 func (*ErrorDetailsStatusCode) getDeploymentRes()                           {}
 func (*ErrorDetailsStatusCode) getEventRes()                                {}
 func (*ErrorDetailsStatusCode) getFlowDefinitionRes()                       {}
 func (*ErrorDetailsStatusCode) getFlowStepRes()                             {}
-func (*ErrorDetailsStatusCode) getIdpRes()                                  {}
-func (*ErrorDetailsStatusCode) getIdpRevisionRes()                          {}
 func (*ErrorDetailsStatusCode) getInvitationRes()                           {}
 func (*ErrorDetailsStatusCode) getLiveRes()                                 {}
 func (*ErrorDetailsStatusCode) getMyPasswordStateRes()                      {}
@@ -35400,13 +36162,13 @@ func (*ErrorDetailsStatusCode) getPlatformApplicationRes()                  {}
 func (*ErrorDetailsStatusCode) getPlatformApplicationRevisionRes()          {}
 func (*ErrorDetailsStatusCode) getPlatformAuthAttemptRes()                  {}
 func (*ErrorDetailsStatusCode) getPlatformBrandingRes()                     {}
+func (*ErrorDetailsStatusCode) getPlatformConnectionRes()                   {}
+func (*ErrorDetailsStatusCode) getPlatformConnectionRevisionRes()           {}
 func (*ErrorDetailsStatusCode) getPlatformDelegationRes()                   {}
 func (*ErrorDetailsStatusCode) getPlatformDeploymentRes()                   {}
 func (*ErrorDetailsStatusCode) getPlatformEventRes()                        {}
 func (*ErrorDetailsStatusCode) getPlatformFlowDefinitionRes()               {}
 func (*ErrorDetailsStatusCode) getPlatformFlowStepRes()                     {}
-func (*ErrorDetailsStatusCode) getPlatformIdpRes()                          {}
-func (*ErrorDetailsStatusCode) getPlatformIdpRevisionRes()                  {}
 func (*ErrorDetailsStatusCode) getPlatformOAuthSettingsRes()                {}
 func (*ErrorDetailsStatusCode) getPlatformPolicyRes()                       {}
 func (*ErrorDetailsStatusCode) getPlatformPolicyRevisionRes()               {}
@@ -35434,11 +36196,11 @@ func (*ErrorDetailsStatusCode) getUserPasswordStateRes()                    {}
 func (*ErrorDetailsStatusCode) getUserRes()                                 {}
 func (*ErrorDetailsStatusCode) getVariableRes()                             {}
 func (*ErrorDetailsStatusCode) listBrandingRes()                            {}
+func (*ErrorDetailsStatusCode) listConnectionRevisionsRes()                 {}
 func (*ErrorDetailsStatusCode) listDeploymentVariablesRes()                 {}
 func (*ErrorDetailsStatusCode) listDeploymentsRes()                         {}
 func (*ErrorDetailsStatusCode) listEventsRes()                              {}
 func (*ErrorDetailsStatusCode) listFlowDefinitionsRes()                     {}
-func (*ErrorDetailsStatusCode) listIdpRevisionsRes()                        {}
 func (*ErrorDetailsStatusCode) listInvitationsRes()                         {}
 func (*ErrorDetailsStatusCode) listMyConsentsRes()                          {}
 func (*ErrorDetailsStatusCode) listMyIdentityLinksRes()                     {}
@@ -35454,11 +36216,11 @@ func (*ErrorDetailsStatusCode) listMySessionsRes()                          {}
 func (*ErrorDetailsStatusCode) listMyTeamsRes()                             {}
 func (*ErrorDetailsStatusCode) listPlatformAdminsRes()                      {}
 func (*ErrorDetailsStatusCode) listPlatformBrandingRes()                    {}
+func (*ErrorDetailsStatusCode) listPlatformConnectionRevisionsRes()         {}
 func (*ErrorDetailsStatusCode) listPlatformDeploymentVariablesRes()         {}
 func (*ErrorDetailsStatusCode) listPlatformDeploymentsRes()                 {}
 func (*ErrorDetailsStatusCode) listPlatformEventsRes()                      {}
 func (*ErrorDetailsStatusCode) listPlatformFlowDefinitionsRes()             {}
-func (*ErrorDetailsStatusCode) listPlatformIdpRevisionsRes()                {}
 func (*ErrorDetailsStatusCode) listPlatformPoliciesRes()                    {}
 func (*ErrorDetailsStatusCode) listPlatformPolicyRevisionsRes()             {}
 func (*ErrorDetailsStatusCode) listPlatformPreviewsRes()                    {}
@@ -35481,22 +36243,22 @@ func (*ErrorDetailsStatusCode) listVariablesRes()                           {}
 func (*ErrorDetailsStatusCode) lookupInvitationRes()                        {}
 func (*ErrorDetailsStatusCode) publishApplicationRes()                      {}
 func (*ErrorDetailsStatusCode) publishBrandingRes()                         {}
+func (*ErrorDetailsStatusCode) publishConnectionRes()                       {}
 func (*ErrorDetailsStatusCode) publishFlowDefinitionRes()                   {}
-func (*ErrorDetailsStatusCode) publishIdpRes()                              {}
 func (*ErrorDetailsStatusCode) publishPlatformApplicationRes()              {}
 func (*ErrorDetailsStatusCode) publishPlatformBrandingRes()                 {}
+func (*ErrorDetailsStatusCode) publishPlatformConnectionRes()               {}
 func (*ErrorDetailsStatusCode) publishPlatformFlowDefinitionRes()           {}
-func (*ErrorDetailsStatusCode) publishPlatformIdpRes()                      {}
 func (*ErrorDetailsStatusCode) publishPlatformPolicyRes()                   {}
 func (*ErrorDetailsStatusCode) publishPlatformSchemaRes()                   {}
 func (*ErrorDetailsStatusCode) publishPolicyRes()                           {}
 func (*ErrorDetailsStatusCode) publishSchemaRes()                           {}
 func (*ErrorDetailsStatusCode) queryApplicationsRes()                       {}
+func (*ErrorDetailsStatusCode) queryConnectionsRes()                        {}
 func (*ErrorDetailsStatusCode) queryDelegationsRes()                        {}
-func (*ErrorDetailsStatusCode) queryIdpsRes()                               {}
 func (*ErrorDetailsStatusCode) queryPlatformApplicationsRes()               {}
+func (*ErrorDetailsStatusCode) queryPlatformConnectionsRes()                {}
 func (*ErrorDetailsStatusCode) queryPlatformDelegationsRes()                {}
-func (*ErrorDetailsStatusCode) queryPlatformIdpsRes()                       {}
 func (*ErrorDetailsStatusCode) queryPlatformSessionsRes()                   {}
 func (*ErrorDetailsStatusCode) queryPlatformTeamsRes()                      {}
 func (*ErrorDetailsStatusCode) queryPlatformUsersRes()                      {}
@@ -40492,10 +41254,10 @@ type FlowDefinitionStep struct {
 	// configuration. The server may also inject gates dynamically based on policy.
 	Gates OptFlowDefinitionStepGates `json:"gates"`
 	// Slugs of the identity providers (external sign-ins such as Google) this step offers, in display
-	// order. Each names the `slug` of a connection document under `.zitadel/idps/`; the document carries
-	// the display name and template, so a rename there reaches every step without editing the flow. The
-	// rendered step the client receives carries the resolved `{id, name, template}` objects instead. A
-	// step offers at most 20 providers.
+	// order. Each names the `slug` of a connection document under `.zitadel/connections/`; the document
+	// carries the display name and template, so a rename there reaches every step without editing the
+	// flow. The rendered step the client receives carries the resolved `{id, name, template}` objects
+	// instead. A step offers at most 20 providers.
 	SSOProviders []string `json:"sso_providers"`
 	// Server-side mutation to execute when this step completes successfully. Runs after field validation
 	// passes, before the transition fires.
@@ -46467,6 +47229,294 @@ func NewBrndNotFoundGetBrandingNotFound(v BrndNotFound) GetBrandingNotFound {
 func (*GetBrandingNotFound) getBrandingRes()         {}
 func (*GetBrandingNotFound) getPlatformBrandingRes() {}
 
+// GetConnectionForbidden represents sum type.
+type GetConnectionForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  GetConnectionForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	IdpPermissionDenied   IdpPermissionDenied
+}
+
+// GetConnectionForbiddenType is oneOf type of GetConnectionForbidden.
+type GetConnectionForbiddenType string
+
+// Possible values for GetConnectionForbiddenType.
+const (
+	AuthProjectMismatchGetConnectionForbidden   GetConnectionForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientGetConnectionForbidden GetConnectionForbiddenType = "auth.scope_insufficient"
+	IdpPermissionDeniedGetConnectionForbidden   GetConnectionForbiddenType = "idp.permission_denied"
+)
+
+// IsAuthProjectMismatch reports whether GetConnectionForbidden is AuthProjectMismatch.
+func (s GetConnectionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetConnectionForbidden
+}
+
+// IsAuthScopeInsufficient reports whether GetConnectionForbidden is AuthScopeInsufficient.
+func (s GetConnectionForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetConnectionForbidden
+}
+
+// IsIdpPermissionDenied reports whether GetConnectionForbidden is IdpPermissionDenied.
+func (s GetConnectionForbidden) IsIdpPermissionDenied() bool {
+	return s.Type == IdpPermissionDeniedGetConnectionForbidden
+}
+
+// SetAuthProjectMismatch sets GetConnectionForbidden to AuthProjectMismatch.
+func (s *GetConnectionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetConnectionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetConnectionForbidden is AuthProjectMismatch.
+func (s GetConnectionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetConnectionForbidden returns new GetConnectionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetConnectionForbidden(v AuthProjectMismatch) GetConnectionForbidden {
+	var s GetConnectionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets GetConnectionForbidden to AuthScopeInsufficient.
+func (s *GetConnectionForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetConnectionForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetConnectionForbidden is AuthScopeInsufficient.
+func (s GetConnectionForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetConnectionForbidden returns new GetConnectionForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetConnectionForbidden(v AuthScopeInsufficient) GetConnectionForbidden {
+	var s GetConnectionForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetIdpPermissionDenied sets GetConnectionForbidden to IdpPermissionDenied.
+func (s *GetConnectionForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
+	s.Type = IdpPermissionDeniedGetConnectionForbidden
+	s.IdpPermissionDenied = v
+}
+
+// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if GetConnectionForbidden is IdpPermissionDenied.
+func (s GetConnectionForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
+	if !s.IsIdpPermissionDenied() {
+		return v, false
+	}
+	return s.IdpPermissionDenied, true
+}
+
+// NewIdpPermissionDeniedGetConnectionForbidden returns new GetConnectionForbidden from IdpPermissionDenied.
+func NewIdpPermissionDeniedGetConnectionForbidden(v IdpPermissionDenied) GetConnectionForbidden {
+	var s GetConnectionForbidden
+	s.SetIdpPermissionDenied(v)
+	return s
+}
+
+func (*GetConnectionForbidden) getConnectionRes()         {}
+func (*GetConnectionForbidden) getPlatformConnectionRes() {}
+
+// GetConnectionNotFound represents sum type.
+type GetConnectionNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        GetConnectionNotFoundType
+	IdpNotFound IdpNotFound
+}
+
+// GetConnectionNotFoundType is oneOf type of GetConnectionNotFound.
+type GetConnectionNotFoundType string
+
+// Possible values for GetConnectionNotFoundType.
+const (
+	IdpNotFoundGetConnectionNotFound GetConnectionNotFoundType = "idp.not_found"
+)
+
+// IsIdpNotFound reports whether GetConnectionNotFound is IdpNotFound.
+func (s GetConnectionNotFound) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundGetConnectionNotFound
+}
+
+// SetIdpNotFound sets GetConnectionNotFound to IdpNotFound.
+func (s *GetConnectionNotFound) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundGetConnectionNotFound
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if GetConnectionNotFound is IdpNotFound.
+func (s GetConnectionNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundGetConnectionNotFound returns new GetConnectionNotFound from IdpNotFound.
+func NewIdpNotFoundGetConnectionNotFound(v IdpNotFound) GetConnectionNotFound {
+	var s GetConnectionNotFound
+	s.SetIdpNotFound(v)
+	return s
+}
+
+func (*GetConnectionNotFound) getConnectionRes()         {}
+func (*GetConnectionNotFound) getPlatformConnectionRes() {}
+
+// GetConnectionRevisionForbidden represents sum type.
+type GetConnectionRevisionForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  GetConnectionRevisionForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	IdpPermissionDenied   IdpPermissionDenied
+}
+
+// GetConnectionRevisionForbiddenType is oneOf type of GetConnectionRevisionForbidden.
+type GetConnectionRevisionForbiddenType string
+
+// Possible values for GetConnectionRevisionForbiddenType.
+const (
+	AuthProjectMismatchGetConnectionRevisionForbidden   GetConnectionRevisionForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientGetConnectionRevisionForbidden GetConnectionRevisionForbiddenType = "auth.scope_insufficient"
+	IdpPermissionDeniedGetConnectionRevisionForbidden   GetConnectionRevisionForbiddenType = "idp.permission_denied"
+)
+
+// IsAuthProjectMismatch reports whether GetConnectionRevisionForbidden is AuthProjectMismatch.
+func (s GetConnectionRevisionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchGetConnectionRevisionForbidden
+}
+
+// IsAuthScopeInsufficient reports whether GetConnectionRevisionForbidden is AuthScopeInsufficient.
+func (s GetConnectionRevisionForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientGetConnectionRevisionForbidden
+}
+
+// IsIdpPermissionDenied reports whether GetConnectionRevisionForbidden is IdpPermissionDenied.
+func (s GetConnectionRevisionForbidden) IsIdpPermissionDenied() bool {
+	return s.Type == IdpPermissionDeniedGetConnectionRevisionForbidden
+}
+
+// SetAuthProjectMismatch sets GetConnectionRevisionForbidden to AuthProjectMismatch.
+func (s *GetConnectionRevisionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchGetConnectionRevisionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetConnectionRevisionForbidden is AuthProjectMismatch.
+func (s GetConnectionRevisionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchGetConnectionRevisionForbidden returns new GetConnectionRevisionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchGetConnectionRevisionForbidden(v AuthProjectMismatch) GetConnectionRevisionForbidden {
+	var s GetConnectionRevisionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets GetConnectionRevisionForbidden to AuthScopeInsufficient.
+func (s *GetConnectionRevisionForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientGetConnectionRevisionForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetConnectionRevisionForbidden is AuthScopeInsufficient.
+func (s GetConnectionRevisionForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientGetConnectionRevisionForbidden returns new GetConnectionRevisionForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientGetConnectionRevisionForbidden(v AuthScopeInsufficient) GetConnectionRevisionForbidden {
+	var s GetConnectionRevisionForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetIdpPermissionDenied sets GetConnectionRevisionForbidden to IdpPermissionDenied.
+func (s *GetConnectionRevisionForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
+	s.Type = IdpPermissionDeniedGetConnectionRevisionForbidden
+	s.IdpPermissionDenied = v
+}
+
+// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if GetConnectionRevisionForbidden is IdpPermissionDenied.
+func (s GetConnectionRevisionForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
+	if !s.IsIdpPermissionDenied() {
+		return v, false
+	}
+	return s.IdpPermissionDenied, true
+}
+
+// NewIdpPermissionDeniedGetConnectionRevisionForbidden returns new GetConnectionRevisionForbidden from IdpPermissionDenied.
+func NewIdpPermissionDeniedGetConnectionRevisionForbidden(v IdpPermissionDenied) GetConnectionRevisionForbidden {
+	var s GetConnectionRevisionForbidden
+	s.SetIdpPermissionDenied(v)
+	return s
+}
+
+func (*GetConnectionRevisionForbidden) getConnectionRevisionRes()         {}
+func (*GetConnectionRevisionForbidden) getPlatformConnectionRevisionRes() {}
+
+// GetConnectionRevisionNotFound represents sum type.
+type GetConnectionRevisionNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        GetConnectionRevisionNotFoundType
+	IdpNotFound IdpNotFound
+}
+
+// GetConnectionRevisionNotFoundType is oneOf type of GetConnectionRevisionNotFound.
+type GetConnectionRevisionNotFoundType string
+
+// Possible values for GetConnectionRevisionNotFoundType.
+const (
+	IdpNotFoundGetConnectionRevisionNotFound GetConnectionRevisionNotFoundType = "idp.not_found"
+)
+
+// IsIdpNotFound reports whether GetConnectionRevisionNotFound is IdpNotFound.
+func (s GetConnectionRevisionNotFound) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundGetConnectionRevisionNotFound
+}
+
+// SetIdpNotFound sets GetConnectionRevisionNotFound to IdpNotFound.
+func (s *GetConnectionRevisionNotFound) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundGetConnectionRevisionNotFound
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if GetConnectionRevisionNotFound is IdpNotFound.
+func (s GetConnectionRevisionNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundGetConnectionRevisionNotFound returns new GetConnectionRevisionNotFound from IdpNotFound.
+func NewIdpNotFoundGetConnectionRevisionNotFound(v IdpNotFound) GetConnectionRevisionNotFound {
+	var s GetConnectionRevisionNotFound
+	s.SetIdpNotFound(v)
+	return s
+}
+
+func (*GetConnectionRevisionNotFound) getConnectionRevisionRes()         {}
+func (*GetConnectionRevisionNotFound) getPlatformConnectionRevisionRes() {}
+
 // GetDelegationForbidden represents sum type.
 type GetDelegationForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -47936,292 +48986,6 @@ func NewFlowCookieInvalidGetFlowStepUnauthorized(v FlowCookieInvalid) GetFlowSte
 
 func (*GetFlowStepUnauthorized) getFlowStepRes()         {}
 func (*GetFlowStepUnauthorized) getPlatformFlowStepRes() {}
-
-// GetIdpForbidden represents sum type.
-type GetIdpForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  GetIdpForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	IdpPermissionDenied   IdpPermissionDenied
-}
-
-// GetIdpForbiddenType is oneOf type of GetIdpForbidden.
-type GetIdpForbiddenType string
-
-// Possible values for GetIdpForbiddenType.
-const (
-	AuthProjectMismatchGetIdpForbidden   GetIdpForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientGetIdpForbidden GetIdpForbiddenType = "auth.scope_insufficient"
-	IdpPermissionDeniedGetIdpForbidden   GetIdpForbiddenType = "idp.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether GetIdpForbidden is AuthProjectMismatch.
-func (s GetIdpForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchGetIdpForbidden
-}
-
-// IsAuthScopeInsufficient reports whether GetIdpForbidden is AuthScopeInsufficient.
-func (s GetIdpForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientGetIdpForbidden
-}
-
-// IsIdpPermissionDenied reports whether GetIdpForbidden is IdpPermissionDenied.
-func (s GetIdpForbidden) IsIdpPermissionDenied() bool {
-	return s.Type == IdpPermissionDeniedGetIdpForbidden
-}
-
-// SetAuthProjectMismatch sets GetIdpForbidden to AuthProjectMismatch.
-func (s *GetIdpForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchGetIdpForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetIdpForbidden is AuthProjectMismatch.
-func (s GetIdpForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchGetIdpForbidden returns new GetIdpForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchGetIdpForbidden(v AuthProjectMismatch) GetIdpForbidden {
-	var s GetIdpForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets GetIdpForbidden to AuthScopeInsufficient.
-func (s *GetIdpForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientGetIdpForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetIdpForbidden is AuthScopeInsufficient.
-func (s GetIdpForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientGetIdpForbidden returns new GetIdpForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientGetIdpForbidden(v AuthScopeInsufficient) GetIdpForbidden {
-	var s GetIdpForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetIdpPermissionDenied sets GetIdpForbidden to IdpPermissionDenied.
-func (s *GetIdpForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
-	s.Type = IdpPermissionDeniedGetIdpForbidden
-	s.IdpPermissionDenied = v
-}
-
-// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if GetIdpForbidden is IdpPermissionDenied.
-func (s GetIdpForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
-	if !s.IsIdpPermissionDenied() {
-		return v, false
-	}
-	return s.IdpPermissionDenied, true
-}
-
-// NewIdpPermissionDeniedGetIdpForbidden returns new GetIdpForbidden from IdpPermissionDenied.
-func NewIdpPermissionDeniedGetIdpForbidden(v IdpPermissionDenied) GetIdpForbidden {
-	var s GetIdpForbidden
-	s.SetIdpPermissionDenied(v)
-	return s
-}
-
-func (*GetIdpForbidden) getIdpRes()         {}
-func (*GetIdpForbidden) getPlatformIdpRes() {}
-
-// GetIdpNotFound represents sum type.
-type GetIdpNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetIdpNotFoundType
-	IdpNotFound IdpNotFound
-}
-
-// GetIdpNotFoundType is oneOf type of GetIdpNotFound.
-type GetIdpNotFoundType string
-
-// Possible values for GetIdpNotFoundType.
-const (
-	IdpNotFoundGetIdpNotFound GetIdpNotFoundType = "idp.not_found"
-)
-
-// IsIdpNotFound reports whether GetIdpNotFound is IdpNotFound.
-func (s GetIdpNotFound) IsIdpNotFound() bool { return s.Type == IdpNotFoundGetIdpNotFound }
-
-// SetIdpNotFound sets GetIdpNotFound to IdpNotFound.
-func (s *GetIdpNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundGetIdpNotFound
-	s.IdpNotFound = v
-}
-
-// GetIdpNotFound returns IdpNotFound and true boolean if GetIdpNotFound is IdpNotFound.
-func (s GetIdpNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
-		return v, false
-	}
-	return s.IdpNotFound, true
-}
-
-// NewIdpNotFoundGetIdpNotFound returns new GetIdpNotFound from IdpNotFound.
-func NewIdpNotFoundGetIdpNotFound(v IdpNotFound) GetIdpNotFound {
-	var s GetIdpNotFound
-	s.SetIdpNotFound(v)
-	return s
-}
-
-func (*GetIdpNotFound) getIdpRes()         {}
-func (*GetIdpNotFound) getPlatformIdpRes() {}
-
-// GetIdpRevisionForbidden represents sum type.
-type GetIdpRevisionForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  GetIdpRevisionForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	IdpPermissionDenied   IdpPermissionDenied
-}
-
-// GetIdpRevisionForbiddenType is oneOf type of GetIdpRevisionForbidden.
-type GetIdpRevisionForbiddenType string
-
-// Possible values for GetIdpRevisionForbiddenType.
-const (
-	AuthProjectMismatchGetIdpRevisionForbidden   GetIdpRevisionForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientGetIdpRevisionForbidden GetIdpRevisionForbiddenType = "auth.scope_insufficient"
-	IdpPermissionDeniedGetIdpRevisionForbidden   GetIdpRevisionForbiddenType = "idp.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether GetIdpRevisionForbidden is AuthProjectMismatch.
-func (s GetIdpRevisionForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchGetIdpRevisionForbidden
-}
-
-// IsAuthScopeInsufficient reports whether GetIdpRevisionForbidden is AuthScopeInsufficient.
-func (s GetIdpRevisionForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientGetIdpRevisionForbidden
-}
-
-// IsIdpPermissionDenied reports whether GetIdpRevisionForbidden is IdpPermissionDenied.
-func (s GetIdpRevisionForbidden) IsIdpPermissionDenied() bool {
-	return s.Type == IdpPermissionDeniedGetIdpRevisionForbidden
-}
-
-// SetAuthProjectMismatch sets GetIdpRevisionForbidden to AuthProjectMismatch.
-func (s *GetIdpRevisionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchGetIdpRevisionForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if GetIdpRevisionForbidden is AuthProjectMismatch.
-func (s GetIdpRevisionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchGetIdpRevisionForbidden returns new GetIdpRevisionForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchGetIdpRevisionForbidden(v AuthProjectMismatch) GetIdpRevisionForbidden {
-	var s GetIdpRevisionForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets GetIdpRevisionForbidden to AuthScopeInsufficient.
-func (s *GetIdpRevisionForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientGetIdpRevisionForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if GetIdpRevisionForbidden is AuthScopeInsufficient.
-func (s GetIdpRevisionForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientGetIdpRevisionForbidden returns new GetIdpRevisionForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientGetIdpRevisionForbidden(v AuthScopeInsufficient) GetIdpRevisionForbidden {
-	var s GetIdpRevisionForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetIdpPermissionDenied sets GetIdpRevisionForbidden to IdpPermissionDenied.
-func (s *GetIdpRevisionForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
-	s.Type = IdpPermissionDeniedGetIdpRevisionForbidden
-	s.IdpPermissionDenied = v
-}
-
-// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if GetIdpRevisionForbidden is IdpPermissionDenied.
-func (s GetIdpRevisionForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
-	if !s.IsIdpPermissionDenied() {
-		return v, false
-	}
-	return s.IdpPermissionDenied, true
-}
-
-// NewIdpPermissionDeniedGetIdpRevisionForbidden returns new GetIdpRevisionForbidden from IdpPermissionDenied.
-func NewIdpPermissionDeniedGetIdpRevisionForbidden(v IdpPermissionDenied) GetIdpRevisionForbidden {
-	var s GetIdpRevisionForbidden
-	s.SetIdpPermissionDenied(v)
-	return s
-}
-
-func (*GetIdpRevisionForbidden) getIdpRevisionRes()         {}
-func (*GetIdpRevisionForbidden) getPlatformIdpRevisionRes() {}
-
-// GetIdpRevisionNotFound represents sum type.
-type GetIdpRevisionNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        GetIdpRevisionNotFoundType
-	IdpNotFound IdpNotFound
-}
-
-// GetIdpRevisionNotFoundType is oneOf type of GetIdpRevisionNotFound.
-type GetIdpRevisionNotFoundType string
-
-// Possible values for GetIdpRevisionNotFoundType.
-const (
-	IdpNotFoundGetIdpRevisionNotFound GetIdpRevisionNotFoundType = "idp.not_found"
-)
-
-// IsIdpNotFound reports whether GetIdpRevisionNotFound is IdpNotFound.
-func (s GetIdpRevisionNotFound) IsIdpNotFound() bool {
-	return s.Type == IdpNotFoundGetIdpRevisionNotFound
-}
-
-// SetIdpNotFound sets GetIdpRevisionNotFound to IdpNotFound.
-func (s *GetIdpRevisionNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundGetIdpRevisionNotFound
-	s.IdpNotFound = v
-}
-
-// GetIdpNotFound returns IdpNotFound and true boolean if GetIdpRevisionNotFound is IdpNotFound.
-func (s GetIdpRevisionNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
-		return v, false
-	}
-	return s.IdpNotFound, true
-}
-
-// NewIdpNotFoundGetIdpRevisionNotFound returns new GetIdpRevisionNotFound from IdpNotFound.
-func NewIdpNotFoundGetIdpRevisionNotFound(v IdpNotFound) GetIdpRevisionNotFound {
-	var s GetIdpRevisionNotFound
-	s.SetIdpNotFound(v)
-	return s
-}
-
-func (*GetIdpRevisionNotFound) getIdpRevisionRes()         {}
-func (*GetIdpRevisionNotFound) getPlatformIdpRevisionRes() {}
 
 // GetInvitationForbidden represents sum type.
 type GetInvitationForbidden struct {
@@ -51067,614 +51831,6 @@ func (s *IdentifierProof) SetLoginName(val string) {
 	s.LoginName = val
 }
 
-// Ref: #
-type IdpConnection struct {
-	// Editor affordance: path or URL of this schema so editors validate and autocomplete the file
-	// (scaffolded connection files point at `.zitadel/meta/idp-connection.json`). Ignored by the platform.
-	Schema OptString `json:"$schema"`
-	// Stable identifier of the identity provider. User schemas (`x-auth-methods.sso.providers`) and flow
-	// steps (`sso_providers`) reference it. Unique within the project.
-	Slug     string         `json:"slug"`
-	Protocol OptIdpProtocol `json:"protocol"`
-	// A hint for rendering the provider (logo, colors). It also lets a client's `idp_hint` (such as
-	// `claude`) name the connection when one connection on the step has this template. It carries no
-	// protocol behavior: behavior comes only from the protocol blocks.
-	Template OptString `json:"template"`
-	// Shown to the user on the sign-in button.
-	DisplayName string `json:"display_name"`
-	// The claim (a named piece of user data the provider returns) that carries the provider's stable
-	// subject identifier. Optional; the server uses `sub`, as the OIDC specification defines. Override it
-	// where `sub` is pairwise, for example Entra `oid`.
-	SubjectClaim OptString `json:"subject_claim"`
-	// Maps user schema property names (keys) to provider claim names (values). A value is an exact
-	// top-level claim key: no path syntax, and a dot is part of the key, so nested claims (OIDC `address`)
-	// are not addressable yet. `$`-prefixed strings and non-string values are reserved for future mapping
-	// forms. Add properties defined in the user schemas; unmatched entries are ignored.
-	ClaimMapping OptIdpConnectionClaimMapping `json:"claim_mapping"`
-	// Maps a verifiable user schema property to its verification source: a claim name (read the claim) or
-	// the literal `true` (trust this provider unconditionally). Values starting with `$` are reserved for
-	// future sources. Distinct from `claim_mapping`, which carries values, not verification state.
-	VerifiedClaims OptIdpConnectionVerifiedClaims `json:"verified_claims"`
-	// How far this provider's data is trusted. `creation` defines what happens to a subject that has no
-	// account yet. With `disabled`, a user is not created. With `auto`, the user is created without a
-	// collection step (the step that asks the user for missing data) when the mapped claims fill every
-	// required property of the schema. A required property with an `x-unique` scope must also arrive
-	// verified according to `verified_claims`. When a required property is missing or such a property is
-	// unverified, the collection step is shown instead, prefilled with the claims. Gating on other
-	// properties is not available yet. These are not available yet either: the `auto_only` value, which
-	// creates the user from complete claims or fails without collecting; the linking policy
-	// (`is_linking_allowed`, `auto_linking`), together with the account-linking journey; and
-	// `is_auto_update`, together with per-property verification state.
-	Provisioning OptIdpConnectionProvisioning `json:"provisioning"`
-	// OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its
-	// `.well-known` document). A provider that exposes no `.well-known` document names them all instead:
-	// `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless
-	// `id_token_mapping` is set. Setting any endpoint without the others is rejected with
-	// `idp.endpoints_partial`; set all of them or none.
-	Oidc OptIdpConnectionOidc `json:"oidc"`
-	// Cross App Access settings: an issuer whose identity assertions (ID-JAG, the identity assertion JWT
-	// authorization grant) get tokens for the project's users with the JWT bearer grant (RFC 7523). It may
-	// sit on a sign-in connection, such as a company's Okta that also issues ID-JAGs, or alone on a
-	// connection without `protocol`, such as a Claude organization's
-	// `https://identity.anthropic.com/issuers/<id>`. On the platform project, it lets that organization's
-	// people use Zitadel's MCP endpoint, read-only, as their own platform users. It creates no users. An
-	// assertion names its user by `email`: an active user of the project whose email is that address, at
-	// one of `domains`. A revision that changes this block, or drops it, revokes every delegation granted
-	// on the connection's assertions; a revision that leaves it as it was revokes none.
-	IDJag OptIdpConnectionIDJag `json:"id_jag"`
-}
-
-// GetSchema returns the value of Schema.
-func (s *IdpConnection) GetSchema() OptString {
-	return s.Schema
-}
-
-// GetSlug returns the value of Slug.
-func (s *IdpConnection) GetSlug() string {
-	return s.Slug
-}
-
-// GetProtocol returns the value of Protocol.
-func (s *IdpConnection) GetProtocol() OptIdpProtocol {
-	return s.Protocol
-}
-
-// GetTemplate returns the value of Template.
-func (s *IdpConnection) GetTemplate() OptString {
-	return s.Template
-}
-
-// GetDisplayName returns the value of DisplayName.
-func (s *IdpConnection) GetDisplayName() string {
-	return s.DisplayName
-}
-
-// GetSubjectClaim returns the value of SubjectClaim.
-func (s *IdpConnection) GetSubjectClaim() OptString {
-	return s.SubjectClaim
-}
-
-// GetClaimMapping returns the value of ClaimMapping.
-func (s *IdpConnection) GetClaimMapping() OptIdpConnectionClaimMapping {
-	return s.ClaimMapping
-}
-
-// GetVerifiedClaims returns the value of VerifiedClaims.
-func (s *IdpConnection) GetVerifiedClaims() OptIdpConnectionVerifiedClaims {
-	return s.VerifiedClaims
-}
-
-// GetProvisioning returns the value of Provisioning.
-func (s *IdpConnection) GetProvisioning() OptIdpConnectionProvisioning {
-	return s.Provisioning
-}
-
-// GetOidc returns the value of Oidc.
-func (s *IdpConnection) GetOidc() OptIdpConnectionOidc {
-	return s.Oidc
-}
-
-// GetIDJag returns the value of IDJag.
-func (s *IdpConnection) GetIDJag() OptIdpConnectionIDJag {
-	return s.IDJag
-}
-
-// SetSchema sets the value of Schema.
-func (s *IdpConnection) SetSchema(val OptString) {
-	s.Schema = val
-}
-
-// SetSlug sets the value of Slug.
-func (s *IdpConnection) SetSlug(val string) {
-	s.Slug = val
-}
-
-// SetProtocol sets the value of Protocol.
-func (s *IdpConnection) SetProtocol(val OptIdpProtocol) {
-	s.Protocol = val
-}
-
-// SetTemplate sets the value of Template.
-func (s *IdpConnection) SetTemplate(val OptString) {
-	s.Template = val
-}
-
-// SetDisplayName sets the value of DisplayName.
-func (s *IdpConnection) SetDisplayName(val string) {
-	s.DisplayName = val
-}
-
-// SetSubjectClaim sets the value of SubjectClaim.
-func (s *IdpConnection) SetSubjectClaim(val OptString) {
-	s.SubjectClaim = val
-}
-
-// SetClaimMapping sets the value of ClaimMapping.
-func (s *IdpConnection) SetClaimMapping(val OptIdpConnectionClaimMapping) {
-	s.ClaimMapping = val
-}
-
-// SetVerifiedClaims sets the value of VerifiedClaims.
-func (s *IdpConnection) SetVerifiedClaims(val OptIdpConnectionVerifiedClaims) {
-	s.VerifiedClaims = val
-}
-
-// SetProvisioning sets the value of Provisioning.
-func (s *IdpConnection) SetProvisioning(val OptIdpConnectionProvisioning) {
-	s.Provisioning = val
-}
-
-// SetOidc sets the value of Oidc.
-func (s *IdpConnection) SetOidc(val OptIdpConnectionOidc) {
-	s.Oidc = val
-}
-
-// SetIDJag sets the value of IDJag.
-func (s *IdpConnection) SetIDJag(val OptIdpConnectionIDJag) {
-	s.IDJag = val
-}
-
-// Maps user schema property names (keys) to provider claim names (values). A value is an exact
-// top-level claim key: no path syntax, and a dot is part of the key, so nested claims (OIDC `address`)
-// are not addressable yet. `$`-prefixed strings and non-string values are reserved for future mapping
-// forms. Add properties defined in the user schemas; unmatched entries are ignored.
-type IdpConnectionClaimMapping map[string]string
-
-func (s *IdpConnectionClaimMapping) init() IdpConnectionClaimMapping {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// Cross App Access settings: an issuer whose identity assertions (ID-JAG, the identity assertion JWT
-// authorization grant) get tokens for the project's users with the JWT bearer grant (RFC 7523). It may
-// sit on a sign-in connection, such as a company's Okta that also issues ID-JAGs, or alone on a
-// connection without `protocol`, such as a Claude organization's
-// `https://identity.anthropic.com/issuers/<id>`. On the platform project, it lets that organization's
-// people use Zitadel's MCP endpoint, read-only, as their own platform users. It creates no users. An
-// assertion names its user by `email`: an active user of the project whose email is that address, at
-// one of `domains`. A revision that changes this block, or drops it, revokes every delegation granted
-// on the connection's assertions; a revision that leaves it as it was revokes none.
-type IdpConnectionIDJag struct {
-	// The assertions' `iss`, compared as an exact string. Their keys come from the issuer's discovery
-	// document (`.well-known/openid-configuration`). Fixed while the block is there; a project trusts an
-	// issuer on one connection at most. Set it even where it equals `oidc.issuer`: an Okta org can issue
-	// the assertions while people sign in through one of its custom authorization servers.
-	Issuer string `json:"issuer"`
-	// The email domains whose users the issuer may name, compared exactly with the part of the assertion's
-	// `email` after the `@`, lowercased: `example.com` does not cover `sub.example.com`. An assertion for
-	// an address elsewhere gets no token, even when a user has it.
-	Domains []string `json:"domains"`
-	// Whether assertions of the issuer get tokens. `false` turns the connection off; the revision that
-	// does so also revokes its delegations.
-	Enabled OptBool `json:"enabled"`
-}
-
-// GetIssuer returns the value of Issuer.
-func (s *IdpConnectionIDJag) GetIssuer() string {
-	return s.Issuer
-}
-
-// GetDomains returns the value of Domains.
-func (s *IdpConnectionIDJag) GetDomains() []string {
-	return s.Domains
-}
-
-// GetEnabled returns the value of Enabled.
-func (s *IdpConnectionIDJag) GetEnabled() OptBool {
-	return s.Enabled
-}
-
-// SetIssuer sets the value of Issuer.
-func (s *IdpConnectionIDJag) SetIssuer(val string) {
-	s.Issuer = val
-}
-
-// SetDomains sets the value of Domains.
-func (s *IdpConnectionIDJag) SetDomains(val []string) {
-	s.Domains = val
-}
-
-// SetEnabled sets the value of Enabled.
-func (s *IdpConnectionIDJag) SetEnabled(val OptBool) {
-	s.Enabled = val
-}
-
-// OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its
-// `.well-known` document). A provider that exposes no `.well-known` document names them all instead:
-// `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless
-// `id_token_mapping` is set. Setting any endpoint without the others is rejected with
-// `idp.endpoints_partial`; set all of them or none.
-type IdpConnectionOidc struct {
-	// Discovery base. Endpoints are resolved from its `.well-known` document unless the document names
-	// them all.
-	Issuer string `json:"issuer"`
-	// JWKS endpoint, for a provider that exposes no .well-known document. Set together with the other
-	// endpoints.
-	JwksURI OptString `json:"jwks_uri"`
-	// Read user claims from the id_token instead of the userinfo endpoint, for providers that populate
-	// only the former.
-	IDTokenMapping OptBool `json:"id_token_mapping"`
-	// For a provider that exposes no .well-known document. Set together with the other endpoints.
-	AuthorizationEndpoint OptString `json:"authorization_endpoint"`
-	// For a provider that exposes no .well-known document. Set together with the other endpoints.
-	TokenEndpoint OptString `json:"token_endpoint"`
-	// For a provider that exposes no .well-known document. Set together with the other endpoints; not
-	// needed when id_token_mapping is set.
-	UserinfoEndpoint OptString `json:"userinfo_endpoint"`
-	// Either a literal, when all environments use the same client, or a `${{ NAME }}` reference to a
-	// variable, when each environment has its own client.
-	ClientID string `json:"client_id"`
-	// A reference to the variable holding the client secret, never the secret itself. A secret may only be
-	// referenced as the entire value: text around the placeholder would be rendered into the resolved
-	// credential, so it is rejected. The server resolves it against the environment serving the request,
-	// and a deploy is refused while the variable has no value or holds a plain value instead of a secret.
-	ClientSecret string `json:"client_secret"`
-	// How the client authenticates at the token endpoint.
-	TokenEndpointAuthMethod OptIdpConnectionOidcTokenEndpointAuthMethod `json:"token_endpoint_auth_method"`
-	// Must contain `openid`: without it the provider returns no id_token and the sign-in is not OIDC. An
-	// omitted `scopes` is rejected. The default (`openid`, `profile`, `email`) only pre-fills editors;
-	// validators never inject it.
-	Scopes []string `json:"scopes"`
-	// Send PKCE (`code_challenge` and `code_verifier`), which binds the code exchange to the client that
-	// started it. Providers that do not support PKCE typically ignore the parameters, so `true` is safe
-	// and future-proofs; set `false` only for a provider whose token endpoint rejects them.
-	PkceEnabled OptBool `json:"pkce_enabled"`
-	// Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server
-	// sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override
-	// of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and
-	// `client_assertion` are rejected as they could be appended to the public authorize URL.
-	StaticAuthorizeParameters OptIdpConnectionOidcStaticAuthorizeParameters `json:"static_authorize_parameters"`
-}
-
-// GetIssuer returns the value of Issuer.
-func (s *IdpConnectionOidc) GetIssuer() string {
-	return s.Issuer
-}
-
-// GetJwksURI returns the value of JwksURI.
-func (s *IdpConnectionOidc) GetJwksURI() OptString {
-	return s.JwksURI
-}
-
-// GetIDTokenMapping returns the value of IDTokenMapping.
-func (s *IdpConnectionOidc) GetIDTokenMapping() OptBool {
-	return s.IDTokenMapping
-}
-
-// GetAuthorizationEndpoint returns the value of AuthorizationEndpoint.
-func (s *IdpConnectionOidc) GetAuthorizationEndpoint() OptString {
-	return s.AuthorizationEndpoint
-}
-
-// GetTokenEndpoint returns the value of TokenEndpoint.
-func (s *IdpConnectionOidc) GetTokenEndpoint() OptString {
-	return s.TokenEndpoint
-}
-
-// GetUserinfoEndpoint returns the value of UserinfoEndpoint.
-func (s *IdpConnectionOidc) GetUserinfoEndpoint() OptString {
-	return s.UserinfoEndpoint
-}
-
-// GetClientID returns the value of ClientID.
-func (s *IdpConnectionOidc) GetClientID() string {
-	return s.ClientID
-}
-
-// GetClientSecret returns the value of ClientSecret.
-func (s *IdpConnectionOidc) GetClientSecret() string {
-	return s.ClientSecret
-}
-
-// GetTokenEndpointAuthMethod returns the value of TokenEndpointAuthMethod.
-func (s *IdpConnectionOidc) GetTokenEndpointAuthMethod() OptIdpConnectionOidcTokenEndpointAuthMethod {
-	return s.TokenEndpointAuthMethod
-}
-
-// GetScopes returns the value of Scopes.
-func (s *IdpConnectionOidc) GetScopes() []string {
-	return s.Scopes
-}
-
-// GetPkceEnabled returns the value of PkceEnabled.
-func (s *IdpConnectionOidc) GetPkceEnabled() OptBool {
-	return s.PkceEnabled
-}
-
-// GetStaticAuthorizeParameters returns the value of StaticAuthorizeParameters.
-func (s *IdpConnectionOidc) GetStaticAuthorizeParameters() OptIdpConnectionOidcStaticAuthorizeParameters {
-	return s.StaticAuthorizeParameters
-}
-
-// SetIssuer sets the value of Issuer.
-func (s *IdpConnectionOidc) SetIssuer(val string) {
-	s.Issuer = val
-}
-
-// SetJwksURI sets the value of JwksURI.
-func (s *IdpConnectionOidc) SetJwksURI(val OptString) {
-	s.JwksURI = val
-}
-
-// SetIDTokenMapping sets the value of IDTokenMapping.
-func (s *IdpConnectionOidc) SetIDTokenMapping(val OptBool) {
-	s.IDTokenMapping = val
-}
-
-// SetAuthorizationEndpoint sets the value of AuthorizationEndpoint.
-func (s *IdpConnectionOidc) SetAuthorizationEndpoint(val OptString) {
-	s.AuthorizationEndpoint = val
-}
-
-// SetTokenEndpoint sets the value of TokenEndpoint.
-func (s *IdpConnectionOidc) SetTokenEndpoint(val OptString) {
-	s.TokenEndpoint = val
-}
-
-// SetUserinfoEndpoint sets the value of UserinfoEndpoint.
-func (s *IdpConnectionOidc) SetUserinfoEndpoint(val OptString) {
-	s.UserinfoEndpoint = val
-}
-
-// SetClientID sets the value of ClientID.
-func (s *IdpConnectionOidc) SetClientID(val string) {
-	s.ClientID = val
-}
-
-// SetClientSecret sets the value of ClientSecret.
-func (s *IdpConnectionOidc) SetClientSecret(val string) {
-	s.ClientSecret = val
-}
-
-// SetTokenEndpointAuthMethod sets the value of TokenEndpointAuthMethod.
-func (s *IdpConnectionOidc) SetTokenEndpointAuthMethod(val OptIdpConnectionOidcTokenEndpointAuthMethod) {
-	s.TokenEndpointAuthMethod = val
-}
-
-// SetScopes sets the value of Scopes.
-func (s *IdpConnectionOidc) SetScopes(val []string) {
-	s.Scopes = val
-}
-
-// SetPkceEnabled sets the value of PkceEnabled.
-func (s *IdpConnectionOidc) SetPkceEnabled(val OptBool) {
-	s.PkceEnabled = val
-}
-
-// SetStaticAuthorizeParameters sets the value of StaticAuthorizeParameters.
-func (s *IdpConnectionOidc) SetStaticAuthorizeParameters(val OptIdpConnectionOidcStaticAuthorizeParameters) {
-	s.StaticAuthorizeParameters = val
-}
-
-// Extra provider-specific authorize parameters (for example `prompt`). Protocol parameters the server
-// sets are reserved and rejected by `propertyNames`: the server composes them itself, and an override
-// of `state` or `nonce` would silently defeat CSRF and token binding. `client_secret` and
-// `client_assertion` are rejected as they could be appended to the public authorize URL.
-type IdpConnectionOidcStaticAuthorizeParameters map[string]string
-
-func (s *IdpConnectionOidcStaticAuthorizeParameters) init() IdpConnectionOidcStaticAuthorizeParameters {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// How the client authenticates at the token endpoint.
-type IdpConnectionOidcTokenEndpointAuthMethod string
-
-const (
-	IdpConnectionOidcTokenEndpointAuthMethodClientSecretBasic IdpConnectionOidcTokenEndpointAuthMethod = "client_secret_basic"
-	IdpConnectionOidcTokenEndpointAuthMethodClientSecretPost  IdpConnectionOidcTokenEndpointAuthMethod = "client_secret_post"
-)
-
-// AllValues returns all IdpConnectionOidcTokenEndpointAuthMethod values.
-func (IdpConnectionOidcTokenEndpointAuthMethod) AllValues() []IdpConnectionOidcTokenEndpointAuthMethod {
-	return []IdpConnectionOidcTokenEndpointAuthMethod{
-		IdpConnectionOidcTokenEndpointAuthMethodClientSecretBasic,
-		IdpConnectionOidcTokenEndpointAuthMethodClientSecretPost,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IdpConnectionOidcTokenEndpointAuthMethod) MarshalText() ([]byte, error) {
-	switch s {
-	case IdpConnectionOidcTokenEndpointAuthMethodClientSecretBasic:
-		return []byte(s), nil
-	case IdpConnectionOidcTokenEndpointAuthMethodClientSecretPost:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IdpConnectionOidcTokenEndpointAuthMethod) UnmarshalText(data []byte) error {
-	switch IdpConnectionOidcTokenEndpointAuthMethod(data) {
-	case IdpConnectionOidcTokenEndpointAuthMethodClientSecretBasic:
-		*s = IdpConnectionOidcTokenEndpointAuthMethodClientSecretBasic
-		return nil
-	case IdpConnectionOidcTokenEndpointAuthMethodClientSecretPost:
-		*s = IdpConnectionOidcTokenEndpointAuthMethodClientSecretPost
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// How far this provider's data is trusted. `creation` defines what happens to a subject that has no
-// account yet. With `disabled`, a user is not created. With `auto`, the user is created without a
-// collection step (the step that asks the user for missing data) when the mapped claims fill every
-// required property of the schema. A required property with an `x-unique` scope must also arrive
-// verified according to `verified_claims`. When a required property is missing or such a property is
-// unverified, the collection step is shown instead, prefilled with the claims. Gating on other
-// properties is not available yet. These are not available yet either: the `auto_only` value, which
-// creates the user from complete claims or fails without collecting; the linking policy
-// (`is_linking_allowed`, `auto_linking`), together with the account-linking journey; and
-// `is_auto_update`, together with per-property verification state.
-type IdpConnectionProvisioning struct {
-	Creation OptIdpConnectionProvisioningCreation `json:"creation"`
-}
-
-// GetCreation returns the value of Creation.
-func (s *IdpConnectionProvisioning) GetCreation() OptIdpConnectionProvisioningCreation {
-	return s.Creation
-}
-
-// SetCreation sets the value of Creation.
-func (s *IdpConnectionProvisioning) SetCreation(val OptIdpConnectionProvisioningCreation) {
-	s.Creation = val
-}
-
-type IdpConnectionProvisioningCreation string
-
-const (
-	IdpConnectionProvisioningCreationDisabled IdpConnectionProvisioningCreation = "disabled"
-	IdpConnectionProvisioningCreationAuto     IdpConnectionProvisioningCreation = "auto"
-)
-
-// AllValues returns all IdpConnectionProvisioningCreation values.
-func (IdpConnectionProvisioningCreation) AllValues() []IdpConnectionProvisioningCreation {
-	return []IdpConnectionProvisioningCreation{
-		IdpConnectionProvisioningCreationDisabled,
-		IdpConnectionProvisioningCreationAuto,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IdpConnectionProvisioningCreation) MarshalText() ([]byte, error) {
-	switch s {
-	case IdpConnectionProvisioningCreationDisabled:
-		return []byte(s), nil
-	case IdpConnectionProvisioningCreationAuto:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IdpConnectionProvisioningCreation) UnmarshalText(data []byte) error {
-	switch IdpConnectionProvisioningCreation(data) {
-	case IdpConnectionProvisioningCreationDisabled:
-		*s = IdpConnectionProvisioningCreationDisabled
-		return nil
-	case IdpConnectionProvisioningCreationAuto:
-		*s = IdpConnectionProvisioningCreationAuto
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Maps a verifiable user schema property to its verification source: a claim name (read the claim) or
-// the literal `true` (trust this provider unconditionally). Values starting with `$` are reserved for
-// future sources. Distinct from `claim_mapping`, which carries values, not verification state.
-type IdpConnectionVerifiedClaims map[string]IdpConnectionVerifiedClaimsItem
-
-func (s *IdpConnectionVerifiedClaims) init() IdpConnectionVerifiedClaims {
-	m := *s
-	if m == nil {
-		m = map[string]IdpConnectionVerifiedClaimsItem{}
-		*s = m
-	}
-	return m
-}
-
-// IdpConnectionVerifiedClaimsItem represents sum type.
-type IdpConnectionVerifiedClaimsItem struct {
-	// Type selects the active sum variant, switch on this field.
-	Type   IdpConnectionVerifiedClaimsItemType
-	Bool   bool
-	String string
-}
-
-// IdpConnectionVerifiedClaimsItemType is oneOf type of IdpConnectionVerifiedClaimsItem.
-type IdpConnectionVerifiedClaimsItemType string
-
-// Possible values for IdpConnectionVerifiedClaimsItemType.
-const (
-	BoolIdpConnectionVerifiedClaimsItem   IdpConnectionVerifiedClaimsItemType = "bool"
-	StringIdpConnectionVerifiedClaimsItem IdpConnectionVerifiedClaimsItemType = "string"
-)
-
-// IsBool reports whether IdpConnectionVerifiedClaimsItem is bool.
-func (s IdpConnectionVerifiedClaimsItem) IsBool() bool {
-	return s.Type == BoolIdpConnectionVerifiedClaimsItem
-}
-
-// IsString reports whether IdpConnectionVerifiedClaimsItem is string.
-func (s IdpConnectionVerifiedClaimsItem) IsString() bool {
-	return s.Type == StringIdpConnectionVerifiedClaimsItem
-}
-
-// SetBool sets IdpConnectionVerifiedClaimsItem to bool.
-func (s *IdpConnectionVerifiedClaimsItem) SetBool(v bool) {
-	s.Type = BoolIdpConnectionVerifiedClaimsItem
-	s.Bool = v
-}
-
-// GetBool returns bool and true boolean if IdpConnectionVerifiedClaimsItem is bool.
-func (s IdpConnectionVerifiedClaimsItem) GetBool() (v bool, ok bool) {
-	if !s.IsBool() {
-		return v, false
-	}
-	return s.Bool, true
-}
-
-// NewBoolIdpConnectionVerifiedClaimsItem returns new IdpConnectionVerifiedClaimsItem from bool.
-func NewBoolIdpConnectionVerifiedClaimsItem(v bool) IdpConnectionVerifiedClaimsItem {
-	var s IdpConnectionVerifiedClaimsItem
-	s.SetBool(v)
-	return s
-}
-
-// SetString sets IdpConnectionVerifiedClaimsItem to string.
-func (s *IdpConnectionVerifiedClaimsItem) SetString(v string) {
-	s.Type = StringIdpConnectionVerifiedClaimsItem
-	s.String = v
-}
-
-// GetString returns string and true boolean if IdpConnectionVerifiedClaimsItem is string.
-func (s IdpConnectionVerifiedClaimsItem) GetString() (v string, ok bool) {
-	if !s.IsString() {
-		return v, false
-	}
-	return s.String, true
-}
-
-// NewStringIdpConnectionVerifiedClaimsItem returns new IdpConnectionVerifiedClaimsItem from string.
-func NewStringIdpConnectionVerifiedClaimsItem(v string) IdpConnectionVerifiedClaimsItem {
-	var s IdpConnectionVerifiedClaimsItem
-	s.SetString(v)
-	return s
-}
-
 // Merged schema.
 // Ref: #
 type IdpCreatedEvent struct {
@@ -52270,53 +52426,6 @@ func (s *IdpEndpointsPartialDetails) init() IdpEndpointsPartialDetails {
 		*s = m
 	}
 	return m
-}
-
-// The field to filter or sort identity providers by, one of:
-//
-//   - `slug`: unique within the project. `equals` returns the newest revision of that identity provider
-//   - `created_at`: RFC3339 timestamp
-//
-// Ref: #
-type IdpFilterField string
-
-const (
-	IdpFilterFieldSlug      IdpFilterField = "slug"
-	IdpFilterFieldCreatedAt IdpFilterField = "created_at"
-)
-
-// AllValues returns all IdpFilterField values.
-func (IdpFilterField) AllValues() []IdpFilterField {
-	return []IdpFilterField{
-		IdpFilterFieldSlug,
-		IdpFilterFieldCreatedAt,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IdpFilterField) MarshalText() ([]byte, error) {
-	switch s {
-	case IdpFilterFieldSlug:
-		return []byte(s), nil
-	case IdpFilterFieldCreatedAt:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IdpFilterField) UnmarshalText(data []byte) error {
-	switch IdpFilterField(data) {
-	case IdpFilterFieldSlug:
-		*s = IdpFilterFieldSlug
-		return nil
-	case IdpFilterFieldCreatedAt:
-		*s = IdpFilterFieldCreatedAt
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // Merged schema.
@@ -53065,44 +53174,6 @@ func (s *IdpPermissionDeniedDetails) init() IdpPermissionDeniedDetails {
 	return m
 }
 
-// The sign-in protocol of the connection: `oidc`, with the `oidc` block. A connection without one
-// signs nobody in and only trusts an issuer for Cross App Access (`id_jag`). Fixed for the life of the
-// connection, absent included.
-// Ref: #
-type IdpProtocol string
-
-const (
-	IdpProtocolOidc IdpProtocol = "oidc"
-)
-
-// AllValues returns all IdpProtocol values.
-func (IdpProtocol) AllValues() []IdpProtocol {
-	return []IdpProtocol{
-		IdpProtocolOidc,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IdpProtocol) MarshalText() ([]byte, error) {
-	switch s {
-	case IdpProtocolOidc:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IdpProtocol) UnmarshalText(data []byte) error {
-	switch IdpProtocol(data) {
-	case IdpProtocolOidc:
-		*s = IdpProtocolOidc
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // Merged schema.
 // Ref: #
 type IdpProtocolBlockMissing struct {
@@ -53155,94 +53226,6 @@ func (s *IdpProtocolBlockMissingDetails) init() IdpProtocolBlockMissingDetails {
 	}
 	return m
 }
-
-// An identity provider, with its connection document as `definition`.
-// Ref: #
-type IdpResponse struct {
-	// A unique ID, generated when the identity provider is created and shared by every revision. The
-	// identity links reference this ID.
-	ID string `json:"id"`
-	// The ID of the revision this entry holds, pinned by authentication attempts and releases. `getIdp`
-	// (`GET /idps/{idp_id}`) and `queryIdps` (`POST /idps/query`) return the newest one; `getIdpRevision`
-	// (`GET /idps/revisions/{revision_id}`) (`GET /idps/revisions/{revision_id}`) returns the requested
-	// revision.
-	RevisionID string `json:"revision_id"`
-	// The identifier by which user schemas and flow definitions reference the identity provider. Fixed for
-	// the life of the identity provider.
-	Slug string `json:"slug"`
-	// When the identity provider was created.
-	CreatedAt time.Time `json:"created_at"`
-	// When this revision was created. On the newest revision, that is when the identity provider was last
-	// revised.
-	UpdatedAt time.Time `json:"updated_at"`
-	// The stored connection document.
-	Definition IdpConnection `json:"definition"`
-}
-
-// GetID returns the value of ID.
-func (s *IdpResponse) GetID() string {
-	return s.ID
-}
-
-// GetRevisionID returns the value of RevisionID.
-func (s *IdpResponse) GetRevisionID() string {
-	return s.RevisionID
-}
-
-// GetSlug returns the value of Slug.
-func (s *IdpResponse) GetSlug() string {
-	return s.Slug
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *IdpResponse) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetUpdatedAt returns the value of UpdatedAt.
-func (s *IdpResponse) GetUpdatedAt() time.Time {
-	return s.UpdatedAt
-}
-
-// GetDefinition returns the value of Definition.
-func (s *IdpResponse) GetDefinition() IdpConnection {
-	return s.Definition
-}
-
-// SetID sets the value of ID.
-func (s *IdpResponse) SetID(val string) {
-	s.ID = val
-}
-
-// SetRevisionID sets the value of RevisionID.
-func (s *IdpResponse) SetRevisionID(val string) {
-	s.RevisionID = val
-}
-
-// SetSlug sets the value of Slug.
-func (s *IdpResponse) SetSlug(val string) {
-	s.Slug = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *IdpResponse) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetUpdatedAt sets the value of UpdatedAt.
-func (s *IdpResponse) SetUpdatedAt(val time.Time) {
-	s.UpdatedAt = val
-}
-
-// SetDefinition sets the value of Definition.
-func (s *IdpResponse) SetDefinition(val IdpConnection) {
-	s.Definition = val
-}
-
-func (*IdpResponse) getIdpRes()                 {}
-func (*IdpResponse) getIdpRevisionRes()         {}
-func (*IdpResponse) getPlatformIdpRes()         {}
-func (*IdpResponse) getPlatformIdpRevisionRes() {}
 
 // Merged schema.
 // Ref: #
@@ -54023,12 +54006,12 @@ func (*InternalServerErrorResponse) getApplicationRes()                         
 func (*InternalServerErrorResponse) getApplicationRevisionRes()                  {}
 func (*InternalServerErrorResponse) getAuthAttemptRes()                          {}
 func (*InternalServerErrorResponse) getBrandingRes()                             {}
+func (*InternalServerErrorResponse) getConnectionRes()                           {}
+func (*InternalServerErrorResponse) getConnectionRevisionRes()                   {}
 func (*InternalServerErrorResponse) getDelegationRes()                           {}
 func (*InternalServerErrorResponse) getDeploymentRes()                           {}
 func (*InternalServerErrorResponse) getEventRes()                                {}
 func (*InternalServerErrorResponse) getFlowDefinitionRes()                       {}
-func (*InternalServerErrorResponse) getIdpRes()                                  {}
-func (*InternalServerErrorResponse) getIdpRevisionRes()                          {}
 func (*InternalServerErrorResponse) getInvitationRes()                           {}
 func (*InternalServerErrorResponse) getLiveRes()                                 {}
 func (*InternalServerErrorResponse) getMyPasswordStateRes()                      {}
@@ -54046,12 +54029,12 @@ func (*InternalServerErrorResponse) getPlatformApplicationRes()                 
 func (*InternalServerErrorResponse) getPlatformApplicationRevisionRes()          {}
 func (*InternalServerErrorResponse) getPlatformAuthAttemptRes()                  {}
 func (*InternalServerErrorResponse) getPlatformBrandingRes()                     {}
+func (*InternalServerErrorResponse) getPlatformConnectionRes()                   {}
+func (*InternalServerErrorResponse) getPlatformConnectionRevisionRes()           {}
 func (*InternalServerErrorResponse) getPlatformDelegationRes()                   {}
 func (*InternalServerErrorResponse) getPlatformDeploymentRes()                   {}
 func (*InternalServerErrorResponse) getPlatformEventRes()                        {}
 func (*InternalServerErrorResponse) getPlatformFlowDefinitionRes()               {}
-func (*InternalServerErrorResponse) getPlatformIdpRes()                          {}
-func (*InternalServerErrorResponse) getPlatformIdpRevisionRes()                  {}
 func (*InternalServerErrorResponse) getPlatformOAuthSettingsRes()                {}
 func (*InternalServerErrorResponse) getPlatformPolicyRes()                       {}
 func (*InternalServerErrorResponse) getPlatformPolicyRevisionRes()               {}
@@ -54079,11 +54062,11 @@ func (*InternalServerErrorResponse) getUserPasswordStateRes()                   
 func (*InternalServerErrorResponse) getUserRes()                                 {}
 func (*InternalServerErrorResponse) getVariableRes()                             {}
 func (*InternalServerErrorResponse) listBrandingRes()                            {}
+func (*InternalServerErrorResponse) listConnectionRevisionsRes()                 {}
 func (*InternalServerErrorResponse) listDeploymentVariablesRes()                 {}
 func (*InternalServerErrorResponse) listDeploymentsRes()                         {}
 func (*InternalServerErrorResponse) listEventsRes()                              {}
 func (*InternalServerErrorResponse) listFlowDefinitionsRes()                     {}
-func (*InternalServerErrorResponse) listIdpRevisionsRes()                        {}
 func (*InternalServerErrorResponse) listInvitationsRes()                         {}
 func (*InternalServerErrorResponse) listMyConsentsRes()                          {}
 func (*InternalServerErrorResponse) listMyIdentityLinksRes()                     {}
@@ -54099,11 +54082,11 @@ func (*InternalServerErrorResponse) listMySessionsRes()                         
 func (*InternalServerErrorResponse) listMyTeamsRes()                             {}
 func (*InternalServerErrorResponse) listPlatformAdminsRes()                      {}
 func (*InternalServerErrorResponse) listPlatformBrandingRes()                    {}
+func (*InternalServerErrorResponse) listPlatformConnectionRevisionsRes()         {}
 func (*InternalServerErrorResponse) listPlatformDeploymentVariablesRes()         {}
 func (*InternalServerErrorResponse) listPlatformDeploymentsRes()                 {}
 func (*InternalServerErrorResponse) listPlatformEventsRes()                      {}
 func (*InternalServerErrorResponse) listPlatformFlowDefinitionsRes()             {}
-func (*InternalServerErrorResponse) listPlatformIdpRevisionsRes()                {}
 func (*InternalServerErrorResponse) listPlatformPoliciesRes()                    {}
 func (*InternalServerErrorResponse) listPlatformPolicyRevisionsRes()             {}
 func (*InternalServerErrorResponse) listPlatformPreviewsRes()                    {}
@@ -54126,20 +54109,20 @@ func (*InternalServerErrorResponse) listVariablesRes()                          
 func (*InternalServerErrorResponse) lookupInvitationRes()                        {}
 func (*InternalServerErrorResponse) publishApplicationRes()                      {}
 func (*InternalServerErrorResponse) publishBrandingRes()                         {}
-func (*InternalServerErrorResponse) publishIdpRes()                              {}
+func (*InternalServerErrorResponse) publishConnectionRes()                       {}
 func (*InternalServerErrorResponse) publishPlatformApplicationRes()              {}
 func (*InternalServerErrorResponse) publishPlatformBrandingRes()                 {}
-func (*InternalServerErrorResponse) publishPlatformIdpRes()                      {}
+func (*InternalServerErrorResponse) publishPlatformConnectionRes()               {}
 func (*InternalServerErrorResponse) publishPlatformPolicyRes()                   {}
 func (*InternalServerErrorResponse) publishPlatformSchemaRes()                   {}
 func (*InternalServerErrorResponse) publishPolicyRes()                           {}
 func (*InternalServerErrorResponse) publishSchemaRes()                           {}
 func (*InternalServerErrorResponse) queryApplicationsRes()                       {}
+func (*InternalServerErrorResponse) queryConnectionsRes()                        {}
 func (*InternalServerErrorResponse) queryDelegationsRes()                        {}
-func (*InternalServerErrorResponse) queryIdpsRes()                               {}
 func (*InternalServerErrorResponse) queryPlatformApplicationsRes()               {}
+func (*InternalServerErrorResponse) queryPlatformConnectionsRes()                {}
 func (*InternalServerErrorResponse) queryPlatformDelegationsRes()                {}
-func (*InternalServerErrorResponse) queryPlatformIdpsRes()                       {}
 func (*InternalServerErrorResponse) queryPlatformSessionsRes()                   {}
 func (*InternalServerErrorResponse) queryPlatformTeamsRes()                      {}
 func (*InternalServerErrorResponse) queryPlatformUsersRes()                      {}
@@ -59159,6 +59142,182 @@ func (s *ListBrandingResponse) SetNextPageToken(val OptNilPageToken) {
 func (*ListBrandingResponse) listBrandingRes()         {}
 func (*ListBrandingResponse) listPlatformBrandingRes() {}
 
+// ListConnectionRevisionsForbidden represents sum type.
+type ListConnectionRevisionsForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  ListConnectionRevisionsForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	IdpPermissionDenied   IdpPermissionDenied
+}
+
+// ListConnectionRevisionsForbiddenType is oneOf type of ListConnectionRevisionsForbidden.
+type ListConnectionRevisionsForbiddenType string
+
+// Possible values for ListConnectionRevisionsForbiddenType.
+const (
+	AuthProjectMismatchListConnectionRevisionsForbidden   ListConnectionRevisionsForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientListConnectionRevisionsForbidden ListConnectionRevisionsForbiddenType = "auth.scope_insufficient"
+	IdpPermissionDeniedListConnectionRevisionsForbidden   ListConnectionRevisionsForbiddenType = "idp.permission_denied"
+)
+
+// IsAuthProjectMismatch reports whether ListConnectionRevisionsForbidden is AuthProjectMismatch.
+func (s ListConnectionRevisionsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchListConnectionRevisionsForbidden
+}
+
+// IsAuthScopeInsufficient reports whether ListConnectionRevisionsForbidden is AuthScopeInsufficient.
+func (s ListConnectionRevisionsForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientListConnectionRevisionsForbidden
+}
+
+// IsIdpPermissionDenied reports whether ListConnectionRevisionsForbidden is IdpPermissionDenied.
+func (s ListConnectionRevisionsForbidden) IsIdpPermissionDenied() bool {
+	return s.Type == IdpPermissionDeniedListConnectionRevisionsForbidden
+}
+
+// SetAuthProjectMismatch sets ListConnectionRevisionsForbidden to AuthProjectMismatch.
+func (s *ListConnectionRevisionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchListConnectionRevisionsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListConnectionRevisionsForbidden is AuthProjectMismatch.
+func (s ListConnectionRevisionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchListConnectionRevisionsForbidden returns new ListConnectionRevisionsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchListConnectionRevisionsForbidden(v AuthProjectMismatch) ListConnectionRevisionsForbidden {
+	var s ListConnectionRevisionsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets ListConnectionRevisionsForbidden to AuthScopeInsufficient.
+func (s *ListConnectionRevisionsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientListConnectionRevisionsForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListConnectionRevisionsForbidden is AuthScopeInsufficient.
+func (s ListConnectionRevisionsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientListConnectionRevisionsForbidden returns new ListConnectionRevisionsForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientListConnectionRevisionsForbidden(v AuthScopeInsufficient) ListConnectionRevisionsForbidden {
+	var s ListConnectionRevisionsForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetIdpPermissionDenied sets ListConnectionRevisionsForbidden to IdpPermissionDenied.
+func (s *ListConnectionRevisionsForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
+	s.Type = IdpPermissionDeniedListConnectionRevisionsForbidden
+	s.IdpPermissionDenied = v
+}
+
+// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if ListConnectionRevisionsForbidden is IdpPermissionDenied.
+func (s ListConnectionRevisionsForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
+	if !s.IsIdpPermissionDenied() {
+		return v, false
+	}
+	return s.IdpPermissionDenied, true
+}
+
+// NewIdpPermissionDeniedListConnectionRevisionsForbidden returns new ListConnectionRevisionsForbidden from IdpPermissionDenied.
+func NewIdpPermissionDeniedListConnectionRevisionsForbidden(v IdpPermissionDenied) ListConnectionRevisionsForbidden {
+	var s ListConnectionRevisionsForbidden
+	s.SetIdpPermissionDenied(v)
+	return s
+}
+
+func (*ListConnectionRevisionsForbidden) listConnectionRevisionsRes()         {}
+func (*ListConnectionRevisionsForbidden) listPlatformConnectionRevisionsRes() {}
+
+// ListConnectionRevisionsNotFound represents sum type.
+type ListConnectionRevisionsNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        ListConnectionRevisionsNotFoundType
+	IdpNotFound IdpNotFound
+}
+
+// ListConnectionRevisionsNotFoundType is oneOf type of ListConnectionRevisionsNotFound.
+type ListConnectionRevisionsNotFoundType string
+
+// Possible values for ListConnectionRevisionsNotFoundType.
+const (
+	IdpNotFoundListConnectionRevisionsNotFound ListConnectionRevisionsNotFoundType = "idp.not_found"
+)
+
+// IsIdpNotFound reports whether ListConnectionRevisionsNotFound is IdpNotFound.
+func (s ListConnectionRevisionsNotFound) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundListConnectionRevisionsNotFound
+}
+
+// SetIdpNotFound sets ListConnectionRevisionsNotFound to IdpNotFound.
+func (s *ListConnectionRevisionsNotFound) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundListConnectionRevisionsNotFound
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if ListConnectionRevisionsNotFound is IdpNotFound.
+func (s ListConnectionRevisionsNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundListConnectionRevisionsNotFound returns new ListConnectionRevisionsNotFound from IdpNotFound.
+func NewIdpNotFoundListConnectionRevisionsNotFound(v IdpNotFound) ListConnectionRevisionsNotFound {
+	var s ListConnectionRevisionsNotFound
+	s.SetIdpNotFound(v)
+	return s
+}
+
+func (*ListConnectionRevisionsNotFound) listConnectionRevisionsRes()         {}
+func (*ListConnectionRevisionsNotFound) listPlatformConnectionRevisionsRes() {}
+
+// Paginated list of the revisions of one identity provider, newest first.
+// Ref: #
+type ListConnectionRevisionsResponse struct {
+	Revisions []ConnectionResponse `json:"revisions"`
+	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
+	// no more results.
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetRevisions returns the value of Revisions.
+func (s *ListConnectionRevisionsResponse) GetRevisions() []ConnectionResponse {
+	return s.Revisions
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *ListConnectionRevisionsResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetRevisions sets the value of Revisions.
+func (s *ListConnectionRevisionsResponse) SetRevisions(val []ConnectionResponse) {
+	s.Revisions = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *ListConnectionRevisionsResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+func (*ListConnectionRevisionsResponse) listConnectionRevisionsRes()         {}
+func (*ListConnectionRevisionsResponse) listPlatformConnectionRevisionsRes() {}
+
 // ListDeploymentVariablesForbidden represents sum type.
 type ListDeploymentVariablesForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -60375,182 +60534,6 @@ func (s *ListFlowDefinitionsRevisions) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
-
-// ListIdpRevisionsForbidden represents sum type.
-type ListIdpRevisionsForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  ListIdpRevisionsForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	IdpPermissionDenied   IdpPermissionDenied
-}
-
-// ListIdpRevisionsForbiddenType is oneOf type of ListIdpRevisionsForbidden.
-type ListIdpRevisionsForbiddenType string
-
-// Possible values for ListIdpRevisionsForbiddenType.
-const (
-	AuthProjectMismatchListIdpRevisionsForbidden   ListIdpRevisionsForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientListIdpRevisionsForbidden ListIdpRevisionsForbiddenType = "auth.scope_insufficient"
-	IdpPermissionDeniedListIdpRevisionsForbidden   ListIdpRevisionsForbiddenType = "idp.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether ListIdpRevisionsForbidden is AuthProjectMismatch.
-func (s ListIdpRevisionsForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchListIdpRevisionsForbidden
-}
-
-// IsAuthScopeInsufficient reports whether ListIdpRevisionsForbidden is AuthScopeInsufficient.
-func (s ListIdpRevisionsForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientListIdpRevisionsForbidden
-}
-
-// IsIdpPermissionDenied reports whether ListIdpRevisionsForbidden is IdpPermissionDenied.
-func (s ListIdpRevisionsForbidden) IsIdpPermissionDenied() bool {
-	return s.Type == IdpPermissionDeniedListIdpRevisionsForbidden
-}
-
-// SetAuthProjectMismatch sets ListIdpRevisionsForbidden to AuthProjectMismatch.
-func (s *ListIdpRevisionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchListIdpRevisionsForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if ListIdpRevisionsForbidden is AuthProjectMismatch.
-func (s ListIdpRevisionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchListIdpRevisionsForbidden returns new ListIdpRevisionsForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchListIdpRevisionsForbidden(v AuthProjectMismatch) ListIdpRevisionsForbidden {
-	var s ListIdpRevisionsForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets ListIdpRevisionsForbidden to AuthScopeInsufficient.
-func (s *ListIdpRevisionsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientListIdpRevisionsForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if ListIdpRevisionsForbidden is AuthScopeInsufficient.
-func (s ListIdpRevisionsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientListIdpRevisionsForbidden returns new ListIdpRevisionsForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientListIdpRevisionsForbidden(v AuthScopeInsufficient) ListIdpRevisionsForbidden {
-	var s ListIdpRevisionsForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetIdpPermissionDenied sets ListIdpRevisionsForbidden to IdpPermissionDenied.
-func (s *ListIdpRevisionsForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
-	s.Type = IdpPermissionDeniedListIdpRevisionsForbidden
-	s.IdpPermissionDenied = v
-}
-
-// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if ListIdpRevisionsForbidden is IdpPermissionDenied.
-func (s ListIdpRevisionsForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
-	if !s.IsIdpPermissionDenied() {
-		return v, false
-	}
-	return s.IdpPermissionDenied, true
-}
-
-// NewIdpPermissionDeniedListIdpRevisionsForbidden returns new ListIdpRevisionsForbidden from IdpPermissionDenied.
-func NewIdpPermissionDeniedListIdpRevisionsForbidden(v IdpPermissionDenied) ListIdpRevisionsForbidden {
-	var s ListIdpRevisionsForbidden
-	s.SetIdpPermissionDenied(v)
-	return s
-}
-
-func (*ListIdpRevisionsForbidden) listIdpRevisionsRes()         {}
-func (*ListIdpRevisionsForbidden) listPlatformIdpRevisionsRes() {}
-
-// ListIdpRevisionsNotFound represents sum type.
-type ListIdpRevisionsNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        ListIdpRevisionsNotFoundType
-	IdpNotFound IdpNotFound
-}
-
-// ListIdpRevisionsNotFoundType is oneOf type of ListIdpRevisionsNotFound.
-type ListIdpRevisionsNotFoundType string
-
-// Possible values for ListIdpRevisionsNotFoundType.
-const (
-	IdpNotFoundListIdpRevisionsNotFound ListIdpRevisionsNotFoundType = "idp.not_found"
-)
-
-// IsIdpNotFound reports whether ListIdpRevisionsNotFound is IdpNotFound.
-func (s ListIdpRevisionsNotFound) IsIdpNotFound() bool {
-	return s.Type == IdpNotFoundListIdpRevisionsNotFound
-}
-
-// SetIdpNotFound sets ListIdpRevisionsNotFound to IdpNotFound.
-func (s *ListIdpRevisionsNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundListIdpRevisionsNotFound
-	s.IdpNotFound = v
-}
-
-// GetIdpNotFound returns IdpNotFound and true boolean if ListIdpRevisionsNotFound is IdpNotFound.
-func (s ListIdpRevisionsNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
-		return v, false
-	}
-	return s.IdpNotFound, true
-}
-
-// NewIdpNotFoundListIdpRevisionsNotFound returns new ListIdpRevisionsNotFound from IdpNotFound.
-func NewIdpNotFoundListIdpRevisionsNotFound(v IdpNotFound) ListIdpRevisionsNotFound {
-	var s ListIdpRevisionsNotFound
-	s.SetIdpNotFound(v)
-	return s
-}
-
-func (*ListIdpRevisionsNotFound) listIdpRevisionsRes()         {}
-func (*ListIdpRevisionsNotFound) listPlatformIdpRevisionsRes() {}
-
-// Paginated list of the revisions of one identity provider, newest first.
-// Ref: #
-type ListIdpRevisionsResponse struct {
-	Revisions []IdpResponse `json:"revisions"`
-	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
-	// no more results.
-	NextPageToken OptNilPageToken `json:"next_page_token"`
-}
-
-// GetRevisions returns the value of Revisions.
-func (s *ListIdpRevisionsResponse) GetRevisions() []IdpResponse {
-	return s.Revisions
-}
-
-// GetNextPageToken returns the value of NextPageToken.
-func (s *ListIdpRevisionsResponse) GetNextPageToken() OptNilPageToken {
-	return s.NextPageToken
-}
-
-// SetRevisions sets the value of Revisions.
-func (s *ListIdpRevisionsResponse) SetRevisions(val []IdpResponse) {
-	s.Revisions = val
-}
-
-// SetNextPageToken sets the value of NextPageToken.
-func (s *ListIdpRevisionsResponse) SetNextPageToken(val OptNilPageToken) {
-	s.NextPageToken = val
-}
-
-func (*ListIdpRevisionsResponse) listIdpRevisionsRes()         {}
-func (*ListIdpRevisionsResponse) listPlatformIdpRevisionsRes() {}
 
 // ListInvitationsForbidden represents sum type.
 type ListInvitationsForbidden struct {
@@ -64717,13 +64700,13 @@ func (*NotImplementedResponse) getApplicationRes()                          {}
 func (*NotImplementedResponse) getApplicationRevisionRes()                  {}
 func (*NotImplementedResponse) getAuthAttemptRes()                          {}
 func (*NotImplementedResponse) getBrandingRes()                             {}
+func (*NotImplementedResponse) getConnectionRes()                           {}
+func (*NotImplementedResponse) getConnectionRevisionRes()                   {}
 func (*NotImplementedResponse) getDelegationRes()                           {}
 func (*NotImplementedResponse) getDeploymentRes()                           {}
 func (*NotImplementedResponse) getEventRes()                                {}
 func (*NotImplementedResponse) getFlowDefinitionRes()                       {}
 func (*NotImplementedResponse) getFlowStepRes()                             {}
-func (*NotImplementedResponse) getIdpRes()                                  {}
-func (*NotImplementedResponse) getIdpRevisionRes()                          {}
 func (*NotImplementedResponse) getInvitationRes()                           {}
 func (*NotImplementedResponse) getMyPasswordStateRes()                      {}
 func (*NotImplementedResponse) getMyPlatformPasswordStateRes()              {}
@@ -64740,13 +64723,13 @@ func (*NotImplementedResponse) getPlatformApplicationRes()                  {}
 func (*NotImplementedResponse) getPlatformApplicationRevisionRes()          {}
 func (*NotImplementedResponse) getPlatformAuthAttemptRes()                  {}
 func (*NotImplementedResponse) getPlatformBrandingRes()                     {}
+func (*NotImplementedResponse) getPlatformConnectionRes()                   {}
+func (*NotImplementedResponse) getPlatformConnectionRevisionRes()           {}
 func (*NotImplementedResponse) getPlatformDelegationRes()                   {}
 func (*NotImplementedResponse) getPlatformDeploymentRes()                   {}
 func (*NotImplementedResponse) getPlatformEventRes()                        {}
 func (*NotImplementedResponse) getPlatformFlowDefinitionRes()               {}
 func (*NotImplementedResponse) getPlatformFlowStepRes()                     {}
-func (*NotImplementedResponse) getPlatformIdpRes()                          {}
-func (*NotImplementedResponse) getPlatformIdpRevisionRes()                  {}
 func (*NotImplementedResponse) getPlatformOAuthSettingsRes()                {}
 func (*NotImplementedResponse) getPlatformPolicyRes()                       {}
 func (*NotImplementedResponse) getPlatformPolicyRevisionRes()               {}
@@ -64772,11 +64755,11 @@ func (*NotImplementedResponse) getUserPasswordStateRes()                    {}
 func (*NotImplementedResponse) getUserRes()                                 {}
 func (*NotImplementedResponse) getVariableRes()                             {}
 func (*NotImplementedResponse) listBrandingRes()                            {}
+func (*NotImplementedResponse) listConnectionRevisionsRes()                 {}
 func (*NotImplementedResponse) listDeploymentVariablesRes()                 {}
 func (*NotImplementedResponse) listDeploymentsRes()                         {}
 func (*NotImplementedResponse) listEventsRes()                              {}
 func (*NotImplementedResponse) listFlowDefinitionsRes()                     {}
-func (*NotImplementedResponse) listIdpRevisionsRes()                        {}
 func (*NotImplementedResponse) listInvitationsRes()                         {}
 func (*NotImplementedResponse) listMyConsentsRes()                          {}
 func (*NotImplementedResponse) listMyIdentityLinksRes()                     {}
@@ -64792,11 +64775,11 @@ func (*NotImplementedResponse) listMySessionsRes()                          {}
 func (*NotImplementedResponse) listMyTeamsRes()                             {}
 func (*NotImplementedResponse) listPlatformAdminsRes()                      {}
 func (*NotImplementedResponse) listPlatformBrandingRes()                    {}
+func (*NotImplementedResponse) listPlatformConnectionRevisionsRes()         {}
 func (*NotImplementedResponse) listPlatformDeploymentVariablesRes()         {}
 func (*NotImplementedResponse) listPlatformDeploymentsRes()                 {}
 func (*NotImplementedResponse) listPlatformEventsRes()                      {}
 func (*NotImplementedResponse) listPlatformFlowDefinitionsRes()             {}
-func (*NotImplementedResponse) listPlatformIdpRevisionsRes()                {}
 func (*NotImplementedResponse) listPlatformPoliciesRes()                    {}
 func (*NotImplementedResponse) listPlatformPolicyRevisionsRes()             {}
 func (*NotImplementedResponse) listPlatformPreviewsRes()                    {}
@@ -64819,22 +64802,22 @@ func (*NotImplementedResponse) listVariablesRes()                           {}
 func (*NotImplementedResponse) lookupInvitationRes()                        {}
 func (*NotImplementedResponse) publishApplicationRes()                      {}
 func (*NotImplementedResponse) publishBrandingRes()                         {}
+func (*NotImplementedResponse) publishConnectionRes()                       {}
 func (*NotImplementedResponse) publishFlowDefinitionRes()                   {}
-func (*NotImplementedResponse) publishIdpRes()                              {}
 func (*NotImplementedResponse) publishPlatformApplicationRes()              {}
 func (*NotImplementedResponse) publishPlatformBrandingRes()                 {}
+func (*NotImplementedResponse) publishPlatformConnectionRes()               {}
 func (*NotImplementedResponse) publishPlatformFlowDefinitionRes()           {}
-func (*NotImplementedResponse) publishPlatformIdpRes()                      {}
 func (*NotImplementedResponse) publishPlatformPolicyRes()                   {}
 func (*NotImplementedResponse) publishPlatformSchemaRes()                   {}
 func (*NotImplementedResponse) publishPolicyRes()                           {}
 func (*NotImplementedResponse) publishSchemaRes()                           {}
 func (*NotImplementedResponse) queryApplicationsRes()                       {}
+func (*NotImplementedResponse) queryConnectionsRes()                        {}
 func (*NotImplementedResponse) queryDelegationsRes()                        {}
-func (*NotImplementedResponse) queryIdpsRes()                               {}
 func (*NotImplementedResponse) queryPlatformApplicationsRes()               {}
+func (*NotImplementedResponse) queryPlatformConnectionsRes()                {}
 func (*NotImplementedResponse) queryPlatformDelegationsRes()                {}
-func (*NotImplementedResponse) queryPlatformIdpsRes()                       {}
 func (*NotImplementedResponse) queryPlatformSessionsRes()                   {}
 func (*NotImplementedResponse) queryPlatformTeamsRes()                      {}
 func (*NotImplementedResponse) queryPlatformUsersRes()                      {}
@@ -69291,6 +69274,420 @@ func (o OptCompletedFactorPayload) Or(d CompletedFactorPayload) CompletedFactorP
 	return d
 }
 
+// NewOptConnectionClaimMapping returns new OptConnectionClaimMapping with value set to v.
+func NewOptConnectionClaimMapping(v ConnectionClaimMapping) OptConnectionClaimMapping {
+	return OptConnectionClaimMapping{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnectionClaimMapping is optional ConnectionClaimMapping.
+type OptConnectionClaimMapping struct {
+	Value ConnectionClaimMapping
+	Set   bool
+}
+
+// IsSet returns true if OptConnectionClaimMapping was set.
+func (o OptConnectionClaimMapping) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnectionClaimMapping) Reset() {
+	var v ConnectionClaimMapping
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnectionClaimMapping) SetTo(v ConnectionClaimMapping) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnectionClaimMapping) Get() (v ConnectionClaimMapping, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnectionClaimMapping) Or(d ConnectionClaimMapping) ConnectionClaimMapping {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnectionIDJag returns new OptConnectionIDJag with value set to v.
+func NewOptConnectionIDJag(v ConnectionIDJag) OptConnectionIDJag {
+	return OptConnectionIDJag{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnectionIDJag is optional ConnectionIDJag.
+type OptConnectionIDJag struct {
+	Value ConnectionIDJag
+	Set   bool
+}
+
+// IsSet returns true if OptConnectionIDJag was set.
+func (o OptConnectionIDJag) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnectionIDJag) Reset() {
+	var v ConnectionIDJag
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnectionIDJag) SetTo(v ConnectionIDJag) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnectionIDJag) Get() (v ConnectionIDJag, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnectionIDJag) Or(d ConnectionIDJag) ConnectionIDJag {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnectionOidc returns new OptConnectionOidc with value set to v.
+func NewOptConnectionOidc(v ConnectionOidc) OptConnectionOidc {
+	return OptConnectionOidc{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnectionOidc is optional ConnectionOidc.
+type OptConnectionOidc struct {
+	Value ConnectionOidc
+	Set   bool
+}
+
+// IsSet returns true if OptConnectionOidc was set.
+func (o OptConnectionOidc) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnectionOidc) Reset() {
+	var v ConnectionOidc
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnectionOidc) SetTo(v ConnectionOidc) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnectionOidc) Get() (v ConnectionOidc, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnectionOidc) Or(d ConnectionOidc) ConnectionOidc {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnectionOidcStaticAuthorizeParameters returns new OptConnectionOidcStaticAuthorizeParameters with value set to v.
+func NewOptConnectionOidcStaticAuthorizeParameters(v ConnectionOidcStaticAuthorizeParameters) OptConnectionOidcStaticAuthorizeParameters {
+	return OptConnectionOidcStaticAuthorizeParameters{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnectionOidcStaticAuthorizeParameters is optional ConnectionOidcStaticAuthorizeParameters.
+type OptConnectionOidcStaticAuthorizeParameters struct {
+	Value ConnectionOidcStaticAuthorizeParameters
+	Set   bool
+}
+
+// IsSet returns true if OptConnectionOidcStaticAuthorizeParameters was set.
+func (o OptConnectionOidcStaticAuthorizeParameters) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnectionOidcStaticAuthorizeParameters) Reset() {
+	var v ConnectionOidcStaticAuthorizeParameters
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnectionOidcStaticAuthorizeParameters) SetTo(v ConnectionOidcStaticAuthorizeParameters) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnectionOidcStaticAuthorizeParameters) Get() (v ConnectionOidcStaticAuthorizeParameters, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnectionOidcStaticAuthorizeParameters) Or(d ConnectionOidcStaticAuthorizeParameters) ConnectionOidcStaticAuthorizeParameters {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnectionOidcTokenEndpointAuthMethod returns new OptConnectionOidcTokenEndpointAuthMethod with value set to v.
+func NewOptConnectionOidcTokenEndpointAuthMethod(v ConnectionOidcTokenEndpointAuthMethod) OptConnectionOidcTokenEndpointAuthMethod {
+	return OptConnectionOidcTokenEndpointAuthMethod{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnectionOidcTokenEndpointAuthMethod is optional ConnectionOidcTokenEndpointAuthMethod.
+type OptConnectionOidcTokenEndpointAuthMethod struct {
+	Value ConnectionOidcTokenEndpointAuthMethod
+	Set   bool
+}
+
+// IsSet returns true if OptConnectionOidcTokenEndpointAuthMethod was set.
+func (o OptConnectionOidcTokenEndpointAuthMethod) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnectionOidcTokenEndpointAuthMethod) Reset() {
+	var v ConnectionOidcTokenEndpointAuthMethod
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnectionOidcTokenEndpointAuthMethod) SetTo(v ConnectionOidcTokenEndpointAuthMethod) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnectionOidcTokenEndpointAuthMethod) Get() (v ConnectionOidcTokenEndpointAuthMethod, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnectionOidcTokenEndpointAuthMethod) Or(d ConnectionOidcTokenEndpointAuthMethod) ConnectionOidcTokenEndpointAuthMethod {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnectionProtocol returns new OptConnectionProtocol with value set to v.
+func NewOptConnectionProtocol(v ConnectionProtocol) OptConnectionProtocol {
+	return OptConnectionProtocol{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnectionProtocol is optional ConnectionProtocol.
+type OptConnectionProtocol struct {
+	Value ConnectionProtocol
+	Set   bool
+}
+
+// IsSet returns true if OptConnectionProtocol was set.
+func (o OptConnectionProtocol) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnectionProtocol) Reset() {
+	var v ConnectionProtocol
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnectionProtocol) SetTo(v ConnectionProtocol) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnectionProtocol) Get() (v ConnectionProtocol, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnectionProtocol) Or(d ConnectionProtocol) ConnectionProtocol {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnectionProvisioning returns new OptConnectionProvisioning with value set to v.
+func NewOptConnectionProvisioning(v ConnectionProvisioning) OptConnectionProvisioning {
+	return OptConnectionProvisioning{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnectionProvisioning is optional ConnectionProvisioning.
+type OptConnectionProvisioning struct {
+	Value ConnectionProvisioning
+	Set   bool
+}
+
+// IsSet returns true if OptConnectionProvisioning was set.
+func (o OptConnectionProvisioning) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnectionProvisioning) Reset() {
+	var v ConnectionProvisioning
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnectionProvisioning) SetTo(v ConnectionProvisioning) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnectionProvisioning) Get() (v ConnectionProvisioning, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnectionProvisioning) Or(d ConnectionProvisioning) ConnectionProvisioning {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnectionProvisioningCreation returns new OptConnectionProvisioningCreation with value set to v.
+func NewOptConnectionProvisioningCreation(v ConnectionProvisioningCreation) OptConnectionProvisioningCreation {
+	return OptConnectionProvisioningCreation{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnectionProvisioningCreation is optional ConnectionProvisioningCreation.
+type OptConnectionProvisioningCreation struct {
+	Value ConnectionProvisioningCreation
+	Set   bool
+}
+
+// IsSet returns true if OptConnectionProvisioningCreation was set.
+func (o OptConnectionProvisioningCreation) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnectionProvisioningCreation) Reset() {
+	var v ConnectionProvisioningCreation
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnectionProvisioningCreation) SetTo(v ConnectionProvisioningCreation) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnectionProvisioningCreation) Get() (v ConnectionProvisioningCreation, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnectionProvisioningCreation) Or(d ConnectionProvisioningCreation) ConnectionProvisioningCreation {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnectionVerifiedClaims returns new OptConnectionVerifiedClaims with value set to v.
+func NewOptConnectionVerifiedClaims(v ConnectionVerifiedClaims) OptConnectionVerifiedClaims {
+	return OptConnectionVerifiedClaims{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnectionVerifiedClaims is optional ConnectionVerifiedClaims.
+type OptConnectionVerifiedClaims struct {
+	Value ConnectionVerifiedClaims
+	Set   bool
+}
+
+// IsSet returns true if OptConnectionVerifiedClaims was set.
+func (o OptConnectionVerifiedClaims) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnectionVerifiedClaims) Reset() {
+	var v ConnectionVerifiedClaims
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnectionVerifiedClaims) SetTo(v ConnectionVerifiedClaims) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnectionVerifiedClaims) Get() (v ConnectionVerifiedClaims, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnectionVerifiedClaims) Or(d ConnectionVerifiedClaims) ConnectionVerifiedClaims {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptConsentNotFoundDetails returns new OptConsentNotFoundDetails with value set to v.
 func NewOptConsentNotFoundDetails(v ConsentNotFoundDetails) OptConsentNotFoundDetails {
 	return OptConsentNotFoundDetails{
@@ -72971,374 +73368,6 @@ func (o OptGateConfig) Or(d GateConfig) GateConfig {
 	return d
 }
 
-// NewOptIdpConnectionClaimMapping returns new OptIdpConnectionClaimMapping with value set to v.
-func NewOptIdpConnectionClaimMapping(v IdpConnectionClaimMapping) OptIdpConnectionClaimMapping {
-	return OptIdpConnectionClaimMapping{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpConnectionClaimMapping is optional IdpConnectionClaimMapping.
-type OptIdpConnectionClaimMapping struct {
-	Value IdpConnectionClaimMapping
-	Set   bool
-}
-
-// IsSet returns true if OptIdpConnectionClaimMapping was set.
-func (o OptIdpConnectionClaimMapping) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpConnectionClaimMapping) Reset() {
-	var v IdpConnectionClaimMapping
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpConnectionClaimMapping) SetTo(v IdpConnectionClaimMapping) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpConnectionClaimMapping) Get() (v IdpConnectionClaimMapping, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpConnectionClaimMapping) Or(d IdpConnectionClaimMapping) IdpConnectionClaimMapping {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpConnectionIDJag returns new OptIdpConnectionIDJag with value set to v.
-func NewOptIdpConnectionIDJag(v IdpConnectionIDJag) OptIdpConnectionIDJag {
-	return OptIdpConnectionIDJag{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpConnectionIDJag is optional IdpConnectionIDJag.
-type OptIdpConnectionIDJag struct {
-	Value IdpConnectionIDJag
-	Set   bool
-}
-
-// IsSet returns true if OptIdpConnectionIDJag was set.
-func (o OptIdpConnectionIDJag) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpConnectionIDJag) Reset() {
-	var v IdpConnectionIDJag
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpConnectionIDJag) SetTo(v IdpConnectionIDJag) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpConnectionIDJag) Get() (v IdpConnectionIDJag, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpConnectionIDJag) Or(d IdpConnectionIDJag) IdpConnectionIDJag {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpConnectionOidc returns new OptIdpConnectionOidc with value set to v.
-func NewOptIdpConnectionOidc(v IdpConnectionOidc) OptIdpConnectionOidc {
-	return OptIdpConnectionOidc{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpConnectionOidc is optional IdpConnectionOidc.
-type OptIdpConnectionOidc struct {
-	Value IdpConnectionOidc
-	Set   bool
-}
-
-// IsSet returns true if OptIdpConnectionOidc was set.
-func (o OptIdpConnectionOidc) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpConnectionOidc) Reset() {
-	var v IdpConnectionOidc
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpConnectionOidc) SetTo(v IdpConnectionOidc) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpConnectionOidc) Get() (v IdpConnectionOidc, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpConnectionOidc) Or(d IdpConnectionOidc) IdpConnectionOidc {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpConnectionOidcStaticAuthorizeParameters returns new OptIdpConnectionOidcStaticAuthorizeParameters with value set to v.
-func NewOptIdpConnectionOidcStaticAuthorizeParameters(v IdpConnectionOidcStaticAuthorizeParameters) OptIdpConnectionOidcStaticAuthorizeParameters {
-	return OptIdpConnectionOidcStaticAuthorizeParameters{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpConnectionOidcStaticAuthorizeParameters is optional IdpConnectionOidcStaticAuthorizeParameters.
-type OptIdpConnectionOidcStaticAuthorizeParameters struct {
-	Value IdpConnectionOidcStaticAuthorizeParameters
-	Set   bool
-}
-
-// IsSet returns true if OptIdpConnectionOidcStaticAuthorizeParameters was set.
-func (o OptIdpConnectionOidcStaticAuthorizeParameters) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpConnectionOidcStaticAuthorizeParameters) Reset() {
-	var v IdpConnectionOidcStaticAuthorizeParameters
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpConnectionOidcStaticAuthorizeParameters) SetTo(v IdpConnectionOidcStaticAuthorizeParameters) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpConnectionOidcStaticAuthorizeParameters) Get() (v IdpConnectionOidcStaticAuthorizeParameters, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpConnectionOidcStaticAuthorizeParameters) Or(d IdpConnectionOidcStaticAuthorizeParameters) IdpConnectionOidcStaticAuthorizeParameters {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpConnectionOidcTokenEndpointAuthMethod returns new OptIdpConnectionOidcTokenEndpointAuthMethod with value set to v.
-func NewOptIdpConnectionOidcTokenEndpointAuthMethod(v IdpConnectionOidcTokenEndpointAuthMethod) OptIdpConnectionOidcTokenEndpointAuthMethod {
-	return OptIdpConnectionOidcTokenEndpointAuthMethod{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpConnectionOidcTokenEndpointAuthMethod is optional IdpConnectionOidcTokenEndpointAuthMethod.
-type OptIdpConnectionOidcTokenEndpointAuthMethod struct {
-	Value IdpConnectionOidcTokenEndpointAuthMethod
-	Set   bool
-}
-
-// IsSet returns true if OptIdpConnectionOidcTokenEndpointAuthMethod was set.
-func (o OptIdpConnectionOidcTokenEndpointAuthMethod) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpConnectionOidcTokenEndpointAuthMethod) Reset() {
-	var v IdpConnectionOidcTokenEndpointAuthMethod
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpConnectionOidcTokenEndpointAuthMethod) SetTo(v IdpConnectionOidcTokenEndpointAuthMethod) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpConnectionOidcTokenEndpointAuthMethod) Get() (v IdpConnectionOidcTokenEndpointAuthMethod, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpConnectionOidcTokenEndpointAuthMethod) Or(d IdpConnectionOidcTokenEndpointAuthMethod) IdpConnectionOidcTokenEndpointAuthMethod {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpConnectionProvisioning returns new OptIdpConnectionProvisioning with value set to v.
-func NewOptIdpConnectionProvisioning(v IdpConnectionProvisioning) OptIdpConnectionProvisioning {
-	return OptIdpConnectionProvisioning{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpConnectionProvisioning is optional IdpConnectionProvisioning.
-type OptIdpConnectionProvisioning struct {
-	Value IdpConnectionProvisioning
-	Set   bool
-}
-
-// IsSet returns true if OptIdpConnectionProvisioning was set.
-func (o OptIdpConnectionProvisioning) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpConnectionProvisioning) Reset() {
-	var v IdpConnectionProvisioning
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpConnectionProvisioning) SetTo(v IdpConnectionProvisioning) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpConnectionProvisioning) Get() (v IdpConnectionProvisioning, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpConnectionProvisioning) Or(d IdpConnectionProvisioning) IdpConnectionProvisioning {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpConnectionProvisioningCreation returns new OptIdpConnectionProvisioningCreation with value set to v.
-func NewOptIdpConnectionProvisioningCreation(v IdpConnectionProvisioningCreation) OptIdpConnectionProvisioningCreation {
-	return OptIdpConnectionProvisioningCreation{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpConnectionProvisioningCreation is optional IdpConnectionProvisioningCreation.
-type OptIdpConnectionProvisioningCreation struct {
-	Value IdpConnectionProvisioningCreation
-	Set   bool
-}
-
-// IsSet returns true if OptIdpConnectionProvisioningCreation was set.
-func (o OptIdpConnectionProvisioningCreation) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpConnectionProvisioningCreation) Reset() {
-	var v IdpConnectionProvisioningCreation
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpConnectionProvisioningCreation) SetTo(v IdpConnectionProvisioningCreation) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpConnectionProvisioningCreation) Get() (v IdpConnectionProvisioningCreation, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpConnectionProvisioningCreation) Or(d IdpConnectionProvisioningCreation) IdpConnectionProvisioningCreation {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpConnectionVerifiedClaims returns new OptIdpConnectionVerifiedClaims with value set to v.
-func NewOptIdpConnectionVerifiedClaims(v IdpConnectionVerifiedClaims) OptIdpConnectionVerifiedClaims {
-	return OptIdpConnectionVerifiedClaims{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpConnectionVerifiedClaims is optional IdpConnectionVerifiedClaims.
-type OptIdpConnectionVerifiedClaims struct {
-	Value IdpConnectionVerifiedClaims
-	Set   bool
-}
-
-// IsSet returns true if OptIdpConnectionVerifiedClaims was set.
-func (o OptIdpConnectionVerifiedClaims) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpConnectionVerifiedClaims) Reset() {
-	var v IdpConnectionVerifiedClaims
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpConnectionVerifiedClaims) SetTo(v IdpConnectionVerifiedClaims) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpConnectionVerifiedClaims) Get() (v IdpConnectionVerifiedClaims, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpConnectionVerifiedClaims) Or(d IdpConnectionVerifiedClaims) IdpConnectionVerifiedClaims {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptIdpCreatedEventDelegationType returns new OptIdpCreatedEventDelegationType with value set to v.
 func NewOptIdpCreatedEventDelegationType(v IdpCreatedEventDelegationType) OptIdpCreatedEventDelegationType {
 	return OptIdpCreatedEventDelegationType{
@@ -73655,52 +73684,6 @@ func (o OptIdpPermissionDeniedDetails) Get() (v IdpPermissionDeniedDetails, ok b
 
 // Or returns value if set, or given parameter if does not.
 func (o OptIdpPermissionDeniedDetails) Or(d IdpPermissionDeniedDetails) IdpPermissionDeniedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpProtocol returns new OptIdpProtocol with value set to v.
-func NewOptIdpProtocol(v IdpProtocol) OptIdpProtocol {
-	return OptIdpProtocol{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpProtocol is optional IdpProtocol.
-type OptIdpProtocol struct {
-	Value IdpProtocol
-	Set   bool
-}
-
-// IsSet returns true if OptIdpProtocol was set.
-func (o OptIdpProtocol) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpProtocol) Reset() {
-	var v IdpProtocol
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpProtocol) SetTo(v IdpProtocol) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpProtocol) Get() (v IdpProtocol, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpProtocol) Or(d IdpProtocol) IdpProtocol {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -84331,6 +84314,52 @@ func (o OptQueryApplicationsRequestSorting) Or(d QueryApplicationsRequestSorting
 	return d
 }
 
+// NewOptQueryConnectionsRequestSorting returns new OptQueryConnectionsRequestSorting with value set to v.
+func NewOptQueryConnectionsRequestSorting(v QueryConnectionsRequestSorting) OptQueryConnectionsRequestSorting {
+	return OptQueryConnectionsRequestSorting{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptQueryConnectionsRequestSorting is optional QueryConnectionsRequestSorting.
+type OptQueryConnectionsRequestSorting struct {
+	Value QueryConnectionsRequestSorting
+	Set   bool
+}
+
+// IsSet returns true if OptQueryConnectionsRequestSorting was set.
+func (o OptQueryConnectionsRequestSorting) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptQueryConnectionsRequestSorting) Reset() {
+	var v QueryConnectionsRequestSorting
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptQueryConnectionsRequestSorting) SetTo(v QueryConnectionsRequestSorting) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptQueryConnectionsRequestSorting) Get() (v QueryConnectionsRequestSorting, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptQueryConnectionsRequestSorting) Or(d QueryConnectionsRequestSorting) QueryConnectionsRequestSorting {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptQueryDelegationsRequestSorting returns new OptQueryDelegationsRequestSorting with value set to v.
 func NewOptQueryDelegationsRequestSorting(v QueryDelegationsRequestSorting) OptQueryDelegationsRequestSorting {
 	return OptQueryDelegationsRequestSorting{
@@ -84371,52 +84400,6 @@ func (o OptQueryDelegationsRequestSorting) Get() (v QueryDelegationsRequestSorti
 
 // Or returns value if set, or given parameter if does not.
 func (o OptQueryDelegationsRequestSorting) Or(d QueryDelegationsRequestSorting) QueryDelegationsRequestSorting {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptQueryIdpsRequestSorting returns new OptQueryIdpsRequestSorting with value set to v.
-func NewOptQueryIdpsRequestSorting(v QueryIdpsRequestSorting) OptQueryIdpsRequestSorting {
-	return OptQueryIdpsRequestSorting{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptQueryIdpsRequestSorting is optional QueryIdpsRequestSorting.
-type OptQueryIdpsRequestSorting struct {
-	Value QueryIdpsRequestSorting
-	Set   bool
-}
-
-// IsSet returns true if OptQueryIdpsRequestSorting was set.
-func (o OptQueryIdpsRequestSorting) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptQueryIdpsRequestSorting) Reset() {
-	var v QueryIdpsRequestSorting
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptQueryIdpsRequestSorting) SetTo(v QueryIdpsRequestSorting) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptQueryIdpsRequestSorting) Get() (v QueryIdpsRequestSorting, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptQueryIdpsRequestSorting) Or(d QueryIdpsRequestSorting) QueryIdpsRequestSorting {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -100030,6 +100013,250 @@ func NewBrndNotFoundPublishBrandingNotFound(v BrndNotFound) PublishBrandingNotFo
 func (*PublishBrandingNotFound) publishBrandingRes()         {}
 func (*PublishBrandingNotFound) publishPlatformBrandingRes() {}
 
+// PublishConnectionConflict represents sum type.
+type PublishConnectionConflict struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                PublishConnectionConflictType
+	IdpRevisionConflict IdpRevisionConflict
+	IdpIssuerTaken      IdpIssuerTaken
+}
+
+// PublishConnectionConflictType is oneOf type of PublishConnectionConflict.
+type PublishConnectionConflictType string
+
+// Possible values for PublishConnectionConflictType.
+const (
+	IdpRevisionConflictPublishConnectionConflict PublishConnectionConflictType = "idp.revision_conflict"
+	IdpIssuerTakenPublishConnectionConflict      PublishConnectionConflictType = "idp.issuer_taken"
+)
+
+// IsIdpRevisionConflict reports whether PublishConnectionConflict is IdpRevisionConflict.
+func (s PublishConnectionConflict) IsIdpRevisionConflict() bool {
+	return s.Type == IdpRevisionConflictPublishConnectionConflict
+}
+
+// IsIdpIssuerTaken reports whether PublishConnectionConflict is IdpIssuerTaken.
+func (s PublishConnectionConflict) IsIdpIssuerTaken() bool {
+	return s.Type == IdpIssuerTakenPublishConnectionConflict
+}
+
+// SetIdpRevisionConflict sets PublishConnectionConflict to IdpRevisionConflict.
+func (s *PublishConnectionConflict) SetIdpRevisionConflict(v IdpRevisionConflict) {
+	s.Type = IdpRevisionConflictPublishConnectionConflict
+	s.IdpRevisionConflict = v
+}
+
+// GetIdpRevisionConflict returns IdpRevisionConflict and true boolean if PublishConnectionConflict is IdpRevisionConflict.
+func (s PublishConnectionConflict) GetIdpRevisionConflict() (v IdpRevisionConflict, ok bool) {
+	if !s.IsIdpRevisionConflict() {
+		return v, false
+	}
+	return s.IdpRevisionConflict, true
+}
+
+// NewIdpRevisionConflictPublishConnectionConflict returns new PublishConnectionConflict from IdpRevisionConflict.
+func NewIdpRevisionConflictPublishConnectionConflict(v IdpRevisionConflict) PublishConnectionConflict {
+	var s PublishConnectionConflict
+	s.SetIdpRevisionConflict(v)
+	return s
+}
+
+// SetIdpIssuerTaken sets PublishConnectionConflict to IdpIssuerTaken.
+func (s *PublishConnectionConflict) SetIdpIssuerTaken(v IdpIssuerTaken) {
+	s.Type = IdpIssuerTakenPublishConnectionConflict
+	s.IdpIssuerTaken = v
+}
+
+// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if PublishConnectionConflict is IdpIssuerTaken.
+func (s PublishConnectionConflict) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
+	if !s.IsIdpIssuerTaken() {
+		return v, false
+	}
+	return s.IdpIssuerTaken, true
+}
+
+// NewIdpIssuerTakenPublishConnectionConflict returns new PublishConnectionConflict from IdpIssuerTaken.
+func NewIdpIssuerTakenPublishConnectionConflict(v IdpIssuerTaken) PublishConnectionConflict {
+	var s PublishConnectionConflict
+	s.SetIdpIssuerTaken(v)
+	return s
+}
+
+func (*PublishConnectionConflict) publishConnectionRes()         {}
+func (*PublishConnectionConflict) publishPlatformConnectionRes() {}
+
+type PublishConnectionCreated ConnectionResponse
+
+func (*PublishConnectionCreated) publishConnectionRes() {}
+
+// PublishConnectionForbidden represents sum type.
+type PublishConnectionForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  PublishConnectionForbiddenType
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	IdpPermissionDenied   IdpPermissionDenied
+}
+
+// PublishConnectionForbiddenType is oneOf type of PublishConnectionForbidden.
+type PublishConnectionForbiddenType string
+
+// Possible values for PublishConnectionForbiddenType.
+const (
+	AuthProjectMismatchPublishConnectionForbidden   PublishConnectionForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientPublishConnectionForbidden PublishConnectionForbiddenType = "auth.scope_insufficient"
+	IdpPermissionDeniedPublishConnectionForbidden   PublishConnectionForbiddenType = "idp.permission_denied"
+)
+
+// IsAuthProjectMismatch reports whether PublishConnectionForbidden is AuthProjectMismatch.
+func (s PublishConnectionForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchPublishConnectionForbidden
+}
+
+// IsAuthScopeInsufficient reports whether PublishConnectionForbidden is AuthScopeInsufficient.
+func (s PublishConnectionForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientPublishConnectionForbidden
+}
+
+// IsIdpPermissionDenied reports whether PublishConnectionForbidden is IdpPermissionDenied.
+func (s PublishConnectionForbidden) IsIdpPermissionDenied() bool {
+	return s.Type == IdpPermissionDeniedPublishConnectionForbidden
+}
+
+// SetAuthProjectMismatch sets PublishConnectionForbidden to AuthProjectMismatch.
+func (s *PublishConnectionForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchPublishConnectionForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishConnectionForbidden is AuthProjectMismatch.
+func (s PublishConnectionForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchPublishConnectionForbidden returns new PublishConnectionForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchPublishConnectionForbidden(v AuthProjectMismatch) PublishConnectionForbidden {
+	var s PublishConnectionForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets PublishConnectionForbidden to AuthScopeInsufficient.
+func (s *PublishConnectionForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientPublishConnectionForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if PublishConnectionForbidden is AuthScopeInsufficient.
+func (s PublishConnectionForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientPublishConnectionForbidden returns new PublishConnectionForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientPublishConnectionForbidden(v AuthScopeInsufficient) PublishConnectionForbidden {
+	var s PublishConnectionForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetIdpPermissionDenied sets PublishConnectionForbidden to IdpPermissionDenied.
+func (s *PublishConnectionForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
+	s.Type = IdpPermissionDeniedPublishConnectionForbidden
+	s.IdpPermissionDenied = v
+}
+
+// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if PublishConnectionForbidden is IdpPermissionDenied.
+func (s PublishConnectionForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
+	if !s.IsIdpPermissionDenied() {
+		return v, false
+	}
+	return s.IdpPermissionDenied, true
+}
+
+// NewIdpPermissionDeniedPublishConnectionForbidden returns new PublishConnectionForbidden from IdpPermissionDenied.
+func NewIdpPermissionDeniedPublishConnectionForbidden(v IdpPermissionDenied) PublishConnectionForbidden {
+	var s PublishConnectionForbidden
+	s.SetIdpPermissionDenied(v)
+	return s
+}
+
+func (*PublishConnectionForbidden) publishConnectionRes()         {}
+func (*PublishConnectionForbidden) publishPlatformConnectionRes() {}
+
+// PublishConnectionNotFound represents sum type.
+type PublishConnectionNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        PublishConnectionNotFoundType
+	IdpNotFound IdpNotFound
+}
+
+// PublishConnectionNotFoundType is oneOf type of PublishConnectionNotFound.
+type PublishConnectionNotFoundType string
+
+// Possible values for PublishConnectionNotFoundType.
+const (
+	IdpNotFoundPublishConnectionNotFound PublishConnectionNotFoundType = "idp.not_found"
+)
+
+// IsIdpNotFound reports whether PublishConnectionNotFound is IdpNotFound.
+func (s PublishConnectionNotFound) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundPublishConnectionNotFound
+}
+
+// SetIdpNotFound sets PublishConnectionNotFound to IdpNotFound.
+func (s *PublishConnectionNotFound) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundPublishConnectionNotFound
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if PublishConnectionNotFound is IdpNotFound.
+func (s PublishConnectionNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundPublishConnectionNotFound returns new PublishConnectionNotFound from IdpNotFound.
+func NewIdpNotFoundPublishConnectionNotFound(v IdpNotFound) PublishConnectionNotFound {
+	var s PublishConnectionNotFound
+	s.SetIdpNotFound(v)
+	return s
+}
+
+func (*PublishConnectionNotFound) publishConnectionRes()         {}
+func (*PublishConnectionNotFound) publishPlatformConnectionRes() {}
+
+type PublishConnectionOK ConnectionResponse
+
+func (*PublishConnectionOK) publishConnectionRes() {}
+
+// The request body for creating or revising an identity provider.
+// Ref: #
+type PublishConnectionRequest struct {
+	// The connection document, in the shape of a `.zitadel/connections/<slug>.json` file. If its slug does
+	// not already exist, a new identity provider is created. If one with that slug already exists, this
+	// becomes a new revision of it. The document is validated against the `idp-connection.json` schema,
+	// and returned as the `definition` in the response.
+	Idp Connection `json:"idp"`
+}
+
+// GetIdp returns the value of Idp.
+func (s *PublishConnectionRequest) GetIdp() Connection {
+	return s.Idp
+}
+
+// SetIdp sets the value of Idp.
+func (s *PublishConnectionRequest) SetIdp(val Connection) {
+	s.Idp = val
+}
+
 // PublishFlowDefinitionBadRequest represents sum type.
 type PublishFlowDefinitionBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
@@ -100418,228 +100645,6 @@ func NewSchNotFoundPublishFlowDefinitionNotFound(v SchNotFound) PublishFlowDefin
 func (*PublishFlowDefinitionNotFound) publishFlowDefinitionRes()         {}
 func (*PublishFlowDefinitionNotFound) publishPlatformFlowDefinitionRes() {}
 
-// PublishIdpConflict represents sum type.
-type PublishIdpConflict struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                PublishIdpConflictType
-	IdpRevisionConflict IdpRevisionConflict
-	IdpIssuerTaken      IdpIssuerTaken
-}
-
-// PublishIdpConflictType is oneOf type of PublishIdpConflict.
-type PublishIdpConflictType string
-
-// Possible values for PublishIdpConflictType.
-const (
-	IdpRevisionConflictPublishIdpConflict PublishIdpConflictType = "idp.revision_conflict"
-	IdpIssuerTakenPublishIdpConflict      PublishIdpConflictType = "idp.issuer_taken"
-)
-
-// IsIdpRevisionConflict reports whether PublishIdpConflict is IdpRevisionConflict.
-func (s PublishIdpConflict) IsIdpRevisionConflict() bool {
-	return s.Type == IdpRevisionConflictPublishIdpConflict
-}
-
-// IsIdpIssuerTaken reports whether PublishIdpConflict is IdpIssuerTaken.
-func (s PublishIdpConflict) IsIdpIssuerTaken() bool {
-	return s.Type == IdpIssuerTakenPublishIdpConflict
-}
-
-// SetIdpRevisionConflict sets PublishIdpConflict to IdpRevisionConflict.
-func (s *PublishIdpConflict) SetIdpRevisionConflict(v IdpRevisionConflict) {
-	s.Type = IdpRevisionConflictPublishIdpConflict
-	s.IdpRevisionConflict = v
-}
-
-// GetIdpRevisionConflict returns IdpRevisionConflict and true boolean if PublishIdpConflict is IdpRevisionConflict.
-func (s PublishIdpConflict) GetIdpRevisionConflict() (v IdpRevisionConflict, ok bool) {
-	if !s.IsIdpRevisionConflict() {
-		return v, false
-	}
-	return s.IdpRevisionConflict, true
-}
-
-// NewIdpRevisionConflictPublishIdpConflict returns new PublishIdpConflict from IdpRevisionConflict.
-func NewIdpRevisionConflictPublishIdpConflict(v IdpRevisionConflict) PublishIdpConflict {
-	var s PublishIdpConflict
-	s.SetIdpRevisionConflict(v)
-	return s
-}
-
-// SetIdpIssuerTaken sets PublishIdpConflict to IdpIssuerTaken.
-func (s *PublishIdpConflict) SetIdpIssuerTaken(v IdpIssuerTaken) {
-	s.Type = IdpIssuerTakenPublishIdpConflict
-	s.IdpIssuerTaken = v
-}
-
-// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if PublishIdpConflict is IdpIssuerTaken.
-func (s PublishIdpConflict) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
-	if !s.IsIdpIssuerTaken() {
-		return v, false
-	}
-	return s.IdpIssuerTaken, true
-}
-
-// NewIdpIssuerTakenPublishIdpConflict returns new PublishIdpConflict from IdpIssuerTaken.
-func NewIdpIssuerTakenPublishIdpConflict(v IdpIssuerTaken) PublishIdpConflict {
-	var s PublishIdpConflict
-	s.SetIdpIssuerTaken(v)
-	return s
-}
-
-func (*PublishIdpConflict) publishIdpRes()         {}
-func (*PublishIdpConflict) publishPlatformIdpRes() {}
-
-type PublishIdpCreated IdpResponse
-
-func (*PublishIdpCreated) publishIdpRes() {}
-
-// PublishIdpForbidden represents sum type.
-type PublishIdpForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  PublishIdpForbiddenType
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	IdpPermissionDenied   IdpPermissionDenied
-}
-
-// PublishIdpForbiddenType is oneOf type of PublishIdpForbidden.
-type PublishIdpForbiddenType string
-
-// Possible values for PublishIdpForbiddenType.
-const (
-	AuthProjectMismatchPublishIdpForbidden   PublishIdpForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientPublishIdpForbidden PublishIdpForbiddenType = "auth.scope_insufficient"
-	IdpPermissionDeniedPublishIdpForbidden   PublishIdpForbiddenType = "idp.permission_denied"
-)
-
-// IsAuthProjectMismatch reports whether PublishIdpForbidden is AuthProjectMismatch.
-func (s PublishIdpForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchPublishIdpForbidden
-}
-
-// IsAuthScopeInsufficient reports whether PublishIdpForbidden is AuthScopeInsufficient.
-func (s PublishIdpForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientPublishIdpForbidden
-}
-
-// IsIdpPermissionDenied reports whether PublishIdpForbidden is IdpPermissionDenied.
-func (s PublishIdpForbidden) IsIdpPermissionDenied() bool {
-	return s.Type == IdpPermissionDeniedPublishIdpForbidden
-}
-
-// SetAuthProjectMismatch sets PublishIdpForbidden to AuthProjectMismatch.
-func (s *PublishIdpForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchPublishIdpForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if PublishIdpForbidden is AuthProjectMismatch.
-func (s PublishIdpForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchPublishIdpForbidden returns new PublishIdpForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchPublishIdpForbidden(v AuthProjectMismatch) PublishIdpForbidden {
-	var s PublishIdpForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets PublishIdpForbidden to AuthScopeInsufficient.
-func (s *PublishIdpForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientPublishIdpForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if PublishIdpForbidden is AuthScopeInsufficient.
-func (s PublishIdpForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientPublishIdpForbidden returns new PublishIdpForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientPublishIdpForbidden(v AuthScopeInsufficient) PublishIdpForbidden {
-	var s PublishIdpForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetIdpPermissionDenied sets PublishIdpForbidden to IdpPermissionDenied.
-func (s *PublishIdpForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
-	s.Type = IdpPermissionDeniedPublishIdpForbidden
-	s.IdpPermissionDenied = v
-}
-
-// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if PublishIdpForbidden is IdpPermissionDenied.
-func (s PublishIdpForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
-	if !s.IsIdpPermissionDenied() {
-		return v, false
-	}
-	return s.IdpPermissionDenied, true
-}
-
-// NewIdpPermissionDeniedPublishIdpForbidden returns new PublishIdpForbidden from IdpPermissionDenied.
-func NewIdpPermissionDeniedPublishIdpForbidden(v IdpPermissionDenied) PublishIdpForbidden {
-	var s PublishIdpForbidden
-	s.SetIdpPermissionDenied(v)
-	return s
-}
-
-func (*PublishIdpForbidden) publishIdpRes()         {}
-func (*PublishIdpForbidden) publishPlatformIdpRes() {}
-
-// PublishIdpNotFound represents sum type.
-type PublishIdpNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        PublishIdpNotFoundType
-	IdpNotFound IdpNotFound
-}
-
-// PublishIdpNotFoundType is oneOf type of PublishIdpNotFound.
-type PublishIdpNotFoundType string
-
-// Possible values for PublishIdpNotFoundType.
-const (
-	IdpNotFoundPublishIdpNotFound PublishIdpNotFoundType = "idp.not_found"
-)
-
-// IsIdpNotFound reports whether PublishIdpNotFound is IdpNotFound.
-func (s PublishIdpNotFound) IsIdpNotFound() bool { return s.Type == IdpNotFoundPublishIdpNotFound }
-
-// SetIdpNotFound sets PublishIdpNotFound to IdpNotFound.
-func (s *PublishIdpNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundPublishIdpNotFound
-	s.IdpNotFound = v
-}
-
-// GetIdpNotFound returns IdpNotFound and true boolean if PublishIdpNotFound is IdpNotFound.
-func (s PublishIdpNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
-		return v, false
-	}
-	return s.IdpNotFound, true
-}
-
-// NewIdpNotFoundPublishIdpNotFound returns new PublishIdpNotFound from IdpNotFound.
-func NewIdpNotFoundPublishIdpNotFound(v IdpNotFound) PublishIdpNotFound {
-	var s PublishIdpNotFound
-	s.SetIdpNotFound(v)
-	return s
-}
-
-func (*PublishIdpNotFound) publishIdpRes()         {}
-func (*PublishIdpNotFound) publishPlatformIdpRes() {}
-
-type PublishIdpOK IdpResponse
-
-func (*PublishIdpOK) publishIdpRes() {}
-
 type PublishPlatformApplicationCreated CreateApplicationResponse
 
 func (*PublishPlatformApplicationCreated) publishPlatformApplicationRes() {}
@@ -100648,13 +100653,13 @@ type PublishPlatformApplicationOK CreateApplicationResponse
 
 func (*PublishPlatformApplicationOK) publishPlatformApplicationRes() {}
 
-type PublishPlatformIdpCreated IdpResponse
+type PublishPlatformConnectionCreated ConnectionResponse
 
-func (*PublishPlatformIdpCreated) publishPlatformIdpRes() {}
+func (*PublishPlatformConnectionCreated) publishPlatformConnectionRes() {}
 
-type PublishPlatformIdpOK IdpResponse
+type PublishPlatformConnectionOK ConnectionResponse
 
-func (*PublishPlatformIdpOK) publishPlatformIdpRes() {}
+func (*PublishPlatformConnectionOK) publishPlatformConnectionRes() {}
 
 // PublishPlatformSchemaReq represents sum type.
 type PublishPlatformSchemaReq struct {
@@ -102014,6 +102019,330 @@ func (s *QueryApplicationsResponse) SetNextPageToken(val OptNilPageToken) {
 func (*QueryApplicationsResponse) queryApplicationsRes()         {}
 func (*QueryApplicationsResponse) queryPlatformApplicationsRes() {}
 
+// QueryConnectionsForbidden represents sum type.
+type QueryConnectionsForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  QueryConnectionsForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	IdpPermissionDenied   IdpPermissionDenied
+}
+
+// QueryConnectionsForbiddenType is oneOf type of QueryConnectionsForbidden.
+type QueryConnectionsForbiddenType string
+
+// Possible values for QueryConnectionsForbiddenType.
+const (
+	AuthCsrfInvalidQueryConnectionsForbidden       QueryConnectionsForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchQueryConnectionsForbidden   QueryConnectionsForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientQueryConnectionsForbidden QueryConnectionsForbiddenType = "auth.scope_insufficient"
+	IdpPermissionDeniedQueryConnectionsForbidden   QueryConnectionsForbiddenType = "idp.permission_denied"
+)
+
+// IsAuthCsrfInvalid reports whether QueryConnectionsForbidden is AuthCsrfInvalid.
+func (s QueryConnectionsForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidQueryConnectionsForbidden
+}
+
+// IsAuthProjectMismatch reports whether QueryConnectionsForbidden is AuthProjectMismatch.
+func (s QueryConnectionsForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchQueryConnectionsForbidden
+}
+
+// IsAuthScopeInsufficient reports whether QueryConnectionsForbidden is AuthScopeInsufficient.
+func (s QueryConnectionsForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientQueryConnectionsForbidden
+}
+
+// IsIdpPermissionDenied reports whether QueryConnectionsForbidden is IdpPermissionDenied.
+func (s QueryConnectionsForbidden) IsIdpPermissionDenied() bool {
+	return s.Type == IdpPermissionDeniedQueryConnectionsForbidden
+}
+
+// SetAuthCsrfInvalid sets QueryConnectionsForbidden to AuthCsrfInvalid.
+func (s *QueryConnectionsForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidQueryConnectionsForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if QueryConnectionsForbidden is AuthCsrfInvalid.
+func (s QueryConnectionsForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidQueryConnectionsForbidden returns new QueryConnectionsForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidQueryConnectionsForbidden(v AuthCsrfInvalid) QueryConnectionsForbidden {
+	var s QueryConnectionsForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets QueryConnectionsForbidden to AuthProjectMismatch.
+func (s *QueryConnectionsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchQueryConnectionsForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryConnectionsForbidden is AuthProjectMismatch.
+func (s QueryConnectionsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchQueryConnectionsForbidden returns new QueryConnectionsForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchQueryConnectionsForbidden(v AuthProjectMismatch) QueryConnectionsForbidden {
+	var s QueryConnectionsForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets QueryConnectionsForbidden to AuthScopeInsufficient.
+func (s *QueryConnectionsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientQueryConnectionsForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if QueryConnectionsForbidden is AuthScopeInsufficient.
+func (s QueryConnectionsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientQueryConnectionsForbidden returns new QueryConnectionsForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientQueryConnectionsForbidden(v AuthScopeInsufficient) QueryConnectionsForbidden {
+	var s QueryConnectionsForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetIdpPermissionDenied sets QueryConnectionsForbidden to IdpPermissionDenied.
+func (s *QueryConnectionsForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
+	s.Type = IdpPermissionDeniedQueryConnectionsForbidden
+	s.IdpPermissionDenied = v
+}
+
+// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if QueryConnectionsForbidden is IdpPermissionDenied.
+func (s QueryConnectionsForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
+	if !s.IsIdpPermissionDenied() {
+		return v, false
+	}
+	return s.IdpPermissionDenied, true
+}
+
+// NewIdpPermissionDeniedQueryConnectionsForbidden returns new QueryConnectionsForbidden from IdpPermissionDenied.
+func NewIdpPermissionDeniedQueryConnectionsForbidden(v IdpPermissionDenied) QueryConnectionsForbidden {
+	var s QueryConnectionsForbidden
+	s.SetIdpPermissionDenied(v)
+	return s
+}
+
+func (*QueryConnectionsForbidden) queryConnectionsRes()         {}
+func (*QueryConnectionsForbidden) queryPlatformConnectionsRes() {}
+
+// QueryConnectionsNotFound represents sum type.
+type QueryConnectionsNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type        QueryConnectionsNotFoundType
+	IdpNotFound IdpNotFound
+}
+
+// QueryConnectionsNotFoundType is oneOf type of QueryConnectionsNotFound.
+type QueryConnectionsNotFoundType string
+
+// Possible values for QueryConnectionsNotFoundType.
+const (
+	IdpNotFoundQueryConnectionsNotFound QueryConnectionsNotFoundType = "idp.not_found"
+)
+
+// IsIdpNotFound reports whether QueryConnectionsNotFound is IdpNotFound.
+func (s QueryConnectionsNotFound) IsIdpNotFound() bool {
+	return s.Type == IdpNotFoundQueryConnectionsNotFound
+}
+
+// SetIdpNotFound sets QueryConnectionsNotFound to IdpNotFound.
+func (s *QueryConnectionsNotFound) SetIdpNotFound(v IdpNotFound) {
+	s.Type = IdpNotFoundQueryConnectionsNotFound
+	s.IdpNotFound = v
+}
+
+// GetIdpNotFound returns IdpNotFound and true boolean if QueryConnectionsNotFound is IdpNotFound.
+func (s QueryConnectionsNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
+	if !s.IsIdpNotFound() {
+		return v, false
+	}
+	return s.IdpNotFound, true
+}
+
+// NewIdpNotFoundQueryConnectionsNotFound returns new QueryConnectionsNotFound from IdpNotFound.
+func NewIdpNotFoundQueryConnectionsNotFound(v IdpNotFound) QueryConnectionsNotFound {
+	var s QueryConnectionsNotFound
+	s.SetIdpNotFound(v)
+	return s
+}
+
+func (*QueryConnectionsNotFound) queryConnectionsRes()         {}
+func (*QueryConnectionsNotFound) queryPlatformConnectionsRes() {}
+
+// Request to query the identity providers of a project.
+// Ref: #
+type QueryConnectionsRequest struct {
+	Limit OptLimit `json:"limit"`
+	// Token to retrieve the next page of results. Must be sent with the same `sorting` as the request that
+	// issued the token. Omitting `sorting` reuses the default sort and only succeeds when that default
+	// matches the token.
+	PageToken OptNilPageToken `json:"page_token"`
+	// Sort order. Defaults to `created_at` ascending; `id` breaks ties either way.
+	Sorting OptQueryConnectionsRequestSorting `json:"sorting"`
+	// Filter criteria for querying identity providers. Combined with AND.
+	Filter []QueryConnectionsRequestFilterItem `json:"filter"`
+}
+
+// GetLimit returns the value of Limit.
+func (s *QueryConnectionsRequest) GetLimit() OptLimit {
+	return s.Limit
+}
+
+// GetPageToken returns the value of PageToken.
+func (s *QueryConnectionsRequest) GetPageToken() OptNilPageToken {
+	return s.PageToken
+}
+
+// GetSorting returns the value of Sorting.
+func (s *QueryConnectionsRequest) GetSorting() OptQueryConnectionsRequestSorting {
+	return s.Sorting
+}
+
+// GetFilter returns the value of Filter.
+func (s *QueryConnectionsRequest) GetFilter() []QueryConnectionsRequestFilterItem {
+	return s.Filter
+}
+
+// SetLimit sets the value of Limit.
+func (s *QueryConnectionsRequest) SetLimit(val OptLimit) {
+	s.Limit = val
+}
+
+// SetPageToken sets the value of PageToken.
+func (s *QueryConnectionsRequest) SetPageToken(val OptNilPageToken) {
+	s.PageToken = val
+}
+
+// SetSorting sets the value of Sorting.
+func (s *QueryConnectionsRequest) SetSorting(val OptQueryConnectionsRequestSorting) {
+	s.Sorting = val
+}
+
+// SetFilter sets the value of Filter.
+func (s *QueryConnectionsRequest) SetFilter(val []QueryConnectionsRequestFilterItem) {
+	s.Filter = val
+}
+
+type QueryConnectionsRequestFilterItem struct {
+	// The field to filter by.
+	Field     ConnectionFilterField `json:"field"`
+	Value     OptFilterValue        `json:"value"`
+	Operation FilterOperation       `json:"operation"`
+}
+
+// GetField returns the value of Field.
+func (s *QueryConnectionsRequestFilterItem) GetField() ConnectionFilterField {
+	return s.Field
+}
+
+// GetValue returns the value of Value.
+func (s *QueryConnectionsRequestFilterItem) GetValue() OptFilterValue {
+	return s.Value
+}
+
+// GetOperation returns the value of Operation.
+func (s *QueryConnectionsRequestFilterItem) GetOperation() FilterOperation {
+	return s.Operation
+}
+
+// SetField sets the value of Field.
+func (s *QueryConnectionsRequestFilterItem) SetField(val ConnectionFilterField) {
+	s.Field = val
+}
+
+// SetValue sets the value of Value.
+func (s *QueryConnectionsRequestFilterItem) SetValue(val OptFilterValue) {
+	s.Value = val
+}
+
+// SetOperation sets the value of Operation.
+func (s *QueryConnectionsRequestFilterItem) SetOperation(val FilterOperation) {
+	s.Operation = val
+}
+
+// Sort order. Defaults to `created_at` ascending; `id` breaks ties either way.
+type QueryConnectionsRequestSorting struct {
+	// The field to sort by.
+	Field ConnectionFilterField `json:"field"`
+	// The direction to sort by.
+	Direction SortDirection `json:"direction"`
+}
+
+// GetField returns the value of Field.
+func (s *QueryConnectionsRequestSorting) GetField() ConnectionFilterField {
+	return s.Field
+}
+
+// GetDirection returns the value of Direction.
+func (s *QueryConnectionsRequestSorting) GetDirection() SortDirection {
+	return s.Direction
+}
+
+// SetField sets the value of Field.
+func (s *QueryConnectionsRequestSorting) SetField(val ConnectionFilterField) {
+	s.Field = val
+}
+
+// SetDirection sets the value of Direction.
+func (s *QueryConnectionsRequestSorting) SetDirection(val SortDirection) {
+	s.Direction = val
+}
+
+// Paginated list of connections.
+// Ref: #
+type QueryConnectionsResponse struct {
+	Connections []ConnectionResponse `json:"connections"`
+	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
+	// no more results. The follow-up request must repeat the same `sorting` that produced this token (omit
+	// only when both pages use the default).
+	NextPageToken OptNilPageToken `json:"next_page_token"`
+}
+
+// GetConnections returns the value of Connections.
+func (s *QueryConnectionsResponse) GetConnections() []ConnectionResponse {
+	return s.Connections
+}
+
+// GetNextPageToken returns the value of NextPageToken.
+func (s *QueryConnectionsResponse) GetNextPageToken() OptNilPageToken {
+	return s.NextPageToken
+}
+
+// SetConnections sets the value of Connections.
+func (s *QueryConnectionsResponse) SetConnections(val []ConnectionResponse) {
+	s.Connections = val
+}
+
+// SetNextPageToken sets the value of NextPageToken.
+func (s *QueryConnectionsResponse) SetNextPageToken(val OptNilPageToken) {
+	s.NextPageToken = val
+}
+
+func (*QueryConnectionsResponse) queryConnectionsRes()         {}
+func (*QueryConnectionsResponse) queryPlatformConnectionsRes() {}
+
 // QueryDelegationsForbidden represents sum type.
 type QueryDelegationsForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -102305,328 +102634,6 @@ func (s *QueryDelegationsResponse) SetNextPageToken(val OptNilPageToken) {
 
 func (*QueryDelegationsResponse) queryDelegationsRes()         {}
 func (*QueryDelegationsResponse) queryPlatformDelegationsRes() {}
-
-// QueryIdpsForbidden represents sum type.
-type QueryIdpsForbidden struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                  QueryIdpsForbiddenType
-	AuthCsrfInvalid       AuthCsrfInvalid
-	AuthProjectMismatch   AuthProjectMismatch
-	AuthScopeInsufficient AuthScopeInsufficient
-	IdpPermissionDenied   IdpPermissionDenied
-}
-
-// QueryIdpsForbiddenType is oneOf type of QueryIdpsForbidden.
-type QueryIdpsForbiddenType string
-
-// Possible values for QueryIdpsForbiddenType.
-const (
-	AuthCsrfInvalidQueryIdpsForbidden       QueryIdpsForbiddenType = "auth.csrf_invalid"
-	AuthProjectMismatchQueryIdpsForbidden   QueryIdpsForbiddenType = "auth.project_mismatch"
-	AuthScopeInsufficientQueryIdpsForbidden QueryIdpsForbiddenType = "auth.scope_insufficient"
-	IdpPermissionDeniedQueryIdpsForbidden   QueryIdpsForbiddenType = "idp.permission_denied"
-)
-
-// IsAuthCsrfInvalid reports whether QueryIdpsForbidden is AuthCsrfInvalid.
-func (s QueryIdpsForbidden) IsAuthCsrfInvalid() bool {
-	return s.Type == AuthCsrfInvalidQueryIdpsForbidden
-}
-
-// IsAuthProjectMismatch reports whether QueryIdpsForbidden is AuthProjectMismatch.
-func (s QueryIdpsForbidden) IsAuthProjectMismatch() bool {
-	return s.Type == AuthProjectMismatchQueryIdpsForbidden
-}
-
-// IsAuthScopeInsufficient reports whether QueryIdpsForbidden is AuthScopeInsufficient.
-func (s QueryIdpsForbidden) IsAuthScopeInsufficient() bool {
-	return s.Type == AuthScopeInsufficientQueryIdpsForbidden
-}
-
-// IsIdpPermissionDenied reports whether QueryIdpsForbidden is IdpPermissionDenied.
-func (s QueryIdpsForbidden) IsIdpPermissionDenied() bool {
-	return s.Type == IdpPermissionDeniedQueryIdpsForbidden
-}
-
-// SetAuthCsrfInvalid sets QueryIdpsForbidden to AuthCsrfInvalid.
-func (s *QueryIdpsForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
-	s.Type = AuthCsrfInvalidQueryIdpsForbidden
-	s.AuthCsrfInvalid = v
-}
-
-// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if QueryIdpsForbidden is AuthCsrfInvalid.
-func (s QueryIdpsForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
-	if !s.IsAuthCsrfInvalid() {
-		return v, false
-	}
-	return s.AuthCsrfInvalid, true
-}
-
-// NewAuthCsrfInvalidQueryIdpsForbidden returns new QueryIdpsForbidden from AuthCsrfInvalid.
-func NewAuthCsrfInvalidQueryIdpsForbidden(v AuthCsrfInvalid) QueryIdpsForbidden {
-	var s QueryIdpsForbidden
-	s.SetAuthCsrfInvalid(v)
-	return s
-}
-
-// SetAuthProjectMismatch sets QueryIdpsForbidden to AuthProjectMismatch.
-func (s *QueryIdpsForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
-	s.Type = AuthProjectMismatchQueryIdpsForbidden
-	s.AuthProjectMismatch = v
-}
-
-// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if QueryIdpsForbidden is AuthProjectMismatch.
-func (s QueryIdpsForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
-	if !s.IsAuthProjectMismatch() {
-		return v, false
-	}
-	return s.AuthProjectMismatch, true
-}
-
-// NewAuthProjectMismatchQueryIdpsForbidden returns new QueryIdpsForbidden from AuthProjectMismatch.
-func NewAuthProjectMismatchQueryIdpsForbidden(v AuthProjectMismatch) QueryIdpsForbidden {
-	var s QueryIdpsForbidden
-	s.SetAuthProjectMismatch(v)
-	return s
-}
-
-// SetAuthScopeInsufficient sets QueryIdpsForbidden to AuthScopeInsufficient.
-func (s *QueryIdpsForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
-	s.Type = AuthScopeInsufficientQueryIdpsForbidden
-	s.AuthScopeInsufficient = v
-}
-
-// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if QueryIdpsForbidden is AuthScopeInsufficient.
-func (s QueryIdpsForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
-	if !s.IsAuthScopeInsufficient() {
-		return v, false
-	}
-	return s.AuthScopeInsufficient, true
-}
-
-// NewAuthScopeInsufficientQueryIdpsForbidden returns new QueryIdpsForbidden from AuthScopeInsufficient.
-func NewAuthScopeInsufficientQueryIdpsForbidden(v AuthScopeInsufficient) QueryIdpsForbidden {
-	var s QueryIdpsForbidden
-	s.SetAuthScopeInsufficient(v)
-	return s
-}
-
-// SetIdpPermissionDenied sets QueryIdpsForbidden to IdpPermissionDenied.
-func (s *QueryIdpsForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
-	s.Type = IdpPermissionDeniedQueryIdpsForbidden
-	s.IdpPermissionDenied = v
-}
-
-// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if QueryIdpsForbidden is IdpPermissionDenied.
-func (s QueryIdpsForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
-	if !s.IsIdpPermissionDenied() {
-		return v, false
-	}
-	return s.IdpPermissionDenied, true
-}
-
-// NewIdpPermissionDeniedQueryIdpsForbidden returns new QueryIdpsForbidden from IdpPermissionDenied.
-func NewIdpPermissionDeniedQueryIdpsForbidden(v IdpPermissionDenied) QueryIdpsForbidden {
-	var s QueryIdpsForbidden
-	s.SetIdpPermissionDenied(v)
-	return s
-}
-
-func (*QueryIdpsForbidden) queryIdpsRes()         {}
-func (*QueryIdpsForbidden) queryPlatformIdpsRes() {}
-
-// QueryIdpsNotFound represents sum type.
-type QueryIdpsNotFound struct {
-	// Type selects the active sum variant, switch on this field.
-	Type        QueryIdpsNotFoundType
-	IdpNotFound IdpNotFound
-}
-
-// QueryIdpsNotFoundType is oneOf type of QueryIdpsNotFound.
-type QueryIdpsNotFoundType string
-
-// Possible values for QueryIdpsNotFoundType.
-const (
-	IdpNotFoundQueryIdpsNotFound QueryIdpsNotFoundType = "idp.not_found"
-)
-
-// IsIdpNotFound reports whether QueryIdpsNotFound is IdpNotFound.
-func (s QueryIdpsNotFound) IsIdpNotFound() bool { return s.Type == IdpNotFoundQueryIdpsNotFound }
-
-// SetIdpNotFound sets QueryIdpsNotFound to IdpNotFound.
-func (s *QueryIdpsNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundQueryIdpsNotFound
-	s.IdpNotFound = v
-}
-
-// GetIdpNotFound returns IdpNotFound and true boolean if QueryIdpsNotFound is IdpNotFound.
-func (s QueryIdpsNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
-		return v, false
-	}
-	return s.IdpNotFound, true
-}
-
-// NewIdpNotFoundQueryIdpsNotFound returns new QueryIdpsNotFound from IdpNotFound.
-func NewIdpNotFoundQueryIdpsNotFound(v IdpNotFound) QueryIdpsNotFound {
-	var s QueryIdpsNotFound
-	s.SetIdpNotFound(v)
-	return s
-}
-
-func (*QueryIdpsNotFound) queryIdpsRes()         {}
-func (*QueryIdpsNotFound) queryPlatformIdpsRes() {}
-
-// Request to query the identity providers of a project.
-// Ref: #
-type QueryIdpsRequest struct {
-	Limit OptLimit `json:"limit"`
-	// Token to retrieve the next page of results. Must be sent with the same `sorting` as the request that
-	// issued the token. Omitting `sorting` reuses the default sort and only succeeds when that default
-	// matches the token.
-	PageToken OptNilPageToken `json:"page_token"`
-	// Sort order. Defaults to `created_at` ascending; `id` breaks ties either way.
-	Sorting OptQueryIdpsRequestSorting `json:"sorting"`
-	// Filter criteria for querying identity providers. Combined with AND.
-	Filter []QueryIdpsRequestFilterItem `json:"filter"`
-}
-
-// GetLimit returns the value of Limit.
-func (s *QueryIdpsRequest) GetLimit() OptLimit {
-	return s.Limit
-}
-
-// GetPageToken returns the value of PageToken.
-func (s *QueryIdpsRequest) GetPageToken() OptNilPageToken {
-	return s.PageToken
-}
-
-// GetSorting returns the value of Sorting.
-func (s *QueryIdpsRequest) GetSorting() OptQueryIdpsRequestSorting {
-	return s.Sorting
-}
-
-// GetFilter returns the value of Filter.
-func (s *QueryIdpsRequest) GetFilter() []QueryIdpsRequestFilterItem {
-	return s.Filter
-}
-
-// SetLimit sets the value of Limit.
-func (s *QueryIdpsRequest) SetLimit(val OptLimit) {
-	s.Limit = val
-}
-
-// SetPageToken sets the value of PageToken.
-func (s *QueryIdpsRequest) SetPageToken(val OptNilPageToken) {
-	s.PageToken = val
-}
-
-// SetSorting sets the value of Sorting.
-func (s *QueryIdpsRequest) SetSorting(val OptQueryIdpsRequestSorting) {
-	s.Sorting = val
-}
-
-// SetFilter sets the value of Filter.
-func (s *QueryIdpsRequest) SetFilter(val []QueryIdpsRequestFilterItem) {
-	s.Filter = val
-}
-
-type QueryIdpsRequestFilterItem struct {
-	// The field to filter by.
-	Field     IdpFilterField  `json:"field"`
-	Value     OptFilterValue  `json:"value"`
-	Operation FilterOperation `json:"operation"`
-}
-
-// GetField returns the value of Field.
-func (s *QueryIdpsRequestFilterItem) GetField() IdpFilterField {
-	return s.Field
-}
-
-// GetValue returns the value of Value.
-func (s *QueryIdpsRequestFilterItem) GetValue() OptFilterValue {
-	return s.Value
-}
-
-// GetOperation returns the value of Operation.
-func (s *QueryIdpsRequestFilterItem) GetOperation() FilterOperation {
-	return s.Operation
-}
-
-// SetField sets the value of Field.
-func (s *QueryIdpsRequestFilterItem) SetField(val IdpFilterField) {
-	s.Field = val
-}
-
-// SetValue sets the value of Value.
-func (s *QueryIdpsRequestFilterItem) SetValue(val OptFilterValue) {
-	s.Value = val
-}
-
-// SetOperation sets the value of Operation.
-func (s *QueryIdpsRequestFilterItem) SetOperation(val FilterOperation) {
-	s.Operation = val
-}
-
-// Sort order. Defaults to `created_at` ascending; `id` breaks ties either way.
-type QueryIdpsRequestSorting struct {
-	// The field to sort by.
-	Field IdpFilterField `json:"field"`
-	// The direction to sort by.
-	Direction SortDirection `json:"direction"`
-}
-
-// GetField returns the value of Field.
-func (s *QueryIdpsRequestSorting) GetField() IdpFilterField {
-	return s.Field
-}
-
-// GetDirection returns the value of Direction.
-func (s *QueryIdpsRequestSorting) GetDirection() SortDirection {
-	return s.Direction
-}
-
-// SetField sets the value of Field.
-func (s *QueryIdpsRequestSorting) SetField(val IdpFilterField) {
-	s.Field = val
-}
-
-// SetDirection sets the value of Direction.
-func (s *QueryIdpsRequestSorting) SetDirection(val SortDirection) {
-	s.Direction = val
-}
-
-// Paginated list of identity providers.
-// Ref: #
-type QueryIdpsResponse struct {
-	Idps []IdpResponse `json:"idps"`
-	// Token to pass as `page_token` in the next request to fetch the following page. Absent when there are
-	// no more results. The follow-up request must repeat the same `sorting` that produced this token (omit
-	// only when both pages use the default).
-	NextPageToken OptNilPageToken `json:"next_page_token"`
-}
-
-// GetIdps returns the value of Idps.
-func (s *QueryIdpsResponse) GetIdps() []IdpResponse {
-	return s.Idps
-}
-
-// GetNextPageToken returns the value of NextPageToken.
-func (s *QueryIdpsResponse) GetNextPageToken() OptNilPageToken {
-	return s.NextPageToken
-}
-
-// SetIdps sets the value of Idps.
-func (s *QueryIdpsResponse) SetIdps(val []IdpResponse) {
-	s.Idps = val
-}
-
-// SetNextPageToken sets the value of NextPageToken.
-func (s *QueryIdpsResponse) SetNextPageToken(val OptNilPageToken) {
-	s.NextPageToken = val
-}
-
-func (*QueryIdpsResponse) queryIdpsRes()         {}
-func (*QueryIdpsResponse) queryPlatformIdpsRes() {}
 
 // QueryProjectsBadRequest represents sum type.
 type QueryProjectsBadRequest struct {
@@ -113012,7 +113019,7 @@ type SSOAuthMethod struct {
 	Enabled bool `json:"enabled"`
 	// Slugs of the project's identity providers (external sign-ins such as Google) that users of this
 	// schema can sign in with. Each entry must match the `slug` of a connection document under
-	// `.zitadel/idps/`; an identity provider existing does not by itself make it available here.
+	// `.zitadel/connections/`; an identity provider existing does not by itself make it available here.
 	Providers []string `json:"providers"`
 }
 
@@ -115136,13 +115143,13 @@ func (*ServiceUnavailableResponse) getApplicationRes()                          
 func (*ServiceUnavailableResponse) getApplicationRevisionRes()                  {}
 func (*ServiceUnavailableResponse) getAuthAttemptRes()                          {}
 func (*ServiceUnavailableResponse) getBrandingRes()                             {}
+func (*ServiceUnavailableResponse) getConnectionRes()                           {}
+func (*ServiceUnavailableResponse) getConnectionRevisionRes()                   {}
 func (*ServiceUnavailableResponse) getDelegationRes()                           {}
 func (*ServiceUnavailableResponse) getDeploymentRes()                           {}
 func (*ServiceUnavailableResponse) getEventRes()                                {}
 func (*ServiceUnavailableResponse) getFlowDefinitionRes()                       {}
 func (*ServiceUnavailableResponse) getFlowStepRes()                             {}
-func (*ServiceUnavailableResponse) getIdpRes()                                  {}
-func (*ServiceUnavailableResponse) getIdpRevisionRes()                          {}
 func (*ServiceUnavailableResponse) getInvitationRes()                           {}
 func (*ServiceUnavailableResponse) getMyPasswordStateRes()                      {}
 func (*ServiceUnavailableResponse) getMyPlatformPasswordStateRes()              {}
@@ -115159,13 +115166,13 @@ func (*ServiceUnavailableResponse) getPlatformApplicationRes()                  
 func (*ServiceUnavailableResponse) getPlatformApplicationRevisionRes()          {}
 func (*ServiceUnavailableResponse) getPlatformAuthAttemptRes()                  {}
 func (*ServiceUnavailableResponse) getPlatformBrandingRes()                     {}
+func (*ServiceUnavailableResponse) getPlatformConnectionRes()                   {}
+func (*ServiceUnavailableResponse) getPlatformConnectionRevisionRes()           {}
 func (*ServiceUnavailableResponse) getPlatformDelegationRes()                   {}
 func (*ServiceUnavailableResponse) getPlatformDeploymentRes()                   {}
 func (*ServiceUnavailableResponse) getPlatformEventRes()                        {}
 func (*ServiceUnavailableResponse) getPlatformFlowDefinitionRes()               {}
 func (*ServiceUnavailableResponse) getPlatformFlowStepRes()                     {}
-func (*ServiceUnavailableResponse) getPlatformIdpRes()                          {}
-func (*ServiceUnavailableResponse) getPlatformIdpRevisionRes()                  {}
 func (*ServiceUnavailableResponse) getPlatformOAuthSettingsRes()                {}
 func (*ServiceUnavailableResponse) getPlatformPolicyRes()                       {}
 func (*ServiceUnavailableResponse) getPlatformPolicyRevisionRes()               {}
@@ -115191,11 +115198,11 @@ func (*ServiceUnavailableResponse) getUserPasswordStateRes()                    
 func (*ServiceUnavailableResponse) getUserRes()                                 {}
 func (*ServiceUnavailableResponse) getVariableRes()                             {}
 func (*ServiceUnavailableResponse) listBrandingRes()                            {}
+func (*ServiceUnavailableResponse) listConnectionRevisionsRes()                 {}
 func (*ServiceUnavailableResponse) listDeploymentVariablesRes()                 {}
 func (*ServiceUnavailableResponse) listDeploymentsRes()                         {}
 func (*ServiceUnavailableResponse) listEventsRes()                              {}
 func (*ServiceUnavailableResponse) listFlowDefinitionsRes()                     {}
-func (*ServiceUnavailableResponse) listIdpRevisionsRes()                        {}
 func (*ServiceUnavailableResponse) listInvitationsRes()                         {}
 func (*ServiceUnavailableResponse) listMyConsentsRes()                          {}
 func (*ServiceUnavailableResponse) listMyIdentityLinksRes()                     {}
@@ -115211,11 +115218,11 @@ func (*ServiceUnavailableResponse) listMySessionsRes()                          
 func (*ServiceUnavailableResponse) listMyTeamsRes()                             {}
 func (*ServiceUnavailableResponse) listPlatformAdminsRes()                      {}
 func (*ServiceUnavailableResponse) listPlatformBrandingRes()                    {}
+func (*ServiceUnavailableResponse) listPlatformConnectionRevisionsRes()         {}
 func (*ServiceUnavailableResponse) listPlatformDeploymentVariablesRes()         {}
 func (*ServiceUnavailableResponse) listPlatformDeploymentsRes()                 {}
 func (*ServiceUnavailableResponse) listPlatformEventsRes()                      {}
 func (*ServiceUnavailableResponse) listPlatformFlowDefinitionsRes()             {}
-func (*ServiceUnavailableResponse) listPlatformIdpRevisionsRes()                {}
 func (*ServiceUnavailableResponse) listPlatformPoliciesRes()                    {}
 func (*ServiceUnavailableResponse) listPlatformPolicyRevisionsRes()             {}
 func (*ServiceUnavailableResponse) listPlatformPreviewsRes()                    {}
@@ -115238,22 +115245,22 @@ func (*ServiceUnavailableResponse) listVariablesRes()                           
 func (*ServiceUnavailableResponse) lookupInvitationRes()                        {}
 func (*ServiceUnavailableResponse) publishApplicationRes()                      {}
 func (*ServiceUnavailableResponse) publishBrandingRes()                         {}
+func (*ServiceUnavailableResponse) publishConnectionRes()                       {}
 func (*ServiceUnavailableResponse) publishFlowDefinitionRes()                   {}
-func (*ServiceUnavailableResponse) publishIdpRes()                              {}
 func (*ServiceUnavailableResponse) publishPlatformApplicationRes()              {}
 func (*ServiceUnavailableResponse) publishPlatformBrandingRes()                 {}
+func (*ServiceUnavailableResponse) publishPlatformConnectionRes()               {}
 func (*ServiceUnavailableResponse) publishPlatformFlowDefinitionRes()           {}
-func (*ServiceUnavailableResponse) publishPlatformIdpRes()                      {}
 func (*ServiceUnavailableResponse) publishPlatformPolicyRes()                   {}
 func (*ServiceUnavailableResponse) publishPlatformSchemaRes()                   {}
 func (*ServiceUnavailableResponse) publishPolicyRes()                           {}
 func (*ServiceUnavailableResponse) publishSchemaRes()                           {}
 func (*ServiceUnavailableResponse) queryApplicationsRes()                       {}
+func (*ServiceUnavailableResponse) queryConnectionsRes()                        {}
 func (*ServiceUnavailableResponse) queryDelegationsRes()                        {}
-func (*ServiceUnavailableResponse) queryIdpsRes()                               {}
 func (*ServiceUnavailableResponse) queryPlatformApplicationsRes()               {}
+func (*ServiceUnavailableResponse) queryPlatformConnectionsRes()                {}
 func (*ServiceUnavailableResponse) queryPlatformDelegationsRes()                {}
-func (*ServiceUnavailableResponse) queryPlatformIdpsRes()                       {}
 func (*ServiceUnavailableResponse) queryPlatformSessionsRes()                   {}
 func (*ServiceUnavailableResponse) queryPlatformTeamsRes()                      {}
 func (*ServiceUnavailableResponse) queryPlatformUsersRes()                      {}
@@ -124534,12 +124541,12 @@ func (*UnauthorizedResponse) getApplicationRes()                          {}
 func (*UnauthorizedResponse) getApplicationRevisionRes()                  {}
 func (*UnauthorizedResponse) getAuthAttemptRes()                          {}
 func (*UnauthorizedResponse) getBrandingRes()                             {}
+func (*UnauthorizedResponse) getConnectionRes()                           {}
+func (*UnauthorizedResponse) getConnectionRevisionRes()                   {}
 func (*UnauthorizedResponse) getDelegationRes()                           {}
 func (*UnauthorizedResponse) getDeploymentRes()                           {}
 func (*UnauthorizedResponse) getEventRes()                                {}
 func (*UnauthorizedResponse) getFlowDefinitionRes()                       {}
-func (*UnauthorizedResponse) getIdpRes()                                  {}
-func (*UnauthorizedResponse) getIdpRevisionRes()                          {}
 func (*UnauthorizedResponse) getInvitationRes()                           {}
 func (*UnauthorizedResponse) getMyPlatformUserRes()                       {}
 func (*UnauthorizedResponse) getMyUserRes()                               {}
@@ -124548,12 +124555,12 @@ func (*UnauthorizedResponse) getPlatformApplicationRes()                  {}
 func (*UnauthorizedResponse) getPlatformApplicationRevisionRes()          {}
 func (*UnauthorizedResponse) getPlatformAuthAttemptRes()                  {}
 func (*UnauthorizedResponse) getPlatformBrandingRes()                     {}
+func (*UnauthorizedResponse) getPlatformConnectionRes()                   {}
+func (*UnauthorizedResponse) getPlatformConnectionRevisionRes()           {}
 func (*UnauthorizedResponse) getPlatformDelegationRes()                   {}
 func (*UnauthorizedResponse) getPlatformDeploymentRes()                   {}
 func (*UnauthorizedResponse) getPlatformEventRes()                        {}
 func (*UnauthorizedResponse) getPlatformFlowDefinitionRes()               {}
-func (*UnauthorizedResponse) getPlatformIdpRes()                          {}
-func (*UnauthorizedResponse) getPlatformIdpRevisionRes()                  {}
 func (*UnauthorizedResponse) getPlatformOAuthSettingsRes()                {}
 func (*UnauthorizedResponse) getPlatformPolicyRes()                       {}
 func (*UnauthorizedResponse) getPlatformPolicyRevisionRes()               {}
@@ -124579,20 +124586,20 @@ func (*UnauthorizedResponse) getUserPasswordStateRes()                    {}
 func (*UnauthorizedResponse) getUserRes()                                 {}
 func (*UnauthorizedResponse) getVariableRes()                             {}
 func (*UnauthorizedResponse) listBrandingRes()                            {}
+func (*UnauthorizedResponse) listConnectionRevisionsRes()                 {}
 func (*UnauthorizedResponse) listDeploymentVariablesRes()                 {}
 func (*UnauthorizedResponse) listDeploymentsRes()                         {}
 func (*UnauthorizedResponse) listEventsRes()                              {}
 func (*UnauthorizedResponse) listFlowDefinitionsRes()                     {}
-func (*UnauthorizedResponse) listIdpRevisionsRes()                        {}
 func (*UnauthorizedResponse) listInvitationsRes()                         {}
 func (*UnauthorizedResponse) listMyPersonalAccessTokensRes()              {}
 func (*UnauthorizedResponse) listPlatformAdminsRes()                      {}
 func (*UnauthorizedResponse) listPlatformBrandingRes()                    {}
+func (*UnauthorizedResponse) listPlatformConnectionRevisionsRes()         {}
 func (*UnauthorizedResponse) listPlatformDeploymentVariablesRes()         {}
 func (*UnauthorizedResponse) listPlatformDeploymentsRes()                 {}
 func (*UnauthorizedResponse) listPlatformEventsRes()                      {}
 func (*UnauthorizedResponse) listPlatformFlowDefinitionsRes()             {}
-func (*UnauthorizedResponse) listPlatformIdpRevisionsRes()                {}
 func (*UnauthorizedResponse) listPlatformPoliciesRes()                    {}
 func (*UnauthorizedResponse) listPlatformPolicyRevisionsRes()             {}
 func (*UnauthorizedResponse) listPlatformPreviewsRes()                    {}
@@ -124615,22 +124622,22 @@ func (*UnauthorizedResponse) listVariablesRes()                           {}
 func (*UnauthorizedResponse) lookupInvitationRes()                        {}
 func (*UnauthorizedResponse) publishApplicationRes()                      {}
 func (*UnauthorizedResponse) publishBrandingRes()                         {}
+func (*UnauthorizedResponse) publishConnectionRes()                       {}
 func (*UnauthorizedResponse) publishFlowDefinitionRes()                   {}
-func (*UnauthorizedResponse) publishIdpRes()                              {}
 func (*UnauthorizedResponse) publishPlatformApplicationRes()              {}
 func (*UnauthorizedResponse) publishPlatformBrandingRes()                 {}
+func (*UnauthorizedResponse) publishPlatformConnectionRes()               {}
 func (*UnauthorizedResponse) publishPlatformFlowDefinitionRes()           {}
-func (*UnauthorizedResponse) publishPlatformIdpRes()                      {}
 func (*UnauthorizedResponse) publishPlatformPolicyRes()                   {}
 func (*UnauthorizedResponse) publishPlatformSchemaRes()                   {}
 func (*UnauthorizedResponse) publishPolicyRes()                           {}
 func (*UnauthorizedResponse) publishSchemaRes()                           {}
 func (*UnauthorizedResponse) queryApplicationsRes()                       {}
+func (*UnauthorizedResponse) queryConnectionsRes()                        {}
 func (*UnauthorizedResponse) queryDelegationsRes()                        {}
-func (*UnauthorizedResponse) queryIdpsRes()                               {}
 func (*UnauthorizedResponse) queryPlatformApplicationsRes()               {}
+func (*UnauthorizedResponse) queryPlatformConnectionsRes()                {}
 func (*UnauthorizedResponse) queryPlatformDelegationsRes()                {}
-func (*UnauthorizedResponse) queryPlatformIdpsRes()                       {}
 func (*UnauthorizedResponse) queryPlatformSessionsRes()                   {}
 func (*UnauthorizedResponse) queryPlatformTeamsRes()                      {}
 func (*UnauthorizedResponse) queryPlatformUsersRes()                      {}
@@ -129185,8 +129192,8 @@ type UserID string
 type UserIdentityLink struct {
 	// The unique identifier of the link.
 	ID string `json:"id"`
-	// The ID of the identity provider connection the account signs in through, not a revision ID. `getIdp`
-	// (`GET /idps/{idp_id}`) resolves it.
+	// The ID of the identity provider connection the account signs in through, not a revision ID.
+	// `getConnection` (`GET /connections/{connection_id}`) resolves it.
 	ConnectionID string `json:"connection_id"`
 	// When the account was linked to the user.
 	CreatedAt time.Time `json:"created_at"`

@@ -19,12 +19,12 @@ export function fetchAllIdps(projectId: string): Promise<IdpConnection[] | null>
   return nullOnForbidden(
     readAllPages(async (pageToken) => {
       // The API sorts ascending by default.
-      const page = await api.queryIdps(projectId, {
+      const page = await api.queryConnections(projectId, {
         limit: 100,
         page_token: pageToken,
         sorting: { field: "created_at", direction: "desc" },
       });
-      return { items: page.idps, next: page.next_page_token };
+      return { items: page.connections, next: page.next_page_token };
     }),
   );
 }

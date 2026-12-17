@@ -12,7 +12,7 @@ import (
 )
 
 // idp-connection.json is the schema the server validates a connection document
-// against, and endpoints/idps/idp-connection.yaml is the mirror the OpenAPI
+// against, and endpoints/connections/connection.yaml is the mirror the OpenAPI
 // spec exposes, so generated clients get a typed body. Two files, one contract:
 // this pins every way they are allowed to differ, so a field added to one and
 // not the other fails here rather than reaching a client.
@@ -24,7 +24,7 @@ import (
 // that appears somewhere new is a real divergence and fails.
 func TestIdPConnectionMirrorMatchesSchema(t *testing.T) {
 	schema := readJSON(t, "idp-connection.json")
-	mirror := readYAML(t, "../idps/idp-connection.yaml")
+	mirror := readYAML(t, "../connections/connection.yaml")
 
 	// The schema is generated from idp-connection.yaml and carries the
 	// generator's marker; the mirror is written by hand.
@@ -37,9 +37,9 @@ func TestIdPConnectionMirrorMatchesSchema(t *testing.T) {
 
 	// The mirror refs the protocol enum so the spec can reuse it; the schema
 	// states it inline.
-	require.Equal(t, map[string]any{"$ref": "idp-protocol.yaml"}, mirrorProperties["protocol"],
-		"the mirror no longer refs idp-protocol.yaml; compare protocol inline")
-	mirrorProperties["protocol"] = readYAML(t, "../idps/idp-protocol.yaml")
+	require.Equal(t, map[string]any{"$ref": "connection-protocol.yaml"}, mirrorProperties["protocol"],
+		"the mirror no longer refs connection-protocol.yaml; compare protocol inline")
+	mirrorProperties["protocol"] = readYAML(t, "../connections/connection-protocol.yaml")
 
 	// A root allOf turns the whole object into an untyped field, so the mirror
 	// does not state it. That `protocol` and the `oidc` block come together,

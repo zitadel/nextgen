@@ -17,8 +17,8 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const IDPS_QUERY = `*/api/v1/projects/:projectId/idps/query`;
-const IDP_BY_ID = `*/api/v1/projects/:projectId/idps/:id`;
+const IDPS_QUERY = `*/api/v1/projects/:projectId/connections/query`;
+const IDP_BY_ID = `*/api/v1/projects/:projectId/connections/:id`;
 const SCHEMAS = `*/api/v1/projects/:projectId/schemas`;
 const FLOWS = `*/api/v1/projects/:projectId/flow_definitions`;
 
@@ -104,7 +104,7 @@ function serve({
       if (idps === 403) {
         return HttpResponse.json({ code: "idp.permission_denied", message: "no" }, { status: 403 });
       }
-      return HttpResponse.json({ idps });
+      return HttpResponse.json({ connections: idps });
     }),
     http.get(SCHEMAS, () => HttpResponse.json({ schemas })),
     http.get(FLOWS, () => HttpResponse.json({ flow_definitions: flows })),

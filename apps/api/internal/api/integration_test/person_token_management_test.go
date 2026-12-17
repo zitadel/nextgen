@@ -91,7 +91,7 @@ func TestManagementThroughAPersonsToken(t *testing.T) {
 		}
 		for _, name := range []string{
 			"setVariables", "deleteVariable", "publishSchema", "querySessions", "getSession", "revokeSession",
-			"publishIdp", "publishApplication", "rotateApplicationClientSecret", "createRelease",
+			"publishConnection", "publishApplication", "rotateApplicationClientSecret", "createRelease",
 			"setUserPassword", "deactivateTeam",
 		} {
 			assert.True(t, names[name], name)

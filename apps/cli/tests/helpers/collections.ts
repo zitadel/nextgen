@@ -15,18 +15,11 @@ export const LISTED_COLLECTIONS = operations.flatMap((operation) => {
 });
 
 /**
- * The collections the CLI names on purpose after another word than the API,
- * each with its command's noun. The API still calls connections `idps`, and
- * the CLI answers to `connection` only.
- */
-const RENAMED: ReadonlyMap<string, string> = new Map([["idps", "connection"]]);
-
-/**
  * The collections whose name is not their command's own (`branding` is both),
  * each with its command's noun: `["policies", "policy"]`.
  */
 export const COLLECTION_PLURALS = LISTED_COLLECTIONS.filter(({ noun, collection }) => {
-  return collection !== noun && RENAMED.get(collection) !== noun;
+  return collection !== noun;
 }).map(({ noun, collection }) => {
   return [collection, noun] as const;
 });

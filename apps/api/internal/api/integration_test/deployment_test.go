@@ -987,13 +987,13 @@ func TestDeploymentRefusesAMissingVariable(t *testing.T) {
 	oidc := connection.Oidc.Value
 	oidc.ClientID = "${{ ZEBRA }}"
 	oidc.ClientSecret = "${{ GONE }}"
-	connection.Oidc = api.NewOptIdpConnectionOidc(oidc)
-	created, err := fixture.client.PublishIdp(t.Context(), &api.CreateIdpRequest{Idp: connection}, api.PublishIdpParams{
+	connection.Oidc = api.NewOptConnectionOidc(oidc)
+	created, err := fixture.client.PublishConnection(t.Context(), &api.PublishConnectionRequest{Idp: connection}, api.PublishConnectionParams{
 		ProjectID: api.ProjectID(fixture.project),
 	})
 	require.NoError(t, err)
-	require.IsType(t, &api.PublishIdpCreated{}, created, helpers.MustMarshal(t, created))
-	idp := api.IdpResponse(*created.(*api.PublishIdpCreated))
+	require.IsType(t, &api.PublishConnectionCreated{}, created, helpers.MustMarshal(t, created))
+	idp := api.ConnectionResponse(*created.(*api.PublishConnectionCreated))
 
 	release := fixture.create(t, &api.CreateReleaseRequest{Pointers: append(fixture.pointers(), api.CreateReleasePointer{
 		Kind: api.ReleasePointerKindIdp, RevisionID: idp.RevisionID,

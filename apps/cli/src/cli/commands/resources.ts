@@ -20,7 +20,7 @@ import {
   ListSchemasRevisions,
   QueryRoleAssignmentsBodyFilterItemOperation,
   QueryApplicationsBodyFilterItemOperation,
-  QueryIdpsBodyFilterItemOperation,
+  QueryConnectionsBodyFilterItemOperation,
   QueryProjectsBodyFilterItemOperation,
   QuerySessionsBodyFilterItemOperation,
   QueryTeamsBodyFilterItemOperation,
@@ -28,14 +28,14 @@ import {
 } from "@/lib/backend/model";
 import {
   CreateRoleAssignmentBody,
-  PublishIdpBody,
+  PublishConnectionBody,
   CreateTeamBody,
   CreateUserBody,
   GetBrandingResponse,
   GetFlowDefinitionResponse,
   GetRoleAssignmentResponse,
   GetApplicationResponse,
-  GetIdpResponse,
+  GetConnectionResponse,
   GetPolicyResponse,
   GetProjectResponse,
   GetReleaseParams,
@@ -62,8 +62,8 @@ import {
   QueryRoleAssignmentsResponse,
   QueryApplicationsBody,
   QueryApplicationsResponse,
-  QueryIdpsBody,
-  QueryIdpsResponse,
+  QueryConnectionsBody,
+  QueryConnectionsResponse,
   ListMyProjectsResponse,
   QuerySessionsBody,
   QuerySessionsResponse,
@@ -396,7 +396,7 @@ const USER_OPERATIONS = general(QueryUsersBodyFilterItemOperation);
 const TEAM_OPERATIONS = general(QueryTeamsBodyFilterItemOperation);
 const SESSION_OPERATIONS = general(QuerySessionsBodyFilterItemOperation);
 const ROLE_ASSIGNMENT_OPERATIONS = general(QueryRoleAssignmentsBodyFilterItemOperation);
-const IDP_OPERATIONS = general(QueryIdpsBodyFilterItemOperation);
+const IDP_OPERATIONS = general(QueryConnectionsBodyFilterItemOperation);
 const APPLICATION_OPERATIONS = general(QueryApplicationsBodyFilterItemOperation);
 
 /** A filter operation any of the API's structured queries takes. */
@@ -405,7 +405,7 @@ type Operation =
   | QueryTeamsBodyFilterItemOperation
   | QuerySessionsBodyFilterItemOperation
   | QueryRoleAssignmentsBodyFilterItemOperation
-  | QueryIdpsBodyFilterItemOperation
+  | QueryConnectionsBodyFilterItemOperation
   | QueryApplicationsBodyFilterItemOperation
   | QueryProjectsBodyFilterItemOperation;
 
@@ -416,7 +416,7 @@ const OPERATIONS: readonly Operation[] = [
     ...Object.values(QueryTeamsBodyFilterItemOperation),
     ...Object.values(QuerySessionsBodyFilterItemOperation),
     ...Object.values(QueryRoleAssignmentsBodyFilterItemOperation),
-    ...Object.values(QueryIdpsBodyFilterItemOperation),
+    ...Object.values(QueryConnectionsBodyFilterItemOperation),
     ...Object.values(QueryApplicationsBodyFilterItemOperation),
     ...Object.values(QueryProjectsBodyFilterItemOperation),
   ]),
@@ -936,8 +936,8 @@ const PROJECT_RESOURCES = {
     heading: "slug",
     detail: ["id", "revision_id", "slug", "created_at", "updated_at"],
     list: list({
-      body: QueryIdpsBody,
-      item: QueryIdpsResponse.shape.idps.element,
+      body: QueryConnectionsBody,
+      item: QueryConnectionsResponse.shape.connections.element,
       filters: [
         {
           field: "slug",
@@ -950,21 +950,21 @@ const PROJECT_RESOURCES = {
       ],
       sorts: ["slug", "created_at"],
       call: ({ client, projectId }, body) => {
-        return client.queryIdps(projectId, body);
+        return client.queryConnections(projectId, body);
       },
-      items: pagedFunctions.queryIdps.items,
-      next: pagedFunctions.queryIdps.next,
+      items: pagedFunctions.queryConnections.items,
+      next: pagedFunctions.queryConnections.next,
     }),
     get: get({
       call: ({ client, projectId }, id) => {
-        return client.getIdp(projectId, id);
+        return client.getConnection(projectId, id);
       },
-      response: GetIdpResponse,
+      response: GetConnectionResponse,
     }),
     create: create(
-      PublishIdpBody,
+      PublishConnectionBody,
       ({ client, projectId }, body) => {
-        return client.publishIdp(projectId, body);
+        return client.publishConnection(projectId, body);
       },
       {
         root: "idp",

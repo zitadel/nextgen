@@ -96,20 +96,20 @@ async function aProjectWithAnEmailSubject(cwd: string): Promise<void> {
 
 /**
  * A publisher whose project holds the connection's secret and answers the
- * connection listing with `queryIdps`.
+ * connection listing with `queryConnections`.
  *
  * @param server - The test's MSW server.
- * @param queryIdps - How the project's connections are listed.
+ * @param queryConnections - How the project's connections are listed.
  * @param client - The client it sends through.
  * @returns The publisher.
  */
 function aPublisherListing(
   server: SetupServer,
-  queryIdps: Reply<"queryIdps">,
+  queryConnections: Reply<"queryConnections">,
   client: ZitadelClient,
 ): Publisher {
   answeringVariables(server, ACME_SECRET_HELD);
-  answering(server, "queryIdps", queryIdps);
+  answering(server, "queryConnections", queryConnections);
   return new Publisher(client, PROJECT_ID);
 }
 
@@ -121,7 +121,7 @@ function aPublisherListing(
  */
 function listing(...slugs: readonly string[]) {
   return {
-    idps: slugs.map((slug) => {
+    connections: slugs.map((slug) => {
       return { slug };
     }),
   };
@@ -136,7 +136,7 @@ const REFUSED_LISTING = refusal(403, "idp.permission_denied");
  * A connection listing that fails with something that is not a server answer:
  * a listing whose connection is no record at all.
  */
-const BROKEN_LISTING = Response.json({ idps: [null] });
+const BROKEN_LISTING = Response.json({ connections: [null] });
 
 /**
  * Answers the release build with `rel_1`.
@@ -412,12 +412,12 @@ describe("Publisher.prepare", () => {
     });
 
     test.for([
-      { situation: "a listing the token may not read", queryIdps: REFUSED_LISTING },
-      { situation: "a listing that fails for another reason", queryIdps: BROKEN_LISTING },
+      { situation: "a listing the token may not read", queryConnections: REFUSED_LISTING },
+      { situation: "a listing that fails for another reason", queryConnections: BROKEN_LISTING },
     ])("leaves the warning out for $situation", async (row, { dir, server, client }) => {
       await aProjectWithAnEmailSubject(dir);
 
-      const prepared = await aPublisherListing(server, row.queryIdps, client).prepare(
+      const prepared = await aPublisherListing(server, row.queryConnections, client).prepare(
         aDryRunOf(dir),
       );
 
@@ -465,7 +465,7 @@ describe("Publisher.prepare", () => {
         );
         await new DiskStore(dir).write(aFile("connections", "acme.json", body), "create");
         answeringVariables(server, ACME_SECRET_HELD);
-        const listed = answering(server, "queryIdps", listing("acme"));
+        const listed = answering(server, "queryConnections", listing("acme"));
 
         await new Publisher(client, PROJECT_ID).prepare(aDryRunOf(dir));
 

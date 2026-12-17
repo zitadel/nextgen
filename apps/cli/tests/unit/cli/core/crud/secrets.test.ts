@@ -1,5 +1,5 @@
 import {
-  PublishIdpBody,
+  PublishConnectionBody,
   UpdateProjectBody,
 } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { describe, expect, it } from "vitest";
@@ -13,7 +13,7 @@ const references: References = {
   matches: (value) => /^\$\{\{ *\w+ *\}\}$/.test(value),
   example: "'${{ NAME }}'",
 };
-const connection = (PublishIdpBody as unknown as { shape: { idp: ZodLike } }).shape.idp;
+const connection = (PublishConnectionBody as unknown as { shape: { idp: ZodLike } }).shape.idp;
 
 describe("isSecretKey", () => {
   it.each(["password", "api_key", "userToken", "client_secret", "PRIVATE_KEY", "access-token"])(
@@ -221,7 +221,7 @@ describe("redactCredentials", () => {
       },
     };
     expect(
-      redactCredentials(body, { schema: PublishIdpBody as unknown as ZodLike, references }),
+      redactCredentials(body, { schema: PublishConnectionBody as unknown as ZodLike, references }),
     ).toEqual(body);
   });
 });

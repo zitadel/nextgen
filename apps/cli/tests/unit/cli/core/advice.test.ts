@@ -62,7 +62,7 @@ function filledOf(error: ZitadelLibError): Readonly<{ hint?: string; next?: unkn
 }
 
 describe("backend", () => {
-  const NETWORK_URL = "http://localhost:8080/idps";
+  const NETWORK_URL = "http://localhost:8080/connections";
 
   describe("the CLI's advice on a backend failure", () => {
     describe("when the request got no usable response", () => {
@@ -115,7 +115,12 @@ describe("backend", () => {
     describe("when the envelope blames fields", () => {
       const immutable = (body: unknown) => {
         return wordedError(
-          responseFailure(400, "http://localhost:8140/idps?project_id=p", body, "Bad Request"),
+          responseFailure(
+            400,
+            "http://localhost:8140/connections?project_id=p",
+            body,
+            "Bad Request",
+          ),
           "/work",
         );
       };
@@ -158,7 +163,12 @@ describe("backend", () => {
     describe("when the envelope reports endpoints missing", () => {
       const partial = (body: unknown) => {
         return wordedError(
-          responseFailure(400, "http://localhost:8140/idps?project_id=p", body, "Bad Request"),
+          responseFailure(
+            400,
+            "http://localhost:8140/connections?project_id=p",
+            body,
+            "Bad Request",
+          ),
           "/work",
         );
       };

@@ -23,7 +23,7 @@ Here is what happens on each new token:
 
 ## Connect your Claude organization
 
-1. **Publish the connection.** Ask your agent; it calls `publishIdp` with:
+1. **Publish the connection.** Ask your agent; it calls `publishConnection` with:
 
    ```json
    {
@@ -43,7 +43,7 @@ Here is what happens on each new token:
 
 Check it: someone asks Claude "which Zitadel projects can I act on?". Claude calls `listMyProjects` without asking them to sign in. `queryDelegations` with `type` `id_jag` then shows a delegation for them, with `idp_id` set to the connection's `id`.
 
-The connection is an identity provider like any other: `getIdp` reads it and `listIdpRevisions` shows its history. Its `id_jag` block is what trusts Claude, and the connection has no `protocol`, so it signs nobody in on a login page: a user schema or flow that names it is refused when it is released. The block's `issuer` is fixed once published, and the platform trusts an issuer on one connection at most, so a second connection with the same issuer answers `409 idp.issuer_taken`.
+The connection is an identity provider like any other: `getConnection` reads it and `listConnectionRevisions` shows its history. Its `id_jag` block is what trusts Claude, and the connection has no `protocol`, so it signs nobody in on a login page: a user schema or flow that names it is refused when it is released. The block's `issuer` is fixed once published, and the platform trusts an issuer on one connection at most, so a second connection with the same issuer answers `409 idp.issuer_taken`.
 
 ## What a person can do
 

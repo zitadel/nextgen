@@ -272,9 +272,9 @@ grant them via `team.write`.
 
 | Permission | Endpoints | Notes                                                                                                                                                         |
 |---|---|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `idp.read` | `POST /idps/query`, `GET /idps/{idp_id}`, `GET /idps/{idp_id}/revisions`, `GET /idps/revisions/{revision_id}` | Get + list; list is project-scoped. Config files reference a connection by `slug`; the query resolves one with `equals` on `slug`, as teams resolve a name. Revision reads carry the same scope as the get. |
-| `idp.write` | `POST /idps` | Create + revise: the `slug` in the submitted document decides whether it creates a connection or appends a revision to an existing connection in the project. A Cross App Access connection lets an issuer's identity assertions get tokens for the project's users: on the platform project, only operators hold this write. |
-| `idp.delete` | `DELETE /idps/{idp_id}` | **Not yet exposed** — target shape.                                                                                                                           |
+| `idp.read` | `POST /connections/query`, `GET /connections/{connection_id}`, `GET /connections/{connection_id}/revisions`, `GET /connections/revisions/{revision_id}` | Get + list; list is project-scoped. Config files reference a connection by `slug`; the query resolves one with `equals` on `slug`, as teams resolve a name. Revision reads carry the same scope as the get. |
+| `idp.write` | `POST /connections` | Create + revise: the `slug` in the submitted document decides whether it creates a connection or appends a revision to an existing connection in the project. A Cross App Access connection lets an issuer's identity assertions get tokens for the project's users: on the platform project, only operators hold this write. |
+| `idp.delete` | `DELETE /connections/{connection_id}` | **Not yet exposed** — target shape.                                                                                                                           |
 
 ### App groups
 

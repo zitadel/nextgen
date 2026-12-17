@@ -54,7 +54,7 @@ properties:
       anyOf:
       - const: true
       # No x-zitadel-pattern-message here: the OpenAPI mirror widens this branch
-      # (endpoints/idps/idp-connection.yaml), so the pattern never reaches the
+      # (endpoints/connections/connection.yaml), so the pattern never reaches the
       # spec, and idp_connection_mirror_test.go pins this branch exactly.
       - type: string
         pattern: ^[^$]

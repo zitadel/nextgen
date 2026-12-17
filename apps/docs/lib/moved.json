@@ -35,9 +35,9 @@
   "/docs/reference/api/teams/deleteTeam": "/docs/reference/api/teams/deactivateTeam",
   "/docs/reference/api/branding/createBranding": "/docs/reference/api/branding/publishBranding",
   "/docs/reference/api/branding/getBrandingById": "/docs/reference/api/branding/getBranding",
-  "/docs/reference/api/identity-providers/createIdp": "/docs/reference/api/identity-providers/publishIdp",
-  "/docs/reference/api/identity-providers/getIdpById": "/docs/reference/api/identity-providers/getIdp",
-  "/docs/reference/api/identity-providers/getIdpRevisionById": "/docs/reference/api/identity-providers/getIdpRevision",
+  "/docs/reference/api/identity-providers/createIdp": "/docs/reference/api/connections/publishConnection",
+  "/docs/reference/api/identity-providers/getIdpById": "/docs/reference/api/connections/getConnection",
+  "/docs/reference/api/identity-providers/getIdpRevisionById": "/docs/reference/api/connections/getConnectionRevision",
   "/docs/reference/api/applications/createApplication": "/docs/reference/api/applications/publishApplication",
   "/docs/reference/api/applications/getApplicationById": "/docs/reference/api/applications/getApplication",
   "/docs/reference/api/releases/getReleaseById": "/docs/reference/api/releases/getRelease",
@@ -95,5 +95,11 @@
   "/docs/reference/cli/auth-method/passkey/enable": "/docs/reference/cli/sign-in/passkey/enable",
   "/docs/reference/cli/auth-method/passkey/disable": "/docs/reference/cli/sign-in/passkey/disable",
   "/docs/reference/cli/auth-method/sso/enable": "/docs/reference/cli/connection/add",
-  "/docs/reference/cli/auth-method/sso/disable": "/docs/reference/cli/connection/remove"
+  "/docs/reference/cli/auth-method/sso/disable": "/docs/reference/cli/connection/remove",
+  "/docs/reference/api/identity-providers": "/docs/reference/api/connections",
+  "/docs/reference/api/identity-providers/publishIdp": "/docs/reference/api/connections/publishConnection",
+  "/docs/reference/api/identity-providers/getIdp": "/docs/reference/api/connections/getConnection",
+  "/docs/reference/api/identity-providers/getIdpRevision": "/docs/reference/api/connections/getConnectionRevision",
+  "/docs/reference/api/identity-providers/queryIdps": "/docs/reference/api/connections/queryConnections",
+  "/docs/reference/api/identity-providers/listIdpRevisions": "/docs/reference/api/connections/listConnectionRevisions"
 }

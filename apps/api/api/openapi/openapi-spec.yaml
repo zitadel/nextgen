@@ -83,7 +83,7 @@ tags:
       answers. A release publishes them as an immutable revision, and this
       operation reads one back. There is no operation that publishes them on
       their own.
-  - name: Identity Providers
+  - name: Connections
     description: |
       Identity providers are the external login providers a project offers.
       Each is published as a revisioned connection document and referenced by
@@ -325,16 +325,16 @@ paths:
     $ref: endpoints/branding/by_id/methods.yaml
   /projects/{project_id}/oauth_settings/{oauth_settings_id}:
     $ref: endpoints/oauth_settings/by_id/methods.yaml
-  /projects/{project_id}/idps:
-    $ref: endpoints/idps/methods.yaml
-  /projects/{project_id}/idps/query:
-    $ref: endpoints/idps/query/methods.yaml
-  /projects/{project_id}/idps/{idp_id}:
-    $ref: endpoints/idps/by_id/methods.yaml
-  /projects/{project_id}/idps/{idp_id}/revisions:
-    $ref: endpoints/idps/by_id/revisions/methods.yaml
-  /projects/{project_id}/idps/revisions/{revision_id}:
-    $ref: endpoints/idps/revisions/by_id/methods.yaml
+  /projects/{project_id}/connections:
+    $ref: endpoints/connections/methods.yaml
+  /projects/{project_id}/connections/query:
+    $ref: endpoints/connections/query/methods.yaml
+  /projects/{project_id}/connections/{connection_id}:
+    $ref: endpoints/connections/by_id/methods.yaml
+  /projects/{project_id}/connections/{connection_id}/revisions:
+    $ref: endpoints/connections/by_id/revisions/methods.yaml
+  /projects/{project_id}/connections/revisions/{revision_id}:
+    $ref: endpoints/connections/revisions/by_id/methods.yaml
   /projects/{project_id}/applications:
     $ref: endpoints/applications/methods.yaml
   /projects/{project_id}/applications/query:
@@ -506,16 +506,16 @@ paths:
     $ref: endpoints/platform/branding/by_id/methods.yaml
   /platform/oauth_settings/{oauth_settings_id}:
     $ref: endpoints/platform/oauth_settings/by_id/methods.yaml
-  /platform/idps:
-    $ref: endpoints/platform/idps/methods.yaml
-  /platform/idps/query:
-    $ref: endpoints/platform/idps/query/methods.yaml
-  /platform/idps/{idp_id}:
-    $ref: endpoints/platform/idps/by_id/methods.yaml
-  /platform/idps/{idp_id}/revisions:
-    $ref: endpoints/platform/idps/by_id/revisions/methods.yaml
-  /platform/idps/revisions/{revision_id}:
-    $ref: endpoints/platform/idps/revisions/by_id/methods.yaml
+  /platform/connections:
+    $ref: endpoints/platform/connections/methods.yaml
+  /platform/connections/query:
+    $ref: endpoints/platform/connections/query/methods.yaml
+  /platform/connections/{connection_id}:
+    $ref: endpoints/platform/connections/by_id/methods.yaml
+  /platform/connections/{connection_id}/revisions:
+    $ref: endpoints/platform/connections/by_id/revisions/methods.yaml
+  /platform/connections/revisions/{revision_id}:
+    $ref: endpoints/platform/connections/revisions/by_id/methods.yaml
   /platform/applications:
     $ref: endpoints/platform/applications/methods.yaml
   /platform/applications/query:

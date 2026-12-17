@@ -72,7 +72,7 @@ trusts the organization's issuer.
 1. Ask the user for the issuer, from Claude's admin settings, such as
    `https://identity.anthropic.com/issuers/<id>`, and the email domains of
    the people it may act for, such as `example.com`.
-2. Confirm both with the user, then `publishPlatformIdp` (listed where the
+2. Confirm both with the user, then `publishPlatformConnection` (listed where the
    connection's URL names the `platform` set) with
    `{"idp": {"slug": "claude", "display_name": "Claude",
    "id_jag": {"issuer": "<issuer>", "domains": ["<domain>"]}}}`, with no
@@ -137,10 +137,10 @@ Otherwise:
 1. Read what is live: `listDeployments` with `live: true` and `expand:
    ["release"]`, then the release's `pointers`, one `(kind, revision_id)` per
    resource. Read each one you change with its own tool (`getSchema`,
-   `getFlowDefinition`, `getPolicy`, `getBranding`, `getIdp`,
+   `getFlowDefinition`, `getPolicy`, `getBranding`, `getConnection`,
    `getApplication`).
 2. Publish the new revision with the matching tool: `publishSchema`,
-   `publishFlowDefinition`, `publishPolicy`, `publishBranding`, `publishIdp`
+   `publishFlowDefinition`, `publishPolicy`, `publishBranding`, `publishConnection`
    or `publishApplication`. Its answer's `id` is the new `revision_id`.
 3. `createRelease` with every pointer of the live release, the new revision
    in place of the old one. It checks the whole set: a flow is validated
