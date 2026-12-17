@@ -176,7 +176,7 @@ describe("Session", () => {
   ])("reads $answer as nobody signed in", async ({ status, code, otherProject }, context) => {
     context.server.use(
       http.get("*/sessions/me", () => {
-        return HttpResponse.json({ code }, { status });
+        return HttpResponse.json({ code, message: code }, { status });
       }),
     );
 

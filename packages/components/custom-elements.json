@@ -9774,7 +9774,7 @@
                   "text": "void"
                 }
               },
-              "description": "Subscribes to the session store of the host's project and shows its answer, unless the host is\ndetached, already subscribed or has no project yet."
+              "description": "Subscribes to the session of the host's project and shows its answer, unless the host is\ndetached, already shows that session or has no project yet. A host that was given another\nproject lets go of the previous one and what it showed of it."
             },
             {
               "kind": "method",
@@ -13558,7 +13558,7 @@
                   "description": "Where to fire the event and where to go afterwards."
                 }
               ],
-              "description": "Signs out: ends the session, fires `zitadel-signout`, tells the other tabs, and then either goes\nto `redirectTo` or shows the user as signed out. A page that is about to be left keeps showing\nwhat it showed. Nothing waits for the listeners of the event.\n\nCalls made at the same time share one request, and only the first of them ended the session.\nThe other tabs are told when this call ended the session, and also when it found the session\ngone while the page still showed a user: an earlier revoke can succeed and lose its response.\nA `target` that was removed from the page while the request ran does not navigate."
+              "description": "Signs out: ends the session, fires `zitadel-signout`, tells the other tabs, and then either goes\nto `redirectTo` or shows the user as signed out. A page that is about to be left keeps showing\nwhat it showed. Nothing waits for the listeners of the event.\n\nCalls made at the same time share one request and fire one event, and only the first of them\nended the session. If what the page shows changed while the request ran, for example through a\nsign-in, the answer is read again instead of assumed.\nThe other tabs are told when this call ended the session, and also when it found the session\ngone while the page still showed a user: an earlier revoke can succeed and lose its response.\nA `target` that was removed from the page while the request ran does not navigate."
             }
           ],
           "events": [
