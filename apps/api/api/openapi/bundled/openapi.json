@@ -8487,7 +8487,7 @@
         },
         "responses": {
           "200": {
-            "description": "A page of identity providers.",
+            "description": "A page of connections.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8497,7 +8497,7 @@
                   "firstPage": {
                     "summary": "A page with more results behind it",
                     "value": {
-                      "idps": [
+                      "connections": [
                         {
                           "id": "idp_01KWHG09JXA7F0N9WD3P2E4YM5",
                           "revision_id": "idprev_01KWHG3B72K7M7F0N9WD3P2E4Y",
@@ -8588,7 +8588,7 @@
                     "summary": "The final page",
                     "description": "`next_page_token` is absent when there are no further results.\n",
                     "value": {
-                      "idps": [
+                      "connections": [
                         {
                           "id": "idp_01KWH1P4MYS7F0N9WD3P2E4YM5",
                           "revision_id": "idprev_01KWH8Q5NZTA7F0N9WD3P2E4YM",
@@ -20866,7 +20866,7 @@
         },
         "responses": {
           "200": {
-            "description": "A page of identity providers.",
+            "description": "A page of connections.",
             "content": {
               "application/json": {
                 "schema": {
@@ -20876,7 +20876,7 @@
                   "firstPage": {
                     "summary": "A page with more results behind it",
                     "value": {
-                      "idps": [
+                      "connections": [
                         {
                           "id": "idp_01KWHG09JXA7F0N9WD3P2E4YM5",
                           "revision_id": "idprev_01KWHG3B72K7M7F0N9WD3P2E4Y",
@@ -20967,7 +20967,7 @@
                     "summary": "The final page",
                     "description": "`next_page_token` is absent when there are no further results.\n",
                     "value": {
-                      "idps": [
+                      "connections": [
                         {
                           "id": "idp_01KWH1P4MYS7F0N9WD3P2E4YM5",
                           "revision_id": "idprev_01KWH8Q5NZTA7F0N9WD3P2E4YM",
