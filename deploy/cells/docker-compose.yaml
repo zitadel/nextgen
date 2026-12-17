@@ -48,14 +48,31 @@ x-step: &step
   volumes:
     - ./bootstrap.mjs:/work/deploy/cells/bootstrap.mjs:ro
     - ../../packages/config/bootstrap-user.mjs:/work/packages/config/bootstrap-user.mjs:ro
-    - state:/state
+    - ${CELLS_DATA_DIR:-./.data}/state:/state
 
 services:
+  # The stack keeps its files on the host, under CELLS_DATA_DIR
+  # (deploy/cells/.data): state (the root's login, its PAT, us1's join
+  # token), platform and us1 (each server's data directory, with its SQLite
+  # database zitadel.db). This makes the directories and hands the servers'
+  # to the user the image runs as.
+  data:
+    image: node:24-alpine
+    entrypoint:
+      - /bin/sh
+      - -c
+      - mkdir -p /data/state /data/platform /data/us1 && chown 65532:65532 /data/platform /data/us1
+    volumes:
+      - ${CELLS_DATA_DIR:-./.data}:/data
+
   # Mints the root account: its login (root.json) and the document the
   # platform imports when it seeds (root-user.json).
   root:
     <<: *step
     command: ["root"]
+    depends_on:
+      data:
+        condition: service_completed_successfully
 
   # The platform, and the built-in cell eu1 in the same process and database.
   platform:
@@ -74,8 +91,8 @@ services:
       NEXTGEN_CELL_ID: eu1
       NEXTGEN_CELL_JURISDICTION: eu
     volumes:
-      - platform-data:/var/lib/zitadel/nextgen-data
-      - state:/state:ro
+      - ${CELLS_DATA_DIR:-./.data}/platform:/var/lib/zitadel/nextgen-data
+      - ${CELLS_DATA_DIR:-./.data}/state:/state:ro
     ports:
       - "127.0.0.1:${CELLS_PLATFORM_PORT:-8081}:8080"
     healthcheck: *healthcheck
@@ -103,7 +120,7 @@ services:
         condition: service_healthy
 
   # Signs the root in through the router, adds us1 on the platform and
-  # leaves its one-time join token in the state volume for us1.
+  # leaves its one-time join token in the state directory for us1.
   enroll:
     <<: *step
     command: ["enroll"]
@@ -128,8 +145,8 @@ services:
       # The platform itself, on the network: the router refuses /_cp.
       NEXTGEN_CELL_PLATFORM_URL: http://platform:8080
     volumes:
-      - us1-data:/var/lib/zitadel/nextgen-data
-      - state:/state:ro
+      - ${CELLS_DATA_DIR:-./.data}/us1:/var/lib/zitadel/nextgen-data
+      - ${CELLS_DATA_DIR:-./.data}/state:/state:ro
     ports:
       - "127.0.0.1:${CELLS_US1_PORT:-8082}:8080"
     healthcheck: *healthcheck
@@ -151,8 +168,3 @@ services:
       us1:
         condition: service_healthy
 
-volumes:
-  # root.json, root-user.json, us1.join-token and root.pat.
-  state:
-  platform-data:
-  us1-data:

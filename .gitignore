@@ -134,3 +134,7 @@ tsconfig.tsbuildinfo
 # Vercel CLI: what `vercel dev` (scripts/run-cloud.mjs) keeps, its Go builds
 # and its lock, and a `vercel link`
 .vercel
+
+# The cells prototype's databases and state (deploy/cells/README.md).
+deploy/cells/.data/
+deploy/cells/.data-e2e/
