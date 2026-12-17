@@ -44048,13 +44048,13 @@ func (s *Server) handleRevokePlatformReleaseRequest(args [1]string, argsEscaped 
 // It takes the `session.delete` scope or a session cookie, and is allowed to the session's own user,
 // to an admin of its project and to the deployment's platform admins. A person signs out another of
 // their devices with the cookie of the one they are on. A request on the cookie carries the
-// `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns. The cookie's own session is signed out
-// with `DELETE /sessions/me`, which also clears the cookie.
+// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. The cookie's
+// own session is signed out with `revokeMySession` (`DELETE /sessions/me`), which also clears the
+// cookie.
 //
 // A session that does not exist or was already revoked answers `404` `sess.not_found` on a session
-// cookie. A credential that carries `project.write`, such as a project secret, gets `204` for it, so
-// it can repeat a revoke safely. After revocation, any tokens derived from the session are
-// invalidated.
+// cookie or a person's token. A project secret gets `204` for it, so it can repeat a revoke safely.
+// After revocation, any tokens derived from the session are invalidated.
 //
 // The platform's own `revokeSession`: the same operation for the platform project, whose users are the
 // people who sign in to the console and manage projects.
@@ -44708,13 +44708,13 @@ func (s *Server) handleRevokeReleaseRequest(args [2]string, argsEscaped bool, w 
 // It takes the `session.delete` scope or a session cookie, and is allowed to the session's own user,
 // to an admin of its project and to the deployment's platform admins. A person signs out another of
 // their devices with the cookie of the one they are on. A request on the cookie carries the
-// `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns. The cookie's own session is signed out
-// with `DELETE /sessions/me`, which also clears the cookie.
+// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. The cookie's
+// own session is signed out with `revokeMySession` (`DELETE /sessions/me`), which also clears the
+// cookie.
 //
 // A session that does not exist or was already revoked answers `404` `sess.not_found` on a session
-// cookie. A credential that carries `project.write`, such as a project secret, gets `204` for it, so
-// it can repeat a revoke safely. After revocation, any tokens derived from the session are
-// invalidated.
+// cookie or a person's token. A project secret gets `204` for it, so it can repeat a revoke safely.
+// After revocation, any tokens derived from the session are invalidated.
 //
 // DELETE /projects/{project_id}/sessions/{session_id}
 func (s *Server) handleRevokeSessionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
