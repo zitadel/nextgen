@@ -14,7 +14,7 @@ description: Check that people can still sign up and sign in after a change to .
 - **A `.zitadel/` folder.** `project create` writes it ([Quickstart](/docs/get-started/quickstart)). `check` reads the files only. It needs no credentials and no running local runtime.
 - **A git checkout**, to compare a change with a commit. Commit `.zitadel/` first.
 
-`check` runs the `@zitadel/server` npm binary that comes with the CLI, in a temporary folder and on a free port. It stops the runtime when the checks end. It needs no Docker, and it runs beside a local runtime you started with `start`.
+`check` runs the `@zitadel/server` npm binary that comes with the CLI, in a temporary folder and on a free port. It stops the runtime when the checks end. It needs no Docker, and it runs beside a local runtime you started with `start`. That runtime reads none of your server settings: no `NEXTGEN_*` variable and no `nextgen.yaml`, so its data stays in the temporary folder, whatever database they name.
 
 ## Check the configuration
 
@@ -203,7 +203,7 @@ A promise states at least one of `ends`, `enrolls`, `from_provider` and `factors
 
 - Each promise is a check of its own, `promise:<name>`. Accepting another check does not accept it.
 - A promise that nobody could be tried for is unverified.
-- Promises are read from the baseline too. A promise the change removes is still checked. A promise the change rewrites is checked in both wordings, the old one as `promise-before:<name>`. Dropping a promise takes an accept by ID, which a reviewer sees.
+- Promises are read from the baseline too. A promise the change removes fails as `promise:<name>`, even while it still holds, until you accept it by that ID, which a reviewer sees. A promise the change rewrites is checked in both wordings, the old one as `promise-before:<name>`.
 - A promise that someone is refused turns the derived check around. Where the baseline promises sign-up closed, `signup:password` passes because the server refuses it.
 - A promise about `password`, `password+passkey` or `passkey` tells the run that the project has users in that state. That profile is tried even where the configuration no longer produces it.
 

@@ -300,21 +300,39 @@ func (r *configurationResource) apply(ctx context.Context, m *configurationResou
 		return
 	}
 	// The answer names the revision and the origins; what each handle
-	// resolved to is read back.
+	// resolved to is read back. Another apply can land between the two calls,
+	// and its resources are not this one's: the read must answer the revision
+	// this apply made live, or nothing of it is recorded.
 	live, err := successResponse[*api.Configuration](r.data.client.GetConfiguration(ctx,
 		api.GetConfigurationParams{ProjectID: projectID}))
 	if err != nil {
 		diags.AddError("Cannot read the applied configuration", err.Error())
 		return
 	}
+	appliedRevision := string(applied.Revision.Value)
+	if served, ok := live.Revision.Get(); !ok || string(served) != appliedRevision {
+		diags.AddError("Cannot read the applied configuration", fmt.Sprintf(
+			"The apply made revision %s live, but the project served %s when it was read back: "+
+				"another apply changed it in between. Run terraform apply again to send these documents.",
+			appliedRevision, servedName(live)))
+		return
+	}
 	m.ID = m.ProjectID
-	m.Revision = types.StringValue(string(applied.Revision.Value))
+	m.Revision = types.StringValue(appliedRevision)
 	m.Live = types.BoolValue(true)
 	origins := make([]string, len(applied.Origins))
 	for i, origin := range applied.Origins {
 		origins[i] = string(origin)
 	}
 	diags.Append(m.setServed(origins, live.Resources)...)
+}
+
+// servedName names the revision a read answered, for a message.
+func servedName(live *api.Configuration) string {
+	if served, ok := live.Revision.Get(); ok {
+		return "revision " + string(served)
+	}
+	return "no configuration"
 }
 
 // setRequest is the setConfiguration request for the documents in m. The

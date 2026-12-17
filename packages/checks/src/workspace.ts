@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
@@ -122,14 +123,12 @@ export class CheckProject {
     const target = join(this.dir, ".zitadel");
     const secret = await readFile(join(target, "secret"), "utf8");
     await this.clearWorkspace();
-    const from = join(configDir, ".zitadel");
-    await cp(from, target, {
-      recursive: true,
-      filter: (source) => !NOT_CONFIGURATION.has(relative(from, source).split(sep)[0] ?? ""),
-    });
+    await copyConfiguration(configDir, this.dir);
     await writeFile(join(target, "secret"), secret, { mode: 0o600 });
-    await stageExternalReferences(configDir, this.dir);
-    const variables = await pointConnectionsAtDouble(target, idp);
+    const variables = {
+      ...(await disposableClientSecrets(target)),
+      ...(await pointConnectionsAtDouble(target, idp)),
+    };
     if (Object.keys(variables).length > 0) {
       await this.api().setVariables(this.target.projectId, variables);
     }
@@ -226,7 +225,21 @@ export class ApplyError extends Error {
   }
 }
 
-async function stageExternalReferences(configDir: string, targetDir: string): Promise<void> {
+/**
+ * Copy the configuration in `configDir` into `targetDir`: its `.zitadel/`,
+ * less what is not configuration, and the files outside it that the
+ * configuration references. Every link is copied as the file or folder it
+ * names, never as a link: the copy is rewritten for the checks (connections
+ * pointed at the double), and through a link that write would land in the
+ * developer's own file.
+ */
+export async function copyConfiguration(configDir: string, targetDir: string): Promise<void> {
+  const from = join(configDir, ".zitadel");
+  await cp(from, join(targetDir, ".zitadel"), {
+    recursive: true,
+    dereference: true,
+    filter: (source) => !NOT_CONFIGURATION.has(relative(from, source).split(sep)[0] ?? ""),
+  });
   for (const rel of await externalReferencedFiles(configDir)) {
     const source = join(configDir, rel);
     const info = await stat(source).catch(() => undefined);
@@ -235,15 +248,51 @@ async function stageExternalReferences(configDir: string, targetDir: string): Pr
     }
     const destination = join(targetDir, rel);
     await mkdir(dirname(destination), { recursive: true });
-    await cp(source, destination);
+    await cp(source, destination, { dereference: true });
   }
 }
 
-async function pointConnectionsAtDouble(
+/** A project variable as the API sets it. */
+type Variables = Record<string, { value: string; secret: boolean }>;
+
+/** A `${{ NAME }}` reference, as a confidential client names its secret. */
+const VARIABLE_REFERENCE = /^\$\{\{ *([A-Za-z0-9_]{1,255}) *\}\}$/;
+
+/**
+ * A disposable value for every secret a confidential client names. The
+ * developer's own project holds the real ones; the throwaway project holds
+ * none, and an apply refuses a client whose secret variable has no value.
+ * Nothing in a check signs in as the client, so any value does.
+ */
+export async function disposableClientSecrets(zitadelDir: string): Promise<Variables> {
+  const variables: Variables = {};
+  const dir = join(zitadelDir, "applications");
+  const files = await readdir(dir).catch(() => [] as string[]);
+  for (const file of files.filter((name) => name.endsWith(".json"))) {
+    const parsed = JSON.parse(await readFile(join(dir, file), "utf8")) as {
+      clients?: { secret?: unknown }[];
+    };
+    for (const client of Array.isArray(parsed.clients) ? parsed.clients : []) {
+      const [, name] =
+        typeof client?.secret === "string" ? (VARIABLE_REFERENCE.exec(client.secret) ?? []) : [];
+      if (name) {
+        variables[name] = { value: randomBytes(32).toString("base64url"), secret: true };
+      }
+    }
+  }
+  return variables;
+}
+
+/**
+ * Point every OIDC connection in the copy at the IdP double, with the
+ * double's credentials as variables. Rewrites the copy's files in place, so
+ * it must only ever be given a copy made by {@link copyConfiguration}.
+ */
+export async function pointConnectionsAtDouble(
   zitadelDir: string,
-  idp: IdpDouble,
-): Promise<Record<string, { value: string; secret: boolean }>> {
-  const variables: Record<string, { value: string; secret: boolean }> = {};
+  idp: Pick<IdpDouble, "issuer">,
+): Promise<Variables> {
+  const variables: Variables = {};
   const dir = join(zitadelDir, "idps");
   const files = await readdir(dir).catch(() => [] as string[]);
   for (const file of files.filter((name) => name.endsWith(".json"))) {

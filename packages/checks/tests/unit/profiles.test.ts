@@ -137,8 +137,18 @@ describe("waysIn", () => {
 });
 
 describe("comparedWithBefore", () => {
-  const lockedOut = { status: "failed", reason: 'stuck at step "passkey"' } as const;
+  const stuckAtPasskey = {
+    signedIn: false,
+    stopped: "stuck",
+    stuck: { step: "passkey" },
+  } as const;
+  const lockedOut = {
+    status: "failed",
+    reason: 'stuck at step "passkey"',
+    outcome: stuckAtPasskey,
+  } as const;
   const gotIn = { status: "passed" } as const;
+  const lockedOutBefore = { ok: false, failure: "same", ...stuckAtPasskey };
 
   it("leaves a result alone when there is no baseline to compare with", () => {
     expect(comparedWithBefore(lockedOut, undefined)).toBe(lockedOut);
@@ -146,19 +156,61 @@ describe("comparedWithBefore", () => {
   });
 
   it("fails when the change locks out someone who got in before it", () => {
-    expect(comparedWithBefore(lockedOut, { ok: true })).toEqual({
+    expect(comparedWithBefore(lockedOut, { ok: true })).toMatchObject({
       status: "failed",
       reason: 'could sign in before the change, and now: stuck at step "passkey"',
     });
   });
 
-  it("passes with a warning when they could not get in before the change either", () => {
-    expect(comparedWithBefore(lockedOut, { ok: false, failure: "same" })).toEqual({
+  it("passes with a warning when the change locks them out where the configuration before it did", () => {
+    expect(comparedWithBefore(lockedOut, lockedOutBefore)).toEqual({
       status: "passed",
       lockedOutBefore: true,
       warning:
         'not caused by this change: they could not sign in before it either (stuck at step "passkey")',
     });
+  });
+
+  it("fails when the change stops them somewhere else than before", () => {
+    const refusedAtPassword = {
+      ok: false,
+      failure: 'stuck at step "password": wrong password',
+      signedIn: false,
+      stopped: "refused",
+      refusal: { step: "password" },
+    } as const;
+
+    const compared = comparedWithBefore(lockedOut, refusedAtPassword);
+
+    expect(compared.status).toBe("failed");
+    expect(compared.reason).toContain("the change stops them elsewhere");
+    expect(compared.lockedOutBefore).toBeUndefined();
+  });
+
+  it("fails when they get in as someone else, whatever happened before", () => {
+    const otherAccount = {
+      status: "failed",
+      reason: "signed in as user_b, not as the account made at sign-up (user_a)",
+      outcome: { signedIn: true },
+    } as const;
+
+    const compared = comparedWithBefore(otherAccount, lockedOutBefore);
+
+    expect(compared.status).toBe("failed");
+    expect(compared.reason).toContain("signed in as user_b");
+  });
+
+  it("leaves it unverified when a walk broke on a server error, before or after the change", () => {
+    const serverError = {
+      status: "failed",
+      reason: "flow call failed: 503 Service Unavailable",
+      outcome: { signedIn: false, stopped: "broken" },
+    } as const;
+    const brokeBefore = { ok: false, failure: "503", signedIn: false, stopped: "broken" } as const;
+
+    expect(comparedWithBefore(serverError, brokeBefore).status).toBe("unverified");
+    expect(comparedWithBefore(serverError, lockedOutBefore).status).toBe("unverified");
+    expect(comparedWithBefore(lockedOut, brokeBefore).status).toBe("unverified");
   });
 
   it("notes a lockout the change ends", () => {
