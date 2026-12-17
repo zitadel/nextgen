@@ -26,6 +26,27 @@ const (
 
 func (s UserStatus) String() string { return string(s) }
 
+// UserLoginGroup counts the active users of a project who look the same to
+// the login: the object type of their schema, the credentials they hold (a link counting once per connection), and
+// whether they lack the attribute their schema identifies them by.
+type UserLoginGroup struct {
+	// ObjectType is the object type of the users' schema, empty when it has none.
+	ObjectType string
+	// HasPassword is true when the users have a password.
+	HasPassword bool
+	// HasPasskey is true when the users have at least one passkey, verified or not.
+	HasPasskey bool
+	// SSOConnections are the slugs of the connections the users have an
+	// identity link on, sorted and without repeats; empty when they have none.
+	// Two users linked to different connections are in different groups.
+	SSOConnections []string
+	// MissingIdentifier is true when the object type has an identifier
+	// attribute the users have no value for.
+	MissingIdentifier bool
+	// Count is how many users the group holds.
+	Count int64
+}
+
 func ErrUserInvalid() Error {
 	return newError(PrefixUser.ErrorCodePrefix("invalid"), "user invalid", nil, nil)
 }

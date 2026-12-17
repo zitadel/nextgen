@@ -317,6 +317,14 @@ func (s *DeploymentService) create(ctx context.Context, input CreateDeploymentIn
 			output = &CreateDeploymentOutput{Deployment: current}
 			return nil
 		}
+		// A rollback is the way out of a lockout, so only a deploy is checked,
+		// and only once it would change what the project serves: a replay of
+		// a deploy that already went out returns it unchanged above.
+		if primary && input.Reason == domain.DeploymentReasonDeploy {
+			if err := refuseLockout(ctx, stmts, entity.ProjectID, release); err != nil {
+				return err
+			}
+		}
 
 		// A copy per attempt: each one mints its own id and stamp.
 		written := *entity

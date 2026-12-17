@@ -25,6 +25,8 @@ type identifierScopeFixture struct {
 	project *domain.Project
 	team    *domain.Team
 	client  *helpers.ApiClient
+	// lockingOut deploys over users no flow serves, on purpose.
+	lockingOut bool
 }
 
 func newIdentifierScopeFixture(t *testing.T) *identifierScopeFixture {
@@ -99,7 +101,11 @@ func (f *identifierScopeFixture) submitIdentifier(t *testing.T, definition api.F
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowDefinitionResponse{}, defResp, helpers.MustMarshal(t, defResp))
 
-	deployPrimary(t, f.project.ID)
+	if f.lockingOut {
+		deployPrimaryLockingOut(t, f.project.ID)
+	} else {
+		deployPrimary(t, f.project.ID)
+	}
 	createResp, err := f.client.CreateFlow(t.Context(), &api.CreateFlowRequest{
 		Purpose: api.CreateFlowRequestPurposeLogin,
 	}, api.CreateFlowParams{ProjectID: api.ProjectID(f.project.ID)})
@@ -145,6 +151,7 @@ func (f *identifierScopeFixture) signIn(t *testing.T, definition api.FlowDefinit
 // still finds exactly its own user.
 func TestIdentifierLookupScopedToBoundSchema(t *testing.T) {
 	f := newIdentifierScopeFixture(t)
+	f.lockingOut = true // no flow serves the second schema's user
 	schemaA := f.createSchema(t, "https://scope-a.example.com/schemas/user.json", "scope-a-user", true, "project")
 	schemaB := f.createSchema(t, "https://scope-b.example.com/schemas/user.json", "scope-b-user", false, "team")
 	const email = "shared@example.com"
@@ -158,6 +165,7 @@ func TestIdentifierLookupScopedToBoundSchema(t *testing.T) {
 // another schema, so the flow's lookup finds nobody.
 func TestIdentifierLookupIgnoresOtherSchema(t *testing.T) {
 	f := newIdentifierScopeFixture(t)
+	f.lockingOut = true // no flow serves the other schema's user
 	schemaA := f.createSchema(t, "https://scope-a.example.com/schemas/user.json", "scope-a-user", true, "project")
 	schemaB := f.createSchema(t, "https://scope-b.example.com/schemas/user.json", "scope-b-user", false, "team")
 	const email = "elsewhere@example.com"

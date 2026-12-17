@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -123,4 +124,33 @@ func explainUniqueLookup(t *testing.T, rec *recordingExecutor, unique string) {
 
 	assert.Contains(t, plan, "SEARCH users USING INDEX sqlite_autoindex_users_1 (project_id=? AND id=?)")
 	assert.Contains(t, plan, unique)
+}
+
+// The login groups must probe each credential table by its (project_id,
+// user_id) index prefix, once per user, and read the attribute by its primary
+// key; a scan of a credential table per user would be quadratic.
+func TestListUserLoginGroups_Plan(t *testing.T) {
+	rows, err := testPool.sqlDB.QueryContext(t.Context(), "EXPLAIN QUERY PLAN "+userLoginGroupsStmt, `{"person":"email"}`, "proj-plan")
+	require.NoError(t, err)
+	defer rows.Close()
+	var plan []string
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		require.NoError(t, rows.Scan(&id, &parent, &unused, &detail))
+		plan = append(plan, detail)
+	}
+	require.NoError(t, rows.Err())
+
+	assert.Contains(t, plan, "SEARCH js USING INDEX idx_json_schemas_object_type_revision (project_id=? AND object_type>?)")
+	assert.Contains(t, plan, "SEARCH u USING INDEX idx_users_schema_url (project_id=? AND schema_url=?)")
+	assert.Contains(t, plan, "SEARCH a USING INDEX sqlite_autoindex_user_attributes_1 (project_id=? AND user_id=? AND key=?)")
+	assert.True(t, slices.ContainsFunc(plan, func(detail string) bool {
+		return strings.HasPrefix(detail, "SEARCH c USING") && strings.Contains(detail, "(project_id=? AND id=?)")
+	}), "the connection of a link must be read by its primary key; plan: %v", plan)
+	for _, alias := range []string{"p", "k", "l"} {
+		assert.True(t, slices.ContainsFunc(plan, func(detail string) bool {
+			return strings.HasPrefix(detail, "SEARCH "+alias+" USING") && strings.Contains(detail, "(project_id=? AND user_id=?")
+		}), "credential probe %s must seek by project_id and user_id; plan: %v", alias, plan)
+	}
 }

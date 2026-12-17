@@ -37,6 +37,8 @@ type ssoResolutionFixture struct {
 	// definitionName selects the definition flows start on; empty resolves
 	// by audience.
 	definitionName string
+	// lockingOut deploys over users no flow can sign in, on purpose.
+	lockingOut bool
 }
 
 func newSSOResolutionFixture(t *testing.T, connection api.Connection) *ssoResolutionFixture {
@@ -77,7 +79,11 @@ func (f *ssoResolutionFixture) startFlow(t *testing.T, session *domain.Session) 
 	if f.definitionName != "" {
 		req.FlowDefinitionName = api.NewOptString(f.definitionName)
 	}
-	deployPrimary(t, string(f.projectID()))
+	if f.lockingOut {
+		deployPrimaryLockingOut(t, string(f.projectID()))
+	} else {
+		deployPrimary(t, string(f.projectID()))
+	}
 	resp, err := f.client.CreateFlow(t.Context(), req, api.CreateFlowParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
@@ -188,8 +194,14 @@ func (f *ssoResolutionFixture) attempt(t *testing.T, flow ssoFlow) *domain.AuthA
 // attempt, consumed, and given its result.
 func parkSSOResult(t *testing.T, projectID, attemptID, revisionID, subject string, claims map[string]any, verified map[string]bool) {
 	t.Helper()
+	parkSSOResultOn(t, projectID, attemptID, "google", revisionID, subject, claims, verified)
+}
+
+// parkSSOResultOn is parkSSOResult for the connection with slug.
+func parkSSOResultOn(t *testing.T, projectID, attemptID, slug, revisionID, subject string, claims map[string]any, verified map[string]bool) {
+	t.Helper()
 	stmts := harness.EnsureServiceDB(t).Statements()
-	sso, err := domain.NewSSOState(projectID, "google", revisionID, "https://auth.example.com/__nextgen/idp/google/callback", "/after-login", nil)
+	sso, err := domain.NewSSOState(projectID, slug, revisionID, "https://auth.example.com/__nextgen/idp/"+slug+"/callback", "/after-login", nil)
 	require.NoError(t, err)
 	require.NoError(t, stmts.IssueSSOState(t.Context(), projectID, attemptID, sso.Check))
 	_, err = stmts.ConsumeSSOState(t.Context(), projectID, sso.Check.StateHash, sso.BindingNonce)
@@ -311,6 +323,7 @@ func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
+			f.lockingOut = true // the SSO user cannot meet MFA: that is the test
 			publishMFAEnabled(t, f.project)
 			// The preset's login flow, with the provider on its first step.
 			def := passwordPasskeyFlow(t)
@@ -494,6 +507,7 @@ func TestSSOResolutionStoresNoProviderToken(t *testing.T) {
 
 func TestSSOResolutionOtherSchemaReturns409(t *testing.T) {
 	f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
+	f.lockingOut = true // no flow serves the staff user: that is the test
 	staffSchemaURL := f.createStaffSchema(t)
 	f.link(t, f.connection.ID, "sub-1", f.createUser(t, staffSchemaURL))
 	flow := f.startFlow(t, nil)

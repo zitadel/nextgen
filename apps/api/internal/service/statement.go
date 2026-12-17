@@ -927,6 +927,16 @@ type UserStatements interface {
 	// UserActive reports whether userID exists in projectID with status active,
 	// without hydrating user attributes.
 	UserActive(ctx context.Context, projectID, userID string) (bool, error)
+	// ListUserLoginGroups groups the active users of projectID who hold a
+	// password, a passkey or a link to an identity provider connection, in one
+	// statement. Users linked to different sets of connections form different
+	// groups.
+	// identifiers maps an object type to the attribute its users sign in by;
+	// a group is flagged MissingIdentifier when its object type has an entry
+	// and its users have no value for it, an empty string counting as none.
+	// Users holding no credential are left out. It ignores authorization, as
+	// the caller is the server checking a configuration, not a request.
+	ListUserLoginGroups(ctx context.Context, projectID string, identifiers map[string]string) ([]domain.UserLoginGroup, error)
 }
 
 // TODO(adlerhurst): until go 1.27 only [StatementPool] and [Statements] are used, the rest is prepared for generic methods

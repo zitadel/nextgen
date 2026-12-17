@@ -111,6 +111,41 @@ WHERE project_id = ? AND user_id = ? AND status <> ?`
 	userExistsStmt = `SELECT EXISTS (SELECT 1 FROM users WHERE project_id = ? AND id = ?)`
 	userActiveStmt = `SELECT EXISTS (SELECT 1 FROM users WHERE project_id = ? AND id = ? AND status = 'active')`
 
+	// userLoginGroupsStmt is the Postgres statement of the same name; the
+	// identifiers arrive as one JSON object of object type to attribute.
+	userLoginGroupsStmt = `
+SELECT object_type, has_password, has_passkey, sso_connections, missing_identifier, COUNT(*)
+FROM (
+    SELECT js.object_type AS object_type,
+        EXISTS (SELECT 1 FROM user_passwords p
+                WHERE p.project_id = u.project_id AND p.user_id = u.id) AS has_password,
+        EXISTS (SELECT 1 FROM user_passkeys k
+                WHERE k.project_id = u.project_id AND k.user_id = u.id) AS has_passkey,
+        COALESCE((SELECT json_group_array(slug) FROM (
+                    SELECT DISTINCT c.slug AS slug
+                    FROM idp_identity_links l
+                    JOIN idp_connections c
+                      ON c.project_id = l.project_id AND c.id = l.connection_id
+                    WHERE l.project_id = u.project_id AND l.user_id = u.id
+                    ORDER BY c.slug)), '[]') AS sso_connections,
+        (i.identifier IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM user_attributes a
+            WHERE a.project_id = u.project_id AND a.user_id = u.id
+              AND a.key = i.identifier AND a.value <> '""')) AS missing_identifier
+    FROM users u
+    JOIN json_schemas js ON js.project_id = u.project_id AND js.url = u.schema_url
+    LEFT JOIN (
+        SELECT key AS object_type, value AS identifier FROM json_each(?) WHERE value <> ''
+    ) i ON i.object_type = js.object_type
+    WHERE u.project_id = ? AND u.status = 'active'
+      -- No flow can serve a schema without an object type.
+      AND js.object_type IS NOT NULL
+) per_user
+WHERE has_password OR has_passkey OR sso_connections <> '[]'
+GROUP BY object_type, has_password, has_passkey, sso_connections, missing_identifier
+ORDER BY object_type, has_password, has_passkey, sso_connections, missing_identifier
+`
+
 	// No FOR SHARE or FOR UPDATE: the write lock is held from BEGIN IMMEDIATE
 	// (see lockProjectStmt). The select only reports an unknown user, for
 	// LockUser, LockUserForDelete and LockUserForTeamCreate alike.
@@ -600,6 +635,38 @@ func (us userStatements) UserActive(ctx context.Context, projectID, userID strin
 		return false, wrapError(err)
 	}
 	return active, nil
+}
+
+func (us userStatements) ListUserLoginGroups(ctx context.Context, projectID string, identifiers map[string]string) ([]domain.UserLoginGroup, error) {
+	encoded, err := json.Marshal(identifiers)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := us.client.Query(ctx, userLoginGroupsStmt, string(encoded), projectID)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+
+	var groups []domain.UserLoginGroup
+	for rows.Next() {
+		var group domain.UserLoginGroup
+		var connections string
+		if err := rows.Scan(&group.ObjectType, &group.HasPassword, &group.HasPasskey, &connections, &group.MissingIdentifier, &group.Count); err != nil {
+			return nil, wrapError(err)
+		}
+		if err := json.Unmarshal([]byte(connections), &group.SSOConnections); err != nil {
+			return nil, fmt.Errorf("read the connections of a login group: %w", err)
+		}
+		if len(group.SSOConnections) == 0 {
+			group.SSOConnections = nil
+		}
+		groups = append(groups, group)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
+	}
+	return groups, nil
 }
 
 func (us userStatements) hydrateUsers(ctx context.Context, users []*domain.User, opts service.UserQueryOptions) error {

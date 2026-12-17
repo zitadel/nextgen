@@ -817,7 +817,7 @@ func TestDeleteUserPasskey(t *testing.T) {
 		project := newProject(t)
 		f := arrange(t, project)
 		publishMFAEnabled(t, project)
-		deployPrimary(t, project.ID)
+		deployPrimaryLockingOut(t, project.ID) // no flow serves the passkey user
 		client := operatorOf(t, project)
 
 		resp := remove(t, client, f, f.passkey)

@@ -8622,6 +8622,45 @@ func (c *MockAllStatementsListUserConsentsCall) DoAndReturn(f func(context.Conte
 	return c
 }
 
+// ListUserLoginGroups mocks base method.
+func (m *MockAllStatements) ListUserLoginGroups(ctx context.Context, projectID string, identifiers map[string]string) ([]domain.UserLoginGroup, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListUserLoginGroups", ctx, projectID, identifiers)
+	ret0, _ := ret[0].([]domain.UserLoginGroup)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListUserLoginGroups indicates an expected call of ListUserLoginGroups.
+func (mr *MockAllStatementsMockRecorder) ListUserLoginGroups(ctx, projectID, identifiers any) *MockAllStatementsListUserLoginGroupsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserLoginGroups", reflect.TypeOf((*MockAllStatements)(nil).ListUserLoginGroups), ctx, projectID, identifiers)
+	return &MockAllStatementsListUserLoginGroupsCall{Call: call}
+}
+
+// MockAllStatementsListUserLoginGroupsCall wrap *gomock.Call
+type MockAllStatementsListUserLoginGroupsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAllStatementsListUserLoginGroupsCall) Return(arg0 []domain.UserLoginGroup, arg1 error) *MockAllStatementsListUserLoginGroupsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAllStatementsListUserLoginGroupsCall) Do(f func(context.Context, string, map[string]string) ([]domain.UserLoginGroup, error)) *MockAllStatementsListUserLoginGroupsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAllStatementsListUserLoginGroupsCall) DoAndReturn(f func(context.Context, string, map[string]string) ([]domain.UserLoginGroup, error)) *MockAllStatementsListUserLoginGroupsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListUserPasskeys mocks base method.
 func (m *MockAllStatements) ListUserPasskeys(ctx context.Context, filter *database.ListOptions[domain.UserPasskeyField]) (*database.ListResult[*domain.UserPasskey], error) {
 	m.ctrl.T.Helper()
@@ -15274,6 +15313,45 @@ func (c *MockUserStatementsIsStatementsCall) Do(f func()) *MockUserStatementsIsS
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockUserStatementsIsStatementsCall) DoAndReturn(f func()) *MockUserStatementsIsStatementsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListUserLoginGroups mocks base method.
+func (m *MockUserStatements) ListUserLoginGroups(ctx context.Context, projectID string, identifiers map[string]string) ([]domain.UserLoginGroup, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListUserLoginGroups", ctx, projectID, identifiers)
+	ret0, _ := ret[0].([]domain.UserLoginGroup)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListUserLoginGroups indicates an expected call of ListUserLoginGroups.
+func (mr *MockUserStatementsMockRecorder) ListUserLoginGroups(ctx, projectID, identifiers any) *MockUserStatementsListUserLoginGroupsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserLoginGroups", reflect.TypeOf((*MockUserStatements)(nil).ListUserLoginGroups), ctx, projectID, identifiers)
+	return &MockUserStatementsListUserLoginGroupsCall{Call: call}
+}
+
+// MockUserStatementsListUserLoginGroupsCall wrap *gomock.Call
+type MockUserStatementsListUserLoginGroupsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockUserStatementsListUserLoginGroupsCall) Return(arg0 []domain.UserLoginGroup, arg1 error) *MockUserStatementsListUserLoginGroupsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockUserStatementsListUserLoginGroupsCall) Do(f func(context.Context, string, map[string]string) ([]domain.UserLoginGroup, error)) *MockUserStatementsListUserLoginGroupsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockUserStatementsListUserLoginGroupsCall) DoAndReturn(f func(context.Context, string, map[string]string) ([]domain.UserLoginGroup, error)) *MockUserStatementsListUserLoginGroupsCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
