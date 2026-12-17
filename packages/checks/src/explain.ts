@@ -502,6 +502,14 @@ export function explainStaleAccept(id: string): Explanation {
   };
 }
 
+/** Explain why a promise the change drops fails while it still holds. */
+export function explainRemovedPromise(name: string): Explanation {
+  return {
+    explanation: `checks.json made the promise "${name}" before the change, and the change removes it. It still holds, but a promise that goes is a change a reviewer must see, so it fails until it is accepted by name.`,
+    suggestedFix: `Keep "${name}" in .zitadel/checks.json, or accept dropping it with --accept promise:${name}.`,
+  };
+}
+
 /** Explain the lockout a revert brings on the people a new connection let in. */
 export function explainRevertedConnection(slug: string): Explanation {
   return {

@@ -147,10 +147,11 @@ describe("declaredPromises", () => {
     ]);
   });
 
-  it("still checks a promise the change drops, and says where it comes from", () => {
+  it("still checks a promise the change drops, says where it comes from and marks it dropped", () => {
     const declared = declaredPromises([kept, dropped], [kept]);
     expect(declared.map(({ id }) => id)).toEqual(["promise:kept", "promise:dropped"]);
     expect(declared[1]?.origin).toContain("removes this promise");
+    expect(declared.map(({ dropped }) => dropped)).toEqual([undefined, true]);
   });
 
   it("checks a promise the change rewrites in both wordings", () => {

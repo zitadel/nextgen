@@ -20,6 +20,7 @@ import {
   type DestroyPermit,
   DockerLauncher,
   DockerUnavailableError,
+  EMPTY_ENV,
   EMPTY_SUMMARY,
   ensureContainerIdentity,
   ensureLocalAdmin,
@@ -397,7 +398,7 @@ type CommonRunConfig = Readonly<{
  * be written, instead of failing when it is used.
  */
 type RunConfig =
-  | (CommonRunConfig & Readonly<{ backend: "binary" }>)
+  | (CommonRunConfig & Readonly<{ backend: "binary"; sealed?: boolean }>)
   | (CommonRunConfig & Readonly<{ backend: "docker"; image: string }>);
 
 /** What a start is asked for, as a command's flags and shell give it. */
@@ -412,6 +413,14 @@ export type StartRequest = Readonly<{
   shell: NodeJS.ProcessEnv;
   /** Calls the start off: once it aborts nothing is launched, and a server that does not answer yet is stopped again. */
   signal?: AbortSignal;
+  /**
+   * Start a server that reads nothing of the developer's, for a throwaway one
+   * such as the server `zitadel check` runs on: no `NEXTGEN_*` variable of the
+   * shell or of the folder's env files, no configuration file but one written
+   * for it, and its database is the SQLite file in its own data directory.
+   * It is always a process (`binary`), whatever else the request names.
+   */
+  sealed?: boolean;
 }>;
 
 /** What a start with Docker would do. */
@@ -1077,11 +1086,15 @@ export class LocalRuntime extends ZitadelRuntime {
   async plan(request: StartRequest): Promise<StartPlan> {
     const recorded = await peekRuntimeMetadata(this.folder);
     const envImage = request.shell.ZITADEL_LOCAL_IMAGE;
-    const backend = resolveRuntimeBackend({
-      image: request.image,
-      runtime: request.backend,
-      envImage,
-    });
+    // A sealed server is a process: a container reads what its image was built with.
+    const backend =
+      request.sealed === true
+        ? "binary"
+        : resolveRuntimeBackend({
+            image: request.image,
+            runtime: request.backend,
+            envImage,
+          });
     const port = request.port ?? recorded?.port ?? DEFAULT_LOCAL_SERVER_PORT;
 
     const address = {
@@ -1125,9 +1138,10 @@ export class LocalRuntime extends ZitadelRuntime {
     request: StartRequest,
   ): Promise<{ runtime: RuntimeMetadata; alreadyRunning: boolean }> {
     const plan = await this.plan(request);
+    const sealed = request.sealed === true;
     await ensureLocalState(this.folder);
-    const env = await loadProjectEnv(this.cwd, request.shell);
-    const serverEnv = { ...request.shell, ...env.values };
+    const env = sealed ? EMPTY_ENV : await loadProjectEnv(this.cwd, request.shell);
+    const serverEnv = sealed ? {} : { ...request.shell, ...env.values };
     const pinned = serverEnv.NEXTGEN_PLATFORM_PROJECT_ID;
     const bootstraps =
       (serverEnv.NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT ?? "true").toLowerCase() !== "false" &&
@@ -1137,7 +1151,7 @@ export class LocalRuntime extends ZitadelRuntime {
       if (plan.backend === "docker") {
         return this.start({ backend: "docker", image: plan.image, env, userFile }, options);
       } else {
-        return this.start({ backend: "binary", env, userFile }, options);
+        return this.start({ backend: "binary", env, userFile, sealed }, options);
       }
     };
 
@@ -1223,6 +1237,7 @@ export class LocalRuntime extends ZitadelRuntime {
             logPath: paths.logFile,
             env: config.env,
             userFile: config.userFile,
+            sealed: config.sealed,
           }),
           {
             port: options.port,

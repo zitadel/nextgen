@@ -132,19 +132,65 @@ export function waysIn(holds: Holds): string[] {
 export interface ProfileBefore {
   ok: boolean;
   failure?: string;
+  /** How the walk stopped when it did not get them in; `broken` says nothing about them. */
+  stopped?: "refused" | "stuck" | "broken";
+  /** Whether they got a session at all. */
+  signedIn?: boolean;
+  /** The step the walk could not get past. */
+  stuck?: { step: string };
+  /** The step that refused them. */
+  refusal?: { step: string };
+}
+
+/** How a sign-in went under the change, as far as comparing it with before needs. */
+export interface ProfileAfter {
+  status: CheckStatus;
+  reason?: string;
+  /** What the walk came to; absent when there was no walk. */
+  outcome?: {
+    signedIn: boolean;
+    stopped?: "refused" | "stuck" | "broken";
+    stuck?: { step: string };
+  };
+}
+
+/**
+ * Where and how a walk locked someone out, or `undefined` when it did not:
+ * it got them a session (which may be the wrong one), or it broke on
+ * something that says nothing about them, such as a server error.
+ */
+function lockout(walk: {
+  signedIn?: boolean;
+  stopped?: "refused" | "stuck" | "broken";
+  stuck?: { step: string };
+  refusal?: { step: string };
+}): string | undefined {
+  if (walk.signedIn || (walk.stopped !== "refused" && walk.stopped !== "stuck")) {
+    return undefined;
+  }
+  return `${walk.stopped} at ${walk.stuck?.step ?? walk.refusal?.step ?? "the start"}`;
 }
 
 /**
  * What a profile's check comes to once the same kind of person has also
  * tried under the configuration before the change. The check is about the
  * change: it fails when the change locks out someone who got in before it.
- * Someone who could not get in before either is not locked out by the
- * change, so the check passes and says so in a warning, under a title that
- * does not claim they get in. Without a baseline there is nothing to compare
- * with, and a lockout fails.
+ *
+ * Someone the change locks out exactly as the configuration before it did,
+ * refused or stuck at the same step, is not locked out by the change, so the
+ * check passes and says so in a warning, under a title that does not claim
+ * they get in. Nothing else is read as "as before":
+ *
+ * - a walk that broke on a server error, before or after, proves no lockout,
+ *   so the check cannot say whether the change caused one: unverified;
+ * - someone who gets a session that is wrong for them (another account,
+ *   another factor) is not locked out, and fails as the walk did;
+ * - someone stopped somewhere else than before is stopped by the change.
+ *
+ * Without a baseline there is nothing to compare with, and a lockout fails.
  */
 export function comparedWithBefore(
-  after: { status: CheckStatus; reason?: string },
+  after: ProfileAfter,
   before: ProfileBefore | undefined,
 ): {
   status: CheckStatus;
@@ -167,6 +213,24 @@ export function comparedWithBefore(
   }
   if (before.ok) {
     return { ...after, reason: `could sign in before the change, and now: ${after.reason}` };
+  }
+  const earlier = `before the change: ${before.failure ?? "no reason given"}`;
+  const now = after.outcome ? lockout(after.outcome) : undefined;
+  const then = lockout(before);
+  if (after.outcome?.stopped === "broken" || before.stopped === "broken") {
+    return {
+      status: "unverified",
+      reason: `a walk broke, so whether the change locks them out is not known (now: ${after.reason ?? "no reason given"}; ${earlier})`,
+    };
+  }
+  if (now === undefined || then === undefined) {
+    return { ...after, reason: `${after.reason ?? "no reason given"} (${earlier})` };
+  }
+  if (now !== then) {
+    return {
+      ...after,
+      reason: `could not sign in before the change either, but the change stops them elsewhere: ${after.reason ?? "no reason given"} (${earlier})`,
+    };
   }
   return {
     status: "passed",
