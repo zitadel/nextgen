@@ -27,6 +27,17 @@ const BOB = {
 };
 
 /**
+ * The event `signOut()` fires when it found no session to end, asked just now.
+ *
+ * @returns The event.
+ */
+function noSession(): Event {
+  return new CustomEvent(ZITADEL_SESSION_STALE_EVENT, {
+    detail: { projectId: PROJECT.projectId, askedAt: performance.now() },
+  });
+}
+
+/**
  * A promise that stays pending until `open()` is called, for holding one session read.
  *
  * @returns The promise and the function that resolves it.
@@ -140,7 +151,7 @@ describe("createSessionStore()", () => {
     const unsubscribe = store.subscribe(() => {});
     await store.settled();
 
-    events.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    events.dispatchEvent(noSession());
     const snapshot = store.getSnapshot();
     unsubscribe();
 
@@ -160,7 +171,7 @@ describe("createSessionStore()", () => {
     const unsubscribe = store.subscribe(() => {});
     const before = await store.settled();
 
-    events.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    events.dispatchEvent(noSession());
     const after = store.getSnapshot();
     unsubscribe();
 

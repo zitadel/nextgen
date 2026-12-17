@@ -130,6 +130,11 @@ export interface ZitadelSessionStaleDetail {
    * live, so whatever shows another project ignores the event.
    */
   projectId: string;
+  /**
+   * When `signOut()` asked the server, as a `performance.now()` timestamp. The user can sign in
+   * while it waits for the answer, so whatever started a read since then ignores the event.
+   */
+  askedAt: number;
 }
 
 /**

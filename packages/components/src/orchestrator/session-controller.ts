@@ -8,7 +8,7 @@ import {
 import { AuthUnauthorizedError, SessNotFoundError } from "@zitadel/api/generated/errors";
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 
-import { getSession, revokeSession } from "./api-client.js";
+import { getSession, revokeSession, type SessionIdentity } from "./api-client.js";
 import type { resolveApi } from "./resolve-api.js";
 import { emit } from "../internal/emit.js";
 import { SessionBroadcast } from "../session/broadcast.js";
@@ -91,6 +91,11 @@ export class SessionController implements ReactiveController {
   private currentRead?: AbortController;
 
   /**
+   * When the newest read started, as a `performance.now()` timestamp.
+   */
+  private readStartedAt = Number.NEGATIVE_INFINITY;
+
+  /**
    * Drops the error shown and reads the identity again once another tab has changed the session.
    *
    * @returns Nothing; the read runs in the background.
@@ -103,15 +108,17 @@ export class SessionController implements ReactiveController {
   };
 
   /**
-   * Shows nobody once `signOut()` found no session of the host's project. The server has just given
-   * that answer, so nothing is read: a read can fail, and a `zitadel-session-error` listener that
-   * calls `signOut()` would loop. A read still running began before the answer, so it is stopped.
+   * Shows nobody once `signOut()` found no session of the host's project. Nothing is read for it: a
+   * read can fail, and a `zitadel-session-error` listener that calls `signOut()` would loop.
    *
-   * @param event - The stale event, which names the project that has no session.
+   * The event is ignored when a read started after `signOut()` asked: the user can sign in while
+   * `signOut()` waits for the server, and that read knows it.
+   *
+   * @param event - The stale event.
    */
   private readonly onNoSession = (event: Event): void => {
     const { detail } = event as CustomEvent<ZitadelSessionStaleDetail>;
-    if (detail.projectId !== this.projectId()) {
+    if (detail.projectId !== this.projectId() || this.readStartedAt > detail.askedAt) {
       return;
     }
     this.currentRead?.abort();
@@ -281,6 +288,7 @@ export class SessionController implements ReactiveController {
     } catch {
       return;
     }
+    this.readStartedAt = performance.now();
     this.currentRead = new AbortController();
     void this.loadIdentity(resolved, this.currentRead.signal);
   }
@@ -303,7 +311,7 @@ export class SessionController implements ReactiveController {
    * @param session - The session to show, or `null` for nobody.
    * @param noSession - Whether the server answered that there is no session for this host.
    */
-  private show(session: Awaited<ReturnType<typeof getSession>> | null, noSession: boolean): void {
+  private show(session: SessionIdentity | null, noSession: boolean): void {
     const display = session?.user?.display ?? "";
     const identifier = session?.user?.identifier ?? "";
     const userId = session?.user_id ?? "";

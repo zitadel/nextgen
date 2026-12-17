@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { ZITADEL_SESSION_STALE_EVENT } from "@zitadel/api/config";
+import { ZITADEL_SESSION_STALE_EVENT, type ZitadelSessionStaleDetail } from "@zitadel/api/config";
 
 import { ZITADEL_SESSION_CHANGED_EVENT } from "../../config.js";
 import { createStore, type ZitadelStore, type ZitadelStoreDefinition } from "../../hooks/store.js";
@@ -23,6 +23,19 @@ interface Answer {
  * The project every store in this file reads for.
  */
 const PROJECT = { projectId: "store-proj", proxyPath: "/__nextgen" };
+
+/**
+ * The event `signOut()` fires when it found no session to end.
+ *
+ * @param askedAt - When `signOut()` asked the server, as a `performance.now()` timestamp.
+ * @param projectId - The project it asked about.
+ * @returns The event.
+ */
+function noSession(askedAt: number, projectId = PROJECT.projectId): Event {
+  return new CustomEvent<ZitadelSessionStaleDetail>(ZITADEL_SESSION_STALE_EVENT, {
+    detail: { projectId, askedAt },
+  });
+}
 
 /**
  * The definition of the stores in this file: each read that starts adds the function that answers
@@ -222,7 +235,7 @@ describe("createStore()", () => {
     reads[0]?.("alice");
     await first;
 
-    events.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    events.dispatchEvent(noSession(performance.now()));
 
     expect([await answering.settled(), reads.length]).toEqual([
       { status: "ready", value: null },
@@ -245,7 +258,7 @@ describe("createStore()", () => {
     });
     await started(reads, 1);
 
-    events.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    events.dispatchEvent(noSession(performance.now()));
     const answered = await interrupted;
     const later = answering.refresh();
     await started(reads, 2);
@@ -263,6 +276,35 @@ describe("createStore()", () => {
       ],
     ]);
   });
+
+  test.for([
+    { when: "signOut() asked before the read started", event: () => noSession(0) },
+    {
+      when: "signOut() asked about another project",
+      event: () => noSession(performance.now(), "other-proj"),
+    },
+  ])(
+    "keeps the answer of a read on zitadel-session-stale when $when",
+    async ({ event }, { events, reads }) => {
+      const answering = createStore<Answer>(
+        { ...waitingDefinition(reads), signedOut: () => ({ status: "ready", value: null }) },
+        { config: () => PROJECT, events },
+      );
+      const running = answering.refresh();
+      await started(reads, 1);
+
+      events.dispatchEvent(event());
+      reads[0]?.("bob");
+      await running;
+      const landed = answering.getSnapshot();
+      events.dispatchEvent(event());
+
+      expect([landed, answering.getSnapshot()]).toEqual([
+        { status: "ready", value: "bob" },
+        { status: "ready", value: "bob" },
+      ]);
+    },
+  );
 
   test.for(["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT, ZITADEL_SESSION_STALE_EVENT])(
     "reads nothing on %s when its definition opts out",

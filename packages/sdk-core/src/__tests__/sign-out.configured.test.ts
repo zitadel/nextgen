@@ -1,6 +1,7 @@
 import { configureZitadel } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
 import { it } from "@zitadel/api-mock/vitest";
+import { http, HttpResponse } from "msw";
 import { describe, expect } from "vitest";
 
 import { sessionStore, signOut, type ZitadelSessionSnapshot } from "../session.js";
@@ -244,7 +245,37 @@ describe("signOut()", () => {
       page.removeEventListener("zitadel-session-stale", listener);
     }
 
-    expect(details).toEqual([{ projectId: BOB.project_id }]);
+    expect(details).toEqual([{ projectId: BOB.project_id, askedAt: expect.any(Number) }]);
+  });
+
+  signedIn("keeps a user who signed in while it waited for the server", async ({ server }) => {
+    const asked = deferred();
+    const answer = deferred();
+    applySession(null);
+    await sessionStore().refresh();
+    server.use(
+      http.get(
+        "*/sessions/me/csrf",
+        async () => {
+          asked.resolve();
+          await answer.promise;
+          return HttpResponse.json(
+            { code: "auth.unauthorized", message: "no session" },
+            { status: 401 },
+          );
+        },
+        { once: true },
+      ),
+    );
+
+    const signingOut = signOut();
+    await asked.promise;
+    applySession(BOB);
+    await sessionStore().refresh();
+    answer.resolve();
+    await signingOut;
+
+    expect(sessionStore().getSnapshot().status).toBe("authenticated");
   });
 
   signedIn.for([

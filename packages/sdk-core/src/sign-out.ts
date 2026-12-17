@@ -140,13 +140,9 @@ type Revoked = { work: Promise<void> };
  * `signOut()` without starting a loop. Without a session to end, the hooks and the widgets may
  * still show a user, so they get an event of their own.
  */
-function announce(project: ZitadelProject, ended: boolean): Revoked {
+function announce(detail: ZitadelSessionStaleDetail, ended: boolean): Revoked {
   if (!ended) {
-    document.dispatchEvent(
-      new CustomEvent<ZitadelSessionStaleDetail>(ZITADEL_SESSION_STALE_EVENT, {
-        detail: { projectId: project.projectId },
-      }),
-    );
+    document.dispatchEvent(new CustomEvent(ZITADEL_SESSION_STALE_EVENT, { detail }));
     return { work: Promise.resolve() };
   }
   tellOtherTabs();
@@ -157,6 +153,7 @@ function announce(project: ZitadelProject, ended: boolean): Revoked {
  * Revokes the session and announces the result, or rejects with the error `signOut()` documents.
  */
 async function endSession(project: ZitadelProject): Promise<Revoked> {
+  const asked = { projectId: project.projectId, askedAt: performance.now() };
   let ended: boolean;
   try {
     ended = await revokeSession(project);
@@ -167,7 +164,7 @@ async function endSession(project: ZitadelProject): Promise<Revoked> {
       { cause: error },
     );
   }
-  return announce(project, ended);
+  return announce(asked, ended);
 }
 
 /**

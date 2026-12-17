@@ -446,7 +446,9 @@ describe("<zitadel-session>", () => {
 
     sessionStatus = 500;
     document.dispatchEvent(
-      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, { detail: { projectId: "test" } }),
+      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, {
+        detail: { projectId: "test", askedAt: performance.now() },
+      }),
     );
     await flush(element);
 
@@ -462,7 +464,9 @@ describe("<zitadel-session>", () => {
     await flush(element);
 
     document.dispatchEvent(
-      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, { detail: { projectId: "other" } }),
+      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, {
+        detail: { projectId: "other", askedAt: performance.now() },
+      }),
     );
     await flush(element);
 
@@ -476,13 +480,28 @@ describe("<zitadel-session>", () => {
     await element.updateComplete;
 
     document.dispatchEvent(
-      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, { detail: { projectId: "test" } }),
+      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, {
+        detail: { projectId: "test", askedAt: performance.now() },
+      }),
     );
     await flush(element);
     heldRead.release();
     await flush(element);
 
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+  });
+
+  it("keeps the answer of a read that started after signOut() asked", async ({ heldRead }) => {
+    const element = mount();
+    await element.updateComplete;
+
+    document.dispatchEvent(
+      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, { detail: { projectId: "test", askedAt: 0 } }),
+    );
+    heldRead.release();
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).not.toBeNull();
   });
 
   it("drops the identity in place once another element on the page signs out", async () => {

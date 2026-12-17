@@ -285,7 +285,8 @@ Besides `refresh()`, the store reads again by itself in these cases. `configureZ
 moves to its real answer. The logout and session widgets and `signOut()` fire `zitadel-signout` after the server cleared the
 session, so a sign-out in place updates every hook. A `signOut()` that found no session to end fires the internal
 `zitadel-session-stale` instead. The store then shows signed out without a read: the server has just given that answer,
-and a read can fail and make a subscriber that calls `signOut()` loop. `@zitadel/components` fires `zitadel-session-changed` on
+and a read can fail and make a subscriber that calls `signOut()` loop. A read that started after `signOut()` asked keeps its
+answer, because the user can sign in while `signOut()` waits for the server. `@zitadel/components` fires `zitadel-session-changed` on
 `document` when another tab signs in or out, and when the Back button restores the page, so open tabs
 follow without a reload. The store does not read again on `zitadel-flow-complete`,
 because that event fires before the sign-in is exchanged for the session cookie, and a read then would answer
