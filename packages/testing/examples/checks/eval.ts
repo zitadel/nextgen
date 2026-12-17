@@ -70,7 +70,7 @@ const mutations: Mutation[] = [
     edit: "Email mapped from Google's `mail`, a claim Google does not send",
     breaks: true,
     apply: (dir) =>
-      edit(dir, "idps/google.json", (connection) => {
+      edit(dir, "connections/google.json", (connection) => {
         connection.claim_mapping.email = "mail";
       }),
   },
@@ -123,7 +123,7 @@ const mutations: Mutation[] = [
     expect: ["apply:change"],
     edit: "Google connection file deleted, buttons left in place",
     breaks: true,
-    apply: (dir) => rm(join(dir, ".zitadel", "idps", "google.json")),
+    apply: (dir) => rm(join(dir, ".zitadel", "connections", "google.json")),
   },
   {
     id: "b8",
@@ -131,7 +131,7 @@ const mutations: Mutation[] = [
     edit: "Email mapped from Google's `given_name`",
     breaks: true,
     apply: (dir) =>
-      edit(dir, "idps/google.json", (connection) => {
+      edit(dir, "connections/google.json", (connection) => {
         connection.claim_mapping.email = "given_name";
       }),
   },
@@ -166,7 +166,7 @@ const mutations: Mutation[] = [
     edit: "Google no longer creates accounts for people it does not know",
     breaks: true,
     apply: (dir) =>
-      edit(dir, "idps/google.json", (connection) => {
+      edit(dir, "connections/google.json", (connection) => {
         connection.provisioning = { creation: "none" };
       }),
   },
@@ -176,7 +176,7 @@ const mutations: Mutation[] = [
     edit: "Google no longer asked for the email scope",
     breaks: true,
     apply: (dir) =>
-      edit(dir, "idps/google.json", (connection) => {
+      edit(dir, "connections/google.json", (connection) => {
         connection.oidc.scopes = ["openid", "profile"];
       }),
   },
@@ -205,7 +205,7 @@ const mutations: Mutation[] = [
     edit: "Every file rewritten with sorted keys and four-space indents",
     breaks: false,
     apply: async (dir) => {
-      for (const folder of ["flows", "idps", "policies", "schemas"]) {
+      for (const folder of ["connections", "flows", "policies", "schemas"]) {
         const path = join(dir, ".zitadel", folder);
         for (const file of await readdir(path)) {
           const json = JSON.parse(await readFile(join(path, file), "utf8")) as unknown;
@@ -222,7 +222,7 @@ const mutations: Mutation[] = [
       await edit(dir, "schemas/default-human-user.json", (schema) => {
         schema.properties.display_name = { type: "string", maxLength: 200 };
       });
-      await edit(dir, "idps/google.json", (connection) => {
+      await edit(dir, "connections/google.json", (connection) => {
         connection.claim_mapping.display_name = "name";
       });
     },

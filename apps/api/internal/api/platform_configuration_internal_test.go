@@ -76,7 +76,7 @@ var platformAdminOnlyOperations = []string{
 	"PublishApplication", "RotateApplicationClientSecret",
 	"PublishBranding",
 	"PublishFlowDefinition",
-	"PublishIdp",
+	"PublishConnection",
 	"PublishPolicy",
 	"AddProjectOrigin",
 	"SetConfiguration",

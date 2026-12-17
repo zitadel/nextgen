@@ -159,9 +159,13 @@ team, its envelope names that team in `data.team_id`, and it suggests no
 
 ## 8. Later: social sign-in and production
 
-- **Social sign-in** (Google, GitHub, …):
-  `npx @zitadel/cli@latest auth-method sso enable --provider google --json`,
-  then `deploy`. The provider's client secret is the user's to enter; the
+- **Social sign-in** (Google, Claude, ChatGPT, …):
+  `npx @zitadel/cli@latest connection add google --json`
+  (or `connection add claude`, `connection add chatgpt`), then `deploy`. With a
+  `claude` or `chatgpt` connection, an MCP server that signs people in through
+  this project gets Continue with Claude or Continue with ChatGPT from inside
+  those apps with no login code: the login starts that sign-in when the app
+  asks (Anthropic enables the dialog per listing; ChatGPT's is partner-only). The provider's client secret is the user's to enter; the
   command's output names the redirect URI to register with the provider. The
   CLI's own skill has the details.
 - **Production:** add the production URL with

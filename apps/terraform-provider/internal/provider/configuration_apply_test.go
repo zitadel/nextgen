@@ -59,7 +59,7 @@ func TestConfigurationApplyReadsBackItsOwnRevision(t *testing.T) {
 				ProjectID:       types.StringValue("proj_1"),
 				Schemas:         types.ListNull(document),
 				FlowDefinitions: types.ListNull(document),
-				IDPs:            types.ListNull(document),
+				Connections:     types.ListNull(document),
 				Applications:    types.ListNull(document),
 				Policies:        types.ListNull(document),
 				Branding:        jsontypes.NewNormalizedNull(),

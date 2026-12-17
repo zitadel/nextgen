@@ -153,6 +153,8 @@ const REMOVALS_ON_A_WRITE_SCOPE = {
     "a null in setVariables removes a variable under variable.write, and whoever may overwrite a value can already destroy it",
   deletePlatformTeamRole:
     "takes a member's role and keeps the membership, under team_membership.write as setPlatformTeamRole changes it: whoever may give the role may take it",
+  deleteUserPasskey:
+    "removes a sign-in method and keeps the user, under the credential tier setUserPassword takes with user.write",
   revokeUserConsents:
     "ends the user's grants and keeps the user, under the credential tier setUserPassword takes with user.write, since a password set ends the same grants",
 };

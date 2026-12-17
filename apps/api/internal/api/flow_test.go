@@ -531,6 +531,60 @@ func TestCreateFlow_HandsTheBrowsersSessionToTheRequest(t *testing.T) {
 	}
 }
 
+// A client's idp_hint, or ChatGPT's target_flow, names the provider the
+// login page starts without a click (Claude's and ChatGPT's connector
+// sign-up): by the provider's id, else by its catalog template when exactly
+// one provider has it. Only a flow for an authorization request carries it.
+func TestCreateFlow_NamesTheProviderTheRequestAsksFor(t *testing.T) {
+	login := &domain.FlowDefinition{ProjectID: "proj_1", ID: "def_login", Purposes: map[domain.FlowDefinitionPurpose]string{domain.FlowDefinitionPurposeLogin: "identify"}}
+	google := domain.FlowSSOProvider{ID: "google", Name: "Google", Template: "google"}
+	claude := domain.FlowSSOProvider{ID: "acme-claude", Name: "Claude", Template: "claude"}
+	tests := []struct {
+		name      string
+		request   *domain.AuthRequest
+		providers []domain.FlowSSOProvider
+		want      string
+	}{
+		{name: "the provider whose template the hint names", request: &domain.AuthRequest{ID: "authreq_1", IDPHint: "claude"}, providers: []domain.FlowSSOProvider{google, claude}, want: "acme-claude"},
+		{name: "the provider whose id the hint names", request: &domain.AuthRequest{ID: "authreq_1", IDPHint: "acme-claude"}, providers: []domain.FlowSSOProvider{google, claude}, want: "acme-claude"},
+		{name: "an id wins over another provider's template", request: &domain.AuthRequest{ID: "authreq_1", IDPHint: "google"}, providers: []domain.FlowSSOProvider{{ID: "work", Template: "google"}, google}, want: "google"},
+		{name: "two providers of the template leave the choice", request: &domain.AuthRequest{ID: "authreq_1", IDPHint: "claude"}, providers: []domain.FlowSSOProvider{claude, {ID: "other-claude", Template: "claude"}}},
+		{name: "a provider the step does not offer", request: &domain.AuthRequest{ID: "authreq_1", IDPHint: "chatgpt"}, providers: []domain.FlowSSOProvider{google, claude}},
+		{name: "a request without a hint", request: &domain.AuthRequest{ID: "authreq_1"}, providers: []domain.FlowSSOProvider{google, claude}},
+		{name: "no request", providers: []domain.FlowSSOProvider{google, claude}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := newTestServer(t)
+			ts.fake.def = login
+			if tt.request != nil {
+				ts.fake.admitResult = &service.AdmittedAuthRequest{AuthRequest: tt.request}
+			}
+			ts.fake.startResult = flowengine.StepResult{
+				State: &flowengine.State{ID: "flow_1", ProjectID: "proj_1", SessionID: "sess_1", IssuedAt: time.Now()},
+				Step:  &flowengine.Step{Name: "identify", SSOProviders: tt.providers},
+			}
+			body := map[string]any{"purpose": "login"}
+			if tt.request != nil {
+				body["auth_request_id"] = tt.request.ID
+			}
+
+			resp, respBody := doRequestWithOrigin(t, http.MethodPost, ts.srv.URL+"/projects/proj_1/flows", body, "", "https://app.test")
+
+			require.Equal(t, http.StatusCreated, resp.StatusCode, string(respBody))
+			var got struct {
+				Step map[string]any `json:"step"`
+			}
+			require.NoError(t, json.Unmarshal(respBody, &got))
+			if tt.want == "" {
+				assert.NotContains(t, got.Step, "sso_hint")
+				return
+			}
+			assert.Equal(t, tt.want, got.Step["sso_hint"])
+		})
+	}
+}
+
 // A flow for an authorization request starts as the request asks
 // (ADR 081 §8.5): prompt=create at registration when the project has one,
 // and pre-filled with the request's login_hint over the page's

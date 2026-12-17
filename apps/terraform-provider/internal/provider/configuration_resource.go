@@ -36,7 +36,7 @@ type configurationResourceModel struct {
 	ProjectID       types.String         `tfsdk:"project_id"`
 	Schemas         types.List           `tfsdk:"schemas"`
 	FlowDefinitions types.List           `tfsdk:"flow_definitions"`
-	IDPs            types.List           `tfsdk:"idps"`
+	Connections     types.List           `tfsdk:"connections"`
 	Applications    types.List           `tfsdk:"applications"`
 	Policies        types.List           `tfsdk:"policies"`
 	Branding        jsontypes.Normalized `tfsdk:"branding"`
@@ -95,7 +95,7 @@ func (r *configurationResource) Schema(_ context.Context, _ resource.SchemaReque
 			"schemas": documents("The user schemas, as `POST /schemas` takes them. A schema in a configuration " +
 				"must not declare `$id`."),
 			"flow_definitions": documents("The flow definitions, as `POST /flow_definitions` takes them."),
-			"idps": documents("The IdP connections, as `POST /idps` takes them. A client secret is a " +
+			"connections": documents("The connections, as `POST /connections` takes them. A client secret is a " +
 				"`${{ NAME }}` reference to a secret `zitadel_variable`, never the secret itself."),
 			"applications": documents("The applications, as `POST /applications` takes them. A client secret is " +
 				"a `${{ NAME }}` reference to a secret `zitadel_variable`."),
@@ -214,7 +214,7 @@ func (m *configurationResourceModel) sameDocuments(o *configurationResourceModel
 		return false
 	}
 	lists := [][2]types.List{
-		{m.Schemas, o.Schemas}, {m.FlowDefinitions, o.FlowDefinitions}, {m.IDPs, o.IDPs},
+		{m.Schemas, o.Schemas}, {m.FlowDefinitions, o.FlowDefinitions}, {m.Connections, o.Connections},
 		{m.Applications, o.Applications}, {m.Policies, o.Policies},
 	}
 	for _, l := range lists {
@@ -347,7 +347,7 @@ func (m *configurationResourceModel) setRequest() (*api.SetConfigurationRequest,
 	}{
 		{"schemas", m.Schemas},
 		{"flow_definitions", m.FlowDefinitions},
-		{"idps", m.IDPs},
+		{"connections", m.Connections},
 		{"applications", m.Applications},
 		{"policies", m.Policies},
 	}

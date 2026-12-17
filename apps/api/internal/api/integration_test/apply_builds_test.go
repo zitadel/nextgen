@@ -240,10 +240,10 @@ func TestApplyBuilds(t *testing.T) {
 		original := helpers.OIDCConnection("google")
 		edited := helpers.OIDCConnection("google")
 		edited.DisplayName = "Google Workspace"
-		build := func(t *testing.T, connection api.IdpConnection) api.SetConfigurationRes {
+		build := func(t *testing.T, connection api.Connection) api.SetConfigurationRes {
 			t.Helper()
 			resp, err := ownClient.SetConfiguration(t.Context(), &api.SetConfigurationRequest{
-				Bundle: api.ConfigurationBundle{Idps: []api.IdpConnection{connection}},
+				Bundle: api.ConfigurationBundle{Connections: []api.Connection{connection}},
 			}, ownParams)
 			require.NoError(t, err)
 			return resp
@@ -272,7 +272,7 @@ func TestApplyBuilds(t *testing.T) {
 		slashed := helpers.OIDCConnection("google")
 		oidc := slashed.Oidc.Value
 		oidc.Issuer += "/"
-		slashed.Oidc = api.NewOptIdpConnectionOidc(oidc)
+		slashed.Oidc = api.NewOptConnectionOidc(oidc)
 		refused := build(t, slashed)
 		require.IsType(t, &api.SetConfigurationBadRequest{}, refused, helpers.MustMarshal(t, refused))
 		body := refused.(*api.SetConfigurationBadRequest)

@@ -14,6 +14,8 @@ describe("@zitadel/sdk-solid-start/components", () => {
     expect(entry.ZitadelLogin).toBe(ui.ZitadelLogin);
     expect(entry.ZitadelLogout).toBe(ui.ZitadelLogout);
     expect(entry.ZitadelSession).toBe(ui.ZitadelSession);
+    expect(entry.ZitadelSignedIn).toBe(ui.ZitadelSignedIn);
+    expect(entry.ZitadelSignedOut).toBe(ui.ZitadelSignedOut);
   });
 
   it("re-exports the helpers @zitadel/sdk-solid ships", () => {
@@ -28,14 +30,23 @@ describe("@zitadel/sdk-solid-start/components", () => {
     expect(entry.userStore).toBe(ui.userStore);
   });
 
+  it("re-exports signIn and signOut from the UI SDK, not a copy", () => {
+    expect(entry.signIn).toBe(ui.signIn);
+    expect(entry.signOut).toBe(ui.signOut);
+  });
+
   it("exports nothing besides the widgets and the helpers", () => {
     expect(Object.keys(entry).sort()).toEqual([
       "ZitadelLogin",
       "ZitadelLogout",
       "ZitadelSession",
+      "ZitadelSignedIn",
+      "ZitadelSignedOut",
       "businessLocales",
       "configureZitadel",
       "sessionStore",
+      "signIn",
+      "signOut",
       "useMyAccessTokens",
       "useMyConsents",
       "useMyIdentityLinks",

@@ -37,7 +37,7 @@ const KNOWN_VIOLATIONS = {
   "query-sort-field": {
     queryProjects: "sorts by the shared `filter-field`",
     queryTeams: "sorts by `team-filter-field`, its filter's enum",
-    queryIdps: "sorts by `idp-filter-field`, its filter's enum",
+    queryConnections: "sorts by `idp-filter-field`, its filter's enum",
   },
   "collection-plural": {},
 };

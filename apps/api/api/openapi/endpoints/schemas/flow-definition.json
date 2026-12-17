@@ -423,7 +423,7 @@
         },
         "sso_providers": {
           "type": "array",
-          "description": "Slugs of the identity providers (external sign-ins such as Google) this\nstep offers, in display order. Each names the `slug` of a connection\ndocument under `.zitadel/idps/`; the document carries the display name\nand template, so a rename there reaches every step without editing the\nflow. The rendered step the client receives carries the resolved\n`{id, name, template}` objects instead. A step offers at most 20\nproviders.\n",
+          "description": "Slugs of the identity providers (external sign-ins such as Google) this\nstep offers, in display order. Each names the `slug` of a connection\ndocument under `.zitadel/connections/`; the document carries the display name\nand template, so a rename there reaches every step without editing the\nflow. The rendered step the client receives carries the resolved\n`{id, name, template}` objects instead. A step offers at most 20\nproviders.\n",
           "uniqueItems": true,
           "maxItems": 20,
           "items": {

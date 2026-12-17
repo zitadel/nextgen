@@ -178,7 +178,7 @@ const HIT_KIND: Record<SearchResultType, number> = {
   application: KIND.configuration,
   schema: KIND.configuration,
   flow_definition: KIND.configuration,
-  idp: KIND.configuration,
+  connection: KIND.configuration,
 };
 
 export function SearchDialog({
@@ -455,10 +455,10 @@ function SearchPalette({
             params: { definitionId: hit.id },
             search,
           });
-        case "idp":
+        case "connection":
           return navigate({
-            to: "/authentication/idps/$idpId",
-            params: { idpId: hit.id },
+            to: "/authentication/connections/$connectionId",
+            params: { connectionId: hit.id },
             search,
           });
       }
@@ -580,7 +580,7 @@ function SearchPalette({
       ...hitResults(others, "application"),
       ...hitResults(others, "schema"),
       ...hitResults(others, "flow_definition"),
-      ...hitResults(others, "idp"),
+      ...hitResults(others, "connection"),
       ...projectResults,
       ...accountResults,
     ]);
@@ -755,7 +755,7 @@ const ROOT_PAGE: Record<SearchResultType, string> = {
   application: "Applications",
   schema: "User schemas",
   flow_definition: "Login flows",
-  idp: "Authentication",
+  connection: "Authentication",
 };
 
 /** The list screen of each kind of hit: where its glyph comes from. */
@@ -765,7 +765,7 @@ const LIST_PATH: Record<SearchResultType, string> = {
   application: "/applications",
   schema: "/schemas",
   flow_definition: "/flow-definitions",
-  idp: "/authentication",
+  connection: "/authentication",
 };
 
 /**

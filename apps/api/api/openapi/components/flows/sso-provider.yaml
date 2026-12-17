@@ -13,5 +13,8 @@ properties:
     example: Google
   template:
     type: string
-    description: Template hint for rendering (logo, colors).
+    description: |
+      Template hint for rendering (logo, colors). A client's `idp_hint` that
+      names it selects this provider when no other provider on the step
+      shares the template.
     example: google

@@ -80,8 +80,8 @@ export async function createIdpConnection(
   idp: { slug: string; display_name: string; template?: string },
 ): Promise<{ id: string }> {
   return withErrorBody(
-    zitadel.api.publishIdp(zitadel.handle.projectId, {
-      idp: {
+    zitadel.api.publishConnection(zitadel.handle.projectId, {
+      connection: {
         ...idp,
         protocol: "oidc",
         oidc: {

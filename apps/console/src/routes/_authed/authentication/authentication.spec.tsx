@@ -17,8 +17,8 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const IDPS_QUERY = `*/api/v1/projects/:projectId/idps/query`;
-const IDP_BY_ID = `*/api/v1/projects/:projectId/idps/:id`;
+const IDPS_QUERY = `*/api/v1/projects/:projectId/connections/query`;
+const IDP_BY_ID = `*/api/v1/projects/:projectId/connections/:id`;
 const SCHEMAS = `*/api/v1/projects/:projectId/schemas`;
 const FLOWS = `*/api/v1/projects/:projectId/flow_definitions`;
 
@@ -84,7 +84,7 @@ const LOGIN_FLOW = {
 
 /**
  * The reads both screens make. `idps` is what the query answers, or `403` for
- * a caller without `idp.read`. Returns the bodies the query was sent, so a
+ * a caller without `connection.read`. Returns the bodies the query was sent, so a
  * spec can assert on the sorting.
  */
 function serve({
@@ -102,9 +102,12 @@ function serve({
       const body = (await request.json()) as Record<string, unknown>;
       bodies.push(body);
       if (idps === 403) {
-        return HttpResponse.json({ code: "idp.permission_denied", message: "no" }, { status: 403 });
+        return HttpResponse.json(
+          { code: "conn.permission_denied", message: "no" },
+          { status: 403 },
+        );
       }
-      return HttpResponse.json({ idps });
+      return HttpResponse.json({ connections: idps });
     }),
     http.get(SCHEMAS, () => HttpResponse.json({ schemas })),
     http.get(FLOWS, () => HttpResponse.json({ flow_definitions: flows })),
@@ -114,7 +117,7 @@ function serve({
       );
       return found
         ? HttpResponse.json(found)
-        : HttpResponse.json({ code: "idp.not_found", message: "not found" }, { status: 404 });
+        : HttpResponse.json({ code: "conn.not_found", message: "not found" }, { status: 404 });
     }),
   );
   return bodies;
@@ -167,7 +170,7 @@ describe("authentication screen", () => {
     // A provider with a connection opens it; a plain method has no page.
     expect(screen.getByRole("link", { name: "Google" })).toHaveAttribute(
       "href",
-      expect.stringContaining("/authentication/idps/idp_google"),
+      expect.stringContaining("/authentication/connections/idp_google"),
     );
     expect(screen.queryByRole("link", { name: "Passkey" })).not.toBeInTheDocument();
   });
@@ -206,27 +209,27 @@ describe("authentication screen", () => {
   it("puts the selected tab in the URL", async () => {
     serve();
     const router = await renderAt("/authentication");
-    await userEvent.click(await screen.findByRole("tab", { name: "Identity providers" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Connections" }));
     await waitFor(() =>
-      expect(router.state.resolvedLocation?.search).toMatchObject({ tab: "identity-providers" }),
+      expect(router.state.resolvedLocation?.search).toMatchObject({ tab: "connections" }),
     );
   });
 
   it("opens the tab a shared link names", async () => {
     serve();
-    await renderAt("/authentication?tab=identity-providers");
-    expect(await screen.findByRole("tab", { name: "Identity providers" })).toHaveAttribute(
+    await renderAt("/authentication?tab=connections");
+    expect(await screen.findByRole("tab", { name: "Connections" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
   });
 
-  it("without idp.read, hides the Identity providers tab and shows raw slugs", async () => {
+  it("without connection.read, hides the Connections tab and shows raw slugs", async () => {
     serve({ idps: 403 });
-    const router = await renderAt("/authentication?tab=identity-providers");
+    const router = await renderAt("/authentication?tab=connections");
 
     await screen.findByRole("table");
-    expect(screen.queryByRole("tab", { name: "Identity providers" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Connections" })).not.toBeInTheDocument();
     // The URL drops the tab it cannot show, and keeps the project.
     await waitFor(() => expect(router.state.resolvedLocation?.search).not.toHaveProperty("tab"));
     expect(router.state.resolvedLocation?.search).toMatchObject({ project: "proj_test" });
@@ -239,7 +242,7 @@ describe("authentication screen", () => {
 
   it("lists every connection newest first with its schemas", async () => {
     const bodies = serve();
-    await renderAt("/authentication?tab=identity-providers");
+    await renderAt("/authentication?tab=connections");
 
     const table = within(await screen.findByRole("table"));
     for (const column of ["Provider", "User schema", "Last change"]) {
@@ -260,9 +263,9 @@ describe("authentication screen", () => {
 
   it("points to the CLI when the project has no connections", async () => {
     serve({ idps: [] });
-    await renderAt("/authentication?tab=identity-providers");
-    expect(await screen.findByText(/This project has no identity providers/)).toBeInTheDocument();
-    expect(screen.getByText("zitadel auth-method sso enable")).toBeInTheDocument();
+    await renderAt("/authentication?tab=connections");
+    expect(await screen.findByText(/This project has no connections/)).toBeInTheDocument();
+    expect(screen.getByText("zitadel connection add")).toBeInTheDocument();
   });
 });
 
@@ -280,13 +283,13 @@ describe("identity provider detail", () => {
         }),
       ],
     });
-    await renderAt("/authentication/idps/idp_google");
+    await renderAt("/authentication/connections/idp_google");
 
     expect(await screen.findByRole("heading", { name: "Google" })).toBeInTheDocument();
     // Its list is a tab of Authentication, which the link above the title opens.
-    expect(screen.getByRole("link", { name: "Identity providers" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Connections" })).toHaveAttribute(
       "href",
-      expect.stringMatching(/\/authentication\?.*tab=identity-providers/),
+      expect.stringMatching(/\/authentication\?.*tab=connections/),
     );
     expect(screen.getByText("idp_google")).toBeInTheDocument();
     expect(screen.getByText(formatDate(CREATED_AT))).toBeInTheDocument();
@@ -313,14 +316,14 @@ describe("identity provider detail", () => {
 
   it("shows a client id reference as written", async () => {
     serve();
-    await renderAt("/authentication/idps/idp_github");
+    await renderAt("/authentication/connections/idp_github");
     expect(await screen.findByRole("heading", { name: "GitHub" })).toBeInTheDocument();
     expect(screen.getAllByText("${{ CLIENT_ID }}").length).toBeGreaterThan(0);
   });
 
   it("says Not used when nothing references the slug", async () => {
     serve();
-    await renderAt("/authentication/idps/idp_github");
+    await renderAt("/authentication/connections/idp_github");
     expect(await screen.findByRole("heading", { name: "GitHub" })).toBeInTheDocument();
     expect(screen.getAllByText("Not used")).toHaveLength(2);
   });

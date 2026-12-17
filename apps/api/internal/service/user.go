@@ -101,6 +101,32 @@ type PatchMyUserInput struct {
 	IdentifierChange func(ctx context.Context) error
 }
 
+// DeleteMyPasskeyInput is a user removing one of their own passkeys.
+type DeleteMyPasskeyInput struct {
+	// Self is the caller, from their verified session (domain.SelfFromSession).
+	Self      domain.Self
+	PasskeyID string
+	// AuthAttemptID is the attempt on the caller's session that proves the
+	// removal with a check of another passkey (ADR 097 §4.6, rule 5); empty
+	// when the request names none, and the session must have signed in recently.
+	AuthAttemptID string
+}
+
+// DeletePasskeyInput is an administrator removing a passkey of a user.
+type DeletePasskeyInput struct {
+	ProjectID string
+	UserID    string
+	PasskeyID string
+}
+
+// RenameMyPasskeyInput is a user renaming one of their own passkeys.
+type RenameMyPasskeyInput struct {
+	// Self is the caller, from their verified session (domain.SelfFromSession).
+	Self      domain.Self
+	PasskeyID string
+	Name      string
+}
+
 type ListUsersInput struct {
 	ProjectID string
 	PageToken string
@@ -220,9 +246,21 @@ type UserService interface {
 	// GetPasswordSetAt reports when the user's current password was set, or
 	// nil when the user has none.
 	GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (*time.Time, error)
+	// PasswordSignInEnabled reports whether the user's schema turns password
+	// sign-in on, in the revision the release carried by ctx pins.
+	PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (bool, error)
 	GetMyUser(ctx context.Context, input GetMyUserInput) (*domain.User, error)
 	GetMyUserSchema(ctx context.Context, input GetMyUserInput) (*domain.JSONSchema, error)
 	PatchMyUser(ctx context.Context, input PatchMyUserInput) (*domain.User, error)
+	// DeleteMyPasskey removes one of the caller's passkeys, unless it is their
+	// only one, and ends their other sessions. It needs a recent sign-in, or an
+	// attempt that verifies another of their passkeys.
+	DeleteMyPasskey(ctx context.Context, input DeleteMyPasskeyInput) error
+	// DeletePasskey removes a passkey of a user on an administrator's request,
+	// the last one included, and ends all the user's sessions.
+	DeletePasskey(ctx context.Context, input DeletePasskeyInput) error
+	// RenameMyPasskey changes the name of one of the caller's own passkeys.
+	RenameMyPasskey(ctx context.Context, input RenameMyPasskeyInput) (*domain.UserPasskey, error)
 }
 
 // ---- Implementation -------------------------------------------------------------
@@ -287,13 +325,10 @@ func (s *userService) ApplyActions(ctx context.Context, actions ...UserAction) (
 	defer end(&err)
 
 	for _, action := range actions {
-		// Every password set runs through here, whoever built its action, so
-		// this is where it learns whose tokens a new password ends.
-		if setPassword, ok := action.(*SetPasswordUserAction); ok {
-			setPassword.EndPersonalAccessTokensIn(s.tokenProjectID)
-		}
-		if deleteUser, ok := action.(*DeleteUserAction); ok {
-			deleteUser.EndPersonalAccessTokensIn(s.tokenProjectID)
+		// Every password set and passkey removal runs through here, whoever
+		// built its action, so this is where it learns whose tokens it ends.
+		if ender, ok := action.(interface{ EndPersonalAccessTokensIn(string) }); ok {
+			ender.EndPersonalAccessTokensIn(s.tokenProjectID)
 		}
 		err = action.Prepare(ctx)
 		if err != nil {
@@ -998,8 +1033,59 @@ func (s *userService) ListIdentityLinks(ctx context.Context, input ListIdentityL
 			return nil, "", err
 		}
 	}
+	if err := s.nameIdentityLinks(ctx, input.ProjectID, result.Items); err != nil {
+		return nil, "", err
+	}
 
 	return result.Items, string(result.NextCursor), nil
+}
+
+// nameIdentityLinks sets ConnectionName on each link of page from the
+// connection revision the request's release pins, in one read for the page.
+// A link whose connection the release does not pin keeps the newest revision's
+// name, and a request with no release changes nothing.
+func (s *userService) nameIdentityLinks(ctx context.Context, projectID string, page []*domain.IDPIdentityLink) (err error) {
+	ctx, end := startSpan(ctx, "UserService.nameIdentityLinks")
+	defer end(&err)
+
+	if len(page) == 0 {
+		return nil
+	}
+	pins, err := runtimePins(ctx, domain.ReleasePointerKindIDP)
+	if errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if len(pins) == 0 {
+		return nil
+	}
+	revisionIDs := make([]string, 0, len(pins))
+	for _, pin := range pins {
+		revisionIDs = append(revisionIDs, pin.RevisionID)
+	}
+	pinned, err := s.v2Pool.Statements().ListIDPConnectionRevisionsByID(ctx, projectID, revisionIDs)
+	if err != nil {
+		if mapped := mapStorageError(err); mapped != err {
+			return mapped
+		}
+		return domain.ErrInternal(err).WithMessage("failed to read the connections the release pins")
+	}
+	names := make(map[string]string, len(pinned))
+	for _, connection := range pinned {
+		document, err := domain.ParseIDPConnectionDocument(connection.Document)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to parse the connection the release pins")
+		}
+		names[connection.ID] = document.DisplayName
+	}
+	for _, link := range page {
+		if name, ok := names[link.ConnectionID]; ok {
+			link.ConnectionName = name
+		}
+	}
+	return nil
 }
 
 // ListUserTeams serves the user's team roster one page at a time, each entry
@@ -1200,6 +1286,60 @@ func (s *userService) SetPassword(ctx context.Context, input SetPasswordInput) (
 	return s.ApplyActions(ctx, action, &endUserGrantsAction{ProjectID: input.ProjectID, UserID: input.UserID})
 }
 
+// DeleteMyPasskey implements [UserService]. The removal and the end of the
+// caller's other sessions are one transaction.
+func (s *userService) DeleteMyPasskey(ctx context.Context, input DeleteMyPasskeyInput) (err error) {
+	ctx, end := startSpan(ctx, "UserService.DeleteMyPasskey")
+	defer end(&err)
+
+	projectID, userID := input.Self.ProjectID(), input.Self.UserID()
+	return s.ApplyActions(ctx,
+		NewDeletePasskeyUserAction(projectID, userID, input.Self.SessionID(), input.PasskeyID, input.AuthAttemptID),
+		&endOtherSessionsAction{ProjectID: projectID, UserID: userID, KeepSessionID: input.Self.SessionID(), TokenReason: domain.AuthTokenRevokedReasonPasskeyRemoved},
+	)
+}
+
+// DeletePasskey implements [UserService]. The removal and the end of all the
+// user's sessions are one transaction.
+func (s *userService) DeletePasskey(ctx context.Context, input DeletePasskeyInput) (err error) {
+	ctx, end := startSpan(ctx, "UserService.DeletePasskey")
+	defer end(&err)
+
+	return s.ApplyActions(ctx,
+		NewAdminDeletePasskeyUserAction(input.ProjectID, input.UserID, input.PasskeyID),
+		&endOtherSessionsAction{ProjectID: input.ProjectID, UserID: input.UserID, TokenReason: domain.AuthTokenRevokedReasonPasskeyRemoved},
+	)
+}
+
+// RenameMyPasskey renames the caller's passkey by its ID, in the caller's project
+// and user. A passkey they do not have answers user.passkey_not_found, as one that
+// does not exist does.
+//
+// @param input carries the caller and the passkey ID and the new name.
+// @returns the renamed passkey, read back after the write, or an error when the passkey is not the caller's or the write fails.
+func (s *userService) RenameMyPasskey(ctx context.Context, input RenameMyPasskeyInput) (_ *domain.UserPasskey, err error) {
+	ctx, end := startSpan(ctx, "UserService.RenameMyPasskey")
+	defer end(&err)
+
+	err = s.ApplyActions(ctx, NewRenamePasskeyUserAction(input.Self.ProjectID(), input.Self.UserID(), input.Self.SessionID(), input.PasskeyID, input.Name))
+	if err != nil {
+		return nil, err
+	}
+	passkey, err := s.v2Pool.Statements().GetUserPasskey(ctx, database.And(
+		database.Equal(database.Col(domain.UserPasskeyFieldProjectID), input.Self.ProjectID()),
+		database.Equal(database.Col(domain.UserPasskeyFieldUserID), input.Self.UserID()),
+		database.Equal(database.Col(domain.UserPasskeyFieldID), input.PasskeyID),
+	))
+	if _, removed := errors.AsType[*database.NoRowFoundError](err); removed {
+		// A removal committed between the rename and this read.
+		return nil, domain.ErrUserPasskeyNotFound()
+	}
+	if err != nil {
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the renamed passkey")
+	}
+	return passkey, nil
+}
+
 func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (_ *time.Time, err error) {
 	ctx, end := startSpan(ctx, "UserService.GetPasswordSetAt")
 	defer end(&err)
@@ -1219,6 +1359,53 @@ func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInp
 		return nil, domain.ErrInternal(err).WithMessage("failed to get user password from database")
 	}
 	return &password.CreatedAt, nil
+}
+
+// PasswordSignInEnabled implements [UserService]. A request with no release,
+// a user with no schema, or a release that pins no revision of the schema
+// turns nothing off, so the answer is true.
+func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (_ bool, err error) {
+	ctx, end := startSpan(ctx, "UserService.PasswordSignInEnabled")
+	defer end(&err)
+
+	pins, err := runtimePins(ctx, domain.ReleasePointerKindSchema)
+	if errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if len(pins) == 0 {
+		return true, nil
+	}
+	stmts := s.v2Pool.Statements()
+	user, err := stmts.GetUser(ctx, database.And(
+		database.Equal(database.Col(domain.UserFieldProjectID), input.ProjectID),
+		database.Equal(database.Col(domain.UserFieldID), input.UserID),
+	), UserQueryOptions{})
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return false, domain.ErrUserNotFound()
+		}
+		return false, domain.ErrInternal(err).WithMessage("failed to get user from database")
+	}
+	if user.SchemaURL == "" {
+		return true, nil
+	}
+	document, _, err := pinnedUserSchema(ctx, stmts, pins, input.ProjectID, user.SchemaURL)
+	if err != nil {
+		return false, err
+	}
+	// A schema that declares no objectType, and a release that pins none of it,
+	// both leave the document nil and turn nothing off.
+	if document == nil {
+		return true, nil
+	}
+	authMethods, err := domain.NewSchemaReader(document).AuthMethods()
+	if err != nil {
+		return false, domain.ErrInternal(err).WithMessage("failed to read user schema auth methods")
+	}
+	return authMethods.IsEnabled("password"), nil
 }
 
 func (s *userService) GetMyUser(ctx context.Context, input GetMyUserInput) (_ *domain.User, err error) {

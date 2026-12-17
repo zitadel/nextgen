@@ -503,6 +503,11 @@ func TestGetUserPasswordState(t *testing.T) {
 	// The database stamps it, on its own clock.
 	assert.WithinDuration(t, time.Now(), got.Value, time.Minute)
 
+	state, err := client.GetUserPasswordState(t.Context(), params)
+	require.NoError(t, err)
+	require.IsType(t, &api.UserPasswordState{}, state, helpers.MustMarshal(t, state))
+	assert.True(t, state.(*api.UserPasswordState).Enabled, "the default schema turns password sign-in on")
+
 	t.Run("unknown user", func(t *testing.T) {
 		resp, err := client.GetUserPasswordState(t.Context(), api.GetUserPasswordStateParams{ProjectID: api.ProjectID(project.ID), UserID: "user_unknown"})
 		require.NoError(t, err)
@@ -666,7 +671,7 @@ func TestSetUserPassword(t *testing.T) {
 			require.IsType(t, &api.SetUserPasswordBadRequest{}, resp, helpers.MustMarshal(t, resp))
 			body := resp.(*api.SetUserPasswordBadRequest)
 			assert.Equal(t, domain.ErrUserPasswordPolicyViolation(nil).Code, string(body.Type))
-			assert.JSONEq(t, `{"violations":{"max_length":64}}`, string(body.UserPasswordPolicyViolation.Details.Value["details"]))
+			assert.JSONEq(t, `{"policy":"password","operation":"auth.factor.password.set","violations":{"max_length":64}}`, string(body.UserPasswordPolicyViolation.Details.Value["details"]))
 		})
 
 		t.Run("empty", func(t *testing.T) {

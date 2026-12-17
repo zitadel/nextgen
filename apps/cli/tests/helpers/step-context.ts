@@ -60,7 +60,7 @@ export function aStepContext(fields: StepContextOverrides = {}): StepContext {
  */
 function bundleOf(config: ZitadelConfig | undefined, store: ConfigStore): ConfigurationBundle {
   if (config === undefined) {
-    return { schemas: [], flow_definitions: [], idps: [], policies: [] };
+    return { schemas: [], flow_definitions: [], connections: [], policies: [] };
   }
   return config.bundle(store).bundle;
 }

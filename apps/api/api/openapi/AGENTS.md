@@ -55,7 +55,7 @@ method names, the API reference page URLs.
 - Say the whole rule, not one part of it: a pattern that also refuses an empty
   value or a bad character after a prefix says so.
 - A pattern only in a server-side schema that the spec does not reach, such as
-  the `verified_claims` branch of `endpoints/schemas/idp-connection.yaml`, takes
+  the `verified_claims` branch of `endpoints/schemas/connection.yaml`, takes
   no message: the mirror test there pins it exactly.
 
 ## Error codes

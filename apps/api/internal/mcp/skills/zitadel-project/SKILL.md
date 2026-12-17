@@ -5,7 +5,7 @@ description: >-
   shell: find out which project and which person the connection acts as,
   find out why a user could not sign in by reading the project's events,
   change what sign-in collects (schemas, login flows, policies, branding,
-  identity providers, applications) by applying the project's configuration,
+  connections, applications) by applying the project's configuration,
   invite people to
   the project, let a Claude organization's people read Zitadel from Claude,
   and know where the login UI of an app is built. Use it for any
@@ -55,7 +55,7 @@ it answers the same request over HTTP.
    when you hold a project secret, which acts on its own project. It answers
    the project's name, its origins (the addresses its apps run at) and the
    team that owns it.
-3. `search` finds a user, team, schema, login flow or identity provider by
+3. `search` finds a user, team, schema, login flow or connection by
    the text a person would type. Without `project_id`, a person's token reads
    only their 10 newest projects: `searched_project_ids` names the ones it
    read, and `more_projects` says there are more.
@@ -67,15 +67,15 @@ it answers the same request over HTTP.
 
 A Claude Team or Enterprise organization can sign its people in to this
 server without a sign-in page, read-only, as their own platform users, once
-the platform has an identity provider connection with an `id_jag` block that
+the platform has a connection with an `id_jag` block that
 trusts the organization's issuer.
 
 1. Ask the user for the issuer, from Claude's admin settings, such as
    `https://identity.anthropic.com/issuers/<id>`, and the email domains of
    the people it may act for, such as `example.com`.
-2. Confirm both with the user, then `publishPlatformIdp` (listed where the
+2. Confirm both with the user, then `publishPlatformConnection` (listed where the
    connection's URL names the `platform` set) with
-   `{"idp": {"slug": "claude", "display_name": "Claude",
+   `{"connection": {"slug": "claude", "display_name": "Claude",
    "id_jag": {"issuer": "<issuer>", "domains": ["<domain>"]}}}`, with no
    `protocol`, because nobody signs in with it. It lets
    people in, so only a platform admin may call it: anyone else
@@ -124,7 +124,7 @@ Report what you found to the user with the event IDs, so they can check it.
 ## Change what sign-in collects or how it works
 
 A project serves one configuration: every schema, login flow, policy,
-branding, identity provider and application it has, applied together by
+branding, connection and application it has, applied together by
 `setConfiguration`. Nothing a user sees changes until an apply. A tool that
 publishes one resource (`publishSchema`, `publishPolicy` and the others)
 stores a revision of it that no user is served.
@@ -146,7 +146,7 @@ Otherwise:
      `getSchema`, and send its document without `$id`.
    - `flow_definition`: `getFlowDefinition`. `branding`: `getBranding`.
      `oauth`: `getOAuthSettings`. `policy`: `getPolicyRevision`. `idp`:
-     `getIdpRevision`. `application`: `getApplicationRevision`.
+     `getConnectionRevision`. `application`: `getApplicationRevision`.
 
    The apply takes every resource whole, and one you leave out is no
    longer served. Leaving out `oauth` turns the project's authorization
