@@ -1084,7 +1084,14 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		if err != nil {
 			return nil, err
 		}
-		securityHandler.WithPlatformAuthority(client)
+		// The platform's access tokens are signed by its issuer on the one
+		// public origin the cell shares with it; the cell only sorts them by
+		// that issuer and asks the platform, which verifies them (ADR 103 §5).
+		issuer, err := platformIssuerAt(cfg.Server.PublicBase)
+		if err != nil {
+			return nil, err
+		}
+		securityHandler.WithPlatformAuthority(client).WithPlatformIssuer(issuer)
 		platformClaims.set(client)
 		if served, err = buildSide(api.SideCell, apiServers, cellEventBuf); err != nil {
 			return nil, err
@@ -1220,6 +1227,21 @@ func publicOrigin(publicBase string) (string, error) {
 
 // consoleOrigins are the origins a browser can open the console on: the
 // public base's, plus each of server.console_origins.
+// platformIssuerAt is the platform issuer's URL for the public base
+// publicBase, its origin spelled as a browser does, as the platform builds it.
+func platformIssuerAt(publicBase string) (string, error) {
+	base, err := url.Parse(publicBase)
+	if err != nil {
+		return "", fmt.Errorf("failed to parse server public base: %w", err)
+	}
+	origin, err := publicOrigin(publicBase)
+	if err != nil {
+		return "", err
+	}
+	base.Scheme, base.Host, _ = strings.Cut(origin, "://")
+	return oauth.PlatformIssuer(base), nil
+}
+
 func consoleOrigins(publicBase string, extra []string) ([]string, error) {
 	own, err := publicOrigin(publicBase)
 	if err != nil {
