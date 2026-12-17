@@ -27,9 +27,11 @@ type PasskeyEnrollmentInput struct {
 
 // CheckPasskeyEnrollment decides whether a user may add a passkey to their own
 // account (ADR 097 §4.6, rule 1). The attempt the request names must be of the
-// caller's project, user and session, not internal and not expired, and hold a
-// check made within [PersonalAccessTokenSignInWindow] and no earlier than the
-// attempt itself, so a check copied from the session proves nothing.
+// caller's project, user and session, not internal, not expired and not handed
+// off, and hold a check made within [PersonalAccessTokenSignInWindow] and no
+// earlier than the attempt itself, so a check copied from the session proves
+// nothing. A handed-off attempt belongs to the exchange of its token, which
+// deleting it as a proof would break.
 //
 // A user who has a passkey proves it with a check of one of their passkeys,
 // with user verification. A user who has none proves it with a check of their
@@ -51,7 +53,7 @@ func CheckPasskeyEnrollment(in PasskeyEnrollmentInput) error {
 // enrollment.
 func passkeyEnrollmentProven(in PasskeyEnrollmentInput) bool {
 	attempt := in.Attempt
-	if attempt == nil || attempt.Internal {
+	if attempt == nil || attempt.Internal || attempt.IsHandedOff() {
 		return false
 	}
 	if attempt.ProjectID != in.ProjectID || attempt.ResolvedUserID() != in.UserID {

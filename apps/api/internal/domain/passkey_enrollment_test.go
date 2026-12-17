@@ -82,6 +82,7 @@ func TestCheckPasskeyEnrollment(t *testing.T) {
 		{"an attempt of another user", owned, nil, attempt(func(a *AuthAttempt) { a.Checks[0] = &AuthFactorUser{UserID: "user_2"} }, valid), false},
 		{"an attempt without a session", owned, nil, attempt(func(a *AuthAttempt) { a.SessionID = nil }, valid), false},
 		{"an attempt of another session", owned, nil, attempt(func(a *AuthAttempt) { a.SessionID = new("sess_2") }, valid), false},
+		{"an attempt that is handed off", owned, nil, attempt(func(a *AuthAttempt) { a.HandoffToken = &HandoffToken{} }, valid), false},
 		{"an expired attempt", owned, nil, attempt(func(a *AuthAttempt) { a.TimeToLive = new(time.Minute) }, valid), false},
 	}
 	for _, tt := range tests {
