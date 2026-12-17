@@ -38,6 +38,7 @@ import {
 } from "vitest";
 
 import { otherTab, type OtherTabFixtures } from "../../tests/other-tab.js";
+import { pageSession } from "../session/page-session.js";
 import "./zitadel-login.js";
 import type { ZlAlert } from "../atoms/zl-alert.js";
 import type { ZlField } from "../atoms/zl-field.js";
@@ -872,6 +873,38 @@ describe("<zitadel-login> against the typed Flow API", () => {
         configurable: true,
         value: location,
       });
+    }
+  });
+
+  it("shows signed in on the page after a sign-in that stays on the same document", async () => {
+    const session = pageSession(testProject);
+    server.use(
+      http.get(`${API_BASE}/api/v1/projects/:project_id/sessions/me`, () =>
+        HttpResponse.json({ code: "auth.unauthorized", message: "none" }, { status: 401 }),
+      ),
+    );
+    await session.refresh();
+    server.use(
+      http.get(`${API_BASE}/api/v1/projects/:project_id/sessions/me`, () =>
+        HttpResponse.json({ project_id: "demo-project", user_id: "user-1" }),
+      ),
+    );
+    const before = window.location.href;
+
+    try {
+      const element = document.createElement("zitadel-login") as ZitadelLogin;
+      element.purpose = "login";
+      element.project = testProject;
+      element.postSignInUrl = "#dashboard";
+      host.appendChild(element);
+      await waitFor(() => element.shadowRoot?.querySelector("zl-field"));
+
+      await advanceMockLoginFlow(element);
+
+      await waitFor(() => session.getState().status === "authenticated");
+      expect(session.getState().session?.user_id).toBe("user-1");
+    } finally {
+      history.replaceState(null, "", before);
     }
   });
 

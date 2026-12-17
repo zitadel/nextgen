@@ -247,7 +247,7 @@ describe("SessionBroadcast", () => {
     expect(SessionBroadcast.shared()).toBe(SessionBroadcast.shared());
   });
 
-  it("keeps the shared broadcast under the key signOut() in @zitadel/sdk-core reads", () => {
+  it("keeps the shared broadcast under one global key, for every copy of the components on a page", () => {
     const shared = SessionBroadcast.shared();
 
     expect(Reflect.get(globalThis, Symbol.for("@zitadel/components/session-broadcast"))).toBe(

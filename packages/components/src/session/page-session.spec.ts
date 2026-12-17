@@ -189,6 +189,70 @@ describe("createPageSession()", () => {
     expect((await session.settled()).status).toBe(status);
   });
 
+  it("answers many callers with one read", async ({ backend, session }) => {
+    const read = backend.holdRead();
+    const callers = [session.settled(), session.settled(), session.settled()];
+    await read.arrived;
+    backend.answer("signed-out");
+
+    read.release("signed-in");
+
+    const states = await Promise.all(callers);
+    expect(states.map((state) => state.status)).toEqual([
+      "authenticated",
+      "authenticated",
+      "authenticated",
+    ]);
+  });
+
+  it("reads again, quietly, for a caller that finds a failed read", async ({
+    backend,
+    session,
+  }) => {
+    backend.answer("failure");
+    await session.settled();
+    backend.answer("signed-in");
+    const seen: [string, boolean][] = [];
+    session.subscribe((state) => {
+      seen.push([state.status, state.isRefreshing]);
+    });
+
+    await session.settled();
+
+    expect(seen).toEqual([["authenticated", false]]);
+  });
+
+  it("publishes nothing when the quiet retry fails too", async ({ backend, session }) => {
+    backend.answer("failure");
+    const before = await session.settled();
+    let published = 0;
+    session.subscribe(() => {
+      published += 1;
+    });
+
+    const after = await session.settled();
+
+    expect([after, published]).toEqual([before, 0]);
+  });
+
+  it("stops showing the previous user as soon as another tab signs someone in", async ({
+    backend,
+    events,
+    session,
+  }) => {
+    await session.settled();
+    const read = backend.holdRead();
+
+    events.dispatchEvent(
+      new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT, { detail: { change: "signed-in" } }),
+    );
+    const meanwhile = session.getState();
+    read.release("signed-in");
+    await session.settled();
+
+    expect([meanwhile.status, meanwhile.session]).toEqual(["loading", null]);
+  });
+
   it("keeps the last answer when a later read fails", async ({ backend, session }) => {
     await session.settled();
     backend.answer("failure");
@@ -383,6 +447,39 @@ describe("PageSession.signOut()", () => {
       expect((await session.settled()).status).toBe(status);
     },
   );
+
+  it.for<Answer>(["signed-in", "signed-out"])(
+    "runs beforePublish while the page still shows signed in, when the revoke answers %s",
+    async (answer, { backend, session }) => {
+      await session.settled();
+      const revoke = backend.holdRevoke();
+      const seen: [boolean, string][] = [];
+      const call = session.signOut(undefined, {
+        beforePublish: (ended) => {
+          seen.push([ended, session.getState().status]);
+        },
+      });
+
+      revoke.release(answer);
+      await call;
+
+      expect(seen).toEqual([[answer === "signed-in", "authenticated"]]);
+    },
+  );
+
+  it("signs out even when beforePublish throws", async ({ session }) => {
+    await session.settled();
+
+    await session
+      .signOut(undefined, {
+        beforePublish: () => {
+          throw new Error("a caller's own bug");
+        },
+      })
+      .catch(() => {});
+
+    expect(session.getState().status).toBe("unauthenticated");
+  });
 
   it("changes nothing and rejects when the server refuses the revoke", async ({ session }) => {
     const before = await session.settled();

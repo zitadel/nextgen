@@ -4,6 +4,7 @@ import { it } from "@zitadel/api-mock/vitest-browser";
 import { afterEach, beforeEach, describe, expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+import { pageSession } from "../session/page-session.js";
 import "./zitadel-logout.js";
 import type { ZitadelLogout } from "./zitadel-logout.js";
 
@@ -21,17 +22,19 @@ import type { ZitadelLogout } from "./zitadel-logout.js";
  */
 const PROJECT_ID = "proj_demo";
 
-beforeEach(() => {
+beforeEach(async () => {
   _resetConfigForTesting();
   applySession({
     project_id: PROJECT_ID,
     user_id: "user_test",
   });
-  const logout = document.createElement("zitadel-logout");
-  logout.project = configureZitadel({
+  const project = configureZitadel({
     proxyPath: "/__nextgen",
     projectId: PROJECT_ID,
   });
+  await pageSession(project).refresh();
+  const logout = document.createElement("zitadel-logout");
+  logout.project = project;
   document.body.appendChild(logout);
 });
 
@@ -87,5 +90,63 @@ describe("<zitadel-logout> open/close (chromium)", () => {
     await userEvent.keyboard("{Escape}");
     await expect.element(menu()).not.toBeInTheDocument();
     expect(logout().shadowRoot?.activeElement).toBe(trigger().element());
+  });
+});
+
+describe("<zitadel-logout> on the page session (chromium)", () => {
+  it("does not mark the session as refreshing when it mounts", async () => {
+    await expect.element(trigger()).toBeVisible();
+    const project = logout().project;
+    if (!project) {
+      throw new Error("the element has a project");
+    }
+    const session = pageSession(project);
+    await session.refresh();
+    const refreshing: boolean[] = [];
+    const stop = session.subscribe((state) => {
+      refreshing.push(state.isRefreshing);
+    });
+
+    logout().remove();
+    const again = document.createElement("zitadel-logout");
+    again.project = project;
+    document.body.appendChild(again);
+    await again.updateComplete;
+    await session.settled();
+    stop();
+
+    expect(refreshing).not.toContain(true);
+  });
+
+  it("fires zitadel-signout and follows post-sign-out-url when signing out removes it", async () => {
+    await expect.element(trigger()).toBeVisible();
+    const element = logout();
+    const project = element.project;
+    if (!project) {
+      throw new Error("the element has a project");
+    }
+    element.postSignOutUrl = "#signed-out";
+    const stop = pageSession(project).subscribe((state) => {
+      if (state.status === "unauthenticated") {
+        element.remove();
+      }
+    });
+    let heard = 0;
+    const listener = (): void => {
+      heard += 1;
+    };
+    document.addEventListener("zitadel-signout", listener);
+    const before = location.href;
+
+    try {
+      await trigger().click();
+      await signOut().click();
+
+      await expect.poll(() => [heard, location.hash]).toEqual([1, "#signed-out"]);
+    } finally {
+      stop();
+      document.removeEventListener("zitadel-signout", listener);
+      history.replaceState(null, "", before);
+    }
   });
 });

@@ -9652,7 +9652,7 @@
                   "text": "void"
                 }
               },
-              "description": "Starts showing the page session and reads it again."
+              "description": "Starts showing the page session."
             },
             {
               "kind": "method",
@@ -9662,7 +9662,7 @@
                   "text": "void"
                 }
               },
-              "description": "Stops showing the page session. Attaching the host again reads afresh."
+              "description": "Stops showing the page session."
             },
             {
               "kind": "method",
@@ -9741,7 +9741,7 @@
                   "text": "void"
                 }
               },
-              "description": "Subscribes to the page session of the host's project and reads it again, unless the host is\ndetached, already subscribed or has no project yet."
+              "description": "Subscribes to the page session of the host's project and shows its answer, unless the host is\ndetached, already subscribed or has no project yet. The answer is checked again quietly: a\nloud refresh would set `isRefreshing` for the hooks, and an app that hides the element while\nrefreshing would mount it forever. A retry of a failed read that fails again publishes nothing,\nso that failure is reported here."
             },
             {
               "kind": "method",

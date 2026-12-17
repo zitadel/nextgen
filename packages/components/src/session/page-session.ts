@@ -43,6 +43,20 @@ export const loadingPageSession: PageSessionState = Object.freeze({
 });
 
 /**
+ * The options of {@link PageSession.signOut}.
+ */
+export interface PageSessionSignOutOptions {
+  /**
+   * Called once the server has answered and before the page shows the user as signed out, with
+   * whether a session was revoked. A caller fires its sign-out event here: once the signed-out state
+   * is published, a framework may have removed the element or the listener that needs the event.
+   *
+   * @param ended - `true` when this call revoked a session, `false` when there was none to revoke.
+   */
+  readonly beforePublish?: (ended: boolean) => void;
+}
+
+/**
  * One project's session on the page: the answer, the read that fetches it and the sign-out that
  * ends it. The widgets, the SDKs' session store and `signOut()` all use the same one, so none of
  * them has to tell the others what happened.
@@ -68,21 +82,39 @@ export interface PageSession {
    */
   refresh(): Promise<PageSessionState>;
   /**
-   * Resolves with the answer the page has, reading only if it has none. It never rejects.
+   * Resolves with the answer the page has. It reads only if there is none, or if the only read so
+   * far failed. Such a read is quiet: it never sets `isRefreshing`, and a retry that fails again
+   * publishes nothing, so a component that mounts can call it without causing a render loop. It
+   * never rejects.
    *
    * @returns The state once no read is running.
    */
   settled(): Promise<PageSessionState>;
+  /**
+   * Reads the session again, quietly, unless a read is already running: `isRefreshing` stays as it
+   * is, so only an answer that arrives is seen. For a widget that has just mounted. It never rejects.
+   *
+   * @returns The state once no read is running.
+   */
+  revalidate(): Promise<PageSessionState>;
+  /**
+   * Drops the answer and reads the session of whoever just signed in. Until that read answers the
+   * state is `loading`, so the previous user is not shown to the new one. It never rejects.
+   *
+   * @returns The state after the newest read.
+   */
+  signedIn(): Promise<PageSessionState>;
   /**
    * Revokes the session. Afterwards the state is signed out, unless there was nothing to revoke and
    * a read that started later has already answered. A revoked session is announced to the other
    * tabs.
    *
    * @param init - Passed to both requests, for example an abort signal.
+   * @param options - What to do before the signed-out state is published.
    * @returns `true` once this call revoked a session, `false` when there was none to revoke.
    * @throws When the server could not be asked or refused the revoke. The state does not change.
    */
-  signOut(init?: RequestInit): Promise<boolean>;
+  signOut(init?: RequestInit, options?: PageSessionSignOutOptions): Promise<boolean>;
 }
 
 /**
@@ -180,7 +212,7 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
     }
   }
 
-  function read(): void {
+  function read(quiet = false): void {
     drop();
     clock += 1;
     const ticket = clock;
@@ -205,6 +237,9 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
             publish({ ...state, isRefreshing: false });
             return;
           }
+          if (quiet && state.status === "error") {
+            return;
+          }
           const known = state.status !== "loading" && state.status !== "error";
           publish(
             known
@@ -214,9 +249,40 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
         },
       );
     running = current;
-    if (state.status !== "loading") {
+    if (!quiet && state.status !== "loading") {
       publish({ ...state, isRefreshing: true });
     }
+  }
+
+  function readNewSession(): void {
+    drop();
+    publish(loadingPageSession);
+    read();
+  }
+
+  function publishSignOut(asked: number, ended: boolean): void {
+    clock += 1;
+    if (ended) {
+      const overlapped = newestRead > asked;
+      newestRead = clock;
+      drop();
+      signedOutAt = clock;
+      publish(signedOutState);
+      SessionBroadcast.shared()?.announce("signed-out");
+      if (overlapped) {
+        read();
+      }
+      return;
+    }
+    if (answered > asked) {
+      return;
+    }
+    if (newestRead < asked) {
+      newestRead = clock;
+      drop();
+    }
+    signedOutAt = clock;
+    publish({ ...signedOutState, isRefreshing: running !== undefined });
   }
 
   async function newest(): Promise<PageSessionState> {
@@ -226,10 +292,16 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
     return state;
   }
 
-  events.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, () => {
-    if (clock > 0) {
-      read();
+  events.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, (event) => {
+    if (clock === 0) {
+      return;
     }
+    const detail = (event as CustomEvent<{ change?: string } | null>).detail;
+    if (detail?.change === "signed-in") {
+      readNewSession();
+      return;
+    }
+    read();
   });
 
   return {
@@ -245,38 +317,31 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
       return newest();
     },
     settled() {
-      if (state.status === "loading" && !running) {
-        read();
+      if ((state.status === "loading" || state.status === "error") && !running) {
+        read(true);
       }
       return newest();
     },
-    async signOut(init) {
+    revalidate() {
+      if (!running) {
+        read(true);
+      }
+      return newest();
+    },
+    signedIn() {
+      readNewSession();
+      return newest();
+    },
+    async signOut(init, options) {
       clock += 1;
       const asked = clock;
       const ended = await revokeSession(getClient(project), project, init);
-      clock += 1;
-      if (ended) {
-        const overlapped = newestRead > asked;
-        newestRead = clock;
-        drop();
-        signedOutAt = clock;
-        publish(signedOutState);
-        SessionBroadcast.shared()?.announce("signed-out");
-        if (overlapped) {
-          read();
-        }
-        return true;
+      try {
+        options?.beforePublish?.(ended);
+      } finally {
+        publishSignOut(asked, ended);
       }
-      if (answered > asked) {
-        return false;
-      }
-      if (newestRead < asked) {
-        newestRead = clock;
-        drop();
-      }
-      signedOutAt = clock;
-      publish({ ...signedOutState, isRefreshing: running !== undefined });
-      return false;
+      return ended;
     },
   };
 }

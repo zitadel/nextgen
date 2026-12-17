@@ -29,6 +29,8 @@ import {
   HttpGoneError,
   HttpNotFoundError,
 } from "@zitadel/api/runtime/fetch";
+import { leavesDocument } from "../internal/leaves-document.js";
+import { pageSession } from "../session/page-session.js";
 import { SessionBroadcast } from "../session/broadcast.js";
 import { zitadelTrustmarkInnerHtml } from "../internal/attribution-markup.js";
 import type { Liquid, Template } from "liquidjs";
@@ -1474,7 +1476,11 @@ export class ZitadelLogin extends ZitadelSurface {
       );
       await exchangeSession(client, cfg, { handoff_token: handoffToken });
       SessionBroadcast.shared()?.announce("signed-in");
-      this.navigateTo(target());
+      const destination = target();
+      if (URL.canParse(destination, document.baseURI) && !leavesDocument(destination)) {
+        void pageSession(cfg).signedIn();
+      }
+      this.navigateTo(destination);
     } catch (error) {
       this.handleTransportError(error);
     } finally {

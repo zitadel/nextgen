@@ -130,7 +130,7 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Starts showing the page session and reads it again.
+   * Starts showing the page session.
    */
   hostConnected(): void {
     this.attach();
@@ -138,7 +138,7 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Stops showing the page session. Attaching the host again reads afresh.
+   * Stops showing the page session.
    */
   hostDisconnected(): void {
     this.unsubscribe?.();
@@ -195,8 +195,9 @@ export class SessionController implements ReactiveController {
    *
    * @param onRevoked - Called once the revoke call has resolved, before
    *   `zitadel-signout` fires; `<zitadel-logout>` uses it to close its menu.
-   * @returns `true` when the host is still attached after the sign-out; `false` when the revoke
-   *   failed or the host was removed first, so the caller does not navigate a page it has left.
+   * @returns `true` when the host was attached when the revoke answered, also if showing the user
+   *   as signed out has removed it since; `false` when the revoke failed or the host was removed
+   *   before that, so the caller does not navigate a page it has left.
    */
   async signOut(onRevoked?: () => void): Promise<boolean> {
     this.loading = true;
@@ -205,8 +206,16 @@ export class SessionController implements ReactiveController {
     const signedOut = { display: this.display, identifier: this.identifier };
 
     this.signingOut = true;
+    let attached = false;
+    let listeners = Promise.resolve();
     try {
-      await pageSession(this.resolve().project).signOut();
+      await pageSession(this.resolve().project).signOut(undefined, {
+        beforePublish: () => {
+          attached = this.host.isConnected;
+          onRevoked?.();
+          listeners = emit(this.host, "zitadel-signout", signedOut, { waitForListeners: true });
+        },
+      });
     } catch (error) {
       this.signingOut = false;
       if (this.page) {
@@ -220,10 +229,8 @@ export class SessionController implements ReactiveController {
       return false;
     }
 
-    const attached = this.host.isConnected;
-    onRevoked?.();
     try {
-      await emit(this.host, "zitadel-signout", signedOut, { waitForListeners: true });
+      await listeners;
     } finally {
       this.signingOut = false;
     }
@@ -233,8 +240,11 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Subscribes to the page session of the host's project and reads it again, unless the host is
-   * detached, already subscribed or has no project yet.
+   * Subscribes to the page session of the host's project and shows its answer, unless the host is
+   * detached, already subscribed or has no project yet. The answer is checked again quietly: a
+   * loud refresh would set `isRefreshing` for the hooks, and an app that hides the element while
+   * refreshing would mount it forever. A retry of a failed read that fails again publishes nothing,
+   * so that failure is reported here.
    */
   private attach(): void {
     if (!this.host.isConnected || this.page) {
@@ -251,7 +261,13 @@ export class SessionController implements ReactiveController {
     this.unsubscribe = page.subscribe((state) => {
       this.apply(state);
     });
-    void page.refresh();
+    const failedBefore = page.getState().status === "error";
+    void page.revalidate().then(() => {
+      if (failedBefore && this.page === page) {
+        this.reported = null;
+        this.apply(page.getState());
+      }
+    });
     this.apply(page.getState());
   }
 
