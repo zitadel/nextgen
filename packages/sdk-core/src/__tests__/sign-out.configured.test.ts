@@ -175,7 +175,7 @@ describe("signOut()", () => {
       page.removeEventListener("zitadel-signout", listener);
     }
 
-    expect(details).toEqual([{ display: "", identifier: "", waitUntil: expect.any(Function) }]);
+    expect(details).toEqual([{ display: "", identifier: "" }]);
   });
 
   signedIn("fires a zitadel-signout that bubbles when it ended a session", async () => {
@@ -375,30 +375,6 @@ describe("signOut()", () => {
     }
 
     expect(location.href).toBe("/bye");
-  });
-
-  signedIn("waits for a listener's waitUntil work before navigating", async ({ location }) => {
-    const seen: string[] = [];
-    const listener = (event: Event): void => {
-      const { waitUntil } = (event as CustomEvent<{ waitUntil: (work: Promise<void>) => void }>)
-        .detail;
-      waitUntil(
-        Promise.resolve()
-          .then(() => Promise.resolve())
-          .then(() => {
-            seen.push(location.href);
-          }),
-      );
-    };
-    page.addEventListener("zitadel-signout", listener);
-
-    try {
-      await signOut({ redirectTo: "/bye" });
-    } finally {
-      page.removeEventListener("zitadel-signout", listener);
-    }
-
-    expect(seen).toEqual([PAGE]);
   });
 
   signedIn("does not fire zitadel-signout when the revoke fails", async ({ mock }) => {

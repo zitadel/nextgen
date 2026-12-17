@@ -562,37 +562,6 @@ describe("<zitadel-logout>", () => {
     await vi.waitFor(() => expect(window.location.href).toBe("https://app.test/done"));
   });
 
-  it("waits for work a zitadel-signout listener registers before navigating to post-sign-out-url", async () => {
-    Object.defineProperty(window, "location", {
-      configurable: true,
-      value: { ...window.location, href: "" },
-      writable: true,
-    });
-    const element = mount();
-    element.postSignOutUrl = "https://app.test/done";
-    await flush(element);
-    const finish = new AbortController();
-    const signedOut = vi.fn();
-    element.addEventListener("zitadel-signout", (event) => {
-      signedOut();
-      if (event instanceof CustomEvent) {
-        event.detail.waitUntil(
-          new Promise((resolve) => finish.signal.addEventListener("abort", resolve)),
-        );
-      }
-    });
-
-    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
-    await element.updateComplete;
-    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
-    await vi.waitFor(() => expect(signedOut).toHaveBeenCalledOnce());
-    await element.updateComplete;
-    expect(window.location.href).toBe("");
-
-    finish.abort();
-    await vi.waitFor(() => expect(window.location.href).toBe("https://app.test/done"));
-  });
-
   it("signs out using project-id / proxy-path attributes with no global config", async () => {
     // Drop the global so only the declarative attributes can configure the
     // element; restore it afterwards so later tests keep their global config.

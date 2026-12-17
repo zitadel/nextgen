@@ -30,9 +30,9 @@ export interface ZitadelSignOutOptions {
  * you pass one.
  *
  * When the call ends a session, it tells the other tabs of the site and fires `zitadel-signout` on
- * `document`. The event bubbles to `window`, and its `display` and `identifier` are empty. The call
- * that navigates waits for work that a listener passes to `detail.waitUntil()`, for two seconds per
- * event at most.
+ * `document`. The event bubbles to `window`, and its `display` and `identifier` are empty. Nothing
+ * waits for its listeners: if something must finish before the user is signed out, do it before
+ * you call `signOut()`.
  *
  * A user who is already signed out counts as success. `zitadel-signout` does not fire then, so a
  * listener for it can call `signOut()` without starting a loop. This differs from the sign-out

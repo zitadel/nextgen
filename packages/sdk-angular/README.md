@@ -115,7 +115,7 @@ Each widget event reaches your code through the callback input named in the last
 <zitadel-auth-login theme="light" [onFlowComplete]="track" />
 ```
 
-The `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` details carry a `waitUntil(promise)`, and the component already registers whatever your callback returns on it: an `async` callback finishes before the widget navigates, for at most two seconds, exactly as in the React, Solid, Svelte, Vue and Qwik SDKs. Call `waitUntil` by hand only for work your callback starts after it returns.
+The `zitadel-flow-complete` and `zitadel-flow-redirect` details carry a `waitUntil(promise)`, and the component already registers whatever your callback returns on it: an `async` callback finishes before the widget navigates, for at most two seconds, exactly as in the React, Solid, Svelte, Vue and Qwik SDKs. Nothing waits for a `zitadel-signout` callback, because that event carries no `waitUntil`. Call `waitUntil` by hand only for work your callback starts after it returns.
 
 ## Reading the session in your own UI
 
@@ -175,7 +175,7 @@ await signOut({ redirectTo: "/" });
 
 `signIn({ redirectTo, loginPath })` sends the browser to `loginPath`, which is `/login` unless you pass another, with `?next=<redirectTo>` when you pass `redirectTo`. `ZitadelLogin` on that page returns to the path after sign-in, if it has a `postSignInUrl`. `loginPath` must be on your app's own origin, and includes your base path if the app has one, as in `/app/login`. `redirectTo` must be a path on your app's own origin, such as `/reports?tab=open`; anything else throws and nothing is navigated.
 
-`signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, and then navigates to `redirectTo` when you pass one. When it ends a session, it tells the other tabs of the site as `ZitadelLogout` does and fires `zitadel-signout` on `document`. A user who is already signed out counts as success and gets no event. The session hooks and a mounted `ZitadelSession` or `ZitadelLogout` then show the user as signed out. `configureZitadel()` must have run on the page that calls `signOut`, not only on the login page, otherwise the promise rejects. If the server does not answer a request within 10 seconds, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched. Calls that overlap navigate once, to the `redirectTo` that was passed last by a call that succeeded.
+`signOut({ redirectTo })` revokes the session in the project of `configureZitadel()`, and then navigates to `redirectTo` when you pass one. When it ends a session, it tells the other tabs of the site as `ZitadelLogout` does and fires `zitadel-signout` on `document`. A user who is already signed out counts as success and gets no event. The session hooks and a mounted `ZitadelSession` or `ZitadelLogout` then show the user as signed out. `configureZitadel()` must have run on the page that calls `signOut`, not only on the login page, otherwise the promise rejects. If the server does not answer a request within 10 seconds, the promise rejects and nothing is navigated. A `redirectTo` that is not an http or https target is refused before the session is touched. Calls made at the same time share one request and only one fires the event.
 
 ## Showing content by session
 

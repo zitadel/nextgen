@@ -165,7 +165,7 @@ Name it in `angular.json`, under the project's `architect.serve.options`: `"prox
 | `locales` | `Record<string, Partial<Record<string, string>>>` | unset | Login | Copy overrides, merged over the built-in dictionaries and keyed by primary language subtag. For example, `{ en: { "identifier.title": "Welcome back" } }`. |
 | `lang` | `string` | browser language | Login | A BCP-47 language override. |
 
-Each component event reaches the callback input in the last column. The callback receives the event's `detail` payload. The callbacks are inputs and not outputs, so bind the function itself and not a call, and the component registers whatever the callback returns on the detail's `waitUntil`: an `async` callback finishes before the widget navigates.
+Each component event reaches the callback input in the last column. The callback receives the event's `detail` payload. The callbacks are inputs and not outputs, so bind the function itself and not a call, and the component registers whatever the callback returns on the detail's `waitUntil`, so an `async` callback finishes before the widget navigates. The `zitadel-signout` event carries no `waitUntil`, so nothing waits for its callback.
 
 | Event | Fires when | Detail | Components | Callback |
 | --- | --- | --- | --- | --- |

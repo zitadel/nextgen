@@ -191,7 +191,7 @@ export interface ZitadelFlowInputDetail {
  * widget navigates once every registered promise has settled, or after a short timeout.
  *
  * Only the events after which the widget navigates carry it: `zitadel-flow-complete`,
- * `zitadel-flow-redirect` and `zitadel-signout`. The events that do not navigate, such as
+ * `zitadel-flow-redirect`. The other events, such as
  * `zitadel-flow-step`, have no `waitUntil`.
  */
 export interface ZitadelNavigationDetail {
@@ -348,17 +348,17 @@ export interface ZitadelSessionErrorDetail {
  *
  * `signOut()` fires the event when it ended a session. The `<zitadel-logout>` and
  * `<zitadel-session>` widgets fire it after every sign-out the server answered, also when there was
- * no session left to end. Both fire it before they navigate away. Use it to clear client-side state
- * that belongs to the user, such as a cache or a store.
+ * no session left to end. Both fire it before they navigate away, and neither waits for the
+ * listeners. Use it to clear client-side state that belongs to the user, such as a cache or a store.
  *
  * @example
  * ```ts
  * const onSignout = (detail: ZitadelSignoutDetail) => {
- *   detail.waitUntil(queryClient.clear());
+ *   queryClient.clear();
  * };
  * ```
  */
-export interface ZitadelSignoutDetail extends ZitadelNavigationDetail {
+export interface ZitadelSignoutDetail {
   /**
    * The display rendering of the signed-out user.
    *
@@ -1091,8 +1091,8 @@ export type ZitadelWidgetTag = (typeof widgetTags)[ZitadelWidgetName];
  * Every SDK's wrappers listen for the widget's `zitadel-*` DOM events and forward them to the
  * callback the app passed. The forward has to happen synchronously inside the listener, because
  * `waitUntil` only holds the widget back while the event is still being dispatched: a promise
- * registered after the listener returns arrives too late. The three navigating details
- * (flow-complete, flow-redirect, signout) carry `waitUntil`; on the others the call is a no-op, so
+ * registered after the listener returns arrives too late. The two navigating details
+ * (flow-complete, flow-redirect) carry `waitUntil`; on the others the call is a no-op, so
  * a promise returned from them is ignored.
  *
  * @typeParam Detail - The detail type the event carries.

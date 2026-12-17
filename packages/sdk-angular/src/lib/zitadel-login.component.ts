@@ -36,8 +36,8 @@ import "@zitadel/components";
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
- * events carry no `waitUntil`, so nothing waits for them.
+ * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * The standard HTML attributes (`class`, `style`, `id`, `data-*` and `aria-*`) belong to the
  * `zitadel-auth-login` host element, not to the widget inside it, so a host `id` or `class` lands on the host and

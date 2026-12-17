@@ -46,7 +46,7 @@ export type SignOutOptions = {
    */
   readonly target?: EventTarget | undefined;
   /**
-   * The detail of `zitadel-signout`, next to `waitUntil`.
+   * The detail of `zitadel-signout`.
    */
   readonly detail?: { readonly display: string; readonly identifier: string } | undefined;
   /**
@@ -85,8 +85,6 @@ export class Session {
   private readonly store: Store<SessionData, SessionChange>;
 
   private revoking: Promise<boolean> | null = null;
-
-  private finishing: { redirectTo: string } | null = null;
 
   /**
    * A page uses {@link Session.of}. A test builds its own.
@@ -220,12 +218,11 @@ export class Session {
   }
 
   /**
-   * Signs out: ends the session, fires `zitadel-signout`, waits for its listeners, shows the user as
-   * signed out, tells the other tabs and goes to `redirectTo`. A page that is about to be left keeps
-   * showing what it showed.
+   * Signs out: ends the session, fires `zitadel-signout`, tells the other tabs, and then either goes
+   * to `redirectTo` or shows the user as signed out. A page that is about to be left keeps showing
+   * what it showed. Nothing waits for the listeners of the event.
    *
-   * Calls made at the same time share one request. A call that ends nothing while another one is
-   * still waiting for listeners hands its `redirectTo` to that one and leaves the rest to it.
+   * Calls made at the same time share one request, and only the first of them ended the session.
    *
    * @param options - Where to fire the event and where to go afterwards.
    * @returns `true` when this call ended a session.
@@ -234,48 +231,32 @@ export class Session {
   async signOut(options: SignOutOptions = {}): Promise<boolean> {
     const asked = this.get();
     const first = this.revoking === null;
-    const revoking =
-      this.revoking ??
-      revokeSession(this.client, this.project).finally(() => {
-        this.revoking = null;
-      });
-    this.revoking = revoking;
-    const ended = (await revoking) && first;
-    if (!ended && !options.always && this.finishing) {
-      this.finishing.redirectTo = options.redirectTo || this.finishing.redirectTo;
-      return false;
-    }
-    const { target } = options;
-    const run = { redirectTo: options.redirectTo ?? "" };
-    const host = !target || (target instanceof Node && !target.isConnected) ? document : target;
-    this.finishing ??= run;
-    try {
-      await this.store.mutate(
-        async () => {
-          if (ended || options.always) {
-            const detail = options.detail ?? { display: "", identifier: "" };
-            await emit(host, "zitadel-signout", detail, { waitForListeners: true });
+    this.revoking ??= revokeSession(this.client, this.project).finally(() => {
+      this.revoking = null;
+    });
+    const ended = (await this.revoking) && first;
+    const { redirectTo, target } = options;
+    await this.store.mutate(
+      async () => {
+        if (ended || options.always) {
+          const host =
+            !target || (target instanceof Node && !target.isConnected) ? document : target;
+          const detail = options.detail ?? { display: "", identifier: "" };
+          void emit(host, "zitadel-signout", detail);
+        }
+      },
+      {
+        messages: ended ? ["signed-out"] : [],
+        result: () => {
+          if (!ended && this.get() !== asked) {
+            return undefined;
           }
+          return redirectTo && leavesDocument(redirectTo) ? this.get().data : NOBODY;
         },
-        {
-          messages: ended ? ["signed-out"] : [],
-          result: () => {
-            if (!ended && this.get() !== asked) {
-              return undefined;
-            }
-            return run.redirectTo && leavesDocument(run.redirectTo)
-              ? this.store.snapshot.value?.data
-              : NOBODY;
-          },
-        },
-      );
-    } finally {
-      if (this.finishing === run) {
-        this.finishing = null;
-      }
-    }
-    if (run.redirectTo) {
-      window.location.href = run.redirectTo;
+      },
+    );
+    if (redirectTo) {
+      window.location.href = redirectTo;
     }
     return ended;
   }

@@ -11,21 +11,16 @@ import { configureZitadel, sessionStore, signOut } from "./sign-out.entry";
 const PROJECT = configureZitadel({ projectId: "sign-out-proj", proxyPath: "/__nextgen" });
 
 /**
- * The listener signature of `zitadel-signout`, as far as these tests read it.
- */
-type SignoutListener = (waitUntil: (work: Promise<void>) => void) => void;
-
-/**
  * Calls `listener` for every `zitadel-signout` while `run` runs, and resolves with how many fired.
  */
 async function countSignouts(
   run: () => Promise<unknown>,
-  listener: SignoutListener = () => {},
+  listener: () => void = () => {},
 ): Promise<number> {
   let fired = 0;
-  const handle = (event: Event): void => {
+  const handle = (): void => {
     fired += 1;
-    listener((event as CustomEvent<{ waitUntil: (work: Promise<void>) => void }>).detail.waitUntil);
+    listener();
   };
   document.addEventListener("zitadel-signout", handle);
   try {
@@ -147,41 +142,5 @@ describe("signOut()", () => {
     }
 
     expect(calls).toHaveLength(1);
-  });
-
-  signedIn("waits for listener work before it navigates", async () => {
-    const hashes: string[] = [];
-
-    await countSignouts(
-      () => signOut({ redirectTo: onThisPage("#signed-out") }),
-      (waitUntil) => {
-        waitUntil(
-          (async () => {
-            await sessionStore().refresh();
-            hashes.push(window.location.hash);
-          })(),
-        );
-      },
-    );
-
-    expect([...hashes, window.location.hash]).toEqual(["", "#signed-out"]);
-  });
-
-  signedIn("lets listener work await a signOut() that navigates", async () => {
-    const hashes: string[] = [];
-
-    await countSignouts(
-      () => signOut(),
-      (waitUntil) => {
-        waitUntil(
-          (async () => {
-            await signOut({ redirectTo: onThisPage("#from-listener") });
-            hashes.push(window.location.hash);
-          })(),
-        );
-      },
-    );
-
-    expect([...hashes, window.location.hash]).toEqual(["", "#from-listener"]);
   });
 });

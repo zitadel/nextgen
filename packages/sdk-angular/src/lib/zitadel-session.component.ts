@@ -20,9 +20,8 @@ import "@zitadel/components";
  * {@link ZitadelSession.element}.
  *
  * The callback is an input, not an output, because an output drops whatever its subscribers return.
- * The component registers the callback's return value on the event detail's `waitUntil` instead: an
- * `async` handler finishes before the widget navigates, for at most two seconds, and no handler has
- * to call `waitUntil` by hand.
+ * Nothing waits for the callback's return value, because the `zitadel-signout` event carries no
+ * `waitUntil`, so an `async` handler may still be running when the widget navigates.
  *
  * The standard HTML attributes (`class`, `style`, `id`, `data-*` and `aria-*`) belong to the
  * `zitadel-auth-session` host element, not to the widget inside it, so a host `id` or `class` lands on the host and
@@ -110,8 +109,8 @@ export class ZitadelSession {
    * The URL the widget navigates to after sign-out.
    *
    * Unset leaves navigation to your {@link ZitadelSession.onSignout} callback, so use it when the
-   * destination is static. Navigation waits for what that callback returns, and for any promise
-   * registered through `waitUntil` on the event detail. It is written as the `post-sign-out-url`
+   * destination is static. Navigation does not wait for what that callback returns, because the sign-out event carries no
+   * `waitUntil`. It is written as the `post-sign-out-url`
    * attribute.
    *
    * @example
@@ -192,10 +191,9 @@ export class ZitadelSession {
    * The callback the component runs with the `zitadel-signout` detail when the user signs out.
    *
    * Use it to clear your own app state. It is an input and not an output, so bind the function
-   * itself and not a call: `[onSignout]="onSignout"`. The component registers whatever the callback
-   * returns on the detail's `waitUntil`, so an `async` callback finishes, for at most two seconds,
-   * before the widget navigates to the post-sign-out URL. Extra work that the callback starts later
-   * still needs `waitUntil` by hand.
+   * itself and not a call: `[onSignout]="onSignout"`. The widget does not wait for what the callback
+   * returns, because the sign-out event carries no `waitUntil`. Finish any work an `async` callback
+   * starts before it returns.
    *
    * @example
    * ```html
@@ -239,8 +237,8 @@ export class ZitadelSession {
   }
 
   /**
-   * Hands a `zitadel-signout` DOM event's detail to {@link ZitadelSession.onSignout}, and registers
-   * what the callback returns on the detail's `waitUntil`.
+   * Hands a `zitadel-signout` DOM event's detail to {@link ZitadelSession.onSignout}. The widget does not wait
+   * for what the callback returns.
    *
    * The template calls it, so you do not. It is public only because Angular templates read it.
    *

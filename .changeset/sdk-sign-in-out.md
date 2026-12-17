@@ -22,4 +22,6 @@ The session hooks, `signOut()` and the `<zitadel-session>` and `<zitadel-logout>
 
 A sign-out button that is removed from the page while its request is running still follows its `post-sign-out-url`, like `signOut({ redirectTo })`.
 
+**Breaking:** nothing waits for the listeners of `zitadel-signout` any more, and its detail no longer carries `waitUntil`. If something must finish before the user leaves, do it before you call `signOut()`. With `<zitadel-logout>` or `<zitadel-session>`, leave out `post-sign-out-url` and navigate yourself from the listener once your work is done.
+
 **Breaking:** `@zitadel/sdk-core/session` no longer exports `getSession` and `ZitadelGetSessionOptions`; read the session with `sessionStore()` or `useSession()`.

@@ -13424,15 +13424,6 @@
               "default": "null"
             },
             {
-              "kind": "field",
-              "name": "finishing",
-              "type": {
-                "text": "{ redirectTo: string } | null"
-              },
-              "privacy": "private",
-              "default": "null"
-            },
-            {
               "kind": "method",
               "name": "of",
               "static": true,
@@ -13567,7 +13558,7 @@
                   "description": "Where to fire the event and where to go afterwards."
                 }
               ],
-              "description": "Signs out: ends the session, fires `zitadel-signout`, waits for its listeners, shows the user as\nsigned out, tells the other tabs and goes to `redirectTo`. A page that is about to be left keeps\nshowing what it showed.\n\nCalls made at the same time share one request. A call that ends nothing while another one is\nstill waiting for listeners hands its `redirectTo` to that one and leaves the rest to it."
+              "description": "Signs out: ends the session, fires `zitadel-signout`, tells the other tabs, and then either goes\nto `redirectTo` or shows the user as signed out. A page that is about to be left keeps showing\nwhat it showed. Nothing waits for the listeners of the event.\n\nCalls made at the same time share one request, and only the first of them ended the session."
             }
           ],
           "events": [

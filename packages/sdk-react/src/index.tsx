@@ -363,8 +363,8 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
- * events carry no `waitUntil`, so nothing waits for them.
+ * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * The attributes `purpose`, `flow-name`, `resume-flow-id`, `post-sign-in-url`, `project-id`,
  * `proxy-path`, `url`, `publishable-key`, `variant`, `theme`, `lang`, `suppress-header`,
@@ -392,8 +392,8 @@ export type ZitadelLoginProps = ZitadelLoginWidgetProps &
  *
  * A callback may return a promise. The component registers it on the `waitUntil` of the event
  * detail, so the widget waits for it, for at most two seconds, before it navigates. Only
- * `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
- * events carry no `waitUntil`, so nothing waits for them.
+ * `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+ * events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * @example
  * ```tsx
@@ -482,8 +482,7 @@ export type ZitadelLogoutProps = ZitadelLogoutWidgetProps & ZitadelWidgetAttribu
  * `proxyPath` props as attributes, and forwards the widget's `zitadel-signout` event as the
  * optional `onSignout` callback and its `zitadel-session-error` event as the optional `onSessionError`
  * callback. Use it in an account menu or a profile page. A callback may
- * return a promise: the component registers it on the `waitUntil` of the event detail, so the
- * widget waits for it, for at most two seconds, before it navigates.
+ * return a promise, but nothing waits for it, because the `zitadel-signout` event carries no `waitUntil`.
  *
  * The project attributes, including `publishable-key` and `theme`, are written into server
  * markup, and an empty `postSignOutUrl` writes no attribute. A forwarded `ref` resolves to the
@@ -543,9 +542,7 @@ export type ZitadelSessionProps = ZitadelSessionWidgetProps & ZitadelWidgetAttri
  *
  * The component binds the project handle as a DOM property, or the discrete `projectId` and
  * `proxyPath` props as attributes, and forwards the widget's `zitadel-signout` event as the
- * optional `onSignout` callback. A callback may return a promise: the component registers it on
- * the `waitUntil` of the event detail, so the widget waits for it, for at most two seconds,
- * before it navigates. The project attributes, including `publishable-key`, `heading`,
+ * optional `onSignout` callback. A callback may return a promise, but nothing waits for it, because the `zitadel-signout` event carries no `waitUntil`. The project attributes, including `publishable-key`, `heading`,
  * `logout-label`, `variant`, `theme` and `suppress-header`, are written into server markup. A
  * forwarded `ref` resolves to the underlying `<zitadel-session>` element.
  *

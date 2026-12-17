@@ -138,8 +138,8 @@
 
   A callback may return a promise. The component registers it on the `waitUntil` of the event
   detail, so the widget waits for it, for at most two seconds, before it navigates. Only
-  `zitadel-flow-complete`, `zitadel-flow-redirect` and `zitadel-signout` navigate; the other
-  events carry no `waitUntil`, so nothing waits for them.
+  `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other
+  events, `zitadel-signout` included, carry none, so nothing waits for them.
 
   Use it on the page that signs a visitor in or up. Props are typed by {@link ZitadelLoginProps}.
   `getElement()` returns the underlying element, or `undefined` before mount, and is reachable

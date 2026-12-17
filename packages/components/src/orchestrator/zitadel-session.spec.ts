@@ -844,58 +844,6 @@ describe("<zitadel-session>", () => {
     await vi.waitFor(() => expect(loc.current).toBe("https://app.test/login"));
   });
 
-  it("waits for work a zitadel-signout listener registers before navigating to post-sign-out-url", async () => {
-    const loc = stubLocation();
-    const element = mount();
-    element.postSignOutUrl = "https://app.test/login";
-    await flush(element);
-    const finish = new AbortController();
-    const signedOut = vi.fn();
-    element.addEventListener("zitadel-signout", (event) => {
-      signedOut();
-      if (event instanceof CustomEvent) {
-        event.detail.waitUntil(
-          new Promise((resolve) => finish.signal.addEventListener("abort", resolve)),
-        );
-      }
-    });
-
-    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    await vi.waitFor(() => expect(signedOut).toHaveBeenCalledOnce());
-    await element.updateComplete;
-    expect(loc.current).toBe("");
-
-    finish.abort();
-    await vi.waitFor(() => expect(loc.current).toBe("https://app.test/login"));
-  });
-
-  it("stays signing out while a zitadel-signout listener finishes its work", async () => {
-    const element = mount();
-    await flush(element);
-    const finish = new AbortController();
-    const signedOut = vi.fn();
-    element.addEventListener("zitadel-signout", (event) => {
-      signedOut();
-      if (event instanceof CustomEvent) {
-        event.detail.waitUntil(
-          new Promise((resolve) => finish.signal.addEventListener("abort", resolve)),
-        );
-      }
-    });
-
-    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
-    await vi.waitFor(() => expect(signedOut).toHaveBeenCalledOnce());
-    await element.updateComplete;
-
-    expect(
-      shadowQuery<HTMLElement & { loading: boolean }>(
-        element,
-        'zl-button[data-testid="zitadel-session-logout"]',
-      ).loading,
-    ).toBe(true);
-    finish.abort();
-  });
-
   it("signs out using project-id / proxy-path attributes with no global config", async () => {
     _resetConfigForTesting();
     try {

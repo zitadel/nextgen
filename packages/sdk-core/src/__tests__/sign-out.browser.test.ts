@@ -85,35 +85,6 @@ describe("signOut() on a page with the components", () => {
     }
   });
 
-  signedIn("shows signed in until the work of a zitadel-signout listener is done", async () => {
-    const session = Session.of(PROJECT);
-    await session.refresh();
-    const seen: string[] = [];
-    const listener = (event: Event): void => {
-      const { waitUntil } = (event as CustomEvent<{ waitUntil: (work: unknown) => void }>).detail;
-      waitUntil(
-        new Promise<void>((resolve) => {
-          setTimeout(() => {
-            seen.push(session.get().data?.user ? "authenticated" : "unauthenticated");
-            resolve();
-          }, 300);
-        }),
-      );
-    };
-    document.addEventListener("zitadel-signout", listener);
-
-    try {
-      await signOut();
-
-      expect([...seen, session.get().data?.user ? "authenticated" : "unauthenticated"]).toEqual([
-        "authenticated",
-        "unauthenticated",
-      ]);
-    } finally {
-      document.removeEventListener("zitadel-signout", listener);
-    }
-  });
-
   signedIn("tells the other tabs once, and not this page", async () => {
     const here: unknown[] = [];
     const listener = (event: Event): void => {

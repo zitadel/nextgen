@@ -371,8 +371,7 @@ type Qrlify<H> = {
  *
  * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
  * that loads lazily, so the widget can navigate before the handler has run and registered its
- * `waitUntil`, and async work the callback starts can be cut off when the page changes. Only `zitadel-flow-complete`, `zitadel-flow-redirect` and
- * `zitadel-signout` navigate; the other events carry no `waitUntil`, so nothing waits for them.
+ * `waitUntil`, and async work the callback starts can be cut off when the page changes. Only `zitadel-flow-complete` and `zitadel-flow-redirect` carry `waitUntil`; the other events, `zitadel-signout` included, carry none, so nothing waits for them.
  *
  * @example
  * ```tsx

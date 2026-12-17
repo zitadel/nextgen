@@ -173,7 +173,7 @@ Each widget event reaches the callback in the last column, which receives the ev
 <ZitadelLogin {project} theme="light" onFlowComplete={(detail) => track(detail)} />
 ```
 
-When your callback for `zitadel-flow-complete`, `zitadel-flow-redirect` or `zitadel-signout` returns a promise, the widget waits for it to settle (up to two seconds) before it navigates.
+When your callback for `zitadel-flow-complete` or `zitadel-flow-redirect` returns a promise, the widget waits for it to settle (up to two seconds) before it navigates. Nothing waits for a `zitadel-signout` callback, because that event carries no `waitUntil`.
 
 ## Read these, don't guess
 
