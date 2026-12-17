@@ -1530,6 +1530,25 @@ func TestUserService_ListIdentityLinksNamesTheConnectionFromThePinnedRevision(t 
 	assert.Equal(t, "Other", links[1].ConnectionName)
 }
 
+// A page with no links reads no connection, even when the release pins one.
+func TestUserService_ListIdentityLinksReadsNoConnectionForAnEmptyPage(t *testing.T) {
+	t.Parallel()
+
+	svc, stmts := newMockedUserService(t)
+	ctx := service.WithRuntimeResolution(t.Context(), &service.RuntimeResolution{
+		Release: &domain.Release{ID: "rel_1", ProjectID: "proj_1", Pointers: []domain.ReleasePointer{{
+			Kind:       domain.ReleasePointerKindIDP,
+			Handle:     "google",
+			RevisionID: "idprev_old",
+		}}},
+	})
+	stmts.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
+
+	links, _, err := svc.ListIdentityLinks(ctx, service.ListIdentityLinksInput{ProjectID: "proj_1", UserID: "user_1", UserVerified: true})
+	require.NoError(t, err)
+	assert.Empty(t, links)
+}
+
 func TestUserService_SubResourceReadsSkipUserExistsWhenVerified(t *testing.T) {
 	t.Parallel()
 
@@ -1592,7 +1611,7 @@ func TestUserService_PasswordSignInEnabled(t *testing.T) {
 			want:    false,
 		},
 		{
-			name:     "no pin for the object type turns nothing off",
+			name:     "no schema pin turns nothing off",
 			pointers: nil,
 			want:     true,
 		},
@@ -1630,10 +1649,13 @@ func TestUserService_PasswordSignInEnabled(t *testing.T) {
 			if userSchema == nil {
 				userSchema = &domain.JSONSchema{URL: userSchemaID, ObjectType: &objectTypeValue, Schema: []byte(`{"type": "object"}`)}
 			}
-			stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).
-				Return(&domain.User{ID: "user_1", ProjectID: projectID, SchemaURL: userSchemaID}, nil)
-			stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, userSchemaID).
-				Return(userSchema, tt.userSchemaErr)
+			// With no schema pin the answer is true before the user is read.
+			if len(tt.pointers) > 0 {
+				stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).
+					Return(&domain.User{ID: "user_1", ProjectID: projectID, SchemaURL: userSchemaID}, nil)
+				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, userSchemaID).
+					Return(userSchema, tt.userSchemaErr)
+			}
 			for revisionID, schema := range tt.schemas {
 				stmts.EXPECT().GetJSONSchemaByID(gomock.Any(), projectID, revisionID).
 					Return(&domain.JSONSchema{URL: revisionID, Schema: []byte(schema)}, nil)

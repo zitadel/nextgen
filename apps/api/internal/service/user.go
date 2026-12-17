@@ -1048,6 +1048,9 @@ func (s *userService) nameIdentityLinks(ctx context.Context, projectID string, p
 	ctx, end := startSpan(ctx, "UserService.nameIdentityLinks")
 	defer end(&err)
 
+	if len(page) == 0 {
+		return nil
+	}
 	pins, err := runtimePins(ctx, domain.ReleasePointerKindIDP)
 	if errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
 		return nil
@@ -1368,6 +1371,9 @@ func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswo
 	}
 	if err != nil {
 		return false, err
+	}
+	if len(pins) == 0 {
+		return true, nil
 	}
 	stmts := s.v2Pool.Statements()
 	user, err := stmts.GetUser(ctx, database.And(
