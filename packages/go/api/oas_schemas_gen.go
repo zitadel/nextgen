@@ -14262,7 +14262,7 @@ type AuthzDelegationCreatedPayload struct {
 	// The issuer of the identity assertion it was given on.
 	Issuer string `json:"issuer"`
 	// The identity provider connection with an `id_jag` block whose issuer signed the assertion.
-	IdpID string `json:"idp_id"`
+	ConnectionID string `json:"connection_id"`
 	// When it ends, unless it is revoked first.
 	ExpiresAt time.Time `json:"expires_at"`
 }
@@ -14297,9 +14297,9 @@ func (s *AuthzDelegationCreatedPayload) GetIssuer() string {
 	return s.Issuer
 }
 
-// GetIdpID returns the value of IdpID.
-func (s *AuthzDelegationCreatedPayload) GetIdpID() string {
-	return s.IdpID
+// GetConnectionID returns the value of ConnectionID.
+func (s *AuthzDelegationCreatedPayload) GetConnectionID() string {
+	return s.ConnectionID
 }
 
 // GetExpiresAt returns the value of ExpiresAt.
@@ -14337,9 +14337,9 @@ func (s *AuthzDelegationCreatedPayload) SetIssuer(val string) {
 	s.Issuer = val
 }
 
-// SetIdpID sets the value of IdpID.
-func (s *AuthzDelegationCreatedPayload) SetIdpID(val string) {
-	s.IdpID = val
+// SetConnectionID sets the value of ConnectionID.
+func (s *AuthzDelegationCreatedPayload) SetConnectionID(val string) {
+	s.ConnectionID = val
 }
 
 // SetExpiresAt sets the value of ExpiresAt.
@@ -14879,7 +14879,7 @@ func (s *AuthzDelegationRevokedEventDelegationType) UnmarshalText(data []byte) e
 // revoked it.
 // Ref: #
 type AuthzDelegationRevokedPayload struct {
-	// `admin_revoked` when an administrator ended it (`revokeDelegation`). `idp_revised` when a new
+	// `admin_revoked` when an administrator ended it (`revokeDelegation`). `connection_revised` when a new
 	// revision of the identity provider connection with an `id_jag` block it was granted on was published.
 	Reason AuthzDelegationRevokedPayloadReason `json:"reason"`
 	// The client that acted for the user under the delegation.
@@ -14889,7 +14889,7 @@ type AuthzDelegationRevokedPayload struct {
 	// The issuer of the identity assertion it was given on.
 	Issuer string `json:"issuer"`
 	// The identity provider connection with an `id_jag` block whose issuer signed the assertion.
-	IdpID string `json:"idp_id"`
+	ConnectionID string `json:"connection_id"`
 }
 
 // GetReason returns the value of Reason.
@@ -14912,9 +14912,9 @@ func (s *AuthzDelegationRevokedPayload) GetIssuer() string {
 	return s.Issuer
 }
 
-// GetIdpID returns the value of IdpID.
-func (s *AuthzDelegationRevokedPayload) GetIdpID() string {
-	return s.IdpID
+// GetConnectionID returns the value of ConnectionID.
+func (s *AuthzDelegationRevokedPayload) GetConnectionID() string {
+	return s.ConnectionID
 }
 
 // SetReason sets the value of Reason.
@@ -14937,25 +14937,25 @@ func (s *AuthzDelegationRevokedPayload) SetIssuer(val string) {
 	s.Issuer = val
 }
 
-// SetIdpID sets the value of IdpID.
-func (s *AuthzDelegationRevokedPayload) SetIdpID(val string) {
-	s.IdpID = val
+// SetConnectionID sets the value of ConnectionID.
+func (s *AuthzDelegationRevokedPayload) SetConnectionID(val string) {
+	s.ConnectionID = val
 }
 
-// `admin_revoked` when an administrator ended it (`revokeDelegation`). `idp_revised` when a new
+// `admin_revoked` when an administrator ended it (`revokeDelegation`). `connection_revised` when a new
 // revision of the identity provider connection with an `id_jag` block it was granted on was published.
 type AuthzDelegationRevokedPayloadReason string
 
 const (
-	AuthzDelegationRevokedPayloadReasonAdminRevoked AuthzDelegationRevokedPayloadReason = "admin_revoked"
-	AuthzDelegationRevokedPayloadReasonIdpRevised   AuthzDelegationRevokedPayloadReason = "idp_revised"
+	AuthzDelegationRevokedPayloadReasonAdminRevoked      AuthzDelegationRevokedPayloadReason = "admin_revoked"
+	AuthzDelegationRevokedPayloadReasonConnectionRevised AuthzDelegationRevokedPayloadReason = "connection_revised"
 )
 
 // AllValues returns all AuthzDelegationRevokedPayloadReason values.
 func (AuthzDelegationRevokedPayloadReason) AllValues() []AuthzDelegationRevokedPayloadReason {
 	return []AuthzDelegationRevokedPayloadReason{
 		AuthzDelegationRevokedPayloadReasonAdminRevoked,
-		AuthzDelegationRevokedPayloadReasonIdpRevised,
+		AuthzDelegationRevokedPayloadReasonConnectionRevised,
 	}
 }
 
@@ -14964,7 +14964,7 @@ func (s AuthzDelegationRevokedPayloadReason) MarshalText() ([]byte, error) {
 	switch s {
 	case AuthzDelegationRevokedPayloadReasonAdminRevoked:
 		return []byte(s), nil
-	case AuthzDelegationRevokedPayloadReasonIdpRevised:
+	case AuthzDelegationRevokedPayloadReasonConnectionRevised:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -14977,8 +14977,8 @@ func (s *AuthzDelegationRevokedPayloadReason) UnmarshalText(data []byte) error {
 	case AuthzDelegationRevokedPayloadReasonAdminRevoked:
 		*s = AuthzDelegationRevokedPayloadReasonAdminRevoked
 		return nil
-	case AuthzDelegationRevokedPayloadReasonIdpRevised:
-		*s = AuthzDelegationRevokedPayloadReasonIdpRevised
+	case AuthzDelegationRevokedPayloadReasonConnectionRevised:
+		*s = AuthzDelegationRevokedPayloadReasonConnectionRevised
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -16886,7 +16886,7 @@ type BuildReleaseConflict struct {
 	Type                BuildReleaseConflictType
 	AppRegistered       AppRegistered
 	AppRevisionConflict AppRevisionConflict
-	IdpIssuerTaken      IdpIssuerTaken
+	ConnIssuerTaken     ConnIssuerTaken
 	PolRevisionConflict PolRevisionConflict
 }
 
@@ -16897,7 +16897,7 @@ type BuildReleaseConflictType string
 const (
 	AppRegisteredBuildReleaseConflict       BuildReleaseConflictType = "app.registered"
 	AppRevisionConflictBuildReleaseConflict BuildReleaseConflictType = "app.revision_conflict"
-	IdpIssuerTakenBuildReleaseConflict      BuildReleaseConflictType = "idp.issuer_taken"
+	ConnIssuerTakenBuildReleaseConflict     BuildReleaseConflictType = "conn.issuer_taken"
 	PolRevisionConflictBuildReleaseConflict BuildReleaseConflictType = "pol.revision_conflict"
 )
 
@@ -16911,9 +16911,9 @@ func (s BuildReleaseConflict) IsAppRevisionConflict() bool {
 	return s.Type == AppRevisionConflictBuildReleaseConflict
 }
 
-// IsIdpIssuerTaken reports whether BuildReleaseConflict is IdpIssuerTaken.
-func (s BuildReleaseConflict) IsIdpIssuerTaken() bool {
-	return s.Type == IdpIssuerTakenBuildReleaseConflict
+// IsConnIssuerTaken reports whether BuildReleaseConflict is ConnIssuerTaken.
+func (s BuildReleaseConflict) IsConnIssuerTaken() bool {
+	return s.Type == ConnIssuerTakenBuildReleaseConflict
 }
 
 // IsPolRevisionConflict reports whether BuildReleaseConflict is PolRevisionConflict.
@@ -16963,24 +16963,24 @@ func NewAppRevisionConflictBuildReleaseConflict(v AppRevisionConflict) BuildRele
 	return s
 }
 
-// SetIdpIssuerTaken sets BuildReleaseConflict to IdpIssuerTaken.
-func (s *BuildReleaseConflict) SetIdpIssuerTaken(v IdpIssuerTaken) {
-	s.Type = IdpIssuerTakenBuildReleaseConflict
-	s.IdpIssuerTaken = v
+// SetConnIssuerTaken sets BuildReleaseConflict to ConnIssuerTaken.
+func (s *BuildReleaseConflict) SetConnIssuerTaken(v ConnIssuerTaken) {
+	s.Type = ConnIssuerTakenBuildReleaseConflict
+	s.ConnIssuerTaken = v
 }
 
-// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if BuildReleaseConflict is IdpIssuerTaken.
-func (s BuildReleaseConflict) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
-	if !s.IsIdpIssuerTaken() {
+// GetConnIssuerTaken returns ConnIssuerTaken and true boolean if BuildReleaseConflict is ConnIssuerTaken.
+func (s BuildReleaseConflict) GetConnIssuerTaken() (v ConnIssuerTaken, ok bool) {
+	if !s.IsConnIssuerTaken() {
 		return v, false
 	}
-	return s.IdpIssuerTaken, true
+	return s.ConnIssuerTaken, true
 }
 
-// NewIdpIssuerTakenBuildReleaseConflict returns new BuildReleaseConflict from IdpIssuerTaken.
-func NewIdpIssuerTakenBuildReleaseConflict(v IdpIssuerTaken) BuildReleaseConflict {
+// NewConnIssuerTakenBuildReleaseConflict returns new BuildReleaseConflict from ConnIssuerTaken.
+func NewConnIssuerTakenBuildReleaseConflict(v ConnIssuerTaken) BuildReleaseConflict {
 	var s BuildReleaseConflict
-	s.SetIdpIssuerTaken(v)
+	s.SetConnIssuerTaken(v)
 	return s
 }
 
@@ -17188,7 +17188,7 @@ func (*BuildReleaseInternalServerError) buildReleaseRes()         {}
 type BuildReleaseNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type               BuildReleaseNotFoundType
-	IdpNotFound        IdpNotFound
+	ConnNotFound       ConnNotFound
 	SchNotFound        SchNotFound
 	RelNotFound        RelNotFound
 	RelProjectNotFound RelProjectNotFound
@@ -17199,14 +17199,16 @@ type BuildReleaseNotFoundType string
 
 // Possible values for BuildReleaseNotFoundType.
 const (
-	IdpNotFoundBuildReleaseNotFound        BuildReleaseNotFoundType = "idp.not_found"
+	ConnNotFoundBuildReleaseNotFound       BuildReleaseNotFoundType = "conn.not_found"
 	SchNotFoundBuildReleaseNotFound        BuildReleaseNotFoundType = "sch.not_found"
 	RelNotFoundBuildReleaseNotFound        BuildReleaseNotFoundType = "rel.not_found"
 	RelProjectNotFoundBuildReleaseNotFound BuildReleaseNotFoundType = "rel.project_not_found"
 )
 
-// IsIdpNotFound reports whether BuildReleaseNotFound is IdpNotFound.
-func (s BuildReleaseNotFound) IsIdpNotFound() bool { return s.Type == IdpNotFoundBuildReleaseNotFound }
+// IsConnNotFound reports whether BuildReleaseNotFound is ConnNotFound.
+func (s BuildReleaseNotFound) IsConnNotFound() bool {
+	return s.Type == ConnNotFoundBuildReleaseNotFound
+}
 
 // IsSchNotFound reports whether BuildReleaseNotFound is SchNotFound.
 func (s BuildReleaseNotFound) IsSchNotFound() bool { return s.Type == SchNotFoundBuildReleaseNotFound }
@@ -17219,24 +17221,24 @@ func (s BuildReleaseNotFound) IsRelProjectNotFound() bool {
 	return s.Type == RelProjectNotFoundBuildReleaseNotFound
 }
 
-// SetIdpNotFound sets BuildReleaseNotFound to IdpNotFound.
-func (s *BuildReleaseNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundBuildReleaseNotFound
-	s.IdpNotFound = v
+// SetConnNotFound sets BuildReleaseNotFound to ConnNotFound.
+func (s *BuildReleaseNotFound) SetConnNotFound(v ConnNotFound) {
+	s.Type = ConnNotFoundBuildReleaseNotFound
+	s.ConnNotFound = v
 }
 
-// GetIdpNotFound returns IdpNotFound and true boolean if BuildReleaseNotFound is IdpNotFound.
-func (s BuildReleaseNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
+// GetConnNotFound returns ConnNotFound and true boolean if BuildReleaseNotFound is ConnNotFound.
+func (s BuildReleaseNotFound) GetConnNotFound() (v ConnNotFound, ok bool) {
+	if !s.IsConnNotFound() {
 		return v, false
 	}
-	return s.IdpNotFound, true
+	return s.ConnNotFound, true
 }
 
-// NewIdpNotFoundBuildReleaseNotFound returns new BuildReleaseNotFound from IdpNotFound.
-func NewIdpNotFoundBuildReleaseNotFound(v IdpNotFound) BuildReleaseNotFound {
+// NewConnNotFoundBuildReleaseNotFound returns new BuildReleaseNotFound from ConnNotFound.
+func NewConnNotFoundBuildReleaseNotFound(v ConnNotFound) BuildReleaseNotFound {
 	var s BuildReleaseNotFound
-	s.SetIdpNotFound(v)
+	s.SetConnNotFound(v)
 	return s
 }
 
@@ -20845,10 +20847,10 @@ type ConfigurationBundle struct {
 	Schemas []ConfigurationBundleSchemasItem `json:"schemas"`
 	// Flow definitions, one per `.zitadel/flows/*.json`.
 	FlowDefinitions []FlowDefinition `json:"flow_definitions"`
-	// IdP connections, one per `.zitadel/connections/<slug>.json`, each the connection document
-	// `POST /connections` takes as `idp`. Secrets appear only as `${{ NAME }}` references to variables,
-	// never as values, so a bundle carries no credentials.
-	Idps []Connection `json:"idps"`
+	// Connections, one per `.zitadel/connections/<slug>.json`, each the connection document
+	// `POST /connections` takes as `connection`. Secrets appear only as `${{ NAME }}` references to
+	// variables, never as values, so a bundle carries no credentials.
+	Connections []Connection `json:"connections"`
 	// Declared applications, one per `.zitadel/applications/<slug>.json`, each the document
 	// `POST /applications` takes as `application`. The handle is `slug`. A release is the only writer of a
 	// declared application: the build refuses a slug an application registered through
@@ -20903,9 +20905,9 @@ func (s *ConfigurationBundle) GetFlowDefinitions() []FlowDefinition {
 	return s.FlowDefinitions
 }
 
-// GetIdps returns the value of Idps.
-func (s *ConfigurationBundle) GetIdps() []Connection {
-	return s.Idps
+// GetConnections returns the value of Connections.
+func (s *ConfigurationBundle) GetConnections() []Connection {
+	return s.Connections
 }
 
 // GetApplications returns the value of Applications.
@@ -20938,9 +20940,9 @@ func (s *ConfigurationBundle) SetFlowDefinitions(val []FlowDefinition) {
 	s.FlowDefinitions = val
 }
 
-// SetIdps sets the value of Idps.
-func (s *ConfigurationBundle) SetIdps(val []Connection) {
-	s.Idps = val
+// SetConnections sets the value of Connections.
+func (s *ConfigurationBundle) SetConnections(val []Connection) {
+	s.Connections = val
 }
 
 // SetApplications sets the value of Applications.
@@ -21032,10 +21034,434 @@ func NewSchemaURLConfigurationBundleSchemasItem(v SchemaURL) ConfigurationBundle
 	return s
 }
 
+// Merged schema.
+// Ref: #
+type ConnEndpointCleartext struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptConnEndpointCleartextDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ConnEndpointCleartext) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ConnEndpointCleartext) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ConnEndpointCleartext) GetDetails() OptConnEndpointCleartextDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ConnEndpointCleartext) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ConnEndpointCleartext) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ConnEndpointCleartext) SetDetails(val OptConnEndpointCleartextDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ConnEndpointCleartextDetails map[string]jx.Raw
+
+func (s *ConnEndpointCleartextDetails) init() ConnEndpointCleartextDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ConnEndpointsPartial struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptConnEndpointsPartialDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ConnEndpointsPartial) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ConnEndpointsPartial) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ConnEndpointsPartial) GetDetails() OptConnEndpointsPartialDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ConnEndpointsPartial) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ConnEndpointsPartial) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ConnEndpointsPartial) SetDetails(val OptConnEndpointsPartialDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ConnEndpointsPartialDetails map[string]jx.Raw
+
+func (s *ConnEndpointsPartialDetails) init() ConnEndpointsPartialDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ConnIssuerTaken struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptConnIssuerTakenDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ConnIssuerTaken) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ConnIssuerTaken) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ConnIssuerTaken) GetDetails() OptConnIssuerTakenDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ConnIssuerTaken) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ConnIssuerTaken) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ConnIssuerTaken) SetDetails(val OptConnIssuerTakenDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ConnIssuerTakenDetails map[string]jx.Raw
+
+func (s *ConnIssuerTakenDetails) init() ConnIssuerTakenDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ConnNotFound struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptConnNotFoundDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ConnNotFound) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ConnNotFound) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ConnNotFound) GetDetails() OptConnNotFoundDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ConnNotFound) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ConnNotFound) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ConnNotFound) SetDetails(val OptConnNotFoundDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ConnNotFoundDetails map[string]jx.Raw
+
+func (s *ConnNotFoundDetails) init() ConnNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ConnPermissionDenied struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptConnPermissionDeniedDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ConnPermissionDenied) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ConnPermissionDenied) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ConnPermissionDenied) GetDetails() OptConnPermissionDeniedDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ConnPermissionDenied) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ConnPermissionDenied) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ConnPermissionDenied) SetDetails(val OptConnPermissionDeniedDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ConnPermissionDeniedDetails map[string]jx.Raw
+
+func (s *ConnPermissionDeniedDetails) init() ConnPermissionDeniedDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ConnProtocolBlockMissing struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptConnProtocolBlockMissingDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ConnProtocolBlockMissing) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ConnProtocolBlockMissing) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ConnProtocolBlockMissing) GetDetails() OptConnProtocolBlockMissingDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ConnProtocolBlockMissing) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ConnProtocolBlockMissing) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ConnProtocolBlockMissing) SetDetails(val OptConnProtocolBlockMissingDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ConnProtocolBlockMissingDetails map[string]jx.Raw
+
+func (s *ConnProtocolBlockMissingDetails) init() ConnProtocolBlockMissingDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ConnRevisionConflict struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptConnRevisionConflictDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ConnRevisionConflict) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ConnRevisionConflict) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ConnRevisionConflict) GetDetails() OptConnRevisionConflictDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ConnRevisionConflict) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ConnRevisionConflict) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ConnRevisionConflict) SetDetails(val OptConnRevisionConflictDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ConnRevisionConflictDetails map[string]jx.Raw
+
+func (s *ConnRevisionConflictDetails) init() ConnRevisionConflictDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type ConnScopesMissingOpenid struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptConnScopesMissingOpenidDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *ConnScopesMissingOpenid) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *ConnScopesMissingOpenid) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *ConnScopesMissingOpenid) GetDetails() OptConnScopesMissingOpenidDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *ConnScopesMissingOpenid) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ConnScopesMissingOpenid) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *ConnScopesMissingOpenid) SetDetails(val OptConnScopesMissingOpenidDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type ConnScopesMissingOpenidDetails map[string]jx.Raw
+
+func (s *ConnScopesMissingOpenidDetails) init() ConnScopesMissingOpenidDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
 // Ref: #
 type Connection struct {
 	// Editor affordance: path or URL of this schema so editors validate and autocomplete the file
-	// (scaffolded connection files point at `.zitadel/meta/idp-connection.json`). Ignored by the platform.
+	// (scaffolded connection files point at `.zitadel/meta/connection.json`). Ignored by the platform.
 	Schema OptString `json:"$schema"`
 	// Stable identifier of the identity provider. User schemas (`x-auth-methods.sso.providers`) and flow
 	// steps (`sso_providers`) reference it. Unique within the project.
@@ -21075,7 +21501,7 @@ type Connection struct {
 	// `.well-known` document). A provider that exposes no `.well-known` document names them all instead:
 	// `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless
 	// `id_token_mapping` is set. Setting any endpoint without the others is rejected with
-	// `idp.endpoints_partial`; set all of them or none.
+	// `conn.endpoints_partial`; set all of them or none.
 	Oidc OptConnectionOidc `json:"oidc"`
 	// Cross App Access settings: an issuer whose identity assertions (ID-JAG, the identity assertion JWT
 	// authorization grant) get tokens for the project's users with the JWT bearer grant (RFC 7523). It may
@@ -21214,6 +21640,497 @@ func (s *ConnectionClaimMapping) init() ConnectionClaimMapping {
 	return m
 }
 
+// Merged schema.
+// Ref: #
+type ConnectionCreatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category ConnectionCreatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilConnectionCreatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptConnectionCreatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                               `json:"delegation_id"`
+	Grantor        OptString                               `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString      `json:"correlation_id"`
+	Metadata      OptEventMetadata  `json:"metadata"`
+	Payload       ConnectionPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *ConnectionCreatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *ConnectionCreatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *ConnectionCreatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *ConnectionCreatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *ConnectionCreatedEvent) GetCategory() ConnectionCreatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *ConnectionCreatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ConnectionCreatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *ConnectionCreatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *ConnectionCreatedEvent) GetActorType() OptNilConnectionCreatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *ConnectionCreatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *ConnectionCreatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *ConnectionCreatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *ConnectionCreatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *ConnectionCreatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *ConnectionCreatedEvent) GetDelegationType() OptConnectionCreatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *ConnectionCreatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *ConnectionCreatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *ConnectionCreatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *ConnectionCreatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *ConnectionCreatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *ConnectionCreatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *ConnectionCreatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *ConnectionCreatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *ConnectionCreatedEvent) GetPayload() ConnectionPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *ConnectionCreatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *ConnectionCreatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *ConnectionCreatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *ConnectionCreatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *ConnectionCreatedEvent) SetCategory(val ConnectionCreatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *ConnectionCreatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ConnectionCreatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *ConnectionCreatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *ConnectionCreatedEvent) SetActorType(val OptNilConnectionCreatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *ConnectionCreatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *ConnectionCreatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *ConnectionCreatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *ConnectionCreatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *ConnectionCreatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *ConnectionCreatedEvent) SetDelegationType(val OptConnectionCreatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *ConnectionCreatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *ConnectionCreatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *ConnectionCreatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *ConnectionCreatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *ConnectionCreatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *ConnectionCreatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *ConnectionCreatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *ConnectionCreatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *ConnectionCreatedEvent) SetPayload(val ConnectionPayload) {
+	s.Payload = val
+}
+
+type ConnectionCreatedEventActorType string
+
+const (
+	ConnectionCreatedEventActorTypeHuman   ConnectionCreatedEventActorType = "human"
+	ConnectionCreatedEventActorTypeService ConnectionCreatedEventActorType = "service"
+	ConnectionCreatedEventActorTypeSystem  ConnectionCreatedEventActorType = "system"
+	ConnectionCreatedEventActorTypeAgent   ConnectionCreatedEventActorType = "agent"
+)
+
+// AllValues returns all ConnectionCreatedEventActorType values.
+func (ConnectionCreatedEventActorType) AllValues() []ConnectionCreatedEventActorType {
+	return []ConnectionCreatedEventActorType{
+		ConnectionCreatedEventActorTypeHuman,
+		ConnectionCreatedEventActorTypeService,
+		ConnectionCreatedEventActorTypeSystem,
+		ConnectionCreatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionCreatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionCreatedEventActorTypeHuman:
+		return []byte(s), nil
+	case ConnectionCreatedEventActorTypeService:
+		return []byte(s), nil
+	case ConnectionCreatedEventActorTypeSystem:
+		return []byte(s), nil
+	case ConnectionCreatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionCreatedEventActorType) UnmarshalText(data []byte) error {
+	switch ConnectionCreatedEventActorType(data) {
+	case ConnectionCreatedEventActorTypeHuman:
+		*s = ConnectionCreatedEventActorTypeHuman
+		return nil
+	case ConnectionCreatedEventActorTypeService:
+		*s = ConnectionCreatedEventActorTypeService
+		return nil
+	case ConnectionCreatedEventActorTypeSystem:
+		*s = ConnectionCreatedEventActorTypeSystem
+		return nil
+	case ConnectionCreatedEventActorTypeAgent:
+		*s = ConnectionCreatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type ConnectionCreatedEventCategory string
+
+const (
+	ConnectionCreatedEventCategoryRequest ConnectionCreatedEventCategory = "request"
+	ConnectionCreatedEventCategoryAuth    ConnectionCreatedEventCategory = "auth"
+	ConnectionCreatedEventCategorySession ConnectionCreatedEventCategory = "session"
+	ConnectionCreatedEventCategoryAdmin   ConnectionCreatedEventCategory = "admin"
+	ConnectionCreatedEventCategoryEntity  ConnectionCreatedEventCategory = "entity"
+	ConnectionCreatedEventCategorySignal  ConnectionCreatedEventCategory = "signal"
+	ConnectionCreatedEventCategoryPolicy  ConnectionCreatedEventCategory = "policy"
+	ConnectionCreatedEventCategoryAuthz   ConnectionCreatedEventCategory = "authz"
+)
+
+// AllValues returns all ConnectionCreatedEventCategory values.
+func (ConnectionCreatedEventCategory) AllValues() []ConnectionCreatedEventCategory {
+	return []ConnectionCreatedEventCategory{
+		ConnectionCreatedEventCategoryRequest,
+		ConnectionCreatedEventCategoryAuth,
+		ConnectionCreatedEventCategorySession,
+		ConnectionCreatedEventCategoryAdmin,
+		ConnectionCreatedEventCategoryEntity,
+		ConnectionCreatedEventCategorySignal,
+		ConnectionCreatedEventCategoryPolicy,
+		ConnectionCreatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionCreatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionCreatedEventCategoryRequest:
+		return []byte(s), nil
+	case ConnectionCreatedEventCategoryAuth:
+		return []byte(s), nil
+	case ConnectionCreatedEventCategorySession:
+		return []byte(s), nil
+	case ConnectionCreatedEventCategoryAdmin:
+		return []byte(s), nil
+	case ConnectionCreatedEventCategoryEntity:
+		return []byte(s), nil
+	case ConnectionCreatedEventCategorySignal:
+		return []byte(s), nil
+	case ConnectionCreatedEventCategoryPolicy:
+		return []byte(s), nil
+	case ConnectionCreatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionCreatedEventCategory) UnmarshalText(data []byte) error {
+	switch ConnectionCreatedEventCategory(data) {
+	case ConnectionCreatedEventCategoryRequest:
+		*s = ConnectionCreatedEventCategoryRequest
+		return nil
+	case ConnectionCreatedEventCategoryAuth:
+		*s = ConnectionCreatedEventCategoryAuth
+		return nil
+	case ConnectionCreatedEventCategorySession:
+		*s = ConnectionCreatedEventCategorySession
+		return nil
+	case ConnectionCreatedEventCategoryAdmin:
+		*s = ConnectionCreatedEventCategoryAdmin
+		return nil
+	case ConnectionCreatedEventCategoryEntity:
+		*s = ConnectionCreatedEventCategoryEntity
+		return nil
+	case ConnectionCreatedEventCategorySignal:
+		*s = ConnectionCreatedEventCategorySignal
+		return nil
+	case ConnectionCreatedEventCategoryPolicy:
+		*s = ConnectionCreatedEventCategoryPolicy
+		return nil
+	case ConnectionCreatedEventCategoryAuthz:
+		*s = ConnectionCreatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type ConnectionCreatedEventDelegationType string
+
+const (
+	ConnectionCreatedEventDelegationTypeDirect    ConnectionCreatedEventDelegationType = "direct"
+	ConnectionCreatedEventDelegationTypeDelegated ConnectionCreatedEventDelegationType = "delegated"
+	ConnectionCreatedEventDelegationTypePatShared ConnectionCreatedEventDelegationType = "pat_shared"
+	ConnectionCreatedEventDelegationTypeExchanged ConnectionCreatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all ConnectionCreatedEventDelegationType values.
+func (ConnectionCreatedEventDelegationType) AllValues() []ConnectionCreatedEventDelegationType {
+	return []ConnectionCreatedEventDelegationType{
+		ConnectionCreatedEventDelegationTypeDirect,
+		ConnectionCreatedEventDelegationTypeDelegated,
+		ConnectionCreatedEventDelegationTypePatShared,
+		ConnectionCreatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionCreatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionCreatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case ConnectionCreatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case ConnectionCreatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case ConnectionCreatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionCreatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch ConnectionCreatedEventDelegationType(data) {
+	case ConnectionCreatedEventDelegationTypeDirect:
+		*s = ConnectionCreatedEventDelegationTypeDirect
+		return nil
+	case ConnectionCreatedEventDelegationTypeDelegated:
+		*s = ConnectionCreatedEventDelegationTypeDelegated
+		return nil
+	case ConnectionCreatedEventDelegationTypePatShared:
+		*s = ConnectionCreatedEventDelegationTypePatShared
+		return nil
+	case ConnectionCreatedEventDelegationTypeExchanged:
+		*s = ConnectionCreatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // The field to filter or sort identity providers by, one of:
 //
 //   - `slug`: unique within the project. `equals` returns the newest revision of that identity provider
@@ -21315,11 +22232,533 @@ func (s *ConnectionIDJag) SetEnabled(val OptBool) {
 	s.Enabled = val
 }
 
+// Merged schema.
+// Ref: #
+type ConnectionIdentityLinkCreatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category ConnectionIdentityLinkCreatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilConnectionIdentityLinkCreatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptConnectionIdentityLinkCreatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                                           `json:"delegation_id"`
+	Grantor        OptString                                           `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString                         `json:"correlation_id"`
+	Metadata      OptEventMetadata                     `json:"metadata"`
+	Payload       ConnectionIdentityLinkCreatedPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *ConnectionIdentityLinkCreatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *ConnectionIdentityLinkCreatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *ConnectionIdentityLinkCreatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *ConnectionIdentityLinkCreatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *ConnectionIdentityLinkCreatedEvent) GetCategory() ConnectionIdentityLinkCreatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *ConnectionIdentityLinkCreatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ConnectionIdentityLinkCreatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *ConnectionIdentityLinkCreatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *ConnectionIdentityLinkCreatedEvent) GetActorType() OptNilConnectionIdentityLinkCreatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *ConnectionIdentityLinkCreatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *ConnectionIdentityLinkCreatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *ConnectionIdentityLinkCreatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *ConnectionIdentityLinkCreatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *ConnectionIdentityLinkCreatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *ConnectionIdentityLinkCreatedEvent) GetDelegationType() OptConnectionIdentityLinkCreatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *ConnectionIdentityLinkCreatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *ConnectionIdentityLinkCreatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *ConnectionIdentityLinkCreatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *ConnectionIdentityLinkCreatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *ConnectionIdentityLinkCreatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *ConnectionIdentityLinkCreatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *ConnectionIdentityLinkCreatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *ConnectionIdentityLinkCreatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *ConnectionIdentityLinkCreatedEvent) GetPayload() ConnectionIdentityLinkCreatedPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *ConnectionIdentityLinkCreatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *ConnectionIdentityLinkCreatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *ConnectionIdentityLinkCreatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *ConnectionIdentityLinkCreatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *ConnectionIdentityLinkCreatedEvent) SetCategory(val ConnectionIdentityLinkCreatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *ConnectionIdentityLinkCreatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ConnectionIdentityLinkCreatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *ConnectionIdentityLinkCreatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *ConnectionIdentityLinkCreatedEvent) SetActorType(val OptNilConnectionIdentityLinkCreatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *ConnectionIdentityLinkCreatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *ConnectionIdentityLinkCreatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *ConnectionIdentityLinkCreatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *ConnectionIdentityLinkCreatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *ConnectionIdentityLinkCreatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *ConnectionIdentityLinkCreatedEvent) SetDelegationType(val OptConnectionIdentityLinkCreatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *ConnectionIdentityLinkCreatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *ConnectionIdentityLinkCreatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *ConnectionIdentityLinkCreatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *ConnectionIdentityLinkCreatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *ConnectionIdentityLinkCreatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *ConnectionIdentityLinkCreatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *ConnectionIdentityLinkCreatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *ConnectionIdentityLinkCreatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *ConnectionIdentityLinkCreatedEvent) SetPayload(val ConnectionIdentityLinkCreatedPayload) {
+	s.Payload = val
+}
+
+type ConnectionIdentityLinkCreatedEventActorType string
+
+const (
+	ConnectionIdentityLinkCreatedEventActorTypeHuman   ConnectionIdentityLinkCreatedEventActorType = "human"
+	ConnectionIdentityLinkCreatedEventActorTypeService ConnectionIdentityLinkCreatedEventActorType = "service"
+	ConnectionIdentityLinkCreatedEventActorTypeSystem  ConnectionIdentityLinkCreatedEventActorType = "system"
+	ConnectionIdentityLinkCreatedEventActorTypeAgent   ConnectionIdentityLinkCreatedEventActorType = "agent"
+)
+
+// AllValues returns all ConnectionIdentityLinkCreatedEventActorType values.
+func (ConnectionIdentityLinkCreatedEventActorType) AllValues() []ConnectionIdentityLinkCreatedEventActorType {
+	return []ConnectionIdentityLinkCreatedEventActorType{
+		ConnectionIdentityLinkCreatedEventActorTypeHuman,
+		ConnectionIdentityLinkCreatedEventActorTypeService,
+		ConnectionIdentityLinkCreatedEventActorTypeSystem,
+		ConnectionIdentityLinkCreatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionIdentityLinkCreatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionIdentityLinkCreatedEventActorTypeHuman:
+		return []byte(s), nil
+	case ConnectionIdentityLinkCreatedEventActorTypeService:
+		return []byte(s), nil
+	case ConnectionIdentityLinkCreatedEventActorTypeSystem:
+		return []byte(s), nil
+	case ConnectionIdentityLinkCreatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionIdentityLinkCreatedEventActorType) UnmarshalText(data []byte) error {
+	switch ConnectionIdentityLinkCreatedEventActorType(data) {
+	case ConnectionIdentityLinkCreatedEventActorTypeHuman:
+		*s = ConnectionIdentityLinkCreatedEventActorTypeHuman
+		return nil
+	case ConnectionIdentityLinkCreatedEventActorTypeService:
+		*s = ConnectionIdentityLinkCreatedEventActorTypeService
+		return nil
+	case ConnectionIdentityLinkCreatedEventActorTypeSystem:
+		*s = ConnectionIdentityLinkCreatedEventActorTypeSystem
+		return nil
+	case ConnectionIdentityLinkCreatedEventActorTypeAgent:
+		*s = ConnectionIdentityLinkCreatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type ConnectionIdentityLinkCreatedEventCategory string
+
+const (
+	ConnectionIdentityLinkCreatedEventCategoryRequest ConnectionIdentityLinkCreatedEventCategory = "request"
+	ConnectionIdentityLinkCreatedEventCategoryAuth    ConnectionIdentityLinkCreatedEventCategory = "auth"
+	ConnectionIdentityLinkCreatedEventCategorySession ConnectionIdentityLinkCreatedEventCategory = "session"
+	ConnectionIdentityLinkCreatedEventCategoryAdmin   ConnectionIdentityLinkCreatedEventCategory = "admin"
+	ConnectionIdentityLinkCreatedEventCategoryEntity  ConnectionIdentityLinkCreatedEventCategory = "entity"
+	ConnectionIdentityLinkCreatedEventCategorySignal  ConnectionIdentityLinkCreatedEventCategory = "signal"
+	ConnectionIdentityLinkCreatedEventCategoryPolicy  ConnectionIdentityLinkCreatedEventCategory = "policy"
+	ConnectionIdentityLinkCreatedEventCategoryAuthz   ConnectionIdentityLinkCreatedEventCategory = "authz"
+)
+
+// AllValues returns all ConnectionIdentityLinkCreatedEventCategory values.
+func (ConnectionIdentityLinkCreatedEventCategory) AllValues() []ConnectionIdentityLinkCreatedEventCategory {
+	return []ConnectionIdentityLinkCreatedEventCategory{
+		ConnectionIdentityLinkCreatedEventCategoryRequest,
+		ConnectionIdentityLinkCreatedEventCategoryAuth,
+		ConnectionIdentityLinkCreatedEventCategorySession,
+		ConnectionIdentityLinkCreatedEventCategoryAdmin,
+		ConnectionIdentityLinkCreatedEventCategoryEntity,
+		ConnectionIdentityLinkCreatedEventCategorySignal,
+		ConnectionIdentityLinkCreatedEventCategoryPolicy,
+		ConnectionIdentityLinkCreatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionIdentityLinkCreatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionIdentityLinkCreatedEventCategoryRequest:
+		return []byte(s), nil
+	case ConnectionIdentityLinkCreatedEventCategoryAuth:
+		return []byte(s), nil
+	case ConnectionIdentityLinkCreatedEventCategorySession:
+		return []byte(s), nil
+	case ConnectionIdentityLinkCreatedEventCategoryAdmin:
+		return []byte(s), nil
+	case ConnectionIdentityLinkCreatedEventCategoryEntity:
+		return []byte(s), nil
+	case ConnectionIdentityLinkCreatedEventCategorySignal:
+		return []byte(s), nil
+	case ConnectionIdentityLinkCreatedEventCategoryPolicy:
+		return []byte(s), nil
+	case ConnectionIdentityLinkCreatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionIdentityLinkCreatedEventCategory) UnmarshalText(data []byte) error {
+	switch ConnectionIdentityLinkCreatedEventCategory(data) {
+	case ConnectionIdentityLinkCreatedEventCategoryRequest:
+		*s = ConnectionIdentityLinkCreatedEventCategoryRequest
+		return nil
+	case ConnectionIdentityLinkCreatedEventCategoryAuth:
+		*s = ConnectionIdentityLinkCreatedEventCategoryAuth
+		return nil
+	case ConnectionIdentityLinkCreatedEventCategorySession:
+		*s = ConnectionIdentityLinkCreatedEventCategorySession
+		return nil
+	case ConnectionIdentityLinkCreatedEventCategoryAdmin:
+		*s = ConnectionIdentityLinkCreatedEventCategoryAdmin
+		return nil
+	case ConnectionIdentityLinkCreatedEventCategoryEntity:
+		*s = ConnectionIdentityLinkCreatedEventCategoryEntity
+		return nil
+	case ConnectionIdentityLinkCreatedEventCategorySignal:
+		*s = ConnectionIdentityLinkCreatedEventCategorySignal
+		return nil
+	case ConnectionIdentityLinkCreatedEventCategoryPolicy:
+		*s = ConnectionIdentityLinkCreatedEventCategoryPolicy
+		return nil
+	case ConnectionIdentityLinkCreatedEventCategoryAuthz:
+		*s = ConnectionIdentityLinkCreatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type ConnectionIdentityLinkCreatedEventDelegationType string
+
+const (
+	ConnectionIdentityLinkCreatedEventDelegationTypeDirect    ConnectionIdentityLinkCreatedEventDelegationType = "direct"
+	ConnectionIdentityLinkCreatedEventDelegationTypeDelegated ConnectionIdentityLinkCreatedEventDelegationType = "delegated"
+	ConnectionIdentityLinkCreatedEventDelegationTypePatShared ConnectionIdentityLinkCreatedEventDelegationType = "pat_shared"
+	ConnectionIdentityLinkCreatedEventDelegationTypeExchanged ConnectionIdentityLinkCreatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all ConnectionIdentityLinkCreatedEventDelegationType values.
+func (ConnectionIdentityLinkCreatedEventDelegationType) AllValues() []ConnectionIdentityLinkCreatedEventDelegationType {
+	return []ConnectionIdentityLinkCreatedEventDelegationType{
+		ConnectionIdentityLinkCreatedEventDelegationTypeDirect,
+		ConnectionIdentityLinkCreatedEventDelegationTypeDelegated,
+		ConnectionIdentityLinkCreatedEventDelegationTypePatShared,
+		ConnectionIdentityLinkCreatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionIdentityLinkCreatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionIdentityLinkCreatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case ConnectionIdentityLinkCreatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case ConnectionIdentityLinkCreatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case ConnectionIdentityLinkCreatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionIdentityLinkCreatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch ConnectionIdentityLinkCreatedEventDelegationType(data) {
+	case ConnectionIdentityLinkCreatedEventDelegationTypeDirect:
+		*s = ConnectionIdentityLinkCreatedEventDelegationTypeDirect
+		return nil
+	case ConnectionIdentityLinkCreatedEventDelegationTypeDelegated:
+		*s = ConnectionIdentityLinkCreatedEventDelegationTypeDelegated
+		return nil
+	case ConnectionIdentityLinkCreatedEventDelegationTypePatShared:
+		*s = ConnectionIdentityLinkCreatedEventDelegationTypePatShared
+		return nil
+	case ConnectionIdentityLinkCreatedEventDelegationTypeExchanged:
+		*s = ConnectionIdentityLinkCreatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Payload for `connection.identity_link.created`, sent when a sign-in through an identity provider
+// (IdP) creates a user and links the provider account to it. The link ID is the event's `entity_id`.
+// The provider's subject and claims, the profile data it sends about the account, are never included.
+// Ref: #
+type ConnectionIdentityLinkCreatedPayload struct {
+	// The IdP connection the account signed in through.
+	ConnectionID string `json:"connection_id"`
+	// The user the provider account is linked to.
+	UserID string `json:"user_id"`
+}
+
+// GetConnectionID returns the value of ConnectionID.
+func (s *ConnectionIdentityLinkCreatedPayload) GetConnectionID() string {
+	return s.ConnectionID
+}
+
+// GetUserID returns the value of UserID.
+func (s *ConnectionIdentityLinkCreatedPayload) GetUserID() string {
+	return s.UserID
+}
+
+// SetConnectionID sets the value of ConnectionID.
+func (s *ConnectionIdentityLinkCreatedPayload) SetConnectionID(val string) {
+	s.ConnectionID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *ConnectionIdentityLinkCreatedPayload) SetUserID(val string) {
+	s.UserID = val
+}
+
 // OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its
 // `.well-known` document). A provider that exposes no `.well-known` document names them all instead:
 // `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless
 // `id_token_mapping` is set. Setting any endpoint without the others is rejected with
-// `idp.endpoints_partial`; set all of them or none.
+// `conn.endpoints_partial`; set all of them or none.
 type ConnectionOidc struct {
 	// Discovery base. Endpoints are resolved from its `.well-known` document unless the document names
 	// them all.
@@ -21539,6 +22978,72 @@ func (s *ConnectionOidcTokenEndpointAuthMethod) UnmarshalText(data []byte) error
 	}
 }
 
+// Payload for `connection.created`, which holds every field, and `connection.updated`, which holds
+// only the changed fields plus the new `revision_id`. The identity provider (IdP) connection ID is the
+// event's `entity_id`. The connection document, and with it the reference to its `client_secret`, is
+// never included.
+// Ref: #
+type ConnectionPayload struct {
+	Slug     OptString `json:"slug"`
+	Protocol OptString `json:"protocol"`
+	// The rendering template hint. On `connection.updated`, the empty string means the revision removed
+	// it.
+	Template    OptString `json:"template"`
+	DisplayName OptString `json:"display_name"`
+	// The revision the write appended.
+	RevisionID string `json:"revision_id"`
+}
+
+// GetSlug returns the value of Slug.
+func (s *ConnectionPayload) GetSlug() OptString {
+	return s.Slug
+}
+
+// GetProtocol returns the value of Protocol.
+func (s *ConnectionPayload) GetProtocol() OptString {
+	return s.Protocol
+}
+
+// GetTemplate returns the value of Template.
+func (s *ConnectionPayload) GetTemplate() OptString {
+	return s.Template
+}
+
+// GetDisplayName returns the value of DisplayName.
+func (s *ConnectionPayload) GetDisplayName() OptString {
+	return s.DisplayName
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *ConnectionPayload) GetRevisionID() string {
+	return s.RevisionID
+}
+
+// SetSlug sets the value of Slug.
+func (s *ConnectionPayload) SetSlug(val OptString) {
+	s.Slug = val
+}
+
+// SetProtocol sets the value of Protocol.
+func (s *ConnectionPayload) SetProtocol(val OptString) {
+	s.Protocol = val
+}
+
+// SetTemplate sets the value of Template.
+func (s *ConnectionPayload) SetTemplate(val OptString) {
+	s.Template = val
+}
+
+// SetDisplayName sets the value of DisplayName.
+func (s *ConnectionPayload) SetDisplayName(val OptString) {
+	s.DisplayName = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *ConnectionPayload) SetRevisionID(val string) {
+	s.RevisionID = val
+}
+
 // The sign-in protocol of the connection: `oidc`, with the `oidc` block. A connection without one
 // signs nobody in and only trusts an issuer for Cross App Access (`id_jag`). Fixed for the life of the
 // connection, absent included.
@@ -21730,6 +23235,497 @@ func (*ConnectionResponse) getConnectionRes()                 {}
 func (*ConnectionResponse) getConnectionRevisionRes()         {}
 func (*ConnectionResponse) getPlatformConnectionRes()         {}
 func (*ConnectionResponse) getPlatformConnectionRevisionRes() {}
+
+// Merged schema.
+// Ref: #
+type ConnectionUpdatedEvent struct {
+	// The event ID, in the form `evt_<opaque>`.
+	ID        string    `json:"id"`
+	ProjectID ProjectID `json:"project_id"`
+	// The team the actor operated under when the event was emitted, if any.
+	TeamID OptNilString `json:"team_id"`
+	// Merged property.
+	EventType string `json:"event_type"`
+	// The category of the event.
+	Category ConnectionUpdatedEventCategory `json:"category"`
+	// When the action happened, on the server's clock, to the millisecond.
+	OccurredAt time.Time `json:"occurred_at"`
+	// When the event was stored, on the server's clock, to the millisecond.
+	CreatedAt time.Time `json:"created_at"`
+	// The ID of the actor that triggered the event.
+	ActorID OptNilString `json:"actor_id"`
+	// The kind of actor that triggered the event.
+	ActorType OptNilConnectionUpdatedEventActorType `json:"actor_type"`
+	// The type of resource the event affected.
+	EntityType OptNilString `json:"entity_type"`
+	// The ID of the resource the event affected.
+	EntityID OptNilString `json:"entity_id"`
+	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
+	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
+	// no user.
+	UserID OptNilString `json:"user_id"`
+	// The application or agent that produced the event.
+	ClientID string `json:"client_id"`
+	// The ID of the token in use when the event was emitted, when there was one.
+	TokenID OptString `json:"token_id"`
+	// The kind of delegation. Absent when unset.
+	DelegationType OptConnectionUpdatedEventDelegationType `json:"delegation_type"`
+	DelegationID   OptString                               `json:"delegation_id"`
+	Grantor        OptString                               `json:"grantor"`
+	// A device fingerprint ID that correlates events from the same device.
+	Fingerprint OptString `json:"fingerprint"`
+	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
+	// `request.api` event of a request carries `metadata.client`.
+	RequestID OptNilString `json:"request_id"`
+	// The ID of the session the event belongs to.
+	SessionID OptNilString `json:"session_id"`
+	// An ID that correlates the events of one login flow.
+	FlowID OptNilString `json:"flow_id"`
+	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
+	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
+	// flow to the session and the token it ends with. An invitation shares it with its replacements and
+	// its answer, and a project claim from its start to its completion. The server assigns it and never
+	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
+	// correlates those.
+	CorrelationID OptNilString      `json:"correlation_id"`
+	Metadata      OptEventMetadata  `json:"metadata"`
+	Payload       ConnectionPayload `json:"payload"`
+}
+
+// GetID returns the value of ID.
+func (s *ConnectionUpdatedEvent) GetID() string {
+	return s.ID
+}
+
+// GetProjectID returns the value of ProjectID.
+func (s *ConnectionUpdatedEvent) GetProjectID() ProjectID {
+	return s.ProjectID
+}
+
+// GetTeamID returns the value of TeamID.
+func (s *ConnectionUpdatedEvent) GetTeamID() OptNilString {
+	return s.TeamID
+}
+
+// GetEventType returns the value of EventType.
+func (s *ConnectionUpdatedEvent) GetEventType() string {
+	return s.EventType
+}
+
+// GetCategory returns the value of Category.
+func (s *ConnectionUpdatedEvent) GetCategory() ConnectionUpdatedEventCategory {
+	return s.Category
+}
+
+// GetOccurredAt returns the value of OccurredAt.
+func (s *ConnectionUpdatedEvent) GetOccurredAt() time.Time {
+	return s.OccurredAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *ConnectionUpdatedEvent) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetActorID returns the value of ActorID.
+func (s *ConnectionUpdatedEvent) GetActorID() OptNilString {
+	return s.ActorID
+}
+
+// GetActorType returns the value of ActorType.
+func (s *ConnectionUpdatedEvent) GetActorType() OptNilConnectionUpdatedEventActorType {
+	return s.ActorType
+}
+
+// GetEntityType returns the value of EntityType.
+func (s *ConnectionUpdatedEvent) GetEntityType() OptNilString {
+	return s.EntityType
+}
+
+// GetEntityID returns the value of EntityID.
+func (s *ConnectionUpdatedEvent) GetEntityID() OptNilString {
+	return s.EntityID
+}
+
+// GetUserID returns the value of UserID.
+func (s *ConnectionUpdatedEvent) GetUserID() OptNilString {
+	return s.UserID
+}
+
+// GetClientID returns the value of ClientID.
+func (s *ConnectionUpdatedEvent) GetClientID() string {
+	return s.ClientID
+}
+
+// GetTokenID returns the value of TokenID.
+func (s *ConnectionUpdatedEvent) GetTokenID() OptString {
+	return s.TokenID
+}
+
+// GetDelegationType returns the value of DelegationType.
+func (s *ConnectionUpdatedEvent) GetDelegationType() OptConnectionUpdatedEventDelegationType {
+	return s.DelegationType
+}
+
+// GetDelegationID returns the value of DelegationID.
+func (s *ConnectionUpdatedEvent) GetDelegationID() OptString {
+	return s.DelegationID
+}
+
+// GetGrantor returns the value of Grantor.
+func (s *ConnectionUpdatedEvent) GetGrantor() OptString {
+	return s.Grantor
+}
+
+// GetFingerprint returns the value of Fingerprint.
+func (s *ConnectionUpdatedEvent) GetFingerprint() OptString {
+	return s.Fingerprint
+}
+
+// GetRequestID returns the value of RequestID.
+func (s *ConnectionUpdatedEvent) GetRequestID() OptNilString {
+	return s.RequestID
+}
+
+// GetSessionID returns the value of SessionID.
+func (s *ConnectionUpdatedEvent) GetSessionID() OptNilString {
+	return s.SessionID
+}
+
+// GetFlowID returns the value of FlowID.
+func (s *ConnectionUpdatedEvent) GetFlowID() OptNilString {
+	return s.FlowID
+}
+
+// GetCorrelationID returns the value of CorrelationID.
+func (s *ConnectionUpdatedEvent) GetCorrelationID() OptNilString {
+	return s.CorrelationID
+}
+
+// GetMetadata returns the value of Metadata.
+func (s *ConnectionUpdatedEvent) GetMetadata() OptEventMetadata {
+	return s.Metadata
+}
+
+// GetPayload returns the value of Payload.
+func (s *ConnectionUpdatedEvent) GetPayload() ConnectionPayload {
+	return s.Payload
+}
+
+// SetID sets the value of ID.
+func (s *ConnectionUpdatedEvent) SetID(val string) {
+	s.ID = val
+}
+
+// SetProjectID sets the value of ProjectID.
+func (s *ConnectionUpdatedEvent) SetProjectID(val ProjectID) {
+	s.ProjectID = val
+}
+
+// SetTeamID sets the value of TeamID.
+func (s *ConnectionUpdatedEvent) SetTeamID(val OptNilString) {
+	s.TeamID = val
+}
+
+// SetEventType sets the value of EventType.
+func (s *ConnectionUpdatedEvent) SetEventType(val string) {
+	s.EventType = val
+}
+
+// SetCategory sets the value of Category.
+func (s *ConnectionUpdatedEvent) SetCategory(val ConnectionUpdatedEventCategory) {
+	s.Category = val
+}
+
+// SetOccurredAt sets the value of OccurredAt.
+func (s *ConnectionUpdatedEvent) SetOccurredAt(val time.Time) {
+	s.OccurredAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *ConnectionUpdatedEvent) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetActorID sets the value of ActorID.
+func (s *ConnectionUpdatedEvent) SetActorID(val OptNilString) {
+	s.ActorID = val
+}
+
+// SetActorType sets the value of ActorType.
+func (s *ConnectionUpdatedEvent) SetActorType(val OptNilConnectionUpdatedEventActorType) {
+	s.ActorType = val
+}
+
+// SetEntityType sets the value of EntityType.
+func (s *ConnectionUpdatedEvent) SetEntityType(val OptNilString) {
+	s.EntityType = val
+}
+
+// SetEntityID sets the value of EntityID.
+func (s *ConnectionUpdatedEvent) SetEntityID(val OptNilString) {
+	s.EntityID = val
+}
+
+// SetUserID sets the value of UserID.
+func (s *ConnectionUpdatedEvent) SetUserID(val OptNilString) {
+	s.UserID = val
+}
+
+// SetClientID sets the value of ClientID.
+func (s *ConnectionUpdatedEvent) SetClientID(val string) {
+	s.ClientID = val
+}
+
+// SetTokenID sets the value of TokenID.
+func (s *ConnectionUpdatedEvent) SetTokenID(val OptString) {
+	s.TokenID = val
+}
+
+// SetDelegationType sets the value of DelegationType.
+func (s *ConnectionUpdatedEvent) SetDelegationType(val OptConnectionUpdatedEventDelegationType) {
+	s.DelegationType = val
+}
+
+// SetDelegationID sets the value of DelegationID.
+func (s *ConnectionUpdatedEvent) SetDelegationID(val OptString) {
+	s.DelegationID = val
+}
+
+// SetGrantor sets the value of Grantor.
+func (s *ConnectionUpdatedEvent) SetGrantor(val OptString) {
+	s.Grantor = val
+}
+
+// SetFingerprint sets the value of Fingerprint.
+func (s *ConnectionUpdatedEvent) SetFingerprint(val OptString) {
+	s.Fingerprint = val
+}
+
+// SetRequestID sets the value of RequestID.
+func (s *ConnectionUpdatedEvent) SetRequestID(val OptNilString) {
+	s.RequestID = val
+}
+
+// SetSessionID sets the value of SessionID.
+func (s *ConnectionUpdatedEvent) SetSessionID(val OptNilString) {
+	s.SessionID = val
+}
+
+// SetFlowID sets the value of FlowID.
+func (s *ConnectionUpdatedEvent) SetFlowID(val OptNilString) {
+	s.FlowID = val
+}
+
+// SetCorrelationID sets the value of CorrelationID.
+func (s *ConnectionUpdatedEvent) SetCorrelationID(val OptNilString) {
+	s.CorrelationID = val
+}
+
+// SetMetadata sets the value of Metadata.
+func (s *ConnectionUpdatedEvent) SetMetadata(val OptEventMetadata) {
+	s.Metadata = val
+}
+
+// SetPayload sets the value of Payload.
+func (s *ConnectionUpdatedEvent) SetPayload(val ConnectionPayload) {
+	s.Payload = val
+}
+
+type ConnectionUpdatedEventActorType string
+
+const (
+	ConnectionUpdatedEventActorTypeHuman   ConnectionUpdatedEventActorType = "human"
+	ConnectionUpdatedEventActorTypeService ConnectionUpdatedEventActorType = "service"
+	ConnectionUpdatedEventActorTypeSystem  ConnectionUpdatedEventActorType = "system"
+	ConnectionUpdatedEventActorTypeAgent   ConnectionUpdatedEventActorType = "agent"
+)
+
+// AllValues returns all ConnectionUpdatedEventActorType values.
+func (ConnectionUpdatedEventActorType) AllValues() []ConnectionUpdatedEventActorType {
+	return []ConnectionUpdatedEventActorType{
+		ConnectionUpdatedEventActorTypeHuman,
+		ConnectionUpdatedEventActorTypeService,
+		ConnectionUpdatedEventActorTypeSystem,
+		ConnectionUpdatedEventActorTypeAgent,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionUpdatedEventActorType) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionUpdatedEventActorTypeHuman:
+		return []byte(s), nil
+	case ConnectionUpdatedEventActorTypeService:
+		return []byte(s), nil
+	case ConnectionUpdatedEventActorTypeSystem:
+		return []byte(s), nil
+	case ConnectionUpdatedEventActorTypeAgent:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionUpdatedEventActorType) UnmarshalText(data []byte) error {
+	switch ConnectionUpdatedEventActorType(data) {
+	case ConnectionUpdatedEventActorTypeHuman:
+		*s = ConnectionUpdatedEventActorTypeHuman
+		return nil
+	case ConnectionUpdatedEventActorTypeService:
+		*s = ConnectionUpdatedEventActorTypeService
+		return nil
+	case ConnectionUpdatedEventActorTypeSystem:
+		*s = ConnectionUpdatedEventActorTypeSystem
+		return nil
+	case ConnectionUpdatedEventActorTypeAgent:
+		*s = ConnectionUpdatedEventActorTypeAgent
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The category of the event.
+type ConnectionUpdatedEventCategory string
+
+const (
+	ConnectionUpdatedEventCategoryRequest ConnectionUpdatedEventCategory = "request"
+	ConnectionUpdatedEventCategoryAuth    ConnectionUpdatedEventCategory = "auth"
+	ConnectionUpdatedEventCategorySession ConnectionUpdatedEventCategory = "session"
+	ConnectionUpdatedEventCategoryAdmin   ConnectionUpdatedEventCategory = "admin"
+	ConnectionUpdatedEventCategoryEntity  ConnectionUpdatedEventCategory = "entity"
+	ConnectionUpdatedEventCategorySignal  ConnectionUpdatedEventCategory = "signal"
+	ConnectionUpdatedEventCategoryPolicy  ConnectionUpdatedEventCategory = "policy"
+	ConnectionUpdatedEventCategoryAuthz   ConnectionUpdatedEventCategory = "authz"
+)
+
+// AllValues returns all ConnectionUpdatedEventCategory values.
+func (ConnectionUpdatedEventCategory) AllValues() []ConnectionUpdatedEventCategory {
+	return []ConnectionUpdatedEventCategory{
+		ConnectionUpdatedEventCategoryRequest,
+		ConnectionUpdatedEventCategoryAuth,
+		ConnectionUpdatedEventCategorySession,
+		ConnectionUpdatedEventCategoryAdmin,
+		ConnectionUpdatedEventCategoryEntity,
+		ConnectionUpdatedEventCategorySignal,
+		ConnectionUpdatedEventCategoryPolicy,
+		ConnectionUpdatedEventCategoryAuthz,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionUpdatedEventCategory) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionUpdatedEventCategoryRequest:
+		return []byte(s), nil
+	case ConnectionUpdatedEventCategoryAuth:
+		return []byte(s), nil
+	case ConnectionUpdatedEventCategorySession:
+		return []byte(s), nil
+	case ConnectionUpdatedEventCategoryAdmin:
+		return []byte(s), nil
+	case ConnectionUpdatedEventCategoryEntity:
+		return []byte(s), nil
+	case ConnectionUpdatedEventCategorySignal:
+		return []byte(s), nil
+	case ConnectionUpdatedEventCategoryPolicy:
+		return []byte(s), nil
+	case ConnectionUpdatedEventCategoryAuthz:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionUpdatedEventCategory) UnmarshalText(data []byte) error {
+	switch ConnectionUpdatedEventCategory(data) {
+	case ConnectionUpdatedEventCategoryRequest:
+		*s = ConnectionUpdatedEventCategoryRequest
+		return nil
+	case ConnectionUpdatedEventCategoryAuth:
+		*s = ConnectionUpdatedEventCategoryAuth
+		return nil
+	case ConnectionUpdatedEventCategorySession:
+		*s = ConnectionUpdatedEventCategorySession
+		return nil
+	case ConnectionUpdatedEventCategoryAdmin:
+		*s = ConnectionUpdatedEventCategoryAdmin
+		return nil
+	case ConnectionUpdatedEventCategoryEntity:
+		*s = ConnectionUpdatedEventCategoryEntity
+		return nil
+	case ConnectionUpdatedEventCategorySignal:
+		*s = ConnectionUpdatedEventCategorySignal
+		return nil
+	case ConnectionUpdatedEventCategoryPolicy:
+		*s = ConnectionUpdatedEventCategoryPolicy
+		return nil
+	case ConnectionUpdatedEventCategoryAuthz:
+		*s = ConnectionUpdatedEventCategoryAuthz
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The kind of delegation. Absent when unset.
+type ConnectionUpdatedEventDelegationType string
+
+const (
+	ConnectionUpdatedEventDelegationTypeDirect    ConnectionUpdatedEventDelegationType = "direct"
+	ConnectionUpdatedEventDelegationTypeDelegated ConnectionUpdatedEventDelegationType = "delegated"
+	ConnectionUpdatedEventDelegationTypePatShared ConnectionUpdatedEventDelegationType = "pat_shared"
+	ConnectionUpdatedEventDelegationTypeExchanged ConnectionUpdatedEventDelegationType = "exchanged"
+)
+
+// AllValues returns all ConnectionUpdatedEventDelegationType values.
+func (ConnectionUpdatedEventDelegationType) AllValues() []ConnectionUpdatedEventDelegationType {
+	return []ConnectionUpdatedEventDelegationType{
+		ConnectionUpdatedEventDelegationTypeDirect,
+		ConnectionUpdatedEventDelegationTypeDelegated,
+		ConnectionUpdatedEventDelegationTypePatShared,
+		ConnectionUpdatedEventDelegationTypeExchanged,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConnectionUpdatedEventDelegationType) MarshalText() ([]byte, error) {
+	switch s {
+	case ConnectionUpdatedEventDelegationTypeDirect:
+		return []byte(s), nil
+	case ConnectionUpdatedEventDelegationTypeDelegated:
+		return []byte(s), nil
+	case ConnectionUpdatedEventDelegationTypePatShared:
+		return []byte(s), nil
+	case ConnectionUpdatedEventDelegationTypeExchanged:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConnectionUpdatedEventDelegationType) UnmarshalText(data []byte) error {
+	switch ConnectionUpdatedEventDelegationType(data) {
+	case ConnectionUpdatedEventDelegationTypeDirect:
+		*s = ConnectionUpdatedEventDelegationTypeDirect
+		return nil
+	case ConnectionUpdatedEventDelegationTypeDelegated:
+		*s = ConnectionUpdatedEventDelegationTypeDelegated
+		return nil
+	case ConnectionUpdatedEventDelegationTypePatShared:
+		*s = ConnectionUpdatedEventDelegationTypePatShared
+		return nil
+	case ConnectionUpdatedEventDelegationTypeExchanged:
+		*s = ConnectionUpdatedEventDelegationTypeExchanged
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Maps a verifiable user schema property to its verification source: a claim name (read the claim) or
 // the literal `true` (trust this provider unconditionally). Values starting with `$` are reserved for
@@ -31136,7 +33132,7 @@ type Delegation struct {
 	Grantor string `json:"grantor"`
 	// The identity provider connection with an `id_jag` block whose issuer signed the assertion.
 	// Publishing a new revision of the connection revokes the delegation.
-	IdpID string `json:"idp_id"`
+	ConnectionID string `json:"connection_id"`
 	// The API the delegation is for, by its identifier, as the token's audience names it.
 	Resource OptNilString `json:"resource"`
 	// The scopes the client holds under it.
@@ -31151,8 +33147,8 @@ type Delegation struct {
 	// When it was revoked. Null while it is not.
 	RevokedAt OptNilDateTime `json:"revoked_at"`
 	// Why it was revoked, as `authz.delegation.revoked` records it: `admin_revoked` by `revokeDelegation`,
-	// `idp_revised` when a new revision of its Cross App Access connection was published. Null while it is
-	// not revoked.
+	// `connection_revised` when a new revision of its Cross App Access connection was published. Null
+	// while it is not revoked.
 	RevokedReason OptNilString `json:"revoked_reason"`
 	// Whether the delegation stands at the time of the answer: not revoked and not expired.
 	Active bool `json:"active"`
@@ -31188,9 +33184,9 @@ func (s *Delegation) GetGrantor() string {
 	return s.Grantor
 }
 
-// GetIdpID returns the value of IdpID.
-func (s *Delegation) GetIdpID() string {
-	return s.IdpID
+// GetConnectionID returns the value of ConnectionID.
+func (s *Delegation) GetConnectionID() string {
+	return s.ConnectionID
 }
 
 // GetResource returns the value of Resource.
@@ -31263,9 +33259,9 @@ func (s *Delegation) SetGrantor(val string) {
 	s.Grantor = val
 }
 
-// SetIdpID sets the value of IdpID.
-func (s *Delegation) SetIdpID(val string) {
-	s.IdpID = val
+// SetConnectionID sets the value of ConnectionID.
+func (s *Delegation) SetConnectionID(val string) {
+	s.ConnectionID = val
 }
 
 // SetResource sets the value of Resource.
@@ -31317,7 +33313,7 @@ func (*Delegation) revokePlatformDelegationRes() {}
 //
 //   - `user_id`: the user the client acts for. `equals`.
 //   - `client_id`: the client that acts. `equals`.
-//   - `idp_id`: the identity provider connection with an `id_jag` block whose issuer signed the
+//   - `connection_id`: the identity provider connection with an `id_jag` block whose issuer signed the
 //     assertion. `equals`.
 //   - `resource`: the API's identifier. `equals`.
 //   - `type`: `id_jag`. `equals`.
@@ -31331,15 +33327,15 @@ func (*Delegation) revokePlatformDelegationRes() {}
 type DelegationFilterField string
 
 const (
-	DelegationFilterFieldUserID    DelegationFilterField = "user_id"
-	DelegationFilterFieldClientID  DelegationFilterField = "client_id"
-	DelegationFilterFieldIdpID     DelegationFilterField = "idp_id"
-	DelegationFilterFieldResource  DelegationFilterField = "resource"
-	DelegationFilterFieldType      DelegationFilterField = "type"
-	DelegationFilterFieldIssuer    DelegationFilterField = "issuer"
-	DelegationFilterFieldActive    DelegationFilterField = "active"
-	DelegationFilterFieldCreatedAt DelegationFilterField = "created_at"
-	DelegationFilterFieldExpiresAt DelegationFilterField = "expires_at"
+	DelegationFilterFieldUserID       DelegationFilterField = "user_id"
+	DelegationFilterFieldClientID     DelegationFilterField = "client_id"
+	DelegationFilterFieldConnectionID DelegationFilterField = "connection_id"
+	DelegationFilterFieldResource     DelegationFilterField = "resource"
+	DelegationFilterFieldType         DelegationFilterField = "type"
+	DelegationFilterFieldIssuer       DelegationFilterField = "issuer"
+	DelegationFilterFieldActive       DelegationFilterField = "active"
+	DelegationFilterFieldCreatedAt    DelegationFilterField = "created_at"
+	DelegationFilterFieldExpiresAt    DelegationFilterField = "expires_at"
 )
 
 // AllValues returns all DelegationFilterField values.
@@ -31347,7 +33343,7 @@ func (DelegationFilterField) AllValues() []DelegationFilterField {
 	return []DelegationFilterField{
 		DelegationFilterFieldUserID,
 		DelegationFilterFieldClientID,
-		DelegationFilterFieldIdpID,
+		DelegationFilterFieldConnectionID,
 		DelegationFilterFieldResource,
 		DelegationFilterFieldType,
 		DelegationFilterFieldIssuer,
@@ -31364,7 +33360,7 @@ func (s DelegationFilterField) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case DelegationFilterFieldClientID:
 		return []byte(s), nil
-	case DelegationFilterFieldIdpID:
+	case DelegationFilterFieldConnectionID:
 		return []byte(s), nil
 	case DelegationFilterFieldResource:
 		return []byte(s), nil
@@ -31392,8 +33388,8 @@ func (s *DelegationFilterField) UnmarshalText(data []byte) error {
 	case DelegationFilterFieldClientID:
 		*s = DelegationFilterFieldClientID
 		return nil
-	case DelegationFilterFieldIdpID:
-		*s = DelegationFilterFieldIdpID
+	case DelegationFilterFieldConnectionID:
+		*s = DelegationFilterFieldConnectionID
 		return nil
 	case DelegationFilterFieldResource:
 		*s = DelegationFilterFieldResource
@@ -36562,15 +38558,15 @@ type Event struct {
 	BrandingCreatedEvent                BrandingCreatedEvent
 	ClaimChallengeCreatedEvent          ClaimChallengeCreatedEvent
 	ClaimCompletedEvent                 ClaimCompletedEvent
+	ConnectionCreatedEvent              ConnectionCreatedEvent
+	ConnectionIdentityLinkCreatedEvent  ConnectionIdentityLinkCreatedEvent
+	ConnectionUpdatedEvent              ConnectionUpdatedEvent
 	DeploymentCreatedEvent              DeploymentCreatedEvent
 	FlowSignupChallengeConsumedEvent    FlowSignupChallengeConsumedEvent
 	FlowSignupChallengeIssuedEvent      FlowSignupChallengeIssuedEvent
 	FlowdefCreatedEvent                 FlowdefCreatedEvent
 	FlowdefDeletedEvent                 FlowdefDeletedEvent
 	FlowdefUpdatedEvent                 FlowdefUpdatedEvent
-	IdpCreatedEvent                     IdpCreatedEvent
-	IdpIdentityLinkCreatedEvent         IdpIdentityLinkCreatedEvent
-	IdpUpdatedEvent                     IdpUpdatedEvent
 	InvitationAcceptedEvent             InvitationAcceptedEvent
 	InvitationCancelledEvent            InvitationCancelledEvent
 	InvitationCreatedEvent              InvitationCreatedEvent
@@ -36638,15 +38634,15 @@ const (
 	BrandingCreatedEventEvent                EventType = "branding.created"
 	ClaimChallengeCreatedEventEvent          EventType = "claim.challenge_created"
 	ClaimCompletedEventEvent                 EventType = "claim.completed"
+	ConnectionCreatedEventEvent              EventType = "connection.created"
+	ConnectionIdentityLinkCreatedEventEvent  EventType = "connection.identity_link.created"
+	ConnectionUpdatedEventEvent              EventType = "connection.updated"
 	DeploymentCreatedEventEvent              EventType = "deployment.created"
 	FlowSignupChallengeConsumedEventEvent    EventType = "flow.signup_challenge.consumed"
 	FlowSignupChallengeIssuedEventEvent      EventType = "flow.signup_challenge.issued"
 	FlowdefCreatedEventEvent                 EventType = "flowdef.created"
 	FlowdefDeletedEventEvent                 EventType = "flowdef.deleted"
 	FlowdefUpdatedEventEvent                 EventType = "flowdef.updated"
-	IdpCreatedEventEvent                     EventType = "idp.created"
-	IdpIdentityLinkCreatedEventEvent         EventType = "idp.identity_link.created"
-	IdpUpdatedEventEvent                     EventType = "idp.updated"
 	InvitationAcceptedEventEvent             EventType = "invitation.accepted"
 	InvitationCancelledEventEvent            EventType = "invitation.cancelled"
 	InvitationCreatedEventEvent              EventType = "invitation.created"
@@ -36777,6 +38773,17 @@ func (s Event) IsClaimChallengeCreatedEvent() bool { return s.Type == ClaimChall
 // IsClaimCompletedEvent reports whether Event is ClaimCompletedEvent.
 func (s Event) IsClaimCompletedEvent() bool { return s.Type == ClaimCompletedEventEvent }
 
+// IsConnectionCreatedEvent reports whether Event is ConnectionCreatedEvent.
+func (s Event) IsConnectionCreatedEvent() bool { return s.Type == ConnectionCreatedEventEvent }
+
+// IsConnectionIdentityLinkCreatedEvent reports whether Event is ConnectionIdentityLinkCreatedEvent.
+func (s Event) IsConnectionIdentityLinkCreatedEvent() bool {
+	return s.Type == ConnectionIdentityLinkCreatedEventEvent
+}
+
+// IsConnectionUpdatedEvent reports whether Event is ConnectionUpdatedEvent.
+func (s Event) IsConnectionUpdatedEvent() bool { return s.Type == ConnectionUpdatedEventEvent }
+
 // IsDeploymentCreatedEvent reports whether Event is DeploymentCreatedEvent.
 func (s Event) IsDeploymentCreatedEvent() bool { return s.Type == DeploymentCreatedEventEvent }
 
@@ -36798,17 +38805,6 @@ func (s Event) IsFlowdefDeletedEvent() bool { return s.Type == FlowdefDeletedEve
 
 // IsFlowdefUpdatedEvent reports whether Event is FlowdefUpdatedEvent.
 func (s Event) IsFlowdefUpdatedEvent() bool { return s.Type == FlowdefUpdatedEventEvent }
-
-// IsIdpCreatedEvent reports whether Event is IdpCreatedEvent.
-func (s Event) IsIdpCreatedEvent() bool { return s.Type == IdpCreatedEventEvent }
-
-// IsIdpIdentityLinkCreatedEvent reports whether Event is IdpIdentityLinkCreatedEvent.
-func (s Event) IsIdpIdentityLinkCreatedEvent() bool {
-	return s.Type == IdpIdentityLinkCreatedEventEvent
-}
-
-// IsIdpUpdatedEvent reports whether Event is IdpUpdatedEvent.
-func (s Event) IsIdpUpdatedEvent() bool { return s.Type == IdpUpdatedEventEvent }
 
 // IsInvitationAcceptedEvent reports whether Event is InvitationAcceptedEvent.
 func (s Event) IsInvitationAcceptedEvent() bool { return s.Type == InvitationAcceptedEventEvent }
@@ -37440,6 +39436,69 @@ func NewClaimCompletedEventEvent(v ClaimCompletedEvent) Event {
 	return s
 }
 
+// SetConnectionCreatedEvent sets Event to ConnectionCreatedEvent.
+func (s *Event) SetConnectionCreatedEvent(v ConnectionCreatedEvent) {
+	s.Type = ConnectionCreatedEventEvent
+	s.ConnectionCreatedEvent = v
+}
+
+// GetConnectionCreatedEvent returns ConnectionCreatedEvent and true boolean if Event is ConnectionCreatedEvent.
+func (s Event) GetConnectionCreatedEvent() (v ConnectionCreatedEvent, ok bool) {
+	if !s.IsConnectionCreatedEvent() {
+		return v, false
+	}
+	return s.ConnectionCreatedEvent, true
+}
+
+// NewConnectionCreatedEventEvent returns new Event from ConnectionCreatedEvent.
+func NewConnectionCreatedEventEvent(v ConnectionCreatedEvent) Event {
+	var s Event
+	s.SetConnectionCreatedEvent(v)
+	return s
+}
+
+// SetConnectionIdentityLinkCreatedEvent sets Event to ConnectionIdentityLinkCreatedEvent.
+func (s *Event) SetConnectionIdentityLinkCreatedEvent(v ConnectionIdentityLinkCreatedEvent) {
+	s.Type = ConnectionIdentityLinkCreatedEventEvent
+	s.ConnectionIdentityLinkCreatedEvent = v
+}
+
+// GetConnectionIdentityLinkCreatedEvent returns ConnectionIdentityLinkCreatedEvent and true boolean if Event is ConnectionIdentityLinkCreatedEvent.
+func (s Event) GetConnectionIdentityLinkCreatedEvent() (v ConnectionIdentityLinkCreatedEvent, ok bool) {
+	if !s.IsConnectionIdentityLinkCreatedEvent() {
+		return v, false
+	}
+	return s.ConnectionIdentityLinkCreatedEvent, true
+}
+
+// NewConnectionIdentityLinkCreatedEventEvent returns new Event from ConnectionIdentityLinkCreatedEvent.
+func NewConnectionIdentityLinkCreatedEventEvent(v ConnectionIdentityLinkCreatedEvent) Event {
+	var s Event
+	s.SetConnectionIdentityLinkCreatedEvent(v)
+	return s
+}
+
+// SetConnectionUpdatedEvent sets Event to ConnectionUpdatedEvent.
+func (s *Event) SetConnectionUpdatedEvent(v ConnectionUpdatedEvent) {
+	s.Type = ConnectionUpdatedEventEvent
+	s.ConnectionUpdatedEvent = v
+}
+
+// GetConnectionUpdatedEvent returns ConnectionUpdatedEvent and true boolean if Event is ConnectionUpdatedEvent.
+func (s Event) GetConnectionUpdatedEvent() (v ConnectionUpdatedEvent, ok bool) {
+	if !s.IsConnectionUpdatedEvent() {
+		return v, false
+	}
+	return s.ConnectionUpdatedEvent, true
+}
+
+// NewConnectionUpdatedEventEvent returns new Event from ConnectionUpdatedEvent.
+func NewConnectionUpdatedEventEvent(v ConnectionUpdatedEvent) Event {
+	var s Event
+	s.SetConnectionUpdatedEvent(v)
+	return s
+}
+
 // SetDeploymentCreatedEvent sets Event to DeploymentCreatedEvent.
 func (s *Event) SetDeploymentCreatedEvent(v DeploymentCreatedEvent) {
 	s.Type = DeploymentCreatedEventEvent
@@ -37563,69 +39622,6 @@ func (s Event) GetFlowdefUpdatedEvent() (v FlowdefUpdatedEvent, ok bool) {
 func NewFlowdefUpdatedEventEvent(v FlowdefUpdatedEvent) Event {
 	var s Event
 	s.SetFlowdefUpdatedEvent(v)
-	return s
-}
-
-// SetIdpCreatedEvent sets Event to IdpCreatedEvent.
-func (s *Event) SetIdpCreatedEvent(v IdpCreatedEvent) {
-	s.Type = IdpCreatedEventEvent
-	s.IdpCreatedEvent = v
-}
-
-// GetIdpCreatedEvent returns IdpCreatedEvent and true boolean if Event is IdpCreatedEvent.
-func (s Event) GetIdpCreatedEvent() (v IdpCreatedEvent, ok bool) {
-	if !s.IsIdpCreatedEvent() {
-		return v, false
-	}
-	return s.IdpCreatedEvent, true
-}
-
-// NewIdpCreatedEventEvent returns new Event from IdpCreatedEvent.
-func NewIdpCreatedEventEvent(v IdpCreatedEvent) Event {
-	var s Event
-	s.SetIdpCreatedEvent(v)
-	return s
-}
-
-// SetIdpIdentityLinkCreatedEvent sets Event to IdpIdentityLinkCreatedEvent.
-func (s *Event) SetIdpIdentityLinkCreatedEvent(v IdpIdentityLinkCreatedEvent) {
-	s.Type = IdpIdentityLinkCreatedEventEvent
-	s.IdpIdentityLinkCreatedEvent = v
-}
-
-// GetIdpIdentityLinkCreatedEvent returns IdpIdentityLinkCreatedEvent and true boolean if Event is IdpIdentityLinkCreatedEvent.
-func (s Event) GetIdpIdentityLinkCreatedEvent() (v IdpIdentityLinkCreatedEvent, ok bool) {
-	if !s.IsIdpIdentityLinkCreatedEvent() {
-		return v, false
-	}
-	return s.IdpIdentityLinkCreatedEvent, true
-}
-
-// NewIdpIdentityLinkCreatedEventEvent returns new Event from IdpIdentityLinkCreatedEvent.
-func NewIdpIdentityLinkCreatedEventEvent(v IdpIdentityLinkCreatedEvent) Event {
-	var s Event
-	s.SetIdpIdentityLinkCreatedEvent(v)
-	return s
-}
-
-// SetIdpUpdatedEvent sets Event to IdpUpdatedEvent.
-func (s *Event) SetIdpUpdatedEvent(v IdpUpdatedEvent) {
-	s.Type = IdpUpdatedEventEvent
-	s.IdpUpdatedEvent = v
-}
-
-// GetIdpUpdatedEvent returns IdpUpdatedEvent and true boolean if Event is IdpUpdatedEvent.
-func (s Event) GetIdpUpdatedEvent() (v IdpUpdatedEvent, ok bool) {
-	if !s.IsIdpUpdatedEvent() {
-		return v, false
-	}
-	return s.IdpUpdatedEvent, true
-}
-
-// NewIdpUpdatedEventEvent returns new Event from IdpUpdatedEvent.
-func NewIdpUpdatedEventEvent(v IdpUpdatedEvent) Event {
-	var s Event
-	s.SetIdpUpdatedEvent(v)
 	return s
 }
 
@@ -47009,7 +49005,7 @@ type GetConnectionForbidden struct {
 	Type                  GetConnectionForbiddenType
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
-	IdpPermissionDenied   IdpPermissionDenied
+	ConnPermissionDenied  ConnPermissionDenied
 }
 
 // GetConnectionForbiddenType is oneOf type of GetConnectionForbidden.
@@ -47019,7 +49015,7 @@ type GetConnectionForbiddenType string
 const (
 	AuthProjectMismatchGetConnectionForbidden   GetConnectionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetConnectionForbidden GetConnectionForbiddenType = "auth.scope_insufficient"
-	IdpPermissionDeniedGetConnectionForbidden   GetConnectionForbiddenType = "idp.permission_denied"
+	ConnPermissionDeniedGetConnectionForbidden  GetConnectionForbiddenType = "conn.permission_denied"
 )
 
 // IsAuthProjectMismatch reports whether GetConnectionForbidden is AuthProjectMismatch.
@@ -47032,9 +49028,9 @@ func (s GetConnectionForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientGetConnectionForbidden
 }
 
-// IsIdpPermissionDenied reports whether GetConnectionForbidden is IdpPermissionDenied.
-func (s GetConnectionForbidden) IsIdpPermissionDenied() bool {
-	return s.Type == IdpPermissionDeniedGetConnectionForbidden
+// IsConnPermissionDenied reports whether GetConnectionForbidden is ConnPermissionDenied.
+func (s GetConnectionForbidden) IsConnPermissionDenied() bool {
+	return s.Type == ConnPermissionDeniedGetConnectionForbidden
 }
 
 // SetAuthProjectMismatch sets GetConnectionForbidden to AuthProjectMismatch.
@@ -47079,24 +49075,24 @@ func NewAuthScopeInsufficientGetConnectionForbidden(v AuthScopeInsufficient) Get
 	return s
 }
 
-// SetIdpPermissionDenied sets GetConnectionForbidden to IdpPermissionDenied.
-func (s *GetConnectionForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
-	s.Type = IdpPermissionDeniedGetConnectionForbidden
-	s.IdpPermissionDenied = v
+// SetConnPermissionDenied sets GetConnectionForbidden to ConnPermissionDenied.
+func (s *GetConnectionForbidden) SetConnPermissionDenied(v ConnPermissionDenied) {
+	s.Type = ConnPermissionDeniedGetConnectionForbidden
+	s.ConnPermissionDenied = v
 }
 
-// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if GetConnectionForbidden is IdpPermissionDenied.
-func (s GetConnectionForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
-	if !s.IsIdpPermissionDenied() {
+// GetConnPermissionDenied returns ConnPermissionDenied and true boolean if GetConnectionForbidden is ConnPermissionDenied.
+func (s GetConnectionForbidden) GetConnPermissionDenied() (v ConnPermissionDenied, ok bool) {
+	if !s.IsConnPermissionDenied() {
 		return v, false
 	}
-	return s.IdpPermissionDenied, true
+	return s.ConnPermissionDenied, true
 }
 
-// NewIdpPermissionDeniedGetConnectionForbidden returns new GetConnectionForbidden from IdpPermissionDenied.
-func NewIdpPermissionDeniedGetConnectionForbidden(v IdpPermissionDenied) GetConnectionForbidden {
+// NewConnPermissionDeniedGetConnectionForbidden returns new GetConnectionForbidden from ConnPermissionDenied.
+func NewConnPermissionDeniedGetConnectionForbidden(v ConnPermissionDenied) GetConnectionForbidden {
 	var s GetConnectionForbidden
-	s.SetIdpPermissionDenied(v)
+	s.SetConnPermissionDenied(v)
 	return s
 }
 
@@ -47106,8 +49102,8 @@ func (*GetConnectionForbidden) getPlatformConnectionRes() {}
 // GetConnectionNotFound represents sum type.
 type GetConnectionNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type        GetConnectionNotFoundType
-	IdpNotFound IdpNotFound
+	Type         GetConnectionNotFoundType
+	ConnNotFound ConnNotFound
 }
 
 // GetConnectionNotFoundType is oneOf type of GetConnectionNotFound.
@@ -47115,32 +49111,32 @@ type GetConnectionNotFoundType string
 
 // Possible values for GetConnectionNotFoundType.
 const (
-	IdpNotFoundGetConnectionNotFound GetConnectionNotFoundType = "idp.not_found"
+	ConnNotFoundGetConnectionNotFound GetConnectionNotFoundType = "conn.not_found"
 )
 
-// IsIdpNotFound reports whether GetConnectionNotFound is IdpNotFound.
-func (s GetConnectionNotFound) IsIdpNotFound() bool {
-	return s.Type == IdpNotFoundGetConnectionNotFound
+// IsConnNotFound reports whether GetConnectionNotFound is ConnNotFound.
+func (s GetConnectionNotFound) IsConnNotFound() bool {
+	return s.Type == ConnNotFoundGetConnectionNotFound
 }
 
-// SetIdpNotFound sets GetConnectionNotFound to IdpNotFound.
-func (s *GetConnectionNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundGetConnectionNotFound
-	s.IdpNotFound = v
+// SetConnNotFound sets GetConnectionNotFound to ConnNotFound.
+func (s *GetConnectionNotFound) SetConnNotFound(v ConnNotFound) {
+	s.Type = ConnNotFoundGetConnectionNotFound
+	s.ConnNotFound = v
 }
 
-// GetIdpNotFound returns IdpNotFound and true boolean if GetConnectionNotFound is IdpNotFound.
-func (s GetConnectionNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
+// GetConnNotFound returns ConnNotFound and true boolean if GetConnectionNotFound is ConnNotFound.
+func (s GetConnectionNotFound) GetConnNotFound() (v ConnNotFound, ok bool) {
+	if !s.IsConnNotFound() {
 		return v, false
 	}
-	return s.IdpNotFound, true
+	return s.ConnNotFound, true
 }
 
-// NewIdpNotFoundGetConnectionNotFound returns new GetConnectionNotFound from IdpNotFound.
-func NewIdpNotFoundGetConnectionNotFound(v IdpNotFound) GetConnectionNotFound {
+// NewConnNotFoundGetConnectionNotFound returns new GetConnectionNotFound from ConnNotFound.
+func NewConnNotFoundGetConnectionNotFound(v ConnNotFound) GetConnectionNotFound {
 	var s GetConnectionNotFound
-	s.SetIdpNotFound(v)
+	s.SetConnNotFound(v)
 	return s
 }
 
@@ -47153,7 +49149,7 @@ type GetConnectionRevisionForbidden struct {
 	Type                  GetConnectionRevisionForbiddenType
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
-	IdpPermissionDenied   IdpPermissionDenied
+	ConnPermissionDenied  ConnPermissionDenied
 }
 
 // GetConnectionRevisionForbiddenType is oneOf type of GetConnectionRevisionForbidden.
@@ -47163,7 +49159,7 @@ type GetConnectionRevisionForbiddenType string
 const (
 	AuthProjectMismatchGetConnectionRevisionForbidden   GetConnectionRevisionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientGetConnectionRevisionForbidden GetConnectionRevisionForbiddenType = "auth.scope_insufficient"
-	IdpPermissionDeniedGetConnectionRevisionForbidden   GetConnectionRevisionForbiddenType = "idp.permission_denied"
+	ConnPermissionDeniedGetConnectionRevisionForbidden  GetConnectionRevisionForbiddenType = "conn.permission_denied"
 )
 
 // IsAuthProjectMismatch reports whether GetConnectionRevisionForbidden is AuthProjectMismatch.
@@ -47176,9 +49172,9 @@ func (s GetConnectionRevisionForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientGetConnectionRevisionForbidden
 }
 
-// IsIdpPermissionDenied reports whether GetConnectionRevisionForbidden is IdpPermissionDenied.
-func (s GetConnectionRevisionForbidden) IsIdpPermissionDenied() bool {
-	return s.Type == IdpPermissionDeniedGetConnectionRevisionForbidden
+// IsConnPermissionDenied reports whether GetConnectionRevisionForbidden is ConnPermissionDenied.
+func (s GetConnectionRevisionForbidden) IsConnPermissionDenied() bool {
+	return s.Type == ConnPermissionDeniedGetConnectionRevisionForbidden
 }
 
 // SetAuthProjectMismatch sets GetConnectionRevisionForbidden to AuthProjectMismatch.
@@ -47223,24 +49219,24 @@ func NewAuthScopeInsufficientGetConnectionRevisionForbidden(v AuthScopeInsuffici
 	return s
 }
 
-// SetIdpPermissionDenied sets GetConnectionRevisionForbidden to IdpPermissionDenied.
-func (s *GetConnectionRevisionForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
-	s.Type = IdpPermissionDeniedGetConnectionRevisionForbidden
-	s.IdpPermissionDenied = v
+// SetConnPermissionDenied sets GetConnectionRevisionForbidden to ConnPermissionDenied.
+func (s *GetConnectionRevisionForbidden) SetConnPermissionDenied(v ConnPermissionDenied) {
+	s.Type = ConnPermissionDeniedGetConnectionRevisionForbidden
+	s.ConnPermissionDenied = v
 }
 
-// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if GetConnectionRevisionForbidden is IdpPermissionDenied.
-func (s GetConnectionRevisionForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
-	if !s.IsIdpPermissionDenied() {
+// GetConnPermissionDenied returns ConnPermissionDenied and true boolean if GetConnectionRevisionForbidden is ConnPermissionDenied.
+func (s GetConnectionRevisionForbidden) GetConnPermissionDenied() (v ConnPermissionDenied, ok bool) {
+	if !s.IsConnPermissionDenied() {
 		return v, false
 	}
-	return s.IdpPermissionDenied, true
+	return s.ConnPermissionDenied, true
 }
 
-// NewIdpPermissionDeniedGetConnectionRevisionForbidden returns new GetConnectionRevisionForbidden from IdpPermissionDenied.
-func NewIdpPermissionDeniedGetConnectionRevisionForbidden(v IdpPermissionDenied) GetConnectionRevisionForbidden {
+// NewConnPermissionDeniedGetConnectionRevisionForbidden returns new GetConnectionRevisionForbidden from ConnPermissionDenied.
+func NewConnPermissionDeniedGetConnectionRevisionForbidden(v ConnPermissionDenied) GetConnectionRevisionForbidden {
 	var s GetConnectionRevisionForbidden
-	s.SetIdpPermissionDenied(v)
+	s.SetConnPermissionDenied(v)
 	return s
 }
 
@@ -47250,8 +49246,8 @@ func (*GetConnectionRevisionForbidden) getPlatformConnectionRevisionRes() {}
 // GetConnectionRevisionNotFound represents sum type.
 type GetConnectionRevisionNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type        GetConnectionRevisionNotFoundType
-	IdpNotFound IdpNotFound
+	Type         GetConnectionRevisionNotFoundType
+	ConnNotFound ConnNotFound
 }
 
 // GetConnectionRevisionNotFoundType is oneOf type of GetConnectionRevisionNotFound.
@@ -47259,32 +49255,32 @@ type GetConnectionRevisionNotFoundType string
 
 // Possible values for GetConnectionRevisionNotFoundType.
 const (
-	IdpNotFoundGetConnectionRevisionNotFound GetConnectionRevisionNotFoundType = "idp.not_found"
+	ConnNotFoundGetConnectionRevisionNotFound GetConnectionRevisionNotFoundType = "conn.not_found"
 )
 
-// IsIdpNotFound reports whether GetConnectionRevisionNotFound is IdpNotFound.
-func (s GetConnectionRevisionNotFound) IsIdpNotFound() bool {
-	return s.Type == IdpNotFoundGetConnectionRevisionNotFound
+// IsConnNotFound reports whether GetConnectionRevisionNotFound is ConnNotFound.
+func (s GetConnectionRevisionNotFound) IsConnNotFound() bool {
+	return s.Type == ConnNotFoundGetConnectionRevisionNotFound
 }
 
-// SetIdpNotFound sets GetConnectionRevisionNotFound to IdpNotFound.
-func (s *GetConnectionRevisionNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundGetConnectionRevisionNotFound
-	s.IdpNotFound = v
+// SetConnNotFound sets GetConnectionRevisionNotFound to ConnNotFound.
+func (s *GetConnectionRevisionNotFound) SetConnNotFound(v ConnNotFound) {
+	s.Type = ConnNotFoundGetConnectionRevisionNotFound
+	s.ConnNotFound = v
 }
 
-// GetIdpNotFound returns IdpNotFound and true boolean if GetConnectionRevisionNotFound is IdpNotFound.
-func (s GetConnectionRevisionNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
+// GetConnNotFound returns ConnNotFound and true boolean if GetConnectionRevisionNotFound is ConnNotFound.
+func (s GetConnectionRevisionNotFound) GetConnNotFound() (v ConnNotFound, ok bool) {
+	if !s.IsConnNotFound() {
 		return v, false
 	}
-	return s.IdpNotFound, true
+	return s.ConnNotFound, true
 }
 
-// NewIdpNotFoundGetConnectionRevisionNotFound returns new GetConnectionRevisionNotFound from IdpNotFound.
-func NewIdpNotFoundGetConnectionRevisionNotFound(v IdpNotFound) GetConnectionRevisionNotFound {
+// NewConnNotFoundGetConnectionRevisionNotFound returns new GetConnectionRevisionNotFound from ConnNotFound.
+func NewConnNotFoundGetConnectionRevisionNotFound(v ConnNotFound) GetConnectionRevisionNotFound {
 	var s GetConnectionRevisionNotFound
-	s.SetIdpNotFound(v)
+	s.SetConnNotFound(v)
 	return s
 }
 
@@ -48364,18 +50360,18 @@ func (*GetFlowStepGone) getFlowStepRes() {}
 // GetFlowStepInternalServerError represents sum type.
 type GetFlowStepInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                    GetFlowStepInternalServerErrorType
-	EncKeyDecryptFailed     EncKeyDecryptFailed
-	EncKeyEncryptFailed     EncKeyEncryptFailed
-	EncKeyNotFound          EncKeyNotFound
-	FlowIntegrity           FlowIntegrity
-	IdpEndpointCleartext    IdpEndpointCleartext
-	IdpEndpointsPartial     IdpEndpointsPartial
-	IdpProtocolBlockMissing IdpProtocolBlockMissing
-	IdpScopesMissingOpenid  IdpScopesMissingOpenid
-	Internal                Internal
-	TknInvalid              TknInvalid
-	EncKeyUnknownAlg        EncKeyUnknownAlg
+	Type                     GetFlowStepInternalServerErrorType
+	EncKeyDecryptFailed      EncKeyDecryptFailed
+	EncKeyEncryptFailed      EncKeyEncryptFailed
+	EncKeyNotFound           EncKeyNotFound
+	FlowIntegrity            FlowIntegrity
+	ConnEndpointCleartext    ConnEndpointCleartext
+	ConnEndpointsPartial     ConnEndpointsPartial
+	ConnProtocolBlockMissing ConnProtocolBlockMissing
+	ConnScopesMissingOpenid  ConnScopesMissingOpenid
+	Internal                 Internal
+	TknInvalid               TknInvalid
+	EncKeyUnknownAlg         EncKeyUnknownAlg
 }
 
 // GetFlowStepInternalServerErrorType is oneOf type of GetFlowStepInternalServerError.
@@ -48383,17 +50379,17 @@ type GetFlowStepInternalServerErrorType string
 
 // Possible values for GetFlowStepInternalServerErrorType.
 const (
-	EncKeyDecryptFailedGetFlowStepInternalServerError     GetFlowStepInternalServerErrorType = "enc_key.decrypt_failed"
-	EncKeyEncryptFailedGetFlowStepInternalServerError     GetFlowStepInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundGetFlowStepInternalServerError          GetFlowStepInternalServerErrorType = "enc_key.not_found"
-	FlowIntegrityGetFlowStepInternalServerError           GetFlowStepInternalServerErrorType = "flow.integrity"
-	IdpEndpointCleartextGetFlowStepInternalServerError    GetFlowStepInternalServerErrorType = "idp.endpoint_cleartext"
-	IdpEndpointsPartialGetFlowStepInternalServerError     GetFlowStepInternalServerErrorType = "idp.endpoints_partial"
-	IdpProtocolBlockMissingGetFlowStepInternalServerError GetFlowStepInternalServerErrorType = "idp.protocol_block_missing"
-	IdpScopesMissingOpenidGetFlowStepInternalServerError  GetFlowStepInternalServerErrorType = "idp.scopes_missing_openid"
-	InternalGetFlowStepInternalServerError                GetFlowStepInternalServerErrorType = "internal"
-	TknInvalidGetFlowStepInternalServerError              GetFlowStepInternalServerErrorType = "tkn.invalid"
-	EncKeyUnknownAlgGetFlowStepInternalServerError        GetFlowStepInternalServerErrorType = "enc_key.unknown_alg"
+	EncKeyDecryptFailedGetFlowStepInternalServerError      GetFlowStepInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedGetFlowStepInternalServerError      GetFlowStepInternalServerErrorType = "enc_key.encrypt_failed"
+	EncKeyNotFoundGetFlowStepInternalServerError           GetFlowStepInternalServerErrorType = "enc_key.not_found"
+	FlowIntegrityGetFlowStepInternalServerError            GetFlowStepInternalServerErrorType = "flow.integrity"
+	ConnEndpointCleartextGetFlowStepInternalServerError    GetFlowStepInternalServerErrorType = "conn.endpoint_cleartext"
+	ConnEndpointsPartialGetFlowStepInternalServerError     GetFlowStepInternalServerErrorType = "conn.endpoints_partial"
+	ConnProtocolBlockMissingGetFlowStepInternalServerError GetFlowStepInternalServerErrorType = "conn.protocol_block_missing"
+	ConnScopesMissingOpenidGetFlowStepInternalServerError  GetFlowStepInternalServerErrorType = "conn.scopes_missing_openid"
+	InternalGetFlowStepInternalServerError                 GetFlowStepInternalServerErrorType = "internal"
+	TknInvalidGetFlowStepInternalServerError               GetFlowStepInternalServerErrorType = "tkn.invalid"
+	EncKeyUnknownAlgGetFlowStepInternalServerError         GetFlowStepInternalServerErrorType = "enc_key.unknown_alg"
 )
 
 // IsEncKeyDecryptFailed reports whether GetFlowStepInternalServerError is EncKeyDecryptFailed.
@@ -48416,24 +50412,24 @@ func (s GetFlowStepInternalServerError) IsFlowIntegrity() bool {
 	return s.Type == FlowIntegrityGetFlowStepInternalServerError
 }
 
-// IsIdpEndpointCleartext reports whether GetFlowStepInternalServerError is IdpEndpointCleartext.
-func (s GetFlowStepInternalServerError) IsIdpEndpointCleartext() bool {
-	return s.Type == IdpEndpointCleartextGetFlowStepInternalServerError
+// IsConnEndpointCleartext reports whether GetFlowStepInternalServerError is ConnEndpointCleartext.
+func (s GetFlowStepInternalServerError) IsConnEndpointCleartext() bool {
+	return s.Type == ConnEndpointCleartextGetFlowStepInternalServerError
 }
 
-// IsIdpEndpointsPartial reports whether GetFlowStepInternalServerError is IdpEndpointsPartial.
-func (s GetFlowStepInternalServerError) IsIdpEndpointsPartial() bool {
-	return s.Type == IdpEndpointsPartialGetFlowStepInternalServerError
+// IsConnEndpointsPartial reports whether GetFlowStepInternalServerError is ConnEndpointsPartial.
+func (s GetFlowStepInternalServerError) IsConnEndpointsPartial() bool {
+	return s.Type == ConnEndpointsPartialGetFlowStepInternalServerError
 }
 
-// IsIdpProtocolBlockMissing reports whether GetFlowStepInternalServerError is IdpProtocolBlockMissing.
-func (s GetFlowStepInternalServerError) IsIdpProtocolBlockMissing() bool {
-	return s.Type == IdpProtocolBlockMissingGetFlowStepInternalServerError
+// IsConnProtocolBlockMissing reports whether GetFlowStepInternalServerError is ConnProtocolBlockMissing.
+func (s GetFlowStepInternalServerError) IsConnProtocolBlockMissing() bool {
+	return s.Type == ConnProtocolBlockMissingGetFlowStepInternalServerError
 }
 
-// IsIdpScopesMissingOpenid reports whether GetFlowStepInternalServerError is IdpScopesMissingOpenid.
-func (s GetFlowStepInternalServerError) IsIdpScopesMissingOpenid() bool {
-	return s.Type == IdpScopesMissingOpenidGetFlowStepInternalServerError
+// IsConnScopesMissingOpenid reports whether GetFlowStepInternalServerError is ConnScopesMissingOpenid.
+func (s GetFlowStepInternalServerError) IsConnScopesMissingOpenid() bool {
+	return s.Type == ConnScopesMissingOpenidGetFlowStepInternalServerError
 }
 
 // IsInternal reports whether GetFlowStepInternalServerError is Internal.
@@ -48535,87 +50531,87 @@ func NewFlowIntegrityGetFlowStepInternalServerError(v FlowIntegrity) GetFlowStep
 	return s
 }
 
-// SetIdpEndpointCleartext sets GetFlowStepInternalServerError to IdpEndpointCleartext.
-func (s *GetFlowStepInternalServerError) SetIdpEndpointCleartext(v IdpEndpointCleartext) {
-	s.Type = IdpEndpointCleartextGetFlowStepInternalServerError
-	s.IdpEndpointCleartext = v
+// SetConnEndpointCleartext sets GetFlowStepInternalServerError to ConnEndpointCleartext.
+func (s *GetFlowStepInternalServerError) SetConnEndpointCleartext(v ConnEndpointCleartext) {
+	s.Type = ConnEndpointCleartextGetFlowStepInternalServerError
+	s.ConnEndpointCleartext = v
 }
 
-// GetIdpEndpointCleartext returns IdpEndpointCleartext and true boolean if GetFlowStepInternalServerError is IdpEndpointCleartext.
-func (s GetFlowStepInternalServerError) GetIdpEndpointCleartext() (v IdpEndpointCleartext, ok bool) {
-	if !s.IsIdpEndpointCleartext() {
+// GetConnEndpointCleartext returns ConnEndpointCleartext and true boolean if GetFlowStepInternalServerError is ConnEndpointCleartext.
+func (s GetFlowStepInternalServerError) GetConnEndpointCleartext() (v ConnEndpointCleartext, ok bool) {
+	if !s.IsConnEndpointCleartext() {
 		return v, false
 	}
-	return s.IdpEndpointCleartext, true
+	return s.ConnEndpointCleartext, true
 }
 
-// NewIdpEndpointCleartextGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from IdpEndpointCleartext.
-func NewIdpEndpointCleartextGetFlowStepInternalServerError(v IdpEndpointCleartext) GetFlowStepInternalServerError {
+// NewConnEndpointCleartextGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ConnEndpointCleartext.
+func NewConnEndpointCleartextGetFlowStepInternalServerError(v ConnEndpointCleartext) GetFlowStepInternalServerError {
 	var s GetFlowStepInternalServerError
-	s.SetIdpEndpointCleartext(v)
+	s.SetConnEndpointCleartext(v)
 	return s
 }
 
-// SetIdpEndpointsPartial sets GetFlowStepInternalServerError to IdpEndpointsPartial.
-func (s *GetFlowStepInternalServerError) SetIdpEndpointsPartial(v IdpEndpointsPartial) {
-	s.Type = IdpEndpointsPartialGetFlowStepInternalServerError
-	s.IdpEndpointsPartial = v
+// SetConnEndpointsPartial sets GetFlowStepInternalServerError to ConnEndpointsPartial.
+func (s *GetFlowStepInternalServerError) SetConnEndpointsPartial(v ConnEndpointsPartial) {
+	s.Type = ConnEndpointsPartialGetFlowStepInternalServerError
+	s.ConnEndpointsPartial = v
 }
 
-// GetIdpEndpointsPartial returns IdpEndpointsPartial and true boolean if GetFlowStepInternalServerError is IdpEndpointsPartial.
-func (s GetFlowStepInternalServerError) GetIdpEndpointsPartial() (v IdpEndpointsPartial, ok bool) {
-	if !s.IsIdpEndpointsPartial() {
+// GetConnEndpointsPartial returns ConnEndpointsPartial and true boolean if GetFlowStepInternalServerError is ConnEndpointsPartial.
+func (s GetFlowStepInternalServerError) GetConnEndpointsPartial() (v ConnEndpointsPartial, ok bool) {
+	if !s.IsConnEndpointsPartial() {
 		return v, false
 	}
-	return s.IdpEndpointsPartial, true
+	return s.ConnEndpointsPartial, true
 }
 
-// NewIdpEndpointsPartialGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from IdpEndpointsPartial.
-func NewIdpEndpointsPartialGetFlowStepInternalServerError(v IdpEndpointsPartial) GetFlowStepInternalServerError {
+// NewConnEndpointsPartialGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ConnEndpointsPartial.
+func NewConnEndpointsPartialGetFlowStepInternalServerError(v ConnEndpointsPartial) GetFlowStepInternalServerError {
 	var s GetFlowStepInternalServerError
-	s.SetIdpEndpointsPartial(v)
+	s.SetConnEndpointsPartial(v)
 	return s
 }
 
-// SetIdpProtocolBlockMissing sets GetFlowStepInternalServerError to IdpProtocolBlockMissing.
-func (s *GetFlowStepInternalServerError) SetIdpProtocolBlockMissing(v IdpProtocolBlockMissing) {
-	s.Type = IdpProtocolBlockMissingGetFlowStepInternalServerError
-	s.IdpProtocolBlockMissing = v
+// SetConnProtocolBlockMissing sets GetFlowStepInternalServerError to ConnProtocolBlockMissing.
+func (s *GetFlowStepInternalServerError) SetConnProtocolBlockMissing(v ConnProtocolBlockMissing) {
+	s.Type = ConnProtocolBlockMissingGetFlowStepInternalServerError
+	s.ConnProtocolBlockMissing = v
 }
 
-// GetIdpProtocolBlockMissing returns IdpProtocolBlockMissing and true boolean if GetFlowStepInternalServerError is IdpProtocolBlockMissing.
-func (s GetFlowStepInternalServerError) GetIdpProtocolBlockMissing() (v IdpProtocolBlockMissing, ok bool) {
-	if !s.IsIdpProtocolBlockMissing() {
+// GetConnProtocolBlockMissing returns ConnProtocolBlockMissing and true boolean if GetFlowStepInternalServerError is ConnProtocolBlockMissing.
+func (s GetFlowStepInternalServerError) GetConnProtocolBlockMissing() (v ConnProtocolBlockMissing, ok bool) {
+	if !s.IsConnProtocolBlockMissing() {
 		return v, false
 	}
-	return s.IdpProtocolBlockMissing, true
+	return s.ConnProtocolBlockMissing, true
 }
 
-// NewIdpProtocolBlockMissingGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from IdpProtocolBlockMissing.
-func NewIdpProtocolBlockMissingGetFlowStepInternalServerError(v IdpProtocolBlockMissing) GetFlowStepInternalServerError {
+// NewConnProtocolBlockMissingGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ConnProtocolBlockMissing.
+func NewConnProtocolBlockMissingGetFlowStepInternalServerError(v ConnProtocolBlockMissing) GetFlowStepInternalServerError {
 	var s GetFlowStepInternalServerError
-	s.SetIdpProtocolBlockMissing(v)
+	s.SetConnProtocolBlockMissing(v)
 	return s
 }
 
-// SetIdpScopesMissingOpenid sets GetFlowStepInternalServerError to IdpScopesMissingOpenid.
-func (s *GetFlowStepInternalServerError) SetIdpScopesMissingOpenid(v IdpScopesMissingOpenid) {
-	s.Type = IdpScopesMissingOpenidGetFlowStepInternalServerError
-	s.IdpScopesMissingOpenid = v
+// SetConnScopesMissingOpenid sets GetFlowStepInternalServerError to ConnScopesMissingOpenid.
+func (s *GetFlowStepInternalServerError) SetConnScopesMissingOpenid(v ConnScopesMissingOpenid) {
+	s.Type = ConnScopesMissingOpenidGetFlowStepInternalServerError
+	s.ConnScopesMissingOpenid = v
 }
 
-// GetIdpScopesMissingOpenid returns IdpScopesMissingOpenid and true boolean if GetFlowStepInternalServerError is IdpScopesMissingOpenid.
-func (s GetFlowStepInternalServerError) GetIdpScopesMissingOpenid() (v IdpScopesMissingOpenid, ok bool) {
-	if !s.IsIdpScopesMissingOpenid() {
+// GetConnScopesMissingOpenid returns ConnScopesMissingOpenid and true boolean if GetFlowStepInternalServerError is ConnScopesMissingOpenid.
+func (s GetFlowStepInternalServerError) GetConnScopesMissingOpenid() (v ConnScopesMissingOpenid, ok bool) {
+	if !s.IsConnScopesMissingOpenid() {
 		return v, false
 	}
-	return s.IdpScopesMissingOpenid, true
+	return s.ConnScopesMissingOpenid, true
 }
 
-// NewIdpScopesMissingOpenidGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from IdpScopesMissingOpenid.
-func NewIdpScopesMissingOpenidGetFlowStepInternalServerError(v IdpScopesMissingOpenid) GetFlowStepInternalServerError {
+// NewConnScopesMissingOpenidGetFlowStepInternalServerError returns new GetFlowStepInternalServerError from ConnScopesMissingOpenid.
+func NewConnScopesMissingOpenidGetFlowStepInternalServerError(v ConnScopesMissingOpenid) GetFlowStepInternalServerError {
 	var s GetFlowStepInternalServerError
-	s.SetIdpScopesMissingOpenid(v)
+	s.SetConnScopesMissingOpenid(v)
 	return s
 }
 
@@ -51603,1999 +53599,6 @@ func (s *IdentifierProof) GetLoginName() string {
 // SetLoginName sets the value of LoginName.
 func (s *IdentifierProof) SetLoginName(val string) {
 	s.LoginName = val
-}
-
-// Merged schema.
-// Ref: #
-type IdpCreatedEvent struct {
-	// The event ID, in the form `evt_<opaque>`.
-	ID        string    `json:"id"`
-	ProjectID ProjectID `json:"project_id"`
-	// The team the actor operated under when the event was emitted, if any.
-	TeamID OptNilString `json:"team_id"`
-	// Merged property.
-	EventType string `json:"event_type"`
-	// The category of the event.
-	Category IdpCreatedEventCategory `json:"category"`
-	// When the action happened, on the server's clock, to the millisecond.
-	OccurredAt time.Time `json:"occurred_at"`
-	// When the event was stored, on the server's clock, to the millisecond.
-	CreatedAt time.Time `json:"created_at"`
-	// The ID of the actor that triggered the event.
-	ActorID OptNilString `json:"actor_id"`
-	// The kind of actor that triggered the event.
-	ActorType OptNilIdpCreatedEventActorType `json:"actor_type"`
-	// The type of resource the event affected.
-	EntityType OptNilString `json:"entity_type"`
-	// The ID of the resource the event affected.
-	EntityID OptNilString `json:"entity_id"`
-	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
-	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
-	// no user.
-	UserID OptNilString `json:"user_id"`
-	// The application or agent that produced the event.
-	ClientID string `json:"client_id"`
-	// The ID of the token in use when the event was emitted, when there was one.
-	TokenID OptString `json:"token_id"`
-	// The kind of delegation. Absent when unset.
-	DelegationType OptIdpCreatedEventDelegationType `json:"delegation_type"`
-	DelegationID   OptString                        `json:"delegation_id"`
-	Grantor        OptString                        `json:"grantor"`
-	// A device fingerprint ID that correlates events from the same device.
-	Fingerprint OptString `json:"fingerprint"`
-	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
-	// `request.api` event of a request carries `metadata.client`.
-	RequestID OptNilString `json:"request_id"`
-	// The ID of the session the event belongs to.
-	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
-	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
-	// correlates those.
-	CorrelationID OptNilString     `json:"correlation_id"`
-	Metadata      OptEventMetadata `json:"metadata"`
-	Payload       IdpPayload       `json:"payload"`
-}
-
-// GetID returns the value of ID.
-func (s *IdpCreatedEvent) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *IdpCreatedEvent) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *IdpCreatedEvent) GetTeamID() OptNilString {
-	return s.TeamID
-}
-
-// GetEventType returns the value of EventType.
-func (s *IdpCreatedEvent) GetEventType() string {
-	return s.EventType
-}
-
-// GetCategory returns the value of Category.
-func (s *IdpCreatedEvent) GetCategory() IdpCreatedEventCategory {
-	return s.Category
-}
-
-// GetOccurredAt returns the value of OccurredAt.
-func (s *IdpCreatedEvent) GetOccurredAt() time.Time {
-	return s.OccurredAt
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *IdpCreatedEvent) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetActorID returns the value of ActorID.
-func (s *IdpCreatedEvent) GetActorID() OptNilString {
-	return s.ActorID
-}
-
-// GetActorType returns the value of ActorType.
-func (s *IdpCreatedEvent) GetActorType() OptNilIdpCreatedEventActorType {
-	return s.ActorType
-}
-
-// GetEntityType returns the value of EntityType.
-func (s *IdpCreatedEvent) GetEntityType() OptNilString {
-	return s.EntityType
-}
-
-// GetEntityID returns the value of EntityID.
-func (s *IdpCreatedEvent) GetEntityID() OptNilString {
-	return s.EntityID
-}
-
-// GetUserID returns the value of UserID.
-func (s *IdpCreatedEvent) GetUserID() OptNilString {
-	return s.UserID
-}
-
-// GetClientID returns the value of ClientID.
-func (s *IdpCreatedEvent) GetClientID() string {
-	return s.ClientID
-}
-
-// GetTokenID returns the value of TokenID.
-func (s *IdpCreatedEvent) GetTokenID() OptString {
-	return s.TokenID
-}
-
-// GetDelegationType returns the value of DelegationType.
-func (s *IdpCreatedEvent) GetDelegationType() OptIdpCreatedEventDelegationType {
-	return s.DelegationType
-}
-
-// GetDelegationID returns the value of DelegationID.
-func (s *IdpCreatedEvent) GetDelegationID() OptString {
-	return s.DelegationID
-}
-
-// GetGrantor returns the value of Grantor.
-func (s *IdpCreatedEvent) GetGrantor() OptString {
-	return s.Grantor
-}
-
-// GetFingerprint returns the value of Fingerprint.
-func (s *IdpCreatedEvent) GetFingerprint() OptString {
-	return s.Fingerprint
-}
-
-// GetRequestID returns the value of RequestID.
-func (s *IdpCreatedEvent) GetRequestID() OptNilString {
-	return s.RequestID
-}
-
-// GetSessionID returns the value of SessionID.
-func (s *IdpCreatedEvent) GetSessionID() OptNilString {
-	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *IdpCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
-}
-
-// GetCorrelationID returns the value of CorrelationID.
-func (s *IdpCreatedEvent) GetCorrelationID() OptNilString {
-	return s.CorrelationID
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *IdpCreatedEvent) GetMetadata() OptEventMetadata {
-	return s.Metadata
-}
-
-// GetPayload returns the value of Payload.
-func (s *IdpCreatedEvent) GetPayload() IdpPayload {
-	return s.Payload
-}
-
-// SetID sets the value of ID.
-func (s *IdpCreatedEvent) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *IdpCreatedEvent) SetProjectID(val ProjectID) {
-	s.ProjectID = val
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *IdpCreatedEvent) SetTeamID(val OptNilString) {
-	s.TeamID = val
-}
-
-// SetEventType sets the value of EventType.
-func (s *IdpCreatedEvent) SetEventType(val string) {
-	s.EventType = val
-}
-
-// SetCategory sets the value of Category.
-func (s *IdpCreatedEvent) SetCategory(val IdpCreatedEventCategory) {
-	s.Category = val
-}
-
-// SetOccurredAt sets the value of OccurredAt.
-func (s *IdpCreatedEvent) SetOccurredAt(val time.Time) {
-	s.OccurredAt = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *IdpCreatedEvent) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetActorID sets the value of ActorID.
-func (s *IdpCreatedEvent) SetActorID(val OptNilString) {
-	s.ActorID = val
-}
-
-// SetActorType sets the value of ActorType.
-func (s *IdpCreatedEvent) SetActorType(val OptNilIdpCreatedEventActorType) {
-	s.ActorType = val
-}
-
-// SetEntityType sets the value of EntityType.
-func (s *IdpCreatedEvent) SetEntityType(val OptNilString) {
-	s.EntityType = val
-}
-
-// SetEntityID sets the value of EntityID.
-func (s *IdpCreatedEvent) SetEntityID(val OptNilString) {
-	s.EntityID = val
-}
-
-// SetUserID sets the value of UserID.
-func (s *IdpCreatedEvent) SetUserID(val OptNilString) {
-	s.UserID = val
-}
-
-// SetClientID sets the value of ClientID.
-func (s *IdpCreatedEvent) SetClientID(val string) {
-	s.ClientID = val
-}
-
-// SetTokenID sets the value of TokenID.
-func (s *IdpCreatedEvent) SetTokenID(val OptString) {
-	s.TokenID = val
-}
-
-// SetDelegationType sets the value of DelegationType.
-func (s *IdpCreatedEvent) SetDelegationType(val OptIdpCreatedEventDelegationType) {
-	s.DelegationType = val
-}
-
-// SetDelegationID sets the value of DelegationID.
-func (s *IdpCreatedEvent) SetDelegationID(val OptString) {
-	s.DelegationID = val
-}
-
-// SetGrantor sets the value of Grantor.
-func (s *IdpCreatedEvent) SetGrantor(val OptString) {
-	s.Grantor = val
-}
-
-// SetFingerprint sets the value of Fingerprint.
-func (s *IdpCreatedEvent) SetFingerprint(val OptString) {
-	s.Fingerprint = val
-}
-
-// SetRequestID sets the value of RequestID.
-func (s *IdpCreatedEvent) SetRequestID(val OptNilString) {
-	s.RequestID = val
-}
-
-// SetSessionID sets the value of SessionID.
-func (s *IdpCreatedEvent) SetSessionID(val OptNilString) {
-	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *IdpCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
-}
-
-// SetCorrelationID sets the value of CorrelationID.
-func (s *IdpCreatedEvent) SetCorrelationID(val OptNilString) {
-	s.CorrelationID = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *IdpCreatedEvent) SetMetadata(val OptEventMetadata) {
-	s.Metadata = val
-}
-
-// SetPayload sets the value of Payload.
-func (s *IdpCreatedEvent) SetPayload(val IdpPayload) {
-	s.Payload = val
-}
-
-type IdpCreatedEventActorType string
-
-const (
-	IdpCreatedEventActorTypeHuman   IdpCreatedEventActorType = "human"
-	IdpCreatedEventActorTypeService IdpCreatedEventActorType = "service"
-	IdpCreatedEventActorTypeSystem  IdpCreatedEventActorType = "system"
-	IdpCreatedEventActorTypeAgent   IdpCreatedEventActorType = "agent"
-)
-
-// AllValues returns all IdpCreatedEventActorType values.
-func (IdpCreatedEventActorType) AllValues() []IdpCreatedEventActorType {
-	return []IdpCreatedEventActorType{
-		IdpCreatedEventActorTypeHuman,
-		IdpCreatedEventActorTypeService,
-		IdpCreatedEventActorTypeSystem,
-		IdpCreatedEventActorTypeAgent,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IdpCreatedEventActorType) MarshalText() ([]byte, error) {
-	switch s {
-	case IdpCreatedEventActorTypeHuman:
-		return []byte(s), nil
-	case IdpCreatedEventActorTypeService:
-		return []byte(s), nil
-	case IdpCreatedEventActorTypeSystem:
-		return []byte(s), nil
-	case IdpCreatedEventActorTypeAgent:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IdpCreatedEventActorType) UnmarshalText(data []byte) error {
-	switch IdpCreatedEventActorType(data) {
-	case IdpCreatedEventActorTypeHuman:
-		*s = IdpCreatedEventActorTypeHuman
-		return nil
-	case IdpCreatedEventActorTypeService:
-		*s = IdpCreatedEventActorTypeService
-		return nil
-	case IdpCreatedEventActorTypeSystem:
-		*s = IdpCreatedEventActorTypeSystem
-		return nil
-	case IdpCreatedEventActorTypeAgent:
-		*s = IdpCreatedEventActorTypeAgent
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The category of the event.
-type IdpCreatedEventCategory string
-
-const (
-	IdpCreatedEventCategoryRequest IdpCreatedEventCategory = "request"
-	IdpCreatedEventCategoryAuth    IdpCreatedEventCategory = "auth"
-	IdpCreatedEventCategorySession IdpCreatedEventCategory = "session"
-	IdpCreatedEventCategoryAdmin   IdpCreatedEventCategory = "admin"
-	IdpCreatedEventCategoryEntity  IdpCreatedEventCategory = "entity"
-	IdpCreatedEventCategorySignal  IdpCreatedEventCategory = "signal"
-	IdpCreatedEventCategoryPolicy  IdpCreatedEventCategory = "policy"
-	IdpCreatedEventCategoryAuthz   IdpCreatedEventCategory = "authz"
-)
-
-// AllValues returns all IdpCreatedEventCategory values.
-func (IdpCreatedEventCategory) AllValues() []IdpCreatedEventCategory {
-	return []IdpCreatedEventCategory{
-		IdpCreatedEventCategoryRequest,
-		IdpCreatedEventCategoryAuth,
-		IdpCreatedEventCategorySession,
-		IdpCreatedEventCategoryAdmin,
-		IdpCreatedEventCategoryEntity,
-		IdpCreatedEventCategorySignal,
-		IdpCreatedEventCategoryPolicy,
-		IdpCreatedEventCategoryAuthz,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IdpCreatedEventCategory) MarshalText() ([]byte, error) {
-	switch s {
-	case IdpCreatedEventCategoryRequest:
-		return []byte(s), nil
-	case IdpCreatedEventCategoryAuth:
-		return []byte(s), nil
-	case IdpCreatedEventCategorySession:
-		return []byte(s), nil
-	case IdpCreatedEventCategoryAdmin:
-		return []byte(s), nil
-	case IdpCreatedEventCategoryEntity:
-		return []byte(s), nil
-	case IdpCreatedEventCategorySignal:
-		return []byte(s), nil
-	case IdpCreatedEventCategoryPolicy:
-		return []byte(s), nil
-	case IdpCreatedEventCategoryAuthz:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IdpCreatedEventCategory) UnmarshalText(data []byte) error {
-	switch IdpCreatedEventCategory(data) {
-	case IdpCreatedEventCategoryRequest:
-		*s = IdpCreatedEventCategoryRequest
-		return nil
-	case IdpCreatedEventCategoryAuth:
-		*s = IdpCreatedEventCategoryAuth
-		return nil
-	case IdpCreatedEventCategorySession:
-		*s = IdpCreatedEventCategorySession
-		return nil
-	case IdpCreatedEventCategoryAdmin:
-		*s = IdpCreatedEventCategoryAdmin
-		return nil
-	case IdpCreatedEventCategoryEntity:
-		*s = IdpCreatedEventCategoryEntity
-		return nil
-	case IdpCreatedEventCategorySignal:
-		*s = IdpCreatedEventCategorySignal
-		return nil
-	case IdpCreatedEventCategoryPolicy:
-		*s = IdpCreatedEventCategoryPolicy
-		return nil
-	case IdpCreatedEventCategoryAuthz:
-		*s = IdpCreatedEventCategoryAuthz
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The kind of delegation. Absent when unset.
-type IdpCreatedEventDelegationType string
-
-const (
-	IdpCreatedEventDelegationTypeDirect    IdpCreatedEventDelegationType = "direct"
-	IdpCreatedEventDelegationTypeDelegated IdpCreatedEventDelegationType = "delegated"
-	IdpCreatedEventDelegationTypePatShared IdpCreatedEventDelegationType = "pat_shared"
-	IdpCreatedEventDelegationTypeExchanged IdpCreatedEventDelegationType = "exchanged"
-)
-
-// AllValues returns all IdpCreatedEventDelegationType values.
-func (IdpCreatedEventDelegationType) AllValues() []IdpCreatedEventDelegationType {
-	return []IdpCreatedEventDelegationType{
-		IdpCreatedEventDelegationTypeDirect,
-		IdpCreatedEventDelegationTypeDelegated,
-		IdpCreatedEventDelegationTypePatShared,
-		IdpCreatedEventDelegationTypeExchanged,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IdpCreatedEventDelegationType) MarshalText() ([]byte, error) {
-	switch s {
-	case IdpCreatedEventDelegationTypeDirect:
-		return []byte(s), nil
-	case IdpCreatedEventDelegationTypeDelegated:
-		return []byte(s), nil
-	case IdpCreatedEventDelegationTypePatShared:
-		return []byte(s), nil
-	case IdpCreatedEventDelegationTypeExchanged:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IdpCreatedEventDelegationType) UnmarshalText(data []byte) error {
-	switch IdpCreatedEventDelegationType(data) {
-	case IdpCreatedEventDelegationTypeDirect:
-		*s = IdpCreatedEventDelegationTypeDirect
-		return nil
-	case IdpCreatedEventDelegationTypeDelegated:
-		*s = IdpCreatedEventDelegationTypeDelegated
-		return nil
-	case IdpCreatedEventDelegationTypePatShared:
-		*s = IdpCreatedEventDelegationTypePatShared
-		return nil
-	case IdpCreatedEventDelegationTypeExchanged:
-		*s = IdpCreatedEventDelegationTypeExchanged
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Merged schema.
-// Ref: #
-type IdpEndpointCleartext struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptIdpEndpointCleartextDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *IdpEndpointCleartext) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *IdpEndpointCleartext) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *IdpEndpointCleartext) GetDetails() OptIdpEndpointCleartextDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *IdpEndpointCleartext) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *IdpEndpointCleartext) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *IdpEndpointCleartext) SetDetails(val OptIdpEndpointCleartextDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type IdpEndpointCleartextDetails map[string]jx.Raw
-
-func (s *IdpEndpointCleartextDetails) init() IdpEndpointCleartextDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type IdpEndpointsPartial struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptIdpEndpointsPartialDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *IdpEndpointsPartial) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *IdpEndpointsPartial) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *IdpEndpointsPartial) GetDetails() OptIdpEndpointsPartialDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *IdpEndpointsPartial) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *IdpEndpointsPartial) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *IdpEndpointsPartial) SetDetails(val OptIdpEndpointsPartialDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type IdpEndpointsPartialDetails map[string]jx.Raw
-
-func (s *IdpEndpointsPartialDetails) init() IdpEndpointsPartialDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type IdpIdentityLinkCreatedEvent struct {
-	// The event ID, in the form `evt_<opaque>`.
-	ID        string    `json:"id"`
-	ProjectID ProjectID `json:"project_id"`
-	// The team the actor operated under when the event was emitted, if any.
-	TeamID OptNilString `json:"team_id"`
-	// Merged property.
-	EventType string `json:"event_type"`
-	// The category of the event.
-	Category IdpIdentityLinkCreatedEventCategory `json:"category"`
-	// When the action happened, on the server's clock, to the millisecond.
-	OccurredAt time.Time `json:"occurred_at"`
-	// When the event was stored, on the server's clock, to the millisecond.
-	CreatedAt time.Time `json:"created_at"`
-	// The ID of the actor that triggered the event.
-	ActorID OptNilString `json:"actor_id"`
-	// The kind of actor that triggered the event.
-	ActorType OptNilIdpIdentityLinkCreatedEventActorType `json:"actor_type"`
-	// The type of resource the event affected.
-	EntityType OptNilString `json:"entity_type"`
-	// The ID of the resource the event affected.
-	EntityID OptNilString `json:"entity_id"`
-	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
-	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
-	// no user.
-	UserID OptNilString `json:"user_id"`
-	// The application or agent that produced the event.
-	ClientID string `json:"client_id"`
-	// The ID of the token in use when the event was emitted, when there was one.
-	TokenID OptString `json:"token_id"`
-	// The kind of delegation. Absent when unset.
-	DelegationType OptIdpIdentityLinkCreatedEventDelegationType `json:"delegation_type"`
-	DelegationID   OptString                                    `json:"delegation_id"`
-	Grantor        OptString                                    `json:"grantor"`
-	// A device fingerprint ID that correlates events from the same device.
-	Fingerprint OptString `json:"fingerprint"`
-	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
-	// `request.api` event of a request carries `metadata.client`.
-	RequestID OptNilString `json:"request_id"`
-	// The ID of the session the event belongs to.
-	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
-	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
-	// correlates those.
-	CorrelationID OptNilString                  `json:"correlation_id"`
-	Metadata      OptEventMetadata              `json:"metadata"`
-	Payload       IdpIdentityLinkCreatedPayload `json:"payload"`
-}
-
-// GetID returns the value of ID.
-func (s *IdpIdentityLinkCreatedEvent) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *IdpIdentityLinkCreatedEvent) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *IdpIdentityLinkCreatedEvent) GetTeamID() OptNilString {
-	return s.TeamID
-}
-
-// GetEventType returns the value of EventType.
-func (s *IdpIdentityLinkCreatedEvent) GetEventType() string {
-	return s.EventType
-}
-
-// GetCategory returns the value of Category.
-func (s *IdpIdentityLinkCreatedEvent) GetCategory() IdpIdentityLinkCreatedEventCategory {
-	return s.Category
-}
-
-// GetOccurredAt returns the value of OccurredAt.
-func (s *IdpIdentityLinkCreatedEvent) GetOccurredAt() time.Time {
-	return s.OccurredAt
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *IdpIdentityLinkCreatedEvent) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetActorID returns the value of ActorID.
-func (s *IdpIdentityLinkCreatedEvent) GetActorID() OptNilString {
-	return s.ActorID
-}
-
-// GetActorType returns the value of ActorType.
-func (s *IdpIdentityLinkCreatedEvent) GetActorType() OptNilIdpIdentityLinkCreatedEventActorType {
-	return s.ActorType
-}
-
-// GetEntityType returns the value of EntityType.
-func (s *IdpIdentityLinkCreatedEvent) GetEntityType() OptNilString {
-	return s.EntityType
-}
-
-// GetEntityID returns the value of EntityID.
-func (s *IdpIdentityLinkCreatedEvent) GetEntityID() OptNilString {
-	return s.EntityID
-}
-
-// GetUserID returns the value of UserID.
-func (s *IdpIdentityLinkCreatedEvent) GetUserID() OptNilString {
-	return s.UserID
-}
-
-// GetClientID returns the value of ClientID.
-func (s *IdpIdentityLinkCreatedEvent) GetClientID() string {
-	return s.ClientID
-}
-
-// GetTokenID returns the value of TokenID.
-func (s *IdpIdentityLinkCreatedEvent) GetTokenID() OptString {
-	return s.TokenID
-}
-
-// GetDelegationType returns the value of DelegationType.
-func (s *IdpIdentityLinkCreatedEvent) GetDelegationType() OptIdpIdentityLinkCreatedEventDelegationType {
-	return s.DelegationType
-}
-
-// GetDelegationID returns the value of DelegationID.
-func (s *IdpIdentityLinkCreatedEvent) GetDelegationID() OptString {
-	return s.DelegationID
-}
-
-// GetGrantor returns the value of Grantor.
-func (s *IdpIdentityLinkCreatedEvent) GetGrantor() OptString {
-	return s.Grantor
-}
-
-// GetFingerprint returns the value of Fingerprint.
-func (s *IdpIdentityLinkCreatedEvent) GetFingerprint() OptString {
-	return s.Fingerprint
-}
-
-// GetRequestID returns the value of RequestID.
-func (s *IdpIdentityLinkCreatedEvent) GetRequestID() OptNilString {
-	return s.RequestID
-}
-
-// GetSessionID returns the value of SessionID.
-func (s *IdpIdentityLinkCreatedEvent) GetSessionID() OptNilString {
-	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *IdpIdentityLinkCreatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
-}
-
-// GetCorrelationID returns the value of CorrelationID.
-func (s *IdpIdentityLinkCreatedEvent) GetCorrelationID() OptNilString {
-	return s.CorrelationID
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *IdpIdentityLinkCreatedEvent) GetMetadata() OptEventMetadata {
-	return s.Metadata
-}
-
-// GetPayload returns the value of Payload.
-func (s *IdpIdentityLinkCreatedEvent) GetPayload() IdpIdentityLinkCreatedPayload {
-	return s.Payload
-}
-
-// SetID sets the value of ID.
-func (s *IdpIdentityLinkCreatedEvent) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *IdpIdentityLinkCreatedEvent) SetProjectID(val ProjectID) {
-	s.ProjectID = val
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *IdpIdentityLinkCreatedEvent) SetTeamID(val OptNilString) {
-	s.TeamID = val
-}
-
-// SetEventType sets the value of EventType.
-func (s *IdpIdentityLinkCreatedEvent) SetEventType(val string) {
-	s.EventType = val
-}
-
-// SetCategory sets the value of Category.
-func (s *IdpIdentityLinkCreatedEvent) SetCategory(val IdpIdentityLinkCreatedEventCategory) {
-	s.Category = val
-}
-
-// SetOccurredAt sets the value of OccurredAt.
-func (s *IdpIdentityLinkCreatedEvent) SetOccurredAt(val time.Time) {
-	s.OccurredAt = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *IdpIdentityLinkCreatedEvent) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetActorID sets the value of ActorID.
-func (s *IdpIdentityLinkCreatedEvent) SetActorID(val OptNilString) {
-	s.ActorID = val
-}
-
-// SetActorType sets the value of ActorType.
-func (s *IdpIdentityLinkCreatedEvent) SetActorType(val OptNilIdpIdentityLinkCreatedEventActorType) {
-	s.ActorType = val
-}
-
-// SetEntityType sets the value of EntityType.
-func (s *IdpIdentityLinkCreatedEvent) SetEntityType(val OptNilString) {
-	s.EntityType = val
-}
-
-// SetEntityID sets the value of EntityID.
-func (s *IdpIdentityLinkCreatedEvent) SetEntityID(val OptNilString) {
-	s.EntityID = val
-}
-
-// SetUserID sets the value of UserID.
-func (s *IdpIdentityLinkCreatedEvent) SetUserID(val OptNilString) {
-	s.UserID = val
-}
-
-// SetClientID sets the value of ClientID.
-func (s *IdpIdentityLinkCreatedEvent) SetClientID(val string) {
-	s.ClientID = val
-}
-
-// SetTokenID sets the value of TokenID.
-func (s *IdpIdentityLinkCreatedEvent) SetTokenID(val OptString) {
-	s.TokenID = val
-}
-
-// SetDelegationType sets the value of DelegationType.
-func (s *IdpIdentityLinkCreatedEvent) SetDelegationType(val OptIdpIdentityLinkCreatedEventDelegationType) {
-	s.DelegationType = val
-}
-
-// SetDelegationID sets the value of DelegationID.
-func (s *IdpIdentityLinkCreatedEvent) SetDelegationID(val OptString) {
-	s.DelegationID = val
-}
-
-// SetGrantor sets the value of Grantor.
-func (s *IdpIdentityLinkCreatedEvent) SetGrantor(val OptString) {
-	s.Grantor = val
-}
-
-// SetFingerprint sets the value of Fingerprint.
-func (s *IdpIdentityLinkCreatedEvent) SetFingerprint(val OptString) {
-	s.Fingerprint = val
-}
-
-// SetRequestID sets the value of RequestID.
-func (s *IdpIdentityLinkCreatedEvent) SetRequestID(val OptNilString) {
-	s.RequestID = val
-}
-
-// SetSessionID sets the value of SessionID.
-func (s *IdpIdentityLinkCreatedEvent) SetSessionID(val OptNilString) {
-	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *IdpIdentityLinkCreatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
-}
-
-// SetCorrelationID sets the value of CorrelationID.
-func (s *IdpIdentityLinkCreatedEvent) SetCorrelationID(val OptNilString) {
-	s.CorrelationID = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *IdpIdentityLinkCreatedEvent) SetMetadata(val OptEventMetadata) {
-	s.Metadata = val
-}
-
-// SetPayload sets the value of Payload.
-func (s *IdpIdentityLinkCreatedEvent) SetPayload(val IdpIdentityLinkCreatedPayload) {
-	s.Payload = val
-}
-
-type IdpIdentityLinkCreatedEventActorType string
-
-const (
-	IdpIdentityLinkCreatedEventActorTypeHuman   IdpIdentityLinkCreatedEventActorType = "human"
-	IdpIdentityLinkCreatedEventActorTypeService IdpIdentityLinkCreatedEventActorType = "service"
-	IdpIdentityLinkCreatedEventActorTypeSystem  IdpIdentityLinkCreatedEventActorType = "system"
-	IdpIdentityLinkCreatedEventActorTypeAgent   IdpIdentityLinkCreatedEventActorType = "agent"
-)
-
-// AllValues returns all IdpIdentityLinkCreatedEventActorType values.
-func (IdpIdentityLinkCreatedEventActorType) AllValues() []IdpIdentityLinkCreatedEventActorType {
-	return []IdpIdentityLinkCreatedEventActorType{
-		IdpIdentityLinkCreatedEventActorTypeHuman,
-		IdpIdentityLinkCreatedEventActorTypeService,
-		IdpIdentityLinkCreatedEventActorTypeSystem,
-		IdpIdentityLinkCreatedEventActorTypeAgent,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IdpIdentityLinkCreatedEventActorType) MarshalText() ([]byte, error) {
-	switch s {
-	case IdpIdentityLinkCreatedEventActorTypeHuman:
-		return []byte(s), nil
-	case IdpIdentityLinkCreatedEventActorTypeService:
-		return []byte(s), nil
-	case IdpIdentityLinkCreatedEventActorTypeSystem:
-		return []byte(s), nil
-	case IdpIdentityLinkCreatedEventActorTypeAgent:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IdpIdentityLinkCreatedEventActorType) UnmarshalText(data []byte) error {
-	switch IdpIdentityLinkCreatedEventActorType(data) {
-	case IdpIdentityLinkCreatedEventActorTypeHuman:
-		*s = IdpIdentityLinkCreatedEventActorTypeHuman
-		return nil
-	case IdpIdentityLinkCreatedEventActorTypeService:
-		*s = IdpIdentityLinkCreatedEventActorTypeService
-		return nil
-	case IdpIdentityLinkCreatedEventActorTypeSystem:
-		*s = IdpIdentityLinkCreatedEventActorTypeSystem
-		return nil
-	case IdpIdentityLinkCreatedEventActorTypeAgent:
-		*s = IdpIdentityLinkCreatedEventActorTypeAgent
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The category of the event.
-type IdpIdentityLinkCreatedEventCategory string
-
-const (
-	IdpIdentityLinkCreatedEventCategoryRequest IdpIdentityLinkCreatedEventCategory = "request"
-	IdpIdentityLinkCreatedEventCategoryAuth    IdpIdentityLinkCreatedEventCategory = "auth"
-	IdpIdentityLinkCreatedEventCategorySession IdpIdentityLinkCreatedEventCategory = "session"
-	IdpIdentityLinkCreatedEventCategoryAdmin   IdpIdentityLinkCreatedEventCategory = "admin"
-	IdpIdentityLinkCreatedEventCategoryEntity  IdpIdentityLinkCreatedEventCategory = "entity"
-	IdpIdentityLinkCreatedEventCategorySignal  IdpIdentityLinkCreatedEventCategory = "signal"
-	IdpIdentityLinkCreatedEventCategoryPolicy  IdpIdentityLinkCreatedEventCategory = "policy"
-	IdpIdentityLinkCreatedEventCategoryAuthz   IdpIdentityLinkCreatedEventCategory = "authz"
-)
-
-// AllValues returns all IdpIdentityLinkCreatedEventCategory values.
-func (IdpIdentityLinkCreatedEventCategory) AllValues() []IdpIdentityLinkCreatedEventCategory {
-	return []IdpIdentityLinkCreatedEventCategory{
-		IdpIdentityLinkCreatedEventCategoryRequest,
-		IdpIdentityLinkCreatedEventCategoryAuth,
-		IdpIdentityLinkCreatedEventCategorySession,
-		IdpIdentityLinkCreatedEventCategoryAdmin,
-		IdpIdentityLinkCreatedEventCategoryEntity,
-		IdpIdentityLinkCreatedEventCategorySignal,
-		IdpIdentityLinkCreatedEventCategoryPolicy,
-		IdpIdentityLinkCreatedEventCategoryAuthz,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IdpIdentityLinkCreatedEventCategory) MarshalText() ([]byte, error) {
-	switch s {
-	case IdpIdentityLinkCreatedEventCategoryRequest:
-		return []byte(s), nil
-	case IdpIdentityLinkCreatedEventCategoryAuth:
-		return []byte(s), nil
-	case IdpIdentityLinkCreatedEventCategorySession:
-		return []byte(s), nil
-	case IdpIdentityLinkCreatedEventCategoryAdmin:
-		return []byte(s), nil
-	case IdpIdentityLinkCreatedEventCategoryEntity:
-		return []byte(s), nil
-	case IdpIdentityLinkCreatedEventCategorySignal:
-		return []byte(s), nil
-	case IdpIdentityLinkCreatedEventCategoryPolicy:
-		return []byte(s), nil
-	case IdpIdentityLinkCreatedEventCategoryAuthz:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IdpIdentityLinkCreatedEventCategory) UnmarshalText(data []byte) error {
-	switch IdpIdentityLinkCreatedEventCategory(data) {
-	case IdpIdentityLinkCreatedEventCategoryRequest:
-		*s = IdpIdentityLinkCreatedEventCategoryRequest
-		return nil
-	case IdpIdentityLinkCreatedEventCategoryAuth:
-		*s = IdpIdentityLinkCreatedEventCategoryAuth
-		return nil
-	case IdpIdentityLinkCreatedEventCategorySession:
-		*s = IdpIdentityLinkCreatedEventCategorySession
-		return nil
-	case IdpIdentityLinkCreatedEventCategoryAdmin:
-		*s = IdpIdentityLinkCreatedEventCategoryAdmin
-		return nil
-	case IdpIdentityLinkCreatedEventCategoryEntity:
-		*s = IdpIdentityLinkCreatedEventCategoryEntity
-		return nil
-	case IdpIdentityLinkCreatedEventCategorySignal:
-		*s = IdpIdentityLinkCreatedEventCategorySignal
-		return nil
-	case IdpIdentityLinkCreatedEventCategoryPolicy:
-		*s = IdpIdentityLinkCreatedEventCategoryPolicy
-		return nil
-	case IdpIdentityLinkCreatedEventCategoryAuthz:
-		*s = IdpIdentityLinkCreatedEventCategoryAuthz
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The kind of delegation. Absent when unset.
-type IdpIdentityLinkCreatedEventDelegationType string
-
-const (
-	IdpIdentityLinkCreatedEventDelegationTypeDirect    IdpIdentityLinkCreatedEventDelegationType = "direct"
-	IdpIdentityLinkCreatedEventDelegationTypeDelegated IdpIdentityLinkCreatedEventDelegationType = "delegated"
-	IdpIdentityLinkCreatedEventDelegationTypePatShared IdpIdentityLinkCreatedEventDelegationType = "pat_shared"
-	IdpIdentityLinkCreatedEventDelegationTypeExchanged IdpIdentityLinkCreatedEventDelegationType = "exchanged"
-)
-
-// AllValues returns all IdpIdentityLinkCreatedEventDelegationType values.
-func (IdpIdentityLinkCreatedEventDelegationType) AllValues() []IdpIdentityLinkCreatedEventDelegationType {
-	return []IdpIdentityLinkCreatedEventDelegationType{
-		IdpIdentityLinkCreatedEventDelegationTypeDirect,
-		IdpIdentityLinkCreatedEventDelegationTypeDelegated,
-		IdpIdentityLinkCreatedEventDelegationTypePatShared,
-		IdpIdentityLinkCreatedEventDelegationTypeExchanged,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IdpIdentityLinkCreatedEventDelegationType) MarshalText() ([]byte, error) {
-	switch s {
-	case IdpIdentityLinkCreatedEventDelegationTypeDirect:
-		return []byte(s), nil
-	case IdpIdentityLinkCreatedEventDelegationTypeDelegated:
-		return []byte(s), nil
-	case IdpIdentityLinkCreatedEventDelegationTypePatShared:
-		return []byte(s), nil
-	case IdpIdentityLinkCreatedEventDelegationTypeExchanged:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IdpIdentityLinkCreatedEventDelegationType) UnmarshalText(data []byte) error {
-	switch IdpIdentityLinkCreatedEventDelegationType(data) {
-	case IdpIdentityLinkCreatedEventDelegationTypeDirect:
-		*s = IdpIdentityLinkCreatedEventDelegationTypeDirect
-		return nil
-	case IdpIdentityLinkCreatedEventDelegationTypeDelegated:
-		*s = IdpIdentityLinkCreatedEventDelegationTypeDelegated
-		return nil
-	case IdpIdentityLinkCreatedEventDelegationTypePatShared:
-		*s = IdpIdentityLinkCreatedEventDelegationTypePatShared
-		return nil
-	case IdpIdentityLinkCreatedEventDelegationTypeExchanged:
-		*s = IdpIdentityLinkCreatedEventDelegationTypeExchanged
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Payload for `idp.identity_link.created`, sent when a sign-in through an identity provider (IdP)
-// creates a user and links the provider account to it. The link ID is the event's `entity_id`. The
-// provider's subject and claims, the profile data it sends about the account, are never included.
-// Ref: #
-type IdpIdentityLinkCreatedPayload struct {
-	// The IdP connection the account signed in through.
-	ConnectionID string `json:"connection_id"`
-	// The user the provider account is linked to.
-	UserID string `json:"user_id"`
-}
-
-// GetConnectionID returns the value of ConnectionID.
-func (s *IdpIdentityLinkCreatedPayload) GetConnectionID() string {
-	return s.ConnectionID
-}
-
-// GetUserID returns the value of UserID.
-func (s *IdpIdentityLinkCreatedPayload) GetUserID() string {
-	return s.UserID
-}
-
-// SetConnectionID sets the value of ConnectionID.
-func (s *IdpIdentityLinkCreatedPayload) SetConnectionID(val string) {
-	s.ConnectionID = val
-}
-
-// SetUserID sets the value of UserID.
-func (s *IdpIdentityLinkCreatedPayload) SetUserID(val string) {
-	s.UserID = val
-}
-
-// Merged schema.
-// Ref: #
-type IdpIssuerTaken struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptIdpIssuerTakenDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *IdpIssuerTaken) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *IdpIssuerTaken) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *IdpIssuerTaken) GetDetails() OptIdpIssuerTakenDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *IdpIssuerTaken) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *IdpIssuerTaken) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *IdpIssuerTaken) SetDetails(val OptIdpIssuerTakenDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type IdpIssuerTakenDetails map[string]jx.Raw
-
-func (s *IdpIssuerTakenDetails) init() IdpIssuerTakenDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type IdpNotFound struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptIdpNotFoundDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *IdpNotFound) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *IdpNotFound) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *IdpNotFound) GetDetails() OptIdpNotFoundDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *IdpNotFound) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *IdpNotFound) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *IdpNotFound) SetDetails(val OptIdpNotFoundDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type IdpNotFoundDetails map[string]jx.Raw
-
-func (s *IdpNotFoundDetails) init() IdpNotFoundDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Payload for `idp.created`, which holds every field, and `idp.updated`, which holds only the changed
-// fields plus the new `revision_id`. The identity provider (IdP) connection ID is the event's
-// `entity_id`. The connection document, and with it the reference to its `client_secret`, is never
-// included.
-// Ref: #
-type IdpPayload struct {
-	Slug     OptString `json:"slug"`
-	Protocol OptString `json:"protocol"`
-	// The rendering template hint. On `idp.updated`, the empty string means the revision removed it.
-	Template    OptString `json:"template"`
-	DisplayName OptString `json:"display_name"`
-	// The revision the write appended.
-	RevisionID string `json:"revision_id"`
-}
-
-// GetSlug returns the value of Slug.
-func (s *IdpPayload) GetSlug() OptString {
-	return s.Slug
-}
-
-// GetProtocol returns the value of Protocol.
-func (s *IdpPayload) GetProtocol() OptString {
-	return s.Protocol
-}
-
-// GetTemplate returns the value of Template.
-func (s *IdpPayload) GetTemplate() OptString {
-	return s.Template
-}
-
-// GetDisplayName returns the value of DisplayName.
-func (s *IdpPayload) GetDisplayName() OptString {
-	return s.DisplayName
-}
-
-// GetRevisionID returns the value of RevisionID.
-func (s *IdpPayload) GetRevisionID() string {
-	return s.RevisionID
-}
-
-// SetSlug sets the value of Slug.
-func (s *IdpPayload) SetSlug(val OptString) {
-	s.Slug = val
-}
-
-// SetProtocol sets the value of Protocol.
-func (s *IdpPayload) SetProtocol(val OptString) {
-	s.Protocol = val
-}
-
-// SetTemplate sets the value of Template.
-func (s *IdpPayload) SetTemplate(val OptString) {
-	s.Template = val
-}
-
-// SetDisplayName sets the value of DisplayName.
-func (s *IdpPayload) SetDisplayName(val OptString) {
-	s.DisplayName = val
-}
-
-// SetRevisionID sets the value of RevisionID.
-func (s *IdpPayload) SetRevisionID(val string) {
-	s.RevisionID = val
-}
-
-// Merged schema.
-// Ref: #
-type IdpPermissionDenied struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptIdpPermissionDeniedDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *IdpPermissionDenied) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *IdpPermissionDenied) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *IdpPermissionDenied) GetDetails() OptIdpPermissionDeniedDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *IdpPermissionDenied) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *IdpPermissionDenied) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *IdpPermissionDenied) SetDetails(val OptIdpPermissionDeniedDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type IdpPermissionDeniedDetails map[string]jx.Raw
-
-func (s *IdpPermissionDeniedDetails) init() IdpPermissionDeniedDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type IdpProtocolBlockMissing struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptIdpProtocolBlockMissingDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *IdpProtocolBlockMissing) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *IdpProtocolBlockMissing) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *IdpProtocolBlockMissing) GetDetails() OptIdpProtocolBlockMissingDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *IdpProtocolBlockMissing) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *IdpProtocolBlockMissing) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *IdpProtocolBlockMissing) SetDetails(val OptIdpProtocolBlockMissingDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type IdpProtocolBlockMissingDetails map[string]jx.Raw
-
-func (s *IdpProtocolBlockMissingDetails) init() IdpProtocolBlockMissingDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type IdpRevisionConflict struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptIdpRevisionConflictDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *IdpRevisionConflict) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *IdpRevisionConflict) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *IdpRevisionConflict) GetDetails() OptIdpRevisionConflictDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *IdpRevisionConflict) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *IdpRevisionConflict) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *IdpRevisionConflict) SetDetails(val OptIdpRevisionConflictDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type IdpRevisionConflictDetails map[string]jx.Raw
-
-func (s *IdpRevisionConflictDetails) init() IdpRevisionConflictDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type IdpScopesMissingOpenid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptIdpScopesMissingOpenidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *IdpScopesMissingOpenid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *IdpScopesMissingOpenid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *IdpScopesMissingOpenid) GetDetails() OptIdpScopesMissingOpenidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *IdpScopesMissingOpenid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *IdpScopesMissingOpenid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *IdpScopesMissingOpenid) SetDetails(val OptIdpScopesMissingOpenidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type IdpScopesMissingOpenidDetails map[string]jx.Raw
-
-func (s *IdpScopesMissingOpenidDetails) init() IdpScopesMissingOpenidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type IdpUpdatedEvent struct {
-	// The event ID, in the form `evt_<opaque>`.
-	ID        string    `json:"id"`
-	ProjectID ProjectID `json:"project_id"`
-	// The team the actor operated under when the event was emitted, if any.
-	TeamID OptNilString `json:"team_id"`
-	// Merged property.
-	EventType string `json:"event_type"`
-	// The category of the event.
-	Category IdpUpdatedEventCategory `json:"category"`
-	// When the action happened, on the server's clock, to the millisecond.
-	OccurredAt time.Time `json:"occurred_at"`
-	// When the event was stored, on the server's clock, to the millisecond.
-	CreatedAt time.Time `json:"created_at"`
-	// The ID of the actor that triggered the event.
-	ActorID OptNilString `json:"actor_id"`
-	// The kind of actor that triggered the event.
-	ActorType OptNilIdpUpdatedEventActorType `json:"actor_type"`
-	// The type of resource the event affected.
-	EntityType OptNilString `json:"entity_type"`
-	// The ID of the resource the event affected.
-	EntityID OptNilString `json:"entity_id"`
-	// The ID of the user the event concerns, whoever triggered it: the user a session, a token, a sign-in
-	// check or a credential belongs to, or the user a change was made to. Absent on an event that concerns
-	// no user.
-	UserID OptNilString `json:"user_id"`
-	// The application or agent that produced the event.
-	ClientID string `json:"client_id"`
-	// The ID of the token in use when the event was emitted, when there was one.
-	TokenID OptString `json:"token_id"`
-	// The kind of delegation. Absent when unset.
-	DelegationType OptIdpUpdatedEventDelegationType `json:"delegation_type"`
-	DelegationID   OptString                        `json:"delegation_id"`
-	Grantor        OptString                        `json:"grantor"`
-	// A device fingerprint ID that correlates events from the same device.
-	Fingerprint OptString `json:"fingerprint"`
-	// The ID of the HTTP request that caused the event. Events of one request share it. Only the
-	// `request.api` event of a request carries `metadata.client`.
-	RequestID OptNilString `json:"request_id"`
-	// The ID of the session the event belongs to.
-	SessionID OptNilString `json:"session_id"`
-	// An ID that correlates the events of one login flow.
-	FlowID OptNilString `json:"flow_id"`
-	// An ID that correlates the events of one chain: the requests that one piece of work took, whoever
-	// sent them. A sign-in shares it from the OAuth authorization request or the first step of the login
-	// flow to the session and the token it ends with. An invitation shares it with its replacements and
-	// its answer, and a project claim from its start to its completion. The server assigns it and never
-	// reads it from a request. Absent on an event whose request is the whole of its work; `request_id`
-	// correlates those.
-	CorrelationID OptNilString     `json:"correlation_id"`
-	Metadata      OptEventMetadata `json:"metadata"`
-	Payload       IdpPayload       `json:"payload"`
-}
-
-// GetID returns the value of ID.
-func (s *IdpUpdatedEvent) GetID() string {
-	return s.ID
-}
-
-// GetProjectID returns the value of ProjectID.
-func (s *IdpUpdatedEvent) GetProjectID() ProjectID {
-	return s.ProjectID
-}
-
-// GetTeamID returns the value of TeamID.
-func (s *IdpUpdatedEvent) GetTeamID() OptNilString {
-	return s.TeamID
-}
-
-// GetEventType returns the value of EventType.
-func (s *IdpUpdatedEvent) GetEventType() string {
-	return s.EventType
-}
-
-// GetCategory returns the value of Category.
-func (s *IdpUpdatedEvent) GetCategory() IdpUpdatedEventCategory {
-	return s.Category
-}
-
-// GetOccurredAt returns the value of OccurredAt.
-func (s *IdpUpdatedEvent) GetOccurredAt() time.Time {
-	return s.OccurredAt
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *IdpUpdatedEvent) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetActorID returns the value of ActorID.
-func (s *IdpUpdatedEvent) GetActorID() OptNilString {
-	return s.ActorID
-}
-
-// GetActorType returns the value of ActorType.
-func (s *IdpUpdatedEvent) GetActorType() OptNilIdpUpdatedEventActorType {
-	return s.ActorType
-}
-
-// GetEntityType returns the value of EntityType.
-func (s *IdpUpdatedEvent) GetEntityType() OptNilString {
-	return s.EntityType
-}
-
-// GetEntityID returns the value of EntityID.
-func (s *IdpUpdatedEvent) GetEntityID() OptNilString {
-	return s.EntityID
-}
-
-// GetUserID returns the value of UserID.
-func (s *IdpUpdatedEvent) GetUserID() OptNilString {
-	return s.UserID
-}
-
-// GetClientID returns the value of ClientID.
-func (s *IdpUpdatedEvent) GetClientID() string {
-	return s.ClientID
-}
-
-// GetTokenID returns the value of TokenID.
-func (s *IdpUpdatedEvent) GetTokenID() OptString {
-	return s.TokenID
-}
-
-// GetDelegationType returns the value of DelegationType.
-func (s *IdpUpdatedEvent) GetDelegationType() OptIdpUpdatedEventDelegationType {
-	return s.DelegationType
-}
-
-// GetDelegationID returns the value of DelegationID.
-func (s *IdpUpdatedEvent) GetDelegationID() OptString {
-	return s.DelegationID
-}
-
-// GetGrantor returns the value of Grantor.
-func (s *IdpUpdatedEvent) GetGrantor() OptString {
-	return s.Grantor
-}
-
-// GetFingerprint returns the value of Fingerprint.
-func (s *IdpUpdatedEvent) GetFingerprint() OptString {
-	return s.Fingerprint
-}
-
-// GetRequestID returns the value of RequestID.
-func (s *IdpUpdatedEvent) GetRequestID() OptNilString {
-	return s.RequestID
-}
-
-// GetSessionID returns the value of SessionID.
-func (s *IdpUpdatedEvent) GetSessionID() OptNilString {
-	return s.SessionID
-}
-
-// GetFlowID returns the value of FlowID.
-func (s *IdpUpdatedEvent) GetFlowID() OptNilString {
-	return s.FlowID
-}
-
-// GetCorrelationID returns the value of CorrelationID.
-func (s *IdpUpdatedEvent) GetCorrelationID() OptNilString {
-	return s.CorrelationID
-}
-
-// GetMetadata returns the value of Metadata.
-func (s *IdpUpdatedEvent) GetMetadata() OptEventMetadata {
-	return s.Metadata
-}
-
-// GetPayload returns the value of Payload.
-func (s *IdpUpdatedEvent) GetPayload() IdpPayload {
-	return s.Payload
-}
-
-// SetID sets the value of ID.
-func (s *IdpUpdatedEvent) SetID(val string) {
-	s.ID = val
-}
-
-// SetProjectID sets the value of ProjectID.
-func (s *IdpUpdatedEvent) SetProjectID(val ProjectID) {
-	s.ProjectID = val
-}
-
-// SetTeamID sets the value of TeamID.
-func (s *IdpUpdatedEvent) SetTeamID(val OptNilString) {
-	s.TeamID = val
-}
-
-// SetEventType sets the value of EventType.
-func (s *IdpUpdatedEvent) SetEventType(val string) {
-	s.EventType = val
-}
-
-// SetCategory sets the value of Category.
-func (s *IdpUpdatedEvent) SetCategory(val IdpUpdatedEventCategory) {
-	s.Category = val
-}
-
-// SetOccurredAt sets the value of OccurredAt.
-func (s *IdpUpdatedEvent) SetOccurredAt(val time.Time) {
-	s.OccurredAt = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *IdpUpdatedEvent) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetActorID sets the value of ActorID.
-func (s *IdpUpdatedEvent) SetActorID(val OptNilString) {
-	s.ActorID = val
-}
-
-// SetActorType sets the value of ActorType.
-func (s *IdpUpdatedEvent) SetActorType(val OptNilIdpUpdatedEventActorType) {
-	s.ActorType = val
-}
-
-// SetEntityType sets the value of EntityType.
-func (s *IdpUpdatedEvent) SetEntityType(val OptNilString) {
-	s.EntityType = val
-}
-
-// SetEntityID sets the value of EntityID.
-func (s *IdpUpdatedEvent) SetEntityID(val OptNilString) {
-	s.EntityID = val
-}
-
-// SetUserID sets the value of UserID.
-func (s *IdpUpdatedEvent) SetUserID(val OptNilString) {
-	s.UserID = val
-}
-
-// SetClientID sets the value of ClientID.
-func (s *IdpUpdatedEvent) SetClientID(val string) {
-	s.ClientID = val
-}
-
-// SetTokenID sets the value of TokenID.
-func (s *IdpUpdatedEvent) SetTokenID(val OptString) {
-	s.TokenID = val
-}
-
-// SetDelegationType sets the value of DelegationType.
-func (s *IdpUpdatedEvent) SetDelegationType(val OptIdpUpdatedEventDelegationType) {
-	s.DelegationType = val
-}
-
-// SetDelegationID sets the value of DelegationID.
-func (s *IdpUpdatedEvent) SetDelegationID(val OptString) {
-	s.DelegationID = val
-}
-
-// SetGrantor sets the value of Grantor.
-func (s *IdpUpdatedEvent) SetGrantor(val OptString) {
-	s.Grantor = val
-}
-
-// SetFingerprint sets the value of Fingerprint.
-func (s *IdpUpdatedEvent) SetFingerprint(val OptString) {
-	s.Fingerprint = val
-}
-
-// SetRequestID sets the value of RequestID.
-func (s *IdpUpdatedEvent) SetRequestID(val OptNilString) {
-	s.RequestID = val
-}
-
-// SetSessionID sets the value of SessionID.
-func (s *IdpUpdatedEvent) SetSessionID(val OptNilString) {
-	s.SessionID = val
-}
-
-// SetFlowID sets the value of FlowID.
-func (s *IdpUpdatedEvent) SetFlowID(val OptNilString) {
-	s.FlowID = val
-}
-
-// SetCorrelationID sets the value of CorrelationID.
-func (s *IdpUpdatedEvent) SetCorrelationID(val OptNilString) {
-	s.CorrelationID = val
-}
-
-// SetMetadata sets the value of Metadata.
-func (s *IdpUpdatedEvent) SetMetadata(val OptEventMetadata) {
-	s.Metadata = val
-}
-
-// SetPayload sets the value of Payload.
-func (s *IdpUpdatedEvent) SetPayload(val IdpPayload) {
-	s.Payload = val
-}
-
-type IdpUpdatedEventActorType string
-
-const (
-	IdpUpdatedEventActorTypeHuman   IdpUpdatedEventActorType = "human"
-	IdpUpdatedEventActorTypeService IdpUpdatedEventActorType = "service"
-	IdpUpdatedEventActorTypeSystem  IdpUpdatedEventActorType = "system"
-	IdpUpdatedEventActorTypeAgent   IdpUpdatedEventActorType = "agent"
-)
-
-// AllValues returns all IdpUpdatedEventActorType values.
-func (IdpUpdatedEventActorType) AllValues() []IdpUpdatedEventActorType {
-	return []IdpUpdatedEventActorType{
-		IdpUpdatedEventActorTypeHuman,
-		IdpUpdatedEventActorTypeService,
-		IdpUpdatedEventActorTypeSystem,
-		IdpUpdatedEventActorTypeAgent,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IdpUpdatedEventActorType) MarshalText() ([]byte, error) {
-	switch s {
-	case IdpUpdatedEventActorTypeHuman:
-		return []byte(s), nil
-	case IdpUpdatedEventActorTypeService:
-		return []byte(s), nil
-	case IdpUpdatedEventActorTypeSystem:
-		return []byte(s), nil
-	case IdpUpdatedEventActorTypeAgent:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IdpUpdatedEventActorType) UnmarshalText(data []byte) error {
-	switch IdpUpdatedEventActorType(data) {
-	case IdpUpdatedEventActorTypeHuman:
-		*s = IdpUpdatedEventActorTypeHuman
-		return nil
-	case IdpUpdatedEventActorTypeService:
-		*s = IdpUpdatedEventActorTypeService
-		return nil
-	case IdpUpdatedEventActorTypeSystem:
-		*s = IdpUpdatedEventActorTypeSystem
-		return nil
-	case IdpUpdatedEventActorTypeAgent:
-		*s = IdpUpdatedEventActorTypeAgent
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The category of the event.
-type IdpUpdatedEventCategory string
-
-const (
-	IdpUpdatedEventCategoryRequest IdpUpdatedEventCategory = "request"
-	IdpUpdatedEventCategoryAuth    IdpUpdatedEventCategory = "auth"
-	IdpUpdatedEventCategorySession IdpUpdatedEventCategory = "session"
-	IdpUpdatedEventCategoryAdmin   IdpUpdatedEventCategory = "admin"
-	IdpUpdatedEventCategoryEntity  IdpUpdatedEventCategory = "entity"
-	IdpUpdatedEventCategorySignal  IdpUpdatedEventCategory = "signal"
-	IdpUpdatedEventCategoryPolicy  IdpUpdatedEventCategory = "policy"
-	IdpUpdatedEventCategoryAuthz   IdpUpdatedEventCategory = "authz"
-)
-
-// AllValues returns all IdpUpdatedEventCategory values.
-func (IdpUpdatedEventCategory) AllValues() []IdpUpdatedEventCategory {
-	return []IdpUpdatedEventCategory{
-		IdpUpdatedEventCategoryRequest,
-		IdpUpdatedEventCategoryAuth,
-		IdpUpdatedEventCategorySession,
-		IdpUpdatedEventCategoryAdmin,
-		IdpUpdatedEventCategoryEntity,
-		IdpUpdatedEventCategorySignal,
-		IdpUpdatedEventCategoryPolicy,
-		IdpUpdatedEventCategoryAuthz,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IdpUpdatedEventCategory) MarshalText() ([]byte, error) {
-	switch s {
-	case IdpUpdatedEventCategoryRequest:
-		return []byte(s), nil
-	case IdpUpdatedEventCategoryAuth:
-		return []byte(s), nil
-	case IdpUpdatedEventCategorySession:
-		return []byte(s), nil
-	case IdpUpdatedEventCategoryAdmin:
-		return []byte(s), nil
-	case IdpUpdatedEventCategoryEntity:
-		return []byte(s), nil
-	case IdpUpdatedEventCategorySignal:
-		return []byte(s), nil
-	case IdpUpdatedEventCategoryPolicy:
-		return []byte(s), nil
-	case IdpUpdatedEventCategoryAuthz:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IdpUpdatedEventCategory) UnmarshalText(data []byte) error {
-	switch IdpUpdatedEventCategory(data) {
-	case IdpUpdatedEventCategoryRequest:
-		*s = IdpUpdatedEventCategoryRequest
-		return nil
-	case IdpUpdatedEventCategoryAuth:
-		*s = IdpUpdatedEventCategoryAuth
-		return nil
-	case IdpUpdatedEventCategorySession:
-		*s = IdpUpdatedEventCategorySession
-		return nil
-	case IdpUpdatedEventCategoryAdmin:
-		*s = IdpUpdatedEventCategoryAdmin
-		return nil
-	case IdpUpdatedEventCategoryEntity:
-		*s = IdpUpdatedEventCategoryEntity
-		return nil
-	case IdpUpdatedEventCategorySignal:
-		*s = IdpUpdatedEventCategorySignal
-		return nil
-	case IdpUpdatedEventCategoryPolicy:
-		*s = IdpUpdatedEventCategoryPolicy
-		return nil
-	case IdpUpdatedEventCategoryAuthz:
-		*s = IdpUpdatedEventCategoryAuthz
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The kind of delegation. Absent when unset.
-type IdpUpdatedEventDelegationType string
-
-const (
-	IdpUpdatedEventDelegationTypeDirect    IdpUpdatedEventDelegationType = "direct"
-	IdpUpdatedEventDelegationTypeDelegated IdpUpdatedEventDelegationType = "delegated"
-	IdpUpdatedEventDelegationTypePatShared IdpUpdatedEventDelegationType = "pat_shared"
-	IdpUpdatedEventDelegationTypeExchanged IdpUpdatedEventDelegationType = "exchanged"
-)
-
-// AllValues returns all IdpUpdatedEventDelegationType values.
-func (IdpUpdatedEventDelegationType) AllValues() []IdpUpdatedEventDelegationType {
-	return []IdpUpdatedEventDelegationType{
-		IdpUpdatedEventDelegationTypeDirect,
-		IdpUpdatedEventDelegationTypeDelegated,
-		IdpUpdatedEventDelegationTypePatShared,
-		IdpUpdatedEventDelegationTypeExchanged,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IdpUpdatedEventDelegationType) MarshalText() ([]byte, error) {
-	switch s {
-	case IdpUpdatedEventDelegationTypeDirect:
-		return []byte(s), nil
-	case IdpUpdatedEventDelegationTypeDelegated:
-		return []byte(s), nil
-	case IdpUpdatedEventDelegationTypePatShared:
-		return []byte(s), nil
-	case IdpUpdatedEventDelegationTypeExchanged:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IdpUpdatedEventDelegationType) UnmarshalText(data []byte) error {
-	switch IdpUpdatedEventDelegationType(data) {
-	case IdpUpdatedEventDelegationTypeDirect:
-		*s = IdpUpdatedEventDelegationTypeDirect
-		return nil
-	case IdpUpdatedEventDelegationTypeDelegated:
-		*s = IdpUpdatedEventDelegationTypeDelegated
-		return nil
-	case IdpUpdatedEventDelegationTypePatShared:
-		*s = IdpUpdatedEventDelegationTypePatShared
-		return nil
-	case IdpUpdatedEventDelegationTypeExchanged:
-		*s = IdpUpdatedEventDelegationTypeExchanged
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // The claim challenge for a project.
@@ -58922,7 +58925,7 @@ type ListConnectionRevisionsForbidden struct {
 	Type                  ListConnectionRevisionsForbiddenType
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
-	IdpPermissionDenied   IdpPermissionDenied
+	ConnPermissionDenied  ConnPermissionDenied
 }
 
 // ListConnectionRevisionsForbiddenType is oneOf type of ListConnectionRevisionsForbidden.
@@ -58932,7 +58935,7 @@ type ListConnectionRevisionsForbiddenType string
 const (
 	AuthProjectMismatchListConnectionRevisionsForbidden   ListConnectionRevisionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientListConnectionRevisionsForbidden ListConnectionRevisionsForbiddenType = "auth.scope_insufficient"
-	IdpPermissionDeniedListConnectionRevisionsForbidden   ListConnectionRevisionsForbiddenType = "idp.permission_denied"
+	ConnPermissionDeniedListConnectionRevisionsForbidden  ListConnectionRevisionsForbiddenType = "conn.permission_denied"
 )
 
 // IsAuthProjectMismatch reports whether ListConnectionRevisionsForbidden is AuthProjectMismatch.
@@ -58945,9 +58948,9 @@ func (s ListConnectionRevisionsForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientListConnectionRevisionsForbidden
 }
 
-// IsIdpPermissionDenied reports whether ListConnectionRevisionsForbidden is IdpPermissionDenied.
-func (s ListConnectionRevisionsForbidden) IsIdpPermissionDenied() bool {
-	return s.Type == IdpPermissionDeniedListConnectionRevisionsForbidden
+// IsConnPermissionDenied reports whether ListConnectionRevisionsForbidden is ConnPermissionDenied.
+func (s ListConnectionRevisionsForbidden) IsConnPermissionDenied() bool {
+	return s.Type == ConnPermissionDeniedListConnectionRevisionsForbidden
 }
 
 // SetAuthProjectMismatch sets ListConnectionRevisionsForbidden to AuthProjectMismatch.
@@ -58992,24 +58995,24 @@ func NewAuthScopeInsufficientListConnectionRevisionsForbidden(v AuthScopeInsuffi
 	return s
 }
 
-// SetIdpPermissionDenied sets ListConnectionRevisionsForbidden to IdpPermissionDenied.
-func (s *ListConnectionRevisionsForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
-	s.Type = IdpPermissionDeniedListConnectionRevisionsForbidden
-	s.IdpPermissionDenied = v
+// SetConnPermissionDenied sets ListConnectionRevisionsForbidden to ConnPermissionDenied.
+func (s *ListConnectionRevisionsForbidden) SetConnPermissionDenied(v ConnPermissionDenied) {
+	s.Type = ConnPermissionDeniedListConnectionRevisionsForbidden
+	s.ConnPermissionDenied = v
 }
 
-// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if ListConnectionRevisionsForbidden is IdpPermissionDenied.
-func (s ListConnectionRevisionsForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
-	if !s.IsIdpPermissionDenied() {
+// GetConnPermissionDenied returns ConnPermissionDenied and true boolean if ListConnectionRevisionsForbidden is ConnPermissionDenied.
+func (s ListConnectionRevisionsForbidden) GetConnPermissionDenied() (v ConnPermissionDenied, ok bool) {
+	if !s.IsConnPermissionDenied() {
 		return v, false
 	}
-	return s.IdpPermissionDenied, true
+	return s.ConnPermissionDenied, true
 }
 
-// NewIdpPermissionDeniedListConnectionRevisionsForbidden returns new ListConnectionRevisionsForbidden from IdpPermissionDenied.
-func NewIdpPermissionDeniedListConnectionRevisionsForbidden(v IdpPermissionDenied) ListConnectionRevisionsForbidden {
+// NewConnPermissionDeniedListConnectionRevisionsForbidden returns new ListConnectionRevisionsForbidden from ConnPermissionDenied.
+func NewConnPermissionDeniedListConnectionRevisionsForbidden(v ConnPermissionDenied) ListConnectionRevisionsForbidden {
 	var s ListConnectionRevisionsForbidden
-	s.SetIdpPermissionDenied(v)
+	s.SetConnPermissionDenied(v)
 	return s
 }
 
@@ -59019,8 +59022,8 @@ func (*ListConnectionRevisionsForbidden) listPlatformConnectionRevisionsRes() {}
 // ListConnectionRevisionsNotFound represents sum type.
 type ListConnectionRevisionsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type        ListConnectionRevisionsNotFoundType
-	IdpNotFound IdpNotFound
+	Type         ListConnectionRevisionsNotFoundType
+	ConnNotFound ConnNotFound
 }
 
 // ListConnectionRevisionsNotFoundType is oneOf type of ListConnectionRevisionsNotFound.
@@ -59028,32 +59031,32 @@ type ListConnectionRevisionsNotFoundType string
 
 // Possible values for ListConnectionRevisionsNotFoundType.
 const (
-	IdpNotFoundListConnectionRevisionsNotFound ListConnectionRevisionsNotFoundType = "idp.not_found"
+	ConnNotFoundListConnectionRevisionsNotFound ListConnectionRevisionsNotFoundType = "conn.not_found"
 )
 
-// IsIdpNotFound reports whether ListConnectionRevisionsNotFound is IdpNotFound.
-func (s ListConnectionRevisionsNotFound) IsIdpNotFound() bool {
-	return s.Type == IdpNotFoundListConnectionRevisionsNotFound
+// IsConnNotFound reports whether ListConnectionRevisionsNotFound is ConnNotFound.
+func (s ListConnectionRevisionsNotFound) IsConnNotFound() bool {
+	return s.Type == ConnNotFoundListConnectionRevisionsNotFound
 }
 
-// SetIdpNotFound sets ListConnectionRevisionsNotFound to IdpNotFound.
-func (s *ListConnectionRevisionsNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundListConnectionRevisionsNotFound
-	s.IdpNotFound = v
+// SetConnNotFound sets ListConnectionRevisionsNotFound to ConnNotFound.
+func (s *ListConnectionRevisionsNotFound) SetConnNotFound(v ConnNotFound) {
+	s.Type = ConnNotFoundListConnectionRevisionsNotFound
+	s.ConnNotFound = v
 }
 
-// GetIdpNotFound returns IdpNotFound and true boolean if ListConnectionRevisionsNotFound is IdpNotFound.
-func (s ListConnectionRevisionsNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
+// GetConnNotFound returns ConnNotFound and true boolean if ListConnectionRevisionsNotFound is ConnNotFound.
+func (s ListConnectionRevisionsNotFound) GetConnNotFound() (v ConnNotFound, ok bool) {
+	if !s.IsConnNotFound() {
 		return v, false
 	}
-	return s.IdpNotFound, true
+	return s.ConnNotFound, true
 }
 
-// NewIdpNotFoundListConnectionRevisionsNotFound returns new ListConnectionRevisionsNotFound from IdpNotFound.
-func NewIdpNotFoundListConnectionRevisionsNotFound(v IdpNotFound) ListConnectionRevisionsNotFound {
+// NewConnNotFoundListConnectionRevisionsNotFound returns new ListConnectionRevisionsNotFound from ConnNotFound.
+func NewConnNotFoundListConnectionRevisionsNotFound(v ConnNotFound) ListConnectionRevisionsNotFound {
 	var s ListConnectionRevisionsNotFound
-	s.SetIdpNotFound(v)
+	s.SetConnNotFound(v)
 	return s
 }
 
@@ -69048,6 +69051,374 @@ func (o OptCompletedFactorPayload) Or(d CompletedFactorPayload) CompletedFactorP
 	return d
 }
 
+// NewOptConnEndpointCleartextDetails returns new OptConnEndpointCleartextDetails with value set to v.
+func NewOptConnEndpointCleartextDetails(v ConnEndpointCleartextDetails) OptConnEndpointCleartextDetails {
+	return OptConnEndpointCleartextDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnEndpointCleartextDetails is optional ConnEndpointCleartextDetails.
+type OptConnEndpointCleartextDetails struct {
+	Value ConnEndpointCleartextDetails
+	Set   bool
+}
+
+// IsSet returns true if OptConnEndpointCleartextDetails was set.
+func (o OptConnEndpointCleartextDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnEndpointCleartextDetails) Reset() {
+	var v ConnEndpointCleartextDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnEndpointCleartextDetails) SetTo(v ConnEndpointCleartextDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnEndpointCleartextDetails) Get() (v ConnEndpointCleartextDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnEndpointCleartextDetails) Or(d ConnEndpointCleartextDetails) ConnEndpointCleartextDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnEndpointsPartialDetails returns new OptConnEndpointsPartialDetails with value set to v.
+func NewOptConnEndpointsPartialDetails(v ConnEndpointsPartialDetails) OptConnEndpointsPartialDetails {
+	return OptConnEndpointsPartialDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnEndpointsPartialDetails is optional ConnEndpointsPartialDetails.
+type OptConnEndpointsPartialDetails struct {
+	Value ConnEndpointsPartialDetails
+	Set   bool
+}
+
+// IsSet returns true if OptConnEndpointsPartialDetails was set.
+func (o OptConnEndpointsPartialDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnEndpointsPartialDetails) Reset() {
+	var v ConnEndpointsPartialDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnEndpointsPartialDetails) SetTo(v ConnEndpointsPartialDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnEndpointsPartialDetails) Get() (v ConnEndpointsPartialDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnEndpointsPartialDetails) Or(d ConnEndpointsPartialDetails) ConnEndpointsPartialDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnIssuerTakenDetails returns new OptConnIssuerTakenDetails with value set to v.
+func NewOptConnIssuerTakenDetails(v ConnIssuerTakenDetails) OptConnIssuerTakenDetails {
+	return OptConnIssuerTakenDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnIssuerTakenDetails is optional ConnIssuerTakenDetails.
+type OptConnIssuerTakenDetails struct {
+	Value ConnIssuerTakenDetails
+	Set   bool
+}
+
+// IsSet returns true if OptConnIssuerTakenDetails was set.
+func (o OptConnIssuerTakenDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnIssuerTakenDetails) Reset() {
+	var v ConnIssuerTakenDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnIssuerTakenDetails) SetTo(v ConnIssuerTakenDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnIssuerTakenDetails) Get() (v ConnIssuerTakenDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnIssuerTakenDetails) Or(d ConnIssuerTakenDetails) ConnIssuerTakenDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnNotFoundDetails returns new OptConnNotFoundDetails with value set to v.
+func NewOptConnNotFoundDetails(v ConnNotFoundDetails) OptConnNotFoundDetails {
+	return OptConnNotFoundDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnNotFoundDetails is optional ConnNotFoundDetails.
+type OptConnNotFoundDetails struct {
+	Value ConnNotFoundDetails
+	Set   bool
+}
+
+// IsSet returns true if OptConnNotFoundDetails was set.
+func (o OptConnNotFoundDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnNotFoundDetails) Reset() {
+	var v ConnNotFoundDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnNotFoundDetails) SetTo(v ConnNotFoundDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnNotFoundDetails) Get() (v ConnNotFoundDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnNotFoundDetails) Or(d ConnNotFoundDetails) ConnNotFoundDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnPermissionDeniedDetails returns new OptConnPermissionDeniedDetails with value set to v.
+func NewOptConnPermissionDeniedDetails(v ConnPermissionDeniedDetails) OptConnPermissionDeniedDetails {
+	return OptConnPermissionDeniedDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnPermissionDeniedDetails is optional ConnPermissionDeniedDetails.
+type OptConnPermissionDeniedDetails struct {
+	Value ConnPermissionDeniedDetails
+	Set   bool
+}
+
+// IsSet returns true if OptConnPermissionDeniedDetails was set.
+func (o OptConnPermissionDeniedDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnPermissionDeniedDetails) Reset() {
+	var v ConnPermissionDeniedDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnPermissionDeniedDetails) SetTo(v ConnPermissionDeniedDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnPermissionDeniedDetails) Get() (v ConnPermissionDeniedDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnPermissionDeniedDetails) Or(d ConnPermissionDeniedDetails) ConnPermissionDeniedDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnProtocolBlockMissingDetails returns new OptConnProtocolBlockMissingDetails with value set to v.
+func NewOptConnProtocolBlockMissingDetails(v ConnProtocolBlockMissingDetails) OptConnProtocolBlockMissingDetails {
+	return OptConnProtocolBlockMissingDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnProtocolBlockMissingDetails is optional ConnProtocolBlockMissingDetails.
+type OptConnProtocolBlockMissingDetails struct {
+	Value ConnProtocolBlockMissingDetails
+	Set   bool
+}
+
+// IsSet returns true if OptConnProtocolBlockMissingDetails was set.
+func (o OptConnProtocolBlockMissingDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnProtocolBlockMissingDetails) Reset() {
+	var v ConnProtocolBlockMissingDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnProtocolBlockMissingDetails) SetTo(v ConnProtocolBlockMissingDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnProtocolBlockMissingDetails) Get() (v ConnProtocolBlockMissingDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnProtocolBlockMissingDetails) Or(d ConnProtocolBlockMissingDetails) ConnProtocolBlockMissingDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnRevisionConflictDetails returns new OptConnRevisionConflictDetails with value set to v.
+func NewOptConnRevisionConflictDetails(v ConnRevisionConflictDetails) OptConnRevisionConflictDetails {
+	return OptConnRevisionConflictDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnRevisionConflictDetails is optional ConnRevisionConflictDetails.
+type OptConnRevisionConflictDetails struct {
+	Value ConnRevisionConflictDetails
+	Set   bool
+}
+
+// IsSet returns true if OptConnRevisionConflictDetails was set.
+func (o OptConnRevisionConflictDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnRevisionConflictDetails) Reset() {
+	var v ConnRevisionConflictDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnRevisionConflictDetails) SetTo(v ConnRevisionConflictDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnRevisionConflictDetails) Get() (v ConnRevisionConflictDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnRevisionConflictDetails) Or(d ConnRevisionConflictDetails) ConnRevisionConflictDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnScopesMissingOpenidDetails returns new OptConnScopesMissingOpenidDetails with value set to v.
+func NewOptConnScopesMissingOpenidDetails(v ConnScopesMissingOpenidDetails) OptConnScopesMissingOpenidDetails {
+	return OptConnScopesMissingOpenidDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnScopesMissingOpenidDetails is optional ConnScopesMissingOpenidDetails.
+type OptConnScopesMissingOpenidDetails struct {
+	Value ConnScopesMissingOpenidDetails
+	Set   bool
+}
+
+// IsSet returns true if OptConnScopesMissingOpenidDetails was set.
+func (o OptConnScopesMissingOpenidDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnScopesMissingOpenidDetails) Reset() {
+	var v ConnScopesMissingOpenidDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnScopesMissingOpenidDetails) SetTo(v ConnScopesMissingOpenidDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnScopesMissingOpenidDetails) Get() (v ConnScopesMissingOpenidDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnScopesMissingOpenidDetails) Or(d ConnScopesMissingOpenidDetails) ConnScopesMissingOpenidDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptConnectionClaimMapping returns new OptConnectionClaimMapping with value set to v.
 func NewOptConnectionClaimMapping(v ConnectionClaimMapping) OptConnectionClaimMapping {
 	return OptConnectionClaimMapping{
@@ -69094,6 +69465,52 @@ func (o OptConnectionClaimMapping) Or(d ConnectionClaimMapping) ConnectionClaimM
 	return d
 }
 
+// NewOptConnectionCreatedEventDelegationType returns new OptConnectionCreatedEventDelegationType with value set to v.
+func NewOptConnectionCreatedEventDelegationType(v ConnectionCreatedEventDelegationType) OptConnectionCreatedEventDelegationType {
+	return OptConnectionCreatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnectionCreatedEventDelegationType is optional ConnectionCreatedEventDelegationType.
+type OptConnectionCreatedEventDelegationType struct {
+	Value ConnectionCreatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptConnectionCreatedEventDelegationType was set.
+func (o OptConnectionCreatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnectionCreatedEventDelegationType) Reset() {
+	var v ConnectionCreatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnectionCreatedEventDelegationType) SetTo(v ConnectionCreatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnectionCreatedEventDelegationType) Get() (v ConnectionCreatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnectionCreatedEventDelegationType) Or(d ConnectionCreatedEventDelegationType) ConnectionCreatedEventDelegationType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptConnectionIDJag returns new OptConnectionIDJag with value set to v.
 func NewOptConnectionIDJag(v ConnectionIDJag) OptConnectionIDJag {
 	return OptConnectionIDJag{
@@ -69134,6 +69551,52 @@ func (o OptConnectionIDJag) Get() (v ConnectionIDJag, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptConnectionIDJag) Or(d ConnectionIDJag) ConnectionIDJag {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnectionIdentityLinkCreatedEventDelegationType returns new OptConnectionIdentityLinkCreatedEventDelegationType with value set to v.
+func NewOptConnectionIdentityLinkCreatedEventDelegationType(v ConnectionIdentityLinkCreatedEventDelegationType) OptConnectionIdentityLinkCreatedEventDelegationType {
+	return OptConnectionIdentityLinkCreatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnectionIdentityLinkCreatedEventDelegationType is optional ConnectionIdentityLinkCreatedEventDelegationType.
+type OptConnectionIdentityLinkCreatedEventDelegationType struct {
+	Value ConnectionIdentityLinkCreatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptConnectionIdentityLinkCreatedEventDelegationType was set.
+func (o OptConnectionIdentityLinkCreatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnectionIdentityLinkCreatedEventDelegationType) Reset() {
+	var v ConnectionIdentityLinkCreatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnectionIdentityLinkCreatedEventDelegationType) SetTo(v ConnectionIdentityLinkCreatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnectionIdentityLinkCreatedEventDelegationType) Get() (v ConnectionIdentityLinkCreatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnectionIdentityLinkCreatedEventDelegationType) Or(d ConnectionIdentityLinkCreatedEventDelegationType) ConnectionIdentityLinkCreatedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -69410,6 +69873,52 @@ func (o OptConnectionProvisioningCreation) Get() (v ConnectionProvisioningCreati
 
 // Or returns value if set, or given parameter if does not.
 func (o OptConnectionProvisioningCreation) Or(d ConnectionProvisioningCreation) ConnectionProvisioningCreation {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptConnectionUpdatedEventDelegationType returns new OptConnectionUpdatedEventDelegationType with value set to v.
+func NewOptConnectionUpdatedEventDelegationType(v ConnectionUpdatedEventDelegationType) OptConnectionUpdatedEventDelegationType {
+	return OptConnectionUpdatedEventDelegationType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptConnectionUpdatedEventDelegationType is optional ConnectionUpdatedEventDelegationType.
+type OptConnectionUpdatedEventDelegationType struct {
+	Value ConnectionUpdatedEventDelegationType
+	Set   bool
+}
+
+// IsSet returns true if OptConnectionUpdatedEventDelegationType was set.
+func (o OptConnectionUpdatedEventDelegationType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptConnectionUpdatedEventDelegationType) Reset() {
+	var v ConnectionUpdatedEventDelegationType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptConnectionUpdatedEventDelegationType) SetTo(v ConnectionUpdatedEventDelegationType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptConnectionUpdatedEventDelegationType) Get() (v ConnectionUpdatedEventDelegationType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptConnectionUpdatedEventDelegationType) Or(d ConnectionUpdatedEventDelegationType) ConnectionUpdatedEventDelegationType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -73142,512 +73651,6 @@ func (o OptGateConfig) Or(d GateConfig) GateConfig {
 	return d
 }
 
-// NewOptIdpCreatedEventDelegationType returns new OptIdpCreatedEventDelegationType with value set to v.
-func NewOptIdpCreatedEventDelegationType(v IdpCreatedEventDelegationType) OptIdpCreatedEventDelegationType {
-	return OptIdpCreatedEventDelegationType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpCreatedEventDelegationType is optional IdpCreatedEventDelegationType.
-type OptIdpCreatedEventDelegationType struct {
-	Value IdpCreatedEventDelegationType
-	Set   bool
-}
-
-// IsSet returns true if OptIdpCreatedEventDelegationType was set.
-func (o OptIdpCreatedEventDelegationType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpCreatedEventDelegationType) Reset() {
-	var v IdpCreatedEventDelegationType
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpCreatedEventDelegationType) SetTo(v IdpCreatedEventDelegationType) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpCreatedEventDelegationType) Get() (v IdpCreatedEventDelegationType, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpCreatedEventDelegationType) Or(d IdpCreatedEventDelegationType) IdpCreatedEventDelegationType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpEndpointCleartextDetails returns new OptIdpEndpointCleartextDetails with value set to v.
-func NewOptIdpEndpointCleartextDetails(v IdpEndpointCleartextDetails) OptIdpEndpointCleartextDetails {
-	return OptIdpEndpointCleartextDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpEndpointCleartextDetails is optional IdpEndpointCleartextDetails.
-type OptIdpEndpointCleartextDetails struct {
-	Value IdpEndpointCleartextDetails
-	Set   bool
-}
-
-// IsSet returns true if OptIdpEndpointCleartextDetails was set.
-func (o OptIdpEndpointCleartextDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpEndpointCleartextDetails) Reset() {
-	var v IdpEndpointCleartextDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpEndpointCleartextDetails) SetTo(v IdpEndpointCleartextDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpEndpointCleartextDetails) Get() (v IdpEndpointCleartextDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpEndpointCleartextDetails) Or(d IdpEndpointCleartextDetails) IdpEndpointCleartextDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpEndpointsPartialDetails returns new OptIdpEndpointsPartialDetails with value set to v.
-func NewOptIdpEndpointsPartialDetails(v IdpEndpointsPartialDetails) OptIdpEndpointsPartialDetails {
-	return OptIdpEndpointsPartialDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpEndpointsPartialDetails is optional IdpEndpointsPartialDetails.
-type OptIdpEndpointsPartialDetails struct {
-	Value IdpEndpointsPartialDetails
-	Set   bool
-}
-
-// IsSet returns true if OptIdpEndpointsPartialDetails was set.
-func (o OptIdpEndpointsPartialDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpEndpointsPartialDetails) Reset() {
-	var v IdpEndpointsPartialDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpEndpointsPartialDetails) SetTo(v IdpEndpointsPartialDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpEndpointsPartialDetails) Get() (v IdpEndpointsPartialDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpEndpointsPartialDetails) Or(d IdpEndpointsPartialDetails) IdpEndpointsPartialDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpIdentityLinkCreatedEventDelegationType returns new OptIdpIdentityLinkCreatedEventDelegationType with value set to v.
-func NewOptIdpIdentityLinkCreatedEventDelegationType(v IdpIdentityLinkCreatedEventDelegationType) OptIdpIdentityLinkCreatedEventDelegationType {
-	return OptIdpIdentityLinkCreatedEventDelegationType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpIdentityLinkCreatedEventDelegationType is optional IdpIdentityLinkCreatedEventDelegationType.
-type OptIdpIdentityLinkCreatedEventDelegationType struct {
-	Value IdpIdentityLinkCreatedEventDelegationType
-	Set   bool
-}
-
-// IsSet returns true if OptIdpIdentityLinkCreatedEventDelegationType was set.
-func (o OptIdpIdentityLinkCreatedEventDelegationType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpIdentityLinkCreatedEventDelegationType) Reset() {
-	var v IdpIdentityLinkCreatedEventDelegationType
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpIdentityLinkCreatedEventDelegationType) SetTo(v IdpIdentityLinkCreatedEventDelegationType) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpIdentityLinkCreatedEventDelegationType) Get() (v IdpIdentityLinkCreatedEventDelegationType, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpIdentityLinkCreatedEventDelegationType) Or(d IdpIdentityLinkCreatedEventDelegationType) IdpIdentityLinkCreatedEventDelegationType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpIssuerTakenDetails returns new OptIdpIssuerTakenDetails with value set to v.
-func NewOptIdpIssuerTakenDetails(v IdpIssuerTakenDetails) OptIdpIssuerTakenDetails {
-	return OptIdpIssuerTakenDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpIssuerTakenDetails is optional IdpIssuerTakenDetails.
-type OptIdpIssuerTakenDetails struct {
-	Value IdpIssuerTakenDetails
-	Set   bool
-}
-
-// IsSet returns true if OptIdpIssuerTakenDetails was set.
-func (o OptIdpIssuerTakenDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpIssuerTakenDetails) Reset() {
-	var v IdpIssuerTakenDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpIssuerTakenDetails) SetTo(v IdpIssuerTakenDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpIssuerTakenDetails) Get() (v IdpIssuerTakenDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpIssuerTakenDetails) Or(d IdpIssuerTakenDetails) IdpIssuerTakenDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpNotFoundDetails returns new OptIdpNotFoundDetails with value set to v.
-func NewOptIdpNotFoundDetails(v IdpNotFoundDetails) OptIdpNotFoundDetails {
-	return OptIdpNotFoundDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpNotFoundDetails is optional IdpNotFoundDetails.
-type OptIdpNotFoundDetails struct {
-	Value IdpNotFoundDetails
-	Set   bool
-}
-
-// IsSet returns true if OptIdpNotFoundDetails was set.
-func (o OptIdpNotFoundDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpNotFoundDetails) Reset() {
-	var v IdpNotFoundDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpNotFoundDetails) SetTo(v IdpNotFoundDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpNotFoundDetails) Get() (v IdpNotFoundDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpNotFoundDetails) Or(d IdpNotFoundDetails) IdpNotFoundDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpPermissionDeniedDetails returns new OptIdpPermissionDeniedDetails with value set to v.
-func NewOptIdpPermissionDeniedDetails(v IdpPermissionDeniedDetails) OptIdpPermissionDeniedDetails {
-	return OptIdpPermissionDeniedDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpPermissionDeniedDetails is optional IdpPermissionDeniedDetails.
-type OptIdpPermissionDeniedDetails struct {
-	Value IdpPermissionDeniedDetails
-	Set   bool
-}
-
-// IsSet returns true if OptIdpPermissionDeniedDetails was set.
-func (o OptIdpPermissionDeniedDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpPermissionDeniedDetails) Reset() {
-	var v IdpPermissionDeniedDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpPermissionDeniedDetails) SetTo(v IdpPermissionDeniedDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpPermissionDeniedDetails) Get() (v IdpPermissionDeniedDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpPermissionDeniedDetails) Or(d IdpPermissionDeniedDetails) IdpPermissionDeniedDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpProtocolBlockMissingDetails returns new OptIdpProtocolBlockMissingDetails with value set to v.
-func NewOptIdpProtocolBlockMissingDetails(v IdpProtocolBlockMissingDetails) OptIdpProtocolBlockMissingDetails {
-	return OptIdpProtocolBlockMissingDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpProtocolBlockMissingDetails is optional IdpProtocolBlockMissingDetails.
-type OptIdpProtocolBlockMissingDetails struct {
-	Value IdpProtocolBlockMissingDetails
-	Set   bool
-}
-
-// IsSet returns true if OptIdpProtocolBlockMissingDetails was set.
-func (o OptIdpProtocolBlockMissingDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpProtocolBlockMissingDetails) Reset() {
-	var v IdpProtocolBlockMissingDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpProtocolBlockMissingDetails) SetTo(v IdpProtocolBlockMissingDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpProtocolBlockMissingDetails) Get() (v IdpProtocolBlockMissingDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpProtocolBlockMissingDetails) Or(d IdpProtocolBlockMissingDetails) IdpProtocolBlockMissingDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpRevisionConflictDetails returns new OptIdpRevisionConflictDetails with value set to v.
-func NewOptIdpRevisionConflictDetails(v IdpRevisionConflictDetails) OptIdpRevisionConflictDetails {
-	return OptIdpRevisionConflictDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpRevisionConflictDetails is optional IdpRevisionConflictDetails.
-type OptIdpRevisionConflictDetails struct {
-	Value IdpRevisionConflictDetails
-	Set   bool
-}
-
-// IsSet returns true if OptIdpRevisionConflictDetails was set.
-func (o OptIdpRevisionConflictDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpRevisionConflictDetails) Reset() {
-	var v IdpRevisionConflictDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpRevisionConflictDetails) SetTo(v IdpRevisionConflictDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpRevisionConflictDetails) Get() (v IdpRevisionConflictDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpRevisionConflictDetails) Or(d IdpRevisionConflictDetails) IdpRevisionConflictDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpScopesMissingOpenidDetails returns new OptIdpScopesMissingOpenidDetails with value set to v.
-func NewOptIdpScopesMissingOpenidDetails(v IdpScopesMissingOpenidDetails) OptIdpScopesMissingOpenidDetails {
-	return OptIdpScopesMissingOpenidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpScopesMissingOpenidDetails is optional IdpScopesMissingOpenidDetails.
-type OptIdpScopesMissingOpenidDetails struct {
-	Value IdpScopesMissingOpenidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptIdpScopesMissingOpenidDetails was set.
-func (o OptIdpScopesMissingOpenidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpScopesMissingOpenidDetails) Reset() {
-	var v IdpScopesMissingOpenidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpScopesMissingOpenidDetails) SetTo(v IdpScopesMissingOpenidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpScopesMissingOpenidDetails) Get() (v IdpScopesMissingOpenidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpScopesMissingOpenidDetails) Or(d IdpScopesMissingOpenidDetails) IdpScopesMissingOpenidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIdpUpdatedEventDelegationType returns new OptIdpUpdatedEventDelegationType with value set to v.
-func NewOptIdpUpdatedEventDelegationType(v IdpUpdatedEventDelegationType) OptIdpUpdatedEventDelegationType {
-	return OptIdpUpdatedEventDelegationType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIdpUpdatedEventDelegationType is optional IdpUpdatedEventDelegationType.
-type OptIdpUpdatedEventDelegationType struct {
-	Value IdpUpdatedEventDelegationType
-	Set   bool
-}
-
-// IsSet returns true if OptIdpUpdatedEventDelegationType was set.
-func (o OptIdpUpdatedEventDelegationType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIdpUpdatedEventDelegationType) Reset() {
-	var v IdpUpdatedEventDelegationType
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIdpUpdatedEventDelegationType) SetTo(v IdpUpdatedEventDelegationType) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIdpUpdatedEventDelegationType) Get() (v IdpUpdatedEventDelegationType, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIdpUpdatedEventDelegationType) Or(d IdpUpdatedEventDelegationType) IdpUpdatedEventDelegationType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptInt returns new OptInt with value set to v.
 func NewOptInt(v int) OptInt {
 	return OptInt{
@@ -76912,6 +76915,210 @@ func (o OptNilClaimCompletedEventActorType) Or(d ClaimCompletedEventActorType) C
 	return d
 }
 
+// NewOptNilConnectionCreatedEventActorType returns new OptNilConnectionCreatedEventActorType with value set to v.
+func NewOptNilConnectionCreatedEventActorType(v ConnectionCreatedEventActorType) OptNilConnectionCreatedEventActorType {
+	return OptNilConnectionCreatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilConnectionCreatedEventActorType is optional nullable ConnectionCreatedEventActorType.
+type OptNilConnectionCreatedEventActorType struct {
+	Value ConnectionCreatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilConnectionCreatedEventActorType was set.
+func (o OptNilConnectionCreatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilConnectionCreatedEventActorType) Reset() {
+	var v ConnectionCreatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilConnectionCreatedEventActorType) SetTo(v ConnectionCreatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilConnectionCreatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilConnectionCreatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v ConnectionCreatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilConnectionCreatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilConnectionCreatedEventActorType) Get() (v ConnectionCreatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilConnectionCreatedEventActorType) Or(d ConnectionCreatedEventActorType) ConnectionCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilConnectionIdentityLinkCreatedEventActorType returns new OptNilConnectionIdentityLinkCreatedEventActorType with value set to v.
+func NewOptNilConnectionIdentityLinkCreatedEventActorType(v ConnectionIdentityLinkCreatedEventActorType) OptNilConnectionIdentityLinkCreatedEventActorType {
+	return OptNilConnectionIdentityLinkCreatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilConnectionIdentityLinkCreatedEventActorType is optional nullable ConnectionIdentityLinkCreatedEventActorType.
+type OptNilConnectionIdentityLinkCreatedEventActorType struct {
+	Value ConnectionIdentityLinkCreatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilConnectionIdentityLinkCreatedEventActorType was set.
+func (o OptNilConnectionIdentityLinkCreatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilConnectionIdentityLinkCreatedEventActorType) Reset() {
+	var v ConnectionIdentityLinkCreatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilConnectionIdentityLinkCreatedEventActorType) SetTo(v ConnectionIdentityLinkCreatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilConnectionIdentityLinkCreatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilConnectionIdentityLinkCreatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v ConnectionIdentityLinkCreatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilConnectionIdentityLinkCreatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilConnectionIdentityLinkCreatedEventActorType) Get() (v ConnectionIdentityLinkCreatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilConnectionIdentityLinkCreatedEventActorType) Or(d ConnectionIdentityLinkCreatedEventActorType) ConnectionIdentityLinkCreatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilConnectionUpdatedEventActorType returns new OptNilConnectionUpdatedEventActorType with value set to v.
+func NewOptNilConnectionUpdatedEventActorType(v ConnectionUpdatedEventActorType) OptNilConnectionUpdatedEventActorType {
+	return OptNilConnectionUpdatedEventActorType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilConnectionUpdatedEventActorType is optional nullable ConnectionUpdatedEventActorType.
+type OptNilConnectionUpdatedEventActorType struct {
+	Value ConnectionUpdatedEventActorType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilConnectionUpdatedEventActorType was set.
+func (o OptNilConnectionUpdatedEventActorType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilConnectionUpdatedEventActorType) Reset() {
+	var v ConnectionUpdatedEventActorType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilConnectionUpdatedEventActorType) SetTo(v ConnectionUpdatedEventActorType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilConnectionUpdatedEventActorType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilConnectionUpdatedEventActorType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v ConnectionUpdatedEventActorType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilConnectionUpdatedEventActorType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilConnectionUpdatedEventActorType) Get() (v ConnectionUpdatedEventActorType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilConnectionUpdatedEventActorType) Or(d ConnectionUpdatedEventActorType) ConnectionUpdatedEventActorType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilCreateInvitationProjectMemberResponseCreatedByType returns new OptNilCreateInvitationProjectMemberResponseCreatedByType with value set to v.
 func NewOptNilCreateInvitationProjectMemberResponseCreatedByType(v CreateInvitationProjectMemberResponseCreatedByType) OptNilCreateInvitationProjectMemberResponseCreatedByType {
 	return OptNilCreateInvitationProjectMemberResponseCreatedByType{
@@ -77790,210 +77997,6 @@ func (o OptNilFlowdefUpdatedEventActorType) Get() (v FlowdefUpdatedEventActorTyp
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilFlowdefUpdatedEventActorType) Or(d FlowdefUpdatedEventActorType) FlowdefUpdatedEventActorType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilIdpCreatedEventActorType returns new OptNilIdpCreatedEventActorType with value set to v.
-func NewOptNilIdpCreatedEventActorType(v IdpCreatedEventActorType) OptNilIdpCreatedEventActorType {
-	return OptNilIdpCreatedEventActorType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilIdpCreatedEventActorType is optional nullable IdpCreatedEventActorType.
-type OptNilIdpCreatedEventActorType struct {
-	Value IdpCreatedEventActorType
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilIdpCreatedEventActorType was set.
-func (o OptNilIdpCreatedEventActorType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilIdpCreatedEventActorType) Reset() {
-	var v IdpCreatedEventActorType
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilIdpCreatedEventActorType) SetTo(v IdpCreatedEventActorType) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilIdpCreatedEventActorType) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilIdpCreatedEventActorType) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v IdpCreatedEventActorType
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilIdpCreatedEventActorType) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilIdpCreatedEventActorType) Get() (v IdpCreatedEventActorType, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilIdpCreatedEventActorType) Or(d IdpCreatedEventActorType) IdpCreatedEventActorType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilIdpIdentityLinkCreatedEventActorType returns new OptNilIdpIdentityLinkCreatedEventActorType with value set to v.
-func NewOptNilIdpIdentityLinkCreatedEventActorType(v IdpIdentityLinkCreatedEventActorType) OptNilIdpIdentityLinkCreatedEventActorType {
-	return OptNilIdpIdentityLinkCreatedEventActorType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilIdpIdentityLinkCreatedEventActorType is optional nullable IdpIdentityLinkCreatedEventActorType.
-type OptNilIdpIdentityLinkCreatedEventActorType struct {
-	Value IdpIdentityLinkCreatedEventActorType
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilIdpIdentityLinkCreatedEventActorType was set.
-func (o OptNilIdpIdentityLinkCreatedEventActorType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilIdpIdentityLinkCreatedEventActorType) Reset() {
-	var v IdpIdentityLinkCreatedEventActorType
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilIdpIdentityLinkCreatedEventActorType) SetTo(v IdpIdentityLinkCreatedEventActorType) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilIdpIdentityLinkCreatedEventActorType) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilIdpIdentityLinkCreatedEventActorType) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v IdpIdentityLinkCreatedEventActorType
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilIdpIdentityLinkCreatedEventActorType) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilIdpIdentityLinkCreatedEventActorType) Get() (v IdpIdentityLinkCreatedEventActorType, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilIdpIdentityLinkCreatedEventActorType) Or(d IdpIdentityLinkCreatedEventActorType) IdpIdentityLinkCreatedEventActorType {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNilIdpUpdatedEventActorType returns new OptNilIdpUpdatedEventActorType with value set to v.
-func NewOptNilIdpUpdatedEventActorType(v IdpUpdatedEventActorType) OptNilIdpUpdatedEventActorType {
-	return OptNilIdpUpdatedEventActorType{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNilIdpUpdatedEventActorType is optional nullable IdpUpdatedEventActorType.
-type OptNilIdpUpdatedEventActorType struct {
-	Value IdpUpdatedEventActorType
-	Set   bool
-	Null  bool
-}
-
-// IsSet returns true if OptNilIdpUpdatedEventActorType was set.
-func (o OptNilIdpUpdatedEventActorType) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNilIdpUpdatedEventActorType) Reset() {
-	var v IdpUpdatedEventActorType
-	o.Value = v
-	o.Set = false
-	o.Null = false
-}
-
-// SetTo sets value to v.
-func (o *OptNilIdpUpdatedEventActorType) SetTo(v IdpUpdatedEventActorType) {
-	o.Set = true
-	o.Null = false
-	o.Value = v
-}
-
-// IsNull returns true if value is Null.
-func (o OptNilIdpUpdatedEventActorType) IsNull() bool { return o.Null }
-
-// SetToNull sets value to null.
-func (o *OptNilIdpUpdatedEventActorType) SetToNull() {
-	o.Set = true
-	o.Null = true
-	var v IdpUpdatedEventActorType
-	o.Value = v
-}
-
-// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
-func (o OptNilIdpUpdatedEventActorType) IsEmpty() bool {
-	return !o.Set && !o.Null
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNilIdpUpdatedEventActorType) Get() (v IdpUpdatedEventActorType, ok bool) {
-	if o.Null {
-		return v, false
-	}
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNilIdpUpdatedEventActorType) Or(d IdpUpdatedEventActorType) IdpUpdatedEventActorType {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -99790,9 +99793,9 @@ func (*PublishBrandingNotFound) publishPlatformBrandingRes() {}
 // PublishConnectionConflict represents sum type.
 type PublishConnectionConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                PublishConnectionConflictType
-	IdpRevisionConflict IdpRevisionConflict
-	IdpIssuerTaken      IdpIssuerTaken
+	Type                 PublishConnectionConflictType
+	ConnRevisionConflict ConnRevisionConflict
+	ConnIssuerTaken      ConnIssuerTaken
 }
 
 // PublishConnectionConflictType is oneOf type of PublishConnectionConflict.
@@ -99800,59 +99803,59 @@ type PublishConnectionConflictType string
 
 // Possible values for PublishConnectionConflictType.
 const (
-	IdpRevisionConflictPublishConnectionConflict PublishConnectionConflictType = "idp.revision_conflict"
-	IdpIssuerTakenPublishConnectionConflict      PublishConnectionConflictType = "idp.issuer_taken"
+	ConnRevisionConflictPublishConnectionConflict PublishConnectionConflictType = "conn.revision_conflict"
+	ConnIssuerTakenPublishConnectionConflict      PublishConnectionConflictType = "conn.issuer_taken"
 )
 
-// IsIdpRevisionConflict reports whether PublishConnectionConflict is IdpRevisionConflict.
-func (s PublishConnectionConflict) IsIdpRevisionConflict() bool {
-	return s.Type == IdpRevisionConflictPublishConnectionConflict
+// IsConnRevisionConflict reports whether PublishConnectionConflict is ConnRevisionConflict.
+func (s PublishConnectionConflict) IsConnRevisionConflict() bool {
+	return s.Type == ConnRevisionConflictPublishConnectionConflict
 }
 
-// IsIdpIssuerTaken reports whether PublishConnectionConflict is IdpIssuerTaken.
-func (s PublishConnectionConflict) IsIdpIssuerTaken() bool {
-	return s.Type == IdpIssuerTakenPublishConnectionConflict
+// IsConnIssuerTaken reports whether PublishConnectionConflict is ConnIssuerTaken.
+func (s PublishConnectionConflict) IsConnIssuerTaken() bool {
+	return s.Type == ConnIssuerTakenPublishConnectionConflict
 }
 
-// SetIdpRevisionConflict sets PublishConnectionConflict to IdpRevisionConflict.
-func (s *PublishConnectionConflict) SetIdpRevisionConflict(v IdpRevisionConflict) {
-	s.Type = IdpRevisionConflictPublishConnectionConflict
-	s.IdpRevisionConflict = v
+// SetConnRevisionConflict sets PublishConnectionConflict to ConnRevisionConflict.
+func (s *PublishConnectionConflict) SetConnRevisionConflict(v ConnRevisionConflict) {
+	s.Type = ConnRevisionConflictPublishConnectionConflict
+	s.ConnRevisionConflict = v
 }
 
-// GetIdpRevisionConflict returns IdpRevisionConflict and true boolean if PublishConnectionConflict is IdpRevisionConflict.
-func (s PublishConnectionConflict) GetIdpRevisionConflict() (v IdpRevisionConflict, ok bool) {
-	if !s.IsIdpRevisionConflict() {
+// GetConnRevisionConflict returns ConnRevisionConflict and true boolean if PublishConnectionConflict is ConnRevisionConflict.
+func (s PublishConnectionConflict) GetConnRevisionConflict() (v ConnRevisionConflict, ok bool) {
+	if !s.IsConnRevisionConflict() {
 		return v, false
 	}
-	return s.IdpRevisionConflict, true
+	return s.ConnRevisionConflict, true
 }
 
-// NewIdpRevisionConflictPublishConnectionConflict returns new PublishConnectionConflict from IdpRevisionConflict.
-func NewIdpRevisionConflictPublishConnectionConflict(v IdpRevisionConflict) PublishConnectionConflict {
+// NewConnRevisionConflictPublishConnectionConflict returns new PublishConnectionConflict from ConnRevisionConflict.
+func NewConnRevisionConflictPublishConnectionConflict(v ConnRevisionConflict) PublishConnectionConflict {
 	var s PublishConnectionConflict
-	s.SetIdpRevisionConflict(v)
+	s.SetConnRevisionConflict(v)
 	return s
 }
 
-// SetIdpIssuerTaken sets PublishConnectionConflict to IdpIssuerTaken.
-func (s *PublishConnectionConflict) SetIdpIssuerTaken(v IdpIssuerTaken) {
-	s.Type = IdpIssuerTakenPublishConnectionConflict
-	s.IdpIssuerTaken = v
+// SetConnIssuerTaken sets PublishConnectionConflict to ConnIssuerTaken.
+func (s *PublishConnectionConflict) SetConnIssuerTaken(v ConnIssuerTaken) {
+	s.Type = ConnIssuerTakenPublishConnectionConflict
+	s.ConnIssuerTaken = v
 }
 
-// GetIdpIssuerTaken returns IdpIssuerTaken and true boolean if PublishConnectionConflict is IdpIssuerTaken.
-func (s PublishConnectionConflict) GetIdpIssuerTaken() (v IdpIssuerTaken, ok bool) {
-	if !s.IsIdpIssuerTaken() {
+// GetConnIssuerTaken returns ConnIssuerTaken and true boolean if PublishConnectionConflict is ConnIssuerTaken.
+func (s PublishConnectionConflict) GetConnIssuerTaken() (v ConnIssuerTaken, ok bool) {
+	if !s.IsConnIssuerTaken() {
 		return v, false
 	}
-	return s.IdpIssuerTaken, true
+	return s.ConnIssuerTaken, true
 }
 
-// NewIdpIssuerTakenPublishConnectionConflict returns new PublishConnectionConflict from IdpIssuerTaken.
-func NewIdpIssuerTakenPublishConnectionConflict(v IdpIssuerTaken) PublishConnectionConflict {
+// NewConnIssuerTakenPublishConnectionConflict returns new PublishConnectionConflict from ConnIssuerTaken.
+func NewConnIssuerTakenPublishConnectionConflict(v ConnIssuerTaken) PublishConnectionConflict {
 	var s PublishConnectionConflict
-	s.SetIdpIssuerTaken(v)
+	s.SetConnIssuerTaken(v)
 	return s
 }
 
@@ -99869,7 +99872,7 @@ type PublishConnectionForbidden struct {
 	Type                  PublishConnectionForbiddenType
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
-	IdpPermissionDenied   IdpPermissionDenied
+	ConnPermissionDenied  ConnPermissionDenied
 }
 
 // PublishConnectionForbiddenType is oneOf type of PublishConnectionForbidden.
@@ -99879,7 +99882,7 @@ type PublishConnectionForbiddenType string
 const (
 	AuthProjectMismatchPublishConnectionForbidden   PublishConnectionForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientPublishConnectionForbidden PublishConnectionForbiddenType = "auth.scope_insufficient"
-	IdpPermissionDeniedPublishConnectionForbidden   PublishConnectionForbiddenType = "idp.permission_denied"
+	ConnPermissionDeniedPublishConnectionForbidden  PublishConnectionForbiddenType = "conn.permission_denied"
 )
 
 // IsAuthProjectMismatch reports whether PublishConnectionForbidden is AuthProjectMismatch.
@@ -99892,9 +99895,9 @@ func (s PublishConnectionForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientPublishConnectionForbidden
 }
 
-// IsIdpPermissionDenied reports whether PublishConnectionForbidden is IdpPermissionDenied.
-func (s PublishConnectionForbidden) IsIdpPermissionDenied() bool {
-	return s.Type == IdpPermissionDeniedPublishConnectionForbidden
+// IsConnPermissionDenied reports whether PublishConnectionForbidden is ConnPermissionDenied.
+func (s PublishConnectionForbidden) IsConnPermissionDenied() bool {
+	return s.Type == ConnPermissionDeniedPublishConnectionForbidden
 }
 
 // SetAuthProjectMismatch sets PublishConnectionForbidden to AuthProjectMismatch.
@@ -99939,24 +99942,24 @@ func NewAuthScopeInsufficientPublishConnectionForbidden(v AuthScopeInsufficient)
 	return s
 }
 
-// SetIdpPermissionDenied sets PublishConnectionForbidden to IdpPermissionDenied.
-func (s *PublishConnectionForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
-	s.Type = IdpPermissionDeniedPublishConnectionForbidden
-	s.IdpPermissionDenied = v
+// SetConnPermissionDenied sets PublishConnectionForbidden to ConnPermissionDenied.
+func (s *PublishConnectionForbidden) SetConnPermissionDenied(v ConnPermissionDenied) {
+	s.Type = ConnPermissionDeniedPublishConnectionForbidden
+	s.ConnPermissionDenied = v
 }
 
-// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if PublishConnectionForbidden is IdpPermissionDenied.
-func (s PublishConnectionForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
-	if !s.IsIdpPermissionDenied() {
+// GetConnPermissionDenied returns ConnPermissionDenied and true boolean if PublishConnectionForbidden is ConnPermissionDenied.
+func (s PublishConnectionForbidden) GetConnPermissionDenied() (v ConnPermissionDenied, ok bool) {
+	if !s.IsConnPermissionDenied() {
 		return v, false
 	}
-	return s.IdpPermissionDenied, true
+	return s.ConnPermissionDenied, true
 }
 
-// NewIdpPermissionDeniedPublishConnectionForbidden returns new PublishConnectionForbidden from IdpPermissionDenied.
-func NewIdpPermissionDeniedPublishConnectionForbidden(v IdpPermissionDenied) PublishConnectionForbidden {
+// NewConnPermissionDeniedPublishConnectionForbidden returns new PublishConnectionForbidden from ConnPermissionDenied.
+func NewConnPermissionDeniedPublishConnectionForbidden(v ConnPermissionDenied) PublishConnectionForbidden {
 	var s PublishConnectionForbidden
-	s.SetIdpPermissionDenied(v)
+	s.SetConnPermissionDenied(v)
 	return s
 }
 
@@ -99966,8 +99969,8 @@ func (*PublishConnectionForbidden) publishPlatformConnectionRes() {}
 // PublishConnectionNotFound represents sum type.
 type PublishConnectionNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type        PublishConnectionNotFoundType
-	IdpNotFound IdpNotFound
+	Type         PublishConnectionNotFoundType
+	ConnNotFound ConnNotFound
 }
 
 // PublishConnectionNotFoundType is oneOf type of PublishConnectionNotFound.
@@ -99975,32 +99978,32 @@ type PublishConnectionNotFoundType string
 
 // Possible values for PublishConnectionNotFoundType.
 const (
-	IdpNotFoundPublishConnectionNotFound PublishConnectionNotFoundType = "idp.not_found"
+	ConnNotFoundPublishConnectionNotFound PublishConnectionNotFoundType = "conn.not_found"
 )
 
-// IsIdpNotFound reports whether PublishConnectionNotFound is IdpNotFound.
-func (s PublishConnectionNotFound) IsIdpNotFound() bool {
-	return s.Type == IdpNotFoundPublishConnectionNotFound
+// IsConnNotFound reports whether PublishConnectionNotFound is ConnNotFound.
+func (s PublishConnectionNotFound) IsConnNotFound() bool {
+	return s.Type == ConnNotFoundPublishConnectionNotFound
 }
 
-// SetIdpNotFound sets PublishConnectionNotFound to IdpNotFound.
-func (s *PublishConnectionNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundPublishConnectionNotFound
-	s.IdpNotFound = v
+// SetConnNotFound sets PublishConnectionNotFound to ConnNotFound.
+func (s *PublishConnectionNotFound) SetConnNotFound(v ConnNotFound) {
+	s.Type = ConnNotFoundPublishConnectionNotFound
+	s.ConnNotFound = v
 }
 
-// GetIdpNotFound returns IdpNotFound and true boolean if PublishConnectionNotFound is IdpNotFound.
-func (s PublishConnectionNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
+// GetConnNotFound returns ConnNotFound and true boolean if PublishConnectionNotFound is ConnNotFound.
+func (s PublishConnectionNotFound) GetConnNotFound() (v ConnNotFound, ok bool) {
+	if !s.IsConnNotFound() {
 		return v, false
 	}
-	return s.IdpNotFound, true
+	return s.ConnNotFound, true
 }
 
-// NewIdpNotFoundPublishConnectionNotFound returns new PublishConnectionNotFound from IdpNotFound.
-func NewIdpNotFoundPublishConnectionNotFound(v IdpNotFound) PublishConnectionNotFound {
+// NewConnNotFoundPublishConnectionNotFound returns new PublishConnectionNotFound from ConnNotFound.
+func NewConnNotFoundPublishConnectionNotFound(v ConnNotFound) PublishConnectionNotFound {
 	var s PublishConnectionNotFound
-	s.SetIdpNotFound(v)
+	s.SetConnNotFound(v)
 	return s
 }
 
@@ -100011,24 +100014,24 @@ type PublishConnectionOK ConnectionResponse
 
 func (*PublishConnectionOK) publishConnectionRes() {}
 
-// The request body for creating or revising an identity provider.
+// The request body for creating or revising a connection.
 // Ref: #
 type PublishConnectionRequest struct {
 	// The connection document, in the shape of a `.zitadel/connections/<slug>.json` file. If its slug does
-	// not already exist, a new identity provider is created. If one with that slug already exists, this
-	// becomes a new revision of it. The document is validated against the `idp-connection.json` schema,
-	// and returned as the `definition` in the response.
-	Idp Connection `json:"idp"`
+	// not already exist, a new connection is created. If one with that slug already exists, this becomes a
+	// new revision of it. The document is validated against the `connection.json` schema, and returned as
+	// the `definition` in the response.
+	Connection Connection `json:"connection"`
 }
 
-// GetIdp returns the value of Idp.
-func (s *PublishConnectionRequest) GetIdp() Connection {
-	return s.Idp
+// GetConnection returns the value of Connection.
+func (s *PublishConnectionRequest) GetConnection() Connection {
+	return s.Connection
 }
 
-// SetIdp sets the value of Idp.
-func (s *PublishConnectionRequest) SetIdp(val Connection) {
-	s.Idp = val
+// SetConnection sets the value of Connection.
+func (s *PublishConnectionRequest) SetConnection(val Connection) {
+	s.Connection = val
 }
 
 // PublishFlowDefinitionBadRequest represents sum type.
@@ -101800,7 +101803,7 @@ type QueryConnectionsForbidden struct {
 	AuthCsrfInvalid       AuthCsrfInvalid
 	AuthProjectMismatch   AuthProjectMismatch
 	AuthScopeInsufficient AuthScopeInsufficient
-	IdpPermissionDenied   IdpPermissionDenied
+	ConnPermissionDenied  ConnPermissionDenied
 }
 
 // QueryConnectionsForbiddenType is oneOf type of QueryConnectionsForbidden.
@@ -101811,7 +101814,7 @@ const (
 	AuthCsrfInvalidQueryConnectionsForbidden       QueryConnectionsForbiddenType = "auth.csrf_invalid"
 	AuthProjectMismatchQueryConnectionsForbidden   QueryConnectionsForbiddenType = "auth.project_mismatch"
 	AuthScopeInsufficientQueryConnectionsForbidden QueryConnectionsForbiddenType = "auth.scope_insufficient"
-	IdpPermissionDeniedQueryConnectionsForbidden   QueryConnectionsForbiddenType = "idp.permission_denied"
+	ConnPermissionDeniedQueryConnectionsForbidden  QueryConnectionsForbiddenType = "conn.permission_denied"
 )
 
 // IsAuthCsrfInvalid reports whether QueryConnectionsForbidden is AuthCsrfInvalid.
@@ -101829,9 +101832,9 @@ func (s QueryConnectionsForbidden) IsAuthScopeInsufficient() bool {
 	return s.Type == AuthScopeInsufficientQueryConnectionsForbidden
 }
 
-// IsIdpPermissionDenied reports whether QueryConnectionsForbidden is IdpPermissionDenied.
-func (s QueryConnectionsForbidden) IsIdpPermissionDenied() bool {
-	return s.Type == IdpPermissionDeniedQueryConnectionsForbidden
+// IsConnPermissionDenied reports whether QueryConnectionsForbidden is ConnPermissionDenied.
+func (s QueryConnectionsForbidden) IsConnPermissionDenied() bool {
+	return s.Type == ConnPermissionDeniedQueryConnectionsForbidden
 }
 
 // SetAuthCsrfInvalid sets QueryConnectionsForbidden to AuthCsrfInvalid.
@@ -101897,24 +101900,24 @@ func NewAuthScopeInsufficientQueryConnectionsForbidden(v AuthScopeInsufficient) 
 	return s
 }
 
-// SetIdpPermissionDenied sets QueryConnectionsForbidden to IdpPermissionDenied.
-func (s *QueryConnectionsForbidden) SetIdpPermissionDenied(v IdpPermissionDenied) {
-	s.Type = IdpPermissionDeniedQueryConnectionsForbidden
-	s.IdpPermissionDenied = v
+// SetConnPermissionDenied sets QueryConnectionsForbidden to ConnPermissionDenied.
+func (s *QueryConnectionsForbidden) SetConnPermissionDenied(v ConnPermissionDenied) {
+	s.Type = ConnPermissionDeniedQueryConnectionsForbidden
+	s.ConnPermissionDenied = v
 }
 
-// GetIdpPermissionDenied returns IdpPermissionDenied and true boolean if QueryConnectionsForbidden is IdpPermissionDenied.
-func (s QueryConnectionsForbidden) GetIdpPermissionDenied() (v IdpPermissionDenied, ok bool) {
-	if !s.IsIdpPermissionDenied() {
+// GetConnPermissionDenied returns ConnPermissionDenied and true boolean if QueryConnectionsForbidden is ConnPermissionDenied.
+func (s QueryConnectionsForbidden) GetConnPermissionDenied() (v ConnPermissionDenied, ok bool) {
+	if !s.IsConnPermissionDenied() {
 		return v, false
 	}
-	return s.IdpPermissionDenied, true
+	return s.ConnPermissionDenied, true
 }
 
-// NewIdpPermissionDeniedQueryConnectionsForbidden returns new QueryConnectionsForbidden from IdpPermissionDenied.
-func NewIdpPermissionDeniedQueryConnectionsForbidden(v IdpPermissionDenied) QueryConnectionsForbidden {
+// NewConnPermissionDeniedQueryConnectionsForbidden returns new QueryConnectionsForbidden from ConnPermissionDenied.
+func NewConnPermissionDeniedQueryConnectionsForbidden(v ConnPermissionDenied) QueryConnectionsForbidden {
 	var s QueryConnectionsForbidden
-	s.SetIdpPermissionDenied(v)
+	s.SetConnPermissionDenied(v)
 	return s
 }
 
@@ -101924,8 +101927,8 @@ func (*QueryConnectionsForbidden) queryPlatformConnectionsRes() {}
 // QueryConnectionsNotFound represents sum type.
 type QueryConnectionsNotFound struct {
 	// Type selects the active sum variant, switch on this field.
-	Type        QueryConnectionsNotFoundType
-	IdpNotFound IdpNotFound
+	Type         QueryConnectionsNotFoundType
+	ConnNotFound ConnNotFound
 }
 
 // QueryConnectionsNotFoundType is oneOf type of QueryConnectionsNotFound.
@@ -101933,32 +101936,32 @@ type QueryConnectionsNotFoundType string
 
 // Possible values for QueryConnectionsNotFoundType.
 const (
-	IdpNotFoundQueryConnectionsNotFound QueryConnectionsNotFoundType = "idp.not_found"
+	ConnNotFoundQueryConnectionsNotFound QueryConnectionsNotFoundType = "conn.not_found"
 )
 
-// IsIdpNotFound reports whether QueryConnectionsNotFound is IdpNotFound.
-func (s QueryConnectionsNotFound) IsIdpNotFound() bool {
-	return s.Type == IdpNotFoundQueryConnectionsNotFound
+// IsConnNotFound reports whether QueryConnectionsNotFound is ConnNotFound.
+func (s QueryConnectionsNotFound) IsConnNotFound() bool {
+	return s.Type == ConnNotFoundQueryConnectionsNotFound
 }
 
-// SetIdpNotFound sets QueryConnectionsNotFound to IdpNotFound.
-func (s *QueryConnectionsNotFound) SetIdpNotFound(v IdpNotFound) {
-	s.Type = IdpNotFoundQueryConnectionsNotFound
-	s.IdpNotFound = v
+// SetConnNotFound sets QueryConnectionsNotFound to ConnNotFound.
+func (s *QueryConnectionsNotFound) SetConnNotFound(v ConnNotFound) {
+	s.Type = ConnNotFoundQueryConnectionsNotFound
+	s.ConnNotFound = v
 }
 
-// GetIdpNotFound returns IdpNotFound and true boolean if QueryConnectionsNotFound is IdpNotFound.
-func (s QueryConnectionsNotFound) GetIdpNotFound() (v IdpNotFound, ok bool) {
-	if !s.IsIdpNotFound() {
+// GetConnNotFound returns ConnNotFound and true boolean if QueryConnectionsNotFound is ConnNotFound.
+func (s QueryConnectionsNotFound) GetConnNotFound() (v ConnNotFound, ok bool) {
+	if !s.IsConnNotFound() {
 		return v, false
 	}
-	return s.IdpNotFound, true
+	return s.ConnNotFound, true
 }
 
-// NewIdpNotFoundQueryConnectionsNotFound returns new QueryConnectionsNotFound from IdpNotFound.
-func NewIdpNotFoundQueryConnectionsNotFound(v IdpNotFound) QueryConnectionsNotFound {
+// NewConnNotFoundQueryConnectionsNotFound returns new QueryConnectionsNotFound from ConnNotFound.
+func NewConnNotFoundQueryConnectionsNotFound(v ConnNotFound) QueryConnectionsNotFound {
 	var s QueryConnectionsNotFound
-	s.SetIdpNotFound(v)
+	s.SetConnNotFound(v)
 	return s
 }
 
@@ -114614,7 +114617,7 @@ func (s *SearchResult) SetSubtitle(val OptString) {
 //   - `team`: a team, matched on its name
 //   - `schema`: a user schema at its newest revision, matched on its `title` and its `objectType`
 //   - `flow_definition`: a flow definition at its newest revision, matched on its name
-//   - `idp`: an identity provider connection, matched on its `slug` and its `display_name`
+//   - `connection`: a connection, matched on its `slug` and its `display_name`
 //   - `application`: an application, matched on its `slug` and its `name`
 //
 // Ref: #
@@ -114625,7 +114628,7 @@ const (
 	SearchResultTypeTeam           SearchResultType = "team"
 	SearchResultTypeSchema         SearchResultType = "schema"
 	SearchResultTypeFlowDefinition SearchResultType = "flow_definition"
-	SearchResultTypeIdp            SearchResultType = "idp"
+	SearchResultTypeConnection     SearchResultType = "connection"
 	SearchResultTypeApplication    SearchResultType = "application"
 )
 
@@ -114636,7 +114639,7 @@ func (SearchResultType) AllValues() []SearchResultType {
 		SearchResultTypeTeam,
 		SearchResultTypeSchema,
 		SearchResultTypeFlowDefinition,
-		SearchResultTypeIdp,
+		SearchResultTypeConnection,
 		SearchResultTypeApplication,
 	}
 }
@@ -114652,7 +114655,7 @@ func (s SearchResultType) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case SearchResultTypeFlowDefinition:
 		return []byte(s), nil
-	case SearchResultTypeIdp:
+	case SearchResultTypeConnection:
 		return []byte(s), nil
 	case SearchResultTypeApplication:
 		return []byte(s), nil
@@ -114676,8 +114679,8 @@ func (s *SearchResultType) UnmarshalText(data []byte) error {
 	case SearchResultTypeFlowDefinition:
 		*s = SearchResultTypeFlowDefinition
 		return nil
-	case SearchResultTypeIdp:
-		*s = SearchResultTypeIdp
+	case SearchResultTypeConnection:
+		*s = SearchResultTypeConnection
 		return nil
 	case SearchResultTypeApplication:
 		*s = SearchResultTypeApplication
@@ -120087,18 +120090,18 @@ func (*SubmitFlowStepForbidden) submitPlatformFlowStepRes() {}
 // SubmitFlowStepInternalServerError represents sum type.
 type SubmitFlowStepInternalServerError struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                    SubmitFlowStepInternalServerErrorType
-	EncKeyDecryptFailed     EncKeyDecryptFailed
-	EncKeyEncryptFailed     EncKeyEncryptFailed
-	EncKeyNotFound          EncKeyNotFound
-	FlowIntegrity           FlowIntegrity
-	IdpEndpointCleartext    IdpEndpointCleartext
-	IdpEndpointsPartial     IdpEndpointsPartial
-	IdpProtocolBlockMissing IdpProtocolBlockMissing
-	IdpScopesMissingOpenid  IdpScopesMissingOpenid
-	Internal                Internal
-	TknInvalid              TknInvalid
-	EncKeyUnknownAlg        EncKeyUnknownAlg
+	Type                     SubmitFlowStepInternalServerErrorType
+	EncKeyDecryptFailed      EncKeyDecryptFailed
+	EncKeyEncryptFailed      EncKeyEncryptFailed
+	EncKeyNotFound           EncKeyNotFound
+	FlowIntegrity            FlowIntegrity
+	ConnEndpointCleartext    ConnEndpointCleartext
+	ConnEndpointsPartial     ConnEndpointsPartial
+	ConnProtocolBlockMissing ConnProtocolBlockMissing
+	ConnScopesMissingOpenid  ConnScopesMissingOpenid
+	Internal                 Internal
+	TknInvalid               TknInvalid
+	EncKeyUnknownAlg         EncKeyUnknownAlg
 }
 
 // SubmitFlowStepInternalServerErrorType is oneOf type of SubmitFlowStepInternalServerError.
@@ -120106,17 +120109,17 @@ type SubmitFlowStepInternalServerErrorType string
 
 // Possible values for SubmitFlowStepInternalServerErrorType.
 const (
-	EncKeyDecryptFailedSubmitFlowStepInternalServerError     SubmitFlowStepInternalServerErrorType = "enc_key.decrypt_failed"
-	EncKeyEncryptFailedSubmitFlowStepInternalServerError     SubmitFlowStepInternalServerErrorType = "enc_key.encrypt_failed"
-	EncKeyNotFoundSubmitFlowStepInternalServerError          SubmitFlowStepInternalServerErrorType = "enc_key.not_found"
-	FlowIntegritySubmitFlowStepInternalServerError           SubmitFlowStepInternalServerErrorType = "flow.integrity"
-	IdpEndpointCleartextSubmitFlowStepInternalServerError    SubmitFlowStepInternalServerErrorType = "idp.endpoint_cleartext"
-	IdpEndpointsPartialSubmitFlowStepInternalServerError     SubmitFlowStepInternalServerErrorType = "idp.endpoints_partial"
-	IdpProtocolBlockMissingSubmitFlowStepInternalServerError SubmitFlowStepInternalServerErrorType = "idp.protocol_block_missing"
-	IdpScopesMissingOpenidSubmitFlowStepInternalServerError  SubmitFlowStepInternalServerErrorType = "idp.scopes_missing_openid"
-	InternalSubmitFlowStepInternalServerError                SubmitFlowStepInternalServerErrorType = "internal"
-	TknInvalidSubmitFlowStepInternalServerError              SubmitFlowStepInternalServerErrorType = "tkn.invalid"
-	EncKeyUnknownAlgSubmitFlowStepInternalServerError        SubmitFlowStepInternalServerErrorType = "enc_key.unknown_alg"
+	EncKeyDecryptFailedSubmitFlowStepInternalServerError      SubmitFlowStepInternalServerErrorType = "enc_key.decrypt_failed"
+	EncKeyEncryptFailedSubmitFlowStepInternalServerError      SubmitFlowStepInternalServerErrorType = "enc_key.encrypt_failed"
+	EncKeyNotFoundSubmitFlowStepInternalServerError           SubmitFlowStepInternalServerErrorType = "enc_key.not_found"
+	FlowIntegritySubmitFlowStepInternalServerError            SubmitFlowStepInternalServerErrorType = "flow.integrity"
+	ConnEndpointCleartextSubmitFlowStepInternalServerError    SubmitFlowStepInternalServerErrorType = "conn.endpoint_cleartext"
+	ConnEndpointsPartialSubmitFlowStepInternalServerError     SubmitFlowStepInternalServerErrorType = "conn.endpoints_partial"
+	ConnProtocolBlockMissingSubmitFlowStepInternalServerError SubmitFlowStepInternalServerErrorType = "conn.protocol_block_missing"
+	ConnScopesMissingOpenidSubmitFlowStepInternalServerError  SubmitFlowStepInternalServerErrorType = "conn.scopes_missing_openid"
+	InternalSubmitFlowStepInternalServerError                 SubmitFlowStepInternalServerErrorType = "internal"
+	TknInvalidSubmitFlowStepInternalServerError               SubmitFlowStepInternalServerErrorType = "tkn.invalid"
+	EncKeyUnknownAlgSubmitFlowStepInternalServerError         SubmitFlowStepInternalServerErrorType = "enc_key.unknown_alg"
 )
 
 // IsEncKeyDecryptFailed reports whether SubmitFlowStepInternalServerError is EncKeyDecryptFailed.
@@ -120139,24 +120142,24 @@ func (s SubmitFlowStepInternalServerError) IsFlowIntegrity() bool {
 	return s.Type == FlowIntegritySubmitFlowStepInternalServerError
 }
 
-// IsIdpEndpointCleartext reports whether SubmitFlowStepInternalServerError is IdpEndpointCleartext.
-func (s SubmitFlowStepInternalServerError) IsIdpEndpointCleartext() bool {
-	return s.Type == IdpEndpointCleartextSubmitFlowStepInternalServerError
+// IsConnEndpointCleartext reports whether SubmitFlowStepInternalServerError is ConnEndpointCleartext.
+func (s SubmitFlowStepInternalServerError) IsConnEndpointCleartext() bool {
+	return s.Type == ConnEndpointCleartextSubmitFlowStepInternalServerError
 }
 
-// IsIdpEndpointsPartial reports whether SubmitFlowStepInternalServerError is IdpEndpointsPartial.
-func (s SubmitFlowStepInternalServerError) IsIdpEndpointsPartial() bool {
-	return s.Type == IdpEndpointsPartialSubmitFlowStepInternalServerError
+// IsConnEndpointsPartial reports whether SubmitFlowStepInternalServerError is ConnEndpointsPartial.
+func (s SubmitFlowStepInternalServerError) IsConnEndpointsPartial() bool {
+	return s.Type == ConnEndpointsPartialSubmitFlowStepInternalServerError
 }
 
-// IsIdpProtocolBlockMissing reports whether SubmitFlowStepInternalServerError is IdpProtocolBlockMissing.
-func (s SubmitFlowStepInternalServerError) IsIdpProtocolBlockMissing() bool {
-	return s.Type == IdpProtocolBlockMissingSubmitFlowStepInternalServerError
+// IsConnProtocolBlockMissing reports whether SubmitFlowStepInternalServerError is ConnProtocolBlockMissing.
+func (s SubmitFlowStepInternalServerError) IsConnProtocolBlockMissing() bool {
+	return s.Type == ConnProtocolBlockMissingSubmitFlowStepInternalServerError
 }
 
-// IsIdpScopesMissingOpenid reports whether SubmitFlowStepInternalServerError is IdpScopesMissingOpenid.
-func (s SubmitFlowStepInternalServerError) IsIdpScopesMissingOpenid() bool {
-	return s.Type == IdpScopesMissingOpenidSubmitFlowStepInternalServerError
+// IsConnScopesMissingOpenid reports whether SubmitFlowStepInternalServerError is ConnScopesMissingOpenid.
+func (s SubmitFlowStepInternalServerError) IsConnScopesMissingOpenid() bool {
+	return s.Type == ConnScopesMissingOpenidSubmitFlowStepInternalServerError
 }
 
 // IsInternal reports whether SubmitFlowStepInternalServerError is Internal.
@@ -120258,87 +120261,87 @@ func NewFlowIntegritySubmitFlowStepInternalServerError(v FlowIntegrity) SubmitFl
 	return s
 }
 
-// SetIdpEndpointCleartext sets SubmitFlowStepInternalServerError to IdpEndpointCleartext.
-func (s *SubmitFlowStepInternalServerError) SetIdpEndpointCleartext(v IdpEndpointCleartext) {
-	s.Type = IdpEndpointCleartextSubmitFlowStepInternalServerError
-	s.IdpEndpointCleartext = v
+// SetConnEndpointCleartext sets SubmitFlowStepInternalServerError to ConnEndpointCleartext.
+func (s *SubmitFlowStepInternalServerError) SetConnEndpointCleartext(v ConnEndpointCleartext) {
+	s.Type = ConnEndpointCleartextSubmitFlowStepInternalServerError
+	s.ConnEndpointCleartext = v
 }
 
-// GetIdpEndpointCleartext returns IdpEndpointCleartext and true boolean if SubmitFlowStepInternalServerError is IdpEndpointCleartext.
-func (s SubmitFlowStepInternalServerError) GetIdpEndpointCleartext() (v IdpEndpointCleartext, ok bool) {
-	if !s.IsIdpEndpointCleartext() {
+// GetConnEndpointCleartext returns ConnEndpointCleartext and true boolean if SubmitFlowStepInternalServerError is ConnEndpointCleartext.
+func (s SubmitFlowStepInternalServerError) GetConnEndpointCleartext() (v ConnEndpointCleartext, ok bool) {
+	if !s.IsConnEndpointCleartext() {
 		return v, false
 	}
-	return s.IdpEndpointCleartext, true
+	return s.ConnEndpointCleartext, true
 }
 
-// NewIdpEndpointCleartextSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from IdpEndpointCleartext.
-func NewIdpEndpointCleartextSubmitFlowStepInternalServerError(v IdpEndpointCleartext) SubmitFlowStepInternalServerError {
+// NewConnEndpointCleartextSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ConnEndpointCleartext.
+func NewConnEndpointCleartextSubmitFlowStepInternalServerError(v ConnEndpointCleartext) SubmitFlowStepInternalServerError {
 	var s SubmitFlowStepInternalServerError
-	s.SetIdpEndpointCleartext(v)
+	s.SetConnEndpointCleartext(v)
 	return s
 }
 
-// SetIdpEndpointsPartial sets SubmitFlowStepInternalServerError to IdpEndpointsPartial.
-func (s *SubmitFlowStepInternalServerError) SetIdpEndpointsPartial(v IdpEndpointsPartial) {
-	s.Type = IdpEndpointsPartialSubmitFlowStepInternalServerError
-	s.IdpEndpointsPartial = v
+// SetConnEndpointsPartial sets SubmitFlowStepInternalServerError to ConnEndpointsPartial.
+func (s *SubmitFlowStepInternalServerError) SetConnEndpointsPartial(v ConnEndpointsPartial) {
+	s.Type = ConnEndpointsPartialSubmitFlowStepInternalServerError
+	s.ConnEndpointsPartial = v
 }
 
-// GetIdpEndpointsPartial returns IdpEndpointsPartial and true boolean if SubmitFlowStepInternalServerError is IdpEndpointsPartial.
-func (s SubmitFlowStepInternalServerError) GetIdpEndpointsPartial() (v IdpEndpointsPartial, ok bool) {
-	if !s.IsIdpEndpointsPartial() {
+// GetConnEndpointsPartial returns ConnEndpointsPartial and true boolean if SubmitFlowStepInternalServerError is ConnEndpointsPartial.
+func (s SubmitFlowStepInternalServerError) GetConnEndpointsPartial() (v ConnEndpointsPartial, ok bool) {
+	if !s.IsConnEndpointsPartial() {
 		return v, false
 	}
-	return s.IdpEndpointsPartial, true
+	return s.ConnEndpointsPartial, true
 }
 
-// NewIdpEndpointsPartialSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from IdpEndpointsPartial.
-func NewIdpEndpointsPartialSubmitFlowStepInternalServerError(v IdpEndpointsPartial) SubmitFlowStepInternalServerError {
+// NewConnEndpointsPartialSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ConnEndpointsPartial.
+func NewConnEndpointsPartialSubmitFlowStepInternalServerError(v ConnEndpointsPartial) SubmitFlowStepInternalServerError {
 	var s SubmitFlowStepInternalServerError
-	s.SetIdpEndpointsPartial(v)
+	s.SetConnEndpointsPartial(v)
 	return s
 }
 
-// SetIdpProtocolBlockMissing sets SubmitFlowStepInternalServerError to IdpProtocolBlockMissing.
-func (s *SubmitFlowStepInternalServerError) SetIdpProtocolBlockMissing(v IdpProtocolBlockMissing) {
-	s.Type = IdpProtocolBlockMissingSubmitFlowStepInternalServerError
-	s.IdpProtocolBlockMissing = v
+// SetConnProtocolBlockMissing sets SubmitFlowStepInternalServerError to ConnProtocolBlockMissing.
+func (s *SubmitFlowStepInternalServerError) SetConnProtocolBlockMissing(v ConnProtocolBlockMissing) {
+	s.Type = ConnProtocolBlockMissingSubmitFlowStepInternalServerError
+	s.ConnProtocolBlockMissing = v
 }
 
-// GetIdpProtocolBlockMissing returns IdpProtocolBlockMissing and true boolean if SubmitFlowStepInternalServerError is IdpProtocolBlockMissing.
-func (s SubmitFlowStepInternalServerError) GetIdpProtocolBlockMissing() (v IdpProtocolBlockMissing, ok bool) {
-	if !s.IsIdpProtocolBlockMissing() {
+// GetConnProtocolBlockMissing returns ConnProtocolBlockMissing and true boolean if SubmitFlowStepInternalServerError is ConnProtocolBlockMissing.
+func (s SubmitFlowStepInternalServerError) GetConnProtocolBlockMissing() (v ConnProtocolBlockMissing, ok bool) {
+	if !s.IsConnProtocolBlockMissing() {
 		return v, false
 	}
-	return s.IdpProtocolBlockMissing, true
+	return s.ConnProtocolBlockMissing, true
 }
 
-// NewIdpProtocolBlockMissingSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from IdpProtocolBlockMissing.
-func NewIdpProtocolBlockMissingSubmitFlowStepInternalServerError(v IdpProtocolBlockMissing) SubmitFlowStepInternalServerError {
+// NewConnProtocolBlockMissingSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ConnProtocolBlockMissing.
+func NewConnProtocolBlockMissingSubmitFlowStepInternalServerError(v ConnProtocolBlockMissing) SubmitFlowStepInternalServerError {
 	var s SubmitFlowStepInternalServerError
-	s.SetIdpProtocolBlockMissing(v)
+	s.SetConnProtocolBlockMissing(v)
 	return s
 }
 
-// SetIdpScopesMissingOpenid sets SubmitFlowStepInternalServerError to IdpScopesMissingOpenid.
-func (s *SubmitFlowStepInternalServerError) SetIdpScopesMissingOpenid(v IdpScopesMissingOpenid) {
-	s.Type = IdpScopesMissingOpenidSubmitFlowStepInternalServerError
-	s.IdpScopesMissingOpenid = v
+// SetConnScopesMissingOpenid sets SubmitFlowStepInternalServerError to ConnScopesMissingOpenid.
+func (s *SubmitFlowStepInternalServerError) SetConnScopesMissingOpenid(v ConnScopesMissingOpenid) {
+	s.Type = ConnScopesMissingOpenidSubmitFlowStepInternalServerError
+	s.ConnScopesMissingOpenid = v
 }
 
-// GetIdpScopesMissingOpenid returns IdpScopesMissingOpenid and true boolean if SubmitFlowStepInternalServerError is IdpScopesMissingOpenid.
-func (s SubmitFlowStepInternalServerError) GetIdpScopesMissingOpenid() (v IdpScopesMissingOpenid, ok bool) {
-	if !s.IsIdpScopesMissingOpenid() {
+// GetConnScopesMissingOpenid returns ConnScopesMissingOpenid and true boolean if SubmitFlowStepInternalServerError is ConnScopesMissingOpenid.
+func (s SubmitFlowStepInternalServerError) GetConnScopesMissingOpenid() (v ConnScopesMissingOpenid, ok bool) {
+	if !s.IsConnScopesMissingOpenid() {
 		return v, false
 	}
-	return s.IdpScopesMissingOpenid, true
+	return s.ConnScopesMissingOpenid, true
 }
 
-// NewIdpScopesMissingOpenidSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from IdpScopesMissingOpenid.
-func NewIdpScopesMissingOpenidSubmitFlowStepInternalServerError(v IdpScopesMissingOpenid) SubmitFlowStepInternalServerError {
+// NewConnScopesMissingOpenidSubmitFlowStepInternalServerError returns new SubmitFlowStepInternalServerError from ConnScopesMissingOpenid.
+func NewConnScopesMissingOpenidSubmitFlowStepInternalServerError(v ConnScopesMissingOpenid) SubmitFlowStepInternalServerError {
 	var s SubmitFlowStepInternalServerError
-	s.SetIdpScopesMissingOpenid(v)
+	s.SetConnScopesMissingOpenid(v)
 	return s
 }
 
@@ -133549,15 +133552,15 @@ func (*WebhookDelivered) authzDelegationRevokedRes()         {}
 func (*WebhookDelivered) brandingCreatedRes()                {}
 func (*WebhookDelivered) claimChallengeCreatedRes()          {}
 func (*WebhookDelivered) claimCompletedRes()                 {}
+func (*WebhookDelivered) connectionCreatedRes()              {}
+func (*WebhookDelivered) connectionIdentityLinkCreatedRes()  {}
+func (*WebhookDelivered) connectionUpdatedRes()              {}
 func (*WebhookDelivered) deploymentCreatedRes()              {}
 func (*WebhookDelivered) flowSignupChallengeConsumedRes()    {}
 func (*WebhookDelivered) flowSignupChallengeIssuedRes()      {}
 func (*WebhookDelivered) flowdefCreatedRes()                 {}
 func (*WebhookDelivered) flowdefDeletedRes()                 {}
 func (*WebhookDelivered) flowdefUpdatedRes()                 {}
-func (*WebhookDelivered) idpCreatedRes()                     {}
-func (*WebhookDelivered) idpIdentityLinkCreatedRes()         {}
-func (*WebhookDelivered) idpUpdatedRes()                     {}
 func (*WebhookDelivered) invitationAcceptedRes()             {}
 func (*WebhookDelivered) invitationCancelledRes()            {}
 func (*WebhookDelivered) invitationCreatedRes()              {}
@@ -133634,15 +133637,15 @@ func (*WebhookNotDelivered) authzDelegationRevokedRes()         {}
 func (*WebhookNotDelivered) brandingCreatedRes()                {}
 func (*WebhookNotDelivered) claimChallengeCreatedRes()          {}
 func (*WebhookNotDelivered) claimCompletedRes()                 {}
+func (*WebhookNotDelivered) connectionCreatedRes()              {}
+func (*WebhookNotDelivered) connectionIdentityLinkCreatedRes()  {}
+func (*WebhookNotDelivered) connectionUpdatedRes()              {}
 func (*WebhookNotDelivered) deploymentCreatedRes()              {}
 func (*WebhookNotDelivered) flowSignupChallengeConsumedRes()    {}
 func (*WebhookNotDelivered) flowSignupChallengeIssuedRes()      {}
 func (*WebhookNotDelivered) flowdefCreatedRes()                 {}
 func (*WebhookNotDelivered) flowdefDeletedRes()                 {}
 func (*WebhookNotDelivered) flowdefUpdatedRes()                 {}
-func (*WebhookNotDelivered) idpCreatedRes()                     {}
-func (*WebhookNotDelivered) idpIdentityLinkCreatedRes()         {}
-func (*WebhookNotDelivered) idpUpdatedRes()                     {}
 func (*WebhookNotDelivered) invitationAcceptedRes()             {}
 func (*WebhookNotDelivered) invitationCancelledRes()            {}
 func (*WebhookNotDelivered) invitationCreatedRes()              {}

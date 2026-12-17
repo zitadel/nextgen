@@ -27,7 +27,7 @@ Here is what happens on each new token:
 
    ```json
    {
-     "idp": {
+     "connection": {
        "slug": "claude",
        "display_name": "Claude",
        "id_jag": {
@@ -41,9 +41,9 @@ Here is what happens on each new token:
    This lets everyone at those domains in through Claude, so check the issuer and the domains before you confirm. The answer's `id` is the connection's: if Claude's settings ask for a tenant, give it that.
 2. **Add Zitadel in Claude.** In Claude's admin settings, add your Zitadel server's MCP endpoint, such as `https://<your server>/api/v1/mcp`, as a custom connector, and set it to connect with Claude-issued credentials. A URL below the endpoint, such as `/api/v1/mcp/readonly`, works too.
 
-Check it: someone asks Claude "which Zitadel projects can I act on?". Claude calls `listMyProjects` without asking them to sign in. `queryDelegations` with `type` `id_jag` then shows a delegation for them, with `idp_id` set to the connection's `id`.
+Check it: someone asks Claude "which Zitadel projects can I act on?". Claude calls `listMyProjects` without asking them to sign in. `queryDelegations` with `type` `id_jag` then shows a delegation for them, with `connection_id` set to the connection's `id`.
 
-The connection is an identity provider like any other: `getConnection` reads it and `listConnectionRevisions` shows its history. Its `id_jag` block is what trusts Claude, and the connection has no `protocol`, so it signs nobody in on a login page: a user schema or flow that names it is refused when it is released. The block's `issuer` is fixed once published, and the platform trusts an issuer on one connection at most, so a second connection with the same issuer answers `409 idp.issuer_taken`.
+The connection is an identity provider like any other: `getConnection` reads it and `listConnectionRevisions` shows its history. Its `id_jag` block is what trusts Claude, and the connection has no `protocol`, so it signs nobody in on a login page: a user schema or flow that names it is refused when it is released. The block's `issuer` is fixed once published, and the platform trusts an issuer on one connection at most, so a second connection with the same issuer answers `409 conn.issuer_taken`.
 
 ## What a person can do
 
@@ -58,7 +58,7 @@ Publish the connection again to change who it lets in. A revision that changes t
 - set `"enabled": false` in `id_jag` to turn it off for everyone;
 - drop a domain to keep its people out.
 
-A person's access also ends on the next call when their account is deactivated. `queryDelegations` shows revoked delegations with a `revoked_reason`, `idp_revised` for a revision that changed the `id_jag` block. Revoking one delegation with `revokeDelegation` ends only the token issued under it: each new token gets a delegation of its own, so deactivate the person, or drop their domain, to keep them out.
+A person's access also ends on the next call when their account is deactivated. `queryDelegations` shows revoked delegations with a `revoked_reason`, `connection_revised` for a revision that changed the `id_jag` block. Revoking one delegation with `revokeDelegation` ends only the token issued under it: each new token gets a delegation of its own, so deactivate the person, or drop their domain, to keep them out.
 
 ## Troubleshooting
 

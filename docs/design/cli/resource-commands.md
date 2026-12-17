@@ -267,17 +267,17 @@ the registry fails when one does. A field no single flag can hold (an array of
 objects) gets none either. Both stay reachable through `--set` and the
 document.
 
-A resource whose request wraps its document declares a **root**. An identity
-provider connection travels as `{"idp": {…}}`, so its flags, `--set` paths,
+A resource whose request wraps its document declares a **root**. A
+connection travels as `{"connection": {…}}`, so its flags, `--set` paths,
 `--data` and `--file` address the connection itself — the document `setup` and
-`connection add` write to `.zitadel/idps/<slug>.json` — and the factory
+`connection add` write to `.zitadel/connections/<slug>.json` — and the factory
 wraps it on the way out. A document still wrapped in `idp` is accepted too.
 
 ```sh
 zitadel idp create --slug acme-sso --protocol oidc --display-name 'Acme SSO' \
   --oidc-issuer https://sso.acme.example --oidc-client-id abc123 \
   --oidc-client-secret '${{ ACME_SSO_CLIENT_SECRET }}' --oidc-scopes openid
-zitadel idp create --file .zitadel/idps/acme-sso.json
+zitadel idp create --file .zitadel/connections/acme-sso.json
 ```
 
 An **open record** — a user's `attributes`, whose keys come from the project's

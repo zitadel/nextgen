@@ -1685,7 +1685,7 @@ function materializeBundle(
   // A connection is resolved by its slug, as the service does: an unchanged
   // document reuses the revision it already has, a changed one revises the same
   // connection so everything referencing the slug keeps pointing at it.
-  for (const item of asArray(bundle.idps)) {
+  for (const item of asArray(bundle.connections)) {
     const resource = isObject(item) ? item : {};
     const handle = bundleResourceHandle("idp", resource);
     const existing = [...store.idps.values()].find(
@@ -1775,7 +1775,7 @@ function bundleIdpFailures(
   bundle: Record<string, unknown>,
 ): Record<string, unknown>[] {
   const failures: Record<string, unknown>[] = [];
-  asArray(bundle.idps).forEach((item, index) => {
+  asArray(bundle.connections).forEach((item, index) => {
     const resource = isObject(item) ? item : {};
     const slug = bundleResourceHandle("idp", resource);
     const existing = [...store.idps.values()].find(
@@ -1787,7 +1787,7 @@ function bundleIdpFailures(
         kind: "idp",
         index,
         handle: slug,
-        code: "idp.field_immutable",
+        code: "conn.field_immutable",
         message: IDP_FIELD_IMMUTABLE_MESSAGE,
         details: { details: { fields } },
       });
@@ -1868,7 +1868,7 @@ function bundleDigestEntries(
   const groups: [string, string][] = [
     ["schemas", "schema"],
     ["flow_definitions", "flow_definition"],
-    ["idps", "idp"],
+    ["connections", "idp"],
     ["applications", "application"],
   ];
   for (const [field, kind] of groups) {
@@ -4155,7 +4155,7 @@ export function setupPlatformHandlers() {
     }),
 
     // --- identity provider connections -----------------------------------
-    // The CLI's connection syncer publishes `.zitadel/idps/*.json` here. These
+    // The CLI's connection syncer publishes `.zitadel/connections/*.json` here. These
     // stand in for the Go service in the CLI specs and the SSO journey, so
     // they mirror its refusals: a CLI check the mock skipped would pass a test
     // the real service fails.
@@ -4170,7 +4170,7 @@ export function setupPlatformHandlers() {
         return body.response;
       }
 
-      const definition = body.data.idp as unknown as Record<string, unknown>;
+      const definition = body.data.connection as unknown as Record<string, unknown>;
       // An oidc block names no endpoint or every one it needs. The server
       // refuses anything in between before it looks the slug up, and nests
       // the missing endpoints under details like any domain error's details.
@@ -4178,7 +4178,7 @@ export function setupPlatformHandlers() {
       if (missing.length > 0) {
         return HttpResponse.json(
           errorBody(
-            "idp.endpoints_partial",
+            "conn.endpoints_partial",
             "identity provider connection: the endpoints are partially set",
             { details: { missing } },
           ),
@@ -4197,7 +4197,7 @@ export function setupPlatformHandlers() {
         const fields = immutableFieldsChanged(existing.body, definition);
         if (fields.length > 0) {
           return HttpResponse.json(
-            errorBody("idp.field_immutable", IDP_FIELD_IMMUTABLE_MESSAGE, { details: { fields } }),
+            errorBody("conn.field_immutable", IDP_FIELD_IMMUTABLE_MESSAGE, { details: { fields } }),
             { status: 400 },
           );
         }
@@ -4267,7 +4267,7 @@ export function setupPlatformHandlers() {
       const record = store.idps.get(path.data.connection_id);
       if (!record || record.projectId !== pathProject(params)) {
         return HttpResponse.json(
-          errorBody("idp.not_found", "identity provider connection: not found"),
+          errorBody("conn.not_found", "identity provider connection: not found"),
           { status: 404 },
         );
       }

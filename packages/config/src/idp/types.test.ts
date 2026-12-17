@@ -22,7 +22,7 @@ import {
 import { slug } from "./test-support.js";
 
 describe("parseConnectionSlug", () => {
-  it("accepts what idp-connection.json accepts", () => {
+  it("accepts what connection.json accepts", () => {
     for (const value of ["a", "acme-sso", "corp_idp", "1password", "a".repeat(64)]) {
       expect(parseConnectionSlug(value).ok, value).toBe(true);
     }

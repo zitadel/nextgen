@@ -34,7 +34,7 @@ describe("PublishCredentials", () => {
       },
       delivery: new CredentialDelivery({
         connection: Connection.of({
-          path: ".zitadel/idps/acme-sso.json",
+          path: ".zitadel/connections/acme-sso.json",
           body: anAcmeSsoConnection(),
         }),
         reused: false,

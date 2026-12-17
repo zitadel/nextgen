@@ -65,7 +65,7 @@ const STAFF_SCHEMA_FILE = ".zitadel/schemas/staff.json";
 /**
  * Where the Google connection lives.
  */
-const GOOGLE_CONNECTION_FILE = ".zitadel/idps/google.json";
+const GOOGLE_CONNECTION_FILE = ".zitadel/connections/google.json";
 
 /**
  * The Google connection `connection add` writes, naming its credentials as project
@@ -110,7 +110,7 @@ const GITHUB_CONNECTION = {
  * The notice that the Google connection and both its variables stay.
  */
 const CONNECTION_KEPT =
-  ".zitadel/idps/google.json and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay, " +
+  ".zitadel/connections/google.json and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay, " +
   "so adding google again does not ask for its credentials. Deploys publish the connection until " +
   "you delete the file; the server keeps it either way, as deleting a connection is not supported yet.";
 
@@ -526,7 +526,7 @@ describe("connection remove", () => {
       expect(parseJson(result.stdout)).toMatchObject({
         data: {
           next_actions: [
-            "To stop publishing the connection, delete .zitadel/idps/google.json before the deploy below.",
+            "To stop publishing the connection, delete .zitadel/connections/google.json before the deploy below.",
             "Once that deploy is live, remove its credentials: " +
               `${expectedPublicCliCommand(`variable rm GOOGLE_CLIENT_ID --cwd ${dir}`)} and ` +
               expectedPublicCliCommand(`variable rm GOOGLE_CLIENT_SECRET --cwd ${dir}`),
@@ -553,7 +553,7 @@ describe("connection remove", () => {
     });
 
     it.for([
-      ".zitadel/idps/google.json and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay",
+      ".zitadel/connections/google.json and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay",
       "deleting a connection is not supported yet",
       "The steps register-sso and sso-conflict stay in .zitadel/flows/default-human-user-login.json",
     ])("says in its text output: %s", async (said, { dir }) => {
@@ -593,7 +593,7 @@ describe("connection remove", () => {
             notices: expect.arrayContaining([
               expect.objectContaining({
                 message:
-                  ".zitadel/idps/google.json stays: google is still offered by .zitadel/schemas/staff.json.",
+                  ".zitadel/connections/google.json stays: google is still offered by .zitadel/schemas/staff.json.",
               }),
             ]),
           },
@@ -628,7 +628,7 @@ describe("connection remove", () => {
           notices: expect.arrayContaining([
             expect.objectContaining({
               message:
-                ".zitadel/idps/google.json stays: google is still offered by .zitadel/flows/staff-login.json.",
+                ".zitadel/connections/google.json stays: google is still offered by .zitadel/flows/staff-login.json.",
             }),
           ]),
         },
@@ -680,7 +680,7 @@ describe("connection remove", () => {
           notices: expect.arrayContaining([
             expect.objectContaining({
               message: expect.stringContaining(
-                ".zitadel/idps/google.json and the project variables GOOGLE_CLIENT_SECRET stay,",
+                ".zitadel/connections/google.json and the project variables GOOGLE_CLIENT_SECRET stay,",
               ),
             }),
           ]),
@@ -704,7 +704,7 @@ describe("connection remove", () => {
     });
 
     describe("when a connection file is not valid JSON", () => {
-      const invalid = { ".zitadel/idps/acme.json": "{,}" };
+      const invalid = { ".zitadel/connections/acme.json": "{,}" };
 
       it("refuses, naming the file", async ({ dir }) => {
         await writeProject(dir, anEnabledProject(["google"]), invalid);
@@ -715,7 +715,7 @@ describe("connection remove", () => {
           status: "error",
           code: "E_VALIDATION",
           message:
-            "1 configuration file is not valid:\n  - .zitadel/idps/acme.json: cannot be parsed: invalid JSON at line 1, column 2",
+            "1 configuration file is not valid:\n  - .zitadel/connections/acme.json: cannot be parsed: invalid JSON at line 1, column 2",
         });
       });
 

@@ -127,7 +127,7 @@ describe("backend", () => {
 
       it("names them, as the server nests them", () => {
         const error = immutable({
-          code: "idp.field_immutable",
+          code: "conn.field_immutable",
           message:
             "identity provider connection: the field is fixed for the life of the connection",
           details: { details: { fields: ["oidc.issuer"] } },
@@ -137,14 +137,17 @@ describe("backend", () => {
       });
 
       it("reads them without the extra wrapper too", () => {
-        const error = immutable({ code: "idp.field_immutable", details: { fields: ["protocol"] } });
+        const error = immutable({
+          code: "conn.field_immutable",
+          details: { fields: ["protocol"] },
+        });
 
         expect(error).toMatchObject({ hint: "The server rejected this field: protocol." });
       });
 
       it("says fields, plural, when there is more than one", () => {
         const error = immutable({
-          code: "idp.field_immutable",
+          code: "conn.field_immutable",
           details: { details: { fields: ["protocol", "subject_claim"] } },
         });
 
@@ -175,7 +178,7 @@ describe("backend", () => {
 
       it("names them, in the server's order, as the server nests them", () => {
         const error = partial({
-          code: "idp.endpoints_partial",
+          code: "conn.endpoints_partial",
           message: "identity provider connection: the endpoints are partially set",
           details: { details: { missing: ["jwks_uri", "userinfo_endpoint"] } },
         });
@@ -187,7 +190,7 @@ describe("backend", () => {
 
       it("says endpoint, singular, when one is missing", () => {
         const error = partial({
-          code: "idp.endpoints_partial",
+          code: "conn.endpoints_partial",
           details: { missing: ["token_endpoint"] },
         });
 
@@ -271,7 +274,7 @@ describe("backend", () => {
           details: {
             resources: [
               {
-                code: "idp.field_immutable",
+                code: "conn.field_immutable",
                 kind: "idp",
                 handle: "zitadel-cloud",
                 message:
@@ -294,7 +297,7 @@ describe("backend", () => {
           details: {
             resources: [
               {
-                code: "idp.endpoints_partial",
+                code: "conn.endpoints_partial",
                 kind: "idp",
                 handle: "acme-sso",
                 message: "identity provider connection: the endpoints are partially set",
@@ -1140,7 +1143,7 @@ describe("zitadel", () => {
           connections: ["github"],
         },
       }),
-      hint: "user offers: github, apple. Connections under .zitadel/idps/: github.",
+      hint: "user offers: github, apple. Connections under .zitadel/connections/: github.",
     },
     {
       reason: "not-oidc-connection",
@@ -1223,10 +1226,10 @@ describe("zitadel", () => {
     {
       reason: "slug-taken-by-file",
       error: new ConflictError(
-        ".zitadel/idps/github.json already exists and is not the github connection",
+        ".zitadel/connections/github.json already exists and is not the github connection",
         {
           reason: "slug-taken-by-file",
-          details: { file: ".zitadel/idps/github.json", slug: "github", catalog: false },
+          details: { file: ".zitadel/connections/github.json", slug: "github", catalog: false },
         },
       ),
       hint: "Rename or remove that file, or choose another slug, then run the command again.",
@@ -1273,7 +1276,7 @@ describe("zitadel", () => {
     {
       reason: "broken-files",
       error: new BrokenFilesError([
-        { path: ".zitadel/idps/github.json", problem: "missing protocol" },
+        { path: ".zitadel/connections/github.json", problem: "missing protocol" },
       ]),
       hint: "Fix the files named above, then run the command again; nothing was changed.",
     },

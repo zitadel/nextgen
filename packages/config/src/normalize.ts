@@ -49,7 +49,7 @@ export const STEP_ACTION_DEFAULTS: Readonly<Record<string, unknown>> = {
 
 /**
  * Field defaults declared by the connection meta-schema
- * (`api/openapi/endpoints/schemas/idp-connection.json`), by block. The server
+ * (`api/openapi/endpoints/schemas/connection.json`), by block. The server
  * stores a connection with the `oidc` ones spelled out, so the stored body and
  * a file that leaves them out describe the same connection. `oidc.scopes` is
  * not one: its `default` is an editor prefill, and the field is required.

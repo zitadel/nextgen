@@ -18,7 +18,7 @@ const AT_A_TERMINAL = { interactive: true };
 /**
  * The file the `acme-sso` connection is read from.
  */
-const ACME_SSO_FILE = ".zitadel/idps/acme-sso.json";
+const ACME_SSO_FILE = ".zitadel/connections/acme-sso.json";
 
 /**
  * A custom run at a terminal that names nothing, so every setting is read

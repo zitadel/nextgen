@@ -75,7 +75,7 @@ const SECRET = "piped-secret";
 /**
  * Where the Google connection is written.
  */
-const CONNECTION_FILE = ".zitadel/idps/google.json";
+const CONNECTION_FILE = ".zitadel/connections/google.json";
 
 /**
  * The URI the developer registers with Google for the connection.
@@ -200,7 +200,7 @@ async function aProjectWithAHandWrittenConnection(
   oidc: Record<string, string>,
 ): Promise<string> {
   const cwd = await aProject(dir);
-  await mkdir(join(cwd, ".zitadel/idps"), { recursive: true });
+  await mkdir(join(cwd, ".zitadel/connections"), { recursive: true });
   await writeJson(cwd, CONNECTION_FILE, aGoogleConnection({ oidc }));
   return cwd;
 }
@@ -1160,7 +1160,7 @@ describe("connection add", () => {
     it.for([
       "Callback URI   http://localhost:3000/__nextgen/idp/acme-sso/callback",
       "Register it as a client at https://sso.acme.example, with the callback URI above.",
-      "Would write .zitadel/idps/acme-sso.json",
+      "Would write .zitadel/connections/acme-sso.json",
       "Would store ACME_SSO_CLIENT_ID and ACME_SSO_CLIENT_SECRET on the project",
     ])("says %s", async (line, { dir }) => {
       const cwd = await aProject(dir);
@@ -1175,7 +1175,7 @@ describe("connection add", () => {
 
       await runCliForTest(commandText(cwd, ...ACME, "--dry-run"));
 
-      expect(existsSync(join(cwd, ".zitadel/idps/acme-sso.json"))).toBe(false);
+      expect(existsSync(join(cwd, ".zitadel/connections/acme-sso.json"))).toBe(false);
     });
   });
 
@@ -1531,9 +1531,9 @@ describe("connection add", () => {
      */
     async function aProjectWithAnEscapingConnectionsDirectory(dir: string): Promise<string> {
       const cwd = await aProject(dir);
-      const outside = join(dir, "outside-idps");
+      const outside = join(dir, "outside-connections");
       await mkdir(outside, { recursive: true });
-      await symlink(outside, join(cwd, ".zitadel/idps"));
+      await symlink(outside, join(cwd, ".zitadel/connections"));
       return cwd;
     }
 

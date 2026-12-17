@@ -74,7 +74,7 @@ trusts the organization's issuer.
    the people it may act for, such as `example.com`.
 2. Confirm both with the user, then `publishPlatformConnection` (listed where the
    connection's URL names the `platform` set) with
-   `{"idp": {"slug": "claude", "display_name": "Claude",
+   `{"connection": {"slug": "claude", "display_name": "Claude",
    "id_jag": {"issuer": "<issuer>", "domains": ["<domain>"]}}}`, with no
    `protocol`, because nobody signs in with it. It lets
    people in, so only a platform admin may call it: anyone else

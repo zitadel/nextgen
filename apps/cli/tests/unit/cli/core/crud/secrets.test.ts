@@ -13,7 +13,8 @@ const references: References = {
   matches: (value) => /^\$\{\{ *\w+ *\}\}$/.test(value),
   example: "'${{ NAME }}'",
 };
-const connection = (PublishConnectionBody as unknown as { shape: { idp: ZodLike } }).shape.idp;
+const connection = (PublishConnectionBody as unknown as { shape: { connection: ZodLike } }).shape
+  .connection;
 
 describe("isSecretKey", () => {
   it.each(["password", "api_key", "userToken", "client_secret", "PRIVATE_KEY", "access-token"])(
@@ -211,7 +212,7 @@ describe("redactCredentials", () => {
 
   it("shows references and values the schema fixes, so the preview can be reused", () => {
     const body = {
-      idp: {
+      connection: {
         oidc: {
           client_secret: "${{ ACME_CLIENT_SECRET }}",
           token_endpoint_auth_method: "client_secret_basic",

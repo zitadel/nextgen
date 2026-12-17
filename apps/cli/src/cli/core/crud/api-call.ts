@@ -310,7 +310,7 @@ export class ApiCall {
   }
 
   /**
-   * The first segment of a field's name: `idp` for `idp.oidc.issuer=…`.
+   * The first segment of a field's name: `connection` for `connection.oidc.issuer=…`.
    *
    * @param raw - The field as given.
    * @returns Its first name segment.

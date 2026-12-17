@@ -49,7 +49,7 @@ const ACME = {
   scopes: "openid profile email",
   clientId: "acme-client-id",
   secret: "acme-secret",
-  file: ".zitadel/idps/acme-sso.json",
+  file: ".zitadel/connections/acme-sso.json",
 };
 
 /**
@@ -449,8 +449,8 @@ describe("connection add", () => {
       const cwd = await anUnlinkedProject(dir, {
         "default-human-user-login": loginFlow("default-human-user"),
       });
-      await mkdir(join(cwd, ".zitadel/idps"), { recursive: true });
-      await writeFile(join(cwd, ".zitadel/idps/broken.json"), "{ not json");
+      await mkdir(join(cwd, ".zitadel/connections"), { recursive: true });
+      await writeFile(join(cwd, ".zitadel/connections/broken.json"), "{ not json");
 
       const { failure } = await enterCustom(cwd, []);
 
@@ -462,8 +462,8 @@ describe("connection add", () => {
       const cwd = await anUnlinkedProject(dir, {
         "default-human-user-login": loginFlow("default-human-user"),
       });
-      await mkdir(join(cwd, ".zitadel/idps"), { recursive: true });
-      await writeFile(join(cwd, ".zitadel/idps/broken.json"), "{ not json");
+      await mkdir(join(cwd, ".zitadel/connections"), { recursive: true });
+      await writeFile(join(cwd, ".zitadel/connections/broken.json"), "{ not json");
 
       const { shown } = await enterCustom(cwd, []);
 
@@ -508,7 +508,7 @@ describe("connection add", () => {
   describe("when another connection already holds the typed slug's file name", () => {
     it("refuses it as a conflict", async ({ dir }) => {
       const cwd = await setUpProject(dir);
-      await mkdir(join(cwd, ".zitadel/idps"), { recursive: true });
+      await mkdir(join(cwd, ".zitadel/connections"), { recursive: true });
       await writeJson(cwd, ACME.file, ANOTHER_CONNECTION);
 
       const { failure } = await enterCustom(cwd, [ACME.slug]);
@@ -519,7 +519,7 @@ describe("connection add", () => {
 
     it("asks nothing after the slug", async ({ dir }) => {
       const cwd = await setUpProject(dir);
-      await mkdir(join(cwd, ".zitadel/idps"), { recursive: true });
+      await mkdir(join(cwd, ".zitadel/connections"), { recursive: true });
       await writeJson(cwd, ACME.file, ANOTHER_CONNECTION);
 
       const { asked } = await enterCustom(cwd, [ACME.slug]);
@@ -573,7 +573,7 @@ describe("connection add", () => {
 
       await enterCustom(cwd, SLUG_AND_CREDENTIALS);
 
-      expect(await readdir(join(cwd, ".zitadel/idps"))).toEqual(["acme-sso.json"]);
+      expect(await readdir(join(cwd, ".zitadel/connections"))).toEqual(["acme-sso.json"]);
     });
 
     it("leaves the connection as it was", async ({ dir }) => {
@@ -587,12 +587,12 @@ describe("connection add", () => {
 
     it("finds it in a file named differently from its slug", async ({ dir }) => {
       const cwd = await aProjectWithAcme(dir);
-      await writeJson(cwd, ".zitadel/idps/renamed.json", await readJson(cwd, ACME.file));
+      await writeJson(cwd, ".zitadel/connections/renamed.json", await readJson(cwd, ACME.file));
       await rm(join(cwd, ACME.file));
 
       await enterCustom(cwd, SLUG_AND_CREDENTIALS);
 
-      expect(await readdir(join(cwd, ".zitadel/idps"))).toEqual(["renamed.json"]);
+      expect(await readdir(join(cwd, ".zitadel/connections"))).toEqual(["renamed.json"]);
     });
 
     it("does not ask for a stored value that cannot be used when a flag replaces it", async ({
@@ -905,7 +905,7 @@ describe("connection add", () => {
       "Zitadel asks Acme SSO for these scopes: openid, profile, and email.",
       "This connection is used by default-human-user",
       "To change which claim fills an attribute, edit claim_mapping in",
-      ".zitadel/idps/acme-sso.json and run deploy.",
+      ".zitadel/connections/acme-sso.json and run deploy.",
     ])("says %s", async (line, { dir }) => {
       const cwd = await setUpProject(dir);
 

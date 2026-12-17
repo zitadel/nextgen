@@ -137,6 +137,18 @@ type CompleteUserPasskeyRegistrationRes interface {
 	completeUserPasskeyRegistrationRes()
 }
 
+type ConnectionCreatedRes interface {
+	connectionCreatedRes()
+}
+
+type ConnectionIdentityLinkCreatedRes interface {
+	connectionIdentityLinkCreatedRes()
+}
+
+type ConnectionUpdatedRes interface {
+	connectionUpdatedRes()
+}
+
 type CreateAuthAttemptChallengeRes interface {
 	createAuthAttemptChallengeRes()
 }
@@ -591,18 +603,6 @@ type GetUserRes interface {
 
 type GetVariableRes interface {
 	getVariableRes()
-}
-
-type IdpCreatedRes interface {
-	idpCreatedRes()
-}
-
-type IdpIdentityLinkCreatedRes interface {
-	idpIdentityLinkCreatedRes()
-}
-
-type IdpUpdatedRes interface {
-	idpUpdatedRes()
 }
 
 type InvitationAcceptedRes interface {

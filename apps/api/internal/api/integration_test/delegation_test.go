@@ -28,7 +28,7 @@ func TestIDJAGConnectionAndDelegationsAPI(t *testing.T) {
 
 	publish := func(t *testing.T, slug, issuer string, enabled bool) api.PublishConnectionRes {
 		t.Helper()
-		res, err := f.client.PublishConnection(t.Context(), &api.PublishConnectionRequest{Idp: api.Connection{
+		res, err := f.client.PublishConnection(t.Context(), &api.PublishConnectionRequest{Connection: api.Connection{
 			Slug:        slug,
 			DisplayName: "Claude",
 			IDJag: api.NewOptConnectionIDJag(api.ConnectionIDJag{
@@ -47,7 +47,7 @@ func TestIDJAGConnectionAndDelegationsAPI(t *testing.T) {
 
 	taken, ok := publish(t, "other-"+slug, issuer, true).(*api.PublishConnectionConflict)
 	require.True(t, ok, "a second connection of the same issuer is refused")
-	assert.Equal(t, api.IdpIssuerTakenPublishConnectionConflict, taken.Type)
+	assert.Equal(t, api.ConnIssuerTakenPublishConnectionConflict, taken.Type)
 
 	stmts := harness.EnsureServiceDB(t).Statements()
 	grant := func(t *testing.T) string {
@@ -70,7 +70,7 @@ func TestIDJAGConnectionAndDelegationsAPI(t *testing.T) {
 		t.Helper()
 		res, err := f.client.QueryDelegations(t.Context(), &api.QueryDelegationsRequest{Filter: []api.QueryDelegationsRequestFilterItem{
 			equals(api.DelegationFilterFieldUserID, api.NewStringFilterValue(f.userID)),
-			equals(api.DelegationFilterFieldIdpID, api.NewStringFilterValue(connectionID)),
+			equals(api.DelegationFilterFieldConnectionID, api.NewStringFilterValue(connectionID)),
 			equals(api.DelegationFilterFieldActive, api.NewBoolFilterValue(true)),
 		}}, api.QueryDelegationsParams{ProjectID: api.ProjectID(f.project.ID)})
 		require.NoError(t, err)
@@ -79,7 +79,7 @@ func TestIDJAGConnectionAndDelegationsAPI(t *testing.T) {
 		ids := []string{}
 		for _, d := range page.Delegations {
 			assert.Equal(t, api.DelegationTypeIDJag, d.Type)
-			assert.Equal(t, connectionID, d.IdpID)
+			assert.Equal(t, connectionID, d.ConnectionID)
 			ids = append(ids, string(d.ID))
 		}
 		return ids

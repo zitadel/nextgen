@@ -480,7 +480,7 @@ const POLICY_NAMES = PublishPolicyBody.options.flatMap((branch) => branch.shape.
  * listing yet, so `connection revisions` is deliberately absent. The create body nests
  * the connection under `idp`; rooted there, the flags and `--set` paths address
  * the connection itself (`--oidc-issuer`), and `--file` takes the same document
- * as `.zitadel/idps/<slug>.json`. A slug that already exists is revised rather
+ * as `.zitadel/connections/<slug>.json`. A slug that already exists is revised rather
  * than duplicated. The generated schema makes the `oidc` block optional because
  * it cannot say that the protocol requires it, so the create example spells it
  * out.
@@ -718,7 +718,7 @@ const PROJECT_RESOURCES = {
       "user_id",
       "client_id",
       "grantor",
-      "idp_id",
+      "connection_id",
       "issuer",
       "scopes",
       "created_at",
@@ -732,7 +732,7 @@ const PROJECT_RESOURCES = {
       filters: [
         { field: "user_id", operations: ["equals"] },
         { field: "client_id", operations: ["equals"] },
-        { field: "idp_id", operations: ["equals"] },
+        { field: "connection_id", operations: ["equals"] },
         { field: "issuer", operations: ["equals"] },
         { field: "active", operations: ["equals"] },
       ],
@@ -967,7 +967,7 @@ const PROJECT_RESOURCES = {
         return client.publishConnection(projectId, body);
       },
       {
-        root: "idp",
+        root: "connection",
         example:
           "--slug acme-sso --protocol oidc --display-name 'Acme SSO' --oidc-issuer https://sso.acme.example --oidc-client-id <client_id> --oidc-client-secret '${{ ACME_SSO_CLIENT_SECRET }}' --oidc-scopes openid --oidc-scopes profile --oidc-scopes email",
       },

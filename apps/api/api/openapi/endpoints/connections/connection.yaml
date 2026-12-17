@@ -1,4 +1,4 @@
-# Mirrors endpoints/schemas/idp-connection.json so generated clients get a
+# Mirrors endpoints/schemas/connection.json so generated clients get a
 # typed connection body. Two keywords differ from the JSON because ogen
 # cannot express them: the root `allOf` (`protocol` and the `oidc` block come
 # together, a connection without them needs `id_jag` and takes no sign-in
@@ -20,7 +20,7 @@ properties:
   "$schema":
     type: string
     minLength: 1
-    description: "Editor affordance: path or URL of this schema so editors validate and autocomplete the file (scaffolded connection files point at `.zitadel/meta/idp-connection.json`). Ignored by the platform."
+    description: "Editor affordance: path or URL of this schema so editors validate and autocomplete the file (scaffolded connection files point at `.zitadel/meta/connection.json`). Ignored by the platform."
   slug:
     type: string
     pattern: '^[a-z0-9][a-z0-9_-]*$'
@@ -81,7 +81,7 @@ properties:
   oidc:
     type: object
     additionalProperties: false
-    description: "OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its `.well-known` document). A provider that exposes no `.well-known` document names them all instead: `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless `id_token_mapping` is set. Setting any endpoint without the others is rejected with `idp.endpoints_partial`; set all of them or none."
+    description: "OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its `.well-known` document). A provider that exposes no `.well-known` document names them all instead: `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless `id_token_mapping` is set. Setting any endpoint without the others is rejected with `conn.endpoints_partial`; set all of them or none."
     required:
       - issuer
       - client_id

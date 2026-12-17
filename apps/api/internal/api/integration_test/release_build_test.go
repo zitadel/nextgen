@@ -240,7 +240,7 @@ func TestBuildRelease(t *testing.T) {
 		build := func(t *testing.T, connection api.Connection) api.BuildReleaseRes {
 			t.Helper()
 			resp, err := ownClient.BuildRelease(t.Context(), &api.BuildReleaseRequest{
-				Bundle: api.ConfigurationBundle{Idps: []api.Connection{connection}},
+				Bundle: api.ConfigurationBundle{Connections: []api.Connection{connection}},
 			}, ownParams)
 			require.NoError(t, err)
 			return resp

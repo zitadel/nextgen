@@ -23,7 +23,7 @@ import type { ForceOptions } from "@/lib/zitadel/resources/schemas";
 import { CONFIG_DIRECTORIES } from "@/lib/zitadel/types";
 
 /**
- * The identity-provider connections under `.zitadel/idps/`, in path order,
+ * The identity-provider connections under `.zitadel/connections/`, in path order,
  * and offering one as a way to sign in.
  *
  * @remarks

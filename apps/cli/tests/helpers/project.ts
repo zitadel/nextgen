@@ -352,7 +352,7 @@ class CommittedFiles {
   async idpConnection(
     slug: string,
   ): Promise<{ oidc: { client_id: string; client_secret: string } }> {
-    return CommittedIdpConnection.parse(await this.read(`.zitadel/idps/${slug}.json`));
+    return CommittedIdpConnection.parse(await this.read(`.zitadel/connections/${slug}.json`));
   }
 
   /** The ejected branding descriptor. */
@@ -368,7 +368,7 @@ class CommittedFiles {
   /** Every committed configuration document as one string. */
   async asText(slug: string): Promise<string> {
     const documents = await Promise.all([
-      this.read(`.zitadel/idps/${slug}.json`),
+      this.read(`.zitadel/connections/${slug}.json`),
       this.read(SCHEMA_FILE),
       this.read(FLOW_FILE),
     ]);
@@ -2088,20 +2088,20 @@ export class ScaffoldedApp {
 
   /** Edits a committed connection file, as the developer owning it would. */
   editConnection(slug: string, edit: (connection: ConnectionDocument) => void): Promise<void> {
-    return this.editDocument(`.zitadel/idps/${slug}.json`, ConnectionDocumentSchema, edit);
+    return this.editDocument(`.zitadel/connections/${slug}.json`, ConnectionDocumentSchema, edit);
   }
 
   /** Adds a second connection file that claims the same slug as an existing one. */
   async copyConnection(slug: string, name: string): Promise<void> {
     await this.writeProjectFile(
-      `.zitadel/idps/${name}.json`,
-      await this.readProjectFile(`.zitadel/idps/${slug}.json`),
+      `.zitadel/connections/${name}.json`,
+      await this.readProjectFile(`.zitadel/connections/${slug}.json`),
     );
   }
 
   /** The project-relative path of a connection's file, as a command reports it. */
   connectionFile(slug: string): string {
-    return `.zitadel/idps/${slug}.json`;
+    return `.zitadel/connections/${slug}.json`;
   }
 
   /** Adds a connection no schema lists, so removing it breaks nothing else. */
@@ -2132,7 +2132,7 @@ export class ScaffoldedApp {
 
   /** Removes a committed connection file, as the developer owning it would. */
   removeConnection(slug: string): Promise<void> {
-    return this.deleteProjectFile(`.zitadel/idps/${slug}.json`);
+    return this.deleteProjectFile(`.zitadel/connections/${slug}.json`);
   }
 
   /**

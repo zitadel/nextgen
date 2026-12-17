@@ -3467,9 +3467,9 @@
           "404": {
             "x-zitadel-error-codes": [
               "att.not_found",
+              "conn.not_found",
               "dep.not_found",
               "flow.not_found",
-              "idp.not_found",
               "rel.not_found",
               "user.not_found"
             ],
@@ -7918,7 +7918,7 @@
         "x-zitadel-lists": "results",
         "x-zitadel-agent-note": "Signed in as a person and without `project_id`, it reads only the 10 newest projects you can act on: `searched_project_ids` names those it read, `more_projects` says there are more, and `project_id` names another to search. A type in `incomplete_types` may have more matches than were returned.",
         "summary": "Search resources",
-        "description": "Finds the resources of one project, or of the projects a person can act on, that match a text, across resource types.\n\n`query` is what the person typed and `types` names the kinds of result to\nlook for; only those are searched. Each result is a reference: its `type`,\nits `id`, its `project_id`, a `title` and sometimes a `subtitle`. Read the\nresource itself with the type's own operation, for example `getUser`\n(`GET /users/{user_id}`) or `getTeam` (`GET /teams/{team_id}`), in the\nresult's project.\n\nWhat a type matches on:\n- `user`: the start of the value they carry as `identifier` or of a part\n  of their `display` name, from three characters on\n- `team`: its name\n- `schema`: the `title` and the `objectType` of a user schema\n- `flow_definition`: its name\n- `idp`: the `slug` and the `display_name` of an identity provider\n  connection\n- `application`: the `slug` and the `name` of an application, at its\n  newest revision\n\nA user matches from the start of a value. Every other type matches from\nthe start of a name or of a word in it, so `staff` finds \"Partner Staff\"\nand `sso` finds `partner-sso`. Matching ignores case. A `query` that is the\n`id` of a resource of a requested type finds that one. A schema and a flow\ndefinition are found at their newest revision.\n\n`project_id` names the project to search. Without it, a project secret\nsearches its own project, and a console session searches the projects the\nperson can act on: the ones `listMyProjects` (`GET /users/me/projects`)\nlists, at most the newest 10 by when each was created (`order=desc`).\n`searched_project_ids` names the projects a search read, so an empty\nresult says where nothing was found. `more_projects` says the person can\nact on more than that; search one of the others by naming it. A caller\nwith access to part of a project finds only what that access covers.\n\nAuthenticate with the project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A preview secret is refused, as on every management\noperation. An access token issued for a person also needs the read scope\nof each type it names in `types`, the one that type's own list names:\n`user.read`, `team.read`, `schema.read`, `flow_definition.read`,\n`idp.read` or `application.read`. Without one the request answers `403`\n`auth.scope_insufficient` and names the scope.\n\nResults come best match first, at most `limit_per_type` of each type\nacross every searched project, and types can be mixed in the order.\n`incomplete_types` lists the types that have more to show: page those with\nthe type's own list, such as `queryUsers` (`POST /users/query`) or\n`queryTeams` (`POST /teams/query`).\n\nHow text is matched and ranked can change, and later versions can match\nmore of a resource. Treat the results as suggestions; to filter by an exact\nrule, use the type's own list.\n",
+        "description": "Finds the resources of one project, or of the projects a person can act on, that match a text, across resource types.\n\n`query` is what the person typed and `types` names the kinds of result to\nlook for; only those are searched. Each result is a reference: its `type`,\nits `id`, its `project_id`, a `title` and sometimes a `subtitle`. Read the\nresource itself with the type's own operation, for example `getUser`\n(`GET /users/{user_id}`) or `getTeam` (`GET /teams/{team_id}`), in the\nresult's project.\n\nWhat a type matches on:\n- `user`: the start of the value they carry as `identifier` or of a part\n  of their `display` name, from three characters on\n- `team`: its name\n- `schema`: the `title` and the `objectType` of a user schema\n- `flow_definition`: its name\n- `connection`: the `slug` and the `display_name` of a connection\n- `application`: the `slug` and the `name` of an application, at its\n  newest revision\n\nA user matches from the start of a value. Every other type matches from\nthe start of a name or of a word in it, so `staff` finds \"Partner Staff\"\nand `sso` finds `partner-sso`. Matching ignores case. A `query` that is the\n`id` of a resource of a requested type finds that one. A schema and a flow\ndefinition are found at their newest revision.\n\n`project_id` names the project to search. Without it, a project secret\nsearches its own project, and a console session searches the projects the\nperson can act on: the ones `listMyProjects` (`GET /users/me/projects`)\nlists, at most the newest 10 by when each was created (`order=desc`).\n`searched_project_ids` names the projects a search read, so an empty\nresult says where nothing was found. `more_projects` says the person can\nact on more than that; search one of the others by naming it. A caller\nwith access to part of a project finds only what that access covers.\n\nAuthenticate with the project secret (`oauth2`) or a console session cookie\n(`sessionCookie`). A preview secret is refused, as on every management\noperation. An access token issued for a person also needs the read scope\nof each type it names in `types`, the one that type's own list names:\n`user.read`, `team.read`, `schema.read`, `flow_definition.read`,\n`connection.read` or `application.read`. Without one the request answers `403`\n`auth.scope_insufficient` and names the scope.\n\nResults come best match first, at most `limit_per_type` of each type\nacross every searched project, and types can be mixed in the order.\n`incomplete_types` lists the types that have more to show: page those with\nthe type's own list, such as `queryUsers` (`POST /users/query`) or\n`queryTeams` (`POST /teams/query`).\n\nHow text is matched and ranked can change, and later versions can match\nmore of a resource. Treat the results as suggestions; to filter by an exact\nrule, use the type's own list.\n",
         "tags": [
           "Search"
         ],
@@ -8337,14 +8337,14 @@
         "x-zitadel-cli": "connection create",
         "x-zitadel-availability": "both",
         "summary": "Publish an identity provider",
-        "description": "Creates or revises an identity provider, an external sign-in such as\nGoogle, from its connection document. If the slug does not already exist,\na new identity provider is created. If one with that slug already exists,\na revision is created.\n\nA revision gets a new `revision_id` and does not modify the identity\nprovider's `id`. Identity links, which tie a user to an account at the\nprovider, keep resolving. Releases and authentication attempts stay pinned\nto the revision they captured.\n\nIdentity fields are fixed for the life of the identity provider and a\nrevision that changes one is rejected: `protocol`, present or absent,\n`subject_claim`, and `issuer`, the field that names the authority. Their\nvalues decide which provider account a stored subject belongs to, so\nchanging one would silently repoint existing identities at a different\nprovider. `id_jag.issuer` is fixed while the `id_jag` block stays; a\nrevision may add the block or drop it.\n\n`subject_claim` is optional, and `sub` is used as the default value. If a\nrevision updates `subject_claim` to a different value than the one set\nduring creation, the request is rejected.\n\nA connection signs people in, trusts an issuer for Cross App Access, or\nboth. `protocol` `oidc` with its `oidc` block is an identity provider\nusers sign in with. An `id_jag` block trusts an issuer of identity\nassertions (ID-JAG), such as a company's Okta or a Claude organization:\nits assertions get tokens for the project's existing users with the JWT\nbearer grant. A connection with only an `id_jag` block has no `protocol`\nand signs nobody in, so a user schema or flow that names it is refused\nwhen it is released. On the platform project, the block lets an\norganization's people use Zitadel's MCP endpoint, read-only, as their own\nplatform users. A project trusts an issuer on one connection at most: a\nsecond `id_jag` block with the same issuer is refused with\n`409 idp.issuer_taken`. A revision that changes or drops the `id_jag`\nblock revokes the delegations granted on the connection's assertions,\neach with an `authz.delegation.revoked` event (reason `idp_revised`); one\nthat changes only the sign-in settings revokes none. Set\n`id_jag.enabled` to `false` to turn Cross App Access off.\n\nThe document is validated against the `idp-connection.json` schema before\nanything is stored. The rules the server applies when it starts a sign-in\nthen run on the document, so a document that could never start one is\nrefused here with `idp.endpoints_partial`: the OIDC block sets an endpoint\nwithout the others. Set no endpoint, and discovery fills them, or set\n`authorization_endpoint`, `token_endpoint`, `jwks_uri`, and\n`userinfo_endpoint`. `userinfo_endpoint` may be left out when\n`id_token_mapping` is on, but setting it alone still counts as setting an\nendpoint. The details list the missing endpoints.\n\nA refused document stores nothing, and on a revise the current revision\nstays unchanged.\n",
+        "description": "Creates or revises an identity provider, an external sign-in such as\nGoogle, from its connection document. If the slug does not already exist,\na new identity provider is created. If one with that slug already exists,\na revision is created.\n\nA revision gets a new `revision_id` and does not modify the identity\nprovider's `id`. Identity links, which tie a user to an account at the\nprovider, keep resolving. Releases and authentication attempts stay pinned\nto the revision they captured.\n\nIdentity fields are fixed for the life of the identity provider and a\nrevision that changes one is rejected: `protocol`, present or absent,\n`subject_claim`, and `issuer`, the field that names the authority. Their\nvalues decide which provider account a stored subject belongs to, so\nchanging one would silently repoint existing identities at a different\nprovider. `id_jag.issuer` is fixed while the `id_jag` block stays; a\nrevision may add the block or drop it.\n\n`subject_claim` is optional, and `sub` is used as the default value. If a\nrevision updates `subject_claim` to a different value than the one set\nduring creation, the request is rejected.\n\nA connection signs people in, trusts an issuer for Cross App Access, or\nboth. `protocol` `oidc` with its `oidc` block is an identity provider\nusers sign in with. An `id_jag` block trusts an issuer of identity\nassertions (ID-JAG), such as a company's Okta or a Claude organization:\nits assertions get tokens for the project's existing users with the JWT\nbearer grant. A connection with only an `id_jag` block has no `protocol`\nand signs nobody in, so a user schema or flow that names it is refused\nwhen it is released. On the platform project, the block lets an\norganization's people use Zitadel's MCP endpoint, read-only, as their own\nplatform users. A project trusts an issuer on one connection at most: a\nsecond `id_jag` block with the same issuer is refused with\n`409 conn.issuer_taken`. A revision that changes or drops the `id_jag`\nblock revokes the delegations granted on the connection's assertions,\neach with an `authz.delegation.revoked` event (reason `connection_revised`); one\nthat changes only the sign-in settings revokes none. Set\n`id_jag.enabled` to `false` to turn Cross App Access off.\n\nThe document is validated against the `connection.json` schema before\nanything is stored. The rules the server applies when it starts a sign-in\nthen run on the document, so a document that could never start one is\nrefused here with `conn.endpoints_partial`: the OIDC block sets an endpoint\nwithout the others. Set no endpoint, and discovery fills them, or set\n`authorization_endpoint`, `token_endpoint`, `jwks_uri`, and\n`userinfo_endpoint`. `userinfo_endpoint` may be left out when\n`id_token_mapping` is on, but setting it alone still counts as setting an\nendpoint. The details list the missing endpoints.\n\nA refused document stores nothing, and on a revise the current revision\nstays unchanged.\n",
         "tags": [
           "Connections"
         ],
         "security": [
           {
             "oauth2": [
-              "idp.write"
+              "connection.write"
             ]
           }
         ],
@@ -8365,7 +8365,7 @@
                   "summary": "An OIDC identity provider for Google",
                   "description": "Google connection document.\n",
                   "value": {
-                    "idp": {
+                    "connection": {
                       "slug": "google",
                       "protocol": "oidc",
                       "template": "google",
@@ -8402,7 +8402,7 @@
                   "summary": "An OIDC identity provider that names every endpoint",
                   "description": "A provider that exposes no discovery document. Every endpoint\nis set, so none is fetched.\n",
                   "value": {
-                    "idp": {
+                    "connection": {
                       "slug": "acme_sso",
                       "protocol": "oidc",
                       "display_name": "Acme SSO",
@@ -8438,7 +8438,7 @@
                   "summary": "A Claude organization's issuer, for Cross App Access",
                   "description": "Trusts the organization's ID-JAGs for the project's users whose\nemail is at `example.com`. It has no `protocol`, so nobody signs\nin with it.\n",
                   "value": {
-                    "idp": {
+                    "connection": {
                       "slug": "claude",
                       "display_name": "Claude",
                       "id_jag": {
@@ -8454,7 +8454,7 @@
                   "summary": "A company's Okta, for sign-in and Cross App Access",
                   "description": "People sign in with Okta, and Okta's ID-JAGs get tokens for the\nsame people, at `example.com`, without a sign-in in Zitadel.\n",
                   "value": {
-                    "idp": {
+                    "connection": {
                       "slug": "okta",
                       "protocol": "oidc",
                       "template": "okta",
@@ -8501,8 +8501,8 @@
                     "summary": "The Google identity provider after a revision",
                     "description": "The scope list grew. `id` is the one allocated when the\nidentity provider was created, `revision_id` is new, and `updated_at`\nhas moved past `created_at`.\n",
                     "value": {
-                      "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                      "revision_id": "idprev_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                      "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                      "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM",
                       "slug": "google",
                       "created_at": "2026-07-14T09:11:00Z",
                       "updated_at": "2026-07-16T14:20:00Z",
@@ -8559,8 +8559,8 @@
                     "summary": "A newly created identity provider",
                     "description": "The slug was new to the project, so `id` and `revision_id` were\nboth allocated and `updated_at` equals `created_at`.\n",
                     "value": {
-                      "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                      "revision_id": "idprev_01KWH3B72K7M7F0N9WD3P2E4YN",
+                      "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                      "revision_id": "connrev_01KWH3B72K7M7F0N9WD3P2E4YN",
                       "slug": "google",
                       "created_at": "2026-07-14T09:11:00Z",
                       "updated_at": "2026-07-14T09:11:00Z",
@@ -8606,9 +8606,9 @@
           },
           "400": {
             "x-zitadel-error-codes": [
+              "conn.endpoints_partial",
+              "conn.field_immutable",
               "evt.invalid",
-              "idp.endpoints_partial",
-              "idp.field_immutable",
               "req.invalid"
             ],
             "x-zitadel-status-override": true,
@@ -8671,7 +8671,7 @@
         "security": [
           {
             "oauth2": [
-              "idp.read"
+              "connection.read"
             ]
           },
           {
@@ -8733,8 +8733,8 @@
                     "value": {
                       "connections": [
                         {
-                          "id": "idp_01KWHG09JXA7F0N9WD3P2E4YM5",
-                          "revision_id": "idprev_01KWHG3B72K7M7F0N9WD3P2E4Y",
+                          "id": "conn_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "connrev_01KWHG3B72K7M7F0N9WD3P2E4Y",
                           "slug": "acme_sso",
                           "created_at": "2026-07-15T11:02:00Z",
                           "updated_at": "2026-07-15T11:02:00Z",
@@ -8773,8 +8773,8 @@
                           }
                         },
                         {
-                          "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                          "revision_id": "idprev_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                          "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                          "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM",
                           "slug": "google",
                           "created_at": "2026-07-14T09:11:00Z",
                           "updated_at": "2026-07-16T14:20:00Z",
@@ -8824,8 +8824,8 @@
                     "value": {
                       "connections": [
                         {
-                          "id": "idp_01KWH1P4MYS7F0N9WD3P2E4YM5",
-                          "revision_id": "idprev_01KWH8Q5NZTA7F0N9WD3P2E4YM",
+                          "id": "conn_01KWH1P4MYS7F0N9WD3P2E4YM5",
+                          "revision_id": "connrev_01KWH8Q5NZTA7F0N9WD3P2E4YM",
                           "slug": "corp_idp",
                           "created_at": "2026-07-13T08:00:00Z",
                           "updated_at": "2026-07-13T08:00:00Z",
@@ -8909,7 +8909,7 @@
         "security": [
           {
             "oauth2": [
-              "idp.read"
+              "connection.read"
             ]
           },
           {
@@ -8936,8 +8936,8 @@
                   "revised": {
                     "summary": "An identity provider that has been revised since it was created.",
                     "value": {
-                      "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                      "revision_id": "idprev_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                      "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                      "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM",
                       "slug": "google",
                       "created_at": "2026-07-14T09:11:00Z",
                       "updated_at": "2026-07-16T14:20:00Z",
@@ -9029,7 +9029,7 @@
         "security": [
           {
             "oauth2": [
-              "idp.read"
+              "connection.read"
             ]
           }
         ],
@@ -9062,8 +9062,8 @@
                     "value": {
                       "revisions": [
                         {
-                          "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                          "revision_id": "idprev_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                          "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                          "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM",
                           "slug": "google",
                           "created_at": "2026-07-14T09:11:00Z",
                           "updated_at": "2026-07-16T14:20:00Z",
@@ -9104,8 +9104,8 @@
                           }
                         },
                         {
-                          "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                          "revision_id": "idprev_01KWH3B72K7M7F0N9WD3P2E4YN",
+                          "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                          "revision_id": "connrev_01KWH3B72K7M7F0N9WD3P2E4YN",
                           "slug": "google",
                           "created_at": "2026-07-14T09:11:00Z",
                           "updated_at": "2026-07-14T09:11:00Z",
@@ -9199,7 +9199,7 @@
         "security": [
           {
             "oauth2": [
-              "idp.read"
+              "connection.read"
             ]
           },
           {
@@ -9226,8 +9226,8 @@
                   "first": {
                     "summary": "The first revision of an identity provider that has since been revised",
                     "value": {
-                      "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                      "revision_id": "idprev_01KWH3B72K7M7F0N9WD3P2E4YN",
+                      "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                      "revision_id": "connrev_01KWH3B72K7M7F0N9WD3P2E4YN",
                       "slug": "google",
                       "created_at": "2026-07-14T09:11:00Z",
                       "updated_at": "2026-07-14T09:11:00Z",
@@ -10799,7 +10799,7 @@
                       },
                       {
                         "kind": "idp",
-                        "revision_id": "idprev_01KWHF2XY6RN7F0N9WD3P2E4YM"
+                        "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                       }
                     ],
                     "message": "add phone_number to human-user",
@@ -11124,7 +11124,7 @@
         "x-zitadel-cli": "deploy",
         "x-zitadel-availability": "both",
         "summary": "Build a release from files",
-        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enabled` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n",
+        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enabled` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `connection.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n",
         "tags": [
           "Releases"
         ],
@@ -11228,7 +11228,7 @@
                           ]
                         }
                       ],
-                      "idps": [
+                      "connections": [
                         {
                           "slug": "google",
                           "protocol": "oidc",
@@ -11385,7 +11385,7 @@
                         {
                           "kind": "idp",
                           "handle": "google",
-                          "revision_id": "idprev_01KWHF2XY6RN7F0N9WD3P2E4YM"
+                          "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                         },
                         {
                           "kind": "application",
@@ -11408,9 +11408,9 @@
             "x-zitadel-error-codes": [
               "app.field_immutable",
               "app.invalid",
+              "conn.field_immutable",
               "evt.invalid",
               "flowdef.invalid",
-              "idp.field_immutable",
               "pol.invalid",
               "rel.invalid",
               "rel.revision_unpinnable",
@@ -12158,7 +12158,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-read-only": true,
         "summary": "Query delegations",
-        "description": "Returns a page of a project's delegations: which client acts for which\nuser, on an identity assertion of an issuer the project trusts.\n\nDelegations of every state are returned, revoked and expired ones too;\neach says whether it is `active`. They come by `created_at`, oldest\nfirst, unless `sorting` says otherwise. Filter by `user_id`,\n`client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with\n`equals`, and by `created_at` or `expires_at` with a comparison.\n\nRequires the `delegation.read` scope and the admin role on the project.\n",
+        "description": "Returns a page of a project's delegations: which client acts for which\nuser, on an identity assertion of an issuer the project trusts.\n\nDelegations of every state are returned, revoked and expired ones too;\neach says whether it is `active`. They come by `created_at`, oldest\nfirst, unless `sorting` says otherwise. Filter by `user_id`,\n`client_id`, `connection_id`, `resource`, `type`, `issuer` or `active` with\n`equals`, and by `created_at` or `expires_at` with a comparison.\n\nRequires the `delegation.read` scope and the admin role on the project.\n",
         "x-zitadel-agent-note": "To trace what an agent did for a user, filter by `user_id` and read\n`client_id`, `issuer` and `resource`; revokeDelegation ends one.\n",
         "tags": [
           "Delegations"
@@ -16998,9 +16998,9 @@
           "404": {
             "x-zitadel-error-codes": [
               "att.not_found",
+              "conn.not_found",
               "dep.not_found",
               "flow.not_found",
-              "idp.not_found",
               "rel.not_found",
               "user.not_found"
             ],
@@ -20954,14 +20954,14 @@
         "operationId": "publishPlatformConnection",
         "x-zitadel-availability": "platform",
         "summary": "Publish an identity provider on the platform",
-        "description": "Creates or revises an identity provider, an external sign-in such as\nGoogle, from its connection document. If the slug does not already exist,\na new identity provider is created. If one with that slug already exists,\na revision is created.\n\nA revision gets a new `revision_id` and does not modify the identity\nprovider's `id`. Identity links, which tie a user to an account at the\nprovider, keep resolving. Releases and authentication attempts stay pinned\nto the revision they captured.\n\nIdentity fields are fixed for the life of the identity provider and a\nrevision that changes one is rejected: `protocol`, present or absent,\n`subject_claim`, and `issuer`, the field that names the authority. Their\nvalues decide which provider account a stored subject belongs to, so\nchanging one would silently repoint existing identities at a different\nprovider. `id_jag.issuer` is fixed while the `id_jag` block stays; a\nrevision may add the block or drop it.\n\n`subject_claim` is optional, and `sub` is used as the default value. If a\nrevision updates `subject_claim` to a different value than the one set\nduring creation, the request is rejected.\n\nA connection signs people in, trusts an issuer for Cross App Access, or\nboth. `protocol` `oidc` with its `oidc` block is an identity provider\nusers sign in with. An `id_jag` block trusts an issuer of identity\nassertions (ID-JAG), such as a company's Okta or a Claude organization:\nits assertions get tokens for the project's existing users with the JWT\nbearer grant. A connection with only an `id_jag` block has no `protocol`\nand signs nobody in, so a user schema or flow that names it is refused\nwhen it is released. On the platform project, the block lets an\norganization's people use Zitadel's MCP endpoint, read-only, as their own\nplatform users. A project trusts an issuer on one connection at most: a\nsecond `id_jag` block with the same issuer is refused with\n`409 idp.issuer_taken`. A revision that changes or drops the `id_jag`\nblock revokes the delegations granted on the connection's assertions,\neach with an `authz.delegation.revoked` event (reason `idp_revised`); one\nthat changes only the sign-in settings revokes none. Set\n`id_jag.enabled` to `false` to turn Cross App Access off.\n\nThe document is validated against the `idp-connection.json` schema before\nanything is stored. The rules the server applies when it starts a sign-in\nthen run on the document, so a document that could never start one is\nrefused here with `idp.endpoints_partial`: the OIDC block sets an endpoint\nwithout the others. Set no endpoint, and discovery fills them, or set\n`authorization_endpoint`, `token_endpoint`, `jwks_uri`, and\n`userinfo_endpoint`. `userinfo_endpoint` may be left out when\n`id_token_mapping` is on, but setting it alone still counts as setting an\nendpoint. The details list the missing endpoints.\n\nA refused document stores nothing, and on a revise the current revision\nstays unchanged.\n\nThe platform's own `publishConnection`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Creates or revises an identity provider, an external sign-in such as\nGoogle, from its connection document. If the slug does not already exist,\na new identity provider is created. If one with that slug already exists,\na revision is created.\n\nA revision gets a new `revision_id` and does not modify the identity\nprovider's `id`. Identity links, which tie a user to an account at the\nprovider, keep resolving. Releases and authentication attempts stay pinned\nto the revision they captured.\n\nIdentity fields are fixed for the life of the identity provider and a\nrevision that changes one is rejected: `protocol`, present or absent,\n`subject_claim`, and `issuer`, the field that names the authority. Their\nvalues decide which provider account a stored subject belongs to, so\nchanging one would silently repoint existing identities at a different\nprovider. `id_jag.issuer` is fixed while the `id_jag` block stays; a\nrevision may add the block or drop it.\n\n`subject_claim` is optional, and `sub` is used as the default value. If a\nrevision updates `subject_claim` to a different value than the one set\nduring creation, the request is rejected.\n\nA connection signs people in, trusts an issuer for Cross App Access, or\nboth. `protocol` `oidc` with its `oidc` block is an identity provider\nusers sign in with. An `id_jag` block trusts an issuer of identity\nassertions (ID-JAG), such as a company's Okta or a Claude organization:\nits assertions get tokens for the project's existing users with the JWT\nbearer grant. A connection with only an `id_jag` block has no `protocol`\nand signs nobody in, so a user schema or flow that names it is refused\nwhen it is released. On the platform project, the block lets an\norganization's people use Zitadel's MCP endpoint, read-only, as their own\nplatform users. A project trusts an issuer on one connection at most: a\nsecond `id_jag` block with the same issuer is refused with\n`409 conn.issuer_taken`. A revision that changes or drops the `id_jag`\nblock revokes the delegations granted on the connection's assertions,\neach with an `authz.delegation.revoked` event (reason `connection_revised`); one\nthat changes only the sign-in settings revokes none. Set\n`id_jag.enabled` to `false` to turn Cross App Access off.\n\nThe document is validated against the `connection.json` schema before\nanything is stored. The rules the server applies when it starts a sign-in\nthen run on the document, so a document that could never start one is\nrefused here with `conn.endpoints_partial`: the OIDC block sets an endpoint\nwithout the others. Set no endpoint, and discovery fills them, or set\n`authorization_endpoint`, `token_endpoint`, `jwks_uri`, and\n`userinfo_endpoint`. `userinfo_endpoint` may be left out when\n`id_token_mapping` is on, but setting it alone still counts as setting an\nendpoint. The details list the missing endpoints.\n\nA refused document stores nothing, and on a revise the current revision\nstays unchanged.\n\nThe platform's own `publishConnection`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
         "security": [
           {
             "oauth2": [
-              "idp.write"
+              "connection.write"
             ]
           }
         ],
@@ -20977,7 +20977,7 @@
                   "summary": "An OIDC identity provider for Google",
                   "description": "Google connection document.\n",
                   "value": {
-                    "idp": {
+                    "connection": {
                       "slug": "google",
                       "protocol": "oidc",
                       "template": "google",
@@ -21014,7 +21014,7 @@
                   "summary": "An OIDC identity provider that names every endpoint",
                   "description": "A provider that exposes no discovery document. Every endpoint\nis set, so none is fetched.\n",
                   "value": {
-                    "idp": {
+                    "connection": {
                       "slug": "acme_sso",
                       "protocol": "oidc",
                       "display_name": "Acme SSO",
@@ -21050,7 +21050,7 @@
                   "summary": "A Claude organization's issuer, for Cross App Access",
                   "description": "Trusts the organization's ID-JAGs for the project's users whose\nemail is at `example.com`. It has no `protocol`, so nobody signs\nin with it.\n",
                   "value": {
-                    "idp": {
+                    "connection": {
                       "slug": "claude",
                       "display_name": "Claude",
                       "id_jag": {
@@ -21066,7 +21066,7 @@
                   "summary": "A company's Okta, for sign-in and Cross App Access",
                   "description": "People sign in with Okta, and Okta's ID-JAGs get tokens for the\nsame people, at `example.com`, without a sign-in in Zitadel.\n",
                   "value": {
-                    "idp": {
+                    "connection": {
                       "slug": "okta",
                       "protocol": "oidc",
                       "template": "okta",
@@ -21113,8 +21113,8 @@
                     "summary": "The Google identity provider after a revision",
                     "description": "The scope list grew. `id` is the one allocated when the\nidentity provider was created, `revision_id` is new, and `updated_at`\nhas moved past `created_at`.\n",
                     "value": {
-                      "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                      "revision_id": "idprev_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                      "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                      "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM",
                       "slug": "google",
                       "created_at": "2026-07-14T09:11:00Z",
                       "updated_at": "2026-07-16T14:20:00Z",
@@ -21171,8 +21171,8 @@
                     "summary": "A newly created identity provider",
                     "description": "The slug was new to the project, so `id` and `revision_id` were\nboth allocated and `updated_at` equals `created_at`.\n",
                     "value": {
-                      "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                      "revision_id": "idprev_01KWH3B72K7M7F0N9WD3P2E4YN",
+                      "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                      "revision_id": "connrev_01KWH3B72K7M7F0N9WD3P2E4YN",
                       "slug": "google",
                       "created_at": "2026-07-14T09:11:00Z",
                       "updated_at": "2026-07-14T09:11:00Z",
@@ -21218,9 +21218,9 @@
           },
           "400": {
             "x-zitadel-error-codes": [
+              "conn.endpoints_partial",
+              "conn.field_immutable",
               "evt.invalid",
-              "idp.endpoints_partial",
-              "idp.field_immutable",
               "req.invalid"
             ],
             "x-zitadel-status-override": true,
@@ -21283,7 +21283,7 @@
         "security": [
           {
             "oauth2": [
-              "idp.read"
+              "connection.read"
             ]
           },
           {
@@ -21340,8 +21340,8 @@
                     "value": {
                       "connections": [
                         {
-                          "id": "idp_01KWHG09JXA7F0N9WD3P2E4YM5",
-                          "revision_id": "idprev_01KWHG3B72K7M7F0N9WD3P2E4Y",
+                          "id": "conn_01KWHG09JXA7F0N9WD3P2E4YM5",
+                          "revision_id": "connrev_01KWHG3B72K7M7F0N9WD3P2E4Y",
                           "slug": "acme_sso",
                           "created_at": "2026-07-15T11:02:00Z",
                           "updated_at": "2026-07-15T11:02:00Z",
@@ -21380,8 +21380,8 @@
                           }
                         },
                         {
-                          "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                          "revision_id": "idprev_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                          "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                          "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM",
                           "slug": "google",
                           "created_at": "2026-07-14T09:11:00Z",
                           "updated_at": "2026-07-16T14:20:00Z",
@@ -21431,8 +21431,8 @@
                     "value": {
                       "connections": [
                         {
-                          "id": "idp_01KWH1P4MYS7F0N9WD3P2E4YM5",
-                          "revision_id": "idprev_01KWH8Q5NZTA7F0N9WD3P2E4YM",
+                          "id": "conn_01KWH1P4MYS7F0N9WD3P2E4YM5",
+                          "revision_id": "connrev_01KWH8Q5NZTA7F0N9WD3P2E4YM",
                           "slug": "corp_idp",
                           "created_at": "2026-07-13T08:00:00Z",
                           "updated_at": "2026-07-13T08:00:00Z",
@@ -21516,7 +21516,7 @@
         "security": [
           {
             "oauth2": [
-              "idp.read"
+              "connection.read"
             ]
           },
           {
@@ -21540,8 +21540,8 @@
                   "revised": {
                     "summary": "An identity provider that has been revised since it was created.",
                     "value": {
-                      "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                      "revision_id": "idprev_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                      "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                      "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM",
                       "slug": "google",
                       "created_at": "2026-07-14T09:11:00Z",
                       "updated_at": "2026-07-16T14:20:00Z",
@@ -21634,7 +21634,7 @@
         "security": [
           {
             "oauth2": [
-              "idp.read"
+              "connection.read"
             ]
           }
         ],
@@ -21664,8 +21664,8 @@
                     "value": {
                       "revisions": [
                         {
-                          "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                          "revision_id": "idprev_01KWHF2XY6RN7F0N9WD3P2E4YM",
+                          "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                          "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM",
                           "slug": "google",
                           "created_at": "2026-07-14T09:11:00Z",
                           "updated_at": "2026-07-16T14:20:00Z",
@@ -21706,8 +21706,8 @@
                           }
                         },
                         {
-                          "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                          "revision_id": "idprev_01KWH3B72K7M7F0N9WD3P2E4YN",
+                          "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                          "revision_id": "connrev_01KWH3B72K7M7F0N9WD3P2E4YN",
                           "slug": "google",
                           "created_at": "2026-07-14T09:11:00Z",
                           "updated_at": "2026-07-14T09:11:00Z",
@@ -21802,7 +21802,7 @@
         "security": [
           {
             "oauth2": [
-              "idp.read"
+              "connection.read"
             ]
           },
           {
@@ -21826,8 +21826,8 @@
                   "first": {
                     "summary": "The first revision of an identity provider that has since been revised",
                     "value": {
-                      "id": "idp_01KWH3B72K7M7F0N9WD3P2E4YM",
-                      "revision_id": "idprev_01KWH3B72K7M7F0N9WD3P2E4YN",
+                      "id": "conn_01KWH3B72K7M7F0N9WD3P2E4YM",
+                      "revision_id": "connrev_01KWH3B72K7M7F0N9WD3P2E4YN",
                       "slug": "google",
                       "created_at": "2026-07-14T09:11:00Z",
                       "updated_at": "2026-07-14T09:11:00Z",
@@ -23363,7 +23363,7 @@
                       },
                       {
                         "kind": "idp",
-                        "revision_id": "idprev_01KWHF2XY6RN7F0N9WD3P2E4YM"
+                        "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                       }
                     ],
                     "message": "add phone_number to human-user",
@@ -23685,7 +23685,7 @@
         "operationId": "buildPlatformRelease",
         "x-zitadel-availability": "platform",
         "summary": "Build a release from files on the platform",
-        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enabled` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `idp.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n\nThe platform's own `buildRelease`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Builds a release from the resources in `.zitadel/` as authored on disk,\ngrouped by kind, in one transaction.\n\nA release is a snapshot of the project's configuration. A failure anywhere\nleaves no revision and no release. The caller records nothing. The CLI's\n`deploy` command builds its release with this operation.\n\nIf the project already holds a release with the same content, the same\n`content_hash`, the request answers `200` with that release and allocates\nnothing, however long ago it was built. Metadata is excluded from the\ncomparison, so the same content under a different `message` is the same\nrelease.\n\nOtherwise every resource is compared with the project's newest revision of\nthe same handle. Unchanged content reuses that revision, and changed\ncontent allocates a new one. The request answers `201` with the new\nrelease. A policy whose config matches only an older revision allocates a\nnew one too, so the policy reads back as the config the build carried.\n\nA structurally malformed request is refused while decoding with\n`req.invalid`, naming the offending fields. A well-formed bundle is then\nchecked resource by resource, as each kind's create endpoint checks it,\nand every failure is reported at once. The request answers `400` with\n`rel.invalid`, and `details.resources` lists each resource that failed.\nFix each listed resource and build again. The `mfa_enabled` check that\n`createRelease` (`POST /releases`) describes runs on the whole release:\nit answers `rel.invalid` with one message and no `details.resources`.\nA handle that resolves neither\nin the bundle nor in the project answers `rel.unresolved_reference`,\nnaming the pointer and the handle. Add the missing resource to the bundle.\n\nBuilding writes revisions, so besides `release.write` it needs the write\nscope of every kind the bundle carries a resource of: `schema.write`,\n`flow_definition.write`, `branding.write`, `connection.write`,\n`application.write`, `policy.write` and `oauth_settings.write`, as the\nper-kind create endpoints do. A missing scope answers `403` with\n`rel.permission_denied`, naming the kind. Request a token with that scope.\nAn empty kind needs no scope.\n\nBuilding a release does not deploy it. A release is not tied to an origin,\nand the same release can later be deployed to any number of origins\nunchanged. Pass the returned `id` to `createDeployment` (`POST /deployments`).\n\nThe platform's own `buildRelease`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -23784,7 +23784,7 @@
                           ]
                         }
                       ],
-                      "idps": [
+                      "connections": [
                         {
                           "slug": "google",
                           "protocol": "oidc",
@@ -23941,7 +23941,7 @@
                         {
                           "kind": "idp",
                           "handle": "google",
-                          "revision_id": "idprev_01KWHF2XY6RN7F0N9WD3P2E4YM"
+                          "revision_id": "connrev_01KWHF2XY6RN7F0N9WD3P2E4YM"
                         },
                         {
                           "kind": "application",
@@ -23964,9 +23964,9 @@
             "x-zitadel-error-codes": [
               "app.field_immutable",
               "app.invalid",
+              "conn.field_immutable",
               "evt.invalid",
               "flowdef.invalid",
-              "idp.field_immutable",
               "pol.invalid",
               "rel.invalid",
               "rel.revision_unpinnable",
@@ -24366,7 +24366,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-read-only": true,
         "summary": "Query delegations on the platform",
-        "description": "Returns a page of a project's delegations: which client acts for which\nuser, on an identity assertion of an issuer the project trusts.\n\nDelegations of every state are returned, revoked and expired ones too;\neach says whether it is `active`. They come by `created_at`, oldest\nfirst, unless `sorting` says otherwise. Filter by `user_id`,\n`client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with\n`equals`, and by `created_at` or `expires_at` with a comparison.\n\nRequires the `delegation.read` scope and the admin role on the project.\n\nThe platform's own `queryDelegations`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Returns a page of a project's delegations: which client acts for which\nuser, on an identity assertion of an issuer the project trusts.\n\nDelegations of every state are returned, revoked and expired ones too;\neach says whether it is `active`. They come by `created_at`, oldest\nfirst, unless `sorting` says otherwise. Filter by `user_id`,\n`client_id`, `connection_id`, `resource`, `type`, `issuer` or `active` with\n`equals`, and by `created_at` or `expires_at` with a comparison.\n\nRequires the `delegation.read` scope and the admin role on the project.\n\nThe platform's own `queryDelegations`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "x-zitadel-agent-note": "To trace what an agent did for a user, filter by `user_id` and read\n`client_id`, `issuer` and `resource`; revokeDelegation ends one.\n",
         "tags": [
           "Platform"
@@ -27064,11 +27064,11 @@
         }
       }
     },
-    "idp.created": {
+    "connection.created": {
       "post": {
-        "operationId": "idpCreated",
-        "summary": "idp.created",
-        "description": "An identity provider (IdP) connection was created.\n\nThe body is the event as `GET /events` returns it.\n",
+        "operationId": "connectionCreated",
+        "summary": "connection.created",
+        "description": "A connection was created.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -27078,7 +27078,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/idp-created-event"
+                "$ref": "#/components/schemas/connection-created-event"
               }
             }
           }
@@ -27093,10 +27093,10 @@
         }
       }
     },
-    "idp.identity_link.created": {
+    "connection.identity_link.created": {
       "post": {
-        "operationId": "idpIdentityLinkCreated",
-        "summary": "idp.identity_link.created",
+        "operationId": "connectionIdentityLinkCreated",
+        "summary": "connection.identity_link.created",
         "description": "A user was created by a sign-in through an identity provider (SSO) and\nlinked to the provider account.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
@@ -27107,7 +27107,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/idp-identity_link-created-event"
+                "$ref": "#/components/schemas/connection-identity_link-created-event"
               }
             }
           }
@@ -27122,11 +27122,11 @@
         }
       }
     },
-    "idp.updated": {
+    "connection.updated": {
       "post": {
-        "operationId": "idpUpdated",
-        "summary": "idp.updated",
-        "description": "An IdP connection was revised. The payload holds the new revision and\nthe fields that changed.\n\nThe body is the event as `GET /events` returns it.\n",
+        "operationId": "connectionUpdated",
+        "summary": "connection.updated",
+        "description": "A connection was revised. The payload holds the new revision and the\nfields that changed.\n\nThe body is the event as `GET /events` returns it.\n",
         "tags": [
           "Event Webhooks"
         ],
@@ -27136,7 +27136,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/idp-updated-event"
+                "$ref": "#/components/schemas/connection-updated-event"
               }
             }
           }
@@ -28209,8 +28209,8 @@
               "oauth_settings.write": "Permission to publish OAuth settings revisions through a release",
               "policy.read": "Permission to read operation policies",
               "policy.write": "Permission to publish operation policies",
-              "idp.read": "Permission to read identity provider connections",
-              "idp.write": "Permission to create and revise identity provider connections",
+              "connection.read": "Permission to read connections",
+              "connection.write": "Permission to create and revise connections",
               "application.read": "Permission to read applications",
               "application.write": "Permission to create and revise applications, registered or through a release",
               "release.read": "Permission to read project configuration releases",
@@ -28278,8 +28278,8 @@
               "oauth_settings.write": "Permission to publish OAuth settings revisions through a release",
               "policy.read": "Permission to read operation policies",
               "policy.write": "Permission to publish operation policies",
-              "idp.read": "Permission to read identity provider connections",
-              "idp.write": "Permission to create and revise identity provider connections",
+              "connection.read": "Permission to read connections",
+              "connection.write": "Permission to create and revise connections",
               "application.read": "Permission to read applications",
               "application.write": "Permission to create and revise applications, registered or through a release",
               "release.read": "Permission to read project configuration releases",
@@ -29184,12 +29184,12 @@
           "id": {
             "type": "string",
             "description": "The unique identifier of the link.",
-            "example": "idplink_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
+            "example": "connlink_01KWH3B5Q8Z6V4N2M0X9C7R1TD"
           },
           "connection_id": {
             "type": "string",
             "description": "The ID of the identity provider connection the account signs in through,\nnot a revision ID. `getConnection` (`GET /connections/{connection_id}`) resolves it.\n",
-            "example": "idp_01KWH3A9F2J7K5P3Q1W8E6Y4UB"
+            "example": "conn_01KWH3A9F2J7K5P3Q1W8E6Y4UB"
           },
           "created_at": {
             "type": "string",
@@ -32802,8 +32802,8 @@
           }
         }
       },
-      "idp-endpoint_cleartext": {
-        "description": "Identity provider connection: an endpoint is not https\n\nError code: idp.endpoint_cleartext\n",
+      "conn-endpoint_cleartext": {
+        "description": "Identity provider connection: an endpoint is not https\n\nError code: conn.endpoint_cleartext\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -32813,7 +32813,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "idp.endpoint_cleartext"
+                "const": "conn.endpoint_cleartext"
               }
             },
             "required": [
@@ -32822,8 +32822,8 @@
           }
         ]
       },
-      "idp-endpoints_partial": {
-        "description": "Identity provider connection: the endpoints are partially set\n\nError code: idp.endpoints_partial\n",
+      "conn-endpoints_partial": {
+        "description": "Identity provider connection: the endpoints are partially set\n\nError code: conn.endpoints_partial\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -32833,7 +32833,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "idp.endpoints_partial"
+                "const": "conn.endpoints_partial"
               }
             },
             "required": [
@@ -32842,8 +32842,8 @@
           }
         ]
       },
-      "idp-protocol_block_missing": {
-        "description": "Identity provider connection: the protocol block is missing\n\nError code: idp.protocol_block_missing\n",
+      "conn-protocol_block_missing": {
+        "description": "Identity provider connection: the protocol block is missing\n\nError code: conn.protocol_block_missing\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -32853,7 +32853,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "idp.protocol_block_missing"
+                "const": "conn.protocol_block_missing"
               }
             },
             "required": [
@@ -32862,8 +32862,8 @@
           }
         ]
       },
-      "idp-scopes_missing_openid": {
-        "description": "Identity provider connection: OIDC scopes must contain openid\n\nError code: idp.scopes_missing_openid\n",
+      "conn-scopes_missing_openid": {
+        "description": "Identity provider connection: OIDC scopes must contain openid\n\nError code: conn.scopes_missing_openid\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -32873,7 +32873,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "idp.scopes_missing_openid"
+                "const": "conn.scopes_missing_openid"
               }
             },
             "required": [
@@ -36064,13 +36064,13 @@
       },
       "search-result-type": {
         "type": "string",
-        "description": "A type of result `search` (`POST /search`) finds:\n- `user`: a user, matched on the start of the value they carry as\n  `identifier` or of a part of their `display` name\n- `team`: a team, matched on its name\n- `schema`: a user schema at its newest revision, matched on its `title`\n  and its `objectType`\n- `flow_definition`: a flow definition at its newest revision, matched on\n  its name\n- `idp`: an identity provider connection, matched on its `slug` and its\n  `display_name`\n- `application`: an application, matched on its `slug` and its `name`\n",
+        "description": "A type of result `search` (`POST /search`) finds:\n- `user`: a user, matched on the start of the value they carry as\n  `identifier` or of a part of their `display` name\n- `team`: a team, matched on its name\n- `schema`: a user schema at its newest revision, matched on its `title`\n  and its `objectType`\n- `flow_definition`: a flow definition at its newest revision, matched on\n  its name\n- `connection`: a connection, matched on its `slug` and its\n  `display_name`\n- `application`: an application, matched on its `slug` and its `name`\n",
         "enum": [
           "user",
           "team",
           "schema",
           "flow_definition",
-          "idp",
+          "connection",
           "application"
         ]
       },
@@ -36457,7 +36457,7 @@
           "$schema": {
             "type": "string",
             "minLength": 1,
-            "description": "Editor affordance: path or URL of this schema so editors validate and autocomplete the file (scaffolded connection files point at `.zitadel/meta/idp-connection.json`). Ignored by the platform."
+            "description": "Editor affordance: path or URL of this schema so editors validate and autocomplete the file (scaffolded connection files point at `.zitadel/meta/connection.json`). Ignored by the platform."
           },
           "slug": {
             "type": "string",
@@ -36541,7 +36541,7 @@
           "oidc": {
             "type": "object",
             "additionalProperties": false,
-            "description": "OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its `.well-known` document). A provider that exposes no `.well-known` document names them all instead: `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless `id_token_mapping` is set. Setting any endpoint without the others is rejected with `idp.endpoints_partial`; set all of them or none.",
+            "description": "OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its `.well-known` document). A provider that exposes no `.well-known` document names them all instead: `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless `id_token_mapping` is set. Setting any endpoint without the others is rejected with `conn.endpoints_partial`; set all of them or none.",
             "required": [
               "issuer",
               "client_id",
@@ -36696,14 +36696,14 @@
       },
       "publish-connection-request": {
         "type": "object",
-        "description": "The request body for creating or revising an identity provider.",
+        "description": "The request body for creating or revising a connection.",
         "required": [
-          "idp"
+          "connection"
         ],
         "properties": {
-          "idp": {
+          "connection": {
             "$ref": "#/components/schemas/connection",
-            "description": "The connection document, in the shape of a `.zitadel/connections/<slug>.json`\nfile. If its slug does not already exist, a new identity provider is\ncreated. If one with that slug already exists, this becomes a new\nrevision of it. The document is validated against the\n`idp-connection.json` schema, and returned as the `definition` in the\nresponse.\n"
+            "description": "The connection document, in the shape of a `.zitadel/connections/<slug>.json`\nfile. If its slug does not already exist, a new connection is created. If\none with that slug already exists, this becomes a new revision of it. The\ndocument is validated against the `connection.json` schema, and returned\nas the `definition` in the response.\n"
           }
         }
       },
@@ -36722,12 +36722,12 @@
           "id": {
             "type": "string",
             "description": "A unique ID, generated when the identity provider is created and shared\nby every revision. The identity links reference this ID.\n",
-            "example": "idp_01KWH3B72K7M7F0N9WD3P2E4YM"
+            "example": "conn_01KWH3B72K7M7F0N9WD3P2E4YM"
           },
           "revision_id": {
             "type": "string",
             "description": "The ID of the revision this entry holds, pinned by authentication\nattempts and releases. `getConnection` (`GET /connections/{connection_id}`) and `queryConnections` (`POST /connections/query`)\nreturn the newest one; `getConnectionRevision` (`GET /connections/revisions/{revision_id}`)\n(`GET /connections/revisions/{revision_id}`) returns the requested revision.\n",
-            "example": "idprev_01KWH3B72K7M7F0N9WD3P2E4YN"
+            "example": "connrev_01KWH3B72K7M7F0N9WD3P2E4YN"
           },
           "slug": {
             "type": "string",
@@ -36752,8 +36752,8 @@
           }
         }
       },
-      "idp-permission_denied": {
-        "description": "Identity provider connection: the caller's project role does not allow this operation\n\nError code: idp.permission_denied\n",
+      "conn-permission_denied": {
+        "description": "Identity provider connection: the caller's project role does not allow this operation\n\nError code: conn.permission_denied\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -36763,7 +36763,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "idp.permission_denied"
+                "const": "conn.permission_denied"
               }
             },
             "required": [
@@ -36772,8 +36772,8 @@
           }
         ]
       },
-      "idp-not_found": {
-        "description": "Identity provider connection: not found\n\nError code: idp.not_found\n",
+      "conn-not_found": {
+        "description": "Identity provider connection: not found\n\nError code: conn.not_found\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -36783,7 +36783,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "idp.not_found"
+                "const": "conn.not_found"
               }
             },
             "required": [
@@ -36792,8 +36792,8 @@
           }
         ]
       },
-      "idp-revision_conflict": {
-        "description": "Identity provider connection: another revision of the same connection was created at the same instant\n\nError code: idp.revision_conflict\n",
+      "conn-revision_conflict": {
+        "description": "Identity provider connection: another revision of the same connection was created at the same instant\n\nError code: conn.revision_conflict\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -36803,7 +36803,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "idp.revision_conflict"
+                "const": "conn.revision_conflict"
               }
             },
             "required": [
@@ -36812,8 +36812,8 @@
           }
         ]
       },
-      "idp-issuer_taken": {
-        "description": "Identity provider connection: another connection of the project already trusts this issuer\n\nError code: idp.issuer_taken\n",
+      "conn-issuer_taken": {
+        "description": "Identity provider connection: another connection of the project already trusts this issuer\n\nError code: conn.issuer_taken\n",
         "allOf": [
           {
             "$ref": "#/components/schemas/error-details"
@@ -36823,7 +36823,7 @@
             "properties": {
               "code": {
                 "type": "string",
-                "const": "idp.issuer_taken"
+                "const": "conn.issuer_taken"
               }
             },
             "required": [
@@ -38974,10 +38974,10 @@
               "$ref": "#/components/schemas/flow-definition"
             }
           },
-          "idps": {
+          "connections": {
             "type": "array",
             "maxItems": 50,
-            "description": "IdP connections, one per `.zitadel/connections/<slug>.json`, each the\nconnection document `POST /connections` takes as `idp`. Secrets appear only\nas `${{ NAME }}` references to variables, never as values, so a bundle\ncarries no credentials.\n",
+            "description": "Connections, one per `.zitadel/connections/<slug>.json`, each the\nconnection document `POST /connections` takes as `connection`. Secrets\nappear only as `${{ NAME }}` references to variables, never as values, so\na bundle carries no credentials.\n",
             "items": {
               "$ref": "#/components/schemas/connection"
             }
@@ -39602,11 +39602,11 @@
       },
       "delegation-filter-field": {
         "type": "string",
-        "description": "Field to filter delegations by.\n- `user_id`: the user the client acts for. `equals`.\n- `client_id`: the client that acts. `equals`.\n- `idp_id`: the identity provider connection with an `id_jag` block whose issuer signed\n  the assertion. `equals`.\n- `resource`: the API's identifier. `equals`.\n- `type`: `id_jag`. `equals`.\n- `issuer`: the issuer of the identity assertion it was given on. `equals`.\n- `active`: `true` for the delegations not revoked and not expired at the\n  time of the request, `false` for the others. `equals`.\n- `created_at`, `expires_at`: an RFC 3339 time, with `equals`,\n  `less_than`, `greater_than` or `greater_than_or_equal`.\n",
+        "description": "Field to filter delegations by.\n- `user_id`: the user the client acts for. `equals`.\n- `client_id`: the client that acts. `equals`.\n- `connection_id`: the identity provider connection with an `id_jag` block whose issuer signed\n  the assertion. `equals`.\n- `resource`: the API's identifier. `equals`.\n- `type`: `id_jag`. `equals`.\n- `issuer`: the issuer of the identity assertion it was given on. `equals`.\n- `active`: `true` for the delegations not revoked and not expired at the\n  time of the request, `false` for the others. `equals`.\n- `created_at`, `expires_at`: an RFC 3339 time, with `equals`,\n  `less_than`, `greater_than` or `greater_than_or_equal`.\n",
         "enum": [
           "user_id",
           "client_id",
-          "idp_id",
+          "connection_id",
           "resource",
           "type",
           "issuer",
@@ -39700,7 +39700,7 @@
           "user_id",
           "client_id",
           "grantor",
-          "idp_id",
+          "connection_id",
           "scopes",
           "created_at",
           "expires_at",
@@ -39729,7 +39729,7 @@
             "type": "string",
             "description": "The user who allowed it: for an identity assertion, the user it\nnames.\n"
           },
-          "idp_id": {
+          "connection_id": {
             "type": "string",
             "description": "The identity provider connection with an `id_jag` block whose issuer signed the\nassertion. Publishing a new revision of the connection revokes the\ndelegation.\n"
           },
@@ -39785,7 +39785,7 @@
             ]
           },
           "revoked_reason": {
-            "description": "Why it was revoked, as `authz.delegation.revoked` records it:\n`admin_revoked` by `revokeDelegation`, `idp_revised` when a new\nrevision of its Cross App Access connection was published. Null while it is\nnot revoked.\n",
+            "description": "Why it was revoked, as `authz.delegation.revoked` records it:\n`admin_revoked` by `revokeDelegation`, `connection_revised` when a new\nrevision of its Cross App Access connection was published. Null while it is\nnot revoked.\n",
             "oneOf": [
               {
                 "type": "string"
@@ -41695,7 +41695,7 @@
           "resource",
           "scopes",
           "issuer",
-          "idp_id",
+          "connection_id",
           "expires_at"
         ],
         "properties": {
@@ -41729,7 +41729,7 @@
             "type": "string",
             "description": "The issuer of the identity assertion it was given on."
           },
-          "idp_id": {
+          "connection_id": {
             "type": "string",
             "description": "The identity provider connection with an `id_jag` block whose issuer signed the assertion."
           },
@@ -41774,16 +41774,16 @@
           "client_id",
           "grantor",
           "issuer",
-          "idp_id"
+          "connection_id"
         ],
         "properties": {
           "reason": {
             "type": "string",
             "enum": [
               "admin_revoked",
-              "idp_revised"
+              "connection_revised"
             ],
-            "description": "`admin_revoked` when an administrator ended it (`revokeDelegation`).\n`idp_revised` when a new revision of the identity provider connection with an\n`id_jag` block it was granted on was published.\n"
+            "description": "`admin_revoked` when an administrator ended it (`revokeDelegation`).\n`connection_revised` when a new revision of the identity provider connection with an\n`id_jag` block it was granted on was published.\n"
           },
           "client_id": {
             "type": "string",
@@ -41797,7 +41797,7 @@
             "type": "string",
             "description": "The issuer of the identity assertion it was given on."
           },
-          "idp_id": {
+          "connection_id": {
             "type": "string",
             "description": "The identity provider connection with an `id_jag` block whose issuer signed the assertion."
           }
@@ -41939,6 +41939,127 @@
               },
               "payload": {
                 "$ref": "#/components/schemas/claim-completed-payload"
+              }
+            }
+          }
+        ]
+      },
+      "connection-payload": {
+        "title": "IdpPayload",
+        "type": "object",
+        "description": "Payload for `connection.created`, which holds every field, and `connection.updated`, which\nholds only the changed fields plus the new `revision_id`. The identity\nprovider (IdP) connection ID is the event's `entity_id`. The connection\ndocument, and with it the reference to its `client_secret`, is never\nincluded.\n",
+        "required": [
+          "revision_id"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string",
+            "description": "The rendering template hint. On `connection.updated`, the empty string means\nthe revision removed it.\n"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "revision_id": {
+            "type": "string",
+            "description": "The revision the write appended."
+          }
+        }
+      },
+      "connection-created-event": {
+        "title": "ConnectionCreatedEvent",
+        "description": "An event of type connection.created, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "connection.created"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/connection-payload"
+              }
+            }
+          }
+        ]
+      },
+      "connection-identity-link-created-payload": {
+        "title": "IdpIdentityLinkCreatedPayload",
+        "type": "object",
+        "description": "Payload for `connection.identity_link.created`, sent when a sign-in through an\nidentity provider (IdP) creates a user and links the provider account to it.\nThe link ID is the event's `entity_id`. The provider's subject and claims, the\nprofile data it sends about the account, are never included.\n",
+        "required": [
+          "connection_id",
+          "user_id"
+        ],
+        "properties": {
+          "connection_id": {
+            "type": "string",
+            "description": "The IdP connection the account signed in through."
+          },
+          "user_id": {
+            "type": "string",
+            "description": "The user the provider account is linked to."
+          }
+        }
+      },
+      "connection-identity_link-created-event": {
+        "title": "ConnectionIdentityLinkCreatedEvent",
+        "description": "An event of type connection.identity_link.created, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "connection.identity_link.created"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/connection-identity-link-created-payload"
+              }
+            }
+          }
+        ]
+      },
+      "connection-updated-event": {
+        "title": "ConnectionUpdatedEvent",
+        "description": "An event of type connection.updated, with the shared event fields and its own payload.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/event-base"
+          },
+          {
+            "type": "object",
+            "required": [
+              "event_type",
+              "payload"
+            ],
+            "properties": {
+              "event_type": {
+                "type": "string",
+                "const": "connection.updated"
+              },
+              "payload": {
+                "$ref": "#/components/schemas/connection-payload"
               }
             }
           }
@@ -42151,127 +42272,6 @@
               },
               "payload": {
                 "$ref": "#/components/schemas/flowdef-payload"
-              }
-            }
-          }
-        ]
-      },
-      "idp-payload": {
-        "title": "IdpPayload",
-        "type": "object",
-        "description": "Payload for `idp.created`, which holds every field, and `idp.updated`, which\nholds only the changed fields plus the new `revision_id`. The identity\nprovider (IdP) connection ID is the event's `entity_id`. The connection\ndocument, and with it the reference to its `client_secret`, is never\nincluded.\n",
-        "required": [
-          "revision_id"
-        ],
-        "properties": {
-          "slug": {
-            "type": "string"
-          },
-          "protocol": {
-            "type": "string"
-          },
-          "template": {
-            "type": "string",
-            "description": "The rendering template hint. On `idp.updated`, the empty string means\nthe revision removed it.\n"
-          },
-          "display_name": {
-            "type": "string"
-          },
-          "revision_id": {
-            "type": "string",
-            "description": "The revision the write appended."
-          }
-        }
-      },
-      "idp-created-event": {
-        "title": "IdpCreatedEvent",
-        "description": "An event of type idp.created, with the shared event fields and its own payload.\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/event-base"
-          },
-          {
-            "type": "object",
-            "required": [
-              "event_type",
-              "payload"
-            ],
-            "properties": {
-              "event_type": {
-                "type": "string",
-                "const": "idp.created"
-              },
-              "payload": {
-                "$ref": "#/components/schemas/idp-payload"
-              }
-            }
-          }
-        ]
-      },
-      "idp-identity-link-created-payload": {
-        "title": "IdpIdentityLinkCreatedPayload",
-        "type": "object",
-        "description": "Payload for `idp.identity_link.created`, sent when a sign-in through an\nidentity provider (IdP) creates a user and links the provider account to it.\nThe link ID is the event's `entity_id`. The provider's subject and claims, the\nprofile data it sends about the account, are never included.\n",
-        "required": [
-          "connection_id",
-          "user_id"
-        ],
-        "properties": {
-          "connection_id": {
-            "type": "string",
-            "description": "The IdP connection the account signed in through."
-          },
-          "user_id": {
-            "type": "string",
-            "description": "The user the provider account is linked to."
-          }
-        }
-      },
-      "idp-identity_link-created-event": {
-        "title": "IdpIdentityLinkCreatedEvent",
-        "description": "An event of type idp.identity_link.created, with the shared event fields and its own payload.\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/event-base"
-          },
-          {
-            "type": "object",
-            "required": [
-              "event_type",
-              "payload"
-            ],
-            "properties": {
-              "event_type": {
-                "type": "string",
-                "const": "idp.identity_link.created"
-              },
-              "payload": {
-                "$ref": "#/components/schemas/idp-identity-link-created-payload"
-              }
-            }
-          }
-        ]
-      },
-      "idp-updated-event": {
-        "title": "IdpUpdatedEvent",
-        "description": "An event of type idp.updated, with the shared event fields and its own payload.\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/event-base"
-          },
-          {
-            "type": "object",
-            "required": [
-              "event_type",
-              "payload"
-            ],
-            "properties": {
-              "event_type": {
-                "type": "string",
-                "const": "idp.updated"
-              },
-              "payload": {
-                "$ref": "#/components/schemas/idp-payload"
               }
             }
           }
@@ -43900,6 +43900,15 @@
             "$ref": "#/components/schemas/claim-completed-event"
           },
           {
+            "$ref": "#/components/schemas/connection-created-event"
+          },
+          {
+            "$ref": "#/components/schemas/connection-identity_link-created-event"
+          },
+          {
+            "$ref": "#/components/schemas/connection-updated-event"
+          },
+          {
             "$ref": "#/components/schemas/deployment-created-event"
           },
           {
@@ -43916,15 +43925,6 @@
           },
           {
             "$ref": "#/components/schemas/flowdef-updated-event"
-          },
-          {
-            "$ref": "#/components/schemas/idp-created-event"
-          },
-          {
-            "$ref": "#/components/schemas/idp-identity_link-created-event"
-          },
-          {
-            "$ref": "#/components/schemas/idp-updated-event"
           },
           {
             "$ref": "#/components/schemas/invitation-accepted-event"
@@ -44060,15 +44060,15 @@
             "branding.created": "#/components/schemas/branding-created-event",
             "claim.challenge_created": "#/components/schemas/claim-challenge_created-event",
             "claim.completed": "#/components/schemas/claim-completed-event",
+            "connection.created": "#/components/schemas/connection-created-event",
+            "connection.identity_link.created": "#/components/schemas/connection-identity_link-created-event",
+            "connection.updated": "#/components/schemas/connection-updated-event",
             "deployment.created": "#/components/schemas/deployment-created-event",
             "flow.signup_challenge.consumed": "#/components/schemas/flow-signup_challenge-consumed-event",
             "flow.signup_challenge.issued": "#/components/schemas/flow-signup_challenge-issued-event",
             "flowdef.created": "#/components/schemas/flowdef-created-event",
             "flowdef.deleted": "#/components/schemas/flowdef-deleted-event",
             "flowdef.updated": "#/components/schemas/flowdef-updated-event",
-            "idp.created": "#/components/schemas/idp-created-event",
-            "idp.identity_link.created": "#/components/schemas/idp-identity_link-created-event",
-            "idp.updated": "#/components/schemas/idp-updated-event",
             "invitation.accepted": "#/components/schemas/invitation-accepted-event",
             "invitation.cancelled": "#/components/schemas/invitation-cancelled-event",
             "invitation.created": "#/components/schemas/invitation-created-event",
@@ -45578,31 +45578,31 @@
           "message": "flow cookie is missing or invalid"
         }
       },
-      "idp-endpoint_cleartext": {
-        "summary": "idp.endpoint_cleartext",
+      "conn-endpoint_cleartext": {
+        "summary": "conn.endpoint_cleartext",
         "value": {
-          "code": "idp.endpoint_cleartext",
+          "code": "conn.endpoint_cleartext",
           "message": "identity provider connection: an endpoint is not https"
         }
       },
-      "idp-endpoints_partial": {
-        "summary": "idp.endpoints_partial",
+      "conn-endpoints_partial": {
+        "summary": "conn.endpoints_partial",
         "value": {
-          "code": "idp.endpoints_partial",
+          "code": "conn.endpoints_partial",
           "message": "identity provider connection: the endpoints are partially set"
         }
       },
-      "idp-protocol_block_missing": {
-        "summary": "idp.protocol_block_missing",
+      "conn-protocol_block_missing": {
+        "summary": "conn.protocol_block_missing",
         "value": {
-          "code": "idp.protocol_block_missing",
+          "code": "conn.protocol_block_missing",
           "message": "identity provider connection: the protocol block is missing"
         }
       },
-      "idp-scopes_missing_openid": {
-        "summary": "idp.scopes_missing_openid",
+      "conn-scopes_missing_openid": {
+        "summary": "conn.scopes_missing_openid",
         "value": {
-          "code": "idp.scopes_missing_openid",
+          "code": "conn.scopes_missing_openid",
           "message": "identity provider connection: OIDC scopes must contain openid"
         }
       },
@@ -45977,31 +45977,31 @@
           "message": "oauth settings: not found"
         }
       },
-      "idp-permission_denied": {
-        "summary": "idp.permission_denied",
+      "conn-permission_denied": {
+        "summary": "conn.permission_denied",
         "value": {
-          "code": "idp.permission_denied",
+          "code": "conn.permission_denied",
           "message": "identity provider connection: the caller's project role does not allow this operation"
         }
       },
-      "idp-not_found": {
-        "summary": "idp.not_found",
+      "conn-not_found": {
+        "summary": "conn.not_found",
         "value": {
-          "code": "idp.not_found",
+          "code": "conn.not_found",
           "message": "identity provider connection: not found"
         }
       },
-      "idp-revision_conflict": {
-        "summary": "idp.revision_conflict",
+      "conn-revision_conflict": {
+        "summary": "conn.revision_conflict",
         "value": {
-          "code": "idp.revision_conflict",
+          "code": "conn.revision_conflict",
           "message": "identity provider connection: another revision of the same connection was created at the same instant"
         }
       },
-      "idp-issuer_taken": {
-        "summary": "idp.issuer_taken",
+      "conn-issuer_taken": {
+        "summary": "conn.issuer_taken",
         "value": {
-          "code": "idp.issuer_taken",
+          "code": "conn.issuer_taken",
           "message": "identity provider connection: another connection of the project already trusts this issuer"
         }
       },
@@ -50431,16 +50431,16 @@
                   "$ref": "#/components/schemas/flow-integrity"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-endpoint_cleartext"
+                  "$ref": "#/components/schemas/conn-endpoint_cleartext"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-endpoints_partial"
+                  "$ref": "#/components/schemas/conn-endpoints_partial"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-protocol_block_missing"
+                  "$ref": "#/components/schemas/conn-protocol_block_missing"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-scopes_missing_openid"
+                  "$ref": "#/components/schemas/conn-scopes_missing_openid"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
@@ -50459,10 +50459,10 @@
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "flow.integrity": "#/components/schemas/flow-integrity",
-                  "idp.endpoint_cleartext": "#/components/schemas/idp-endpoint_cleartext",
-                  "idp.endpoints_partial": "#/components/schemas/idp-endpoints_partial",
-                  "idp.protocol_block_missing": "#/components/schemas/idp-protocol_block_missing",
-                  "idp.scopes_missing_openid": "#/components/schemas/idp-scopes_missing_openid",
+                  "conn.endpoint_cleartext": "#/components/schemas/conn-endpoint_cleartext",
+                  "conn.endpoints_partial": "#/components/schemas/conn-endpoints_partial",
+                  "conn.protocol_block_missing": "#/components/schemas/conn-protocol_block_missing",
+                  "conn.scopes_missing_openid": "#/components/schemas/conn-scopes_missing_openid",
                   "internal": "#/components/schemas/internal",
                   "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
@@ -50482,17 +50482,17 @@
               "flow.integrity": {
                 "$ref": "#/components/examples/flow-integrity"
               },
-              "idp.endpoint_cleartext": {
-                "$ref": "#/components/examples/idp-endpoint_cleartext"
+              "conn.endpoint_cleartext": {
+                "$ref": "#/components/examples/conn-endpoint_cleartext"
               },
-              "idp.endpoints_partial": {
-                "$ref": "#/components/examples/idp-endpoints_partial"
+              "conn.endpoints_partial": {
+                "$ref": "#/components/examples/conn-endpoints_partial"
               },
-              "idp.protocol_block_missing": {
-                "$ref": "#/components/examples/idp-protocol_block_missing"
+              "conn.protocol_block_missing": {
+                "$ref": "#/components/examples/conn-protocol_block_missing"
               },
-              "idp.scopes_missing_openid": {
-                "$ref": "#/components/examples/idp-scopes_missing_openid"
+              "conn.scopes_missing_openid": {
+                "$ref": "#/components/examples/conn-scopes_missing_openid"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -50773,16 +50773,16 @@
                   "$ref": "#/components/schemas/flow-integrity"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-endpoint_cleartext"
+                  "$ref": "#/components/schemas/conn-endpoint_cleartext"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-endpoints_partial"
+                  "$ref": "#/components/schemas/conn-endpoints_partial"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-protocol_block_missing"
+                  "$ref": "#/components/schemas/conn-protocol_block_missing"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-scopes_missing_openid"
+                  "$ref": "#/components/schemas/conn-scopes_missing_openid"
                 },
                 {
                   "$ref": "#/components/schemas/internal"
@@ -50801,10 +50801,10 @@
                   "enc_key.encrypt_failed": "#/components/schemas/enc_key-encrypt_failed",
                   "enc_key.not_found": "#/components/schemas/enc_key-not_found",
                   "flow.integrity": "#/components/schemas/flow-integrity",
-                  "idp.endpoint_cleartext": "#/components/schemas/idp-endpoint_cleartext",
-                  "idp.endpoints_partial": "#/components/schemas/idp-endpoints_partial",
-                  "idp.protocol_block_missing": "#/components/schemas/idp-protocol_block_missing",
-                  "idp.scopes_missing_openid": "#/components/schemas/idp-scopes_missing_openid",
+                  "conn.endpoint_cleartext": "#/components/schemas/conn-endpoint_cleartext",
+                  "conn.endpoints_partial": "#/components/schemas/conn-endpoints_partial",
+                  "conn.protocol_block_missing": "#/components/schemas/conn-protocol_block_missing",
+                  "conn.scopes_missing_openid": "#/components/schemas/conn-scopes_missing_openid",
                   "internal": "#/components/schemas/internal",
                   "tkn.invalid": "#/components/schemas/tkn-invalid",
                   "enc_key.unknown_alg": "#/components/schemas/enc_key-unknown_alg"
@@ -50824,17 +50824,17 @@
               "flow.integrity": {
                 "$ref": "#/components/examples/flow-integrity"
               },
-              "idp.endpoint_cleartext": {
-                "$ref": "#/components/examples/idp-endpoint_cleartext"
+              "conn.endpoint_cleartext": {
+                "$ref": "#/components/examples/conn-endpoint_cleartext"
               },
-              "idp.endpoints_partial": {
-                "$ref": "#/components/examples/idp-endpoints_partial"
+              "conn.endpoints_partial": {
+                "$ref": "#/components/examples/conn-endpoints_partial"
               },
-              "idp.protocol_block_missing": {
-                "$ref": "#/components/examples/idp-protocol_block_missing"
+              "conn.protocol_block_missing": {
+                "$ref": "#/components/examples/conn-protocol_block_missing"
               },
-              "idp.scopes_missing_openid": {
-                "$ref": "#/components/examples/idp-scopes_missing_openid"
+              "conn.scopes_missing_openid": {
+                "$ref": "#/components/examples/conn-scopes_missing_openid"
               },
               "internal": {
                 "$ref": "#/components/examples/internal"
@@ -55381,7 +55381,7 @@
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-permission_denied"
+                  "$ref": "#/components/schemas/conn-permission_denied"
                 }
               ],
               "discriminator": {
@@ -55389,7 +55389,7 @@
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
-                  "idp.permission_denied": "#/components/schemas/idp-permission_denied"
+                  "conn.permission_denied": "#/components/schemas/conn-permission_denied"
                 }
               }
             },
@@ -55400,8 +55400,8 @@
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
               },
-              "idp.permission_denied": {
-                "$ref": "#/components/examples/idp-permission_denied"
+              "conn.permission_denied": {
+                "$ref": "#/components/examples/conn-permission_denied"
               }
             }
           }
@@ -55414,19 +55414,19 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/idp-not_found"
+                  "$ref": "#/components/schemas/conn-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "idp.not_found": "#/components/schemas/idp-not_found"
+                  "conn.not_found": "#/components/schemas/conn-not_found"
                 }
               }
             },
             "examples": {
-              "idp.not_found": {
-                "$ref": "#/components/examples/idp-not_found"
+              "conn.not_found": {
+                "$ref": "#/components/examples/conn-not_found"
               }
             }
           }
@@ -55439,26 +55439,26 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/idp-revision_conflict"
+                  "$ref": "#/components/schemas/conn-revision_conflict"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-issuer_taken"
+                  "$ref": "#/components/schemas/conn-issuer_taken"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "idp.revision_conflict": "#/components/schemas/idp-revision_conflict",
-                  "idp.issuer_taken": "#/components/schemas/idp-issuer_taken"
+                  "conn.revision_conflict": "#/components/schemas/conn-revision_conflict",
+                  "conn.issuer_taken": "#/components/schemas/conn-issuer_taken"
                 }
               }
             },
             "examples": {
-              "idp.revision_conflict": {
-                "$ref": "#/components/examples/idp-revision_conflict"
+              "conn.revision_conflict": {
+                "$ref": "#/components/examples/conn-revision_conflict"
               },
-              "idp.issuer_taken": {
-                "$ref": "#/components/examples/idp-issuer_taken"
+              "conn.issuer_taken": {
+                "$ref": "#/components/examples/conn-issuer_taken"
               }
             }
           }
@@ -55480,7 +55480,7 @@
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-permission_denied"
+                  "$ref": "#/components/schemas/conn-permission_denied"
                 }
               ],
               "discriminator": {
@@ -55489,7 +55489,7 @@
                   "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
-                  "idp.permission_denied": "#/components/schemas/idp-permission_denied"
+                  "conn.permission_denied": "#/components/schemas/conn-permission_denied"
                 }
               }
             },
@@ -55503,8 +55503,8 @@
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
               },
-              "idp.permission_denied": {
-                "$ref": "#/components/examples/idp-permission_denied"
+              "conn.permission_denied": {
+                "$ref": "#/components/examples/conn-permission_denied"
               }
             }
           }
@@ -55517,19 +55517,19 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/idp-not_found"
+                  "$ref": "#/components/schemas/conn-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "idp.not_found": "#/components/schemas/idp-not_found"
+                  "conn.not_found": "#/components/schemas/conn-not_found"
                 }
               }
             },
             "examples": {
-              "idp.not_found": {
-                "$ref": "#/components/examples/idp-not_found"
+              "conn.not_found": {
+                "$ref": "#/components/examples/conn-not_found"
               }
             }
           }
@@ -55548,7 +55548,7 @@
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-permission_denied"
+                  "$ref": "#/components/schemas/conn-permission_denied"
                 }
               ],
               "discriminator": {
@@ -55556,7 +55556,7 @@
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
-                  "idp.permission_denied": "#/components/schemas/idp-permission_denied"
+                  "conn.permission_denied": "#/components/schemas/conn-permission_denied"
                 }
               }
             },
@@ -55567,8 +55567,8 @@
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
               },
-              "idp.permission_denied": {
-                "$ref": "#/components/examples/idp-permission_denied"
+              "conn.permission_denied": {
+                "$ref": "#/components/examples/conn-permission_denied"
               }
             }
           }
@@ -55581,19 +55581,19 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/idp-not_found"
+                  "$ref": "#/components/schemas/conn-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "idp.not_found": "#/components/schemas/idp-not_found"
+                  "conn.not_found": "#/components/schemas/conn-not_found"
                 }
               }
             },
             "examples": {
-              "idp.not_found": {
-                "$ref": "#/components/examples/idp-not_found"
+              "conn.not_found": {
+                "$ref": "#/components/examples/conn-not_found"
               }
             }
           }
@@ -55612,7 +55612,7 @@
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-permission_denied"
+                  "$ref": "#/components/schemas/conn-permission_denied"
                 }
               ],
               "discriminator": {
@@ -55620,7 +55620,7 @@
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
-                  "idp.permission_denied": "#/components/schemas/idp-permission_denied"
+                  "conn.permission_denied": "#/components/schemas/conn-permission_denied"
                 }
               }
             },
@@ -55631,8 +55631,8 @@
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
               },
-              "idp.permission_denied": {
-                "$ref": "#/components/examples/idp-permission_denied"
+              "conn.permission_denied": {
+                "$ref": "#/components/examples/conn-permission_denied"
               }
             }
           }
@@ -55645,19 +55645,19 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/idp-not_found"
+                  "$ref": "#/components/schemas/conn-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "idp.not_found": "#/components/schemas/idp-not_found"
+                  "conn.not_found": "#/components/schemas/conn-not_found"
                 }
               }
             },
             "examples": {
-              "idp.not_found": {
-                "$ref": "#/components/examples/idp-not_found"
+              "conn.not_found": {
+                "$ref": "#/components/examples/conn-not_found"
               }
             }
           }
@@ -55676,7 +55676,7 @@
                   "$ref": "#/components/schemas/auth-scope_insufficient"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-permission_denied"
+                  "$ref": "#/components/schemas/conn-permission_denied"
                 }
               ],
               "discriminator": {
@@ -55684,7 +55684,7 @@
                 "mapping": {
                   "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
                   "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
-                  "idp.permission_denied": "#/components/schemas/idp-permission_denied"
+                  "conn.permission_denied": "#/components/schemas/conn-permission_denied"
                 }
               }
             },
@@ -55695,8 +55695,8 @@
               "auth.scope_insufficient": {
                 "$ref": "#/components/examples/auth-scope_insufficient"
               },
-              "idp.permission_denied": {
-                "$ref": "#/components/examples/idp-permission_denied"
+              "conn.permission_denied": {
+                "$ref": "#/components/examples/conn-permission_denied"
               }
             }
           }
@@ -55709,19 +55709,19 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/idp-not_found"
+                  "$ref": "#/components/schemas/conn-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "idp.not_found": "#/components/schemas/idp-not_found"
+                  "conn.not_found": "#/components/schemas/conn-not_found"
                 }
               }
             },
             "examples": {
-              "idp.not_found": {
-                "$ref": "#/components/examples/idp-not_found"
+              "conn.not_found": {
+                "$ref": "#/components/examples/conn-not_found"
               }
             }
           }
@@ -56988,7 +56988,7 @@
             "schema": {
               "oneOf": [
                 {
-                  "$ref": "#/components/schemas/idp-not_found"
+                  "$ref": "#/components/schemas/conn-not_found"
                 },
                 {
                   "$ref": "#/components/schemas/sch-not_found"
@@ -57003,7 +57003,7 @@
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
-                  "idp.not_found": "#/components/schemas/idp-not_found",
+                  "conn.not_found": "#/components/schemas/conn-not_found",
                   "sch.not_found": "#/components/schemas/sch-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
                   "rel.project_not_found": "#/components/schemas/rel-project_not_found"
@@ -57011,8 +57011,8 @@
               }
             },
             "examples": {
-              "idp.not_found": {
-                "$ref": "#/components/examples/idp-not_found"
+              "conn.not_found": {
+                "$ref": "#/components/examples/conn-not_found"
               },
               "sch.not_found": {
                 "$ref": "#/components/examples/sch-not_found"
@@ -57040,7 +57040,7 @@
                   "$ref": "#/components/schemas/app-revision_conflict"
                 },
                 {
-                  "$ref": "#/components/schemas/idp-issuer_taken"
+                  "$ref": "#/components/schemas/conn-issuer_taken"
                 },
                 {
                   "$ref": "#/components/schemas/pol-revision_conflict"
@@ -57051,7 +57051,7 @@
                 "mapping": {
                   "app.registered": "#/components/schemas/app-registered",
                   "app.revision_conflict": "#/components/schemas/app-revision_conflict",
-                  "idp.issuer_taken": "#/components/schemas/idp-issuer_taken",
+                  "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict"
                 }
               }
@@ -57063,8 +57063,8 @@
               "app.revision_conflict": {
                 "$ref": "#/components/examples/app-revision_conflict"
               },
-              "idp.issuer_taken": {
-                "$ref": "#/components/examples/idp-issuer_taken"
+              "conn.issuer_taken": {
+                "$ref": "#/components/examples/conn-issuer_taken"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
@@ -60030,7 +60030,7 @@
         "schema": {
           "type": "string"
         },
-        "example": "idp_01KWH3B72K7M7F0N9WD3P2E4YM"
+        "example": "conn_01KWH3B72K7M7F0N9WD3P2E4YM"
       },
       "connection-revision-id": {
         "name": "revision_id",
@@ -60040,7 +60040,7 @@
         "schema": {
           "type": "string"
         },
-        "example": "idprev_01KWH3B72K7M7F0N9WD3P2E4YN"
+        "example": "connrev_01KWH3B72K7M7F0N9WD3P2E4YN"
       },
       "application-id": {
         "name": "application_id",

@@ -53,7 +53,7 @@ import { isStandardScope, standardClaim } from "@/lib/zitadel/rules/claims";
 import { didYouMean } from "@/lib/zitadel/utils/spelling";
 
 /**
- * An identity-provider connection under `.zitadel/idps/`: who signs people in,
+ * An identity-provider connection under `.zitadel/connections/`: who signs people in,
  * and which of their claims fill which properties.
  */
 export class Connection extends ConfigDocument<ConnectionValue> {

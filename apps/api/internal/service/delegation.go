@@ -51,7 +51,7 @@ const (
 	delegationFieldID        = "id"
 	delegationFieldUserID    = "user_id"
 	delegationFieldClientID  = "client_id"
-	delegationFieldIDPID     = "idp_id"
+	delegationFieldIDPID     = "connection_id"
 	delegationFieldResource  = "resource"
 	delegationFieldType      = "type"
 	delegationFieldIssuer    = "issuer"

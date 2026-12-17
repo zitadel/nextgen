@@ -633,12 +633,12 @@ webhooks:
     $ref: endpoints/events/webhooks/flowdef-deleted.yaml
   flowdef.updated:
     $ref: endpoints/events/webhooks/flowdef-updated.yaml
-  idp.created:
-    $ref: endpoints/events/webhooks/idp-created.yaml
-  idp.identity_link.created:
-    $ref: endpoints/events/webhooks/idp-identity_link-created.yaml
-  idp.updated:
-    $ref: endpoints/events/webhooks/idp-updated.yaml
+  connection.created:
+    $ref: endpoints/events/webhooks/connection-created.yaml
+  connection.identity_link.created:
+    $ref: endpoints/events/webhooks/connection-identity_link-created.yaml
+  connection.updated:
+    $ref: endpoints/events/webhooks/connection-updated.yaml
   invitation.accepted:
     $ref: endpoints/events/webhooks/invitation-accepted.yaml
   invitation.cancelled:

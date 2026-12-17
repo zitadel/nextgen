@@ -95,7 +95,7 @@ reached the project (`stored`, `deferred` or `failed`):
   "connection": {
     "action": "create",
     "slug": "google",
-    "file": ".zitadel/idps/google.json",
+    "file": ".zitadel/connections/google.json",
     "claim_mapping": { "email": "email" },
     "verified_claims": { "email": "email_verified" },
     "scopes": ["openid", "profile", "email"],
@@ -198,7 +198,7 @@ This example fills a new property `staffNumber` from a claim the provider calls
    "staffNumber": { "type": "string" }
    ```
 
-2. Add the mapping to `claim_mapping` in `.zitadel/idps/<slug>.json`. The key is
+2. Add the mapping to `claim_mapping` in `.zitadel/connections/<slug>.json`. The key is
    the property, the value the claim:
 
    ```json
@@ -212,7 +212,7 @@ This example fills a new property `staffNumber` from a claim the provider calls
 
    ```
    Error: Configuration validation failed (1 issue):
-     - .zitadel/idps/<slug>.json: claim_mapping target "staffNumber" is not a property of any schema that lists "<slug>" in sso.providers. Fix the name, or remove the row. (E_VALIDATION)
+     - .zitadel/connections/<slug>.json: claim_mapping target "staffNumber" is not a property of any schema that lists "<slug>" in sso.providers. Fix the name, or remove the row. (E_VALIDATION)
    ```
 
    Make the key in `claim_mapping` match a property of the schema, then run
@@ -308,7 +308,7 @@ example `ACME_SSO_CLIENT_ID`.
 
 ## What the command writes
 
-- **`.zitadel/idps/<slug>.json`**, the connection: protocol, issuer, scopes,
+- **`.zitadel/connections/<slug>.json`**, the connection: protocol, issuer, scopes,
   claim mapping, and the credentials as references, `${{ GOOGLE_CLIENT_ID }}`
   and `${{ GOOGLE_CLIENT_SECRET }}`. The file holds no secret, so commit it.
 - **The user schema**, `.zitadel/schemas/<schema>.json`: the slug is added to
@@ -340,7 +340,7 @@ and `deploy`.
 The command removes the provider from the user schema and its login flows. It
 keeps the rest and says so:
 
-- The connection file `.zitadel/idps/google.json` and the `GOOGLE_CLIENT_ID` and
+- The connection file `.zitadel/connections/google.json` and the `GOOGLE_CLIENT_ID` and
   `GOOGLE_CLIENT_SECRET` variables. Adding the provider again then doesn't ask
   for its credentials.
 - The `register-sso` and `sso-conflict` steps. Other steps still route to them,
@@ -399,7 +399,7 @@ Two cases still can't reach the provider, and `connection add` warns about both:
 
 When the server can't reach the provider, the login only says "This sign-in
 provider is not available right now". `zitadel logs --level warn` then shows a
-`sso provider unavailable` warning with `idp.discovery_failed` and
+`sso provider unavailable` warning with `conn.discovery_failed` and
 `address is denied by 'localhost'`. After changing the variable in `.env.local`,
 stop the runtime and start it again: `start` alone keeps a running server as it
 is.

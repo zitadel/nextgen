@@ -1364,7 +1364,7 @@ var remappedErrors = []string{
 var operationStatuses = map[string]map[string]int{
 	// A connection the server could not sign in with is the author's mistake
 	// here, and a server fault at sign-in.
-	"publishConnection": {"idp.endpoints_partial": http.StatusBadRequest},
+	"publishConnection": {"conn.endpoints_partial": http.StatusBadRequest},
 }
 
 // responseStatus is the status an operation answers a code with.

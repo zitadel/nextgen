@@ -73,7 +73,7 @@ export abstract class OidcProvider implements IdpProvider {
 
   /**
    * Compose the connection document. Pure: it returns the object the caller
-   * writes to `.zitadel/idps/<slug>.json`, and performs no IO.
+   * writes to `.zitadel/connections/<slug>.json`, and performs no IO.
    *
    * Neither credential is written into it. Both are `${{ NAME }}` references to
    * project variables: the secret because the document is committed and a

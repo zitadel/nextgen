@@ -1673,7 +1673,7 @@ describe("user detail", () => {
           password: {},
           passkeys: [],
           identityLinks: [
-            { id: "idplink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
+            { id: "connlink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
           ],
         },
       ],
@@ -1713,8 +1713,8 @@ describe("user detail", () => {
   it("lists the linked identity providers by name on the Authentication tab", async () => {
     stub({
       identityLinks: [
-        { id: "idplink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
-        { id: "idplink_2", connection_id: "idp_github", created_at: "2026-07-04T00:00:00Z" },
+        { id: "connlink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
+        { id: "connlink_2", connection_id: "idp_github", created_at: "2026-07-04T00:00:00Z" },
       ],
     });
     const projects: (string | null)[] = [];
@@ -1745,10 +1745,10 @@ describe("user detail", () => {
   });
 
   it("names a linked connection by id when the connections cannot be read", async () => {
-    // `idp.read` is a separate grant: a refusal costs the name, not the row.
+    // `connection.read` is a separate grant: a refusal costs the name, not the row.
     stub({
       identityLinks: [
-        { id: "idplink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
+        { id: "connlink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
       ],
     });
     server.use(http.post(IDPS_QUERY_URL, () => new HttpResponse(null, { status: 403 })));

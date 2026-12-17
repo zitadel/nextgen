@@ -1692,7 +1692,7 @@ describe("nested bodies", () => {
     const res = await run(cwd, ["connection", "create", ...CONNECTION_FLAGS]);
 
     expect(res.exitCode).toBe(0);
-    expect(seen.at(-1)?.idp).toMatchObject(connection);
+    expect(seen.at(-1)?.connection).toMatchObject(connection);
   });
 
   it("takes the connection document inline, its client_secret a reference", async ({
@@ -1705,7 +1705,7 @@ describe("nested bodies", () => {
     const res = await run(cwd, ["connection", "create", "--data", JSON.stringify(connection)]);
 
     expect(res.exitCode).toBe(0);
-    expect(seen.at(-1)?.idp).toMatchObject(connection);
+    expect(seen.at(-1)?.connection).toMatchObject(connection);
   });
 
   it("refuses a literal client secret on the command line, pointing at a reference", async ({
@@ -1887,7 +1887,8 @@ describe("nested bodies", () => {
     expect(res.exitCode).toBe(0);
     expect(res.stdout).not.toContain("«redacted»");
     expect(
-      (parseJson(res.stdout) as { data: { body: { idp: Record<string, unknown> } } }).data.body.idp,
+      (parseJson(res.stdout) as { data: { body: { connection: Record<string, unknown> } } }).data
+        .body.connection,
     ).toMatchObject({ oidc: { client_secret: "${{ ACME_SSO_CLIENT_SECRET }}" } });
   });
 });

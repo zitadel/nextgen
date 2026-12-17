@@ -1473,7 +1473,7 @@ describe("api-mock idp connections and variables", () => {
     return fetch(`${API}/projects/${projectId}/connections`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ idp }),
+      body: JSON.stringify({ connection: idp }),
     });
   }
 
@@ -1537,7 +1537,7 @@ describe("api-mock idp connections and variables", () => {
         ["authorization_endpoint", "jwks_uri", "token_endpoint"],
       ],
     ])(
-      "refuses %s with idp.endpoints_partial, listing what is missing",
+      "refuses %s with conn.endpoints_partial, listing what is missing",
       async (_case, over, missing) => {
         const projectId = await newProject("idp-endpoints-partial");
 
@@ -1545,7 +1545,7 @@ describe("api-mock idp connections and variables", () => {
 
         expect(res.status).toBe(400);
         expect(await res.json()).toEqual({
-          code: "idp.endpoints_partial",
+          code: "conn.endpoints_partial",
           message: "identity provider connection: the endpoints are partially set",
           details: { details: { missing } },
         });
@@ -1559,7 +1559,7 @@ describe("api-mock idp connections and variables", () => {
       const res = await putIdp(projectId, withOidc({ jwks_uri: endpoints.jwks_uri }));
 
       expect(res.status).toBe(400);
-      expect(((await res.json()) as { code: string }).code).toBe("idp.endpoints_partial");
+      expect(((await res.json()) as { code: string }).code).toBe("conn.endpoints_partial");
     });
 
     test.each<[string, object]>([
@@ -1585,7 +1585,7 @@ describe("api-mock idp connections and variables", () => {
 
     const foreign = await fetch(`${API}/projects/${other}/connections/${created.id}`);
     expect(foreign.status).toBe(404);
-    expect(((await foreign.json()) as { code: string }).code).toBe("idp.not_found");
+    expect(((await foreign.json()) as { code: string }).code).toBe("conn.not_found");
   });
 
   test("lists only the project's own connections", async () => {
@@ -1751,7 +1751,7 @@ describe("api-mock idp and variable contract details", () => {
     fetch(`${API}/projects/${projectId}/connections`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ idp }),
+      body: JSON.stringify({ connection: idp }),
     });
 
   const queryConnections = (projectId: string, body: object) =>
@@ -1775,7 +1775,7 @@ describe("api-mock idp and variable contract details", () => {
 
     expect(repointed.status).toBe(400);
     expect(await repointed.json()).toMatchObject({
-      code: "idp.field_immutable",
+      code: "conn.field_immutable",
       details: { details: { fields: ["oidc.issuer"] } },
     });
 
@@ -2124,7 +2124,7 @@ describe("api-mock releases and deployments", () => {
       });
 
     const first = await build({
-      bundle: { schemas: [], flow_definitions: [], idps: [connection("${{ A }}")] },
+      bundle: { schemas: [], flow_definitions: [], connections: [connection("${{ A }}")] },
     });
 
     expect(first.status).toBe(201);
@@ -2146,7 +2146,7 @@ describe("api-mock releases and deployments", () => {
     // A changed document revises the same connection, so the slug keeps
     // pointing at it rather than a second one appearing.
     await build({
-      bundle: { schemas: [], flow_definitions: [], idps: [connection("${{ B }}")] },
+      bundle: { schemas: [], flow_definitions: [], connections: [connection("${{ B }}")] },
     });
     const again = (await (
       await fetch(`${API}/projects/${project.id}/connections/query`, {
@@ -2235,7 +2235,7 @@ describe("api-mock releases and deployments", () => {
       bundle: {
         schemas: [],
         flow_definitions: [],
-        idps: [connection("https://accounts.google.com")],
+        connections: [connection("https://accounts.google.com")],
       },
     });
 
@@ -2243,7 +2243,7 @@ describe("api-mock releases and deployments", () => {
       bundle: {
         schemas: [],
         flow_definitions: [],
-        idps: [connection("https://login.microsoftonline.com")],
+        connections: [connection("https://login.microsoftonline.com")],
       },
     });
 
@@ -2255,7 +2255,7 @@ describe("api-mock releases and deployments", () => {
           {
             kind: "idp",
             handle: "google",
-            code: "idp.field_immutable",
+            code: "conn.field_immutable",
             details: { details: { fields: ["oidc.issuer"] } },
           },
         ],

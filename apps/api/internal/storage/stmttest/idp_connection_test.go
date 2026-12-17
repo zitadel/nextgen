@@ -589,7 +589,7 @@ func TestIDPConnectionStatements_GetMissesAreNoRowFound(t *testing.T) {
 		_, err = d.stmts.GetIDPConnectionRevision(t.Context(), otherProject, entity.RevisionID)
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 
-		_, err = d.stmts.GetIDPConnectionRevision(t.Context(), projectID, "idprev_does_not_exist")
+		_, err = d.stmts.GetIDPConnectionRevision(t.Context(), projectID, "connrev_does_not_exist")
 		assert.ErrorIs(t, err, new(database.NoRowFoundError))
 	})
 }
