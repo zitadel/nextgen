@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Shield } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useEffect } from "react";
 import { ResourceTitle } from "@/components/resource-list";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -28,11 +28,11 @@ export interface AuthenticationSearch {
 }
 
 export const Route = createFileRoute("/_authed/authentication/")({
-  // After Branding, as the design's single-level sidebar places it.
+  // After User schemas, as the design's single-level sidebar places it.
   staticData: {
     view: "none",
     scope: "project",
-    nav: { label: "Authentication", order: 9, icon: Shield },
+    nav: { label: "Authentication", order: 6, icon: ShieldCheck },
   },
   validateSearch: (search: Record<string, unknown>): AuthenticationSearch =>
     search.tab === "connections" ? { tab: "connections" } : {},

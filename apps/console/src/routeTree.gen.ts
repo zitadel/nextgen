@@ -40,6 +40,7 @@ import { Route as AuthedUsersIndexRouteImport } from './routes/_authed/users/ind
 import { Route as AuthedUsersUserIdRouteImport } from './routes/_authed/users/$userId'
 import { Route as AuthedAuthenticationConnectionsConnectionIdRouteImport } from './routes/_authed/authentication/connections/$connectionId'
 import { Route as AuthedTeamsTeamIdIndexRouteImport } from './routes/_authed/teams/$teamId/index'
+import { Route as AuthedTeamsTeamIdSettingsRouteImport } from './routes/_authed/teams/$teamId/settings'
 import { Route as AuthedTeamsTeamIdUsersRouteImport } from './routes/_authed/teams/$teamId/users'
 
 const AuthedRoute = AuthedRouteImport.update({
@@ -201,6 +202,12 @@ const AuthedTeamsTeamIdIndexRoute = AuthedTeamsTeamIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthedTeamsTeamIdRouteRoute,
 } as any)
+const AuthedTeamsTeamIdSettingsRoute =
+  AuthedTeamsTeamIdSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthedTeamsTeamIdRouteRoute,
+  } as any)
 const AuthedTeamsTeamIdUsersRoute = AuthedTeamsTeamIdUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -237,6 +244,7 @@ export interface FileRoutesByFullPath {
   '/teams/': typeof AuthedTeamsIndexRoute
   '/users/': typeof AuthedUsersIndexRoute
   '/authentication/connections/$connectionId': typeof AuthedAuthenticationConnectionsConnectionIdRoute
+  '/teams/$teamId/settings': typeof AuthedTeamsTeamIdSettingsRoute
   '/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
   '/teams/$teamId/': typeof AuthedTeamsTeamIdIndexRoute
 }
@@ -267,6 +275,7 @@ export interface FileRoutesByTo {
   '/teams': typeof AuthedTeamsIndexRoute
   '/users': typeof AuthedUsersIndexRoute
   '/authentication/connections/$connectionId': typeof AuthedAuthenticationConnectionsConnectionIdRoute
+  '/teams/$teamId/settings': typeof AuthedTeamsTeamIdSettingsRoute
   '/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
   '/teams/$teamId': typeof AuthedTeamsTeamIdIndexRoute
 }
@@ -302,6 +311,7 @@ export interface FileRoutesById {
   '/_authed/teams/': typeof AuthedTeamsIndexRoute
   '/_authed/users/': typeof AuthedUsersIndexRoute
   '/_authed/authentication/connections/$connectionId': typeof AuthedAuthenticationConnectionsConnectionIdRoute
+  '/_authed/teams/$teamId/settings': typeof AuthedTeamsTeamIdSettingsRoute
   '/_authed/teams/$teamId/users': typeof AuthedTeamsTeamIdUsersRoute
   '/_authed/teams/$teamId/': typeof AuthedTeamsTeamIdIndexRoute
 }
@@ -337,6 +347,7 @@ export interface FileRouteTypes {
     | '/teams/'
     | '/users/'
     | '/authentication/connections/$connectionId'
+    | '/teams/$teamId/settings'
     | '/teams/$teamId/users'
     | '/teams/$teamId/'
   fileRoutesByTo: FileRoutesByTo
@@ -367,6 +378,7 @@ export interface FileRouteTypes {
     | '/teams'
     | '/users'
     | '/authentication/connections/$connectionId'
+    | '/teams/$teamId/settings'
     | '/teams/$teamId/users'
     | '/teams/$teamId'
   id:
@@ -401,6 +413,7 @@ export interface FileRouteTypes {
     | '/_authed/teams/'
     | '/_authed/users/'
     | '/_authed/authentication/connections/$connectionId'
+    | '/_authed/teams/$teamId/settings'
     | '/_authed/teams/$teamId/users'
     | '/_authed/teams/$teamId/'
   fileRoutesById: FileRoutesById
@@ -631,6 +644,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedTeamsTeamIdIndexRouteImport
       parentRoute: typeof AuthedTeamsTeamIdRouteRoute
     }
+    '/_authed/teams/$teamId/settings': {
+      id: '/_authed/teams/$teamId/settings'
+      path: '/settings'
+      fullPath: '/teams/$teamId/settings'
+      preLoaderRoute: typeof AuthedTeamsTeamIdSettingsRouteImport
+      parentRoute: typeof AuthedTeamsTeamIdRouteRoute
+    }
     '/_authed/teams/$teamId/users': {
       id: '/_authed/teams/$teamId/users'
       path: '/users'
@@ -670,12 +690,14 @@ const AuthedProjectRouteRouteWithChildren =
   AuthedProjectRouteRoute._addFileChildren(AuthedProjectRouteRouteChildren)
 
 interface AuthedTeamsTeamIdRouteRouteChildren {
+  AuthedTeamsTeamIdSettingsRoute: typeof AuthedTeamsTeamIdSettingsRoute
   AuthedTeamsTeamIdUsersRoute: typeof AuthedTeamsTeamIdUsersRoute
   AuthedTeamsTeamIdIndexRoute: typeof AuthedTeamsTeamIdIndexRoute
 }
 
 const AuthedTeamsTeamIdRouteRouteChildren: AuthedTeamsTeamIdRouteRouteChildren =
   {
+    AuthedTeamsTeamIdSettingsRoute: AuthedTeamsTeamIdSettingsRoute,
     AuthedTeamsTeamIdUsersRoute: AuthedTeamsTeamIdUsersRoute,
     AuthedTeamsTeamIdIndexRoute: AuthedTeamsTeamIdIndexRoute,
   }

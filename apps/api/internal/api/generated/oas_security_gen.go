@@ -775,6 +775,8 @@ var operationRolesSessionCookie = map[string][]string{
 	RevokeMyPlatformConsentsOperation:       []string{},
 	RevokeMyPlatformSessionOperation:        []string{},
 	RevokeMySessionOperation:                []string{},
+	RevokePlatformSessionOperation:          []string{},
+	RevokeSessionOperation:                  []string{},
 	SearchOperation:                         []string{},
 	SetPlatformTeamRoleOperation:            []string{},
 	SetPlatformUserPasswordOperation:        []string{},

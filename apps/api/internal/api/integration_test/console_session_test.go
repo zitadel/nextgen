@@ -5,6 +5,7 @@ package integration_test
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -1162,6 +1163,129 @@ func TestConsoleSessionRevokedStopsAuthorizing(t *testing.T) {
 	require.IsType(t, &api.RevokeMySessionNoContent{}, revoked, helpers.MustMarshal(t, revoked))
 
 	assert.Equal(t, http.StatusUnauthorized, queryUsers(), "the revoked session's cookie must not authorize")
+}
+
+// TestRevokeSessionWithSessionCookie pins signing out another device: the
+// session cookie ends another session of the same user by its id and leaves
+// its own alone, and it ends someone else's only for an admin of the project.
+func TestRevokeSessionWithSessionCookie(t *testing.T) {
+	t.Parallel()
+
+	home, userID, cookie := ownSessionUser(t)
+	otherDevice := harness.CreateActiveSession(t, home.ID, userID)
+	crypter, err := harness.EnsureKeyService(t).GetProjectCrypter(t.Context(), home.ID, domain.EncryptionKeyPurposeToken)
+	require.NoError(t, err)
+	otherDeviceToken, err := otherDevice.Token(crypter)
+	require.NoError(t, err)
+	otherDeviceCookie := &http.Cookie{Name: cookie.Name, Value: otherDeviceToken}
+
+	strangerUserID, _ := harness.CreateUserOwnedByTeam(t, home.ID)
+	stranger := harness.CreateActiveSession(t, home.ID, strangerUserID)
+	strangerToken, err := stranger.Token(crypter)
+	require.NoError(t, err)
+	strangerCookie := &http.Cookie{Name: cookie.Name, Value: strangerToken}
+
+	newClient := func(t *testing.T, c *http.Cookie) *helpers.ApiClient {
+		t.Helper()
+		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
+		require.NoError(t, err)
+		client.SetSessionToken(c.Value)
+		return client
+	}
+	revoke := func(t *testing.T, client *helpers.ApiClient, id string) api.RevokeSessionRes {
+		t.Helper()
+		res, err := client.RevokeSession(t.Context(), api.RevokeSessionParams{ProjectID: api.ProjectID(home.ID), SessionID: api.SessionID(id)})
+		require.NoError(t, err)
+		return res
+	}
+	listStatus := func(t *testing.T, c *http.Cookie) int {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/projects/"+home.ID+"/users/me/sessions", nil)
+		require.NoError(t, err)
+		req.AddCookie(c)
+		resp, err := harness.EnsureHttpClient(t).Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	t.Run("a session of someone else is not found", func(t *testing.T) {
+		res := revoke(t, newClient(t, cookie), stranger.ID)
+		require.IsType(t, &api.RevokeSessionNotFound{}, res, helpers.MustMarshal(t, res))
+		assert.Equal(t, http.StatusOK, listStatus(t, strangerCookie), "the other user's session stays")
+	})
+
+	t.Run("a request without the CSRF header is refused", func(t *testing.T) {
+		client := newClient(t, cookie)
+		client.SetOmitCSRF(true)
+		res := revoke(t, client, otherDevice.ID)
+		require.IsType(t, &api.RevokeSessionForbidden{}, res, helpers.MustMarshal(t, res))
+		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(res.(*api.RevokeSessionForbidden).Type))
+		assert.Equal(t, http.StatusOK, listStatus(t, otherDeviceCookie), "the session stays")
+	})
+
+	t.Run("a request without a session is unauthorized", func(t *testing.T) {
+		// The generated client refuses to send an unauthenticated request, so
+		// exercise the server's missing-credential path with a raw request.
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete,
+			harness.APIBaseURL(t)+"/projects/"+home.ID+"/sessions/"+otherDevice.ID, nil)
+		require.NoError(t, err)
+
+		resp, err := harness.EnsureHttpClient(t).Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+
+		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+		var answer struct {
+			Code string `json:"code"`
+		}
+		require.NoError(t, json.Unmarshal(body, &answer))
+		assert.Equal(t, "auth.unauthorized", answer.Code)
+		assert.Equal(t, http.StatusOK, listStatus(t, otherDeviceCookie), "the session stays")
+	})
+
+	t.Run("a session that does not exist is not found", func(t *testing.T) {
+		res := revoke(t, newClient(t, cookie), "sess_doesnotexist")
+		require.IsType(t, &api.RevokeSessionNotFound{}, res, helpers.MustMarshal(t, res))
+	})
+
+	t.Run("another device of the same user ends", func(t *testing.T) {
+		require.Equal(t, http.StatusOK, listStatus(t, otherDeviceCookie))
+		res := revoke(t, newClient(t, cookie), otherDevice.ID)
+		require.IsType(t, &api.RevokeSessionNoContent{}, res)
+		assert.False(t, res.(*api.RevokeSessionNoContent).SetCookie.IsSet(), "revoking another session leaves the caller's cookie alone")
+		assert.Equal(t, http.StatusUnauthorized, listStatus(t, otherDeviceCookie))
+		assert.Equal(t, http.StatusOK, listStatus(t, cookie), "the caller's own session stays")
+	})
+
+	t.Run("an admin of the project ends someone else's session", func(t *testing.T) {
+		harness.SeedProjectAdmin(t, home.ID, userID)
+		res := revoke(t, newClient(t, cookie), stranger.ID)
+		require.IsType(t, &api.RevokeSessionNoContent{}, res)
+		assert.Equal(t, http.StatusUnauthorized, listStatus(t, strangerCookie))
+	})
+
+	// Last: it signs out the cookie's own session, which the other subtests use.
+	t.Run("its own id clears the cookie", func(t *testing.T) {
+		client := newClient(t, cookie)
+		me, err := client.GetMySession(t.Context(), api.GetMySessionParams{ProjectID: api.ProjectID(home.ID)})
+		require.NoError(t, err)
+		own, ok := me.(*api.SessionResponseHeaders)
+		require.True(t, ok, helpers.MustMarshal(t, me))
+
+		res := revoke(t, client, string(own.Response.SessionID))
+		require.IsType(t, &api.RevokeSessionNoContent{}, res)
+		setCookie, ok := res.(*api.RevokeSessionNoContent).SetCookie.Get()
+		require.True(t, ok, "revoking the cookie's own session by id clears the cookie")
+		cleared, err := http.ParseSetCookie(setCookie)
+		require.NoError(t, err)
+		assert.Equal(t, "__Host-zitadel_session", cleared.Name)
+		assert.Empty(t, cleared.Value)
+		assert.Less(t, cleared.MaxAge, 0, "the cookie is expired")
+		assert.Equal(t, http.StatusUnauthorized, listStatus(t, cookie))
+	})
 }
 
 // TestConsoleSessionDeactivatedUserStopsAuthorizing pins ADR 053 §4 (#1234)
