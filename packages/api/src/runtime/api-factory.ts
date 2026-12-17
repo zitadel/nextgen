@@ -117,7 +117,7 @@ export type ZitadelApiHooks = Readonly<{
  * @example
  * const api = createZitadelApi(new ZitadelClient({ baseUrl, token }));
  * await api.publishSchema(body, { project_id });
- * for await (const deployment of api.listDeployments.items({ project_id })) { … }
+ * for await (const branding of api.listBranding.items({ project_id })) { … }
  */
 export function createZitadelApi(client: ZitadelClient, hooks: ZitadelApiHooks = {}): ZitadelApi {
   const respond = (body: unknown) => (hooks.onResponse ? hooks.onResponse(body) : body);

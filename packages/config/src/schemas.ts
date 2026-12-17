@@ -1,5 +1,5 @@
 import {
-  BuildReleaseBody,
+  SetConfigurationBody,
   PublishApplicationBody,
   PublishBrandingBody,
   PublishFlowDefinitionBody,
@@ -490,5 +490,5 @@ export const brandingConfigSchema = z.strictObject({
  */
 export const oauthConfigSchema = z.strictObject({
   $schema: z.string().optional(),
-  ...BuildReleaseBody.shape.bundle.shape.oauth.unwrap().shape,
+  ...SetConfigurationBody.shape.bundle.shape.oauth.unwrap().shape,
 });

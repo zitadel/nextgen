@@ -97,14 +97,6 @@ type BrandingCreatedRes interface {
 	brandingCreatedRes()
 }
 
-type BuildPlatformReleaseRes interface {
-	buildPlatformReleaseRes()
-}
-
-type BuildReleaseRes interface {
-	buildReleaseRes()
-}
-
 type CancelInvitationRes interface {
 	cancelInvitationRes()
 }
@@ -141,10 +133,6 @@ type CreateAuthAttemptRes interface {
 	createAuthAttemptRes()
 }
 
-type CreateDeploymentRes interface {
-	createDeploymentRes()
-}
-
 type CreateFlowRes interface {
 	createFlowRes()
 }
@@ -173,16 +161,8 @@ type CreatePlatformAuthAttemptRes interface {
 	createPlatformAuthAttemptRes()
 }
 
-type CreatePlatformDeploymentRes interface {
-	createPlatformDeploymentRes()
-}
-
 type CreatePlatformFlowRes interface {
 	createPlatformFlowRes()
-}
-
-type CreatePlatformReleaseRes interface {
-	createPlatformReleaseRes()
 }
 
 type CreatePlatformSessionRes interface {
@@ -211,10 +191,6 @@ type CreateProjectClaimRes interface {
 
 type CreateProjectRes interface {
 	createProjectRes()
-}
-
-type CreateReleaseRes interface {
-	createReleaseRes()
 }
 
 type CreateRoleAssignmentRes interface {
@@ -349,10 +325,6 @@ type GetDelegationRes interface {
 	getDelegationRes()
 }
 
-type GetDeploymentRes interface {
-	getDeploymentRes()
-}
-
 type GetEventRes interface {
 	getEventRes()
 }
@@ -449,10 +421,6 @@ type GetPlatformDelegationRes interface {
 	getPlatformDelegationRes()
 }
 
-type GetPlatformDeploymentRes interface {
-	getPlatformDeploymentRes()
-}
-
 type GetPlatformEventRes interface {
 	getPlatformEventRes()
 }
@@ -483,10 +451,6 @@ type GetPlatformPolicyRes interface {
 
 type GetPlatformPolicyRevisionRes interface {
 	getPlatformPolicyRevisionRes()
-}
-
-type GetPlatformReleaseRes interface {
-	getPlatformReleaseRes()
 }
 
 type GetPlatformRes interface {
@@ -543,10 +507,6 @@ type GetProjectRes interface {
 
 type GetReadyRes interface {
 	getReadyRes()
-}
-
-type GetReleaseRes interface {
-	getReleaseRes()
 }
 
 type GetRoleAssignmentRes interface {
@@ -607,14 +567,6 @@ type InvitationRejectedRes interface {
 
 type ListBrandingRes interface {
 	listBrandingRes()
-}
-
-type ListDeploymentVariablesRes interface {
-	listDeploymentVariablesRes()
-}
-
-type ListDeploymentsRes interface {
-	listDeploymentsRes()
 }
 
 type ListEventsRes interface {
@@ -689,14 +641,6 @@ type ListPlatformBrandingRes interface {
 	listPlatformBrandingRes()
 }
 
-type ListPlatformDeploymentVariablesRes interface {
-	listPlatformDeploymentVariablesRes()
-}
-
-type ListPlatformDeploymentsRes interface {
-	listPlatformDeploymentsRes()
-}
-
 type ListPlatformEventsRes interface {
 	listPlatformEventsRes()
 }
@@ -715,14 +659,6 @@ type ListPlatformPoliciesRes interface {
 
 type ListPlatformPolicyRevisionsRes interface {
 	listPlatformPolicyRevisionsRes()
-}
-
-type ListPlatformPreviewsRes interface {
-	listPlatformPreviewsRes()
-}
-
-type ListPlatformReleasesRes interface {
-	listPlatformReleasesRes()
 }
 
 type ListPlatformSchemasRes interface {
@@ -755,14 +691,6 @@ type ListPolicyRevisionsRes interface {
 
 type ListProjectMembersRes interface {
 	listProjectMembersRes()
-}
-
-type ListProjectPreviewsRes interface {
-	listProjectPreviewsRes()
-}
-
-type ListReleasesRes interface {
-	listReleasesRes()
 }
 
 type ListSchemasRes interface {
@@ -953,16 +881,8 @@ type RemovePlatformOriginRes interface {
 	removePlatformOriginRes()
 }
 
-type RemovePlatformPreviewRes interface {
-	removePlatformPreviewRes()
-}
-
 type RemoveProjectOriginRes interface {
 	removeProjectOriginRes()
-}
-
-type RemoveProjectPreviewRes interface {
-	removeProjectPreviewRes()
 }
 
 type RequestApiRes interface {
@@ -1005,20 +925,12 @@ type RevokePlatformDelegationRes interface {
 	revokePlatformDelegationRes()
 }
 
-type RevokePlatformReleaseRes interface {
-	revokePlatformReleaseRes()
-}
-
 type RevokePlatformSessionRes interface {
 	revokePlatformSessionRes()
 }
 
 type RevokePlatformUserConsentsRes interface {
 	revokePlatformUserConsentsRes()
-}
-
-type RevokeReleaseRes interface {
-	revokeReleaseRes()
 }
 
 type RevokeSessionRes interface {
@@ -1035,14 +947,6 @@ type RoleAssignmentCreatedRes interface {
 
 type RoleAssignmentDeletedRes interface {
 	roleAssignmentDeletedRes()
-}
-
-type RollbackDeploymentRes interface {
-	rollbackDeploymentRes()
-}
-
-type RollbackPlatformDeploymentRes interface {
-	rollbackPlatformDeploymentRes()
 }
 
 type RotateApplicationClientSecretRes interface {
