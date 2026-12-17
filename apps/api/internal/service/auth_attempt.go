@@ -545,14 +545,20 @@ func (s *authAttemptService) ListCompletingMethods(ctx context.Context, attempt 
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to list the passkeys of the user")
 	}
-	_, err = s.stmts.Statements().GetUserPassword(ctx, database.And(
-		database.Equal(database.Col(domain.UserPasswordFieldProjectID), attempt.ProjectID),
-		database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
-	))
-	if err != nil && !isNoRowFound(err) {
-		return nil, domain.ErrInternal(err).WithMessage("failed to get the password of the user")
+	// A password the attempt holds is part of the checks just refused: trying
+	// it again gives the same checks, so it is neither read nor tried.
+	_, passwordChecked := attempt.FactorByType(domain.AuthCheckTypePassword)
+	hasPassword := false
+	if !passwordChecked {
+		_, err = s.stmts.Statements().GetUserPassword(ctx, database.And(
+			database.Equal(database.Col(domain.UserPasswordFieldProjectID), attempt.ProjectID),
+			database.Equal(database.Col(domain.UserPasswordFieldUserID), userID),
+		))
+		if err != nil && !isNoRowFound(err) {
+			return nil, domain.ErrInternal(err).WithMessage("failed to get the password of the user")
+		}
+		hasPassword = err == nil
 	}
-	hasPassword := err == nil
 
 	var enrolled []domain.AuthFactor
 	if len(passkeys.Items) > 0 {
@@ -979,10 +985,19 @@ func (s *authAttemptService) passkeyUserVerification(ctx context.Context, attemp
 	if !mfaEnabled {
 		return challenge.UserVerification, nil
 	}
-	// After a passkey without user verification, only one with it can still
-	// help, and required_factors lists the passkey for that. Asking less would
-	// let the same authenticator skip it again.
-	if passkey, ok := domain.CheckAs[*domain.AuthFactorPasskey](attempt, domain.AuthCheckTypePasskey); ok && !passkey.UserVerified {
+	// After a passkey without user verification, an enrollment included, only
+	// one with it can still help, and required_factors lists the passkey for
+	// that. Asking less would let the same authenticator skip it again.
+	var passkeyChecked, userVerified bool
+	for _, check := range attempt.Checks {
+		switch factor := check.(type) {
+		case *domain.AuthFactorPasskey:
+			passkeyChecked, userVerified = true, userVerified || factor.UserVerified
+		case *domain.AuthFactorPasskeyRegistration:
+			passkeyChecked, userVerified = true, userVerified || factor.UserVerified
+		}
+	}
+	if passkeyChecked && !userVerified {
 		return string(protocol.VerificationRequired), nil
 	}
 	schemaURL := challenge.UserSchemaURL
