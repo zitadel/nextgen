@@ -258,7 +258,8 @@ type Invoker interface {
 	//  - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
 	//    the project lists no origins. Add the origin with `zitadel origin add`.
 	//  - An origin that matches a preview pattern with no live preview answers `403` with
-	//    `proj.preview_not_live`. Run `zitadel preview` on the branch.
+	//    `proj.preview_not_live`. Nothing deploys to preview URLs any more: add the origin as a primary
+	//    one with `zitadel origin add`.
 	//  - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
 	//    `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
 	//  - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
@@ -461,7 +462,8 @@ type Invoker interface {
 	//  - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
 	//    the project lists no origins. Add the origin with `zitadel origin add`.
 	//  - An origin that matches a preview pattern with no live preview answers `403` with
-	//    `proj.preview_not_live`. Run `zitadel preview` on the branch.
+	//    `proj.preview_not_live`. Nothing deploys to preview URLs any more: add the origin as a primary
+	//    one with `zitadel origin add`.
 	//  - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
 	//    `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
 	//  - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
@@ -1234,8 +1236,8 @@ type Invoker interface {
 	GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error)
 	// GetConfiguration invokes getConfiguration operation.
 	//
-	// Returns what the project's primary origins serve: the revision last applied, when it went live, and
-	// each resource with its revision.
+	// Returns what the project's primary origins serve: the revision last applied, when it went live, each
+	// resource with its revision, and the origins that serve it.
 	//
 	// `revision` names what the project serves. It changes whenever an apply changes that, so two reads
 	// with the same revision saw the same configuration.
@@ -1487,11 +1489,11 @@ type Invoker interface {
 	// GetOAuthSettings invokes getOAuthSettings operation.
 	//
 	// Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
-	// `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
-	// (`GET /releases/{release_id}`) return.
+	// `kind: oauth` resource that `getConfiguration` (`GET /configuration`) lists.
 	//
-	// A release is the only writer of OAuth settings, so there is no operation that publishes a revision
-	// on its own: put `oauth` in the bundle that `buildRelease` takes.
+	// Applying a configuration is the only writer of OAuth settings, so there is no operation that
+	// publishes a revision on its own: put `oauth` in the bundle that `setConfiguration`
+	// (`PUT /configuration`) takes.
 	//
 	// GET /projects/{project_id}/oauth_settings/{oauth_settings_id}
 	GetOAuthSettings(ctx context.Context, params GetOAuthSettingsParams) (GetOAuthSettingsRes, error)
@@ -1561,8 +1563,8 @@ type Invoker interface {
 	GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (GetPlatformBrandingRes, error)
 	// GetPlatformConfiguration invokes getPlatformConfiguration operation.
 	//
-	// Returns what the project's primary origins serve: the revision last applied, when it went live, and
-	// each resource with its revision.
+	// Returns what the project's primary origins serve: the revision last applied, when it went live, each
+	// resource with its revision, and the origins that serve it.
 	//
 	// `revision` names what the project serves. It changes whenever an apply changes that, so two reads
 	// with the same revision saw the same configuration.
@@ -1673,11 +1675,11 @@ type Invoker interface {
 	// GetPlatformOAuthSettings invokes getPlatformOAuthSettings operation.
 	//
 	// Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
-	// `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
-	// (`GET /releases/{release_id}`) return.
+	// `kind: oauth` resource that `getConfiguration` (`GET /configuration`) lists.
 	//
-	// A release is the only writer of OAuth settings, so there is no operation that publishes a revision
-	// on its own: put `oauth` in the bundle that `buildRelease` takes.
+	// Applying a configuration is the only writer of OAuth settings, so there is no operation that
+	// publishes a revision on its own: put `oauth` in the bundle that `setConfiguration`
+	// (`PUT /configuration`) takes.
 	//
 	// The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
 	// the people who use the console, the CLI and other clients of the platform.
@@ -3580,8 +3582,9 @@ type Invoker interface {
 	//
 	//  - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with
 	//    `zitadel origin add`.
-	//  - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview. Run
-	//    `zitadel preview` on the branch.
+	//  - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview.
+	//    Nothing deploys to preview URLs any more: add the origin as a primary one with
+	//    `zitadel origin add`.
 	//  - `409 rel.not_deployed`: nothing is deployed to the origin. Run `zitadel deploy`.
 	//  - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
 	//    `zitadel deploy`.
@@ -3658,8 +3661,9 @@ type Invoker interface {
 	//
 	//  - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with
 	//    `zitadel origin add`.
-	//  - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview. Run
-	//    `zitadel preview` on the branch.
+	//  - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview.
+	//    Nothing deploys to preview URLs any more: add the origin as a primary one with
+	//    `zitadel origin add`.
 	//  - `409 rel.not_deployed`: nothing is deployed to the origin. Run `zitadel deploy`.
 	//  - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
 	//    `zitadel deploy`.
@@ -5821,7 +5825,8 @@ func (c *Client) sendCreateAuthAttemptHandoff(ctx context.Context, params Create
 //   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
 //     the project lists no origins. Add the origin with `zitadel origin add`.
 //   - An origin that matches a preview pattern with no live preview answers `403` with
-//     `proj.preview_not_live`. Run `zitadel preview` on the branch.
+//     `proj.preview_not_live`. Nothing deploys to preview URLs any more: add the origin as a primary
+//     one with `zitadel origin add`.
 //   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
 //     `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
 //   - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
@@ -6949,7 +6954,8 @@ func (c *Client) sendCreatePlatformAuthAttemptHandoff(ctx context.Context, param
 //   - An origin that matches no pattern answers `403` with `proj.origin_not_allowed`, including when
 //     the project lists no origins. Add the origin with `zitadel origin add`.
 //   - An origin that matches a preview pattern with no live preview answers `403` with
-//     `proj.preview_not_live`. Run `zitadel preview` on the branch.
+//     `proj.preview_not_live`. Nothing deploys to preview URLs any more: add the origin as a primary
+//     one with `zitadel origin add`.
 //   - Nothing deployed to a listed origin or a live preview answers `409` with `rel.not_deployed`. Run
 //     `zitadel deploy`: a primary origin added since the last deploy serves nothing until the next one.
 //   - A loopback origin the project does not list answers `409` with `rel.not_deployed` too, as no
@@ -12643,8 +12649,8 @@ func (c *Client) sendGetBranding(ctx context.Context, params GetBrandingParams) 
 
 // GetConfiguration invokes getConfiguration operation.
 //
-// Returns what the project's primary origins serve: the revision last applied, when it went live, and
-// each resource with its revision.
+// Returns what the project's primary origins serve: the revision last applied, when it went live, each
+// resource with its revision, and the origins that serve it.
 //
 // `revision` names what the project serves. It changes whenever an apply changes that, so two reads
 // with the same revision saw the same configuration.
@@ -15425,11 +15431,11 @@ func (c *Client) sendGetMyUserSchema(ctx context.Context, params GetMyUserSchema
 // GetOAuthSettings invokes getOAuthSettings operation.
 //
 // Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
-// `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
-// (`GET /releases/{release_id}`) return.
+// `kind: oauth` resource that `getConfiguration` (`GET /configuration`) lists.
 //
-// A release is the only writer of OAuth settings, so there is no operation that publishes a revision
-// on its own: put `oauth` in the bundle that `buildRelease` takes.
+// Applying a configuration is the only writer of OAuth settings, so there is no operation that
+// publishes a revision on its own: put `oauth` in the bundle that `setConfiguration`
+// (`PUT /configuration`) takes.
 //
 // GET /projects/{project_id}/oauth_settings/{oauth_settings_id}
 func (c *Client) GetOAuthSettings(ctx context.Context, params GetOAuthSettingsParams) (GetOAuthSettingsRes, error) {
@@ -16319,8 +16325,8 @@ func (c *Client) sendGetPlatformBranding(ctx context.Context, params GetPlatform
 
 // GetPlatformConfiguration invokes getPlatformConfiguration operation.
 //
-// Returns what the project's primary origins serve: the revision last applied, when it went live, and
-// each resource with its revision.
+// Returns what the project's primary origins serve: the revision last applied, when it went live, each
+// resource with its revision, and the origins that serve it.
 //
 // `revision` names what the project serves. It changes whenever an apply changes that, so two reads
 // with the same revision saw the same configuration.
@@ -17318,11 +17324,11 @@ func (c *Client) sendGetPlatformIdpRevision(ctx context.Context, params GetPlatf
 // GetPlatformOAuthSettings invokes getPlatformOAuthSettings operation.
 //
 // Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
-// `kind: oauth` pointer on a release, which `buildRelease` (`POST /releases/build`) and `getRelease`
-// (`GET /releases/{release_id}`) return.
+// `kind: oauth` resource that `getConfiguration` (`GET /configuration`) lists.
 //
-// A release is the only writer of OAuth settings, so there is no operation that publishes a revision
-// on its own: put `oauth` in the bundle that `buildRelease` takes.
+// Applying a configuration is the only writer of OAuth settings, so there is no operation that
+// publishes a revision on its own: put `oauth` in the bundle that `setConfiguration`
+// (`PUT /configuration`) takes.
 //
 // The platform's own `getOAuthSettings`: the same operation for the platform project, which signs in
 // the people who use the console, the CLI and other clients of the platform.
@@ -37108,8 +37114,9 @@ func (c *Client) sendSetPlatformTeamRole(ctx context.Context, request *SetTeamRo
 //
 //   - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with
 //     `zitadel origin add`.
-//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview. Run
-//     `zitadel preview` on the branch.
+//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview.
+//     Nothing deploys to preview URLs any more: add the origin as a primary one with
+//     `zitadel origin add`.
 //   - `409 rel.not_deployed`: nothing is deployed to the origin. Run `zitadel deploy`.
 //   - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
 //     `zitadel deploy`.
@@ -37487,8 +37494,9 @@ func (c *Client) sendSetPlatformVariables(ctx context.Context, request UpdateVar
 //
 //   - `403 proj.origin_not_allowed`: the project admits no such origin. Add it with
 //     `zitadel origin add`.
-//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview. Run
-//     `zitadel preview` on the branch.
+//   - `403 proj.preview_not_live`: the origin matches a preview pattern but has no live preview.
+//     Nothing deploys to preview URLs any more: add the origin as a primary one with
+//     `zitadel origin add`.
 //   - `409 rel.not_deployed`: nothing is deployed to the origin. Run `zitadel deploy`.
 //   - `409 rel.no_default`: the request names no origin and the project has no primary deployment. Run
 //     `zitadel deploy`.

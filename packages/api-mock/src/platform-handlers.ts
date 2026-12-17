@@ -2782,6 +2782,7 @@ export function setupPlatformHandlers() {
         resources: [...(live?.release.pointers ?? [])].sort(
           byKindThenHandle,
         ) as GetConfiguration200["resources"],
+        origins: [...(live?.deployment.origins ?? [])].sort(),
       };
       const out = parseOut(GetConfigurationResponse, body);
       if (!out.ok) {

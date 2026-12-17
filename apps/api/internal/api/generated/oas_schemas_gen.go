@@ -19187,7 +19187,10 @@ type Configuration struct {
 	// not hold exactly what the project serves. False when no apply named a commit.
 	GitDirty bool `json:"git_dirty"`
 	// Every resource the project serves and the revision of it, sorted by kind and then by handle.
-	Resources []ReleasePointer `json:"resources"`
+	Resources []ServedResource `json:"resources"`
+	// The primary origins that serve this revision, sorted. An origin added since the last apply serves
+	// nothing until the next apply. Empty when nothing has been applied.
+	Origins []Origin `json:"origins"`
 }
 
 // GetRevision returns the value of Revision.
@@ -19216,8 +19219,13 @@ func (s *Configuration) GetGitDirty() bool {
 }
 
 // GetResources returns the value of Resources.
-func (s *Configuration) GetResources() []ReleasePointer {
+func (s *Configuration) GetResources() []ServedResource {
 	return s.Resources
+}
+
+// GetOrigins returns the value of Origins.
+func (s *Configuration) GetOrigins() []Origin {
+	return s.Origins
 }
 
 // SetRevision sets the value of Revision.
@@ -19246,8 +19254,13 @@ func (s *Configuration) SetGitDirty(val bool) {
 }
 
 // SetResources sets the value of Resources.
-func (s *Configuration) SetResources(val []ReleasePointer) {
+func (s *Configuration) SetResources(val []ServedResource) {
 	s.Resources = val
+}
+
+// SetOrigins sets the value of Origins.
+func (s *Configuration) SetOrigins(val []Origin) {
+	s.Origins = val
 }
 
 func (*Configuration) getConfigurationRes()         {}
@@ -59890,13 +59903,13 @@ func (s *OAuth2) SetScopes(val []string) {
 }
 
 // The OAuth settings of a project: whether the project's OAuth authorization server answers. It has
-// one shape in two places: the `oauth` resource of the bundle `buildRelease` (`POST /releases/build`)
-// takes, which publishes it as a new immutable revision, and the read-only revision `getOAuthSettings`
-// (`GET /oauth_settings/{oauth_settings_id}`) returns. Locally it is the `.zitadel/oauth/` descriptor
-// that `zitadel deploy` publishes with the rest of the bundle.
+// one shape in two places: the `oauth` resource of the bundle `setConfiguration`
+// (`PUT /configuration`) takes, which publishes it as a new immutable revision, and the read-only
+// revision `getOAuthSettings` (`GET /oauth_settings/{oauth_settings_id}`) returns. Locally it is the
+// `.zitadel/oauth/` descriptor that `zitadel deploy` publishes with the rest of the bundle.
 //
-// A release is the only writer: there is no operation that publishes OAuth settings on their own. A
-// release without `oauth` leaves the authorization server off.
+// Applying a configuration is the only writer: there is no operation that publishes OAuth settings on
+// their own. A configuration without `oauth` leaves the authorization server off.
 // Ref: #
 type OAuthSettings struct {
 	// Editor affordance: path or URL of this file's JSON meta-schema, so an editor validates and
@@ -99339,75 +99352,13 @@ func (s *ReleaseCreatedPayloadPointersItem) SetRevisionID(val OptString) {
 	s.RevisionID = val
 }
 
-// One entry of the set a release pins: the revision of a single resource that this release includes.
-// Ref: #
-type ReleasePointer struct {
-	Kind ReleasePointerKind `json:"kind"`
-	// Which resource this pointer pins, independent of which revision of it. `revision_id` chooses the
-	// revision, and `handle` says what the revision is a revision of. The server determines it when the
-	// release is assembled; the caller does not supply it:
-	//
-	//  - `schema` — the document's `objectType`, so `human-user` and `machine-user` are separate
-	//    resources a release pins separately
-	//  - `flow_definition` — the definition's `name`, likewise for `default-login` and `b2b-login`
-	//  - `branding` — always `default`. A project has one branding, so there is nothing to distinguish.
-	//    It is revisioned like everything else, and `revision_id` is what varies between releases.
-	//  - `oauth` — always `default`, likewise: a project has one set of OAuth settings, and
-	//    `revision_id` is what varies between releases.
-	//  - `idp` — the connection's `slug`, so `google` and `github` are separate resources a release pins
-	//    separately
-	//  - `policy` — the policy's name (`policy`), so a project's password policy is one resource however
-	//    often it is revised
-	//  - `application` — the application's `slug`, so `shop` and `blog` are separate resources a release
-	//    pins separately
-	//
-	// Resources inside a release reference each other by handle, not by revision ID. The same handle
-	// therefore names the same resource in every release.
-	Handle string `json:"handle"`
-	// The revision of that resource this release pins.
-	//
-	// Not constrained to a prefixed ID. For `kind: schema` this is the schema's `$id`, a URL whenever the
-	// document supplied one and otherwise a generated `sch_*` value.
-	RevisionID string `json:"revision_id"`
-}
-
-// GetKind returns the value of Kind.
-func (s *ReleasePointer) GetKind() ReleasePointerKind {
-	return s.Kind
-}
-
-// GetHandle returns the value of Handle.
-func (s *ReleasePointer) GetHandle() string {
-	return s.Handle
-}
-
-// GetRevisionID returns the value of RevisionID.
-func (s *ReleasePointer) GetRevisionID() string {
-	return s.RevisionID
-}
-
-// SetKind sets the value of Kind.
-func (s *ReleasePointer) SetKind(val ReleasePointerKind) {
-	s.Kind = val
-}
-
-// SetHandle sets the value of Handle.
-func (s *ReleasePointer) SetHandle(val string) {
-	s.Handle = val
-}
-
-// SetRevisionID sets the value of RevisionID.
-func (s *ReleasePointer) SetRevisionID(val string) {
-	s.RevisionID = val
-}
-
-// The kind of resource a release pointer pins.
+// The kind of a resource a configuration holds.
 //
 // The kind is explicit, not inferred from `revision_id`, because a revision ID does not always
 // identify its kind: a schema's is its `$id`, which may be any URL.
 //
-// `flow_definition` rather than `flow`: a release pins the definitions served at `/flow_definitions`,
-// not the runtime flows at `/flows`.
+// `flow_definition` rather than `flow`: a configuration holds the definitions served at
+// `/flow_definitions`, not the runtime flows at `/flows`.
 // Ref: #
 type ReleasePointerKind string
 
@@ -107023,6 +106974,66 @@ func (s *SecretVariableInput) SetValue(val VariableScalar) {
 // SetSecret sets the value of Secret.
 func (s *SecretVariableInput) SetSecret(val bool) {
 	s.Secret = val
+}
+
+// One resource the configuration holds: the revision of a single resource the project serves.
+// Ref: #
+type ServedResource struct {
+	Kind ReleasePointerKind `json:"kind"`
+	// Which resource this is, independent of which revision of it. `revision_id` chooses the revision, and
+	// `handle` says what the revision is a revision of. The server determines it when the configuration is
+	// applied; the caller does not supply it:
+	//
+	//  - `schema` — the document's `objectType`, so `human-user` and `machine-user` are separate
+	//    resources
+	//  - `flow_definition` — the definition's `name`, likewise for `default-login` and `b2b-login`
+	//  - `branding` — always `default`. A project has one branding, so there is nothing to distinguish.
+	//    It is revisioned like everything else, and `revision_id` is what varies between applies.
+	//  - `oauth` — always `default`, likewise: a project has one set of OAuth settings, and
+	//    `revision_id` is what varies between applies.
+	//  - `idp` — the connection's `slug`, so `google` and `github` are separate resources
+	//  - `policy` — the policy's name (`policy`), so a project's password policy is one resource however
+	//    often it is revised
+	//  - `application` — the application's `slug`, so `shop` and `blog` are separate resources
+	//
+	// Resources inside a configuration reference each other by handle, not by revision ID. The same handle
+	// therefore names the same resource in every configuration.
+	Handle string `json:"handle"`
+	// The revision of that resource the project serves.
+	//
+	// Not constrained to a prefixed ID. For `kind: schema` this is the schema's `$id`, a URL whenever the
+	// document supplied one and otherwise a generated `sch_*` value.
+	RevisionID string `json:"revision_id"`
+}
+
+// GetKind returns the value of Kind.
+func (s *ServedResource) GetKind() ReleasePointerKind {
+	return s.Kind
+}
+
+// GetHandle returns the value of Handle.
+func (s *ServedResource) GetHandle() string {
+	return s.Handle
+}
+
+// GetRevisionID returns the value of RevisionID.
+func (s *ServedResource) GetRevisionID() string {
+	return s.RevisionID
+}
+
+// SetKind sets the value of Kind.
+func (s *ServedResource) SetKind(val ReleasePointerKind) {
+	s.Kind = val
+}
+
+// SetHandle sets the value of Handle.
+func (s *ServedResource) SetHandle(val string) {
+	s.Handle = val
+}
+
+// SetRevisionID sets the value of RevisionID.
+func (s *ServedResource) SetRevisionID(val string) {
+	s.RevisionID = val
 }
 
 // ServiceUnavailableResponse represents sum type.

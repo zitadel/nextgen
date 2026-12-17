@@ -525,8 +525,8 @@ type GetOAuthSettingsParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The OAuth settings revision ID: the `revision_id` of the `kind: oauth` pointer on the release that
-	// `buildRelease` (`POST /releases/build`) or `getRelease` (`GET /releases/{release_id}`) returns.
+	// The OAuth settings revision ID: the `revision_id` of the `kind: oauth` resource that
+	// `getConfiguration` (`GET /configuration`) lists.
 	OAuthSettingsID string
 }
 
@@ -600,8 +600,8 @@ type GetPlatformIdpRevisionParams struct {
 
 // GetPlatformOAuthSettingsParams is parameters of getPlatformOAuthSettings operation.
 type GetPlatformOAuthSettingsParams struct {
-	// The OAuth settings revision ID: the `revision_id` of the `kind: oauth` pointer on the release that
-	// `buildRelease` (`POST /releases/build`) or `getRelease` (`GET /releases/{release_id}`) returns.
+	// The OAuth settings revision ID: the `revision_id` of the `kind: oauth` resource that
+	// `getConfiguration` (`GET /configuration`) lists.
 	OAuthSettingsID string
 }
 

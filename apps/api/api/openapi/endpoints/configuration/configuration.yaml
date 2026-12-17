@@ -10,6 +10,7 @@ required:
   - git_sha
   - git_dirty
   - resources
+  - origins
 properties:
   revision:
     description: |
@@ -53,4 +54,12 @@ properties:
       Every resource the project serves and the revision of it, sorted by
       kind and then by handle.
     items:
-      $ref: release-pointer.yaml
+      $ref: served-resource.yaml
+  origins:
+    type: array
+    description: |
+      The primary origins that serve this revision, sorted. An origin added
+      since the last apply serves nothing until the next apply. Empty when
+      nothing has been applied.
+    items:
+      $ref: ../../components/schemas/origin.yaml

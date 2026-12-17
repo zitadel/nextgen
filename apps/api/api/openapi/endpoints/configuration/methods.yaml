@@ -4,7 +4,8 @@ get:
   summary: Get the configuration a project serves
   description: |
     Returns what the project's primary origins serve: the revision last
-    applied, when it went live, and each resource with its revision.
+    applied, when it went live, each resource with its revision, and the
+    origins that serve it.
 
     `revision` names what the project serves. It changes whenever an apply
     changes that, so two reads with the same revision saw the same
@@ -51,6 +52,8 @@ get:
                   - kind: schema
                     handle: human-user
                     revision_id: sch_01KWHF18816ZQE7F0N9WD3P2E4
+                origins:
+                  - https://app.acme.com
             empty:
               summary: A project nothing has been applied to
               value:
@@ -60,6 +63,7 @@ get:
                 git_sha: null
                 git_dirty: false
                 resources: []
+                origins: []
     '400':
       $ref: ../../components/responses/bad-request-response.yaml
     '401':

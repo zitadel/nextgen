@@ -1983,6 +1983,7 @@ describe("api-mock configuration", () => {
       git_sha: null,
       git_dirty: false,
       resources: [],
+      origins: [],
     });
   });
 
@@ -2013,6 +2014,7 @@ describe("api-mock configuration", () => {
       git_sha: gitSha,
       git_dirty: true,
       resources: [{ kind: "flow_definition", handle: "login" }],
+      origins: [PRIMARY],
     });
   });
 

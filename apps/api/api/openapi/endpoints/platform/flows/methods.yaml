@@ -30,7 +30,8 @@ post:
       `proj.origin_not_allowed`, including when the project lists no origins.
       Add the origin with `zitadel origin add`.
     - An origin that matches a preview pattern with no live preview answers
-      `403` with `proj.preview_not_live`. Run `zitadel preview` on the branch.
+      `403` with `proj.preview_not_live`. Nothing deploys to preview URLs any
+      more: add the origin as a primary one with `zitadel origin add`.
     - Nothing deployed to a listed origin or a live preview answers `409`
       with `rel.not_deployed`. Run `zitadel deploy`: a primary origin added
       since the last deploy serves nothing until the next one.

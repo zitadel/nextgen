@@ -1,21 +1,21 @@
 title: ReleaseContentHash
 type: string
 description: |
-  The content digest of a release: `sha256:` followed by 64 lowercase hex
-  characters. Always the full digest; no short form is accepted anywhere.
+  The content digest of a configuration: `sha256:` followed by 64 lowercase
+  hex characters. Always the full digest; no short form is accepted anywhere.
 
-  The digest covers the content of the resources the release pins and
+  The digest covers the content of the resources the configuration holds and
   nothing else. Revision ids, metadata and the project are not part of it.
   A bundle that carries every resource it references therefore has the same
   digest on every project, and a client can compute it before sending
   anything. When a bundle leaves a referenced resource to the project, the
-  release pins the project's revision of it too, and the digest covers that
-  resource as the project holds it.
+  configuration holds the project's revision of it too, and the digest covers
+  that resource as the project holds it.
 
   To compute it:
 
-  1. Take every resource in the release as the `bundle` of
-     `POST /releases/build` carries it, with `kind` set to `schema`,
+  1. Take every resource in the configuration as the `bundle` of
+     `setConfiguration` (`PUT /configuration`) carries it, with `kind` set to `schema`,
      `flow_definition`, `branding`, `idp`, `oauth`, `policy` or
      `application`, and `handle` set to the schema's `objectType`, the flow
      definition's `name`, `default` for branding and oauth, the identity
@@ -29,13 +29,9 @@ description: |
   4. The digest is the SHA-256 of those bytes, written as `sha256:` and
      lowercase hex.
 
-  A release built from `pointers` has the digest its pinned revisions would
-  have if they were sent as a bundle.
-
-  The digest identifies a release on the wire but never appears in a path,
-  which takes the `rel_` id. Fields that look a release up by content say
-  so by name: the `content_hash` filter of `GET /releases`, and
-  `content_hash` in place of `release_id` on `POST /deployments`.
+  The digest is the `revision` that `getConfiguration` and
+  `setConfiguration` answer, and the `expected_revision` an apply is
+  guarded with.
 pattern: '^sha256:[0-9a-f]{64}$'
 x-zitadel-pattern-message: "must be sha256: followed by 64 lowercase hex digits"
 minLength: 71

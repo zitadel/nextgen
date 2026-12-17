@@ -424,7 +424,7 @@ func passwordPolicyRequest(config api.PasswordSetConfig) api.PublishPolicyReques
 	})
 }
 
-func indexOfKind(pointers []api.ReleasePointer, kind api.ReleasePointerKind) int {
+func indexOfKind(pointers []api.ServedResource, kind api.ReleasePointerKind) int {
 	for i, pointer := range pointers {
 		if pointer.Kind == kind {
 			return i
@@ -437,7 +437,7 @@ func indexOfKind(pointers []api.ReleasePointer, kind api.ReleasePointerKind) int
 // and the message of the apply that made it live.
 type servedConfiguration struct {
 	ID       api.ReleaseContentHash
-	Pointers []api.ReleasePointer
+	Pointers []api.ServedResource
 	Message  api.NilString
 }
 

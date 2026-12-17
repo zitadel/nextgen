@@ -28,7 +28,7 @@ func (h *Handler) GetConfiguration(ctx context.Context, params api.GetConfigurat
 	if err != nil {
 		return nil, err
 	}
-	resp := &api.Configuration{Resources: []api.ReleasePointer{}}
+	resp := &api.Configuration{Resources: []api.ServedResource{}, Origins: []api.Origin{}}
 	if live.Release == nil || live.Deployment == nil {
 		resp.Revision.SetToNull()
 		resp.AppliedAt.SetToNull()
@@ -49,17 +49,23 @@ func (h *Handler) GetConfiguration(ctx context.Context, params api.GetConfigurat
 	} else {
 		resp.GitSha.SetToNull()
 	}
-	resp.Resources = make([]api.ReleasePointer, len(live.Release.Pointers))
+	resp.Resources = make([]api.ServedResource, len(live.Release.Pointers))
 	for i, pointer := range live.Release.Pointers {
-		resp.Resources[i] = api.ReleasePointer{
+		resp.Resources[i] = api.ServedResource{
 			Kind:       api.ReleasePointerKind(pointer.Kind.String()),
 			Handle:     pointer.Handle,
 			RevisionID: pointer.RevisionID,
 		}
 	}
-	slices.SortFunc(resp.Resources, func(a, b api.ReleasePointer) int {
+	slices.SortFunc(resp.Resources, func(a, b api.ServedResource) int {
 		return cmp.Or(cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Handle, b.Handle))
 	})
+	origins := live.Deployment.Origins()
+	slices.Sort(origins)
+	resp.Origins = make([]api.Origin, len(origins))
+	for i, origin := range origins {
+		resp.Origins[i] = api.Origin(origin)
+	}
 	return resp, nil
 }
 

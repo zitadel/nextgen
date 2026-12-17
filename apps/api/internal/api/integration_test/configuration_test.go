@@ -94,6 +94,7 @@ func TestSetConfiguration(t *testing.T) {
 	assert.True(t, empty.GitSha.Null)
 	assert.False(t, empty.GitDirty)
 	assert.Empty(t, empty.Resources)
+	assert.Empty(t, empty.Origins, "nothing is served anywhere yet")
 
 	dry := fixture.applied(t, &api.SetConfigurationRequest{
 		Bundle: brandingBundle(configurationTemplate),
@@ -132,6 +133,7 @@ func TestSetConfiguration(t *testing.T) {
 	require.Len(t, live.Resources, 1)
 	assert.Equal(t, api.ReleasePointerKindBranding, live.Resources[0].Kind)
 	assert.Equal(t, "default", live.Resources[0].Handle)
+	assert.Equal(t, []api.Origin{primaryOriginForTests}, live.Origins, "the origins the apply reached serve it")
 
 	again := fixture.applied(t, &api.SetConfigurationRequest{
 		Bundle:  brandingBundle(configurationTemplate),
