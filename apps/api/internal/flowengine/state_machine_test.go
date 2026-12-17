@@ -1256,4 +1256,22 @@ func TestFlowStateMachine_SessionFlow_PasskeyRegisterChecksThePasswordOnItsStep(
 		assert.Nil(t, refused.Step.Challenge)
 		assert.Empty(t, refused.State.CollectedData.UserID)
 	})
+
+	t.Run("without a user the registration is provisional", func(t *testing.T) {
+		t.Parallel()
+		w := newFlowTestWorld(t)
+		state := startSessionFlow(t, w, attemptID, "")
+		w.authAttemptService.EXPECT().SubmitPassword(gomock.Any(), gomock.Any()).Times(0)
+		w.authAttemptService.EXPECT().
+			IssueChallenge(gomock.Any(), issuesChallenge(func(_ flowengine.IssueChallengeInput, params flowengine.PasskeyRegistrationChallengeParams) bool {
+				return params.UserID == ""
+			})).
+			Return(flowengine.IssuedChallenge{ChallengeID: "reg-1", UserID: "user_new", Options: []byte(`{}`), Provisional: true}, nil)
+
+		issued, err := w.sm.Process(t.Context(), served(sessionFlowDefinition()), state, register)
+		require.NoError(t, err)
+		assert.Nil(t, issued.Step.Error)
+		require.NotNil(t, issued.Step.Challenge)
+		assert.True(t, issued.State.PendingChallenge.Provisional)
+	})
 }

@@ -39,8 +39,11 @@ func (passkeyRegisterHandler) process(r *Runtime, pc *processCtx) (StepResult, e
 	}
 	// The issue leg requires the step's password, so a sign-in step checks
 	// it first: adding a passkey to an existing user takes a check in the
-	// flow, and an unchecked password is none.
-	if pc.state.CurrentPurpose == domain.FlowDefinitionPurposeLogin {
+	// flow, and an unchecked password is none. Without a user there is
+	// nothing to check it against: the registration is provisional and
+	// creates the user.
+	hasUser := pc.state.CollectedData.UserID != "" || pc.state.SessionUserID != ""
+	if pc.state.CurrentPurpose == domain.FlowDefinitionPurposeLogin && hasUser {
 		if _, password, ok := fieldValueByChallenge(resolved, pc.in.Fields, domain.FlowFieldChallengePassword); ok {
 			failure, err := r.verifySignInPassword(pc, password)
 			if err != nil {
