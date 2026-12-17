@@ -20434,7 +20434,8 @@ func NewUserPasswordHashingBusyCompleteMyPasskeyRegistrationTooManyRequests(v Us
 	return s
 }
 
-func (*CompleteMyPasskeyRegistrationTooManyRequests) completeMyPasskeyRegistrationRes() {}
+func (*CompleteMyPasskeyRegistrationTooManyRequests) completeMyPasskeyRegistrationRes()         {}
+func (*CompleteMyPasskeyRegistrationTooManyRequests) completeMyPlatformPasskeyRegistrationRes() {}
 
 // CompleteProjectClaimBadRequest represents sum type.
 type CompleteProjectClaimBadRequest struct {
@@ -29230,7 +29231,8 @@ func NewAttNotFoundCreateMyPasskeyRegistrationNotFound(v AttNotFound) CreateMyPa
 	return s
 }
 
-func (*CreateMyPasskeyRegistrationNotFound) createMyPasskeyRegistrationRes() {}
+func (*CreateMyPasskeyRegistrationNotFound) createMyPasskeyRegistrationRes()         {}
+func (*CreateMyPasskeyRegistrationNotFound) createMyPlatformPasskeyRegistrationRes() {}
 
 // The request body for starting to add a passkey to the signed-in user's account.
 // Ref: #

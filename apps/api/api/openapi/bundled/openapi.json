@@ -16761,6 +16761,9 @@
           "403": {
             "$ref": "#/components/responses/createMyPasskeyRegistration-forbidden"
           },
+          "404": {
+            "$ref": "#/components/responses/createMyPasskeyRegistration-not-found"
+          },
           "409": {
             "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change, or the user's schema\ndoes not enable passkeys.\n"
@@ -16846,6 +16849,9 @@
           "409": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
             "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change, or the user's schema\ndoes not enable passkeys.\n"
+          },
+          "429": {
+            "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
