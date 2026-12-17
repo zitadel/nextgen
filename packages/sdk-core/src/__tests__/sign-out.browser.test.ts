@@ -2,7 +2,7 @@ import "@zitadel/components";
 
 import { configureZitadel, ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
-import { SessionStore } from "@zitadel/components/session";
+import { Session } from "@zitadel/components/session";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { delay, http } from "msw";
 import { describe, expect } from "vitest";
@@ -62,15 +62,15 @@ describe("signOut() on a page with the components", () => {
   );
 
   signedIn("fires zitadel-signout before a component that hides on sign-out is gone", async () => {
-    const session = SessionStore.of(PROJECT);
+    const session = Session.of(PROJECT);
     await session.refresh();
     let fired = 0;
     const listener = (): void => {
       fired += 1;
     };
     document.addEventListener("zitadel-signout", listener);
-    const stop = session.subscribe((state) => {
-      if (state.status === "unauthenticated") {
+    const stop = session.subscribe(() => {
+      if (session.get().data?.user === null) {
         document.removeEventListener("zitadel-signout", listener);
       }
     });
@@ -86,7 +86,7 @@ describe("signOut() on a page with the components", () => {
   });
 
   signedIn("shows signed in until the work of a zitadel-signout listener is done", async () => {
-    const session = SessionStore.of(PROJECT);
+    const session = Session.of(PROJECT);
     await session.refresh();
     const seen: string[] = [];
     const listener = (event: Event): void => {
@@ -94,7 +94,7 @@ describe("signOut() on a page with the components", () => {
       waitUntil(
         new Promise<void>((resolve) => {
           setTimeout(() => {
-            seen.push(session.getState().status);
+            seen.push(session.get().data?.user ? "authenticated" : "unauthenticated");
             resolve();
           }, 300);
         }),
@@ -105,7 +105,10 @@ describe("signOut() on a page with the components", () => {
     try {
       await signOut();
 
-      expect([...seen, session.getState().status]).toEqual(["authenticated", "unauthenticated"]);
+      expect([...seen, session.get().data?.user ? "authenticated" : "unauthenticated"]).toEqual([
+        "authenticated",
+        "unauthenticated",
+      ]);
     } finally {
       document.removeEventListener("zitadel-signout", listener);
     }

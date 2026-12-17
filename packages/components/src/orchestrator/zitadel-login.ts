@@ -29,7 +29,7 @@ import {
   HttpGoneError,
   HttpNotFoundError,
 } from "@zitadel/api/runtime/fetch";
-import { SessionStore } from "../session/session-store.js";
+import { Session } from "../state/domains/session/index.js";
 import { zitadelTrustmarkInnerHtml } from "../internal/attribution-markup.js";
 import type { Liquid, Template } from "liquidjs";
 import { Task, TaskStatus } from "@lit/task";
@@ -1473,7 +1473,7 @@ export class ZitadelLogin extends ZitadelSurface {
         "<zitadel-login>",
       );
       await exchangeSession(client, cfg, { handoff_token: handoffToken });
-      void SessionStore.of(cfg).signedIn();
+      void Session.of(cfg).signIn();
       const destination = target();
       this.navigateTo(destination);
     } catch (error) {

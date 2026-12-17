@@ -5,8 +5,8 @@ import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 
 import type { resolveApi } from "./resolve-api.js";
 import { emit } from "../internal/emit.js";
-import { isHttpUrl, REFUSED } from "../internal/sign-out-target.js";
-import { type SessionState, SessionStatus, SessionStore } from "../session/session-store.js";
+import { REFUSED } from "../internal/sign-out-target.js";
+import { Session, type SessionSnapshot } from "../state/domains/session/index.js";
 
 type Resolved = ReturnType<typeof resolveApi>;
 
@@ -68,7 +68,7 @@ export class SessionController implements ReactiveController {
    * The session store this attachment of the host shows. It is set once a project resolves, at
    * connect time or after a framework assigns `project`.
    */
-  private store?: SessionStore;
+  private session?: Session;
 
   /**
    * Stops hearing {@link SessionController.page}.
@@ -143,7 +143,7 @@ export class SessionController implements ReactiveController {
   hostDisconnected(): void {
     this.unsubscribe?.();
     this.unsubscribe = undefined;
-    this.store = undefined;
+    this.session = undefined;
     document.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
   }
 
@@ -184,13 +184,13 @@ export class SessionController implements ReactiveController {
    * @returns Whether `redirectTo` was refused after a sign-out that succeeded.
    */
   async signOut(redirectTo: string): Promise<boolean> {
-    const allowed = isHttpUrl(redirectTo);
+    const allowed = Session.allows(redirectTo);
     this.loading = true;
     this.errorMessage = "";
     this.refused = !allowed;
     this.host.requestUpdate();
     try {
-      await SessionStore.of(this.resolve().project).signOut({
+      await Session.of(this.resolve().project).signOut({
         redirectTo: redirectTo && allowed ? redirectTo : undefined,
         target: this.host,
         detail: { display: this.display, identifier: this.identifier },
@@ -217,22 +217,22 @@ export class SessionController implements ReactiveController {
    * detached, already subscribed or has no project yet.
    */
   private attach(): void {
-    if (!this.host.isConnected || this.store) {
+    if (!this.host.isConnected || this.session) {
       return;
     }
-    let store: SessionStore;
+    let session: Session;
     try {
-      store = SessionStore.of(this.resolve().project);
+      session = Session.of(this.resolve().project);
     } catch {
       return;
     }
-    this.store = store;
+    this.session = session;
     this.reported = null;
-    this.unsubscribe = store.subscribe((state) => {
-      this.apply(state);
+    this.unsubscribe = session.subscribe(() => {
+      this.apply(session.get());
     });
-    void store.revalidate();
-    this.apply(store.getState());
+    void session.revalidate();
+    this.apply(session.get());
   }
 
   /**
@@ -240,30 +240,31 @@ export class SessionController implements ReactiveController {
    *
    * @param state - The session store's state.
    */
-  private apply(state: SessionState): void {
+  private apply(snapshot: SessionSnapshot): void {
+    const user = snapshot.data?.user ?? null;
     if (this.refused) {
-      return;
+      if (!user || user.user_id === this.userId) {
+        return;
+      }
+      this.refused = false;
+      this.errorMessage = "";
     }
-    if (state.status === SessionStatus.Authenticated) {
-      this.show(state.session, false);
-    } else if (state.status === SessionStatus.Unauthenticated) {
-      this.show(null, true);
-    } else if (state.status === SessionStatus.OtherProject) {
-      this.show(null, false);
+    if (snapshot.data) {
+      this.show(user, !user && !snapshot.data.otherProject);
     }
-    if (state.error === null) {
+    if (snapshot.status !== "failed") {
       this.reported = null;
-      if (this.errorMessage === FAILURE_MESSAGE.load && !state.isRefreshing) {
+      if (this.errorMessage === FAILURE_MESSAGE.load && !snapshot.refreshing) {
         this.errorMessage = "";
         this.host.requestUpdate();
       }
       return;
     }
-    if (state.isRefreshing || state.error === this.reported) {
+    if (snapshot.refreshing || snapshot.error === this.reported) {
       return;
     }
-    this.reported = state.error;
-    const detail = sessionErrorDetail(state.error, "load");
+    this.reported = snapshot.error;
+    const detail = sessionErrorDetail(snapshot.error, "load");
     this.errorMessage = detail.message;
     this.host.requestUpdate();
     void emit(this.host, "zitadel-session-error", detail);
@@ -276,7 +277,7 @@ export class SessionController implements ReactiveController {
    * @param session - The session to show, or `null` for nobody.
    * @param noSession - Whether the server answered that there is no session for this host.
    */
-  private show(session: SessionState["session"], noSession: boolean): void {
+  private show(session: NonNullable<SessionSnapshot["data"]>["user"], noSession: boolean): void {
     const display = session?.user?.display ?? "";
     const identifier = session?.user?.identifier ?? "";
     const userId = session?.user_id ?? "";

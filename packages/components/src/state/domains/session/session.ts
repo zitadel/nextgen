@@ -1,13 +1,59 @@
-import { getClient, type ZitadelProject } from "@zitadel/api/config";
+import { getClient, type ZitadelProject, ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
 import { AuthUnauthorizedError, SessNotFoundError } from "@zitadel/api/generated/errors";
+import type { ZitadelClient } from "@zitadel/api/runtime/client";
 
 import { emit } from "../../../internal/emit.js";
+import { leavesDocument } from "../../../internal/leaves-document.js";
+import { isHttpUrl } from "../../../internal/sign-out-target.js";
 import {
   getSession,
   revokeSession,
   type SessionIdentity,
 } from "../../../orchestrator/api-client.js";
+import { SessionBroadcast } from "../../../session/broadcast.js";
 import { Store } from "../../store/index.js";
+
+/**
+ * Who the session cookie belongs to, as far as one project is concerned. `user` is `null` when
+ * nobody is signed in, and also when the cookie belongs to another project (`otherProject`).
+ */
+export type SessionData = {
+  readonly user: SessionIdentity | null;
+  readonly otherProject: boolean;
+};
+
+/**
+ * What the page knows about a session right now.
+ */
+export type SessionSnapshot = ReturnType<Session["get"]>;
+
+/**
+ * The project a session belongs to. `platform` marks the platform's own session.
+ */
+export type SessionProject = ZitadelProject & { readonly platform?: boolean };
+
+/**
+ * The options of {@link Session.signOut}. All of them are optional.
+ */
+export type SignOutOptions = {
+  /**
+   * Where to go afterwards. When unset or empty, the page stays where it is.
+   */
+  readonly redirectTo?: string | undefined;
+  /**
+   * Where `zitadel-signout` fires. Defaults to `document`, which also replaces an element that has
+   * left the page.
+   */
+  readonly target?: EventTarget | undefined;
+  /**
+   * The detail of `zitadel-signout`, next to `waitUntil`.
+   */
+  readonly detail?: { readonly display: string; readonly identifier: string } | undefined;
+  /**
+   * Fires `zitadel-signout` also when there was no session to end, as the sign-out buttons do.
+   */
+  readonly always?: boolean | undefined;
+};
 
 /**
  * What the other tabs can be told about the session.
@@ -15,62 +61,222 @@ import { Store } from "../../store/index.js";
 type SessionChange = "signed-in" | "signed-out";
 
 /**
+ * The data of a project nobody is signed in to.
+ */
+const NOBODY: SessionData = Object.freeze({
+  user: null,
+  otherProject: false,
+});
+
+/**
+ * Where the page keeps its sessions, one per project, shared by every copy of this module.
+ */
+const SLOT = Symbol.for("@zitadel/components/sessions");
+
+/**
  * Everything about the signed-in session of one project. The business logic is here. Holding the
  * data is left to a generic {@link Store}.
  */
 export class Session {
-  private readonly project: ZitadelProject;
+  private readonly client: ZitadelClient;
 
-  private readonly store: Store<SessionIdentity | null, SessionChange>;
+  private readonly project: SessionProject;
+
+  private readonly store: Store<SessionData, SessionChange>;
+
+  private revoking: Promise<boolean> | null = null;
+
+  private finishing: { redirectTo: string } | null = null;
 
   /**
+   * A page uses {@link Session.of}. A test builds its own.
+   *
    * @param project - The project whose session this is.
+   * @param events - Where `zitadel-session-changed` arrives.
+   * @param timeoutMs - How long one request may take before it fails.
    */
-  constructor(project: ZitadelProject) {
+  constructor(project: SessionProject, events: EventTarget, timeoutMs = 10_000) {
     this.project = project;
-    this.store = new Store({
+    this.client = getClient(project).with({ timeoutMs });
+    this.store = new Store<SessionData, SessionChange>({
       fetch: async () => {
         try {
-          return await getSession(getClient(project), project);
+          const session = await getSession(this.client, project);
+          if (session === null) {
+            return Object.freeze({ user: null, otherProject: true });
+          }
+          return session.user_id ? Object.freeze({ user: session, otherProject: false }) : NOBODY;
         } catch (error) {
           if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) {
-            return null;
+            return NOBODY;
           }
           throw error;
         }
       },
-      plugins: [Store.broadcast<SessionChange>(`zitadel-session:${project.projectId}`)],
+      plugins: [
+        Store.broadcast<SessionChange>({
+          listen: (listener) => {
+            events.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, listener);
+            return () => {
+              events.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, listener);
+            };
+          },
+          send: (message) => {
+            SessionBroadcast.shared()?.announce(message);
+          },
+        }),
+      ],
     });
   }
 
   /**
-   * Who is signed in, as a nanostores atom. `data` is `null` when nobody is.
-   */
-  get user() {
-    return this.store.snapshot;
-  }
-
-  /**
-   * Signs in.
+   * Returns the page's session of `project`, creating it on first use.
    *
-   * @param exchange - Turns the finished login into the session cookie.
+   * @param project - The project whose session to return.
+   * @returns The same session for the same project, reached the same way.
    */
-  signIn(exchange: () => Promise<void>): Promise<void> {
-    return this.store.mutate(exchange, "signed-in");
-  }
-
-  /**
-   * Signs out, lets the page react, and then goes to `redirectTo` if there is one.
-   *
-   * @param options - Where to go afterwards.
-   */
-  async signOut(options: { readonly redirectTo?: string } = {}): Promise<void> {
-    await this.store.mutate(async () => {
-      await revokeSession(getClient(this.project), this.project);
-      await emit(document, "zitadel-signout", {}, { waitForListeners: true });
-    }, "signed-out");
-    if (options.redirectTo) {
-      window.location.assign(options.redirectTo);
+  static of(project: SessionProject): Session {
+    const slots = globalThis as Record<symbol, Map<string, Session> | undefined>;
+    const sessions = slots[SLOT] ?? new Map<string, Session>();
+    slots[SLOT] = sessions;
+    const key = JSON.stringify([
+      project.projectId,
+      (project.proxyPath ?? "").replace(/\/+$/, ""),
+      project.platform === true,
+    ]);
+    const known = sessions.get(key);
+    if (known) {
+      return known;
     }
+    SessionBroadcast.shared();
+    const session = new Session(project, document);
+    sessions.set(key, session);
+    return session;
+  }
+
+  /**
+   * Whether a redirect target is safe to navigate to.
+   *
+   * @param url - The target, or `""` for none.
+   * @returns `true` for no target and for an http or https one.
+   */
+  static allows(url: string): boolean {
+    return isHttpUrl(url);
+  }
+
+  /**
+   * @returns What the page knows now, the same object until it changes.
+   */
+  get() {
+    const snapshot = this.store.snapshot.value;
+    if (snapshot === undefined) {
+      throw new Error("A session store always holds a snapshot.");
+    }
+    return snapshot;
+  }
+
+  /**
+   * @param listener - Called after each change.
+   * @returns The function that stops listening.
+   */
+  subscribe(listener: () => void): () => void {
+    return this.store.snapshot.listen(listener);
+  }
+
+  /**
+   * Reads the session again and shows that it does. It never rejects.
+   */
+  refresh(): Promise<void> {
+    return this.store.refresh();
+  }
+
+  /**
+   * Checks the answer again without showing that it does. A component calls this when it mounts.
+   */
+  revalidate(): Promise<void> {
+    return this.store.load();
+  }
+
+  /**
+   * Waits for an answer, reading one only if there is none. It never rejects.
+   */
+  settled(): Promise<void> {
+    return this.store.settled();
+  }
+
+  /**
+   * Signs in: forgets the previous user, tells the other tabs and reads the new user.
+   *
+   * @param exchange - Turns the finished login into the session cookie, if that is still to do.
+   */
+  signIn(exchange: () => Promise<void> = () => Promise.resolve()): Promise<void> {
+    return this.store.mutate(
+      async () => {
+        await exchange();
+        this.store.reset();
+      },
+      { messages: ["signed-in"] },
+    );
+  }
+
+  /**
+   * Signs out: ends the session, fires `zitadel-signout`, waits for its listeners, shows the user as
+   * signed out, tells the other tabs and goes to `redirectTo`. A page that is about to be left keeps
+   * showing what it showed.
+   *
+   * Calls made at the same time share one request. A call that ends nothing while another one is
+   * still waiting for listeners hands its `redirectTo` to that one and leaves the rest to it.
+   *
+   * @param options - Where to fire the event and where to go afterwards.
+   * @returns `true` when this call ended a session.
+   * @throws When the session could not be ended. Nothing changes then.
+   */
+  async signOut(options: SignOutOptions = {}): Promise<boolean> {
+    const asked = this.get();
+    const first = this.revoking === null;
+    const revoking =
+      this.revoking ??
+      revokeSession(this.client, this.project).finally(() => {
+        this.revoking = null;
+      });
+    this.revoking = revoking;
+    const ended = (await revoking) && first;
+    if (!ended && !options.always && this.finishing) {
+      this.finishing.redirectTo = options.redirectTo || this.finishing.redirectTo;
+      return false;
+    }
+    const { target } = options;
+    const run = { redirectTo: options.redirectTo ?? "" };
+    const host = !target || (target instanceof Node && !target.isConnected) ? document : target;
+    this.finishing ??= run;
+    try {
+      await this.store.mutate(
+        async () => {
+          if (ended || options.always) {
+            const detail = options.detail ?? { display: "", identifier: "" };
+            await emit(host, "zitadel-signout", detail, { waitForListeners: true });
+          }
+        },
+        {
+          messages: ended ? ["signed-out"] : [],
+          result: () => {
+            if (!ended && this.get() !== asked) {
+              return undefined;
+            }
+            return run.redirectTo && leavesDocument(run.redirectTo)
+              ? this.store.snapshot.value?.data
+              : NOBODY;
+          },
+        },
+      );
+    } finally {
+      if (this.finishing === run) {
+        this.finishing = null;
+      }
+    }
+    if (run.redirectTo) {
+      window.location.href = run.redirectTo;
+    }
+    return ended;
   }
 }

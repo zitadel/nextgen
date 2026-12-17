@@ -106,9 +106,7 @@ describe("<zitadel-logout>", () => {
   });
 
   afterEach(() => {
-    delete (globalThis as Record<symbol, unknown>)[
-      Symbol.for("@zitadel/components/session-stores")
-    ];
+    delete (globalThis as Record<symbol, unknown>)[Symbol.for("@zitadel/components/sessions")];
     host.innerHTML = "";
     if (originalLocation) {
       Object.defineProperty(window, "location", originalLocation);

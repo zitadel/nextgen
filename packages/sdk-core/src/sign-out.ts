@@ -1,5 +1,5 @@
 import { getZitadelConfig } from "@zitadel/api/config";
-import { isHttpUrl, SessionStore } from "@zitadel/components/session";
+import { Session } from "@zitadel/components/session";
 
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
@@ -42,15 +42,12 @@ export interface ZitadelSignOutOptions {
  * ends nothing gets there without reading the session, so a call from a session subscriber does not
  * loop, also not while the session cannot be read.
  *
- * Calls made while a revoke is in flight share it. A call made while the first one still waits for
- * listener work resolves without waiting for that work, and leaves the navigation to the first
- * call, which goes to the `redirectTo` that was passed last by a call that succeeded.
+ * Calls made at the same time share one revoke.
  *
  * It runs in the browser only.
  *
  * @param options - Where to go once signed out.
- * @returns Once the session is revoked and, for the first of overlapping calls, any navigation has
- * started.
+ * @returns Once the session is revoked and any navigation has started.
  * @throws `ZitadelRuntimeError`, as a rejection, with the code `E_ZITADEL_SIGN_OUT_FAILED` when the
  * session could not be revoked (the `cause` says why), `E_ZITADEL_NAVIGATION_REFUSED` when
  * `redirectTo` is not an http(s) target, `E_ZITADEL_SIGN_OUT_NO_PROJECT` before
@@ -73,7 +70,7 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
   }
 
   const { redirectTo } = options;
-  if (redirectTo && !isHttpUrl(redirectTo)) {
+  if (redirectTo && !Session.allows(redirectTo)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_NAVIGATION_REFUSED",
       "signOut() refused to navigate: redirectTo must use http or https.",
@@ -89,7 +86,7 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
   }
 
   try {
-    await SessionStore.of(project).signOut({ redirectTo });
+    await Session.of(project).signOut({ redirectTo });
   } catch (error) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_SIGN_OUT_FAILED",

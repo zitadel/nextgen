@@ -9612,9 +9612,9 @@
             },
             {
               "kind": "field",
-              "name": "store",
+              "name": "session",
               "type": {
-                "text": "SessionStore | undefined"
+                "text": "Session | undefined"
               },
               "privacy": "private",
               "description": "The session store this attachment of the host shows. It is set once a project resolves, at\nconnect time or after a framework assigns `project`."
@@ -9787,11 +9787,14 @@
               },
               "parameters": [
                 {
-                  "name": "state",
+                  "name": "snapshot",
                   "type": {
-                    "text": "SessionState"
-                  },
-                  "description": "The session store's state."
+                    "text": "SessionSnapshot"
+                  }
+                },
+                {
+                  "description": "The session store's state.",
+                  "name": "state"
                 }
               ],
               "description": "Renders what the session store says."
@@ -9809,7 +9812,7 @@
                 {
                   "name": "session",
                   "type": {
-                    "text": "SessionState[\"session\"]"
+                    "text": "NonNullable<SessionSnapshot[\"data\"]>[\"user\"]"
                   },
                   "description": "The session to show, or `null` for nobody."
                 },
@@ -13328,540 +13331,69 @@
     },
     {
       "kind": "javascript-module",
-      "path": "src/session/latest-task.ts",
-      "declarations": [
-        {
-          "kind": "class",
-          "description": "Runs tasks of which only the newest counts. Starting a task, or calling\nLatestTask.cancel, makes every earlier task stale, and a stale task must not apply its\nresult. Everybody who waits is released by the newest task, so nobody waits for a stale one.",
-          "name": "LatestTask",
-          "members": [
-            {
-              "kind": "field",
-              "name": "run",
-              "type": {
-                "text": "Run | null"
-              },
-              "privacy": "private",
-              "default": "null"
-            },
-            {
-              "kind": "field",
-              "name": "marker",
-              "type": {
-                "text": "object | null"
-              },
-              "description": "Identifies the newest task. It is a different object after every start and every cancel.",
-              "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "running",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Whether a task is running.",
-              "readonly": true
-            },
-            {
-              "kind": "method",
-              "name": "idle",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "Resolves once no task is running."
-            },
-            {
-              "kind": "method",
-              "name": "start",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "task",
-                  "type": {
-                    "text": "(isLatest: () => boolean) => Promise<void>"
-                  },
-                  "description": "The work. It calls `isLatest` before it applies anything, and handles its own errors."
-                }
-              ],
-              "description": "Starts a task and makes it the newest one."
-            },
-            {
-              "kind": "method",
-              "name": "cancel",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "description": "Makes the running task stale and releases everybody who waits for it."
-            }
-          ]
-        }
-      ],
-      "exports": [
-        {
-          "kind": "js",
-          "name": "LatestTask",
-          "declaration": {
-            "name": "LatestTask",
-            "module": "src/session/latest-task.ts"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/session/next/actions/sign-in.ts",
-      "declarations": [
-        {
-          "kind": "function",
-          "name": "signIn",
-          "return": {
-            "type": {
-              "text": "Promise<void>"
-            }
-          },
-          "parameters": [
-            {
-              "name": "store",
-              "type": {
-                "text": "SessionStore"
-              },
-              "description": "The session store."
-            },
-            {
-              "name": "exchange",
-              "type": {
-                "text": "() => Promise<void>"
-              },
-              "description": "Turns the finished login into the session cookie."
-            }
-          ],
-          "description": "Signs in."
-        }
-      ],
-      "exports": [
-        {
-          "kind": "js",
-          "name": "signIn",
-          "declaration": {
-            "name": "signIn",
-            "module": "src/session/next/actions/sign-in.ts"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/session/next/actions/sign-out.ts",
-      "declarations": [
-        {
-          "kind": "function",
-          "name": "signOut",
-          "return": {
-            "type": {
-              "text": "Promise<void>"
-            }
-          },
-          "parameters": [
-            {
-              "name": "store",
-              "type": {
-                "text": "SessionStore"
-              },
-              "description": "The session store."
-            },
-            {
-              "name": "project",
-              "type": {
-                "text": "ZitadelProject"
-              },
-              "description": "The project to sign out of."
-            },
-            {
-              "name": "options",
-              "default": "{}",
-              "type": {
-                "text": "{ readonly redirectTo?: string }"
-              },
-              "description": "Where to go afterwards."
-            }
-          ],
-          "description": "Signs out: ends the session, lets the page react, then goes to `redirectTo` if there is one. The\nstore reads the session again and tells the other tabs."
-        }
-      ],
-      "exports": [
-        {
-          "kind": "js",
-          "name": "signOut",
-          "declaration": {
-            "name": "signOut",
-            "module": "src/session/next/actions/sign-out.ts"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/session/next/session.ts",
-      "declarations": [
-        {
-          "kind": "function",
-          "name": "createSessionStore",
-          "return": {
-            "type": {
-              "text": ""
-            }
-          },
-          "parameters": [
-            {
-              "name": "project",
-              "type": {
-                "text": "ZitadelProject"
-              },
-              "description": "The project whose session to hold."
-            }
-          ],
-          "description": "Builds the session store of a project. This is the only place that knows how it is put together."
-        }
-      ],
-      "exports": [
-        {
-          "kind": "js",
-          "name": "createSessionStore",
-          "declaration": {
-            "name": "createSessionStore",
-            "module": "src/session/next/session.ts"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/session/next/store/broadcasting-store.ts",
-      "declarations": [
-        {
-          "kind": "class",
-          "description": "Wraps any store and adds other tabs to it: a message from another tab reads the data again, and a\nmutation can send one. Everything else goes straight to the wrapped store.",
-          "name": "BroadcastingStore",
-          "members": [
-            {
-              "kind": "field",
-              "name": "inner",
-              "type": {
-                "text": "Store<T>"
-              },
-              "privacy": "private",
-              "readonly": true,
-              "default": "inner"
-            },
-            {
-              "kind": "field",
-              "name": "channel",
-              "type": {
-                "text": "BroadcastChannel"
-              },
-              "privacy": "private",
-              "readonly": true,
-              "default": "new BroadcastChannel(name)"
-            },
-            {
-              "kind": "method",
-              "name": "get",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "subscribe",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "listener",
-                  "type": {
-                    "text": "(snapshot: Snapshot<T>) => void"
-                  },
-                  "description": "Called now, and after each change."
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "refresh",
-              "return": {
-                "type": {
-                  "text": "Promise<void>"
-                }
-              },
-              "description": "Reads the data again, in this tab only."
-            },
-            {
-              "kind": "method",
-              "name": "mutate",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "action",
-                  "type": {
-                    "text": "() => Promise<R>"
-                  },
-                  "description": "The change."
-                },
-                {
-                  "name": "options",
-                  "default": "{}",
-                  "type": {
-                    "text": "BroadcastOptions<M>"
-                  },
-                  "description": "Whether to tell the other tabs, and what."
-                }
-              ]
-            }
-          ]
-        }
-      ],
-      "exports": [
-        {
-          "kind": "js",
-          "name": "BroadcastingStore",
-          "declaration": {
-            "name": "BroadcastingStore",
-            "module": "src/session/next/store/broadcasting-store.ts"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/session/next/store/query-store.ts",
-      "declarations": [
-        {
-          "kind": "class",
-          "description": "The base store: a nanostores atom filled by one fetch function. It knows nothing about sessions,\ntabs or events.",
-          "name": "QueryStore",
-          "members": [
-            {
-              "kind": "field",
-              "name": "state",
-              "privacy": "private",
-              "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "fetcher",
-              "type": {
-                "text": "() => Promise<T>"
-              },
-              "privacy": "private",
-              "readonly": true,
-              "default": "fetcher"
-            },
-            {
-              "kind": "field",
-              "name": "request",
-              "type": {
-                "text": "Promise<T> | null"
-              },
-              "privacy": "private",
-              "default": "null"
-            },
-            {
-              "kind": "method",
-              "name": "get",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              }
-            },
-            {
-              "kind": "method",
-              "name": "subscribe",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "listener",
-                  "type": {
-                    "text": "(snapshot: Snapshot<T>) => void"
-                  },
-                  "description": "Called now, and after each change."
-                }
-              ]
-            },
-            {
-              "kind": "method",
-              "name": "refresh",
-              "return": {
-                "type": {
-                  "text": "Promise<void>"
-                }
-              },
-              "description": "Reads the data again. If a newer read starts before this one answers, this answer is dropped."
-            },
-            {
-              "kind": "method",
-              "name": "mutate",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "action",
-                  "type": {
-                    "text": "() => Promise<R>"
-                  },
-                  "description": "The change."
-                }
-              ]
-            }
-          ]
-        }
-      ],
-      "exports": [
-        {
-          "kind": "js",
-          "name": "QueryStore",
-          "declaration": {
-            "name": "QueryStore",
-            "module": "src/session/next/store/query-store.ts"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/session/next/store/store.ts",
+      "path": "src/state/domains/session/index.ts",
       "declarations": [],
-      "exports": []
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/session/observable-value.ts",
-      "declarations": [
-        {
-          "kind": "class",
-          "description": "A value that tells its subscribers when it is replaced.",
-          "name": "ObservableValue",
-          "members": [
-            {
-              "kind": "field",
-              "name": "listeners",
-              "privacy": "private",
-              "readonly": true,
-              "default": "new Set<(value: T) => void>()"
-            },
-            {
-              "kind": "field",
-              "name": "equals",
-              "type": {
-                "text": "(left: T, right: T) => boolean"
-              },
-              "privacy": "private",
-              "readonly": true,
-              "default": "equals"
-            },
-            {
-              "kind": "field",
-              "name": "held",
-              "type": {
-                "text": "T"
-              },
-              "privacy": "private",
-              "default": "initial"
-            },
-            {
-              "kind": "field",
-              "name": "value",
-              "type": {
-                "text": "T"
-              },
-              "description": "The value held now. It is the same object until it is replaced.",
-              "readonly": true
-            },
-            {
-              "kind": "method",
-              "name": "set",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "parameters": [
-                {
-                  "name": "value",
-                  "type": {
-                    "text": "T"
-                  },
-                  "description": "The new value."
-                }
-              ],
-              "description": "Replaces the value and tells the subscribers. A subscriber that throws does not stop the others."
-            },
-            {
-              "kind": "method",
-              "name": "subscribe",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "listener",
-                  "type": {
-                    "text": "(value: T) => void"
-                  },
-                  "description": "Called with the new value."
-                }
-              ],
-              "description": "Calls `listener` after each replacement."
-            }
-          ]
-        }
-      ],
       "exports": [
         {
           "kind": "js",
-          "name": "ObservableValue",
+          "name": "Session",
           "declaration": {
-            "name": "ObservableValue",
-            "module": "src/session/observable-value.ts"
+            "name": "Session",
+            "module": "./session.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionData",
+          "declaration": {
+            "name": "SessionData",
+            "module": "./session.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionProject",
+          "declaration": {
+            "name": "SessionProject",
+            "module": "./session.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionSnapshot",
+          "declaration": {
+            "name": "SessionSnapshot",
+            "module": "./session.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SignOutOptions",
+          "declaration": {
+            "name": "SignOutOptions",
+            "module": "./session.js"
           }
         }
       ]
     },
     {
       "kind": "javascript-module",
-      "path": "src/session/session-api.ts",
+      "path": "src/state/domains/session/session.ts",
       "declarations": [
         {
           "kind": "class",
-          "description": "The server calls for one project's session. It keeps no state.",
-          "name": "SessionApi",
+          "description": "Everything about the signed-in session of one project. The business logic is here. Holding the\ndata is left to a generic Store.",
+          "name": "Session",
           "members": [
+            {
+              "kind": "field",
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "privacy": "private",
+              "readonly": true
+            },
             {
               "kind": "field",
               "name": "project",
@@ -13874,262 +13406,28 @@
             },
             {
               "kind": "field",
-              "name": "client",
+              "name": "store",
               "type": {
-                "text": "ZitadelClient"
-              },
-              "privacy": "private",
-              "readonly": true
-            },
-            {
-              "kind": "method",
-              "name": "read",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "Asks the server who is signed in."
-            },
-            {
-              "kind": "method",
-              "name": "revoke",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "Asks the server to end the session."
-            }
-          ]
-        }
-      ],
-      "exports": [
-        {
-          "kind": "js",
-          "name": "SessionApi",
-          "declaration": {
-            "name": "SessionApi",
-            "module": "src/session/session-api.ts"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/session/session-state.ts",
-      "declarations": [
-        {
-          "kind": "variable",
-          "name": "SessionStatus",
-          "type": {
-            "text": "{\n  /**\n   * No answer has arrived yet.\n   */\n  Loading: \"loading\",\n  /**\n   * Somebody is signed in.\n   */\n  Authenticated: \"authenticated\",\n  /**\n   * Nobody is signed in.\n   */\n  Unauthenticated: \"unauthenticated\",\n  /**\n   * The cookie holds a live session of another project, so there is nobody to show here.\n   */\n  OtherProject: \"other-project\",\n  /**\n   * No read has ever answered.\n   */\n  Error: \"error\",\n}"
-          },
-          "default": "{ /** * No answer has arrived yet. */ Loading: \"loading\", /** * Somebody is signed in. */ Authenticated: \"authenticated\", /** * Nobody is signed in. */ Unauthenticated: \"unauthenticated\", /** * The cookie holds a live session of another project, so there is nobody to show here. */ OtherProject: \"other-project\", /** * No read has ever answered. */ Error: \"error\", }",
-          "description": "Where a session stands."
-        },
-        {
-          "kind": "class",
-          "description": "What the page knows about one project's session. A state is never changed, only replaced.",
-          "name": "SessionState",
-          "members": [
-            {
-              "kind": "field",
-              "name": "status",
-              "type": {
-                "text": "SessionStatus"
-              },
-              "readonly": true,
-              "description": "Where the session stands.",
-              "default": "status"
-            },
-            {
-              "kind": "field",
-              "name": "session",
-              "type": {
-                "text": "SessionIdentity | null"
-              },
-              "readonly": true,
-              "description": "The session, or `null` unless somebody is signed in.",
-              "default": "session"
-            },
-            {
-              "kind": "field",
-              "name": "error",
-              "type": {
-                "text": "unknown"
-              },
-              "readonly": true,
-              "description": "What the latest read failed with, or `null`.",
-              "default": "error"
-            },
-            {
-              "kind": "field",
-              "name": "isRefreshing",
-              "type": {
-                "text": "boolean"
-              },
-              "readonly": true,
-              "description": "Whether a read is running over this answer.",
-              "default": "isRefreshing"
-            },
-            {
-              "kind": "field",
-              "name": "loading",
-              "static": true,
-              "readonly": true,
-              "description": "The state before any answer has arrived."
-            },
-            {
-              "kind": "field",
-              "name": "signedOut",
-              "static": true,
-              "readonly": true,
-              "description": "The state of a project nobody is signed in to."
-            },
-            {
-              "kind": "field",
-              "name": "otherProject",
-              "static": true,
-              "readonly": true,
-              "description": "The state of a project while the cookie belongs to another project."
-            },
-            {
-              "kind": "method",
-              "name": "authenticated",
-              "static": true,
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "session",
-                  "type": {
-                    "text": "SessionIdentity"
-                  },
-                  "description": "The session the server returned."
-                }
-              ],
-              "description": "The state of a session somebody is signed in with."
-            },
-            {
-              "kind": "method",
-              "name": "equal",
-              "static": true,
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "left",
-                  "type": {
-                    "text": "SessionState"
-                  },
-                  "description": "One state."
-                },
-                {
-                  "name": "right",
-                  "type": {
-                    "text": "SessionState"
-                  },
-                  "description": "The other state."
-                }
-              ],
-              "description": "Whether two states say the same thing."
-            },
-            {
-              "kind": "method",
-              "name": "refreshing",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "This state while a read is running over it. There is nothing to refresh while loading."
-            },
-            {
-              "kind": "method",
-              "name": "failed",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "error",
-                  "type": {
-                    "text": "unknown"
-                  },
-                  "description": "What the read failed with."
-                }
-              ],
-              "description": "This state after a read failed. An answer the server gave earlier is kept."
-            }
-          ]
-        }
-      ],
-      "exports": [
-        {
-          "kind": "js",
-          "name": "SessionStatus",
-          "declaration": {
-            "name": "SessionStatus",
-            "module": "src/session/session-state.ts"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "SessionState",
-          "declaration": {
-            "name": "SessionState",
-            "module": "src/session/session-state.ts"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/session/session-store.ts",
-      "declarations": [
-        {
-          "kind": "class",
-          "description": "One project's session on the page.\n\nComponents and SDKs render SessionStore.getState and call the methods. All reading,\nordering, signing out and telling other tabs happens here.",
-          "name": "SessionStore",
-          "members": [
-            {
-              "kind": "field",
-              "name": "state",
-              "privacy": "private",
-              "readonly": true,
-              "default": "new ObservableValue(SessionState.loading, SessionState.equal)"
-            },
-            {
-              "kind": "field",
-              "name": "reads",
-              "privacy": "private",
-              "readonly": true,
-              "default": "new LatestTask()"
-            },
-            {
-              "kind": "field",
-              "name": "api",
-              "type": {
-                "text": "SessionApi"
+                "text": "Store<SessionData, SessionChange>"
               },
               "privacy": "private",
               "readonly": true,
-              "default": "new SessionApi(project, timeoutMs)"
+              "default": "new Store<SessionData, SessionChange>({ fetch: async () => { try { const session = await getSession(this.client, project); if (session === null) { return Object.freeze({ user: null, otherProject: true }); } return session.user_id ? Object.freeze({ user: session, otherProject: false }) : NOBODY; } catch (error) { if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) { return NOBODY; } throw error; } }, plugins: [ Store.broadcast<SessionChange>({ listen: (listener) => { events.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, listener); return () => { events.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, listener); }; }, send: (message) => { SessionBroadcast.shared()?.announce(message); }, }), ], })"
             },
             {
               "kind": "field",
-              "name": "round",
+              "name": "revoking",
               "type": {
-                "text": "SignOutRound | null"
+                "text": "Promise<boolean> | null"
+              },
+              "privacy": "private",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "finishing",
+              "type": {
+                "text": "{ redirectTo: string } | null"
               },
               "privacy": "private",
               "default": "null"
@@ -14149,20 +13447,39 @@
                   "type": {
                     "text": "SessionProject"
                   },
-                  "description": "The project whose store to return."
+                  "description": "The project whose session to return."
                 }
               ],
-              "description": "Returns the page's store of `project`, creating it on first use."
+              "description": "Returns the page's session of `project`, creating it on first use."
             },
             {
               "kind": "method",
-              "name": "getState",
+              "name": "allows",
+              "static": true,
               "return": {
                 "type": {
                   "text": ""
                 }
               },
-              "description": "Returns what the page knows now."
+              "parameters": [
+                {
+                  "name": "url",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The target, or `\"\"` for none."
+                }
+              ],
+              "description": "Whether a redirect target is safe to navigate to."
+            },
+            {
+              "kind": "method",
+              "name": "get",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              }
             },
             {
               "kind": "method",
@@ -14176,62 +13493,61 @@
                 {
                   "name": "listener",
                   "type": {
-                    "text": "(state: SessionState) => void"
+                    "text": "() => void"
                   },
-                  "description": "Called with the new state."
+                  "description": "Called after each change."
                 }
-              ],
-              "description": "Calls `listener` after each change."
+              ]
             },
             {
               "kind": "method",
               "name": "refresh",
               "return": {
                 "type": {
-                  "text": ""
+                  "text": "Promise<void>"
                 }
               },
-              "parameters": [
-                {
-                  "name": "options",
-                  "default": "{}",
-                  "type": {
-                    "text": "{ readonly quiet?: boolean }"
-                  },
-                  "description": "A `quiet` read does not set `isRefreshing`, and a quiet retry of a failed read\nthat fails again changes nothing, so a component can ask on mount without a render loop."
-                }
-              ],
-              "description": "Reads the session from the server. Of overlapping reads, only the newest is shown."
-            },
-            {
-              "kind": "method",
-              "name": "settled",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "Returns the answer the page already has, and reads only if there is none."
+              "description": "Reads the session again and shows that it does. It never rejects."
             },
             {
               "kind": "method",
               "name": "revalidate",
               "return": {
                 "type": {
-                  "text": ""
+                  "text": "Promise<void>"
                 }
               },
               "description": "Checks the answer again without showing that it does. A component calls this when it mounts."
             },
             {
               "kind": "method",
-              "name": "signedIn",
+              "name": "settled",
               "return": {
                 "type": {
-                  "text": ""
+                  "text": "Promise<void>"
                 }
               },
-              "description": "Tells the store that somebody just signed in. It tells the other tabs, forgets the previous user\nand reads the new one."
+              "description": "Waits for an answer, reading one only if there is none. It never rejects."
+            },
+            {
+              "kind": "method",
+              "name": "signIn",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "exchange",
+                  "default": "() => Promise.resolve()",
+                  "type": {
+                    "text": "() => Promise<void>"
+                  },
+                  "description": "Turns the finished login into the session cookie, if that is still to do."
+                }
+              ],
+              "description": "Signs in: forgets the previous user, tells the other tabs and reads the new user."
             },
             {
               "kind": "method",
@@ -14251,127 +13567,7 @@
                   "description": "Where to fire the event and where to go afterwards."
                 }
               ],
-              "description": "Signs out: ends the session, fires `zitadel-signout`, waits for its listeners, shows the user as\nsigned out, tells the other tabs and navigates."
-            }
-          ]
-        }
-      ],
-      "exports": [
-        {
-          "kind": "js",
-          "name": "isHttpUrl",
-          "declaration": {
-            "name": "isHttpUrl",
-            "module": "../internal/sign-out-target.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "SessionProject",
-          "declaration": {
-            "name": "SessionProject",
-            "module": "./session-api.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "SessionState",
-          "declaration": {
-            "name": "SessionState",
-            "module": "./session-state.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "SessionStatus",
-          "declaration": {
-            "name": "SessionStatus",
-            "module": "./session-state.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "SignOutOptions",
-          "declaration": {
-            "name": "SignOutOptions",
-            "module": "./sign-out.js"
-          }
-        },
-        {
-          "kind": "js",
-          "name": "SessionStore",
-          "declaration": {
-            "name": "SessionStore",
-            "module": "src/session/session-store.ts"
-          }
-        }
-      ]
-    },
-    {
-      "kind": "javascript-module",
-      "path": "src/session/sign-out.ts",
-      "declarations": [
-        {
-          "kind": "class",
-          "description": "The sign-outs that overlap in time.\n\nA second click, or a `signOut()` from a `zitadel-signout` listener, joins the round that is\nrunning, so the page changes and navigates once, after the last listener is done. Calls share the\nrequest that ends the session while it is in flight.",
-          "name": "SignOutRound",
-          "members": [
-            {
-              "kind": "field",
-              "name": "revoke",
-              "type": {
-                "text": "() => Promise<boolean>"
-              },
-              "privacy": "private",
-              "readonly": true,
-              "default": "revoke"
-            },
-            {
-              "kind": "field",
-              "name": "calls",
-              "type": {
-                "text": "readonly Promise<SignOutCall>[]"
-              },
-              "privacy": "private",
-              "default": "[]"
-            },
-            {
-              "kind": "field",
-              "name": "revoking",
-              "type": {
-                "text": "Promise<boolean> | null"
-              },
-              "privacy": "private",
-              "default": "null"
-            },
-            {
-              "kind": "method",
-              "name": "join",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "options",
-                  "type": {
-                    "text": "SignOutOptions"
-                  },
-                  "description": "Where to fire the event and where to go afterwards."
-                }
-              ],
-              "description": "Adds one sign-out to the round: ends the session and fires `zitadel-signout`."
-            },
-            {
-              "kind": "method",
-              "name": "outcome",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "description": "Waits until every call in the round is done, including calls that join while waiting."
+              "description": "Signs out: ends the session, fires `zitadel-signout`, waits for its listeners, shows the user as\nsigned out, tells the other tabs and goes to `redirectTo`. A page that is about to be left keeps\nshowing what it showed.\n\nCalls made at the same time share one request. A call that ends nothing while another one is\nstill waiting for listeners hands its `redirectTo` to that one and leaves the rest to it."
             }
           ],
           "events": [
@@ -14384,10 +13580,343 @@
       "exports": [
         {
           "kind": "js",
-          "name": "SignOutRound",
+          "name": "Session",
           "declaration": {
-            "name": "SignOutRound",
-            "module": "src/session/sign-out.ts"
+            "name": "Session",
+            "module": "src/state/domains/session/session.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/state/store/index.ts",
+      "declarations": [],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "Store",
+          "declaration": {
+            "name": "Store",
+            "module": "./store.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/state/store/plugin.ts",
+      "declarations": [],
+      "exports": []
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/state/store/plugins/broadcast.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "Keeps a store in step with the other tabs: a mutation's message is sent to them, and a message from\nthem makes the store read again.",
+          "name": "BroadcastPlugin",
+          "members": [
+            {
+              "kind": "field",
+              "name": "transport",
+              "type": {
+                "text": "Transport<M>"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "default": "transport"
+            },
+            {
+              "kind": "method",
+              "name": "start",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "refresh",
+                  "type": {
+                    "text": "() => void"
+                  },
+                  "description": "Makes the store read its data again."
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "changed",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "message",
+                  "type": {
+                    "text": "M"
+                  },
+                  "description": "Sent to the other tabs."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "BroadcastPlugin",
+          "declaration": {
+            "name": "BroadcastPlugin",
+            "module": "src/state/store/plugins/broadcast.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/state/store/plugins/focus.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "Makes a store read its data again when the user comes back to the tab.",
+          "name": "FocusPlugin",
+          "members": [
+            {
+              "kind": "method",
+              "name": "start",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "refresh",
+                  "type": {
+                    "text": "() => void"
+                  },
+                  "description": "Makes the store read its data again."
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "changed",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "A mutation means nothing to this plugin."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "FocusPlugin",
+          "declaration": {
+            "name": "FocusPlugin",
+            "module": "src/state/store/plugins/focus.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/state/store/store.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "A generic store of one piece of remote data. It knows how to read, share and re-read the data, and\nnothing about what the data is. Abilities such as talking to other tabs are added as plugins.",
+          "name": "Store",
+          "members": [
+            {
+              "kind": "field",
+              "name": "state",
+              "privacy": "private",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "fetcher",
+              "type": {
+                "text": "() => Promise<T>"
+              },
+              "privacy": "private",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "plugins",
+              "type": {
+                "text": "readonly Plugin<M>[]"
+              },
+              "privacy": "private",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "request",
+              "type": {
+                "text": "Promise<T> | null"
+              },
+              "privacy": "private",
+              "default": "null"
+            },
+            {
+              "kind": "method",
+              "name": "broadcast",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "transport",
+                  "type": {
+                    "text": "Transport<M>"
+                  },
+                  "description": "The line to the other tabs."
+                }
+              ],
+              "description": "The plugin that keeps a store in step with the other tabs."
+            },
+            {
+              "kind": "method",
+              "name": "refetchOnFocus",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "The plugin that reads again when the user comes back to the tab."
+            },
+            {
+              "kind": "field",
+              "name": "snapshot",
+              "type": {
+                "text": "ReadableAtom<Snapshot<T>>"
+              },
+              "description": "The snapshot as a nanostores atom, so any framework binding for nanostores works with it.",
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "load",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Reads the data, or joins the read that is already running. It does not show that it reads, and a\nretry of a read that never succeeded changes nothing if it fails again. It never rejects."
+            },
+            {
+              "kind": "method",
+              "name": "refresh",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Reads the data again and shows that it does. A read that is already running is dropped, because\nits answer is old. It never rejects."
+            },
+            {
+              "kind": "method",
+              "name": "idle",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Waits until no read is running, however many reads replace one another meanwhile."
+            },
+            {
+              "kind": "method",
+              "name": "settled",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Waits until no read is running, and reads if nothing was ever read successfully. It never\nrejects."
+            },
+            {
+              "kind": "method",
+              "name": "set",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "data",
+                  "type": {
+                    "text": "T"
+                  },
+                  "description": "The new data."
+                }
+              ],
+              "description": "Shows `data` as the answer. A read that is running is dropped."
+            },
+            {
+              "kind": "method",
+              "name": "reset",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Forgets the answer, so nothing is shown until the next read."
+            },
+            {
+              "kind": "method",
+              "name": "mutate",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "action",
+                  "type": {
+                    "text": "() => Promise<R>"
+                  },
+                  "description": "The change."
+                },
+                {
+                  "name": "options",
+                  "default": "{}",
+                  "type": {
+                    "text": "MutateOptions<T, M>"
+                  },
+                  "description": "What to tell the plugins, and what to show."
+                }
+              ],
+              "description": "Runs an action that changes the data on the server, then reads the data again, unless\n`options.result` already knows it."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "Store",
+          "declaration": {
+            "name": "Store",
+            "module": "src/state/store/store.ts"
           }
         }
       ]

@@ -1,39 +1,50 @@
 import type { Plugin } from "../plugin.js";
 
 /**
- * Connects a store to the other tabs of the site: a mutation's message is sent to them, and a message
- * from them makes the store read again.
+ * The line to the other tabs that a {@link BroadcastPlugin} uses.
+ *
+ * @typeParam M - The messages the tabs exchange.
+ */
+export interface Transport<M> {
+  /**
+   * @param listener - Called when another tab says that the data changed.
+   * @returns The function that stops listening.
+   */
+  listen(listener: () => void): () => void;
+  /**
+   * @param message - Sent to the other tabs.
+   */
+  send(message: M): void;
+}
+
+/**
+ * Keeps a store in step with the other tabs: a mutation's message is sent to them, and a message from
+ * them makes the store read again.
  *
  * @typeParam M - The messages the tabs exchange.
  */
 export class BroadcastPlugin<M> implements Plugin<M> {
-  private readonly name: string;
+  private readonly transport: Transport<M>;
 
   /**
-   * @param name - The name of the channel the tabs share.
+   * @param transport - The line to the other tabs.
    */
-  constructor(name: string) {
-    this.name = name;
+  constructor(transport: Transport<M>) {
+    this.transport = transport;
   }
 
   /**
    * @param refresh - Makes the store read its data again.
-   * @returns Closes the channel.
+   * @returns Stops listening.
    */
   start(refresh: () => void): () => void {
-    const channel = new BroadcastChannel(this.name);
-    channel.addEventListener("message", refresh);
-    return () => {
-      channel.close();
-    };
+    return this.transport.listen(refresh);
   }
 
   /**
    * @param message - Sent to the other tabs.
    */
   changed(message: M): void {
-    const channel = new BroadcastChannel(this.name);
-    channel.postMessage(message);
-    channel.close();
+    this.transport.send(message);
   }
 }

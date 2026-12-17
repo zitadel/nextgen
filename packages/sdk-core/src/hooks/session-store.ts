@@ -1,4 +1,4 @@
-import { type SessionState, SessionStatus, SessionStore } from "@zitadel/components/session";
+import { Session, type SessionSnapshot } from "@zitadel/components/session";
 
 import { getZitadelConfig, ZITADEL_CONFIGURED_EVENT, type ZitadelProject } from "../config.js";
 import type { ZitadelClientSession } from "../middleware.js";
@@ -207,31 +207,35 @@ function publishedSession(
  * @param state - The store's state.
  * @returns The snapshot to publish.
  */
-function snapshotOf(previous: ZitadelSessionSnapshot, state: SessionState): ZitadelSessionSnapshot {
-  if (state.status === SessionStatus.Loading) {
+function snapshotOf(
+  previous: ZitadelSessionSnapshot,
+  state: SessionSnapshot,
+): ZitadelSessionSnapshot {
+  if (state.status === "loading") {
     return loading;
   }
-  const { session, isRefreshing } = state;
-  const answer: ZitadelSessionSnapshot = session?.user_id
+  const user = state.data?.user ?? null;
+  const isRefreshing = state.refreshing;
+  const answer: ZitadelSessionSnapshot = user?.user_id
     ? {
         status: "authenticated",
         session: {
-          userId: session.user_id,
-          identifier: session.user?.identifier ?? null,
-          identifierProperty: session.user?.identifier_property ?? null,
-          display: session.user?.display ?? null,
+          userId: user.user_id,
+          identifier: user.user?.identifier ?? null,
+          identifierProperty: user.user?.identifier_property ?? null,
+          display: user.user?.display ?? null,
         },
         error: null,
         isRefreshing,
       }
     : {
-        status: state.status === SessionStatus.Error ? "error" : "unauthenticated",
+        status: state.data === undefined ? "error" : "unauthenticated",
         session: null,
         error: null,
         isRefreshing,
       };
   const next =
-    state.error === null
+    state.status !== "failed"
       ? answer
       : { ...failedSession(answer, { reason: "read_failed", error: state.error }), isRefreshing };
   return Object.freeze(publishedSession(previous, next));
@@ -246,10 +250,10 @@ class SessionView implements ZitadelSessionStore {
 
   private readonly listeners = new Set<(snapshot: ZitadelSessionSnapshot) => void>();
 
-  private store: SessionStore | null = null;
+  private session: Session | null = null;
 
   private shown: {
-    readonly state: SessionState | null;
+    readonly state: SessionSnapshot | null;
     readonly snapshot: ZitadelSessionSnapshot;
   } = {
     state: null,
@@ -262,7 +266,7 @@ class SessionView implements ZitadelSessionStore {
   constructor(source: ZitadelSessionStoreSource) {
     this.source = source;
     source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, () => {
-      if (!this.store && this.shown.snapshot.error?.code === "session.no_project") {
+      if (!this.session && this.shown.snapshot.error?.code === "session.no_project") {
         void this.refresh();
       }
     });
@@ -274,7 +278,7 @@ class SessionView implements ZitadelSessionStore {
    * @returns The current snapshot.
    */
   readonly getSnapshot = (): ZitadelSessionSnapshot => {
-    const state = this.store?.getState() ?? null;
+    const state = this.session?.get() ?? null;
     if (state !== null && state !== this.shown.state) {
       this.shown = {
         state,
@@ -335,9 +339,9 @@ class SessionView implements ZitadelSessionStore {
    *
    * @returns The store, or `null` while no project is known.
    */
-  connect(): SessionStore | null {
-    if (this.store) {
-      return this.store;
+  connect(): Session | null {
+    if (this.session) {
+      return this.session;
     }
     const project = this.source.config();
     if (!project?.projectId) {
@@ -355,9 +359,9 @@ class SessionView implements ZitadelSessionStore {
     }
     const store =
       this.source.events === document
-        ? SessionStore.of(project)
-        : new SessionStore(project, this.source.events);
-    this.store = store;
+        ? Session.of(project)
+        : new Session(project, this.source.events);
+    this.session = store;
     store.subscribe(() => {
       const before = this.shown.snapshot;
       const snapshot = this.getSnapshot();
