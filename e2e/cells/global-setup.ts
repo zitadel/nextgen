@@ -1,10 +1,12 @@
-import { compose, composeLoud, stack, waitReady } from "./support/stack";
+import { compose, composeLoud, dataDir, stack, waitReady, wipeDataDir } from "./support/stack";
 
 /**
  * Brings deploy/cells's Compose stack up from this checkout (`up --build`),
- * waits for its bootstrap, and answers the teardown that takes it down with
- * its volumes (`down -v`). CELLS_E2E_REUSE=1 uses a stack already up and
- * leaves it as it is; CELLS_E2E_KEEP=1 leaves up the stack this run started.
+ * on empty data in deploy/cells/.data-e2e (not the .data of a stack started
+ * by hand), waits for its bootstrap, and answers the teardown that takes it
+ * down and deletes that data. CELLS_E2E_REUSE=1 uses a stack already up and
+ * leaves it as it is; CELLS_E2E_KEEP=1 leaves up the stack this run started,
+ * and its data.
  */
 export default async function globalSetup(): Promise<(() => Promise<void>) | undefined> {
   if (process.env.CELLS_E2E_REUSE === "1") {
@@ -16,10 +18,14 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
     return undefined;
   }
   const keep = process.env.CELLS_E2E_KEEP === "1";
+  process.env.CELLS_DATA_DIR = dataDir;
   const down = async () => {
-    if (!keep) {
-      await composeLoud(["down", "--volumes", "--remove-orphans"]);
+    if (keep) {
+      console.log(`the cells stack stays up; its databases and state are in ${dataDir}`);
+      return;
     }
+    await composeLoud(["down", "--volumes", "--remove-orphans"]);
+    await wipeDataDir();
   };
   // Never take down a stack this run did not start.
   const running = await compose(["ps", "--quiet"]);
@@ -29,6 +35,7 @@ export default async function globalSetup(): Promise<(() => Promise<void>) | und
     );
   }
   try {
+    await wipeDataDir();
     await composeLoud(["up", "--build", "--detach"]);
     await compose(["wait", "bootstrap"], 300_000);
     const exit = (await compose(["ps", "--all", "--format", "{{.ExitCode}}", "bootstrap"])).trim();

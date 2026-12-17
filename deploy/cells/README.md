@@ -86,9 +86,11 @@ start over.
 
 `pnpm e2e:cells` builds the stack from this checkout, runs the scenarios in
 [`e2e/cells`](../../e2e/cells/src/cells.spec.ts) against it and takes it
-down with its volumes. It refuses a stack that is already up:
-`CELLS_E2E_REUSE=1` tests that one and leaves it, and `CELLS_E2E_KEEP=1`
-leaves up the one the run started. The scenarios stop and start `platform`.
+down. Its stack keeps its data in `deploy/cells/.data-e2e/`, emptied before
+the run and after it, never in the `.data/` of a stack you started. It refuses
+a stack that is already up: `CELLS_E2E_REUSE=1` tests that one and leaves it,
+and `CELLS_E2E_KEEP=1` leaves up the one the run started, with its data in
+`.data-e2e/`. The scenarios stop and start `platform`.
 
 ## Running the router
 
