@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { NextRequest } from "next/server";
 
-import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import type { ZitadelAuthResult } from "@zitadel/sdk-core/middleware";
 import type { Served, ServeInit, ServeOptions } from "@zitadel/server-sdk-contract/middleware";
@@ -18,10 +18,22 @@ import { getAuth } from "../auth.js";
 import { zitadelMiddleware } from "../middleware";
 
 const mockHeaders = vi.hoisted(() => new Map<string, string>());
+const loadNextHeaders = vi.hoisted(() =>
+  vi.fn(() => ({
+    headers: async () => ({ get: (name: string) => mockHeaders.get(name) ?? null }),
+  })),
+);
 
-vi.mock("next/headers", () => ({
-  headers: vi.fn(() => Promise.resolve({ get: (name: string) => mockHeaders.get(name) ?? null })),
-}));
+vi.mock("next/headers", loadNextHeaders);
+
+// getAuth imports next/headers. Loading it inside readAuth can spend the first
+// middleware case's entire five-second timeout on the cold module graph.
+beforeAll(() => {
+  expect(
+    loadNextHeaders,
+    "Import getAuth at module scope before the middleware tests run",
+  ).toHaveBeenCalled();
+});
 
 async function serve(
   url: string,
