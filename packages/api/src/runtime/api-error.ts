@@ -121,6 +121,16 @@ export class HttpGoneError extends HttpClientError {
 }
 
 /**
+ * A `421` response: the request reached a server that does not serve it, such
+ * as a cell asked about another cell's project. The error names the server
+ * that does.
+ */
+export class HttpMisdirectedRequestError extends HttpClientError {
+  static readonly status = 421 as const;
+  override readonly name: string = "HttpMisdirectedRequestError";
+}
+
+/**
  * A `422` response: the request is well formed but its content is rejected.
  */
 export class HttpUnprocessableEntityError extends HttpClientError {
@@ -237,6 +247,7 @@ export const statusErrors: Readonly<Partial<Record<number, ApiErrorConstructor>>
   405: HttpMethodNotAllowedError,
   409: HttpConflictError,
   410: HttpGoneError,
+  421: HttpMisdirectedRequestError,
   422: HttpUnprocessableEntityError,
   429: HttpTooManyRequestsError,
   500: HttpInternalServerError,
