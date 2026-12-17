@@ -337,6 +337,20 @@ can cause. The rest depends on things no check can know before a login, and
 the check can only report them as conditional: "N users sign in only if
 ...".
 
+Three limits of the spike, found in review:
+
+- The sign-up rule (a provider that never sends a required field) is
+  written and unit tested, but no deploy feeds it yet. It needs the claims
+  each provider sends, captured from a test sign-in into a table.
+- Counting the users reads every active user of the project once, inside
+  the deploy transaction. Each lookup is an index seek, but the work grows
+  with the project. The credentials bitmask makes it one pass over one
+  table.
+- The check sees the users that exist when it runs. A user who signs up
+  while the deploy commits is not counted, because sign-ups do not take the
+  deploy lock. That is acceptable for a guard, and the next deploy sees
+  them.
+
 These things stay outside the check, on purpose:
 
 - A customer's CEL rule over unknown input, such as "only addresses at
