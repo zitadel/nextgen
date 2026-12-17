@@ -1,6 +1,6 @@
 import { api } from "@/api/zitadel";
 import { readAllPages } from "@/lib/paging";
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import { HttpForbiddenError } from "@zitadel/api/runtime/fetch";
 import type { UserSchema, SchemaEntry, SchemaRevision } from "./model";
 
 /**
@@ -13,8 +13,7 @@ function listUserSchemas(
   options: { revisions: "latest" | "all"; objectType?: string; inUse?: boolean },
 ) {
   return readAllPages(async (pageToken) => {
-    const page = await api.listSchemas({
-      project_id: projectId,
+    const page = await api.listSchemas(projectId, {
       kind: "user-schema",
       revisions: options.revisions,
       ...(options.objectType ? { object_type: options.objectType } : {}),
@@ -41,8 +40,7 @@ export async function fetchLatestSchemaId(
   projectId: string,
   objectType: string,
 ): Promise<string | undefined> {
-  const page = await api.listSchemas({
-    project_id: projectId,
+  const page = await api.listSchemas(projectId, {
     kind: "user-schema",
     revisions: "latest",
     object_type: objectType,
@@ -69,7 +67,7 @@ export async function fetchSchemaRevisions(
   try {
     entries = await listUserSchemas(projectId, { revisions: "all", objectType, inUse });
   } catch (cause) {
-    if (!inUse || !(cause instanceof ApiError) || cause.status !== 403) throw cause;
+    if (!inUse || !(cause instanceof HttpForbiddenError)) throw cause;
     entries = await listUserSchemas(projectId, { revisions: "all", objectType });
   }
   return entries.map((entry) => ({

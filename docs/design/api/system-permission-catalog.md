@@ -84,7 +84,7 @@ see [§ Drift notes](#drift-notes).
 | `team` | provisioning-boundary | **`team_admin` has `team.write` but not `team.create`** — only `project_admin` creates teams (new tenant boundary). |
 | `user` | provisioning-boundary | Onboarding/SCIM (`create`) vs profile edits (`write`). Plus a **credential-tier** split: `user.set_password` (account-takeover-grade) is separate from `user.write`. Stock admin bundles grant all three; custom grants can hold `user.write` alone. |
 | `team_membership` | provisioning-boundary | Invites/direct add (`create`) vs role change (`write`). **`sk_team_` grants `.write` but not `.create`/`.delete`.** |
-| `grant` | soft split | New access binding (`create`) vs change existing binding (`write`) — delegation control. |
+| `role_assignment` | soft split | New role assignment (`create`) vs change an existing one (`write`) — delegation control. |
 | `signing_key` | action-verbs | `create`, `read`, `delete` — **no `signing_key.rotate`.** Rotation is create-a-successor ([ADR 039](../../adrs/039-signing-key-rotation-and-incident-response.md)), not in-place secret replacement. Emergency replacement creates the successor before deleting the compromised key. |
 | `billing` | read-write-only | Tier/subscription/payment — no `billing.create`. |
 | `branding` | manage | Immutable revisions: `write` publishes a revision; no update or delete. Already matches OpenAPI. |
@@ -159,8 +159,8 @@ the corresponding resource permission.
 |---|---|---|
 | `team.create` | `POST /teams` | |
 | `team.read` | `POST /teams/query`, `GET /teams/{id}`, `POST /users/query` with `expand: ["lifecycle_owner_team"]` | Team resource only. Does **not** imply `team_membership.*` or `user.*`. Required on top of `user.read` to resolve `metadata.lifecycle_owner_team_id` into the team itself — the id alone is served unconditionally. **Drift ([ADR 036](../../adrs/036-api-credential-planes.md)):** granular scopes are not minted yet, so an operator project secret satisfies this interim — preview secrets do not. Tighten when #420 lands. **Sessions ([#1300](https://github.com/zitadel/nextgen/issues/1300)):** a Console session carries no scopes, so on `POST /users/query` alone the resolver answers instead: the session needs `viewer` on the target project, the finest read role the system catalog has ([ADR 054](../../adrs/054-customer-collaboration-grants.md) §5). A partial foothold still lists, but gets 403 on the expansion. The other endpoints in this row keep requiring the scope. |
-| `team.write` | `PATCH /teams/{id}` | Team attributes only. Does **not** imply `team_membership.*`, invitations, or billing. **Personal team:** the platform user a personal team is created for holds `editor` scoped to that team, so they can read and rename it and nothing else; it stands in for [ADR 054](../../adrs/054-customer-collaboration-grants.md) §2's `team.owner` until that relation is seeded. Other users and teams there are outside the grant's scope and answer 404 like unknown ids ([#2112](https://github.com/zitadel/nextgen/issues/2112)); lists answer with a partial view. |
-| `team.delete` | `DELETE /teams/{id}` | Deactivates and tombstones the team, cascading to memberships and lifecycle-owned users (ADR 024). Deactivating a team that holds a role on another project through a team grant also needs the caller to hold at least that role there; one that owns a project is refused with `team.owns_project`, one whose cascade would leave a team that owns a project without an active member with `proj.last_owner`, and on the platform project one that owns an active account's lifecycle is an operator's ([ADR 094](../../adrs/094-project-permission-model.md) §7). |
+| `team.write` | `PATCH /teams/{id}` | Team attributes only. Does **not** imply `team_membership.*`, invitations, or billing. **Personal team:** the platform user a personal team is created for is its admin (`team.admin`, [ADR 099](../../adrs/099-roles-at-every-level.md) §2), which replaces [ADR 054](../../adrs/054-customer-collaboration-grants.md) §2's `team.owner`. Other users and teams there are outside the grant's scope and answer 404 like unknown ids ([#2112](https://github.com/zitadel/nextgen/issues/2112)); lists answer with a partial view. |
+| `team.delete` | `DELETE /teams/{id}` | Deactivates and tombstones the team, cascading to memberships and lifecycle-owned users (ADR 024). Deactivating a team that holds a role on another project through a team grant also needs the caller to hold at least that role there; one that owns a project is refused with `team.owns_project`, one whose cascade would leave a team that holds a project without an active admin with `proj.last_owner`; deactivating a team ends the roles held on it, and on the platform project one that owns an active account's lifecycle is an operator's ([ADR 094](../../adrs/094-project-permission-model.md) §7). |
 
 ### Users
 
@@ -174,9 +174,9 @@ the corresponding resource permission.
 |---|---|---|
 | `user.create` | `POST /users` | With `team_id`, the new membership confers the team's roles, so the caller must also pass `team_membership.create`'s rule on that team ([ADR 094](../../adrs/094-project-permission-model.md) §7). |
 | `user.read` | `POST /users/query`, `GET /users/{id}`, `GET /users/{id}/identity_links`, `GET /users/{id}/passkeys`, `GET /users/{id}/password` | Get + list; full representation for now. Listing is `POST /users/query` — there is no `GET /users`. `project_id` is optional and defaults to the credential's project; a session may name another project it holds a grant on (#1300), a project secret only its own. |
-| `user.write` | `PATCH /users/{id}`, non-credential action verbs (e.g. `verify_email`) | Profile / attribute edits. Does **not** include setting another user's password — see `user.set_password`. `PATCH /users/{id}` takes the full project secret (`project.write`; the `user.write` scope is not checked) or a Console session, and needs editor access on the user's project. An editor can change any user's other attributes there and move a user to another schema of the project. A change to the attribute the schema designates with `x-identifier`, or a move to a schema that designates another, asks `admin`, and for a user of the platform project the cover check: the caller holds, on every project, at least each role the user holds there, and `platform#operator` when the user does. On the platform project only an operator changes another user's identifier ([ADR 094](../../adrs/094-project-permission-model.md) §4). |
-| `user.set_password` | `PUT /users/{id}/password`, `POST /users/{id}/passkeys/registrations`, `POST /users/{id}/passkeys/registrations/{registration_id}` | **Credential-tier, account-takeover-grade.** Admin sets/resets *another* user's password. Asks `admin` on the user's project, the cover check for a user of the platform project, and on the reserved platform project an operator (its admins where the deployment names none); the Console cookie does not call these yet ([ADR 094](../../adrs/094-project-permission-model.md) §4, §5). Held separately so a profile-editor / help-desk role can hold `user.write` without it. OpenAPI tags this endpoint `user.write` today (see [Drift notes](#drift-notes)). Reserve `user.reset_mfa` / similar for future admin factor-reset endpoints. |
-| `user.delete` | `DELETE /users/{id}` | Takes the full project secret (`project.write`; the `user.delete` scope is not checked) or a Console session, and needs admin access on the user's project, and the cover check for a user of the platform project, where another user's deletion is an operator's (its admins' where the deployment names none). On the platform project only an operator deletes another user ([ADR 094](../../adrs/094-project-permission-model.md) §4). |
+| `user.write` | `PATCH /users/{id}`, non-credential action verbs (e.g. `verify_email`) | Profile / attribute edits. Does **not** include setting another user's password — see `user.set_password`. `PATCH /users/{id}` takes the full project secret (`project.write`; the `user.write` scope is not checked) or a Console session, and needs editor access on the user's project. An editor can change any user's other attributes there and move a user to another schema of the project. A change to the attribute the schema designates with `x-identifier`, or a move to a schema that designates another, asks `admin`, and for a user of the platform project the cover check: the caller holds, on every project, at least each role the user holds there, and `platform#admin` when the user does. On the platform project only a platform admin changes another user's identifier, from their own console session signed in within the last 15 minutes ([ADR 098](../../adrs/098-root-account-and-platform-admins.md) §3) ([ADR 094](../../adrs/094-project-permission-model.md) §4). |
+| `user.set_password` | `PUT /users/{id}/password`, `POST /users/{id}/passkeys/registrations`, `POST /users/{id}/passkeys/registrations/{registration_id}` | **Credential-tier, account-takeover-grade.** Admin sets/resets *another* user's password. Asks `admin` on the user's project, the cover check for a user of the platform project, and on the reserved platform project a platform admin, who sets a password there only from their own console session signed in within the last 15 minutes ([ADR 098](../../adrs/098-root-account-and-platform-admins.md) §3); the Console cookie calls only the password write, not the passkey registrations ([ADR 094](../../adrs/094-project-permission-model.md) §4, §5). Held separately so a profile-editor / help-desk role can hold `user.write` without it. OpenAPI tags this endpoint `user.write` today (see [Drift notes](#drift-notes)). Reserve `user.reset_mfa` / similar for future admin factor-reset endpoints. |
+| `user.delete` | `DELETE /users/{id}` | Takes the full project secret (`project.write`; the `user.delete` scope is not checked) or a Console session, and needs admin access on the user's project, and the cover check for a user of the platform project, where another user's deletion is a platform admin's. On the platform project only a platform admin deletes another user ([ADR 094](../../adrs/094-project-permission-model.md) §4). |
 
 `/me` and `/me/memberships` are self-access and do not require system
 permissions — they are gated by the session/credential itself. That includes
@@ -207,10 +207,10 @@ operations stay with the session cookie.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `team_membership.create` | `POST /teams/{team_id}/memberships` | Adds an existing user of the team's project. The handler asks `admin` on the project: a membership can carry admin. For a team of the platform project, the membership confers every role the team holds, so the caller must also hold at least each of them; to a team that owns a project, only an active member of that team or an operator adds one, and the gate asks that membership instead of `admin` on the team's project, except that where the deployment names no operator an admin of the platform project may add one to such a team without an active member (ADR 054 §8, `owning_team_recovery`) ([ADR 094](../../adrs/094-project-permission-model.md) §7). |
+| `team_membership.create` | `POST /teams/{team_id}/memberships` | Adds an existing user of the team's project. The handler asks `admin` on the project: a membership can carry admin. It also takes `admin` on the team itself (`team.admin`, [ADR 099](../../adrs/099-roles-at-every-level.md) §1). For a team of the platform project, the membership confers every role the team's grants hold, so the caller must also hold at least each of them; to a team that holds a project, only its admins or a platform admin add one (`team_admins_only`, ADR 099 §2). Membership itself confers nothing on the projects the team holds ([ADR 094](../../adrs/094-project-permission-model.md) §7). |
 | `team_membership.read` | `GET /teams/{id}/memberships`, `GET /team_memberships/{id}`, `GET /users/{id}/teams`, `GET /users/{id}` with `team_id`, `POST /users/query` with `expand: ["teams"]` or a `team_id` filter | Required on top of `user.read` for the user-side membership reads: reading users is not reading memberships. The `team_id` filter is gated with the expansion — it answers "who is in this team" a page at a time, which is the same read. **Drift ([ADR 036](../../adrs/036-api-credential-planes.md)):** granular scopes are not minted yet and memberships have no RSI kind, so an operator project secret satisfies this interim — preview secrets do not. Tighten when #420 lands. **Sessions ([#1300](https://github.com/zitadel/nextgen/issues/1300)):** a Console session carries no scopes, so on `POST /users/query`, `GET /users/{id}` with `team_id` and `GET /users/{id}/teams` the resolver answers instead: the session needs `viewer` on the target project, the finest read role the system catalog has ([ADR 054](../../adrs/054-customer-collaboration-grants.md) §5). A partial foothold still lists, but gets 403 on the expansion. The other endpoints in this row keep requiring the scope. |
-| `team_membership.write` | `PATCH /team_memberships/{id}` | Role changes within a membership (replaces old `team.roles.assign`). |
-| `team_membership.delete` | `DELETE /teams/{team_id}/memberships/{user_id}` | The handler asks `admin` on the project, and holds removal to `team_membership.create`'s rule, since it ends the roles the team gave ([ADR 094](../../adrs/094-project-permission-model.md) §7). Refused with `proj.last_owner` for the last active member of a team that owns a project. |
+| `team_membership.write` | `GET`, `PUT` and `DELETE /platform/teams/{team_id}/memberships/{user_id}/role` (`GET` takes `team_membership.read`) | A member's role on one of the platform's teams: `admin`, `editor` or `viewer`, which holds on every project the team holds; a customer project's teams hold none ([ADR 099](../../adrs/099-roles-at-every-level.md) §1). Only an active member holds one. Held to `team_membership.create`'s rule: the team's admins, the admins of its project and platform admins give it. Taking `admin` from a team's last active admin is refused with `team.last_admin`, and for a team that holds a project with `proj.last_owner`. Replaces old `team.roles.assign`. |
+| `team_membership.delete` | `DELETE /teams/{team_id}/memberships/{user_id}` | The handler asks `admin` on the project, and holds removal to `team_membership.create`'s rule, since it ends the roles the team gave ([ADR 094](../../adrs/094-project-permission-model.md) §7). Removing a member ends the roles they hold on the team. Refused with `proj.last_owner` for the last active admin of a team that holds a project. |
 
 ### Team invitations (MVP: folded)
 
@@ -253,7 +253,8 @@ grant them via `team.write`.
 
 | Permission | Intended operations | Notes |
 |---|---|---|
-| `platform.operator` | Every operation `project.admin` allows, on every project of the deployment; `GET /users/me/projects` lists every project | [ADR 075](../../adrs/075-platform-operators.md). Users of the platform project only, never a team or a secret; issued only by the `platform.operators` configuration. Not a role on the platform project: `project.admin` there grants none of it ([ADR 053 §9](../../adrs/053-cross-project-principals.md#9-deployment-wide-operators-are-a-separate-authority)). |
+| `platform.admin` | Every operation `project.admin` allows, on every project of the deployment; `GET /users/me/projects` lists every project | [ADR 075](../../adrs/075-platform-operators.md), [ADR 098](../../adrs/098-root-account-and-platform-admins.md) §3. Users of the platform project only, never a team or a secret; granted by the `platform.operators` configuration (the root account's row included) or by another platform admin through `POST /platform/admins`. Not a role on the platform project: the platform project has no roles of its own ([ADR 099](../../adrs/099-roles-at-every-level.md) §3). |
+| `platform.read` | `GET /platform/admins` | Lists the platform admins, the root account first; a platform admin only. The writes `POST /platform/admins` and `DELETE /platform/admins/{user_id}` take no scope: only the person's own console session, signed in within the last 15 minutes, calls them ([ADR 098](../../adrs/098-root-account-and-platform-admins.md) §3). The same session is asked of a platform admin to set a platform-project user's password or change their identifier, their own included; the platform project's sign-in configuration stays open to a platform admin's token for now. |
 
 ### Applications
 
@@ -267,13 +268,13 @@ grant them via `team.write`.
 
 ### Identity providers
 
-> **Verb model:** manage — `write` = create + update (no `idp.create`); `delete` separate. No `idp.manage` permission. Update is a revise: a connection is a chain of immutable revisions, so `write` publishes one rather than editing in place.
+> **Verb model:** manage — `write` = create + update (no `connection.create`); `delete` separate. No `connection.manage` permission. Update is a revise: a connection is a chain of immutable revisions, so `write` publishes one rather than editing in place.
 
 | Permission | Endpoints | Notes                                                                                                                                                         |
 |---|---|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `idp.read` | `POST /idps/query`, `GET /idps/{idp_id}`, `GET /idps/{idp_id}/revisions`, `GET /idps/revisions/{revision_id}` | Get + list; list is project-scoped. Config files reference a connection by `slug`; the query resolves one with `equals` on `slug`, as teams resolve a name. Revision reads carry the same scope as the get. |
-| `idp.write` | `POST /idps` | Create + revise: the `slug` in the submitted document decides whether it creates a connection or appends a revision to an existing connection in the project. A Cross App Access connection lets an issuer's identity assertions get tokens for the project's users: on the platform project, only operators hold this write. |
-| `idp.delete` | `DELETE /idps/{idp_id}` | **Not yet exposed** — target shape.                                                                                                                           |
+| `connection.read` | `POST /connections/query`, `GET /connections/{connection_id}`, `GET /connections/{connection_id}/revisions`, `GET /connections/revisions/{revision_id}` | Get + list; list is project-scoped. Config files reference a connection by `slug`; the query resolves one with `equals` on `slug`, as teams resolve a name. Revision reads carry the same scope as the get. |
+| `connection.write` | `POST /connections` | Create + revise: the `slug` in the submitted document decides whether it creates a connection or appends a revision to an existing connection in the project. A Cross App Access connection lets an issuer's identity assertions get tokens for the project's users: on the platform project, only operators hold this write. |
+| `connection.delete` | `DELETE /connections/{connection_id}` | **Not yet exposed** — target shape.                                                                                                                           |
 
 ### App groups
 
@@ -285,21 +286,22 @@ grant them via `team.write`.
 | `app_group.write` | `POST /app_groups`, `PATCH /app_groups/{id}` | Create + manage. |
 | `app_group.delete` | `DELETE /app_groups/{id}` | |
 
-### Grants (access bindings)
+### Role assignments (access bindings)
 
-> **Verb model:** soft split — `create` vs `write` useful for delegation; default bundles grant full CRUD.
+> **Verb model:** soft split — `create` vs `write` useful for delegation; default bundles give full CRUD.
 
-A **grant** is an explicit access record: who may access what, at which scope
-(user ↔ application, team ↔ project, user ↔ role in an app_group, or a raw permission
-assignment). This is the `/grants` management resource — **not** OAuth
-`grant_type` on `/oauth/token`.
+A **role assignment** gives a user or a team a role (`viewer`, `editor` or
+`admin`) on a project: the platform's record of who may act on it, read back as
+the project's members (ADR 099). This is the `/role_assignments` management
+resource. It is neither OAuth `grant_type` on `/oauth/token` nor the
+authorization a project gives its own users inside it, which keeps its own words.
 
 | Permission | Endpoints | Notes |
 |---|---|---|
-| `grant.create` | `POST /grants` | Bind a principal to an application, role, or permission at a scope. |
-| `grant.read` | `GET /grants/{grant_id}` | |
-| `grant.write` | `PATCH /grants/{grant_id}` | Update an existing binding (e.g. role change on an application grant). |
-| `grant.delete` | `DELETE /grants/{grant_id}` | Revoke access. |
+| `role_assignment.create` | `POST /role_assignments` | Give a user or team a role on a project. |
+| `role_assignment.read` | `GET /role_assignments/{role_assignment_id}` | |
+| `role_assignment.write` | `PATCH /role_assignments/{role_assignment_id}` | Update an existing binding (e.g. a role change). |
+| `role_assignment.delete` | `DELETE /role_assignments/{role_assignment_id}` | Revoke access. |
 
 ### Delegations
 
@@ -417,7 +419,7 @@ Replacements:
 | `team.events.read` | `events.read` | **Yes.** Filter to the team via grant/credential scope. |
 | `team.scim.sync` | TBD (`scim.sync` or similar) | **Parked** — SCIM interop exists (`/scim/v2/*` in resource-map); no management-permission mapping yet. |
 | `origins.write`, `signing_keys.*` | `origin.write`, `signing_key.*` | **Yes.** Flat resource permissions; the project grant carries scope. |
-| `apps.write` / `idps.write` | `application.write` / `idp.write` | **Yes.** Plural → singular; `apps` also becomes `application`. |
+| `apps.write` / `idps.write` | `application.write` / `connection.write` | **Yes.** Plural → singular; `apps` also becomes `application`. |
 | `projects.settings.write` | `project.write` | **Yes.** No separate “settings” resource. |
 
 ---
@@ -445,9 +447,9 @@ team.create, team.read, team.write, team.delete,
 user.create, user.read, user.write, user.set_password, user.delete,
 team_membership.create, team_membership.read, team_membership.write, team_membership.delete,
 application.read, application.write, application.delete,
-idp.read, idp.write, idp.delete,
+connection.read, connection.write, connection.delete,
 app_group.read, app_group.write, app_group.delete,
-grant.create, grant.read, grant.write, grant.delete,
+role_assignment.create, role_assignment.read, role_assignment.write, role_assignment.delete,
 schema.read, schema.write, schema.delete,
 flow_definition.read, flow_definition.write, flow_definition.delete,
 session.read, session.delete,
@@ -480,9 +482,9 @@ team.read,
 user.read,
 team_membership.read,
 application.read,
-idp.read,
+connection.read,
 app_group.read,
-grant.read,
+role_assignment.read,
 schema.read,
 flow_definition.read,
 auth_attempt.read,
@@ -567,10 +569,10 @@ MUST NEVER:
                                      (team administration stays human/team_admin;
                                       own-team team.read is under MAY)
   billing.*
-  idp.*
+  connection.*
   application.*
   app_group.*
-  grant.*
+  role_assignment.*
   schema.*
   flow_definition.*
   session.*
@@ -603,7 +605,7 @@ where exposed. This catalog keeps that model for **manage**-class resources
 `delete` explicitly (`write` alone does not authorize delete). It splits
 `create` from `write` only on
 [provisioning-boundary](#create-vs-write) resources (`user`, `team`, `project`,
-`team_membership`) plus `grant`. The verb-model follow-up's net-new scopes are
+`team_membership`) plus `role_assignment`. The verb-model follow-up's net-new scopes are
 therefore `*.create` / `*.delete` on that provisioning set (not on `schema`,
 which stays `schema.read` / `schema.write`). `signing_key` independently uses
 `create` / `read` / `delete` (rotation = create successor; no `.rotate`). That
@@ -626,9 +628,11 @@ not define that implication. This PR declares `domain.*`, `feature.*`,
 request the final names. Their resource-specific endpoints and enforcement
 remain planned; declaring a scope does not make an absent endpoint available.
 
-**Grants.** OpenAPI names `grant.create`, `grant.read` and `grant.delete` on
-the grant operations, which used the project's scopes before. `grant.write`
-waits for `PATCH /grants/{grant_id}`.
+**Role assignments.** OpenAPI names `role_assignment.create`,
+`role_assignment.read` and `role_assignment.delete` on the role assignment
+operations, which used the project's scopes before. `role_assignment.write`
+waits for `PATCH /role_assignments/{role_assignment_id}`. They were called
+`grant.*` until ADR 099 renamed platform grants to role assignments.
 
 **Removals that stay on a `.write` scope.** An operation that removes names
 its resource's own `.delete` scope, and `check-openapi-rules` holds that.
@@ -642,16 +646,16 @@ Three do not, each where its gate asks `editor` (the `open` rows of
   `release.write`. One ends a preview early and keeps its deployments; the
   other marks a release revoked and keeps it.
 
-**Project invitations take the grant scopes.** An invitation to a project
-([ADR 086](../../adrs/086-invitations.md)) ends in a grant, and its gate asks
-what creating a grant asks. So `createInvitation` names `grant.create`,
-`listInvitations` and `getInvitation` name `grant.read`, and
-`cancelInvitation` names `grant.delete`. They named `project.write` until a
+**Project invitations take the role assignment scopes.** An invitation to a project
+([ADR 086](../../adrs/086-invitations.md)) ends in a role assignment, and its gate asks
+what assigning a role asks. So `createInvitation` names `role_assignment.create`,
+`listInvitations` and `getInvitation` name `role_assignment.read`, and
+`cancelInvitation` names `role_assignment.delete`. They named `project.write` until a
 person's token reached them: a client allowed to change a project could
 then have created an `admin` invitation. Unlike `deleteVariable` above, the
 write does not stand in for the removal: `createInvitation` with
 `replaces_invitation_id` deletes the original, so of a person's token it
-asks `grant.delete` too, and `grant.read` when it sends no `metadata` and so
+asks `role_assignment.delete` too, and `role_assignment.read` when it sends no `metadata` and so
 answers with the original's. Team invitations stay open question 8.
 
 `variable`, `deployment` and `release` have no rows in this catalog yet.
@@ -724,7 +728,7 @@ enforcement. Two related consequences:
    teams; endpoints not specified yet (see [Billing](#billing-platform-project--explicit-not-folded)).
 8. **Team invitations** — folded into `team_membership.create` / `.delete` for
    MVP; promote to `invitation.*` if invite-without-membership-admin is
-   needed. Project invitations are decided: they take the grant scopes (see
+   needed. Project invitations are decided: they take the role assignment scopes (see
    [Drift notes](#drift-notes)).
 9. **Project creation gating across deployments** — `POST /projects` is
    anonymous bootstrap + claim in cloud (self-service signup, `security: []`),

@@ -50,14 +50,25 @@ func (h *Harness) seedProjectRole(t testing.TB, projectID, userID, relation stri
 // SeedOwningTeam writes the owning-team assignment claim/complete writes
 // (ADR 046 §1), binding a team to the project's `team` relation. It is the
 // shape that makes a claimer an operator: the seeded catalog resolves
-// `project.admin` for the team's members through `member from team`, and admin
-// closes to editor and viewer (ADR 054 §5). A test that seeds a direct user
+// `project.admin` for the team's admins through `admin from team` (ADR 099
+// §1), and admin closes to editor and viewer (ADR 054 §5). A test that seeds a direct user
 // grant instead would not exercise that tuple-to-userset path. A project holds
 // one active owning team, so a caller seeding a project it does not delete
 // revokes the returned assignment.
 func (h *Harness) SeedOwningTeam(t testing.TB, projectID, teamID string) *domain.AuthzAssignment {
 	t.Helper()
 	asgn := domain.NewClaimTeamAssignment(projectID, teamID)
+	require.NoError(t, h.EnsureServiceDB(t).Statements().CreateAuthzAssignment(t.Context(), asgn))
+	return asgn
+}
+
+// SeedTeamRole gives userID the role (admin, editor or viewer) on the team
+// teamID of projectID, the team's home project (ADR 099 §1). No operation
+// gives team roles yet besides creating a team, so tests seed them here.
+// Membership alone gives nothing on the projects a team holds (ADR 099 §2).
+func (h *Harness) SeedTeamRole(t testing.TB, projectID, teamID, userID, role string) *domain.AuthzAssignment {
+	t.Helper()
+	asgn := domain.NewTeamRoleAssignment(projectID, teamID, userID, role)
 	require.NoError(t, h.EnsureServiceDB(t).Statements().CreateAuthzAssignment(t.Context(), asgn))
 	return asgn
 }

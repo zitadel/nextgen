@@ -68,7 +68,7 @@ import { useSearchedLoad } from "@/hooks/use-searched-load";
  * than a detail page: the project's own page is `Project settings` in
  * the sidebar once it is selected, and the row menu links there directly.
  *
- * The list can hold every project of a deployment — a platform operator acts
+ * The list can hold every project of a deployment — a platform admin acts
  * on all of them — so a row tells projects apart the way the project switcher
  * does (D21): the project's generated mark, its name with its site's host
  * beneath, and its ID. The list reads newest first at every length (D28): the

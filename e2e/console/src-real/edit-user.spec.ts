@@ -29,7 +29,7 @@ test("saves a user's attributes and keeps them across a reload", async ({
   }));
   const email = seed.identity().email;
   const subject = await withErrorBody(
-    zitadel.api.createUser({ schema: schema.id, attributes: { email } }, { project_id: projectId }),
+    zitadel.api.createUser(projectId, { schema: schema.id, attributes: { email } }),
   );
 
   const actor = await seed.user();
@@ -49,7 +49,7 @@ test("saves a user's attributes and keeps them across a reload", async ({
   // loader reads the stored user back.
   await expect(page.getByRole("heading", { name: renamed })).toBeVisible();
   await expect(save).toBeDisabled();
-  const stored = (await zitadel.api.getUser(subject.id)) as {
+  const stored = (await zitadel.api.getUser(projectId, subject.id)) as {
     attributes?: Record<string, unknown>;
   };
   expect(stored.attributes?.newsletter).toBe(true);

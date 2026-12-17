@@ -54,7 +54,7 @@ func (h *FlowCreateUserWithPasswordHandler) Handle(ctx context.Context, in flowe
 	// the proof; SetUserPasswordAction still checks again before hashing.
 	if _, err := h.passwords.CheckPassword(ctx, SetPasswordInput{ProjectID: in.ProjectID, Password: password, EarlyCheck: true}); err != nil {
 		if derr, ok := errors.AsType[domain.Error](err); ok && errors.Is(err, domain.ErrUserPasswordPolicyViolation(nil)) {
-			if details, ok := derr.Details.(domain.PasswordPolicyViolations); ok {
+			if details, ok := derr.Details.(domain.PolicyDenialDetails); ok {
 				return flowengine.OnSuccessResult{StepError: domain.FlowStepFailed(domain.PasswordPolicyStepError(details.Violations), err)}, nil
 			}
 		}
@@ -99,6 +99,7 @@ func (h *FlowCreateUserWithPasswordHandler) Handle(ctx context.Context, in flowe
 	recordFactorsAction := &recordAttemptFactorsAction{
 		projectID: in.ProjectID,
 		attemptID: in.State.AuthAttemptID,
+		userID:    userID,
 		factors: []domain.AuthFactor{
 			&domain.AuthFactorUser{UserID: userID},
 			&domain.AuthFactorPassword{},
@@ -117,7 +118,7 @@ func (h *FlowCreateUserWithPasswordHandler) Handle(ctx context.Context, in flowe
 		// so the user can pick another one instead of seeing a failed request.
 		if errors.Is(err, domain.ErrUserPasswordPolicyViolation(nil)) {
 			if derr, ok := errors.AsType[domain.Error](err); ok {
-				if details, ok := derr.Details.(domain.PasswordPolicyViolations); ok {
+				if details, ok := derr.Details.(domain.PolicyDenialDetails); ok {
 					return flowengine.OnSuccessResult{StepError: domain.FlowStepFailed(domain.PasswordPolicyStepError(details.Violations), err)}, nil
 				}
 			}
@@ -137,7 +138,9 @@ func (h *FlowCreateUserWithPasswordHandler) Handle(ctx context.Context, in flowe
 type recordAttemptFactorsAction struct {
 	projectID string
 	attemptID string
-	factors   []domain.AuthFactor
+	// userID is the user the factors belong to.
+	userID  string
+	factors []domain.AuthFactor
 }
 
 func (a *recordAttemptFactorsAction) Prepare(context.Context) error { return nil }
@@ -148,7 +151,13 @@ func (a *recordAttemptFactorsAction) Apply(ctx context.Context, stmts AllStateme
 		return fmt.Errorf("record attempt factors: %w", err)
 	}
 	for _, factor := range a.factors {
-		if _, err := recordDirectAuthFactor(ctx, stmts, attempt, factor); err != nil {
+		_, err := recordDirectAuthFactor(ctx, stmts, attempt, factor, a.userID)
+		// A concurrent request verified a factor for another user on the
+		// attempt: the sign-up cannot take it over, so the flow restarts.
+		if errors.Is(err, &database.GuardError{Guard: database.GuardAuthAttemptUser}) {
+			return domain.ErrFlowRestartRequired().WithParent(err)
+		}
+		if err != nil {
 			return fmt.Errorf("record attempt factors: %w", err)
 		}
 	}

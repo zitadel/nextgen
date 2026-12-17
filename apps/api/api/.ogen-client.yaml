@@ -52,7 +52,10 @@ generator:
   # Operation filtering configuration options.
   filters:
     # Regular expression to filter paths. If empty, all paths are accepted. Default is empty string.
-    path_regex: ".*"
+    # Every path: the platform's operations are its own methods
+    # (QueryPlatformUsers), never a project's called with the platform's id.
+    # TestTheGoClientHasEveryPath (internal/api) holds this to the spec.
+    path_regex: ""
     # HTTP methods to keep. If empty, all methods are accepted. Default is empty list.
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE"]
 

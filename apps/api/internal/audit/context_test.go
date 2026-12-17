@@ -242,23 +242,23 @@ func TestFromContextCarriesTheAuthorizationMark(t *testing.T) {
 	actor := "user_op"
 	ctx = WithActorContext(ctx, ActorContext{ProjectID: "proj_platform", ActorID: &actor})
 
-	plain := FromContext(ctx, domain.EventTypeAuthzGranted, domain.EventCategoryAdmin)
+	plain := FromContext(ctx, domain.EventTypeRoleAssignmentCreated, domain.EventCategoryAdmin)
 	assert.JSONEq(t, `{}`, string(plain.Metadata))
 
 	MarkAuthorization(ctx, domain.EventAuthorizationMetadata{
-		Path:               domain.EventAuthorizationPathPlatformOperator,
+		Path:               domain.EventAuthorizationPathPlatformAdmin,
 		ActorHomeProjectID: "proj_platform",
 	})
-	marked := FromContext(ctx, domain.EventTypeAuthzGranted, domain.EventCategoryAdmin)
-	assert.JSONEq(t, `{"authorization":{"path":"platform_operator","actor_home_project_id":"proj_platform"}}`, string(marked.Metadata))
+	marked := FromContext(ctx, domain.EventTypeRoleAssignmentCreated, domain.EventCategoryAdmin)
+	assert.JSONEq(t, `{"authorization":{"path":"platform_admin","actor_home_project_id":"proj_platform"}}`, string(marked.Metadata))
 	assert.Equal(t, &actor, marked.ActorID)
 }
 
 // TestMarkAuthorizationWithoutASlotIsANoOp: outside an HTTP request there is no
 // request to mark, and nothing to fail.
 func TestMarkAuthorizationWithoutASlotIsANoOp(t *testing.T) {
-	MarkAuthorization(t.Context(), domain.EventAuthorizationMetadata{Path: domain.EventAuthorizationPathPlatformOperator})
-	assert.JSONEq(t, `{}`, string(FromContext(t.Context(), domain.EventTypeAuthzGranted, domain.EventCategoryAdmin).Metadata))
+	MarkAuthorization(t.Context(), domain.EventAuthorizationMetadata{Path: domain.EventAuthorizationPathPlatformAdmin})
+	assert.JSONEq(t, `{}`, string(FromContext(t.Context(), domain.EventTypeRoleAssignmentCreated, domain.EventCategoryAdmin).Metadata))
 }
 
 // TestMarkAuthorizationReachesPathBWithoutASlot: a server without the request
@@ -269,22 +269,22 @@ func TestMarkAuthorizationReachesPathBWithoutASlot(t *testing.T) {
 	ctx := WithActorContext(t.Context(), ActorContext{ProjectID: "proj_platform", ActorID: &actor})
 
 	MarkAuthorization(ctx, domain.EventAuthorizationMetadata{
-		Path:               domain.EventAuthorizationPathPlatformOperator,
+		Path:               domain.EventAuthorizationPathPlatformAdmin,
 		ActorHomeProjectID: "proj_platform",
 	})
 	ev := FromContext(ctx, domain.EventTypeProjectUpdated, domain.EventCategoryEntity)
-	assert.JSONEq(t, `{"authorization":{"path":"platform_operator","actor_home_project_id":"proj_platform"}}`, string(ev.Metadata))
+	assert.JSONEq(t, `{"authorization":{"path":"platform_admin","actor_home_project_id":"proj_platform"}}`, string(ev.Metadata))
 }
 
 // TestWithActorContextKeepsTheMark: re-stamping the actor mid-request keeps
 // the mark the request already carries.
 func TestWithActorContextKeepsTheMark(t *testing.T) {
 	ctx := WithActorContext(WithActorSlot(t.Context()), ActorContext{ProjectID: "proj_platform"})
-	MarkAuthorization(ctx, domain.EventAuthorizationMetadata{Path: domain.EventAuthorizationPathPlatformOperator})
+	MarkAuthorization(ctx, domain.EventAuthorizationMetadata{Path: domain.EventAuthorizationPathPlatformAdmin})
 
 	restamped := WithActorContext(ctx, ActorContext{ProjectID: "proj_customer"})
 	ev := FromContext(restamped, domain.EventTypeProjectUpdated, domain.EventCategoryEntity)
-	assert.JSONEq(t, `{"authorization":{"path":"platform_operator"}}`, string(ev.Metadata))
+	assert.JSONEq(t, `{"authorization":{"path":"platform_admin"}}`, string(ev.Metadata))
 	require.NotNil(t, AuthorizationFromContext(restamped))
 }
 

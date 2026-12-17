@@ -327,12 +327,12 @@ describe("variable set", () => {
           source: "http://mock.zitadel.test",
           code: "E_NOT_FOUND",
           message: expect.stringMatching(
-            /^PATCH http:\/\/mock\.zitadel\.test\/api\/v1\/variables\?project_id=proj-[0-9a-f]+ returned 404 — .* is this a Zitadel platform API\?$/,
+            /^PATCH http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/variables returned 404 — .* is this a Zitadel platform API\?$/,
           ),
           details: {
             status: 404,
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/variables\?project_id=proj-[0-9a-f]+$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/variables$/,
             ),
             body: { raw: "<html>not here</html>" },
           },
@@ -358,7 +358,7 @@ describe("variable set", () => {
           details: {
             status: 503,
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/variables\?project_id=proj-[0-9a-f]+$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/variables$/,
             ),
             body: { code: "unavailable", message: "down" },
           },
@@ -381,12 +381,12 @@ describe("variable set", () => {
           source: "http://mock.zitadel.test",
           code: "E_NETWORK",
           message: expect.stringMatching(
-            /^PATCH http:\/\/mock\.zitadel\.test\/api\/v1\/variables\?project_id=proj-[0-9a-f]+ got no response$/,
+            /^PATCH http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/variables got no response$/,
           ),
           hint: "Check your connection and the server URL (ZITADEL_URL or --server).",
           details: {
             url: expect.stringMatching(
-              /^http:\/\/mock\.zitadel\.test\/api\/v1\/variables\?project_id=proj-[0-9a-f]+$/,
+              /^http:\/\/mock\.zitadel\.test\/api\/v1\/projects\/proj-[0-9a-f]+\/variables$/,
             ),
             reason: "unreachable",
           },

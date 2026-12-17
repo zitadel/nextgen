@@ -170,15 +170,19 @@ describe("useBindResource()", () => {
     host.innerHTML = await commands.renderBindHarness();
     resume(host);
 
-    await vi.waitFor(() => {
-      expect(host.querySelector("[data-status]")?.textContent).toBe("authenticated");
-    });
+    await expect
+      .poll(() => {
+        return host.querySelector("[data-status]")?.textContent;
+      })
+      .toBe("authenticated");
     applySession(null);
     document.dispatchEvent(new Event("harness-refresh"));
 
-    await vi.waitFor(() => {
-      expect(host.querySelector("[data-status]")?.textContent).toBe("unauthenticated");
-    });
+    await expect
+      .poll(() => {
+        return host.querySelector("[data-status]")?.textContent;
+      })
+      .toBe("unauthenticated");
     host.remove();
   });
 

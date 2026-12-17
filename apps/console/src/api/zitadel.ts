@@ -3,6 +3,8 @@ import { configureZitadel, getClient } from "@zitadel/api/config";
 
 import { SessionCsrf } from "@/auth/csrf";
 
+import { platformPaths } from "./platform-paths";
+
 /**
  * Console SDK configuration (Console ADR 0002).
  *
@@ -16,7 +18,7 @@ import { SessionCsrf } from "@/auth/csrf";
  *   #1300): the session cookie rides along, as in production.
  * - **Production** — the built console is embedded in the Go binary, which
  *   serves the API under `/api/v1` (`buildHTTPMux`, ADR 077). Requests go
- *   to `/api/v1/flows`, `/api/v1/sessions/me`, … on the same origin, carrying
+ *   to `/api/v1/platform/flows`, `/api/v1/projects/{project_id}/sessions/me`, … on the same origin, carrying
  *   the session cookie and (on public-plane calls) the
  *   runtime-discovered publishable key.
  *
@@ -71,6 +73,7 @@ export const csrf = new SessionCsrf(apiOrigin);
 
 /**
  * Typed Zitadel API client: the project's client (base URL, no client-held
- * token), sending through {@link csrf}.
+ * token), sending through {@link csrf}, with the platform project's requests
+ * on the platform's own paths ({@link platformPaths}).
  */
-export const api = createZitadelApi(getClient(project).with({ fetch: csrf.fetch }));
+export const api = createZitadelApi(getClient(project).with({ fetch: platformPaths(csrf.fetch) }));

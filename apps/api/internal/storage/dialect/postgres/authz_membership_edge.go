@@ -49,12 +49,16 @@ WHERE project_id = $1
     )
   )`
 
-	hasActiveTeamMemberStmt = `
+	// hasActiveTeamAdminStmt: an active user holding an unrevoked, unexpired
+	// team.admin on the team (ADR 099 §2).
+	hasActiveTeamAdminStmt = `
 SELECT EXISTS (
-    SELECT 1 FROM zitadel_nextgen.authz_membership_edges e
-    JOIN zitadel_nextgen.users u ON u.project_id = e.project_id AND u.id = e.member_id
-    WHERE e.project_id = $1 AND e.set_type = 'team' AND e.set_id = $2
-      AND e.member_type = 'user' AND u.status = 'active'
+    SELECT 1 FROM zitadel_nextgen.authz_assignments a
+    JOIN zitadel_nextgen.users u ON u.project_id = a.project_id AND u.id = a.principal_id
+    WHERE a.project_id = $1 AND a.object_type = 'team' AND a.relation = 'admin'
+      AND a.scope_kind = 'team' AND a.scope_team_id = $2 AND a.principal_type = 'user'
+      AND a.revoked_at IS NULL AND (a.expires_at IS NULL OR a.expires_at > now())
+      AND u.status = 'active'
 )`
 )
 
@@ -134,10 +138,10 @@ func scanAuthzMembershipEdge(row pgx.CollectableRow) (*domain.AuthzMembershipEdg
 
 var _ service.AuthzMembershipEdgeStatements = (*authzMembershipEdgeStatements)(nil)
 
-// HasActiveTeamMember implements [service.AuthzMembershipEdgeStatements].
-func (s authzMembershipEdgeStatements) HasActiveTeamMember(ctx context.Context, projectID, teamID string) (bool, error) {
+// HasActiveTeamAdmin implements [service.AuthzMembershipEdgeStatements].
+func (s authzMembershipEdgeStatements) HasActiveTeamAdmin(ctx context.Context, projectID, teamID string) (bool, error) {
 	var found bool
-	if err := s.client.QueryRow(ctx, hasActiveTeamMemberStmt, projectID, teamID).Scan(&found); err != nil {
+	if err := s.client.QueryRow(ctx, hasActiveTeamAdminStmt, projectID, teamID).Scan(&found); err != nil {
 		return false, wrapError(err)
 	}
 	return found, nil

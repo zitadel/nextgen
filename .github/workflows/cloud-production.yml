@@ -1,0 +1,108 @@
+# Deploys deploy/cloud/production/release.yaml to zitadel-cloud-production
+# with deploy/cloud/release/deploy.sh, as staging does
+# (deploy/cloud/release/README.md):
+#
+#   - when a change to deploy/cloud/production/ lands on main (a promotion
+#     from cloud-promote.yml, a hand edit, or the revert of either);
+#   - by hand (workflow_dispatch).
+#
+# Every deploy reads main's newest release file, which names a commit or a
+# version for each component.
+#
+# Off until production exists: the repository variable CLOUD_PRODUCTION
+# turns it on once the project holds its database, load balancer, the
+# production-run and gh-production-deploy identities, and the WIF
+# provider's "production" deploy attribute (deploy/cloud/base/github.tf).
+# Merging the pull request that changes the file is the approval. The
+# `production` environment needs no required reviewer; it holds the rule
+# that only main deploys.
+#
+# Until zitadel.ai points at production's load balancer, the repository
+# variable CLOUD_PRODUCTION_ADDRESS holds the balancer's address, and the
+# deploy checks the environment there. Delete it after the DNS switch.
+name: cloud-production
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - deploy/cloud/production/**
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PROJECT: zitadel-cloud-production
+  REGION: europe-west3
+  RELEASE: deploy/cloud/production/release.yaml
+  # Not secret: Google checks the token, not these names.
+  WIF_PROVIDER: projects/42811773565/locations/global/workloadIdentityPools/github/providers/nextgen
+  DEPLOY_SA: gh-production-deploy@zitadel-cloud-infra.iam.gserviceaccount.com
+
+jobs:
+  deploy:
+    if: github.repository == 'zitadel/nextgen' && vars.CLOUD_PRODUCTION == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production
+    # One deploy at a time; a newer run waits rather than cancelling a
+    # deploy halfway, and replaces an older one that waits.
+    concurrency:
+      group: cloud-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # main's newest release file and values, whatever commit started the
+      # run: a run that waited for an earlier one deploys what main says now.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      - name: Deploy
+        id: deploy
+        env:
+          CHECK_ADDRESS: ${{ vars.CLOUD_PRODUCTION_ADDRESS }}
+          RECORD: ${{ runner.temp }}/release.yaml
+        run: deploy/cloud/release/deploy.sh production "$RELEASE"
+
+      - name: Keep the record
+        uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: ${{ runner.temp }}/release.yaml
+          retention-days: 90
+          overwrite: true
+          if-no-files-found: error
+
+      - name: Summarize
+        run: |
+          {
+            echo "### Production"
+            echo
+            echo '```yaml'
+            cat "$RUNNER_TEMP/release.yaml"
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Explain a failed deploy
+        if: failure() && steps.deploy.outcome == 'failure'
+        run: |
+          gcloud run jobs executions list --job=release --project="$PROJECT" --region="$REGION" --limit=3 || true
+          for service in server cloud-functions docs website; do
+            gcloud run services describe "$service" --project="$PROJECT" --region="$REGION" \
+              --format='yaml(metadata.name,status.conditions,status.latestCreatedRevisionName,status.latestReadyRevisionName,status.traffic)' || true
+          done

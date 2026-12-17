@@ -1,6 +1,7 @@
 get:
   operationId: getRelease
   x-zitadel-cli: release get
+  x-zitadel-availability: both
   summary: Get a release by ID
   description: |
     Returns one release: its digest, its metadata, whether it was revoked, and
@@ -26,7 +27,7 @@ get:
         - release.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../components/parameters/project-id.yaml
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/release-id.yaml
   responses:
     '200':

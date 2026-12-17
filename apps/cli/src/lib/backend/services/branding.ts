@@ -49,9 +49,7 @@ export class BrandingService extends ApiService {
    * @returns Every revision, newest first.
    */
   async list(): Promise<readonly BrandingSummary[]> {
-    return this.client.listBranding.all({
-      project_id: this.projectId,
-    });
+    return this.client.listBranding.all(this.projectId);
   }
 
   /**
@@ -63,10 +61,7 @@ export class BrandingService extends ApiService {
    */
   async page(query: BrandingQuery = {}, options: PageOptions = {}): Promise<BrandingPage> {
     const paging = new Paging(pagedFunctions.listBranding);
-    const pages = this.client.listBranding.pages({
-      ...query,
-      project_id: this.projectId,
-    });
+    const pages = this.client.listBranding.pages(this.projectId, { ...query });
     const collected = await paging.collect(pages, {
       all: options.all === true,
     });
@@ -83,6 +78,6 @@ export class BrandingService extends ApiService {
    * @returns The revision.
    */
   async get(revisionId: string): Promise<BrandingRevision> {
-    return this.client.getBranding(revisionId);
+    return this.client.getBranding(this.projectId, revisionId);
   }
 }

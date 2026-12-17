@@ -36,7 +36,7 @@ export const Route = createFileRoute("/_authed/project/general")({
     const [variables, passwordPolicy, issuers] = await Promise.all([
       // No kind: every name with its value per kind, which is what the table
       // shows side by side.
-      api.listVariables({ project_id: projectId }),
+      api.listVariables(projectId),
       // The password policy the primary origins enforce, which is the one
       // their release pins rather than the newest published revision.
       // Read-only, so a failed read costs the card its row, not the page its

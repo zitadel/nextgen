@@ -4,7 +4,7 @@ import { createLiquidEngine } from "../liquid.js";
 import { builtinLocales } from "../../locales.js";
 
 /**
- * The steps `zitadel auth-method sso enable` adds to a login flow, as the
+ * The steps `zitadel connection add` adds to a login flow, as the
  * engine renders them.
  *
  * A fixture rather than a call into the CLI's generator: this package

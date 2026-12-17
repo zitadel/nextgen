@@ -228,8 +228,7 @@ func (v *accessTokenVerifier) Verify(ctx context.Context, token string) (_ *Acce
 // neither revoked nor expired, and its user is active. A new revision of
 // the Cross App Access connection it was granted on revokes the delegation.
 func (v *accessTokenVerifier) assertionStands(ctx context.Context, claims accessTokenClaims, now time.Time) error {
-	stmts := v.db.Statements()
-	delegation, err := stmts.GetDelegation(ctx, v.projectID, claims.DelegationID)
+	delegation, userActive, err := v.db.Statements().GetDelegationForVerification(ctx, v.projectID, claims.DelegationID)
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 		return domain.ErrTokenRevoked()
 	}
@@ -237,14 +236,7 @@ func (v *accessTokenVerifier) assertionStands(ctx context.Context, claims access
 		return verifierFault(err, "failed to read the token's delegation")
 	}
 	if delegation.Type != domain.DelegationTypeIDJAG || delegation.UserID != claims.Subject ||
-		delegation.ClientID != claims.ClientID || !delegation.Active(now) {
-		return domain.ErrTokenRevoked()
-	}
-	user, err := activeUser(ctx, stmts, v.projectID, claims.Subject)
-	if err != nil {
-		return verifierFault(err, "failed to read the token's user")
-	}
-	if user == nil {
+		delegation.ClientID != claims.ClientID || !delegation.Active(now) || !userActive {
 		return domain.ErrTokenRevoked()
 	}
 	return nil
@@ -275,39 +267,30 @@ func (v *accessTokenVerifier) session(ctx context.Context, claims accessTokenCla
 // returned while it is active, so the token stands in it as before, and nil
 // once it has ended.
 func (v *accessTokenVerifier) grantSession(ctx context.Context, claims accessTokenClaims, now time.Time) (*domain.Session, error) {
-	stmts := v.db.Statements()
-	grant, err := stmts.GetRefreshGrant(ctx, v.projectID, claims.GrantID)
+	res, err := v.db.Statements().GetRefreshGrantForVerification(ctx, v.projectID, claims.GrantID)
 	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 		return nil, domain.ErrTokenRevoked()
 	}
 	if err != nil {
 		return nil, verifierFault(err, "failed to read the token's grant")
 	}
+	grant := res.Grant
 	if grant.UserID != claims.Subject || grant.ClientID != claims.ClientID || grant.SessionID != claims.SessionID ||
-		!now.Before(grant.ExpiresAt) {
+		!now.Before(grant.ExpiresAt) || !res.UserActive {
 		return nil, domain.ErrTokenRevoked()
 	}
-	user, err := activeUser(ctx, stmts, v.projectID, claims.Subject)
-	if err != nil {
-		return nil, verifierFault(err, "failed to read the token's user")
-	}
-	if user == nil {
-		return nil, domain.ErrTokenRevoked()
-	}
-	session, err := stmts.GetSessionByID(ctx, v.projectID, claims.SessionID)
-	if err != nil && errors.Is(err, domain.ErrSessionNotFound()) {
+	if res.Session == nil || !res.SessionActive || !sessionHeaderLasts(res.Session, claims.Subject, now) {
 		return nil, nil
 	}
-	if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, verifierFault(err, "failed to read the token's session")
-	}
-	if !sessionLasts(session, claims.Subject, now) {
-		return nil, nil
-	}
-	return session, nil
+	return res.Session, nil
+}
+
+// sessionHeaderLasts reports whether a lightweight session header (whose
+// verified-check existence was checked in SQL) belongs to userID and has not
+// expired at now.
+func sessionHeaderLasts(session *domain.Session, userID string, now time.Time) bool {
+	return session.UserID != nil && *session.UserID == userID &&
+		(session.ExpiresAt.IsZero() || now.Before(session.ExpiresAt))
 }
 
 // sessionLasts reports whether session is an active session of userID at now.

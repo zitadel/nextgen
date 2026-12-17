@@ -72,13 +72,13 @@ const SCREENS: Screen[] = [
   },
   { name: "Authentication", path: "/authentication" },
   {
-    name: "Authentication — Identity providers",
-    path: "/authentication?tab=identity-providers",
+    name: "Authentication — Connections",
+    path: "/authentication?tab=connections",
   },
   {
     name: "Identity provider detail",
-    path: "/authentication?tab=identity-providers",
-    firstRow: "/authentication/idps/",
+    path: "/authentication?tab=connections",
+    firstRow: "/authentication/connections/",
   },
   { name: "Login flows", path: "/flow-definitions" },
   { name: "Login flow detail", path: "/flow-definitions", firstRow: "/flow-definitions/" },

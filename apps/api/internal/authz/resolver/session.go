@@ -17,7 +17,7 @@ import (
 //     status by primary key.
 //   - does the caller hold admin on the session's project? That is the Check
 //     every project gate asks, so it already includes owning teams, grants,
-//     team grants and the platform operator path, and it decides the foothold.
+//     team grants and the platform admin path, and it decides the foothold.
 //
 // req.ProjectID is the session's project (the gate locates it through
 // resource_scope_index) and req.ResourceID the session; a session that is

@@ -22,7 +22,7 @@ const SCHEMA_FILE = ".zitadel/schemas/user.json";
 /**
  * The connection whose subject is the user's email, a claim they can change.
  */
-const EMAIL_CONNECTION = ".zitadel/idps/acme.json";
+const EMAIL_CONNECTION = ".zitadel/connections/acme.json";
 
 /**
  * The advice that the subject claim is one the user can change.
@@ -63,9 +63,9 @@ async function aProject(dir: string): Promise<void> {
  */
 function deploying(...slugs: readonly string[]): void {
   server.use(
-    http.post("*/idps/query", () => {
+    http.post("*/connections/query", () => {
       return HttpResponse.json({
-        idps: slugs.map((slug) => {
+        connections: slugs.map((slug) => {
           return {
             id: `idp_${slug}`,
             revision_id: `rev_${slug}`,
@@ -89,9 +89,9 @@ function deploying(...slugs: readonly string[]): void {
 function countingListings(): () => number {
   const asked: string[] = [];
   server.use(
-    http.post("*/idps/query", ({ request }) => {
+    http.post("*/connections/query", ({ request }) => {
       asked.push(request.url);
-      return HttpResponse.json({ idps: [], next_page_token: null });
+      return HttpResponse.json({ connections: [], next_page_token: null });
     }),
   );
   return () => {
@@ -159,7 +159,7 @@ describe("SchemaCheck", () => {
     ["a flow file that breaks the flow contract", ".zitadel/flows/login.json", { name: "bad" }],
     [
       "a connection file that breaks the connection contract",
-      ".zitadel/idps/acme.json",
+      ".zitadel/connections/acme.json",
       { slug: "acme", protocol: "oidc" },
     ],
   ] as const)("fails on %s, naming it", async ([, path, body], { dir }) => {
@@ -180,7 +180,7 @@ describe("SchemaCheck", () => {
     await aProject(dir);
     await rm(join(dir, SCHEMA_FILE));
     await write(dir, {
-      ".zitadel/idps/acme.json": JSON.stringify({ slug: "acme", protocol: "oidc" }),
+      ".zitadel/connections/acme.json": JSON.stringify({ slug: "acme", protocol: "oidc" }),
     });
 
     const outcome = await new SchemaCheck().run(aCheckContext(dir));
@@ -192,7 +192,7 @@ describe("SchemaCheck", () => {
   });
 
   it.for([
-    ["a connection", ".zitadel/idps/acme.json", { slug: "acme", protocol: "oidc" }],
+    ["a connection", ".zitadel/connections/acme.json", { slug: "acme", protocol: "oidc" }],
     ["a flow", ".zitadel/flows/login.json", { name: "bad" }],
   ] as const)("reports the file of a failing %s as the path", async ([, path, body], { dir }) => {
     await aProject(dir);
@@ -206,7 +206,7 @@ describe("SchemaCheck", () => {
   it("reports the configuration directory when files in several places fail", async ({ dir }) => {
     await aProject(dir);
     await write(dir, {
-      ".zitadel/idps/acme.json": JSON.stringify({ slug: "acme", protocol: "oidc" }),
+      ".zitadel/connections/acme.json": JSON.stringify({ slug: "acme", protocol: "oidc" }),
       ".zitadel/flows/login.json": JSON.stringify({ name: "bad" }),
     });
 
@@ -218,7 +218,9 @@ describe("SchemaCheck", () => {
   it("warns on a warning the rules raise when nothing fails", async ({ dir }) => {
     await aProject(dir);
     await write(dir, {
-      ".zitadel/idps/acme.json": JSON.stringify(anOidcConnection({ subject_claim: "email" })),
+      ".zitadel/connections/acme.json": JSON.stringify(
+        anOidcConnection({ subject_claim: "email" }),
+      ),
     });
     deploying();
 
@@ -226,7 +228,7 @@ describe("SchemaCheck", () => {
 
     expect(outcome).toMatchObject({
       status: "warn",
-      message: expect.stringContaining(".zitadel/idps/acme.json: subject_claim"),
+      message: expect.stringContaining(".zitadel/connections/acme.json: subject_claim"),
     });
   });
 
@@ -270,7 +272,7 @@ describe("SchemaCheck", () => {
     it("leaves the warning out when the listing cannot be read", async ({ dir }) => {
       await withEmailSubject(dir);
       server.use(
-        http.post("*/idps/query", () => {
+        http.post("*/connections/query", () => {
           return HttpResponse.json({ code: "forbidden", message: "no" }, { status: 403 });
         }),
       );

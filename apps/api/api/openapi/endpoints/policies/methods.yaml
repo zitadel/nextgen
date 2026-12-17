@@ -1,6 +1,7 @@
 get:
   operationId: listPolicies
   x-zitadel-cli: policy list
+  x-zitadel-availability: both
   summary: List policies
   description: |
     Lists the project's policies, one per policy name, each as its newest
@@ -15,7 +16,7 @@ get:
   tags:
     - Policies
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
     - name: policy
@@ -70,6 +71,7 @@ get:
             $ref: ../../components/error-details.yaml
 post:
   operationId: publishPolicy
+  x-zitadel-availability: both
   summary: Publish a policy
   description: |
     Publishes one policy of the project as a new immutable
@@ -101,7 +103,7 @@ post:
   tags:
     - Policies
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   security:
     - oauth2:
         - policy.write

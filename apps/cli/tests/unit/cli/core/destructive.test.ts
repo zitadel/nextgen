@@ -155,9 +155,9 @@ describe("Destructive", () => {
       const command = new Removing({ argv: ["API_URL", "--preview", "--env", "staging"] });
 
       await expect(command.remove()).rejects.toMatchObject({
-        nextCommands: [
-          "npx @zitadel/cli@1.2.3 variable rm API_URL --force --preview --env staging",
-        ],
+        adviceFacts: {
+          retry: "npx @zitadel/cli@1.2.3 variable rm API_URL --force --preview --env staging",
+        },
       });
     });
 
@@ -165,7 +165,7 @@ describe("Destructive", () => {
       const command = new Removing({ argv: ["API_URL", "--json", "-n"] });
 
       await expect(command.remove()).rejects.toMatchObject({
-        nextCommands: ["npx @zitadel/cli@1.2.3 variable rm API_URL --force"],
+        adviceFacts: { retry: "npx @zitadel/cli@1.2.3 variable rm API_URL --force" },
       });
     });
 
@@ -173,7 +173,9 @@ describe("Destructive", () => {
       const command = new Removing({ argv: ["https://*.example.com"] });
 
       await expect(command.remove()).rejects.toMatchObject({
-        nextCommands: ["npx @zitadel/cli@1.2.3 variable rm 'https://*.example.com' --force"],
+        adviceFacts: {
+          retry: "npx @zitadel/cli@1.2.3 variable rm 'https://*.example.com' --force",
+        },
       });
     });
     it("hands the act what prepare read", async () => {
@@ -227,7 +229,9 @@ describe("Destructive", () => {
       const command = new Removing({ argv: ["API_URL", "--server", "https://me:secret@host"] });
 
       await expect(command.remove()).rejects.toMatchObject({
-        nextCommands: ["npx @zitadel/cli@1.2.3 variable rm API_URL --force --server https://host"],
+        adviceFacts: {
+          retry: "npx @zitadel/cli@1.2.3 variable rm API_URL --force --server https://host",
+        },
       });
     });
 
@@ -237,9 +241,9 @@ describe("Destructive", () => {
       });
 
       await expect(command.remove()).rejects.toMatchObject({
-        nextCommands: [
-          "npx @zitadel/cli@1.2.3 variable rm API_URL --force --server https://host/path",
-        ],
+        adviceFacts: {
+          retry: "npx @zitadel/cli@1.2.3 variable rm API_URL --force --server https://host/path",
+        },
       });
     });
 
@@ -247,7 +251,9 @@ describe("Destructive", () => {
       const command = new Removing({ argv: ["--message", "restore", "API_URL"] });
 
       await expect(command.remove()).rejects.toMatchObject({
-        nextCommands: ["npx @zitadel/cli@1.2.3 variable rm API_URL --force --message restore"],
+        adviceFacts: {
+          retry: "npx @zitadel/cli@1.2.3 variable rm API_URL --force --message restore",
+        },
       });
     });
 
@@ -258,7 +264,9 @@ describe("Destructive", () => {
       });
 
       await expect(command.remove()).rejects.toMatchObject({
-        nextCommands: ["npx @zitadel/cli@1.2.3 variable rm API_URL --force --message restore"],
+        adviceFacts: {
+          retry: "npx @zitadel/cli@1.2.3 variable rm API_URL --force --message restore",
+        },
       });
     });
 
@@ -266,7 +274,9 @@ describe("Destructive", () => {
       const command = new Removing({ argv: ["API_URL", "--message=--restore"] });
 
       await expect(command.remove()).rejects.toMatchObject({
-        nextCommands: ["npx @zitadel/cli@1.2.3 variable rm API_URL --force --message=--restore"],
+        adviceFacts: {
+          retry: "npx @zitadel/cli@1.2.3 variable rm API_URL --force --message=--restore",
+        },
       });
     });
 
@@ -274,7 +284,7 @@ describe("Destructive", () => {
       const command = new Removing({ argv: ["--env", "staging"], arguments: ["API_URL"] });
 
       await expect(command.remove()).rejects.toMatchObject({
-        nextCommands: ["npx @zitadel/cli@1.2.3 variable rm API_URL --force --env staging"],
+        adviceFacts: { retry: "npx @zitadel/cli@1.2.3 variable rm API_URL --force --env staging" },
       });
     });
 
@@ -282,7 +292,7 @@ describe("Destructive", () => {
       const command = new Removing({ argv: ["--env", "staging", "--", "-FOO"] });
 
       await expect(command.remove()).rejects.toMatchObject({
-        nextCommands: ["npx @zitadel/cli@1.2.3 variable rm --force --env staging -- -FOO"],
+        adviceFacts: { retry: "npx @zitadel/cli@1.2.3 variable rm --force --env staging -- -FOO" },
       });
     });
 
@@ -290,13 +300,13 @@ describe("Destructive", () => {
       const command = new Removing({ argv: ["--", "https://me:secret@host"] });
 
       await expect(command.remove()).rejects.toMatchObject({
-        nextCommands: ["npx @zitadel/cli@1.2.3 variable rm https://host --force"],
+        adviceFacts: { retry: "npx @zitadel/cli@1.2.3 variable rm https://host --force" },
       });
     });
 
     it("suggests no empty command word when the command has no id", async () => {
       await expect(new Unnamed({}).remove()).rejects.toMatchObject({
-        nextCommands: ["npx @zitadel/cli@1.2.3 API_URL --force"],
+        adviceFacts: { retry: "npx @zitadel/cli@1.2.3 API_URL --force" },
       });
     });
   });

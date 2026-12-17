@@ -22,7 +22,7 @@
         "useMyPasswordState",
         "useMyAccessTokens",
         "useMyTeams",
-        "useMyProjects"
+        "zitadel"
       ]
     }
   }

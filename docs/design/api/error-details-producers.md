@@ -42,12 +42,12 @@ Flow `Fields` value decode failures attach `{field}` only (no parser text, no pa
 | flowdef handlers | string validation messages | **Deferred** — already on wire in integration tests |
 | `authz.go` write-miss handlers | opaque string on wrong codes | **Deferred** — intentional authz opacity |
 | `domain/user.go`, `service/user.go` | typed `UserSchemaUnknownDetails`, `CreatedUserDetails`; a map of the current and requested schema with their `objectType` on a refused move | **Reference** — the unknown schema id, the schemas of a refused move, and the created user id, all client-actionable |
-| `domain/user_password.go` | typed `PasswordPolicyViolations` `{violations: {rule: setting value}}` | **Reference** — the failed password policy rules and their settings, never the password or a derived value |
+| `domain/policy.go` `PolicyDenialDetails` | typed `{policy, operation, violations: {rule: setting value}}` | **Reference** — the policy that refused, the operation that evaluated it and the failed rules with their settings, never the input or a derived value. `user.password_policy_violation` carries it |
 | `domain/policy.go` `PolicyInvalidDetails` | typed `{violations: [{setting} \| {config_rule, settings}]}` | **Reference** — every setting and config rule a published policy fails, by name, never a value |
 | `service/auth_attempt.go` unsupported proof | was string `WithDetails` | **Fixed** — moved to `Message` |
 | `domain/deployment.go` `ErrDeploymentInvalid` | explanation | **Fixed** — callers set it with `WithMessage` |
 | `domain/project.go` `ErrProjectLastOwner` | typed `{project_ids}` | **Reference** — the projects whose owning team would be left without an active member; the message names the same ids |
-| `domain/invitation.go` `ErrInvitationAlreadyMember` | typed `{relation}` | **Reference** — the strongest role the caller already holds on the project; self-scoped |
+| `domain/invitation.go` `ErrInvitationAlreadyMember` | typed `{role}` | **Reference** — the strongest role the caller already holds on the project; self-scoped |
 | `deployment.go` `deploymentConflictResponse` | typed `{deployment}` | **Reference** — hand-built typed 409, so `details.deployment` is flat and in the API's deployment shape |
 | `service/list.go`, `service/project.go`, `service/team.go` filter/sort strings | string `WithDetails` | **Deferred** — inventory only this PR |
 | crypto / token / signing / encryption `WithDetails` | strings or maps | **Deferred** — often internal; review before promoting to public details |
