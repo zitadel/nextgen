@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -16,11 +17,41 @@ import (
 )
 
 const (
-	insertUserAgentStmt = `INSERT INTO zitadel_nextgen.user_agents (project_id, id, info) VALUES ($1, $2, $3)`
-	insertSessionStmt   = `INSERT INTO zitadel_nextgen.sessions (project_id, id, user_agent_id, time_to_live, token_id)
-VALUES ($1, $2, $3, $4::INTERVAL, $5) RETURNING created_at, updated_at, expires_at`
+	insertSessionWithUACTE = `WITH ua AS (
+    INSERT INTO zitadel_nextgen.user_agents (project_id, id, info) VALUES ($1, $2, $3) RETURNING id
+), s AS (
+    INSERT INTO zitadel_nextgen.sessions (project_id, id, user_agent_id, time_to_live, token_id)
+    SELECT $1, $4, ua.id, $5::INTERVAL, NULL FROM ua
+    RETURNING created_at, updated_at, expires_at
+), rsi AS (
+    INSERT INTO zitadel_nextgen.resource_scope_index (resource_id, resource_kind, project_id, team_id)
+    VALUES ($4, $6, $1, NULL)
+    ON CONFLICT (resource_kind, project_id, resource_id) DO UPDATE SET
+        team_id = EXCLUDED.team_id,
+        updated_at = now()
+)
+SELECT created_at, updated_at, expires_at FROM s`
+	insertSessionNoUACTE = `WITH s AS (
+    INSERT INTO zitadel_nextgen.sessions (project_id, id, user_agent_id, time_to_live, token_id)
+    VALUES ($1, $2, NULL, $3::INTERVAL, NULL)
+    RETURNING created_at, updated_at, expires_at
+), rsi AS (
+    INSERT INTO zitadel_nextgen.resource_scope_index (resource_id, resource_kind, project_id, team_id)
+    VALUES ($2, $4, $1, NULL)
+    ON CONFLICT (resource_kind, project_id, resource_id) DO UPDATE SET
+        team_id = EXCLUDED.team_id,
+        updated_at = now()
+)
+SELECT created_at, updated_at, expires_at FROM s`
 	updateSessionTokenIDStmt = `UPDATE zitadel_nextgen.sessions SET token_id = $3 WHERE project_id = $1 AND id = $2`
-	deleteSessionByIDStmt    = `DELETE FROM zitadel_nextgen.sessions WHERE project_id = $1 AND id = $2`
+	deleteSessionByIDStmt    = `WITH deleted AS (
+    DELETE FROM zitadel_nextgen.sessions WHERE project_id = $1 AND id = $2 RETURNING id
+), deleted_rsi AS (
+    DELETE FROM zitadel_nextgen.resource_scope_index r
+    USING deleted d
+    WHERE r.resource_kind = $3 AND r.project_id = $1 AND r.resource_id = d.id
+)
+SELECT id FROM deleted`
 	// One statement, so it is atomic: the sessions, then what hangs off the
 	// ones this call deleted. idx_sessions_user finds them. No session id is
 	// empty, so an empty $3 keeps none.
@@ -43,11 +74,70 @@ FROM (`
 	sessionQueryJoins = `) s
 LEFT JOIN zitadel_nextgen.user_agents ua ON s.project_id = ua.project_id AND s.user_agent_id = ua.id
 LEFT JOIN zitadel_nextgen.checks c ON c.project_id = s.project_id AND c.session_id = s.id`
-	loadAttemptChecksStmt       = `SELECT id, type, last_verified_at FROM zitadel_nextgen.checks WHERE project_id = $1 AND auth_attempt_id = $2 AND last_verified_at IS NOT NULL`
-	loadSessionChecksStmt       = `SELECT id, type, last_verified_at FROM zitadel_nextgen.checks WHERE project_id = $1 AND session_id = $2 AND last_verified_at IS NOT NULL`
-	selectFactorPayloadStmt     = `SELECT factor_payload FROM zitadel_nextgen.checks WHERE project_id = $1 AND id = $2`
-	promoteCheckStmt            = `UPDATE zitadel_nextgen.checks SET session_id = $1, auth_attempt_id = NULL, challenge_payload = NULL, last_challenged_at = NULL, last_failed_at = NULL, failure_count = 0 WHERE project_id = $2 AND id = $3 AND auth_attempt_id IS NOT NULL`
-	deleteSessionCheckLoserStmt = `DELETE FROM zitadel_nextgen.checks WHERE project_id = $1 AND session_id = $2 AND type = $3 AND id <> $4`
+	promoteChecksBatchStmt = `UPDATE zitadel_nextgen.checks
+SET session_id = $1, auth_attempt_id = NULL, challenge_payload = NULL,
+    last_challenged_at = NULL, last_failed_at = NULL, failure_count = 0
+WHERE project_id = $2 AND id = ANY($3::text[]) AND auth_attempt_id IS NOT NULL`
+
+	applyExchangeWithPruneStmt = `WITH promoted AS (
+    UPDATE zitadel_nextgen.checks
+    SET session_id = $1, auth_attempt_id = NULL, challenge_payload = NULL,
+        last_challenged_at = NULL, last_failed_at = NULL, failure_count = 0
+    WHERE project_id = $2 AND id = ANY($3::text[]) AND auth_attempt_id IS NOT NULL
+    RETURNING id
+), pruned AS (
+    DELETE FROM zitadel_nextgen.checks c
+    USING unnest($4::smallint[], $5::text[]) AS keep(typ, winner_id)
+    WHERE c.project_id = $2 AND c.session_id = $1 AND c.type = keep.typ AND c.id <> keep.winner_id
+)
+SELECT count(*) FROM promoted`
+
+	// finalizeExchangeStmt deletes the consumed auth attempt, updates the
+	// session (trigger trg_sessions_set_expires_at recomputes expires_at before
+	// RETURNING), inserts the new session token using the updated expires_at and
+	// user_id, and conditionally deletes the previous session token, all in one
+	// round trip. Two guards make it return no row, which the caller turns into
+	// an exchange conflict that rolls back the promotions:
+	//   - the attempt delete must remove a row, so one handoff mints one token
+	//     even when two exchanges of it race (the DELETE waits on the winner's
+	//     row lock and then finds the row gone);
+	//   - the session's token_id must still be the one this exchange read ($8,
+	//     empty for none), so a second handoff that read the session before
+	//     another exchange of it committed does not merge its checks unpruned.
+	finalizeExchangeStmt = `WITH del_attempt AS (
+    DELETE FROM zitadel_nextgen.auth_attempts
+    WHERE project_id = $1 AND id = $3
+    RETURNING id
+), updated AS (
+    UPDATE zitadel_nextgen.sessions
+    SET updated_at = NOW(),
+        user_id = COALESCE($4, user_id),
+        time_to_live = COALESCE($5::INTERVAL, time_to_live),
+        token_id = $6
+    WHERE project_id = $1 AND id = $2
+      AND COALESCE(token_id, '') = $8
+      AND EXISTS (SELECT 1 FROM del_attempt)
+    RETURNING created_at, updated_at, expires_at, time_to_live, user_id
+), ins_token AS (
+    INSERT INTO zitadel_nextgen.tokens (
+        project_id, token_id, user_id, token_type,
+        session_id, oidc_session_id, saml_session_id,
+        scope, expires_at, created_at, name, secret_hash, client_id
+    )
+    SELECT
+        $1, $6, NULLIF(COALESCE(u.user_id, ''), ''), $7::zitadel_nextgen.token_types,
+        $2, NULL, NULL,
+        ARRAY[]::text[], u.expires_at, now(), NULL, NULL, NULL
+    FROM updated u
+    RETURNING token_id
+), del_old_token AS (
+    DELETE FROM zitadel_nextgen.tokens
+    WHERE $8 <> '' AND project_id = $1 AND token_id = $8 AND EXISTS (SELECT 1 FROM updated)
+    RETURNING token_id
+)
+SELECT u.created_at, u.updated_at, u.expires_at, u.time_to_live, u.user_id,
+       EXISTS (SELECT 1 FROM del_old_token)
+FROM updated u`
 )
 
 type sessionStatements struct{ statement }
@@ -68,10 +158,9 @@ func (ss sessionStatements) CreateSession(ctx context.Context, session *domain.S
 }
 
 // InsertSession implements [service.SessionStatements].
+// insertSession executes as a single atomic CTE, so no explicit transaction wrapper is needed.
 func (ss sessionStatements) InsertSession(ctx context.Context, session *domain.Session) error {
-	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
-		return sessionStatements{client: tx}.insertSession(ctx, session)
-	})
+	return ss.insertSession(ctx, session)
 }
 
 func (ss sessionStatements) GetSessionByID(ctx context.Context, projectID, sessionID string) (*domain.Session, error) {
@@ -114,17 +203,15 @@ func (ss sessionStatements) ListSessions(ctx context.Context, filter *database.L
 }
 
 func (ss sessionStatements) DeleteSessionByID(ctx context.Context, projectID, sessionID string) error {
-	return withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
-		tag, err := tx.Exec(ctx, deleteSessionByIDStmt, projectID, sessionID)
-		if err != nil {
-			return wrapError(err)
-		}
-		if tag.RowsAffected() == 0 {
+	var deletedID string
+	err := ss.client.QueryRow(ctx, deleteSessionByIDStmt, projectID, sessionID, domain.ResourceKindSession.String()).Scan(&deletedID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.ErrSessionNotFound()
 		}
-		rsi := newResourceScopeStatements(tx)
-		return rsi.DeleteResourceScope(ctx, domain.ResourceKindSession, projectID, sessionID)
-	})
+		return wrapError(err)
+	}
+	return nil
 }
 
 // DeleteOtherUserSessions implements [service.SessionStatements].
@@ -146,50 +233,39 @@ func (ss sessionStatements) DeleteSessions(ctx context.Context, opts *database.L
 		return nil, fmt.Errorf("session filter is required")
 	}
 	opts = sessionDeleteOpts(opts)
-	var deleted []*domain.Session
-	err := withTransaction(ctx, ss.client, func(ctx context.Context, tx queryExecutor) error {
-		var pick statementCompiler
-		if err := compileRead(&pick, `SELECT s.project_id, s.id FROM zitadel_nextgen.sessions s`, opts, sessionSchema); err != nil {
-			return err
-		}
-		var del statementCompiler
-		del.WriteString(`DELETE FROM zitadel_nextgen.sessions WHERE (project_id, id) IN (`)
-		del.WriteString(pick.String())
-		del.args = append(del.args, pick.args...)
-		// Recheck expiry on the outer DELETE with the DB clock so a session
-		// renewed after the subquery snapshot (ExchangeSession) is not removed,
-		// and a skewed-ahead worker clock cannot delete not-yet-expired rows.
-		del.WriteString(`) AND expires_at < NOW()`)
-		del.WriteString(` RETURNING project_id, id, user_id, expires_at`)
-		rows, err := tx.Query(ctx, del.String(), del.args...)
-		if err != nil {
-			return wrapError(err)
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var s domain.Session
-			if err := rows.Scan(&s.ProjectID, &s.ID, &s.UserID, &s.ExpiresAt); err != nil {
-				return wrapError(err)
-			}
-			deleted = append(deleted, &s)
-		}
-		if err := rows.Err(); err != nil {
-			return wrapError(err)
-		}
-		tokens := newTokenStatements(tx)
-		rsi := newResourceScopeStatements(tx)
-		for _, s := range deleted {
-			if err := tokens.DeleteTokensBySessionID(ctx, s.ProjectID, s.ID); err != nil {
-				return err
-			}
-			if err := rsi.DeleteResourceScope(ctx, domain.ResourceKindSession, s.ProjectID, s.ID); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
+	var pick statementCompiler
+	if err := compileRead(&pick, `SELECT s.project_id, s.id FROM zitadel_nextgen.sessions s`, opts, sessionSchema); err != nil {
 		return nil, err
+	}
+	var del statementCompiler
+	del.WriteString(`WITH deleted AS (DELETE FROM zitadel_nextgen.sessions WHERE (project_id, id) IN (`)
+	del.WriteString(pick.String())
+	del.args = append(del.args, pick.args...)
+	// Recheck expiry on the outer DELETE with the DB clock so a session
+	// renewed after the subquery snapshot (ExchangeSession) is not removed,
+	// and a skewed-ahead worker clock cannot delete not-yet-expired rows.
+	del.WriteString(`) AND expires_at < NOW() RETURNING project_id, id, user_id, expires_at), `)
+	del.WriteString(`deleted_tokens AS (DELETE FROM zitadel_nextgen.tokens t USING deleted d WHERE t.project_id = d.project_id AND t.session_id = d.id), `)
+	del.WriteString(`deleted_rsi AS (DELETE FROM zitadel_nextgen.resource_scope_index r USING deleted d WHERE r.resource_kind = `)
+	del.WriteArg(domain.ResourceKindSession.String())
+	del.WriteString(` AND r.project_id = d.project_id AND r.resource_id = d.id) `)
+	del.WriteString(`SELECT project_id, id, user_id, expires_at FROM deleted`)
+
+	rows, err := ss.client.Query(ctx, del.String(), del.args...)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	defer rows.Close()
+	var deleted []*domain.Session
+	for rows.Next() {
+		var s domain.Session
+		if err := rows.Scan(&s.ProjectID, &s.ID, &s.UserID, &s.ExpiresAt); err != nil {
+			return nil, wrapError(err)
+		}
+		deleted = append(deleted, &s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapError(err)
 	}
 	if deleted == nil {
 		deleted = []*domain.Session{}
@@ -222,59 +298,69 @@ func (ss sessionStatements) ExchangeSession(ctx context.Context, projectID, hand
 }
 
 // sessionExchangeStore embeds sessionStatements for [v2session.ExchangeStore]
-// methods. Auth-attempt get/delete are overridden so they are not promoted from
-// both sessionStatements and authAttemptStatements onto [statements].
+// methods. Auth-attempt reads are delegated to authAttemptStatements.
 type sessionExchangeStore struct{ sessionStatements }
 
-// InsertSession joins the exchange transaction: no nested withTransaction.
+// InsertSession joins the exchange transaction.
 func (s sessionExchangeStore) InsertSession(ctx context.Context, session *domain.Session) error {
 	return s.insertSession(ctx, session)
 }
 
-func (s sessionExchangeStore) GetAuthAttemptByHandoffToken(ctx context.Context, projectID string, handoffTokenHash []byte) (*domain.AuthAttempt, error) {
-	return newAuthAttemptStatements(s.client).GetAuthAttemptByHandoffToken(ctx, projectID, handoffTokenHash)
+func (s sessionExchangeStore) GetAuthAttemptForExchange(ctx context.Context, projectID string, handoffTokenHash []byte) (*domain.AuthAttempt, []v2session.StoredCheck, error) {
+	return newAuthAttemptStatements(s.client).getAuthAttemptForExchange(ctx, projectID, handoffTokenHash)
 }
 
 func (s sessionExchangeStore) GetReleaseByID(ctx context.Context, projectID, id string) (*domain.Release, error) {
 	return newReleaseStatements(s.client).GetReleaseByID(ctx, projectID, id)
 }
 
-func (s sessionExchangeStore) DeleteAuthAttempt(ctx context.Context, projectID, attemptID string) error {
-	return newAuthAttemptStatements(s.client).DeleteAuthAttemptByID(ctx, projectID, attemptID)
-}
-
-func (ss sessionStatements) LoadVerifiedChecks(ctx context.Context, projectID, id string, onAttempt bool) ([]v2session.StoredCheck, error) {
-	query := loadSessionChecksStmt
-	if onAttempt {
-		query = loadAttemptChecksStmt
+func (s sessionExchangeStore) GetSessionForExchange(ctx context.Context, projectID, sessionID string) (*domain.Session, []v2session.StoredCheck, error) {
+	sessions, checksBySession, err := s.querySessionsWithChecks(ctx, &database.ListOptions[domain.SessionField]{
+		Filter: database.And(
+			database.Equal(database.Col(domain.SessionFieldProjectID), projectID),
+			database.Equal(database.Col(domain.SessionFieldID), sessionID),
+		),
+		Pagination: database.Page[domain.SessionField]{
+			OrderBy: database.OrderBy[domain.SessionField]{Columns: []database.Column[domain.SessionField]{database.Col(domain.SessionFieldID)}},
+		},
+	})
+	if err != nil {
+		return nil, nil, err
 	}
-	return ss.loadStoredChecks(ctx, query, projectID, id, onAttempt)
+	if len(sessions) == 0 {
+		return nil, nil, domain.ErrSessionNotFound()
+	}
+	return sessions[0], checksBySession[sessions[0].ID], nil
 }
 
 func (ss sessionStatements) querySessions(ctx context.Context, filter *database.ListOptions[domain.SessionField]) ([]*domain.Session, error) {
+	sessions, _, err := ss.querySessionsWithChecks(ctx, filter)
+	return sessions, err
+}
+
+func (ss sessionStatements) querySessionsWithChecks(ctx context.Context, filter *database.ListOptions[domain.SessionField]) ([]*domain.Session, map[string][]v2session.StoredCheck, error) {
 	var compiler statementCompiler
 	compiler.WriteString(sessionQuerySelect)
 	if err := compileRead(&compiler, sessionQueryInner, filter, sessionSchema); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	compiler.WriteString(sessionQueryJoins)
 	// The joins do not preserve the subquery's order.
 	compileOrderBy(&compiler, filter.Pagination.OrderBy, sessionSchema)
 	rows, err := ss.client.Query(ctx, compiler.String(), compiler.args...)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, nil, wrapError(err)
 	}
 	defer rows.Close()
-	sessions, err := scanSessions(rows)
+	sessions, checksBySession, err := scanSessionsWithChecks(rows)
 	if err != nil {
-		return nil, wrapError(err)
+		return nil, nil, wrapError(err)
 	}
-	return sessions, nil
+	return sessions, checksBySession, nil
 }
 
 // insertSession writes user_agent (optional), session, and resource_scope with
-// no token. Callers that already hold a transaction use this; [InsertSession]
-// wraps it for the public shell path.
+// no token in one atomic CTE statement.
 func (ss sessionStatements) insertSession(ctx context.Context, session *domain.Session) error {
 	if session.TimeToLive <= 0 {
 		session.TimeToLive = domain.SessionAnonymousTTL
@@ -282,7 +368,6 @@ func (ss sessionStatements) insertSession(ctx context.Context, session *domain.S
 	if err := ensureManagedID(&session.ID, domain.PrefixSession); err != nil {
 		return err
 	}
-	var userAgentID *string
 	if session.UserAgent != nil {
 		info := session.UserAgent.Info
 		if info == nil {
@@ -302,18 +387,21 @@ func (ss sessionStatements) insertSession(ctx context.Context, session *domain.S
 		if err := ensureManagedID(&uaID, domain.PrefixUserAgent); err != nil {
 			return err
 		}
-		if _, err := ss.client.Exec(ctx, insertUserAgentStmt, session.ProjectID, uaID, raw); err != nil {
-			return fmt.Errorf("failed to insert user agent: %w", wrapError(err))
+		err = ss.client.QueryRow(ctx, insertSessionWithUACTE,
+			session.ProjectID, uaID, raw, session.ID, session.TimeToLive, domain.ResourceKindSession.String(),
+		).Scan(&session.CreatedAt, &session.UpdatedAt, &session.ExpiresAt)
+		if err != nil {
+			return fmt.Errorf("failed to insert session: %w", wrapError(err))
 		}
-		userAgentID = &uaID
+		return nil
 	}
-	err := ss.client.QueryRow(ctx, insertSessionStmt, session.ProjectID, session.ID, userAgentID, session.TimeToLive, nil).
-		Scan(&session.CreatedAt, &session.UpdatedAt, &session.ExpiresAt)
+	err := ss.client.QueryRow(ctx, insertSessionNoUACTE,
+		session.ProjectID, session.ID, session.TimeToLive, domain.ResourceKindSession.String(),
+	).Scan(&session.CreatedAt, &session.UpdatedAt, &session.ExpiresAt)
 	if err != nil {
 		return fmt.Errorf("failed to insert session: %w", wrapError(err))
 	}
-	rsi := newResourceScopeStatements(ss.client)
-	return rsi.UpsertResourceScope(ctx, domain.NewResourceScope(domain.ResourceKindSession, session.ProjectID, session.ID))
+	return nil
 }
 
 func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *domain.Session, previousTokenID string) (bool, error) {
@@ -349,100 +437,82 @@ func (ss sessionStatements) CreateSessionToken(ctx context.Context, session *dom
 	return deleted, nil
 }
 
-func (ss sessionStatements) UpdateSessionAfterExchange(ctx context.Context, projectID, sessionID string, userID *string, ttl time.Duration) error {
-	var c statementCompiler
-	c.WriteString(`UPDATE zitadel_nextgen.sessions SET updated_at = NOW()`)
-	if userID != nil {
-		c.WriteString(", user_id = ")
-		c.WriteArg(*userID)
-	}
-	if ttl > 0 {
-		c.WriteString(", time_to_live = ")
-		c.WriteArg(ttl)
-		c.WriteString("::INTERVAL")
-	}
-	c.WriteString(" WHERE project_id = ")
-	c.WriteArg(projectID)
-	c.WriteString(" AND id = ")
-	c.WriteArg(sessionID)
-	tag, err := ss.client.Exec(ctx, c.String(), c.args...)
-	if err != nil {
-		return wrapError(err)
-	}
-	if tag.RowsAffected() == 0 {
-		return domain.ErrSessionNotFound()
-	}
-	return nil
-}
-
-func (ss sessionStatements) ApplyExchange(ctx context.Context, projectID, sessionID string, lastVerifiedChecks map[domain.AuthCheckType]v2session.StoredCheck) error {
+func (ss sessionStatements) ApplyExchange(ctx context.Context, projectID, sessionID string, lastVerifiedChecks map[domain.AuthCheckType]v2session.StoredCheck, hasExistingSessionChecks bool) error {
+	promoteIDs := make([]string, 0, len(lastVerifiedChecks))
 	for _, c := range lastVerifiedChecks {
-		if !c.OnAttempt {
-			continue
+		if c.OnAttempt {
+			promoteIDs = append(promoteIDs, c.ID)
 		}
-		tag, err := ss.client.Exec(ctx, promoteCheckStmt, sessionID, projectID, c.ID)
+	}
+	if !hasExistingSessionChecks {
+		if len(promoteIDs) == 0 {
+			return nil
+		}
+		tag, err := ss.client.Exec(ctx, promoteChecksBatchStmt, sessionID, projectID, promoteIDs)
 		if err != nil {
 			return wrapError(err)
 		}
-		if tag.RowsAffected() == 0 {
-			return fmt.Errorf("failed to promote check %s", c.ID)
+		if tag.RowsAffected() != int64(len(promoteIDs)) {
+			return fmt.Errorf("failed to promote checks: promoted %d of %d", tag.RowsAffected(), len(promoteIDs))
+		}
+		return nil
+	}
+
+	var (
+		pruneTypes []int16
+		pruneKeep  []string
+	)
+	for _, c := range lastVerifiedChecks {
+		for _, typ := range v2session.ClassMembers(c.Type) {
+			pruneTypes = append(pruneTypes, int16(typ))
+			pruneKeep = append(pruneKeep, c.ID)
 		}
 	}
-	for _, c := range lastVerifiedChecks {
-		// Prune every losing row in the winner's class, not just its exact
-		// type: an enrollment row and a login row compete for the same
-		// passkey slot on the session.
-		for _, typ := range v2session.ClassMembers(c.Type) {
-			if _, err := ss.client.Exec(ctx, deleteSessionCheckLoserStmt, projectID, sessionID, typ, c.ID); err != nil {
-				return wrapError(err)
-			}
-		}
+	var promotedCount int64
+	if err := ss.client.QueryRow(ctx, applyExchangeWithPruneStmt, sessionID, projectID, promoteIDs, pruneTypes, pruneKeep).Scan(&promotedCount); err != nil {
+		return wrapError(err)
+	}
+	if promotedCount != int64(len(promoteIDs)) {
+		return fmt.Errorf("failed to promote checks: promoted %d of %d", promotedCount, len(promoteIDs))
 	}
 	return nil
 }
 
-func (ss sessionStatements) UserIDFromLastVerifiedChecks(ctx context.Context, projectID string, lastVerifiedChecks map[domain.AuthCheckType]v2session.StoredCheck) (*string, error) {
-	w, ok := lastVerifiedChecks[domain.AuthCheckTypeUser]
-	if !ok {
-		return nil, nil
+func (ss sessionStatements) FinalizeExchange(ctx context.Context, in v2session.FinalizeExchangeInput) (*v2session.FinalizeExchangeOutput, error) {
+	tokenID := ""
+	if err := ensureManagedID(&tokenID, domain.TokenPrefix); err != nil {
+		return nil, err
 	}
-	var factor []byte
-	if err := ss.client.QueryRow(ctx, selectFactorPayloadStmt, projectID, w.ID).Scan(&factor); err != nil {
-		return nil, fmt.Errorf("failed to load user factor payload: %w", wrapError(err))
+	var ttlArg *time.Duration
+	if in.TTL > 0 {
+		ttl := in.TTL
+		ttlArg = &ttl
 	}
-	var payload domain.AuthFactorUser
-	if len(factor) > 0 {
-		if err := json.Unmarshal(factor, &payload); err != nil {
-			return nil, fmt.Errorf("failed to unmarshal user factor payload: %w", err)
-		}
-	}
-	if payload.UserID == "" {
-		return nil, nil
-	}
-	return &payload.UserID, nil
-}
-
-func (ss sessionStatements) loadStoredChecks(ctx context.Context, query, projectID, id string, onAttempt bool) ([]v2session.StoredCheck, error) {
-	rows, err := ss.client.Query(ctx, query, projectID, id)
+	out := &v2session.FinalizeExchangeOutput{TokenID: tokenID}
+	err := ss.client.QueryRow(ctx, finalizeExchangeStmt,
+		in.ProjectID,
+		in.SessionID,
+		in.AttemptID,
+		in.UserID,
+		ttlArg,
+		tokenID,
+		domain.TokenTypeSessionToken.String(),
+		in.PreviousTokenID,
+	).Scan(&out.CreatedAt, &out.UpdatedAt, &out.ExpiresAt, &out.TimeToLive, &out.UserID, &out.DeletedPrevious)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			// The session is gone, another exchange changed its token, or
+			// another exchange already consumed the attempt.
+			return nil, domain.ErrSessionExchangeConflict()
+		}
 		return nil, wrapError(err)
 	}
-	defer rows.Close()
-	var out []v2session.StoredCheck
-	for rows.Next() {
-		var checkID string
-		var typ int64
-		var lastVerifiedAt time.Time
-		if err := rows.Scan(&checkID, &typ, &lastVerifiedAt); err != nil {
-			return nil, err
-		}
-		out = append(out, v2session.StoredCheck{ID: checkID, Type: domain.AuthCheckType(typ), LastVerifiedAt: lastVerifiedAt, OnAttempt: onAttempt})
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
-func scanSessions(rows pgx.Rows) ([]*domain.Session, error) {
+func scanSessionsWithChecks(rows pgx.Rows) ([]*domain.Session, map[string][]v2session.StoredCheck, error) {
 	byID := map[string]*domain.Session{}
+	checksBySession := map[string][]v2session.StoredCheck{}
 	order := []string{}
 	for rows.Next() {
 		var (
@@ -462,7 +532,7 @@ func scanSessions(rows pgx.Rows) ([]*domain.Session, error) {
 		)
 		if err := rows.Scan(&projectID, &sessionID, &createdAt, &updatedAt, &expiresAt, &timeToLive, &tokenID, &userID,
 			&userAgentID, &userAgentInfo, &checkType, &checkID, &lastChallengedAt, &lastVerifiedAt, &lastFailedAt, &failureCount, &challenge, &factor); err != nil {
-			return nil, fmt.Errorf("failed to scan session row: %w", err)
+			return nil, nil, fmt.Errorf("failed to scan session row: %w", err)
 		}
 		id := sessionID
 		session, ok := byID[id]
@@ -476,7 +546,7 @@ func scanSessions(rows pgx.Rows) ([]*domain.Session, error) {
 				info := map[string]any{}
 				if len(userAgentInfo) > 0 {
 					if err := json.Unmarshal(userAgentInfo, &info); err != nil {
-						return nil, fmt.Errorf("failed to unmarshal user agent info: %w", err)
+						return nil, nil, fmt.Errorf("failed to unmarshal user agent info: %w", err)
 					}
 				}
 				session.UserAgent = v2session.UserAgentFromStoredInfo(info)
@@ -503,22 +573,25 @@ func scanSessions(rows pgx.Rows) ([]*domain.Session, error) {
 		}
 		checks, err := v2session.DecodeAuthChecks(domain.AuthCheckType(*checkType), *checkID, challengedAt, failedAt, verifiedAt, failures, challenge, factor)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, check := range checks {
 			if f, ok := check.(domain.AuthFactor); ok {
 				v2session.AppendFactor(session, f)
+				if !verifiedAt.IsZero() {
+					checksBySession[id] = append(checksBySession[id], v2session.StoredCheckFromFactor(*checkID, domain.AuthCheckType(*checkType), verifiedAt, false, f))
+				}
 			}
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := make([]*domain.Session, 0, len(order))
 	for _, id := range order {
 		out = append(out, byID[id])
 	}
-	return out, nil
+	return out, checksBySession, nil
 }
 
 func coerceSessionDuration(v any) (any, error) {

@@ -2,15 +2,10 @@ title: AuthTokenRevokedPayload
 type: object
 description: |
   Payload for `auth.token.revoked` events. Empty for one revoked token and for
-  a session's tokens. When setting a person's password, unlinking a provider
-  account or removing a passkey ended their personal access tokens, one event
-  stands for all of them and says so. When a refresh
-  grant ended because someone revoked it, `reason` says who.
-
-  A `password_set` event looks the same for a session and for a personal access
-  token. For a session, the payload carries only `reason`, and the event names
-  the session that ended with `session_id`. For personal access tokens, `type`
-  is `personal_access_token` and `count` says how many ended.
+  a session's tokens, except that a session ended by a passkey removal names
+  `passkey_removed`. When setting a person's password or removing a passkey
+  ended their personal access tokens, one event stands for all of them and says
+  so. When a refresh grant ended because someone revoked it, `reason` says who.
 properties:
   reason:
     type: string
@@ -27,10 +22,12 @@ properties:
       Why the tokens ended. `password_set`: a password set ended the person's
       personal access tokens. `identity_unlinked`: the person unlinked a
       provider account (`deleteMyIdentityLink`), which ended their personal
-      access tokens. `passkey_removed`: the person removed a passkey
-      (`deleteMyPasskey`), which ended their personal access tokens.
-      `apps_disconnected`: the person disconnected every app
-      (`revokeMyConsents`). `app_disconnected`: the person
+      access tokens. `passkey_removed`: a passkey of the person was
+      removed (`deleteMyPasskey` or `deleteUserPasskey`), which ended their
+      personal access tokens and their sessions, all but the one that made a
+      `deleteMyPasskey` request.
+      `apps_disconnected`: the person disconnected
+      every app (`revokeMyConsents`). `app_disconnected`: the person
       disconnected one app (`revokeMyConsent`), whose `client_id` the event
       names. `admin_revoked`: an administrator disconnected every app of the
       person (`revokeUserConsents`). `client_revoked`: the client revoked its

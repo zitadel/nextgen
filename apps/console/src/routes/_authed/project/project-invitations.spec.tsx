@@ -8,6 +8,7 @@ import { trackEvent } from "@/addon/analytics";
 import { scopedPath } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
+import { projectOf, scopedParams } from "@/test/project-of";
 
 // The `_authed` layout guards every screen behind `GET /sessions/me`
 // (Console ADR 0003); mock the auth module so routes render as signed in.
@@ -26,7 +27,7 @@ vi.mock("@/addon/analytics", () => ({ trackEvent: vi.fn() }));
  */
 const PROJECT_ID = "proj_1";
 const API = "http://localhost/api/v1";
-const INVITATIONS_URL = `${API}/invitations`;
+const INVITATIONS_URL = `${API}/projects/:projectId/invitations`;
 const LINK = "https://console.example/invitations/accept#token=tok_secret";
 
 /** Far enough ahead that a pending row stays pending whenever the suite runs. */
@@ -37,7 +38,7 @@ function invitation(overrides: Record<string, unknown> = {}) {
     id: "inv_1",
     project_id: PROJECT_ID,
     type: "project_member",
-    project_member: { relation: "editor" },
+    project_member: { role: "editor" },
     metadata: { name: "Lena Becker" },
     status: "pending",
     created_by: "user_test",
@@ -82,9 +83,11 @@ function stubPage(
       }),
     ),
     http.get(`${API}/projects/:id/members`, () => HttpResponse.json({ members: [] })),
-    http.post(`${API}/grants/query`, () => HttpResponse.json({ grants: [] })),
+    http.post(`${API}/projects/:projectId/role_assignments/query`, () =>
+      HttpResponse.json({ role_assignments: [] }),
+    ),
     http.get(INVITATIONS_URL, ({ request }) => {
-      const params = new URL(request.url).searchParams;
+      const params = scopedParams(request.url);
       const read = { projectId: params.get("project_id"), pageToken: params.get("page_token") };
       reads.push(read);
       urls.push(request.url);
@@ -104,7 +107,7 @@ function stubCreate() {
   server.use(
     http.post(INVITATIONS_URL, async ({ request }) => {
       const body = (await request.json()) as Record<string, unknown>;
-      created.push({ projectId: new URL(request.url).searchParams.get("project_id"), body });
+      created.push({ projectId: projectOf(request.url), body });
       return HttpResponse.json(
         invitation({ id: "inv_new", ...body, journey_id: "journey_new", link: LINK }),
         { status: 201 },
@@ -194,7 +197,7 @@ describe("project invitations", () => {
         invitation({
           id: "inv_2",
           metadata: null,
-          project_member: { relation: "viewer" },
+          project_member: { role: "viewer" },
           status: "expired",
           expires_at: "2026-11-01T10:00:00Z",
         }),
@@ -308,7 +311,7 @@ describe("project invitations", () => {
 
   it.each([
     [403, "inv.permission_denied", "insufficient permissions to manage invitations"],
-    // A narrower grant: the server answers as if there were nothing to list.
+    // A narrower role assignment: the server answers as if there were nothing to list.
     [404, "inv.not_found", "This invitation is no longer available."],
   ])(
     "offers no inviting and explains the tab to someone who is not an admin (%i %s)",
@@ -367,7 +370,7 @@ describe("inviting a member", () => {
         projectId: PROJECT_ID,
         body: {
           type: "project_member",
-          project_member: { relation: "editor" },
+          project_member: { role: "editor" },
           metadata: { name: "Jane Doe" },
         },
       },
@@ -416,7 +419,7 @@ describe("inviting a member", () => {
     await screen.findByRole("dialog", { name: "Invitation created" });
     expect(created[0]?.body).toEqual({
       type: "project_member",
-      project_member: { relation: "viewer" },
+      project_member: { role: "viewer" },
     });
   });
 
@@ -473,7 +476,7 @@ describe("managing an invitation", () => {
       http.delete(`${INVITATIONS_URL}/:id`, ({ params, request }) => {
         cancelled.push({
           id: params.id as string,
-          projectId: new URL(request.url).searchParams.get("project_id"),
+          projectId: projectOf(request.url),
         });
         return new HttpResponse(null, { status: 204 });
       }),
@@ -526,7 +529,7 @@ describe("managing an invitation", () => {
         projectId: PROJECT_ID,
         body: {
           type: "project_member",
-          project_member: { relation: "editor" },
+          project_member: { role: "editor" },
           metadata: { name: "Lena Becker" },
           replaces_invitation_id: "inv_1",
         },

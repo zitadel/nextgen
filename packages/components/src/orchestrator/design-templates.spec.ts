@@ -306,7 +306,7 @@ describe("branding design catalog", () => {
     });
 
     it("renders nothing for a step with no providers", async () => {
-      // The shipped presets carry none until `auth-method sso enable` adds one,
+      // The shipped presets carry none until `connection add` adds one,
       // so this is the common case and must cost the markup nothing.
       expect(await render(context)).not.toContain("zl-sso-providers");
       expect(await render({ ...context, sso_providers: [] })).not.toContain("zl-sso-providers");

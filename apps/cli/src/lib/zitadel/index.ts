@@ -47,6 +47,7 @@ export {
   UnusableSettingError,
 } from "@/lib/zitadel/errors";
 export { Flow, Flows, type IncomingTransition } from "@/lib/zitadel/resources/flows";
+export { PASSWORD_FIELD } from "@/lib/zitadel/resources/flows/types";
 export {
   claimName,
   environmentVariable,

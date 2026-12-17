@@ -15,6 +15,7 @@ users in through Zitadel.
   navigates. Use it wherever a bare "Sign out" action is enough.
 - {@link ZitadelSession} renders the "signed in as" card with a sign-out button. Use
   it on pages that confirm who is signed in.
+- {@link ZitadelSignedIn} and {@link ZitadelSignedOut} show their content only while a user is signed in, or only while no user is. They are for display only and are not access control.
 - {@link useSession} tells your own components whether a user is signed in and who,
   for header navigation, account menus and other UI. {@link sessionStore} reads the same session outside components. A route guard or loader is not a component: there, await `sessionStore().settled()` in the browser.
 - {@link configureZitadel}, {@link getApi} and {@link getZitadelConfig} set, use and read

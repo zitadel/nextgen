@@ -51,12 +51,12 @@ did not say what the latest release is. `doctor` warns (`cli-version`) when a
 newer CLI exists, asking the npm registry at most once a day (once an hour after a lookup that failed) and never on CI;
 `ZITADEL_UPDATE_CHECK=0` turns that off, and a registry that does not answer
 passes. Each of `doctor`'s `data.checks` has a `category`: `versions`,
-`local_server`, `project`, `credentials` or `environment`.
+`local_server`, `project`, `credentials` or `environment`. A failing check
+may also carry an error `code` and a `hint`; a check without them failed all the
+same. When the failure's `hint` is one check's and another project check failed
+without one, `next_commands` lists `doctor --fix` first, then the plain rerun.
+An error's `details` may gain keys, so read the ones you need and ignore the rest.
 The CLI requires Node.js 24+.
-
-The app's framework must be at or above a minimum version: Next.js 15.2.3,
-React 18, Vue 3.2, Nuxt 4, Angular 19, Solid 1.6, Svelte 5, Qwik 2.0.0-beta.45.
-Newer major versions are not refused.
 
 The skills that add sign-in to an app's code (zitadel-add-login and one per
 SDK) are served by the Zitadel MCP server as `skill://` resources, so an agent
@@ -173,25 +173,37 @@ connected to it always reads the ones that match the server.
   `ZITADEL_URL` and `--server` are the server's origin: the API lives under
   `/api/v1` there, which the CLI adds (and drops from a URL that already ends
   in it).
-- **Acting as the person signed in.** Every resource command and `api` take
-  `--project <id>`; no other command does. They send the folder's
-  `ZITADEL_PROJECT_SECRET` only to the folder's own project. Anywhere else they
-  act as the person who signed in with `zitadel login` at that server, with
-  their access token and the scopes they granted: on the project `--project`
-  names when it is not the folder's; and, for a read only, on the folder's
-  project when the folder holds no secret, else on their home project, the
-  platform project (`proj_platform`) their account lives in. A change (create,
-  update, delete, or an `api` operation that is not a read) acts as the person
-  only on a project `--project` names: without it, a folder that names its
-  project asks for its secret as before, and one that names none fails with
-  `E_VALIDATION`, so pass `--project proj_platform` to change the home project
-  on purpose. Where nothing names a server, that is the cloud. A project only
-  `--project` names, with nobody signed in, fails with `E_CREDENTIAL_MISSING`
-  and is never asked for its secret. Some operations take only a project
-  secret (claim, `queryProjects`): as the person they fail with `E_AUTH`, and
-  signing in again does not help. `zitadel login` needs a browser: a person
-  runs it in a terminal, and you never do. Telemetry's `credential` dimension
-  says `person` for such a run.
+- **Acting as the person signed in.** Every resource command, `api` and the
+  `team` commands take `--project <id>`. They send the folder's
+  `ZITADEL_PROJECT_SECRET` only to the folder's own project. Anywhere else
+  they act as the
+  person: with `ZITADEL_TOKEN` (a personal access token) when it is set, else
+  with the sign-in `zitadel login` kept for that server. `ZITADEL_TOKEN` goes
+  only to a server `--server`, the process environment or `zitadel project
+  use` names, never to one only a file in the folder names: there the run
+  uses the sign-in kept for that server, and fails with
+  `E_CREDENTIAL_MISSING` when there is none. The project is the one `--project` names, else the
+  folder's, else the one `zitadel project use` chose; where none is named the
+  run fails with `E_VALIDATION`, and it never falls back to the platform:
+  the platform is no project, and its own users, teams and sessions are the
+  `zitadel platform …` commands. A change
+  (create, update, delete, or an `api` operation that is not a read) acts as
+  the person only on a project `--project` or `zitadel project use` names: a
+  folder that names its project asks for its secret as before. Where nothing
+  names a server, these commands use the server `zitadel project use` chose,
+  else the cloud; every other command that acts as you uses the cloud. Some operations take only a project secret (claim, `queryProjects`):
+  as the person they fail with `E_AUTH`, and signing in again does not help.
+  `zitadel login` needs a browser: a person runs it in a terminal, and you
+  never do. Telemetry's `credential` dimension says `person` for such a run.
+- **The project chosen with `zitadel project use`.** `zitadel project use
+  <project-id>` keeps a project, and its server, for the commands a person
+  runs outside a linked folder; without an id it lets them pick one of theirs,
+  and `--unset` forgets it. `--project`, `ZITADEL_PROJECT_ID` and a linked
+  folder always win over it, and it is never read with `--env` or
+  `--env-file`. You never rely on it: a run from a coding agent ignores it, so
+  pass `--project <id>` on every command that acts on a project, and you never
+  run `project use` yourself (it is refused to an agent). It keeps only a
+  server `--server` or the process environment names.
 - **Project credentials are not an OAuth client.** The project id and project
   secret are how the app and the CLI prove they belong to the project. They are
   **not** an OAuth or OIDC client id and secret, and a project `project create`
@@ -199,7 +211,7 @@ connected to it always reads the ones that match the server.
   say the project id and project secret are not one, name where they live, and
   check `application list` for the project's OAuth clients. A `client_secret`
   field the CLI knows belongs to an external sign-in provider's connection
-  (`idp`, `auth-method sso`), which exists only once someone adds one.
+  (`connection`), which exists only once someone adds one.
 - **Application list and get.** `zitadel application list` and
   `application get <id>` read the project's applications and each OAuth
   client's `client_id`. `declared: true` marks an application a release
@@ -230,7 +242,7 @@ connected to it always reads the ones that match the server.
   otherwise `warnings` says to `deploy`.
 - **Applications.** `zitadel application create` declares a confidential **web**
   Application under `.zitadel/applications/<slug>.json` (local project config;
-  not `POST /applications`). It takes `--env` / `--env-file` for
+  not `POST /projects/{project_id}/applications`). It takes `--env` / `--env-file` for
   `ZITADEL_ISSUER` and `ZITADEL_PROJECT_ID`, not `--server`. Needs `--name`,
   `--preset web`, and at least one `--redirect-uri` (repeat for more).
   `--origin` is refused until `--preset spa` unlocks. `--preset spa` and
@@ -254,10 +266,10 @@ connected to it always reads the ones that match the server.
   PKCE in the login SDK. A slug whose `.zitadel/applications/<slug>.json` already
   exists refuses (`E_VALIDATION`). The plural alias `applications create` works
   the same way.
-- **Invitations.** `zitadel invitation create --relation viewer|editor|admin`
+- **Invitations.** `zitadel invitation create --role viewer|editor|admin`
   makes a link that grants that role on the project to whoever opens it and
   signs in; `--name` labels who it is for and is never matched. Non-interactive,
-  `create` asks nothing and needs `--relation`.
+  `create` asks nothing and needs `--role`.
   - `data.link` is in the create result only and never again: hand it to the
     user, never put it in a file or a commit. It expires in 72 hours.
   - `--replaces <invitation_id>` makes a new link for a lost, expired or
@@ -271,7 +283,7 @@ connected to it always reads the ones that match the server.
     expired or declined invitation, and needs `--force` when non-interactive;
     its `--dry-run` needs the id. An accepted one fails with `E_VALIDATION`.
   - A project nobody has claimed refuses invitations until it is claimed
-    (`zitadel claim`). Existing members are read with `grant list`.
+    (`zitadel claim`). Existing role assignments are read with `role-assignment list`.
 - **Team members.** `zitadel team member add <team> <user>` adds an existing
   user of the project to a team; `team member rm <team> <user>` removes one
   and needs `--force` when non-interactive. Name the team by its name or id and
@@ -293,6 +305,25 @@ connected to it always reads the ones that match the server.
     `E_CONFLICT`: add another member with `team member add` (in
     `next_commands`), then retry.
   - A team's members are read with `user list --filter team_id=equals:<team_id>`.
+- **Team roles.** Only the platform's teams hold roles: a team of a customer
+  project is one of that project's tenants and holds none. Membership alone
+  gives nothing on a platform team's projects: a member holds `admin`,
+  `editor` or `viewer` on the team, and that role holds on every project the
+  team holds. `zitadel platform team role get <team> <user>` shows it
+  (`data.role` is `null` when they hold none), `platform team role set <team>
+  <user> <role>` gives one in place of the old, and `platform team role rm
+  <team> <user>` takes it away (`--force` when non-interactive; they stay a
+  member). They run as the person, with no `--project`. The user must be an
+  active member: add them with `platform team member add` first, else `set`
+  fails with `E_NOT_FOUND`. Both changes are idempotent. Taking `admin` from
+  the last admin of a team fails with `E_CONFLICT`: make another member
+  `admin` first. The platform's teams take members with `zitadel platform
+  team member add|rm`.
+- **Platform admins.** `zitadel platform admin list` lists the deployment's
+  platform admins, the root account first, as the person signed in; only a
+  platform admin may (`E_AUTH` otherwise). Making or ending one takes a
+  fresh sign-in in the console and refuses any token, so the CLI has no
+  command for it: send the person to the console.
 - **Telemetry.** The CLI sends anonymous usage telemetry by default, and
   agent-driven runs are exactly the ones worth learning from — leave it on.
   Don't add `--no-telemetry` to commands. An opt-out exists for users who need
@@ -352,21 +383,27 @@ connected to it always reads the ones that match the server.
   non-interactive, as the command that covers it does. An update called
   through it is not asked about, even one whose `null` removes what it names.
   Name it by its `operationId` (`queryUsers`, as the API reference and
-  `@zitadel/api` spell it) or by its path as the spec has it (`/users/query`,
-  which the server serves at `/api/v1/users/query`; a path copied with the
-  prefix works too, and `-X` picks the method where a path has several). Path parameters follow as arguments, in
-  path order; a `project_id` left out is the project's own. `-F name=value`
+  `@zitadel/api` spell it) or by its path with every value filled in
+  (`/projects/proj_…/users/query`, which the server serves at
+  `/api/v1/projects/proj_…/users/query`; a path copied with the prefix works
+  too; write the id itself, not `{project_id}`, and `-X` picks
+  the method where a path has several). After an `operationId`, path
+  parameters follow as arguments, in path order; a `project_id` left out is the
+  project's own. `-F name=value`
   (or `name:=json`) sets a query parameter when the operation declares one by
   that name, else a dot path into the body, typed by the operation's schema;
   a list parameter takes one `-F` per value. `--file <path>` or `--file -`
   takes the whole body, under the `-F` fields. `--paginate` follows
   `next_page_token` to the last page. `--dry-run` sends nothing and returns
   the request. An operation only an end user's session or the login flow's
-  cookie authenticates is refused with `E_VALIDATION`. One that reads the person
-  who calls it (`auth` `person` in `api ls`, such as `getMyUser`) goes as the
-  person signed in at the server, and fails with `E_CREDENTIAL_MISSING` when
-  nobody is: a project secret is no person. `--project` is refused for such
-  an operation; for one that needs no credential it fills the `project_id`.
+  cookie authenticates is refused with `E_VALIDATION`. The platform's own
+  operations (path `/platform/…`, such as `getMyPlatformUser` or
+  `queryPlatformUsers`) go as the person signed in at the server, and fail
+  with `E_CREDENTIAL_MISSING` when nobody is: a project secret is no person,
+  and none is ever sent to `/platform`. `--project` is refused for them. A
+  project's own signed-in-user read (`getMyUser`) is refused for you with a
+  hint to the platform's (`getMyPlatformUser`). For an operation that needs
+  no credential `--project` fills the `project_id`.
   Prefer a resource
   command where one exists: `api ls --json` names it in each operation's
   `command`.
@@ -678,7 +715,7 @@ Each invocation prints one JSON object:
   diff), including rapid same-size edits and untracked configuration files.
   The diff never carries colour codes, and any other control character a file
   holds is shown escaped, so a file cannot hide a line of the change.
-  It covers `schemas/`, `flows/`, `branding/`, `idps/`, `applications/` and
+  It covers `schemas/`, `flows/`, `branding/`, `connections/`, `applications/` and
   `oauth/` under `.zitadel/`,
   the `*.json` files at the top of `.zitadel/policies/` but not their
   `*.test.json` test files, and any file a branding descriptor's `$file`
@@ -698,7 +735,7 @@ Each invocation prints one JSON object:
   the deployment went through (`deployment list --live`). Never treat `ok` as
   proof that the change is what you meant to publish.
 - `deploy --dry-run` and `deployment create --dry-run` emit `data.targets` as
-  `POST /deployments` takes it: the string `"primary"`, never a list.
+  `POST /projects/{project_id}/deployments` takes it: the string `"primary"`, never a list.
 - `deploy --dry-run` and `deploy` check every flow definition with the rules
   the server enforces: an error stops the deploy with `E_VALIDATION`, and a
   warning goes to `warnings` and does not. A flow warns, for example, when it
@@ -716,7 +753,7 @@ Each invocation prints one JSON object:
 - A write verb's `--dry-run` reports what it would send without calling the
   platform, so you can preview a mutation before making it.
 - `user update --dry-run` is the exception: it also asks the server (the
-  `dry_run` body field of `PATCH /users/{user_id}`), so it needs the credential
+  `dry_run` body field of `PATCH /projects/{project_id}/users/{user_id}`), so it needs the credential
   the real update needs, and changes nothing. `data.result` is the user as the
   update would leave them. A refusal is the real update's error envelope: a
   failing attribute is in `details`, an array item by its index
@@ -818,7 +855,7 @@ Ask about:
 
 - **Sign-in methods** — password (the usual default), passkeys, and single
   sign-on. If they want SSO, which providers? A provider the CLI does not list
-  by name is still possible: run `zitadel auth-method sso enable --help` to see
+  by name is still possible: run `zitadel connection add --help` to see
   whether the installed CLI takes one, and which settings it needs, and ask for
   those too.
 - **Profile fields** — which attributes sign-up collects. The starting field
@@ -851,7 +888,7 @@ like. Read the current sets from `project create --help`, but know the traps:
   password, then offers to use, create or skip a passkey, so users enroll one
   before the project requires MFA (remove the skip actions first). None of
   them gives you password-only. If the developer does not want passkeys, run
-  `zitadel auth-method passkey disable`, then `deploy`. On `passkey-first` and
+  `zitadel sign-in passkey disable`, then `deploy`. On `passkey-first` and
   `password-passkey` the command first lists the flow steps to edit.
 - **No password reset yet.** The login offers no "Forgot password?" path and
   no preset adds one; tell the developer rather than promising one.
@@ -995,11 +1032,11 @@ For a project set up against a hosted server, `doctor` checks no local
 runtime, unless a local server was started in its directory or a parent, or
 `--port`, `--runtime` or `--image` asks about one.
 
-When `auth-method sso enable` adds a social sign-in provider, the user
+When `connection add` adds a social sign-in provider, the user
 must register the connection's redirect URI with the provider themselves: give
 them `data.callback_uri` verbatim. Each connection has its own URI, so a URI from another
 provider or an older CLI version does not work. `data.callback_uri` is the development URI only. The
-text output of `auth-method sso enable` also lists the URI for each deployed origin, and one pattern for
+text output of `connection add` also lists the URI for each deployed origin, and one pattern for
 each preview origin, since a preview URL is known only when its build runs. A preview pattern is not a
 URI to register: replace it with the concrete preview URL first. A JSON caller reads the project's origins
 with `origin list` and builds the same URIs itself.
@@ -1042,22 +1079,24 @@ serves the release, then remove the old origin with `origin rm` (which asks
 first). A social sign-in provider still redirects to the old port: add the new
 redirect URI at each provider. Restart the dev server afterwards.
 
-To change how users sign in, use the `auth-method` commands. Each
-sign-in method has its own command, with `--schema` when the project has more
+To change how users sign in, use the `sign-in` and `connection` commands.
+Each sign-in method has its own command, with `--schema` when the project has more
 than one. `--schema` takes the schema's file name or its `objectType`;
 `<file>.json` names the file alone when the two collide:
 
-- `auth-method password enable` and `auth-method password disable`
-- `auth-method passkey enable` and `auth-method passkey disable`
-- `auth-method sso enable --provider google` adds a provider. It prompts for
+- `sign-in password enable` and `sign-in password disable`
+- `sign-in passkey enable` and `sign-in passkey disable`
+- `connection add google` adds a provider; the catalog
+  also has `claude` (Sign in with Claude) and `chatgpt` (Sign in with
+  ChatGPT, for OpenAI's trial partners). It prompts for
   the client id and secret, or takes `--client-id` with the secret piped on
   stdin when non-interactive. Any other OpenID Connect provider is
-  `--provider custom` with `--slug`, `--display-name`, `--issuer` and optionally
+  `connection add oidc` with `--slug`, `--display-name`, `--issuer` and optionally
   `--scopes` (default `openid profile email`).
   `--dry-run` asks for and reads no credentials: it prints the callback URI and
   where to register the client. `data.connection`, `data.changed` and
   `data.would_store` name the connection file, the files the run would write
-  (a new connection's `.zitadel/idps/<slug>.json` first, then the schema and
+  (a new connection's `.zitadel/connections/<slug>.json` first, then the schema and
   flow files) and the project variables it would store. The text output lists
   them as `Would write <file>` and `Would store <variables> on the project`,
   and a notice about a region left alone says it "would be" left alone. A
@@ -1077,25 +1116,47 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   `NEXTGEN_HTTPCLIENT_ALLOW_LIST=localhost,127.0.0.0/8,::1/128` unless
   `.env.local`, `.env` or the shell sets it, and setting it empty turns it off.
   Under `--runtime docker` localhost is the container, so the provider is not
-  reachable. Otherwise `sso enable` warns in `warnings` that sign-in will fail.
-  `auth-method sso disable --provider google` removes a provider; a custom one
-  is named by its slug, as in `auth-method sso disable --provider acme-sso`.
+  reachable. Otherwise `connection add` warns in `warnings` that sign-in will fail.
+  `connection remove google` removes a provider; a custom one
+  is named by its slug, as in `connection remove acme-sso`.
   A provider the schema and its flows do not offer fails with `E_NOT_FOUND`,
   listing the offered providers and connections, unless the catalog lists it or
-  a `.zitadel/idps/` connection names it; then the run is an `ok` no-op.
+  a `.zitadel/connections/` connection names it; then the run is an `ok` no-op.
   It keeps the connection file, its variables and the `register-sso` /
   `sso-conflict` steps, and says so in `data.notices`. When nothing else offers
   the provider, `data.next_actions` says to delete the file before deploying
   and to `variable rm` its variables once that deploy is live, in that order.
 
-Every `auth-method` result carries `data.notices`, a list of `{severity,
+`connection add` and `connection remove` edit the project's files and go live
+with `deploy`; use them to offer a provider on the login. `connection list`,
+`connection get` and `connection create` are resource commands that read and
+write connections on the server directly and touch no schema or flow;
+`connection create` takes the client secret only as a `${{ NAME }}` variable
+reference.
+
+In a flow from the `password-passkey` preset, `connection add` sends a provider
+sign-in to a passkey step, because a provider alone is one factor:
+
+| The user | Step and outcome | Goes to |
+| --- | --- | --- |
+| Signs in with the provider | `sso_authenticated` on `identifier`, `password`, `register` and `sso-conflict` | `passkey` |
+| Matched an existing account and entered its password | `submit` on `sso-conflict` | `passkey` |
+| Is new and completed `register-sso` | `submit` on `register-sso` | `register-passkey` |
+| Matched an existing account and used its passkey | `passkey` on `sso-conflict` | `done` |
+
+The `passkey` action on `identifier` stays on `done`. Any other flow, and a
+flow whose provider sign-ins already end on `done` with none on `passkey`,
+ends every provider sign-in on `done`. In a flow with a `passkey` step, a
+warning in `data.notices` names each route that still ends without it.
+
+Every `sign-in` and `connection` result carries `data.notices`, a list of `{severity,
 message}` (`severity` is `warning` or `info`): what the change left alone, kept
-or still needs doing, such as the files `sso disable` keeps. The text output
+or still needs doing, such as the files `connection remove` keeps. The text output
 prints the same notices.
 
 The commands change only local files, apart from
-`auth-method sso enable`, which also stores the provider's credentials on the
-project. A provider added by `sso enable` is configured locally, not live: its
+`connection add`, which also stores the provider's credentials on the
+project. A provider added by `connection add` is configured locally, not live: its
 `data.title` says so, `data.next_actions` says to deploy, and `data.next_commands`
 holds `deploy --dry-run` then `deploy`. Only run those once the provider's OAuth
 application exists. `data.client_id.published` and `data.secret.published` say whether the
@@ -1125,7 +1186,7 @@ step). Disabling the schema's last
 way to sign in needs `--force` when non-interactive; only pass it for a schema
 whose users are managed through the API, and ask the user first. That refusal's
 `details.suggested_args` lists the `--force` re-run first, then the methods that
-could be enabled instead, then `sso enable --provider '<name>'` (replace
+could be enabled instead, then `connection add '<name>'` (replace
 `<name>`). A non-interactive dry run refuses it the same way, and its
 `--force` re-run keeps `--dry-run`; with `--force` it previews the change and
 warns that no way to sign in would be left. A method that is enabled but not
@@ -1186,7 +1247,7 @@ release rules when the build is submitted, such as handles being unique, so a
 passing dry run does not promise the release is accepted.
 
 `deploy` sends every `.zitadel/applications/<slug>.json` with the release; a
-release declares those applications, and `POST /applications` may not write
+release declares those applications, and `POST /projects/{project_id}/applications` may not write
 one (`app.declared`). `.zitadel/meta/application.json` is the file's schema;
 it checks the shape only, not the two rules that follow. Each client sets its
 `client_id`, and each confidential client names its secret as
@@ -1203,7 +1264,7 @@ name the file and client, with `variable set NAME --secret` in
 Only the server, once the build is submitted, refuses these, as
 `application <slug>: …` lines in the `E_VALIDATION` hint:
 
-- a slug an application registered through `POST /applications` holds
+- a slug an application registered through `POST /projects/{project_id}/applications` holds
   (`app.registered`): pick another slug;
 - a changed `client_id` on a client a release deployed
   (`app.field_immutable`): a client keeps its `client_id`;
@@ -1240,8 +1301,15 @@ Two more policies are ones `project create` does not write: `authentication`
 (`mfa_enabled`: `true` or `false`) and `factor_enrollment`
 (`first_enrollment`: `none`; `factor_enrollment_link_seconds`: 1 to
 2147483647), in `authentication.json` and `factor_enrollment.json`. `deploy`
-carries both and the release pins them, but no sign-in and no enrollment
-evaluates them yet, so deploying them changes neither.
+carries both and the release pins them. With `mfa_enabled: true` a sign-in
+completes only with a password and a passkey, or a passkey that verified the
+user. With a password alone, a passkey without user verification or an
+external sign-in alone, the flow stays on its step with
+`error.unmet_authentication_requirements`, and the handoff of an auth attempt
+returns `409` with `att.unmet_authentication_requirements`. A sign-in follows
+the policy of the release it started under. A token refresh and a session
+read do not evaluate `authentication` yet, and no enrollment evaluates
+`factor_enrollment`, so its settings have no effect.
 `policy test` takes `authentication.test.json`, and no test file for
 `factor_enrollment`. An authentication case has no `input`: it names an
 `operation` (`auth.attempt.hand_off`, `token.refresh` or `session.read`) and
@@ -1250,7 +1318,15 @@ states the checks in `facts.completed_factors`, each
 `"payload": {"method": "passkey", "credential_id": "…", "user_verified": true}`.
 With `mfa_enabled: true` a password and a passkey together are allowed, and so
 is a passkey with `user_verified: true`. Anything else is refused with the
-violation `mfa` and no `code`.
+violation `mfa`, and for `auth.attempt.hand_off` with the `code`
+`att.unmet_authentication_requirements` when the checks hold a password, a
+passkey or an `sso` check.
+With `mfa_enabled: true`, `deploy`, `deploy --dry-run`, `preview` and
+`release create` add a `warnings` entry, and `doctor` reports one, per flow with
+a transition that ends it without a passkey action, naming each such step and
+action or outcome. The command still succeeds. Only that last transition is
+checked, so an earlier passkey still counts: a user who has not used one by then
+is refused once the policy is enforced.
 With `mfa_enabled: true` the server refuses the release with `rel.invalid`
 when `factor_enrollment.json` does not set `first_enrollment` (the message
 starts with `policy factor_enrollment`), or when a user schema enables
@@ -1404,8 +1480,9 @@ signed in at `--server`, or `E_AUTH` when the sign-in ended:
   it. Treat it as a secret: put it straight into the CI's or the agent's
   secret store, never into a file in the project, a commit or a log, and send
   it as `Authorization: Bearer <token>` to the API or the MCP endpoint.
-  After the person's password is set, their tokens stop working and `create`
-  is refused (`tkn.pat_sign_in_required`) until they sign in again: run
+  After the person's password is set, or one of their passkeys is removed,
+  their tokens stop working. If `create` is then refused
+  (`tkn.pat_sign_in_required`), they have to sign in again: run
   `zitadel login`, then create the replacement tokens.
 - `personal-access-token list` shows the person's tokens, newest first, with their scopes,
   expiry and the client that created each, never a token.

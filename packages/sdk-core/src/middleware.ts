@@ -188,7 +188,7 @@ export function loginRedirectUrl(loginPath: string, requestUrl: string | URL): U
 /**
  * Returns the operation that a proxied path names: the path without the API prefix.
  *
- * `/api/v1/sessions/me` and `/sessions/me` name the same operation. Until version 1.0.0 the server
+ * `/api/v1/projects/p/sessions/me` and `/projects/p/sessions/me` name the same operation. Until version 1.0.0 the server
  * answers both spellings, so every check here that decides by path accepts both. A doubled prefix,
  * another version prefix and look-alikes such as `/api/v1x` are not the prefix and do not match.
  *
@@ -203,9 +203,29 @@ function operationPath(path: string): string {
 }
 
 /**
+ * The handoff exchange of any project, `POST /projects/{project_id}/sessions/exchange`.
+ *
+ * The proxy attaches the secret of its own project, and the server refuses a secret whose project is
+ * not the one the path names, so the project segment needs no check here.
+ */
+const EXCHANGE_PATH = /^\/projects\/[A-Za-z0-9_-]+\/sessions\/exchange$/;
+
+/**
+ * Returns the path of a session operation in one project, without the API prefix.
+ *
+ * @param projectId - The project id.
+ * @param rest - The operation inside the project, for example `/sessions/me`.
+ * @returns For example `/projects/proj_1/sessions/me`.
+ */
+function projectPath(projectId: string, rest: string): string {
+  return `/projects/${encodeURIComponent(projectId)}${rest}`;
+}
+
+/**
  * Returns whether a proxied call may carry the confidential project secret.
  *
- * The browser flow needs the secret only for the handoff exchange, `POST /sessions/exchange`.
+ * The browser flow needs the secret only for the handoff exchange,
+ * `POST /projects/{project_id}/sessions/exchange`.
  * Adding it to every proxied operation would turn the public proxy boundary of the app into an
  * open relay that carries project-level authority for any anonymous caller, so a proxy asks this
  * function before it attaches the secret. The path matches with or without the API prefix.
@@ -220,8 +240,8 @@ function operationPath(path: string): string {
  * and passes.
  *
  * @param method - The HTTP method of the proxied request, in any case.
- * @param pathname - The path after the proxy prefix, for example `/sessions/exchange` or
- * `/api/v1/sessions/exchange`.
+ * @param pathname - The path after the proxy prefix, for example
+ * `/api/v1/projects/proj_1/sessions/exchange`.
  * @param headers - The headers of the proxied request.
  * @returns `true` only for the handoff exchange that the app itself makes.
  *
@@ -237,7 +257,7 @@ export function requiresProjectSecret(
   pathname: string,
   headers: Pick<Headers, "get">,
 ): boolean {
-  if (method.toUpperCase() !== "POST" || operationPath(pathname) !== "/sessions/exchange") {
+  if (method.toUpperCase() !== "POST" || !EXCHANGE_PATH.test(operationPath(pathname))) {
     return false;
   }
   const site = headers.get("sec-fetch-site");
@@ -312,7 +332,7 @@ export interface ZitadelProxyRouteOptions {
  */
 export interface ZitadelProxyRoute {
   /**
-   * The path on the server, for example `/api/v1/flows`. It is empty for a request to the proxy
+   * The path on the server, for example `/api/v1/projects/p/flows`. It is empty for a request to the proxy
    * path itself.
    */
   readonly path: string;
@@ -986,7 +1006,7 @@ export interface ZitadelProxiedRequest extends ZitadelBrowserRequest {
   /**
    * The path after the proxy prefix.
    *
-   * It may carry the API prefix or not, for example `/sessions/me` or `/api/v1/sessions/me`.
+   * It may carry the API prefix or not, for example `/projects/p/sessions/me` or `/api/v1/projects/p/sessions/me`.
    */
   readonly path: string;
   /**
@@ -1076,10 +1096,10 @@ export interface ZitadelProxiedSessionCookies {
  *   `Domain`, and `Secure` as the app's scheme needs. A `Set-Cookie` of any
  *   other session cookie, one of the earlier name included, is dropped.
  * - A session kept under the server's name goes up to one call only, the session probe
- *   `GET /sessions/me?project_id=<project>`, which the server refuses for the session of another
+ *   `GET /projects/<project>/sessions/me`, which the server refuses for the session of another
  *   project. When the answer signs a user of this project in, the session is copied to the cookie
  *   of the app, and the cookie of the server keeps it, since the Console may share the project.
- * - When the app signs a user in, `POST /sessions/exchange`, or out, `DELETE /sessions/me`, a
+ * - When the app signs a user in, `POST /projects/{project_id}/sessions/exchange`, or out, `DELETE /projects/{project_id}/sessions/me`, a
  *   session that is still kept under the server's name is retired, or it would sign its user back
  *   in once the cookie of the app is gone. The server is asked about it in this project: a session
  *   of this project is cleared, and on sign-out also ended; a dead one is cleared; and one of
@@ -1143,12 +1163,10 @@ export function proxySessionCookies(
   const shared = cookieValue(pieces, serverName);
   const method = request.method.toUpperCase();
   const operation = operationPath(request.path);
-  const isProbe =
-    method === "GET" &&
-    operation === "/sessions/me" &&
-    new URLSearchParams(request.search).get("project_id") === projectId;
-  const signsIn = method === "POST" && operation === "/sessions/exchange";
-  const signsOut = method === "DELETE" && operation === "/sessions/me";
+  const ownSession = projectPath(projectId, "/sessions/me");
+  const isProbe = method === "GET" && operation === ownSession;
+  const signsIn = method === "POST" && operation === projectPath(projectId, "/sessions/exchange");
+  const signsOut = method === "DELETE" && operation === ownSession;
   const probed = own === null && isProbe ? shared : null;
 
   const sent = pieces.filter(({ name }) => !isSessionCookie(name)).map(({ piece }) => piece);
@@ -1228,14 +1246,11 @@ async function retiresSharedSession(
   const cookie = `${SERVER_SESSION_COOKIE}=${token}`;
   let res: Response;
   try {
-    res = await fetch(
-      `${joinURL(apiBaseUrl(upstream.url), "/sessions/me")}?project_id=${encodeURIComponent(projectId)}`,
-      {
-        method: "GET",
-        headers: { cookie },
-        signal: AbortSignal.timeout(upstream.timeoutMs),
-      },
-    );
+    res = await fetch(joinURL(apiBaseUrl(upstream.url), projectPath(projectId, "/sessions/me")), {
+      method: "GET",
+      headers: { cookie },
+      signal: AbortSignal.timeout(upstream.timeoutMs),
+    });
   } catch {
     return false;
   }
@@ -1273,7 +1288,7 @@ const CSRF_HEADER = "X-Zitadel-CSRF";
  * Ends the session that a cookie carries, as the components package ends its own.
  *
  * Sign-out is a write, so it carries the CSRF token of the session, which it reads first from
- * `GET /sessions/me/csrf` in this project. A call without an `Origin` passes the cross-site check
+ * `GET /projects/{project_id}/sessions/me/csrf`. A call without an `Origin` passes the cross-site check
  * of the server but not its token check. Without a token it sends no revoke, which the server would
  * refuse. A failure is swallowed, because the caller clears the cookie all the same.
  *
@@ -1288,7 +1303,7 @@ async function revokeSession(
 ): Promise<void> {
   try {
     const res = await fetch(
-      `${joinURL(apiBaseUrl(upstream.url), "/sessions/me/csrf")}?project_id=${encodeURIComponent(projectId)}`,
+      joinURL(apiBaseUrl(upstream.url), projectPath(projectId, "/sessions/me/csrf")),
       {
         method: "GET",
         headers: { cookie },
@@ -1301,7 +1316,7 @@ async function revokeSession(
     if (typeof answer?.csrf_token !== "string") {
       return;
     }
-    await fetch(joinURL(apiBaseUrl(upstream.url), "/sessions/me"), {
+    await fetch(joinURL(apiBaseUrl(upstream.url), projectPath(projectId, "/sessions/me")), {
       method: "DELETE",
       headers: { cookie, [CSRF_HEADER]: answer.csrf_token },
       signal: AbortSignal.timeout(upstream.timeoutMs),
@@ -1524,7 +1539,7 @@ export interface ZitadelMiddlewareOptions {
    * what `sessionCookieName` returns.
    *
    * An opaque session token is checked by the backend, with
-   * `GET /sessions/me?project_id=...`, and against the project that the answer names. A JWT must
+   * `GET /projects/{project_id}/sessions/me`, and against the project that the answer names. A JWT must
    * name the project in its `aud` claim.
    *
    * It is required in practice: with no project, no session counts as signed in, a warning is
@@ -1540,7 +1555,7 @@ export interface ZitadelMiddlewareOptions {
   /**
    * The project secret, the service key of the project.
    *
-   * The proxy sends it as the `Authorization: Bearer` header of the `POST /sessions/exchange`
+   * The proxy sends it as the `Authorization: Bearer` header of the `POST /projects/{project_id}/sessions/exchange`
    * call, the handoff that turns a sign-in into a session, and of no other request. A bearer that
    * the browser itself sends is kept and never replaced. The secret is for the server only: keep
    * it out of the build output and of any client bundle, so pass it from the environment of the
@@ -1695,7 +1710,7 @@ export interface ZitadelMiddlewareOptions {
   /**
    * The timeout, in milliseconds, of the validation of an opaque session token.
    *
-   * The validation is a call to `GET /sessions/me` at the backend. A token that the backend does not
+   * The validation is a call to `GET /projects/{project_id}/sessions/me` at the backend. A token that the backend does not
    * answer for within this window is not refused: the request counts as signed out, its session
    * cookie is kept, and a protected route answers `503`, see
    * {@link ZitadelMiddlewareOptions.protectedRoutes}. A slow backend therefore never signs users
@@ -1770,7 +1785,7 @@ function noUser(): ZitadelOpaqueSession {
 }
 
 /**
- * Reads what a `GET /sessions/me` answer says about the project of this app.
+ * Reads what a `GET /projects/{project_id}/sessions/me` answer says about the project of this app.
  *
  * A session of another project names no user here. A backend that predates the `project_id`
  * parameter answers for any project, so the project that the answer names is checked too.
@@ -1838,7 +1853,7 @@ export type ZitadelOpaqueSessionCheck =
     };
 
 /**
- * The error code that the backend answers `GET /sessions/me` with when the session is gone.
+ * The error code that the backend answers `GET /projects/{project_id}/sessions/me` with when the session is gone.
  */
 const SESSION_NOT_FOUND = "sess.not_found";
 
@@ -1854,7 +1869,7 @@ const ROUTE_NOT_FOUND = "req.not_found";
  * Asks the backend whether an opaque session token names a live session in the project of this app,
  * and tells a refusal apart from no verdict.
  *
- * The call is `GET {issuerUrl}/api/v1/sessions/me?project_id={projectId}`. It exists because the
+ * The call is `GET {issuerUrl}/api/v1/projects/{projectId}/sessions/me`. It exists because the
  * server SDKs must clear a session cookie only when the backend refuses it: an earlier version
  * cleared the cookie on any failed check, so a database blip or a slow backend signed every user
  * out. The backend deliberately answers `500`, never `401`, when it cannot decide, and this
@@ -1912,9 +1927,9 @@ export async function checkOpaqueSessionToken(options: {
   if (otherProjectSessions.knows(key)) {
     return { verdict: "live", session: noUser() };
   }
-  const endpoint = joinURL(apiBaseUrl(issuerUrl), "/sessions/me");
+  const endpoint = joinURL(apiBaseUrl(issuerUrl), projectPath(projectId, "/sessions/me"));
   try {
-    const res = await fetch(`${endpoint}?project_id=${encodeURIComponent(projectId)}`, {
+    const res = await fetch(endpoint, {
       method: "GET",
       headers: { cookie: `${SERVER_SESSION_COOKIE}=${token}` },
       signal: AbortSignal.timeout(timeoutMs),

@@ -7,13 +7,14 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { NextRequest } from "next/server";
 
-import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import type { ZitadelAuthResult } from "@zitadel/sdk-core/middleware";
 import type { Served, ServeInit, ServeOptions } from "@zitadel/server-sdk-contract/middleware";
 
 import { describeServerMiddleware } from "@zitadel/server-sdk-contract/middleware";
 
+import { getAuth } from "../auth.js";
 import { zitadelMiddleware } from "../middleware";
 
 const mockHeaders = vi.hoisted(() => new Map<string, string>());
@@ -21,6 +22,20 @@ const mockHeaders = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({
   headers: vi.fn(() => Promise.resolve({ get: (name: string) => mockHeaders.get(name) ?? null })),
 }));
+
+// A cold import of auth.ts inside readAuth can consume the first test's entire timeout.
+const loadAuth = vi.hoisted(() => vi.fn());
+vi.mock("../auth.js", async (importOriginal) => {
+  loadAuth();
+  return importOriginal();
+});
+
+beforeAll(() => {
+  expect(
+    loadAuth,
+    "Import getAuth at module scope before the middleware tests run",
+  ).toHaveBeenCalled();
+});
 
 async function serve(
   url: string,
@@ -70,7 +85,6 @@ async function readAuth(context: unknown, options: ServeOptions = {}): Promise<Z
   for (const [name, value] of Object.entries((context ?? {}) as Record<string, string>)) {
     mockHeaders.set(name, value);
   }
-  const { getAuth } = await import("../auth.js");
   return getAuth(options);
 }
 
@@ -154,7 +168,7 @@ describe("an empty project secret", () => {
 
     try {
       await serve(
-        "http://localhost:3000/__nextgen/api/v1/sessions/exchange",
+        "http://localhost:3000/__nextgen/api/v1/projects/proj_test/sessions/exchange",
         { method: "POST" },
         { url: `http://127.0.0.1:${port}`, projectSecret: option },
       );
@@ -371,7 +385,7 @@ describe("a handoff exchange", () => {
 
     try {
       await serve(
-        "http://localhost:3000/__nextgen/sessions/exchange",
+        "http://localhost:3000/__nextgen/projects/proj_test/sessions/exchange",
         { method: "POST", headers },
         { url: `http://127.0.0.1:${port}`, projectId: "project", projectSecret: "secret" },
       );

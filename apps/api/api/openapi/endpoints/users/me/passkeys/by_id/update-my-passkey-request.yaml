@@ -7,7 +7,6 @@ properties:
   name:
     type: string
     minLength: 1
-    maxLength: 64
     description: |
       The new label for the passkey in passkey management surfaces. Surrounding
       spaces are removed, and a blank name is refused.

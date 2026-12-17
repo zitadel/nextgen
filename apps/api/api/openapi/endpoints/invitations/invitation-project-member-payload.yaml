@@ -2,12 +2,12 @@ title: ProjectMemberInvitationPayload
 description: Type-specific input for a `project_member` invitation.
 type: object
 required:
-  - relation
+  - role
 properties:
-  relation:
+  role:
     type: string
     enum:
       - viewer
       - editor
       - admin
-    description: The project role the accepter receives, as in `POST /grants`.
+    description: The project role the accepter receives, as in `POST /role_assignments`.

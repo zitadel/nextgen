@@ -73,14 +73,21 @@ describe("zitadel api help", () => {
 });
 
 describe("zitadel api without an operation, at a terminal", () => {
-  const choosingRevokeSession = ["Sessions", "DELETE /sessions/{session_id}", "sess_1"];
+  const choosingRevokeSession = [
+    "Sessions",
+    "DELETE /projects/{project_id}/sessions/{session_id}",
+    "sess_1",
+  ];
 
   it("asks for the part of the API, the operation and its path parameters", async ({ dir }) => {
     const { result } = await asking(dir, choosingRevokeSession, "--dry-run");
 
     expect(result).toMatchObject({
       status: "ok",
-      data: { operation: "revokeSession", url: "http://localhost:8080/api/v1/sessions/sess_1" },
+      data: {
+        operation: "revokeSession",
+        url: `http://localhost:8080/api/v1/projects/proj_01TEST/sessions/sess_1`,
+      },
     });
   });
 
@@ -102,12 +109,20 @@ describe("zitadel api without an operation, at a terminal", () => {
     );
   });
 
+  it("names the project the call's path names, not the folder's", async ({ dir }) => {
+    const { talk } = await asking(dir, [false], "revokeSession", "proj_other", "sess_1");
+
+    expect(talk.asked().at(-1)).toBe(
+      "Call revokeSession in project proj_other on localhost:8080? Revoke a session.",
+    );
+  });
+
   it("offers only what the CLI can call", async ({ dir }) => {
     const { talk } = await asking(dir, choosingRevokeSession, "--dry-run");
 
     const operations = JSON.stringify(talk.options()[1]);
-    expect(operations).toContain("GET /sessions/{session_id}");
-    expect(operations).not.toContain("GET /sessions/me");
+    expect(operations).toContain("GET /projects/{project_id}/sessions/{session_id}");
+    expect(operations).not.toContain("GET /projects/{project_id}/sessions/me");
   });
 });
 
@@ -141,37 +156,70 @@ describe("zitadel api as the person signed in", () => {
   it("calls an operation of another project as you", async ({ dir }) => {
     await signedIn(dir);
 
-    const envelope = await api(dir, "getIdp", "idp_1", "--project", "proj_other", "--dry-run");
+    const envelope = await api(
+      dir,
+      "getConnection",
+      "idp_1",
+      "--project",
+      "proj_other",
+      "--dry-run",
+    );
 
     expect(envelope).toMatchObject({
       status: "ok",
-      data: { url: "http://localhost:8080/api/v1/idps/idp_1?project_id=proj_other" },
+      data: { url: "http://localhost:8080/api/v1/projects/proj_other/connections/idp_1" },
+    });
+  });
+
+  it("searches the project --project names, not the newest you can act on", async ({ dir }) => {
+    await signedIn(dir);
+
+    const envelope = await api(
+      dir,
+      "search",
+      "--field",
+      "query=alice",
+      "--project",
+      "proj_other",
+      "--dry-run",
+    );
+
+    expect(envelope).toMatchObject({
+      status: "ok",
+      data: { url: "http://localhost:8080/api/v1/platform/search?project_id=proj_other" },
     });
   });
 
   it("reads the person signed in, wherever the folder is linked", async ({ dir }) => {
     await signedIn(dir);
 
-    const envelope = await api(dir, "getMyUser", "--dry-run");
+    const envelope = await api(dir, "getMyPlatformUser", "--dry-run");
 
     expect(envelope).toMatchObject({
       status: "ok",
-      data: { url: "http://localhost:8080/api/v1/users/me" },
+      data: { url: "http://localhost:8080/api/v1/platform/users/me" },
     });
   });
 
-  it("calls your home project where no project was set up", async ({ dir }) => {
+  it("refuses a read where nothing names the project, never reading the platform unasked", async ({
+    dir,
+  }) => {
     await signedIn(dir);
+    const cwd = await makeProject(dir);
 
-    const envelope = await apiIn(await makeProject(dir), "getIdp", "idp_1", "--dry-run");
-
-    expect(envelope).toMatchObject({
+    expect(await failed(cwd, "getConnection", "idp_1", "--dry-run")).toMatchObject({
+      status: "error",
+      code: "E_VALIDATION",
+      message:
+        "Nothing names the project on http://localhost:8080, and acting as you needs a project you name",
+    });
+    expect(await apiIn(cwd, "getPlatformConnection", "idp_1", "--dry-run")).toMatchObject({
       status: "ok",
-      data: { url: "http://localhost:8080/api/v1/idps/idp_1?project_id=proj_platform" },
+      data: { url: "http://localhost:8080/api/v1/platform/connections/idp_1" },
     });
   });
 
-  it("changes your home project only once --project names it", async ({ dir }) => {
+  it("changes the platform only through the platform's own operation", async ({ dir }) => {
     await signedIn(dir);
     const cwd = await makeProject(dir);
 
@@ -179,13 +227,11 @@ describe("zitadel api as the person signed in", () => {
       status: "error",
       code: "E_VALIDATION",
       message:
-        "Nothing names the project to change on http://localhost:8080, and a change acts as you only on a project you name",
+        "Nothing names the project on http://localhost:8080, and acting as you needs a project you name",
     });
-    expect(
-      await apiIn(cwd, "deleteVariable", "FOO", "--project", "proj_platform", "--dry-run"),
-    ).toMatchObject({
+    expect(await apiIn(cwd, "deletePlatformVariable", "FOO", "--dry-run")).toMatchObject({
       status: "ok",
-      data: { url: "http://localhost:8080/api/v1/variables/FOO?project_id=proj_platform" },
+      data: { url: "http://localhost:8080/api/v1/platform/variables/FOO" },
     });
   });
 
@@ -195,10 +241,23 @@ describe("zitadel api as the person signed in", () => {
     await signedIn(dir);
     const cwd = await makeProject(dir, { linked: true });
 
-    expect(await failed(cwd, "getMyUser", "--project", "proj_other", "--dry-run")).toMatchObject({
+    expect(
+      await failed(cwd, "getMyPlatformUser", "--project", "proj_other", "--dry-run"),
+    ).toMatchObject({
       status: "error",
       message:
-        "getMyUser reads the person who calls it, not a project, so --project has nothing to name",
+        "getMyPlatformUser reads the person who calls it, not a project, so --project has nothing to name",
+    });
+  });
+
+  it("points a project's own user read at the platform's, which reads you", async ({ dir }) => {
+    await signedIn(dir);
+    const cwd = await makeProject(dir, { linked: true });
+
+    expect(await failed(cwd, "getMyUser", "--project", "proj_other", "--dry-run")).toMatchObject({
+      status: "error",
+      code: "E_VALIDATION",
+      hint: expect.stringContaining("api getMyPlatformUser instead"),
     });
   });
 });
@@ -217,6 +276,26 @@ async function failed(cwd: string, ...argv: string[]): Promise<unknown> {
   ]);
   return JSON.parse(stdout) as unknown;
 }
+
+describe("zitadel api with the folder's project secret", () => {
+  it("searches the secret's own project, which needs no one signed in", async ({ dir }) => {
+    const envelope = await api(dir, "search", "--field", "query=alice", "--dry-run");
+
+    expect(envelope).toMatchObject({
+      status: "ok",
+      data: { url: "http://localhost:8080/api/v1/platform/search?project_id=proj_01TEST" },
+    });
+  });
+
+  it("reads the platform's admins only as a person signed in", async ({ dir }) => {
+    const cwd = await makeProject(dir, { linked: true });
+
+    expect(await failed(cwd, "listPlatformAdmins", "--dry-run")).toMatchObject({
+      status: "error",
+      message: expect.stringContaining("listPlatformAdmins is called as you"),
+    });
+  });
+});
 
 describe("zitadel api --project on an operation that needs no credential", () => {
   it("fills the project --project names", async ({ dir }) => {

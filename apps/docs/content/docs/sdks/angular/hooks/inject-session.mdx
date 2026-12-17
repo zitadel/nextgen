@@ -31,9 +31,36 @@ export class AccountMenu {
 
 Call it in an injection context, such as a field initializer or the constructor of a component or service. The subscription ends when the owner is destroyed, through `DestroyRef`. `status`, `session`, `error` and `isRefreshing` are read-only signals, so you read them as `session.status()`.
 
+## Show content by session
+
+`*zitadelSignedIn` shows its element only while a user is signed in, and `*zitadelSignedOut` only while no user is signed in. They are the structural directives `ZitadelSignedIn` and `ZitadelSignedOut`, and they take no inputs.
+
+```ts
+import { Component } from "@angular/core";
+import { ZitadelSignedIn, ZitadelSignedOut } from "@zitadel/sdk-angular";
+
+@Component({
+  selector: "app-header",
+  imports: [ZitadelSignedIn, ZitadelSignedOut],
+  template: `
+    <a *zitadelSignedIn href="/profile">Profile</a>
+    <a *zitadelSignedOut href="/login">Sign in</a>
+  `,
+})
+export class Header {}
+```
+
+They read the same session as `injectSession()`. Neither shows anything on the server, while the session is loading or when the first read failed. To render those states, use `injectSession()`. A session that is revoked elsewhere shows after `refresh()` or a reload.
+
+They are for display only and are not access control. Do not put private data inside them, and protect pages and data on the server.
+
+Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page.
+
+Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+
 ## Setup
 
-The hook reads the project from `configureZitadel()`, which you call once, in code that runs in the browser on every page, such as the app entry or the root layout. See [wire the SDK into your app](/docs/sdks/angular#wire-the-sdk-into-your-app).
+The hook reads the project that `provideZitadel()` registers in `app.config.ts`, so the component needs no project input. See [wire the SDK into your app](/docs/sdks/angular#wire-the-sdk-into-your-app).
 
 ## Result
 

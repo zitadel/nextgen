@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"unicode/utf8"
 
@@ -50,9 +51,9 @@ func ErrUserPasskeyDisabled() Error {
 }
 
 // ErrUserSignInRequired refuses a change to the caller's own account that
-// needs a recent sign-in, such as adding or removing a passkey: their session
-// last proved a credential longer ago than [PersonalAccessTokenSignInWindow],
-// or before their current password was set (ADR 095 §5). The session itself
+// needs a recent sign-in, such as removing a passkey: their session last
+// proved a credential longer ago than [PersonalAccessTokenSignInWindow], or
+// before their current password was set (ADR 095 §5). The session itself
 // stays valid, so this is no 401.
 func ErrUserSignInRequired() Error {
 	return newError("user.sign_in_required", "Sign in again, then retry.", nil, nil)
@@ -75,7 +76,7 @@ func UserSignInRequired(reason string) Error {
 			WithDetails(UserSignInRequiredDetails{Reason: reason})
 	}
 	return ErrUserSignInRequired().
-		WithMessage("Sign in again, then retry: this change needs a sign-in within the last 15 minutes.").
+		WithMessage(fmt.Sprintf("Sign in again, then retry: this change needs a sign-in within the last %d minutes.", int(PersonalAccessTokenSignInWindow/time.Minute))).
 		WithDetails(UserSignInRequiredDetails{
 			Reason:        SignInTooOld,
 			MaxAgeSeconds: int(PersonalAccessTokenSignInWindow / time.Second),
@@ -105,20 +106,13 @@ func ErrUserPasswordHashingBusy() Error {
 	return newError("user.password_hashing_busy", "The server is hashing too many passwords right now. Try again in a moment.", nil, nil)
 }
 
-// PasswordPolicyViolations is the client-facing detail of
-// [ErrUserPasswordPolicyViolation]: every failed rule keyed by name with the
-// value of the setting it reads, e.g. {"min_length": 12}, the same shape as a
-// flow field's validation.
-type PasswordPolicyViolations struct {
-	Violations map[string]any `json:"violations"`
-}
-
 // ErrUserPasswordPolicyViolation rejects a password that breaks the project's
-// password policy or the server's length cap (ADR 066).
+// password policy or the server's length cap (ADR 066), with
+// [PolicyDenialDetails] naming the rules.
 func ErrUserPasswordPolicyViolation(violations map[string]any) Error {
 	var details any
 	if violations != nil {
-		details = PasswordPolicyViolations{Violations: violations}
+		details = PolicyDenialDetails{Policy: PolicyPassword, Operation: OperationPasswordSet, Violations: violations}
 	}
 	return newError("user.password_policy_violation", "The password does not meet the password policy.", details, nil)
 }

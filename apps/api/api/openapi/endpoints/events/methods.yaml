@@ -1,6 +1,7 @@
 get:
   operationId: listEvents
   x-zitadel-cli: event list
+  x-zitadel-availability: both
   x-zitadel-agent-note: >-
     To read one sign-in, filter by the `correlation_id` of any of its events:
     it starts with `auth.request.created` or `auth.attempt.created`, a failed
@@ -17,7 +18,7 @@ get:
     A project that is not claimed yet returns an empty list: its events are
     stored but stay invisible until the
     [claim](/docs/concepts/project-team-user#claim) succeeds. The deployment's
-    platform operators read them from the start.
+    platform admins read them from the start.
 
     Team-scoped credentials see only the events whose `team_id` matches the
     credential's team. Team-scoped credentials are not issued today.
@@ -46,7 +47,7 @@ get:
         - events.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - name: category
       in: query
       description: |

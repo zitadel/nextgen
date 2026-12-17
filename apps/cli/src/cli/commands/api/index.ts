@@ -5,7 +5,6 @@ import { ApiCall, type PathValues } from "@/cli/core/crud/api-call";
 import {
   type ApiRequest,
   createZitadelClient,
-  InvalidError,
   Operation,
   OperationService,
   type Target,
@@ -59,7 +58,7 @@ const UNCALLABLE_REFUSAL = {
 /** How a call that reads the person who makes it is refused when nobody signed in at the server. */
 const NOT_SIGNED_IN_REFUSAL = {
   code: "E_CREDENTIAL_MISSING",
-  message: "{operation} reads the person who calls it, and you are not signed in to {server}",
+  message: "{operation} is called as you, and you are not signed in to {server}",
   hint: "Sign in at {server} in a terminal first. A project secret is no person.",
   next: [{ id: "login" }],
 } as const satisfies Refusal;
@@ -69,6 +68,17 @@ const PROJECT_FOR_PERSON_REFUSAL = {
   message:
     "{operation} reads the person who calls it, not a project, so --project has nothing to name",
   hint: "Leave out --project.",
+} as const satisfies Refusal;
+
+const PROJECT_FOR_PLATFORM_REFUSAL = {
+  message: "{operation} acts on the platform, not a project, so --project has nothing to name",
+  hint: "Leave out --project.",
+} as const satisfies Refusal;
+
+const PERSON_ON_A_PROJECT_REFUSAL = {
+  message:
+    "{operation} reads a project's own signed-in user, which you are not: you are read on the platform",
+  hint: "Run `zitadel api {platform}` instead.",
 } as const satisfies Refusal;
 
 const NOTHING_TO_PAGE_REFUSAL = {
@@ -84,26 +94,10 @@ const FORCE_REQUIRED_REFUSAL = {
 } as const satisfies Refusal;
 
 /**
- * The operation an operation id or a path names, or the refusal that says how to
- * list them.
+ * The operation an operation id or a path names.
  */
 function resolveTarget(ref: string, method?: string): Target {
-  try {
-    return Operation.named(ref, method);
-  } catch (error) {
-    if (error instanceof InvalidError) {
-      throw new ZitadelError("E_VALIDATION", error.message, {
-        hint: error.hint,
-        nextCommands: [
-          {
-            id: "api:ls",
-            flags: { json: true },
-          },
-        ],
-      });
-    }
-    throw error;
-  }
+  return Operation.named(ref, method);
 }
 
 /**
@@ -180,6 +174,23 @@ async function requestOf(
 }
 
 /**
+ * What a person is asked before a destructive call: the operation, the
+ * project it acts on and the server.
+ *
+ * @param operation - The operation.
+ * @param projectId - The project the call's path names, or the CLI's own.
+ * @param server - The server it goes to.
+ * @returns The question.
+ */
+function questionOf(operation: Operation, projectId: string | undefined, server: string): string {
+  const where = projectId === undefined ? "" : ` in project ${projectId}`;
+  return [
+    `Call ${operation.id}${where} on ${server.replace(/^https?:\/\//, "")}?`,
+    ...(operation.summary === "" ? [] : [`${operation.summary}.`]),
+  ].join(" ");
+}
+
+/**
  * Refuses a destructive call nobody can be asked about. An operation that
  * deletes, revokes or rolls back asks first; with a body it cannot name a
  * retry, since a body can hold a secret or have come from a pipe a rerun of
@@ -211,7 +222,7 @@ export function refuseUnforced(
 
 /** A shell word, single-quoted. */
 function quote(value: string): string {
-  return `'${value.replaceAll("'", `'\\''`)}'`;
+  return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
 /**
@@ -246,7 +257,7 @@ export default class Api extends Telemetered(
     "<%= config.bin %> api queryUsers -F limit=5",
     "<%= config.bin %> api getUser user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W",
     "<%= config.bin %> api updateUser user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W -F attributes.age=1",
-    "<%= config.bin %> api /users/user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W/passkeys --json",
+    "<%= config.bin %> api /projects/proj_01JZ8Y3V4Q0K7N2M5P6R8S9T0X/users/user_01JZ8Y3V4Q0K7N2M5P6R8S9T0W/teams --json",
     "<%= config.bin %> api listEvents -F category=auth --paginate --json",
     "<%= config.bin %> api createTeam -F name=Support --dry-run",
     "<%= config.bin %> api createTeam --file - < team.json",
@@ -256,7 +267,7 @@ export default class Api extends Telemetered(
   static override args = {
     operation: Args.string({
       description:
-        "An operationId (queryUsers) or a path (/users/query), then the path parameters. Omit it to choose one.",
+        "An operationId (queryUsers) or a path (/projects/proj_…/users/query), then the path parameters. Omit it to choose one.",
     }),
   };
   static override flags = {
@@ -400,19 +411,22 @@ export default class Api extends Telemetered(
    * @returns The result of the call.
    */
   protected async apply({ args, argv, flags }: Admitted<typeof Api>): Promise<CommandResult> {
-    const { server, projectId, client, target, built, question, asYou } = await this.prepared({
+    const { server, projectId, client, target, built, asYou } = await this.prepared({
       args,
       flags,
     });
     const { operation } = target;
-    refuseUnforced(built, this.meta, question);
-    const request = ApiCall.to(target).fill(
+    // The project the call acts on is the one its path names, which an
+    // argument or the path itself may set apart from the CLI's own.
+    const words = pathValuesFromWords(target, argv, args.operation !== undefined, projectId);
+    refuseUnforced(
       built,
-      await this.pathValues(
-        target,
-        pathValuesFromWords(target, argv, args.operation !== undefined, projectId),
-      ),
+      this.meta,
+      questionOf(operation, words.values.project_id ?? projectId, server),
     );
+    const values = await this.pathValues(target, words);
+    const question = questionOf(operation, values.project_id ?? projectId, server);
+    const request = ApiCall.to(target).fill(built, values);
     const url = operation.urlOn(server, request);
 
     this.info(`${operation.method} ${escapeControlCharacters(String(url))}`);
@@ -486,13 +500,13 @@ export default class Api extends Telemetered(
 
   /**
    * Everything a call needs before it is made or only described: the operation
-   * chosen, the server and project it is about, the request as asked for, and the
-   * question a person would be asked. A body is not repeated in a suggestion,
+   * chosen, the server and project it is about, and the request as asked for.
+   * A body is not repeated in a suggestion,
    * since it can hold a secret, or have come from a pipe a rerun of the
    * command alone would not have.
    *
    * @param input - The flags and arguments the command accepts.
-   * @returns The operation, where it goes, the request as asked for, and what a person would be asked.
+   * @returns The operation, where it goes, and the request as asked for.
    */
   private async prepared({ args, flags }: Pick<Admitted<typeof Api>, "args" | "flags">) {
     const named = readOperation(args.operation, flags.method);
@@ -515,20 +529,12 @@ export default class Api extends Telemetered(
         without: ["field"],
       }),
     );
-    const question = [
-      `Call ${operation.id}${
-        projectId === undefined ? "" : ` in project ${projectId}`
-      } on ${server.replace(/^https?:\/\//, "")}?`,
-      ...(operation.summary === "" ? [] : [`${operation.summary}.`]),
-    ].join(" ");
-
     return {
       server,
       projectId,
       client,
       target,
       built,
-      question,
       asYou,
     };
   }
@@ -538,7 +544,7 @@ export default class Api extends Telemetered(
    * the project secret connects as every project command that takes
    * `--project` does: with the folder's secret for its own project, else as
    * you, signed in with `zitadel login`, on the project `--project` names
-   * or, for a read, the folder's or your home project. It is refused, naming
+   * or, for a read, the folder's, never the platform unasked. It is refused, naming
    * the variable, when neither is there: the secret is never sent to a server
    * its project did not name. One that reads the person signed in goes as you
    * to the server the environment names, else the cloud, and is refused when
@@ -556,21 +562,33 @@ export default class Api extends Telemetered(
     }>
   > {
     this.calling = operation;
-    if (operation.auth === "secret") {
+    if (operation.auth === "secret" && !operation.asYou) {
       const { server, projectId, client, asYou } = await this.connect();
       return { server, projectId, client, asYou: asYou === true };
     }
-    if (operation.auth === "person" && this.projectFlag !== undefined) {
-      throw refusalError(PROJECT_FOR_PERSON_REFUSAL, { operation: operation.id });
+    // A person's own operation on a project's path reads that project's
+    // user, signed in on its own login; you, signed in with `zitadel login`,
+    // are read by the platform's own operation (ADR 101).
+    const platform = operation.auth === "person" ? operation.onThePlatform : undefined;
+    if (platform !== undefined) {
+      throw refusalError(PERSON_ON_A_PROJECT_REFUSAL, {
+        operation: operation.id,
+        platform: platform.id,
+      });
+    }
+    if (operation.asYou && this.projectFlag !== undefined) {
+      throw refusalError(
+        operation.auth === "person" ? PROJECT_FOR_PERSON_REFUSAL : PROJECT_FOR_PLATFORM_REFUSAL,
+        { operation: operation.id },
+      );
     }
     const { values } = this.environment;
     const named = values.ZITADEL_URL?.value;
     const server = await LocalRuntime.addressFor(this.cwd, named ?? ZitadelRuntime.DEFAULT);
-    const token =
-      operation.auth === "person"
-        ? await this.personToken(named ?? ZitadelRuntime.DEFAULT)
-        : undefined;
-    if (operation.auth === "person" && token === undefined) {
+    const token = operation.asYou
+      ? await this.personToken(named ?? ZitadelRuntime.DEFAULT, values.ZITADEL_URL?.source)
+      : undefined;
+    if (operation.asYou && token === undefined) {
       throw refusalError(NOT_SIGNED_IN_REFUSAL, {
         operation: operation.id,
         server: named ?? ZitadelRuntime.DEFAULT,
@@ -579,11 +597,12 @@ export default class Api extends Telemetered(
     if (token !== undefined) {
       this.meta.source ||= named ?? ZitadelRuntime.DEFAULT;
     }
-    const projectId =
-      operation.auth === "person"
-        ? undefined
-        : (this.projectFlag ??
-          (named === undefined ? undefined : values.ZITADEL_PROJECT_ID?.value));
+    // What is called as you here is the platform's, which names no project
+    // (`getMyPlatformUser`, `getPlatformConnection`); the project secret is never
+    // sent to `/platform`.
+    const projectId = operation.asYou
+      ? undefined
+      : (this.projectFlag ?? (named === undefined ? undefined : values.ZITADEL_PROJECT_ID?.value));
     this.ui.ranAgainst(projectId, server);
     return {
       server,
@@ -600,7 +619,7 @@ export default class Api extends Telemetered(
 
   /**
    * Whether this call changes the project: what the operation it calls does,
-   * so a read may act as you on the folder's or your home project, and a
+   * so a read may act as you on the folder's project, and a
    * change only on the one `--project` names.
    *
    * @returns Whether the operation changes anything.
@@ -622,8 +641,8 @@ export default class Api extends Telemetered(
       return (
         operation.uncallable === undefined &&
         (!paginate || operation.paging !== null) &&
-        (operation.auth !== "secret" || hasSecret) &&
-        (operation.auth !== "person" || signedIn)
+        (operation.auth !== "secret" || operation.asYou || hasSecret) &&
+        (!operation.asYou || signedIn)
       );
     });
     const retry = this.suggest({

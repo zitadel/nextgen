@@ -1,5 +1,5 @@
-import { ZitadelError } from "@/lib/errors";
 import { mapBounded } from "@/lib/map-bounded";
+import { PublishError, type PublishReason } from "@/lib/publish/errors";
 import type { Step, StepContext, StepResult } from "@/lib/publish/pipeline";
 import { CONFIG_DIRECTORIES, type Issue, type RuleId, UserSchema } from "@/lib/zitadel";
 
@@ -89,11 +89,32 @@ function reported(finding: Issue | ServerFinding): ReportedFinding {
 }
 
 /**
+ * Which refusal a set of errors is: a secret written into a file needs
+ * publishing, and a key the CLI does not know may come from a newer server.
+ *
+ * @param errors - The findings that are errors.
+ * @returns The reason.
+ */
+function reasonFor(errors: readonly (Issue | ServerFinding)[]): PublishReason {
+  const literal = errors.some((finding) => {
+    return finding.rule === "connection/literal-secret";
+  });
+  const newerKey = errors.some((finding) => {
+    return UserSchema.refusesKey(finding);
+  });
+  if (literal) {
+    return newerKey ? "publish-literal-secret-newer-key" : "publish-literal-secret";
+  }
+
+  return newerKey ? "publish-validation-failed-newer-key" : "publish-validation-failed";
+}
+
+/**
  * Stop the deploy on every error, named in one `E_VALIDATION`, before anything
  * is sent.
  *
  * @param findings - Every finding.
- * @throws {@link ZitadelError} `E_VALIDATION` when any finding is an error.
+ * @throws {@link PublishError} `E_VALIDATION` when any finding is an error.
  */
 function refuseErrors(findings: readonly (Issue | ServerFinding)[]): void {
   const errors = findings.filter((finding) => {
@@ -102,33 +123,14 @@ function refuseErrors(findings: readonly (Issue | ServerFinding)[]): void {
   if (errors.length === 0) {
     return;
   }
-  const literalSecret = errors.some((finding) => {
-    return finding.rule === "connection/literal-secret";
-  });
   const lines = errors.map((finding) => {
     return `  - ${finding.file}: ${finding.message}`;
   });
-  // Any refused key may be one a newer server declares and this CLI's
-  // meta-schema does not know yet, so the hint says what fixes that too.
-  const refusedKey = errors.some((finding) => {
-    return UserSchema.refusesKey(finding);
-  });
-  const fix = literalSecret
-    ? 'Publish a secret with the command below and reference it as "${{ NAME }}".'
-    : "Fix the files named above and rerun; no changes were made.";
-  const hint = refusedKey
-    ? `${fix} A key a newer Zitadel server added needs a CLI as new as the server.`
-    : fix;
-  throw new ZitadelError(
-    "E_VALIDATION",
+  throw new PublishError(
     `Configuration validation failed (${errors.length} ${new Intl.PluralRules("en").select(errors.length) === "one" ? "issue" : "issues"}):\n${lines.join("\n")}`,
     {
-      hint,
-      ...(literalSecret
-        ? {
-            nextCommands: [{ id: "variable:set", args: { name: "NAME" }, flags: { secret: true } }],
-          }
-        : {}),
+      code: "E_VALIDATION",
+      reason: reasonFor(errors),
       details: {
         issues: errors.map(reported),
       },

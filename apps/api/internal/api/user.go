@@ -35,6 +35,11 @@ func (h *Handler) CreateUser(ctx context.Context, req *api.CreateUserRequest, pa
 		if err := h.requireTeamCover(ctx, userAccess, string(params.ProjectID), *teamID); err != nil {
 			return nil, err
 		}
+		// A new user is never a personal team's owner, so this keeps
+		// everyone but a platform admin from creating one into it.
+		if err := h.refuseJoiningPersonalTeam(ctx, userAccess, string(params.ProjectID), *teamID, ""); err != nil {
+			return nil, err
+		}
 	}
 	if ownerTeamID != nil {
 		if err := h.requireLifecycleOwner(ctx, string(params.ProjectID)); err != nil {
@@ -88,7 +93,7 @@ func (h *Handler) DeleteUser(ctx context.Context, params api.DeleteUserParams) (
 // DeleteMyUser deletes the user of the cookie's session, which needs a recent
 // sign-in, and clears the cookie: the session went with the user.
 func (h *Handler) DeleteMyUser(ctx context.Context, params api.DeleteMyUserParams) (api.DeleteMyUserRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +115,7 @@ func (h *Handler) DeleteMyUser(ctx context.Context, params api.DeleteMyUserParam
 // otherwise.
 func (h *Handler) QueryUsers(ctx context.Context, req *api.QueryUsersRequest, params api.QueryUsersParams) (api.QueryUsersRes, error) {
 	scopeCtx, _ := GetScopeContext(ctx)
-	projectID := listProjectID(ctx, params.ProjectID)
+	projectID := string(params.ProjectID)
 	ctx, projectWide, err := h.requireProjectListAccess(ctx, projectID, userAccess, domain.ResourceKindUser)
 	if err != nil {
 		return nil, err
@@ -221,7 +226,7 @@ func (h *Handler) ListUserPasskeys(ctx context.Context, params api.ListUserPassk
 // ListMyPasskeys serves the signed-in user's own passkeys on the session alone,
 // the read ListUserPasskeys answers for a caller who may read the user.
 func (h *Handler) ListMyPasskeys(ctx context.Context, params api.ListMyPasskeysParams) (api.ListMyPasskeysRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -275,6 +280,10 @@ func (h *Handler) ListUserIdentityLinks(ctx context.Context, params api.ListUser
 	if err != nil {
 		return nil, err
 	}
+	ctx, err = h.withPrimaryRuntime(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
 
 	links, nextPage, err := h.userService.ListIdentityLinks(ctx, service.ListIdentityLinksInput{
 		ProjectID:    projectID,
@@ -294,7 +303,11 @@ func (h *Handler) ListUserIdentityLinks(ctx context.Context, params api.ListUser
 // session alone, the read ListUserIdentityLinks answers for a caller who may
 // read the user.
 func (h *Handler) ListMyIdentityLinks(ctx context.Context, params api.ListMyIdentityLinksParams) (api.ListMyIdentityLinksRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
+	if err != nil {
+		return nil, err
+	}
+	ctx, err = h.withPrimaryRuntime(ctx, self.ProjectID())
 	if err != nil {
 		return nil, err
 	}
@@ -362,7 +375,7 @@ func (h *Handler) ListUserTeams(ctx context.Context, params api.ListUserTeamsPar
 // ListMyTeams lists the teams of the cookie's user, held to project_id when the
 // caller names one (requireSelf).
 func (h *Handler) ListMyTeams(ctx context.Context, params api.ListMyTeamsParams) (api.ListMyTeamsRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -437,7 +450,7 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 			if _, err := h.requireResourceAccess(ctx, string(params.UserID), userAccess, opAdminWrite); err != nil {
 				return err
 			}
-			return h.requireUserCover(ctx, userAccess, projectID, string(params.UserID))
+			return h.requireUserCredentialCover(ctx, userAccess, projectID, string(params.UserID))
 		},
 	}
 	if req.Schema.IsSet() {
@@ -462,7 +475,7 @@ func (h *Handler) UpdateUser(ctx context.Context, req *api.PatchUserRequest, par
 // UpdateMyUser updates the user of the cookie's session, held to project_id when
 // the caller names one (requireSelf).
 func (h *Handler) UpdateMyUser(ctx context.Context, req *api.PatchMyUserRequest, params api.UpdateMyUserParams) (api.UpdateMyUserRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -478,6 +491,11 @@ func (h *Handler) UpdateMyUser(ctx context.Context, req *api.PatchMyUserRequest,
 	user, err := h.userService.PatchMyUser(ctx, service.PatchMyUserInput{
 		Self:       self,
 		Attributes: *attributes,
+		// A platform admin's identifier is one hop from their account:
+		// only their own recent console session changes it (ADR 098 §3).
+		IdentifierChange: func(ctx context.Context) error {
+			return h.requirePlatformAdminsOwnSession(ctx, self.ProjectID())
+		},
 	})
 	if err != nil {
 		return nil, userAttributesRequestInvalid(err)
@@ -518,7 +536,7 @@ func (h *Handler) SetUserPassword(ctx context.Context, req *api.SetUserPasswordR
 // UpdateMyPassword changes the password of the cookie's session, which the
 // request proves with the one they have now.
 func (h *Handler) UpdateMyPassword(ctx context.Context, req *api.UpdateMyPasswordRequest, params api.UpdateMyPasswordParams) (api.UpdateMyPasswordRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -529,7 +547,7 @@ func (h *Handler) UpdateMyPassword(ctx context.Context, req *api.UpdateMyPasswor
 	if o, ok := params.Origin.Get(); ok {
 		origin = o.String()
 	}
-	ctx, err = h.resolveRuntime(ctx, self.ProjectID(), origin)
+	ctx, err = h.withOwnAccountRuntime(ctx, self.ProjectID(), origin)
 	if err != nil {
 		return nil, err
 	}
@@ -549,14 +567,13 @@ func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPa
 	if err != nil {
 		return nil, err
 	}
-	ctx, err = h.withSignInMethodsRuntime(ctx, projectID)
+	ctx, err = h.withPrimaryRuntime(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
 	input := service.GetPasswordInput{
-		ProjectID: projectID,
-		UserID:    string(params.UserID),
-		// requireResourceAccess already read the user.
+		ProjectID:    projectID,
+		UserID:       string(params.UserID),
 		UserVerified: true,
 	}
 	setAt, err := h.userService.GetPasswordSetAt(ctx, input)
@@ -575,11 +592,11 @@ func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPa
 // session alone, the read GetUserPasswordState answers for a caller who may
 // read the user.
 func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswordStateParams) (api.GetMyPasswordStateRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
-	ctx, err = h.withOwnAccountRuntime(ctx, self.ProjectID(), "")
+	ctx, err = h.withPrimaryRuntime(ctx, self.ProjectID())
 	if err != nil {
 		return nil, err
 	}
@@ -604,14 +621,14 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 // DeleteMyIdentityLink removes a provider account from the signed-in user, unless
 // it is the only way they can sign in.
 func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyIdentityLinkParams) (api.DeleteMyIdentityLinkRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
 	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
 		return nil, err
 	}
-	ctx, err = h.withSignInMethodsRuntime(ctx, self.ProjectID())
+	ctx, err = h.withPrimaryRuntime(ctx, self.ProjectID())
 	if err != nil {
 		return nil, err
 	}
@@ -625,47 +642,26 @@ func (h *Handler) DeleteMyIdentityLink(ctx context.Context, params api.DeleteMyI
 	return &api.DeleteMyIdentityLinkNoContent{}, nil
 }
 
-// UpdateMyPasskey renames one of the signed-in user's own passkeys, held to
-// project_id when the caller names one (requireSelf).
-func (h *Handler) UpdateMyPasskey(ctx context.Context, req *api.UpdateMyPasskeyRequest, params api.UpdateMyPasskeyParams) (api.UpdateMyPasskeyRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
-	if err != nil {
-		return nil, err
-	}
-	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
-		return nil, err
-	}
-	name, err := domain.NormalizePasskeyName(req.Name)
-	if err != nil {
-		return nil, err
-	}
-	passkey, err := h.userService.RenameMyPasskey(ctx, service.RenameMyPasskeyInput{
-		Self:      self,
-		PasskeyID: string(params.PasskeyID),
-		Name:      name,
-	})
-	if err != nil {
-		return nil, err
-	}
-	res := userPasskeyToAPI(passkey)
-	return &res, nil
-}
-
-// withSignInMethodsRuntime puts the project's primary deployment on the context
-// for a request that depends on the user's sign-in methods. A project with no
-// primary deployment has no release that turns one off, so the request goes on
-// without one and reads them as on.
+// withPrimaryRuntime puts the project's newest primary deployment on the
+// context for a request that reads whether a sign-in method is on, and for one
+// that names providers and clients as the live release does. A project with no
+// primary deployment, or whose newest one has no release or a revoked release,
+// has no release to read from, so the request goes on without one: a sign-in
+// method reads as on, and a name comes from the newest revision.
 //
 // @param ctx the request context.
 // @param projectID the project whose release is read.
 // @returns the context to go on with.
-// @throws the resolution error, except domain.ErrReleaseNoDefault.
-func (h *Handler) withSignInMethodsRuntime(ctx context.Context, projectID string) (context.Context, error) {
+// @throws the resolution error, except domain.ErrReleaseNoDefault,
+// domain.ErrReleaseRevoked and domain.ErrReleaseNotFound.
+func (h *Handler) withPrimaryRuntime(ctx context.Context, projectID string) (context.Context, error) {
 	resolved, err := h.resolvePrimaryRuntime(ctx, projectID)
 	if err == nil {
 		return resolved, nil
 	}
-	if errors.Is(err, domain.ErrReleaseNoDefault()) {
+	if errors.Is(err, domain.ErrReleaseNoDefault()) ||
+		errors.Is(err, domain.ErrReleaseRevoked()) ||
+		errors.Is(err, domain.ErrReleaseNotFound()) {
 		return ctx, nil
 	}
 	return nil, err
@@ -680,7 +676,7 @@ func (h *Handler) withSignInMethodsRuntime(ctx context.Context, projectID string
 // with neither is served the newest primary deployment.
 //
 // A project with no deployment at all has no release that turns a sign-in
-// method off, so such a request goes on without one, as withSignInMethodsRuntime
+// method off, so such a request goes on without one, as withPrimaryRuntime
 // does. An admitted origin with nothing deployed to it is refused, as sign-in is.
 //
 // @param ctx the request context.
@@ -708,7 +704,9 @@ func (h *Handler) withOwnAccountRuntime(ctx context.Context, projectID, origin s
 	switch {
 	case primaryErr == nil:
 		return nil, err
-	case errors.Is(primaryErr, domain.ErrReleaseNoDefault()):
+	case errors.Is(primaryErr, domain.ErrReleaseNoDefault()) ||
+		errors.Is(primaryErr, domain.ErrReleaseRevoked()) ||
+		errors.Is(primaryErr, domain.ErrReleaseNotFound()):
 		return ctx, nil
 	default:
 		return nil, primaryErr
@@ -723,10 +721,77 @@ func userPasswordState(setAt *time.Time, enabled bool) api.UserPasswordState {
 	return res
 }
 
+// UpdateMyPasskey renames one of the signed-in user's own passkeys, held to
+// project_id when the caller names one (requireSelf).
+func (h *Handler) UpdateMyPasskey(ctx context.Context, req *api.UpdateMyPasskeyRequest, params api.UpdateMyPasskeyParams) (api.UpdateMyPasskeyRes, error) {
+	self, err := requireSelf(ctx, string(params.ProjectID))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
+	name, err := domain.NormalizePasskeyName(req.Name)
+	if err != nil {
+		return nil, err
+	}
+	passkey, err := h.userService.RenameMyPasskey(ctx, service.RenameMyPasskeyInput{
+		Self:      self,
+		PasskeyID: string(params.PasskeyID),
+		Name:      name,
+	})
+	if err != nil {
+		return nil, err
+	}
+	res := userPasskeyToAPI(passkey)
+	return &res, nil
+}
+
+// DeleteMyPasskey removes one of the cookie's own passkeys, unless it is the
+// user's only one. It needs a recent sign-in, or an auth attempt that verifies
+// another of the user's passkeys, and ends the user's other sessions.
+func (h *Handler) DeleteMyPasskey(ctx context.Context, params api.DeleteMyPasskeyParams) (api.DeleteMyPasskeyRes, error) {
+	self, err := requireSelf(ctx, string(params.ProjectID))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
+		return nil, err
+	}
+	err = h.userService.DeleteMyPasskey(ctx, service.DeleteMyPasskeyInput{
+		Self:          self,
+		PasskeyID:     string(params.PasskeyID),
+		AuthAttemptID: string(params.AuthAttemptID.Or("")),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.DeleteMyPasskeyNoContent{}, nil
+}
+
+// DeleteUserPasskey removes a passkey of a user. It changes how the user signs
+// in, so it asks what setUserPassword asks: the credential tier (ADR 094 §4,
+// ADR 098 §3).
+func (h *Handler) DeleteUserPasskey(ctx context.Context, params api.DeleteUserPasskeyParams) (api.DeleteUserPasskeyRes, error) {
+	projectID, err := h.requireCredentialTier(ctx, string(params.UserID))
+	if err != nil {
+		return nil, err
+	}
+	err = h.userService.DeletePasskey(ctx, service.DeletePasskeyInput{
+		ProjectID: projectID,
+		UserID:    string(params.UserID),
+		PasskeyID: string(params.PasskeyID),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &api.DeleteUserPasskeyNoContent{}, nil
+}
+
 // GetMyUser reads the user of the cookie's session, held to project_id when the
 // caller names one (requireSelf).
 func (h *Handler) GetMyUser(ctx context.Context, params api.GetMyUserParams) (api.GetMyUserRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -740,7 +805,7 @@ func (h *Handler) GetMyUser(ctx context.Context, params api.GetMyUserParams) (ap
 // GetMyUserSchema reads the schema of the cookie's user, held to project_id when
 // the caller names one (requireSelf).
 func (h *Handler) GetMyUserSchema(ctx context.Context, params api.GetMyUserSchemaParams) (api.GetMyUserSchemaRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -850,13 +915,18 @@ func domainUserToApiUser(user *domain.User) (*api.User, error) {
 }
 
 func apiUserTeam(team domain.UserTeam) api.UserTeam {
-	return api.UserTeam{
+	res := api.UserTeam{
 		ID:               team.TeamID,
 		Name:             team.TeamName,
 		MembershipStatus: api.UserTeamMembershipStatus(team.Status),
+		Personal:         team.Personal,
 		CreatedAt:        team.CreatedAt,
 		UpdatedAt:        team.UpdatedAt,
 	}
+	if team.Role != "" {
+		res.Role = api.NewOptTeamRoleName(api.TeamRoleName(team.Role))
+	}
+	return res
 }
 
 // ------------------ Errors ---------------
@@ -944,7 +1014,7 @@ func (h *Handler) requireCredentialTier(ctx context.Context, userID string) (str
 	if err != nil {
 		return "", err
 	}
-	if err := h.requireUserCover(ctx, userAccess, projectID, userID); err != nil {
+	if err := h.requireUserCredentialCover(ctx, userAccess, projectID, userID); err != nil {
 		return "", err
 	}
 	return projectID, nil

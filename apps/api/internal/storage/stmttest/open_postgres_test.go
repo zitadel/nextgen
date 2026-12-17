@@ -36,6 +36,9 @@ func init() {
 		func(ctx context.Context, pool dbtest.Pool, catalogID string, status domain.AuthzCatalogStatus) error {
 			return postgres.SetCatalogStatus(ctx, pool, catalogID, status)
 		},
+		func(ctx context.Context, pool dbtest.Pool, id string) (*domain.Job, error) {
+			return postgres.GetJobByID(ctx, pool, id)
+		},
 		postgres.SchemaColumnNullability(),
 		func(ctx context.Context, pool dbtest.Pool) (map[string]map[string]bool, error) {
 			return postgres.LiveColumnNullability(ctx, pool)

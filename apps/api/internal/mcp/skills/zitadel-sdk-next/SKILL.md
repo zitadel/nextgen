@@ -131,7 +131,7 @@ async function AuthProvider({ children }: { children: ReactNode }) {
 For chrome on pages the
 matcher does not cover, read client-side with `useSession()` from
 `@zitadel/sdk-next/components` instead — it fetches same-origin
-`{proxyPath}/api/v1/sessions/me`.
+`{proxyPath}/api/v1/projects/{projectId}/sessions/me`.
 
 **4. Login page.** Render `ZitadelLogin` from `@zitadel/sdk-next/components`
 client-side only (via `next/dynamic` with `ssr: false`); call
@@ -182,6 +182,9 @@ Confirm names against those before writing code.
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Never import the package root from a `"use client"` module.** The root
   re-exports the server-only `getAuth()`; pulling it into a client graph fails the
   build. Client code imports `useSession` and `sessionStore` from `/components`, `useAuth` and `AuthContextProvider` from `/react`, and client types from `/session`.
@@ -190,7 +193,7 @@ Confirm names against those before writing code.
   into the RSC flight payload. To seed from client state, use
   `AuthContextProvider` from `/react` (typed as the token-less shape; it strips nothing).
 - **Same-origin proxy is required.** The widgets and `useSession()` hit
-  `{proxyPath}/api/v1/sessions/me` on the same origin; the middleware `matcher` must
+  `{proxyPath}/api/v1/projects/{projectId}/sessions/me` on the same origin; the middleware `matcher` must
   cover `{proxyPath}/:path*` or the proxy breaks.
 - **A protected route must be in the matcher too.** Next.js runs the
   middleware only on routes the matcher covers, so a `protectedRoutes` entry a
@@ -226,6 +229,8 @@ Confirm names against those before writing code.
   `configureZitadel()` set up in this browser page. A mounted hook also reads
   again when `configureZitadel()` stores a configuration for the first time. The
   README has the result fields and the statuses.
+
+- To show UI only to signed-in or only to signed-out visitors, use `ZitadelSignedIn` and `ZitadelSignedOut` from `@zitadel/sdk-next/components`. They read the same session as `useSession`, and show neither on a server, while loading or when the first read failed. They are for display only, not access control: never put private data inside them. Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
 
 - Reading only the signed-in user from components: `useUser` from
   `@zitadel/sdk-next/components` (it takes no arguments). It is the user view of

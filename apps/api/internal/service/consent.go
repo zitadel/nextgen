@@ -1,10 +1,10 @@
 package service
 
 import (
-	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/zitadel/nextgen/internal/audit"
@@ -107,18 +107,17 @@ func (s *consentService) ListMine(ctx context.Context, input ListMyConsentsInput
 }
 
 // nameClients sets ClientName on each consent of page whose client an
-// application of projectID stores, in one read for the whole page. A URL
-// client keeps no stored name, so it is not looked up at all: its document is
-// fetched, never read at list time. A client no application holds keeps none.
+// application of projectID stores, in one read for the whole page. A client no
+// application holds keeps none. A client the request's release pins names from
+// that release's application revision, in one more read for the page; a client
+// it does not pin keeps the newest revision's name.
 func (s *consentService) nameClients(ctx context.Context, projectID string, page []*domain.Consent) (err error) {
 	ctx, end := startSpan(ctx, "ConsentService.nameClients")
 	defer end(&err)
 
 	var clientIDs []string
 	for _, consent := range page {
-		if !domain.IsClientDocumentID(consent.ClientID) {
-			clientIDs = append(clientIDs, consent.ClientID)
-		}
+		clientIDs = append(clientIDs, consent.ClientID)
 	}
 	slices.Sort(clientIDs)
 	clientIDs = slices.Compact(clientIDs)
@@ -142,12 +141,62 @@ func (s *consentService) nameClients(ctx context.Context, projectID string, page
 		if i < 0 {
 			continue
 		}
-		names[client.ClientID] = cmp.Or(document.Clients[i].Name, document.Name)
+		names[client.ClientID] = document.ClientDisplayName(document.Clients[i])
 	}
+	pinned, err := s.pinnedClientNames(ctx, projectID, clientIDs)
+	if err != nil {
+		return err
+	}
+	maps.Copy(names, pinned)
 	for _, consent := range page {
 		consent.ClientName = names[consent.ClientID]
 	}
 	return nil
+}
+
+// pinnedClientNames returns the name of each of clientIDs the request's release
+// pins through an application revision, read in one statement. It is empty when
+// the request carries no release or the release pins no application.
+func (s *consentService) pinnedClientNames(ctx context.Context, projectID string, clientIDs []string) (map[string]string, error) {
+	pins, err := runtimePins(ctx, domain.ReleasePointerKindApplication)
+	if errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(pins) == 0 {
+		return nil, nil
+	}
+	revisionIDs := make([]string, 0, len(pins))
+	for _, pin := range pins {
+		revisionIDs = append(revisionIDs, pin.RevisionID)
+	}
+	applications, err := s.db.Statements().ListApplicationRevisionsByID(ctx, projectID, revisionIDs)
+	if err != nil {
+		if mapped := mapStorageError(err); mapped != err {
+			return nil, mapped
+		}
+		return nil, domain.ErrInternal(err).WithMessage("failed to read the applications the release pins")
+	}
+	wanted := make(map[string]bool, len(clientIDs))
+	for _, clientID := range clientIDs {
+		wanted[clientID] = true
+	}
+	names := make(map[string]string)
+	for _, application := range applications {
+		document, err := domain.ParseApplicationDocument(application.Document)
+		if err != nil {
+			return nil, domain.ErrInternal(err).WithMessage("failed to parse the application the release pins")
+		}
+		for _, entry := range document.Clients {
+			if entry.ClientID == nil || !wanted[*entry.ClientID] {
+				continue
+			}
+			names[*entry.ClientID] = document.ClientDisplayName(entry)
+		}
+	}
+	return names, nil
 }
 
 // RevokeMine implements [ConsentService].

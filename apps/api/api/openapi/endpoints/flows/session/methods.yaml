@@ -1,5 +1,6 @@
 get:
   operationId: getFlowStep
+  x-zitadel-availability: both
   x-zitadel-cookie: _zflow_{flow_id}
   x-zitadel-returns-secret: true
   summary: Get the current step of a flow
@@ -18,6 +19,11 @@ get:
     new one. If this render resolves parked SSO state, it first returns the
     updated cookie; fetch the step again to obtain its puzzle.
 
+    A render that resolves an external sign-in can complete the flow. When
+    the release's `authentication` policy does not allow that, the response
+    is the step with `error.unmet_authentication_requirements` and no
+    `handoff_token`, as `submitFlowStep` describes.
+
     The browser sends the flow's cookie, `_zflow_{flow_id}`, which
     `createFlow` or the last submit set. A request without it, or whose
     cookie holds another flow, answers `404` with `flow.not_found`.
@@ -29,6 +35,7 @@ get:
     - Flows
   security: []
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/flow-id.yaml
   responses:
     '200':
@@ -52,6 +59,7 @@ get:
         - att.already_handed_off
         - att.invalid_state
         - att.not_completed
+        - att.unmet_authentication_requirements
         - flow.restart_required
         - flow.sso_user_schema_mismatch
         - rel.not_deployed
@@ -80,9 +88,9 @@ get:
     '404':
       x-zitadel-error-codes:
         - att.not_found
+        - conn.not_found
         - dep.not_found
         - flow.not_found
-        - idp.not_found
         - rel.not_found
         - user.not_found
       x-zitadel-status-override: true
@@ -125,8 +133,6 @@ get:
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../components/responses/service-unavailable-response.yaml
-    '403':
-      $ref: errors/getFlowStep-forbidden.yaml
     default:
       description: Any other error, with the shared error body.
       content:

@@ -18,6 +18,8 @@ import (
 // package that emits it. Update when wiring a new producer or narrowing the
 // catalog. Path A (request.api) is owned by this audit package middleware.
 var livePathBProducers = map[domain.EventType]string{
+	domain.EventTypeAuthFactorPasskeyRemoved:       "internal/service",
+	domain.EventTypeAuthFactorPasskeyRenamed:       "internal/service",
 	domain.EventTypeProjectCreated:                 "internal/service",
 	domain.EventTypeProjectUpdated:                 "internal/service",
 	domain.EventTypeProjectDeleted:                 "internal/service",
@@ -73,19 +75,17 @@ var livePathBProducers = map[domain.EventType]string{
 	domain.EventTypeVariableSet:                    "internal/service",
 	domain.EventTypeVariableRemoved:                "internal/service",
 	domain.EventTypePreviewRemoved:                 "internal/service",
-	domain.EventTypeAuthzGranted:                   "internal/service",
+	domain.EventTypeRoleAssignmentCreated:          "internal/service",
 	domain.EventTypeInvitationCreated:              "internal/service",
 	domain.EventTypeInvitationCancelled:            "internal/service",
 	domain.EventTypeInvitationAccepted:             "internal/service",
 	domain.EventTypeInvitationRejected:             "internal/service",
-	domain.EventTypeAuthzRevoked:                   "internal/service",
+	domain.EventTypeRoleAssignmentDeleted:          "internal/service",
 	domain.EventTypeAuthzDelegationCreated:         "internal/service",
 	domain.EventTypeAuthzDelegationRevoked:         "internal/service",
 	domain.EventTypeAuthFactorPasswordSet:          "internal/service",
 	domain.EventTypeAuthFactorPasswordFailed:       "internal/service",
 	domain.EventTypeAuthFactorPasskeyEnrolled:      "internal/service",
-	domain.EventTypeAuthFactorPasskeyRemoved:       "internal/service",
-	domain.EventTypeAuthFactorPasskeyRenamed:       "internal/service",
 	domain.EventTypeRequestAPI:                     "internal/audit",
 }
 

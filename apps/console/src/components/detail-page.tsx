@@ -19,7 +19,7 @@ import { MONO_VALUE, SECTION_HEADING, PAGE_TITLE } from "./typography";
 /**
  * Shared geometry for the console's detail screens, the detail counterpart of
  * `resource-list.tsx`. Resources (Users, Teams, Project settings) and
- * configuration (Login flows, Identity providers, Releases) draw the same
+ * configuration (Login flows, Connections, Releases) draw the same
  * shell: a header, then body cards of labelled rows.
  *
  * Its measurements live in "Resource detail layout" in `docs/styling.md`,

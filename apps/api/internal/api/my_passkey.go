@@ -15,7 +15,7 @@ import (
 // browser, so the relying party comes from its Origin, never from the body.
 // It needs a recent sign-in: a passkey is a new way into the account.
 func (h *Handler) CreateMyPasskeyRegistration(ctx context.Context, params api.CreateMyPasskeyRegistrationParams) (api.CreateMyPasskeyRegistrationRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -34,9 +34,6 @@ func (h *Handler) CreateMyPasskeyRegistration(ctx context.Context, params api.Cr
 	// ceremony its name.
 	user, err := h.userService.GetMyUser(ctx, service.GetMyUserInput{Self: self})
 	if err != nil {
-		return nil, err
-	}
-	if err := h.requirePasskeySignIn(ctx, self, user.SchemaURL); err != nil {
 		return nil, err
 	}
 	origin, err := h.ownPasskeyOrigin(ctx, self.ProjectID(), params.Origin)
@@ -73,7 +70,7 @@ func (h *Handler) CreateMyPasskeyRegistration(ctx context.Context, params api.Cr
 // cookie's own user started and stores the passkey. A ceremony of another
 // user is refused by the service.
 func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.FinishUserPasskeyRegistrationRequest, params api.CompleteMyPasskeyRegistrationParams) (api.CompleteMyPasskeyRegistrationRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
+	self, err := requireSelf(ctx, string(params.ProjectID))
 	if err != nil {
 		return nil, err
 	}
@@ -82,9 +79,6 @@ func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.Fi
 	}
 	ctx, err = h.withOwnAccountRuntime(ctx, self.ProjectID(), "")
 	if err != nil {
-		return nil, err
-	}
-	if err := h.requirePasskeySignIn(ctx, self, ""); err != nil {
 		return nil, err
 	}
 	name, err := passkeyNameOf(req.Name)
@@ -114,30 +108,6 @@ func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.Fi
 	}, nil
 }
 
-// DeleteMyPasskey removes one of the cookie's own passkeys, unless it is the
-// only way the user can sign in. It needs a recent sign-in.
-func (h *Handler) DeleteMyPasskey(ctx context.Context, params api.DeleteMyPasskeyParams) (api.DeleteMyPasskeyRes, error) {
-	self, err := requireSelf(ctx, params.ProjectID)
-	if err != nil {
-		return nil, err
-	}
-	if err := h.refuseRoot(self.ProjectID(), self.UserID()); err != nil {
-		return nil, err
-	}
-	ctx, err = h.withSignInMethodsRuntime(ctx, self.ProjectID())
-	if err != nil {
-		return nil, err
-	}
-	err = h.userService.DeleteMyPasskey(ctx, service.DeleteMyPasskeyInput{
-		Self:      self,
-		PasskeyID: string(params.PasskeyID),
-	})
-	if err != nil {
-		return nil, err
-	}
-	return &api.DeleteMyPasskeyNoContent{}, nil
-}
-
 // ownPasskeyOrigin is the origin a person registers a passkey on: the
 // request's Origin header, which the project must admit. A browser sends it on
 // every POST, so a request without one is not a browser's and has no relying
@@ -151,20 +121,6 @@ func (h *Handler) ownPasskeyOrigin(ctx context.Context, projectID string, header
 		return url.URL{}, err
 	}
 	return origin, nil
-}
-
-// requirePasskeySignIn refuses a passkey change while the user's schema, in the
-// release that serves the request, turns passkey sign-in off. An empty
-// schemaURL has the service read it from the user.
-func (h *Handler) requirePasskeySignIn(ctx context.Context, self domain.Self, schemaURL string) error {
-	enabled, err := h.userService.PasskeySignInEnabled(ctx, service.GetPasskeySignInInput{ProjectID: self.ProjectID(), UserID: self.UserID(), SchemaURL: schemaURL})
-	if err != nil {
-		return err
-	}
-	if !enabled {
-		return domain.ErrUserPasskeyDisabled()
-	}
-	return nil
 }
 
 // requireRecentSignIn refuses unless the session of the request's cookie

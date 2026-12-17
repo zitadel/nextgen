@@ -109,15 +109,13 @@ func (s consentStatements) ListUserConsents(ctx context.Context, projectID, user
 	return consents, nil
 }
 
-// ListStoredClients implements [service.ConsentStatements]. The client IDs are
-// bound as one JSON array, read back by json_each, so the read is one statement
-// however many clients the page holds.
+// ListStoredClients implements [service.ConsentStatements].
 func (s consentStatements) ListStoredClients(ctx context.Context, projectID string, clientIDs []string) ([]*domain.StoredClient, error) {
-	encoded, err := json.Marshal(clientIDs)
+	ids, err := json.Marshal(clientIDs)
 	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to encode the client IDs")
+		return nil, fmt.Errorf("encode client IDs: %w", err)
 	}
-	rows, err := s.client.Query(ctx, listStoredClientsStmt, projectID, string(encoded))
+	rows, err := s.client.Query(ctx, listStoredClientsStmt, projectID, string(ids))
 	if err != nil {
 		return nil, wrapError(err)
 	}
@@ -126,6 +124,14 @@ func (s consentStatements) ListStoredClients(ctx context.Context, projectID stri
 		return nil, wrapError(err)
 	}
 	return clients, nil
+}
+
+func scanStoredClient(rows *sql.Rows) (*domain.StoredClient, error) {
+	var client domain.StoredClient
+	if err := rows.Scan(&client.ClientID, &client.Slug, &client.Document); err != nil {
+		return nil, err
+	}
+	return &client, nil
 }
 
 // RevokeConsent implements [service.ConsentStatements].
@@ -212,18 +218,6 @@ func scanConsent(rows *sql.Rows) (*domain.Consent, error) {
 	consent.UpdatedAt = timeFromUnixNano(updatedNano)
 	consent.ExpiresAt = timeFromUnixNano(expireNano)
 	return &consent, nil
-}
-
-func scanStoredClient(rows *sql.Rows) (*domain.StoredClient, error) {
-	var (
-		client   domain.StoredClient
-		document string
-	)
-	if err := rows.Scan(&client.ClientID, &client.Slug, &document); err != nil {
-		return nil, err
-	}
-	client.Document = []byte(document)
-	return &client, nil
 }
 
 var _ service.ConsentStatements = (*consentStatements)(nil)

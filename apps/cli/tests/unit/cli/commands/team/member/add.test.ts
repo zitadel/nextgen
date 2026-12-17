@@ -1,3 +1,4 @@
+import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -10,7 +11,7 @@ import {
 } from "@tests/helpers/platform-project";
 import { parseJson, runCliForTest } from "@tests/helpers/run-cli";
 
-usePlatformServer();
+const { server } = usePlatformServer();
 
 /** The parts of an addition's envelope these tests read. */
 const ADDED = z.object({
@@ -84,6 +85,33 @@ describe("team member add run by a script", () => {
 
     expect(ADDED.parse(parseJson(result.stdout)).data.title).toBe(
       `Would add user ${MEMBER_IDENTIFIER} to team ${TEAM_NAME} (dry run)`,
+    );
+  });
+});
+
+// A team admin may add a user they may not read. The server answers that user
+// as none at all: 404 on the id and an empty page on a search.
+describe("team member add by someone who may not read the user", () => {
+  it("adds the user by their id, titling the run with it", async () => {
+    const { cwd, teamId, userId } = await aTeamWithOneMember("zitadel-team-member-add-unread-", {
+      owning: false,
+    });
+    server.use(
+      http.get(`${PLATFORM_URL}/api/v1/projects/:projectId/users/:userId`, () =>
+        HttpResponse.json(
+          { code: "user.not_found", message: "The user was not found." },
+          { status: 404 },
+        ),
+      ),
+      http.post(`${PLATFORM_URL}/api/v1/projects/:projectId/users/query`, () =>
+        HttpResponse.json({ users: [] }),
+      ),
+    );
+
+    const result = await runCliForTest(addArgumentsIn(cwd, teamId, userId));
+
+    expect(ADDED.parse(parseJson(result.stdout)).data.title).toBe(
+      `Added ${userId} to team ${TEAM_NAME}`,
     );
   });
 });

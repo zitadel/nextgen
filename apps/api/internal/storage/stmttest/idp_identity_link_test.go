@@ -79,45 +79,6 @@ func TestIDPIdentityLinkStatements_CreateAndGet(t *testing.T) {
 	})
 }
 
-// Only the named list reads the connection's display name: the reads an unlink
-// and a sign-in take do not join the connection's revisions.
-func TestIDPIdentityLinkStatements_OnlyTheNamedListReadsTheConnectionName(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
-		f := newIDPIdentityLinkFixture(t, d.stmts)
-		named := createIDPConnection(t, d.stmts, f.projectID, "partner-sso",
-			[]byte(`{"display_name":"Partner Portal","protocol":"oidc","issuer":"https://partner.example.com","subject_claim":"sub"}`))
-		linked := &domain.IDPIdentityLink{ProjectID: f.projectID, ConnectionID: named.ID, Subject: "partner-subject", UserID: f.userID}
-		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), linked))
-		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), f.link("subject-1")))
-
-		options := &database.ListOptions[domain.IDPIdentityLinkField]{
-			Filter: database.And(
-				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), f.projectID),
-				database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), f.userID),
-			),
-		}
-		withNames, err := d.stmts.ListNamedIDPIdentityLinks(t.Context(), options)
-		require.NoError(t, err)
-		names := map[string]string{}
-		for _, link := range withNames.Items {
-			names[link.ConnectionID] = link.ConnectionName
-		}
-		assert.Equal(t, map[string]string{named.ID: "Partner Portal", f.connectionID: ""}, names,
-			"a connection without a display name reads an empty name")
-
-		plain, err := d.stmts.ListIDPIdentityLinks(t.Context(), options)
-		require.NoError(t, err)
-		require.Len(t, plain.Items, 2)
-		for _, link := range plain.Items {
-			assert.Empty(t, link.ConnectionName)
-		}
-
-		got, err := d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, named.ID, "partner-subject"))
-		require.NoError(t, err)
-		assert.Empty(t, got.ConnectionName)
-	})
-}
-
 // A subject on a connection resolves to one user, so a second link for the
 // same pair must fail even when it names another user.
 func TestIDPIdentityLinkStatements_PairUniquePerConnection(t *testing.T) {
@@ -319,40 +280,25 @@ func TestIDPIdentityLinkStatements_ListUnlinkedUserIsEmpty(t *testing.T) {
 	})
 }
 
-func TestIDPIdentityLinkStatements_DeleteRemovesOnlyTheUsersLink(t *testing.T) {
+// The list names each link by the display name of its connection's newest
+// revision, so a person sees the provider rather than its ID.
+func TestIDPIdentityLinkStatements_ListNamesTheConnection(t *testing.T) {
 	forEachDialect(t, func(t *testing.T, d dialect) {
 		f := newIDPIdentityLinkFixture(t, d.stmts)
-		kept := f.link("subject-1")
-		removed := f.link("subject-2")
-		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), kept))
-		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), removed))
-
-		require.NoError(t, d.stmts.DeleteIDPIdentityLink(t.Context(), f.projectID, f.userID, removed.ID))
-
-		_, err := d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, f.connectionID, "subject-2"))
-		assert.ErrorIs(t, err, new(database.NoRowFoundError))
-		_, err = d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, f.connectionID, "subject-1"))
-		assert.NoError(t, err)
-	})
-}
-
-func TestIDPIdentityLinkStatements_DeleteMissIsNoRowFound(t *testing.T) {
-	forEachDialect(t, func(t *testing.T, d dialect) {
-		f := newIDPIdentityLinkFixture(t, d.stmts)
-		link := f.link("subject-1")
+		connection := createIDPConnection(t, d.stmts, f.projectID, "google-"+uniqueSuffix(t),
+			[]byte(`{"display_name":"Google","protocol":"oidc","issuer":"https://accounts.example.com","subject_claim":"sub"}`))
+		link := &domain.IDPIdentityLink{ProjectID: f.projectID, ConnectionID: connection.ID, Subject: "subject-named", UserID: f.userID}
 		require.NoError(t, d.stmts.CreateIDPIdentityLink(t.Context(), link))
 
-		err := d.stmts.DeleteIDPIdentityLink(t.Context(), f.projectID, f.userID, "idplink_missing")
-		assert.ErrorIs(t, err, new(database.NoRowFoundError))
-
-		// Another user's id, and another project's, delete nothing.
-		err = d.stmts.DeleteIDPIdentityLink(t.Context(), f.projectID, "user_someone_else", link.ID)
-		assert.ErrorIs(t, err, new(database.NoRowFoundError))
-		otherProject, _ := ensureUserTestProject(t, d.stmts)
-		err = d.stmts.DeleteIDPIdentityLink(t.Context(), otherProject, f.userID, link.ID)
-		assert.ErrorIs(t, err, new(database.NoRowFoundError))
-
-		_, err = d.stmts.GetIDPIdentityLink(t.Context(), idpIdentityLinkByPair(f.projectID, f.connectionID, "subject-1"))
-		assert.NoError(t, err, "the link survives every refused delete")
+		got, err := d.stmts.ListIDPIdentityLinks(t.Context(), &database.ListOptions[domain.IDPIdentityLinkField]{
+			Filter: database.And(
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), f.projectID),
+				database.Equal(database.Col(domain.IDPIdentityLinkFieldUserID), f.userID),
+			),
+		})
+		require.NoError(t, err)
+		require.Len(t, got.Items, 1)
+		assert.Equal(t, link.ID, got.Items[0].ID)
+		assert.Equal(t, "Google", got.Items[0].ConnectionName)
 	})
 }

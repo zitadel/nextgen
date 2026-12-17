@@ -26,18 +26,18 @@ describe("setupMock (browser)", () => {
   test("walks the split sign-in -> done under msw/browser", async ({ worker }) => {
     setupMock(worker);
 
-    const start = await createFlow(client, { purpose: "login", project_id: PROJECT_ID });
+    const start = await createFlow(client, PROJECT_ID, { purpose: "login" });
     expect(start.step.name).toBe("identifier");
     expect(start.step.fields?.map((f) => f.name)).toEqual(["email"]);
 
-    const password = await submitFlowStep(client, start.id, {
+    const password = await submitFlowStep(client, PROJECT_ID, start.id, {
       session_token: start.session_token,
       action: "submit",
       fields: { email: "alice@acme.com" },
     });
     expect(password.step.name).toBe("password");
 
-    const done = await submitFlowStep(client, start.id, {
+    const done = await submitFlowStep(client, PROJECT_ID, start.id, {
       session_token: password.session_token,
       action: "submit",
       fields: { [PASSWORD_FIELD]: "hunter2" },

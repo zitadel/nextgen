@@ -29,7 +29,7 @@ func (c *documentClient) signIn(t *testing.T, change map[string]string) (flowAns
 	require.NotEmpty(t, handle, location.String())
 	require.Len(t, resp.Cookies(), 1)
 
-	flow, cookie := c.step(t, "/flows", map[string]any{"project_id": c.f.project.ID, "purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
+	flow, cookie := c.step(t, "/flows", map[string]any{"purpose": "login", "auth_request_id": handle}, resp.Cookies()[0])
 	submit := "/flows/" + flow.ID + "/submit"
 	flow, cookie = c.step(t, submit, map[string]any{"action": "submit", "fields": map[string]string{"email": c.f.email}}, cookie)
 	return c.step(t, submit, map[string]any{"action": "submit", "fields": map[string]string{"x-auth-methods#password": c.f.password}}, cookie)
@@ -176,7 +176,7 @@ func TestOAuthListsTheNameOfAConsentedApp(t *testing.T) {
 	done := asked.next(t, "accept", map[string]any{"scopes": []string{"user.read", "project.read"}})
 	person := f.signedInAs(t, done.flowAnswer)
 
-	listed, err := person.ListMyConsents(t.Context(), api.ListMyConsentsParams{ProjectID: api.NewOptProjectID(api.ProjectID(f.project.ID))})
+	listed, err := person.ListMyConsents(t.Context(), api.ListMyConsentsParams{ProjectID: api.ProjectID(f.project.ID)})
 	require.NoError(t, err)
 	page, ok := listed.(*api.ListMyConsentsResponseHeaders)
 	require.True(t, ok, "%v", listed)
@@ -203,7 +203,7 @@ func TestOAuthRevokingAConsent(t *testing.T) {
 		}),
 		redirectURI: "https://agent.example.com/callback",
 	}
-	project := api.NewOptProjectID(api.ProjectID(f.project.ID))
+	project := api.ProjectID(f.project.ID)
 
 	asked, cookie := client.signIn(t, nil)
 	done := client.accept(t, asked, cookie, "offline_access")
@@ -278,7 +278,7 @@ func TestOAuthRevokingEveryApp(t *testing.T) {
 		}),
 		redirectURI: "https://agent.example.com/callback",
 	}
-	project := api.NewOptProjectID(api.ProjectID(f.project.ID))
+	project := api.ProjectID(f.project.ID)
 
 	asked, cookie := client.signIn(t, nil)
 	done := client.accept(t, asked, cookie, "offline_access")
@@ -354,7 +354,7 @@ func TestOAuthAPasswordResetEndsTheConsents(t *testing.T) {
 
 	f.password = "another-correct-horse-battery"
 	set, err := f.client.SetUserPassword(t.Context(), &api.SetUserPasswordRequest{Password: f.password},
-		api.SetUserPasswordParams{UserID: api.UserID(f.userID)})
+		api.SetUserPasswordParams{ProjectID: api.ProjectID(f.project.ID), UserID: api.UserID(f.userID)})
 	require.NoError(t, err)
 	require.IsType(t, &api.SetUserPasswordNoContent{}, set, "%v", set)
 

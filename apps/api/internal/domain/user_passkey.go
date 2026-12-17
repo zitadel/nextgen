@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/go-webauthn/webauthn/protocol"
@@ -394,20 +395,28 @@ func VerifyPasskeyRegistration(challenge *PasskeyRegistrationChallenge, attestat
 	}, nil
 }
 
-// PasskeyNameMaxLength is the longest name a passkey can carry, in characters.
-const PasskeyNameMaxLength = 64
-
-// NormalizePasskeyName is the rule registration and rename share: the name
-// without its surrounding spaces, which is 1 to [PasskeyNameMaxLength]
-// characters long. A blank name, or a longer one, is refused.
+// NormalizePasskeyName is the rule of a passkey rename: the name without its
+// surrounding spaces. As at registration, its length has no limit. A blank name,
+// which includes one of only format characters, or one with a control character
+// or a bidirectional control, is refused. Other format characters are allowed:
+// emoji sequences and some scripts need them, such as the zero-width joiner.
 //
 // @param name the name as the caller sent it.
 // @returns the trimmed name, or domain.ErrRequestInvalid when it is blank or
-// too long.
+// holds a control character or a bidirectional control.
 func NormalizePasskeyName(name string) (string, error) {
 	trimmed := strings.TrimSpace(name)
-	if trimmed == "" || utf8.RuneCountInString(trimmed) > PasskeyNameMaxLength {
-		return "", ErrRequestInvalid().WithMessage("The passkey name must be 1 to 64 characters, not blank.")
+	visible := func(r rune) bool {
+		return !unicode.IsSpace(r) && !unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
+	}
+	control := func(r rune) bool {
+		return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)
+	}
+	if !utf8.ValidString(trimmed) || strings.ContainsFunc(trimmed, control) {
+		return "", ErrRequestInvalid().WithMessage("The passkey name must not contain control characters.")
+	}
+	if !strings.ContainsFunc(trimmed, visible) {
+		return "", ErrRequestInvalid().WithMessage("The passkey name must not be blank.")
 	}
 	return trimmed, nil
 }

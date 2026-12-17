@@ -50,7 +50,8 @@ Authority (do not duplicate payload rules or the catalog table here):
 
 ## A recent sign-in is checked under the user's lock
 
-- A write that needs a recent sign-in (a passkey stored, a first password set, a link or passkey removed) takes `LockUserSignInMethods` and then checks the session inside its own transaction, before any write, as `user_identity_unlink.go` does.
+- A write that needs a recent sign-in takes `LockUserSignInMethods`, then checks the session in its own
+  transaction before writing.
 
 ## A carrier hands on its chain
 

@@ -22,7 +22,7 @@ func TestReleaseSameDocuments(t *testing.T) {
 			ID:              types.StringValue("rel_1"),
 			Schemas:         documents(`{"objectType":"human-user","type":"object"}`),
 			FlowDefinitions: types.ListNull(jsontypes.NormalizedType{}),
-			IDPs:            types.ListNull(jsontypes.NormalizedType{}),
+			Connections:     types.ListNull(jsontypes.NormalizedType{}),
 			Applications:    types.ListNull(jsontypes.NormalizedType{}),
 			Policies:        types.ListNull(jsontypes.NormalizedType{}),
 			Branding:        jsontypes.NewNormalizedNull(),

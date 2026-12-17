@@ -1,17 +1,13 @@
 get:
   operationId: getMyPasswordState
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: Get my password state
   description: |
     Returns when the signed-in user's current password was set, and leaves
     `set_at` out when they have none. The password and its hash are never
-    returned. `enabled` says whether the user's schema, in the deployment that
-    serves the request, turns password sign-in on; a UI hides its password
-    section when it is `false`. The request is served the deployment of the
-    `Origin` it sends, or of the host a proxy in front of the app forwards. A
-    request with neither reads the project's newest primary deployment. A
-    project with no deployment at all reads it as `true`. An origin with
-    nothing deployed to it is refused with `rel.not_deployed`.
+    returned. `enabled` says whether password sign-in is on, as the project's
+    newest primary deployment turns it on.
 
     With `project_id`, the state is read only when the session belongs to that
     project.
@@ -26,7 +22,7 @@ get:
         - user.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The state of the user's password.
@@ -61,16 +57,16 @@ get:
       $ref: ../../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../../components/responses/service-unavailable-response.yaml
-    '409':
-      $ref: errors/getMyPasswordState-conflict.yaml
     default:
       description: Any other error, with the shared error body.
       content:
         application/json:
           schema:
             $ref: ../../../../components/error-details.yaml
+
 put:
   operationId: updateMyPassword
+  x-zitadel-availability: both
   x-zitadel-self: true
   x-zitadel-destructive: true
   x-zitadel-takes-secret: true
@@ -124,7 +120,7 @@ put:
   tags:
     - Users
   parameters:
-    - $ref: ../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - name: Origin
       in: header
       required: false

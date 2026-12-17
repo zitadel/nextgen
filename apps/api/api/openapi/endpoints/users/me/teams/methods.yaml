@@ -1,5 +1,6 @@
 get:
   operationId: listMyTeams
+  x-zitadel-availability: both
   x-zitadel-self: true
   summary: List the teams I belong to
   description: |
@@ -20,7 +21,7 @@ get:
   parameters:
     - $ref: ../../../../components/parameters/limit.yaml
     - $ref: ../../../../components/parameters/page-token.yaml
-    - $ref: ../../../../components/parameters/session-project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
   responses:
     '200':
       description: The user's teams.

@@ -4,15 +4,11 @@ content:
   application/json:
     schema:
       oneOf:
-        - $ref: '../../../../../../components/schemas/errors/rel-revoked.yaml'
         - $ref: '../../../../../../components/schemas/errors/user-last_sign_in_method.yaml'
       discriminator:
         propertyName: code
         mapping:
-          rel.revoked: '../../../../../../components/schemas/errors/rel-revoked.yaml'
           user.last_sign_in_method: '../../../../../../components/schemas/errors/user-last_sign_in_method.yaml'
     examples:
-      rel.revoked:
-        $ref: '../../../../../../components/examples/errors/rel-revoked.yaml'
       user.last_sign_in_method:
         $ref: '../../../../../../components/examples/errors/user-last_sign_in_method.yaml'
