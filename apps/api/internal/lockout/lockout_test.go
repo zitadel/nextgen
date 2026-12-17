@@ -93,6 +93,21 @@ func TestCheck(t *testing.T) {
 			want: []Finding{{Schema: "human-user", Provider: "google", NeverSent: "company"}},
 		},
 		{
+			name: "registering a passkey before proving anything does not let an existing user in",
+			input: Input{MFAEnabled: true, Schemas: map[string]Schema{"human-user": both()}, UserKinds: []UserKind{sarah}, Flows: []Flow{{
+				Name: "default-login", Schema: "human-user", Entry: "identify",
+				Steps: map[string]Step{
+					"identify": {Moves: []Move{
+						{Kind: "submit", Needs: "nothing", NeedsFields: []string{"email"}, To: "password"},
+						{Kind: "passkey_register", Needs: "nothing", To: "done"},
+					}},
+					"password": {Moves: []Move{{Kind: "submit", Needs: "password", To: "done"}}},
+					"done":     {Complete: true},
+				},
+			}}},
+			want: []Finding{{Schema: "human-user", Has: []string{"password"}, Users: 1_840_000, StuckAt: []string{"done", "identify", "password"}}},
+		},
+		{
 			name:  "nothing changed, nothing found",
 			input: Input{Flows: []Flow{passwordOnly()}, Schemas: map[string]Schema{"human-user": both()}, UserKinds: []UserKind{sarah, tom, pia}},
 		},
