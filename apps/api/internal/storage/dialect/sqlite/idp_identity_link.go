@@ -22,7 +22,9 @@ FROM idp_identity_links`
 	// newest revision. The name is a seek through the unique index on
 	// (project_id, connection_id, created_at), one per link on the page, so it
 	// costs no extra round trip. The subquery sits in the select list, so the
-	// list filter's column names stay unambiguous.
+	// list filter's column names stay unambiguous. The document's display_name
+	// is also read by domain.ParseIDPConnectionDocument, which nameIdentityLinks
+	// uses for the pinned name: renaming the field changes both.
 	idpIdentityLinkNamedQuery = `SELECT l.project_id, l.id, l.connection_id, l.subject, l.user_id, l.created_at,
  COALESCE((SELECT json_extract(r.document, '$.display_name')
    FROM idp_connection_revisions r
