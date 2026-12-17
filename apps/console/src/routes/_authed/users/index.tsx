@@ -219,7 +219,7 @@ function UsersScreen() {
   );
 
   return (
-    <Page>
+    <Page width="full">
       <ResourceTitle
         filter={
           searchable && (
@@ -254,8 +254,8 @@ function UsersScreen() {
         Users
       </ResourceTitle>
 
-      {/* The pinned columns give the table no fixed width. The ID gives way
-          first; more pinned columns than fit scroll the table horizontally
+      {/* The pinned columns give the table no fixed width. The User column
+          takes what the others leave; more columns than fit scroll the table horizontally
           rather than compressing cells. The row menu (and from 640px the User
           column) stays pinned to the card's edge while the rest scrolls under
           it, so the menu is reachable at any width. Right-clicking the table

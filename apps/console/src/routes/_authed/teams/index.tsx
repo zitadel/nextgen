@@ -15,7 +15,6 @@ import {
   LoadMore,
   RESOURCE_CELL,
   RESOURCE_CELL_MUTED,
-  RESOURCE_HEADER,
   RESOURCE_ROW_ICON,
   RESOURCE_ROW_LINK,
   RESOURCE_TABLE,
@@ -66,12 +65,17 @@ export const Route = createFileRoute("/_authed/teams/")({
 });
 
 /**
- * The design lays this table on a fixed 248px grid, so a long team name
- * truncates rather than pushing `Status` and `Created` out of place. The fourth
- * column is the one the design reserves for the row menu, and keeps the three
- * data columns where the design puts them.
+ * `Status` and `Created` hold short values, so they keep 248px each and the
+ * menu column 112px; `Name` takes the rest and truncates a long team name.
+ * From `sm` the table is at least 974px, which leaves `Name` 366px, and the
+ * card scrolls it sideways where that does not fit; the 2px are the card's
+ * border, so a 1280px window fits without scrolling. A phone gives `Name`
+ * 248px too, so `Status` starts on screen.
  */
+const TEAMS_TABLE = "table-fixed sm:min-w-[calc(61rem-2px)]";
+const NAME_COLUMN = "max-sm:w-62";
 const COLUMN = "w-62";
+const MENU_COLUMN = "w-28";
 
 /** Creates a team by name (`zitadel team create`). */
 const CLI_TEAM_CREATE = `${CLI} team create --name "My team"`;
@@ -121,7 +125,7 @@ function TeamsScreen() {
       >
         {/* 8px from the title row to the tabs on desktop, 24px on mobile, where
             the design gives the stacked header more room. */}
-        <div className={`${RESOURCE_HEADER} flex flex-col gap-6 lg:gap-2`}>
+        <div className="flex flex-col gap-6 lg:gap-2">
           {/* The title row, the 36px `PAGE_TITLE_ROW` every screen's title sits
               on: the Add button beside the title at every width (D19). */}
           <div className={PAGE_TITLE_ROW}>
@@ -153,17 +157,13 @@ function TeamsScreen() {
               <NoTeams />
             ) : (
               <ResourceScrollCard>
-                {/* The design lays the table on a fixed 248px grid, so a long team
-                  name truncates rather than pushing `Status` and `Created` out
-                  of place. The trailing column is the one the design reserves
-                  for the row menu. */}
-                <Table className={`table-fixed ${RESOURCE_TABLE}`}>
+                <Table className={`${TEAMS_TABLE} ${RESOURCE_TABLE}`}>
                   <TableHeader>
                     <ResourceHeaderRow>
-                      <ResourceHeadCell className={COLUMN}>Name</ResourceHeadCell>
+                      <ResourceHeadCell className={NAME_COLUMN}>Name</ResourceHeadCell>
                       <ResourceHeadCell className={COLUMN}>Status</ResourceHeadCell>
                       <ResourceHeadCell className={COLUMN}>Created</ResourceHeadCell>
-                      <ResourceMenuHead narrow="phone" className={COLUMN} />
+                      <ResourceMenuHead narrow="phone" className={MENU_COLUMN} />
                     </ResourceHeaderRow>
                   </TableHeader>
                   <TableBody>

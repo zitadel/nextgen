@@ -16,11 +16,11 @@ import {
   SidebarRail,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
+import { ZitadelLogo } from "@/components/zitadel-logo";
 
 import { EventFilters, EventViewPicker } from "@/features/events/components/events-nav";
 
 import { ContextSwitcher } from "./context-switcher";
-import { ZitadelLogo } from "./logo";
 import { SearchDialog, SearchTrigger, useSearchShortcut } from "./search";
 import {
   PROJECT_SETTINGS_PATH,
