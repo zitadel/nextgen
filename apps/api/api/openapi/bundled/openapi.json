@@ -34250,7 +34250,7 @@
       "release-content-hash": {
         "title": "ReleaseContentHash",
         "type": "string",
-        "description": "The content digest of a configuration: `sha256:` followed by 64 lowercase\nhex characters. Always the full digest; no short form is accepted anywhere.\n\nThe digest covers the content of the resources the configuration holds and\nnothing else. Revision ids, metadata and the project are not part of it.\nA bundle that carries every resource it references therefore has the same\ndigest on every project, and a client can compute it before sending\nanything. When a bundle leaves a referenced resource to the project, the\nconfiguration holds the project's revision of it too, and the digest covers\nthat resource as the project holds it.\n\nTo compute it:\n\n1. Take every resource in the configuration as the `bundle` of\n   `setConfiguration` (`PUT /configuration`) carries it, with `kind` set to `schema`,\n   `flow_definition`, `branding`, `idp`, `oauth`, `policy` or\n   `application`, and `handle` set to the schema's `objectType`, the flow\n   definition's `name`, `default` for branding and oauth, the identity\n   provider's `slug`, the policy's name (`policy`) or the application's `slug`.\n   A `schema-url` entry's content is the entry as written, and its handle\n   is the `objectType` of the document the URL serves.\n2. Build the JSON document\n   `{\"version\": 1, \"resources\": [{\"kind\": …, \"handle\": …, \"content\": …}, …]}`,\n   with `resources` sorted by `kind`, then by `handle`.\n3. Serialise that document as canonical JSON (RFC 8785).\n4. The digest is the SHA-256 of those bytes, written as `sha256:` and\n   lowercase hex.\n\nThe digest is the `revision` that `getConfiguration` and\n`setConfiguration` answer, and the `expected_revision` an apply is\nguarded with.\n",
+        "description": "The digest of a configuration: `sha256:` followed by 64 lowercase hex\ncharacters. Always the full digest; no short form is accepted anywhere.\n\nThe digest covers which revision of each resource the configuration\nholds: every resource's kind, handle and revision ID. So it names a\nconfiguration of one project, and a client cannot compute it from the\nfiles. Files whose every resource matches a revision an earlier\nconfiguration held give that configuration's digest again. A policy is\ncompared with its newest revision only, so a policy that changed and then\nchanged back gets a new revision, and the configuration a new digest.\n\nThe digest is the `revision` that `getConfiguration` and\n`setConfiguration` answer, and the `expected_revision` an apply is\nguarded with.\n",
         "pattern": "^sha256:[0-9a-f]{64}$",
         "x-zitadel-pattern-message": "must be sha256: followed by 64 lowercase hex digits",
         "minLength": 71,
@@ -34335,7 +34335,7 @@
             ]
           },
           "applied_at": {
-            "description": "When that revision went live. Null when nothing has been applied.",
+            "description": "When the apply that made this revision live ran. Null when nothing\nhas been applied.\n",
             "oneOf": [
               {
                 "type": "string",
@@ -34359,7 +34359,7 @@
             ]
           },
           "git_sha": {
-            "description": "The commit the files the project serves came from, when an apply of\nthem named one: they are kept in a repository, and the next apply from\nit replaces a change made anywhere else. Null when no apply of these\nfiles named a commit.\n",
+            "description": "The commit the apply that made this revision live sent its files\nfrom, when it named one: they are kept in a repository, and the next\napply from it replaces a change made anywhere else. Null when that\napply named no commit.\n",
             "oneOf": [
               {
                 "type": "string",
@@ -34372,7 +34372,7 @@
           },
           "git_dirty": {
             "type": "boolean",
-            "description": "Whether the apply that named `git_sha` sent files that differ from\nthat commit, so the commit does not hold exactly what the project\nserves. False when no apply named a commit.\n"
+            "description": "Whether the apply that named `git_sha` sent files that differ from\nthat commit, so the commit does not hold exactly what the project\nserves. Applying the same files from a commit without changes replaces\nthe record. False when no apply named a commit.\n"
           },
           "resources": {
             "type": "array",
@@ -34383,7 +34383,7 @@
           },
           "origins": {
             "type": "array",
-            "description": "The primary origins that serve this revision, sorted. An origin added\nsince the last apply serves nothing until the next apply. Empty when\nnothing has been applied.\n",
+            "description": "The primary origins that serve this revision, sorted. An origin added\nsince the last apply serves nothing until the next apply, and one\nremoved since is not listed. Empty when nothing has been applied.\n",
             "items": {
               "$ref": "#/components/schemas/origin"
             }
@@ -34616,7 +34616,7 @@
           },
           "changed": {
             "type": "boolean",
-            "description": "Whether the apply replaced what the project serves. False when it\nalready served this bundle on the same origins with the same variable\nvalues, and then nothing was written.\n"
+            "description": "Whether the apply replaced what the project serves. False when it\nalready served this bundle on the same origins with the same variable\nvalues, and then nothing was written. An apply of the same bundle from\na commit without changes, where the live one named no commit or sent\nchanged files, is still recorded, so `git_sha` names a commit to diff\nagainst.\n"
           },
           "dry_run": {
             "type": "boolean",

@@ -137,10 +137,20 @@ here, so tell the user to change those files instead, and stop.
 Otherwise:
 
 1. Read what is live: `getConfiguration` answers the `revision` and the
-   `resources`, one `(kind, handle, revision_id)` per resource. Read each one
-   with its own tool (`getSchema`, `getFlowDefinition`, `getPolicy`,
-   `getBranding`, `getIdp`, `getApplication`): the apply takes every
-   resource whole, and one you leave out is no longer served.
+   `resources`, one `(kind, handle, revision_id)` per resource. Read each
+   one by its `revision_id`, which is the revision served; the tools that
+   take a name answer the newest revision, which may never have been
+   applied:
+   - `schema`: a `revision_id` that is a URL goes into the bundle as
+     `{"kind": "schema-url", "url": "<revision_id>"}`. Otherwise
+     `getSchema`, and send its document without `$id`.
+   - `flow_definition`: `getFlowDefinition`. `branding`: `getBranding`.
+     `oauth`: `getOAuthSettings`. `policy`: `getPolicyRevision`. `idp`:
+     `getIdpRevision`. `application`: `getApplicationRevision`.
+
+   The apply takes every resource whole, and one you leave out is no
+   longer served. Leaving out `oauth` turns the project's authorization
+   server off.
 2. Write the bundle: every resource you read, with your change in place of
    the one it changes. Keep the bundle you read: applying it again is how
    you go back.
@@ -148,7 +158,9 @@ Otherwise:
    revision you read, and `dry_run: true`. It checks the whole bundle, such
    as a flow against the user schema it names, and answers what would
    change in `changes`, or every resource it refuses with what is wrong.
-   Fix what it names and send it again. It is listed only where the URL
+   `changes` must name only the resource you meant to change: anything else
+   means the bundle is not what is live, so fix it before you go on. Fix
+   what it refuses and send it again. It is listed only where the URL
    names its set, `set_configuration`.
 4. The same call without `dry_run` makes it live. It asks the user first.
    `409 cfg.conflict` means someone applied since you read: read again.

@@ -19175,21 +19175,23 @@ type Configuration struct {
 	// The revision the project serves. It changes whenever an apply changes what the project serves, and
 	// applying the same bundle again keeps it. Null when nothing has been applied.
 	Revision NilReleaseContentHash `json:"revision"`
-	// When that revision went live. Null when nothing has been applied.
+	// When the apply that made this revision live ran. Null when nothing has been applied.
 	AppliedAt NilDateTime `json:"applied_at"`
 	// The message the apply recorded. Null when it recorded none.
 	Message NilString `json:"message"`
-	// The commit the files the project serves came from, when an apply of them named one: they are kept in
-	// a repository, and the next apply from it replaces a change made anywhere else. Null when no apply of
-	// these files named a commit.
+	// The commit the apply that made this revision live sent its files from, when it named one: they are
+	// kept in a repository, and the next apply from it replaces a change made anywhere else. Null when
+	// that apply named no commit.
 	GitSha NilString `json:"git_sha"`
 	// Whether the apply that named `git_sha` sent files that differ from that commit, so the commit does
-	// not hold exactly what the project serves. False when no apply named a commit.
+	// not hold exactly what the project serves. Applying the same files from a commit without changes
+	// replaces the record. False when no apply named a commit.
 	GitDirty bool `json:"git_dirty"`
 	// Every resource the project serves and the revision of it, sorted by kind and then by handle.
 	Resources []ServedResource `json:"resources"`
 	// The primary origins that serve this revision, sorted. An origin added since the last apply serves
-	// nothing until the next apply. Empty when nothing has been applied.
+	// nothing until the next apply, and one removed since is not listed. Empty when nothing has been
+	// applied.
 	Origins []Origin `json:"origins"`
 }
 
@@ -110499,7 +110501,9 @@ type SetConfigurationResult struct {
 	// The revision the project served before the apply, null when nothing had been applied to it.
 	PreviousRevision NilReleaseContentHash `json:"previous_revision"`
 	// Whether the apply replaced what the project serves. False when it already served this bundle on the
-	// same origins with the same variable values, and then nothing was written.
+	// same origins with the same variable values, and then nothing was written. An apply of the same
+	// bundle from a commit without changes, where the live one named no commit or sent changed files, is
+	// still recorded, so `git_sha` names a commit to diff against.
 	Changed bool `json:"changed"`
 	// Whether this was a dry run, which writes nothing.
 	DryRun bool `json:"dry_run"`
