@@ -10,6 +10,7 @@ import {
 
 import { Card, CardContent, CardDescription } from "@/components/ui/card";
 import { IdText } from "@/components/id-text";
+import { ROW_COPY } from "@/components/resource-list";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
@@ -292,8 +293,9 @@ export interface DetailMetaItem {
    */
   labelHidden?: boolean;
   /**
-   * Shown in the foreground with a copy button, and cut in the middle rather
-   * than widening the page: an id, or anything else a person copies.
+   * Shown in the foreground with a copy button that shows on hover or focus,
+   * and cut in the middle rather than widening the page: an id, or anything
+   * else a person copies.
    */
   copyable?: boolean;
 }
@@ -335,7 +337,7 @@ export function DetailHeader({
     Boolean(item.value),
   );
   return (
-    <header className="flex items-start justify-between gap-4 px-2">
+    <header className="flex items-start justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex min-w-0 flex-col gap-2">
           {parent && <div className="text-muted-foreground text-sm leading-5">{parent}</div>}
@@ -380,7 +382,7 @@ export function DetailHeader({
                   it lands 4px after the id. */}
                 <dd
                   className={cn(
-                    "flex min-w-0 items-center gap-0.5",
+                    "group flex min-w-0 items-center gap-0.5",
                     item.labelHidden ? "text-foreground" : "ml-1",
                   )}
                 >
@@ -392,7 +394,12 @@ export function DetailHeader({
                         title={item.value}
                         className={cn(MONO_VALUE, "text-foreground")}
                       />
-                      <CopyButton value={item.value} label={`Copy ${item.label}`} size="inline" />
+                      <CopyButton
+                        value={item.value}
+                        label={`Copy ${item.label}`}
+                        size="inline"
+                        className={ROW_COPY}
+                      />
                     </>
                   ) : (
                     // A long email wraps on a phone, where the line stacks, and

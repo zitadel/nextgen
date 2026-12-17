@@ -171027,6 +171027,22 @@ func (s RevokeSessionForbidden) Encode(e *jx.Encoder) {
 
 func (s RevokeSessionForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthCsrfInvalidRevokeSessionForbidden:
+		e.FieldStart("code")
+		e.Str("auth.csrf_invalid")
+		{
+			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthProjectMismatchRevokeSessionForbidden:
 		e.FieldStart("code")
 		e.Str("auth.project_mismatch")
@@ -171101,6 +171117,9 @@ func (s *RevokeSessionForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.csrf_invalid":
+					s.Type = AuthCsrfInvalidRevokeSessionForbidden
+					found = true
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchRevokeSessionForbidden
 					found = true
@@ -171124,6 +171143,10 @@ func (s *RevokeSessionForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthCsrfInvalidRevokeSessionForbidden:
+		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
 	case AuthProjectMismatchRevokeSessionForbidden:
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
