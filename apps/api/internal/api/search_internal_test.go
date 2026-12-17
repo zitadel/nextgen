@@ -287,7 +287,7 @@ func TestSearchReadScopesAreTheListsOwn(t *testing.T) {
 		domain.SearchResultTypeTeam:           "QueryTeams",
 		domain.SearchResultTypeSchema:         "ListSchemas",
 		domain.SearchResultTypeFlowDefinition: "ListFlowDefinitions",
-		domain.SearchResultTypeIDP:            "QueryIdps",
+		domain.SearchResultTypeIDP:            "QueryConnections",
 		domain.SearchResultTypeApplication:    "QueryApplications",
 	}
 	spec := bundledOperations(t)

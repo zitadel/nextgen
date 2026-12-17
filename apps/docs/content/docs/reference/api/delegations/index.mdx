@@ -6,7 +6,7 @@ description: Find which clients act for which users of a project, and revoke one
 A delegation is one client's authority to act for one user of a project. Each
 token issued under it names it in `delegation_id`, and it ends when it expires
 or is revoked. Type `id_jag` comes from an identity assertion of an issuer an
-`id_jag` [identity provider](/docs/reference/api/identity-providers) of the
+`id_jag` [connection](/docs/reference/api/connections) of the
 project trusts, and names that connection in `idp_id`. The platform's token
 endpoint creates one when it trades an assertion for a read-only token for
 Zitadel's MCP endpoint

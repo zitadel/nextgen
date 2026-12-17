@@ -205,6 +205,12 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetBrandingOperation: []string{
 		"branding.read",
 	},
+	GetConnectionOperation: []string{
+		"idp.read",
+	},
+	GetConnectionRevisionOperation: []string{
+		"idp.read",
+	},
 	GetDelegationOperation: []string{
 		"delegation.read",
 	},
@@ -216,12 +222,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetFlowDefinitionOperation: []string{
 		"flow_definition.read",
-	},
-	GetIdpOperation: []string{
-		"idp.read",
-	},
-	GetIdpRevisionOperation: []string{
-		"idp.read",
 	},
 	GetInvitationOperation: []string{
 		"role_assignment.read",
@@ -262,6 +262,12 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	GetPlatformBrandingOperation: []string{
 		"branding.read",
 	},
+	GetPlatformConnectionOperation: []string{
+		"idp.read",
+	},
+	GetPlatformConnectionRevisionOperation: []string{
+		"idp.read",
+	},
 	GetPlatformDelegationOperation: []string{
 		"delegation.read",
 	},
@@ -273,12 +279,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	GetPlatformFlowDefinitionOperation: []string{
 		"flow_definition.read",
-	},
-	GetPlatformIdpOperation: []string{
-		"idp.read",
-	},
-	GetPlatformIdpRevisionOperation: []string{
-		"idp.read",
 	},
 	GetPlatformOAuthSettingsOperation: []string{
 		"oauth_settings.read",
@@ -352,6 +352,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListBrandingOperation: []string{
 		"branding.read",
 	},
+	ListConnectionRevisionsOperation: []string{
+		"idp.read",
+	},
 	ListDeploymentVariablesOperation: []string{
 		"deployment.read",
 		"variable.read",
@@ -364,9 +367,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListFlowDefinitionsOperation: []string{
 		"flow_definition.read",
-	},
-	ListIdpRevisionsOperation: []string{
-		"idp.read",
 	},
 	ListInvitationsOperation: []string{
 		"role_assignment.read",
@@ -413,6 +413,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	ListPlatformBrandingOperation: []string{
 		"branding.read",
 	},
+	ListPlatformConnectionRevisionsOperation: []string{
+		"idp.read",
+	},
 	ListPlatformDeploymentVariablesOperation: []string{
 		"deployment.read",
 		"variable.read",
@@ -425,9 +428,6 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	},
 	ListPlatformFlowDefinitionsOperation: []string{
 		"flow_definition.read",
-	},
-	ListPlatformIdpRevisionsOperation: []string{
-		"idp.read",
 	},
 	ListPlatformPoliciesOperation: []string{
 		"policy.read",
@@ -497,11 +497,11 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	PublishBrandingOperation: []string{
 		"branding.write",
 	},
+	PublishConnectionOperation: []string{
+		"idp.write",
+	},
 	PublishFlowDefinitionOperation: []string{
 		"flow_definition.write",
-	},
-	PublishIdpOperation: []string{
-		"idp.write",
 	},
 	PublishPlatformApplicationOperation: []string{
 		"application.write",
@@ -509,11 +509,11 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	PublishPlatformBrandingOperation: []string{
 		"branding.write",
 	},
+	PublishPlatformConnectionOperation: []string{
+		"idp.write",
+	},
 	PublishPlatformFlowDefinitionOperation: []string{
 		"flow_definition.write",
-	},
-	PublishPlatformIdpOperation: []string{
-		"idp.write",
 	},
 	PublishPlatformPolicyOperation: []string{
 		"policy.write",
@@ -530,20 +530,20 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	QueryApplicationsOperation: []string{
 		"application.read",
 	},
+	QueryConnectionsOperation: []string{
+		"idp.read",
+	},
 	QueryDelegationsOperation: []string{
 		"delegation.read",
-	},
-	QueryIdpsOperation: []string{
-		"idp.read",
 	},
 	QueryPlatformApplicationsOperation: []string{
 		"application.read",
 	},
+	QueryPlatformConnectionsOperation: []string{
+		"idp.read",
+	},
 	QueryPlatformDelegationsOperation: []string{
 		"delegation.read",
-	},
-	QueryPlatformIdpsOperation: []string{
-		"idp.read",
 	},
 	QueryPlatformSessionsOperation: []string{
 		"session.read",
@@ -726,11 +726,11 @@ var operationRolesSessionCookie = map[string][]string{
 	GetApplicationOperation:                 []string{},
 	GetApplicationRevisionOperation:         []string{},
 	GetBrandingOperation:                    []string{},
+	GetConnectionOperation:                  []string{},
+	GetConnectionRevisionOperation:          []string{},
 	GetDeploymentOperation:                  []string{},
 	GetEventOperation:                       []string{},
 	GetFlowDefinitionOperation:              []string{},
-	GetIdpOperation:                         []string{},
-	GetIdpRevisionOperation:                 []string{},
 	GetInvitationOperation:                  []string{},
 	GetMyPasswordStateOperation:             []string{},
 	GetMyPlatformPasswordStateOperation:     []string{},
@@ -747,11 +747,11 @@ var operationRolesSessionCookie = map[string][]string{
 	GetPlatformApplicationOperation:         []string{},
 	GetPlatformApplicationRevisionOperation: []string{},
 	GetPlatformBrandingOperation:            []string{},
+	GetPlatformConnectionOperation:          []string{},
+	GetPlatformConnectionRevisionOperation:  []string{},
 	GetPlatformDeploymentOperation:          []string{},
 	GetPlatformEventOperation:               []string{},
 	GetPlatformFlowDefinitionOperation:      []string{},
-	GetPlatformIdpOperation:                 []string{},
-	GetPlatformIdpRevisionOperation:         []string{},
 	GetPlatformOAuthSettingsOperation:       []string{},
 	GetPlatformPolicyOperation:              []string{},
 	GetPlatformPolicyRevisionOperation:      []string{},
@@ -813,9 +813,9 @@ var operationRolesSessionCookie = map[string][]string{
 	ListVariablesOperation:                  []string{},
 	LookupInvitationOperation:               []string{},
 	QueryApplicationsOperation:              []string{},
-	QueryIdpsOperation:                      []string{},
+	QueryConnectionsOperation:               []string{},
 	QueryPlatformApplicationsOperation:      []string{},
-	QueryPlatformIdpsOperation:              []string{},
+	QueryPlatformConnectionsOperation:       []string{},
 	QueryPlatformTeamsOperation:             []string{},
 	QueryPlatformUsersOperation:             []string{},
 	QueryRoleAssignmentsOperation:           []string{},

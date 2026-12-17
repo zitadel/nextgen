@@ -20,7 +20,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 const USERS_URL = `http://localhost/api/v1/projects/:projectId/users`;
 const USERS_QUERY_URL = `${USERS_URL}/query`;
 const SCHEMAS_URL = `http://localhost/api/v1/projects/:projectId/schemas`;
-const IDPS_QUERY_URL = `http://localhost/api/v1/projects/:projectId/idps/query`;
+const IDPS_QUERY_URL = `http://localhost/api/v1/projects/:projectId/connections/query`;
 const USER_ID = "user_1";
 
 const BUSINESS = {
@@ -1679,7 +1679,7 @@ describe("user detail", () => {
       ],
     ])("stays out once the user holds %s", async (_, credentials) => {
       stub(credentials);
-      server.use(http.post(IDPS_QUERY_URL, () => HttpResponse.json({ idps: [] })));
+      server.use(http.post(IDPS_QUERY_URL, () => HttpResponse.json({ connections: [] })));
       const panel = await openAuthentication();
       expect(panel.getByText("Password")).toBeInTheDocument();
       expect(panel.queryByText(NOTICE)).not.toBeInTheDocument();
@@ -1722,7 +1722,7 @@ describe("user detail", () => {
       http.post(IDPS_QUERY_URL, ({ request }) => {
         projects.push(projectOf(request.url));
         return HttpResponse.json({
-          idps: [
+          connections: [
             { id: "idp_google", slug: "google", definition: { display_name: "Google" } },
             { id: "idp_github", slug: "github", definition: { display_name: "GitHub" } },
           ],
@@ -1761,7 +1761,7 @@ describe("user detail", () => {
   });
 
   it("says when no identity provider is linked, without reading the connections", async () => {
-    // No `/idps/query` handler: the unhandled request would fail the test.
+    // No `/connections/query` handler: the unhandled request would fail the test.
     stub();
     await renderDetail();
 

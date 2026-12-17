@@ -90,7 +90,7 @@ func (r *releaseResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			"schemas": documents("The user schemas, as `POST /schemas` takes them. A schema in a release must " +
 				"not declare `$id`."),
 			"flow_definitions": documents("The flow definitions, as `POST /flow_definitions` takes them."),
-			"idps": documents("The IdP connections, as `POST /idps` takes them. A client secret is a " +
+			"idps": documents("The IdP connections, as `POST /connections` takes them. A client secret is a " +
 				"`${{ NAME }}` reference to a secret `zitadel_variable`, never the secret itself."),
 			"applications": documents("The applications, as `POST /applications` takes them. A client secret is " +
 				"a `${{ NAME }}` reference to a secret `zitadel_variable`."),

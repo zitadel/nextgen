@@ -26,28 +26,28 @@ func TestIDJAGConnectionAndDelegationsAPI(t *testing.T) {
 	issuer := "https://identity.anthropic.com/issuers/" + helpers.RandString(10)
 	slug := "claude-" + strings.ToLower(helpers.RandString(8))
 
-	publish := func(t *testing.T, slug, issuer string, enabled bool) api.PublishIdpRes {
+	publish := func(t *testing.T, slug, issuer string, enabled bool) api.PublishConnectionRes {
 		t.Helper()
-		res, err := f.client.PublishIdp(t.Context(), &api.CreateIdpRequest{Idp: api.IdpConnection{
+		res, err := f.client.PublishConnection(t.Context(), &api.PublishConnectionRequest{Idp: api.Connection{
 			Slug:        slug,
 			DisplayName: "Claude",
-			IDJag: api.NewOptIdpConnectionIDJag(api.IdpConnectionIDJag{
+			IDJag: api.NewOptConnectionIDJag(api.ConnectionIDJag{
 				Issuer:  issuer,
 				Domains: []string{"example.com"},
 				Enabled: api.NewOptBool(enabled),
 			}),
-		}}, api.PublishIdpParams{ProjectID: api.ProjectID(f.project.ID)})
+		}}, api.PublishConnectionParams{ProjectID: api.ProjectID(f.project.ID)})
 		require.NoError(t, err)
 		return res
 	}
 
-	created, ok := publish(t, slug, issuer, true).(*api.PublishIdpCreated)
+	created, ok := publish(t, slug, issuer, true).(*api.PublishConnectionCreated)
 	require.True(t, ok, "a Cross App Access connection is published like any other")
 	connectionID := string(created.ID)
 
-	taken, ok := publish(t, "other-"+slug, issuer, true).(*api.PublishIdpConflict)
+	taken, ok := publish(t, "other-"+slug, issuer, true).(*api.PublishConnectionConflict)
 	require.True(t, ok, "a second connection of the same issuer is refused")
-	assert.Equal(t, api.IdpIssuerTakenPublishIdpConflict, taken.Type)
+	assert.Equal(t, api.IdpIssuerTakenPublishConnectionConflict, taken.Type)
 
 	stmts := harness.EnsureServiceDB(t).Statements()
 	grant := func(t *testing.T) string {
@@ -106,12 +106,12 @@ func TestIDJAGConnectionAndDelegationsAPI(t *testing.T) {
 		return reason
 	}
 
-	_, ok = publish(t, slug, issuer, false).(*api.PublishIdpOK)
+	_, ok = publish(t, slug, issuer, false).(*api.PublishConnectionOK)
 	require.True(t, ok, "turning the connection off is a new revision")
 	assert.Empty(t, active(t), "a new revision revokes what the connection granted")
 	assert.Equal(t, domain.DelegationRevokedReasonIDPRevised, reasonOf(t, second))
 
-	_, ok = publish(t, slug, issuer, true).(*api.PublishIdpOK)
+	_, ok = publish(t, slug, issuer, true).(*api.PublishConnectionOK)
 	require.True(t, ok)
 	third := grant(t)
 	_, ok = publish(t, slug, "https://identity.anthropic.com/issuers/"+helpers.RandString(10), true).(*api.ErrorDetails)

@@ -3,7 +3,7 @@ import {
   PublishApplicationBody,
   PublishBrandingBody,
   PublishFlowDefinitionBody,
-  PublishIdpBody,
+  PublishConnectionBody,
   PublishSchemaBody,
   EvaluatePolicyBody,
   PublishPolicyBody,
@@ -93,7 +93,7 @@ export const createFlowDefinitionRequestSchema = PublishFlowDefinitionBody.exten
  * states, including that `client_secret` is a `${{ NAME }}` reference and
  * never a literal.
  */
-export const idpConnectionConfigSchema = PublishIdpBody.shape.idp;
+export const idpConnectionConfigSchema = PublishConnectionBody.shape.idp;
 
 const applicationBody = PublishApplicationBody.shape.application;
 const applicationClientBody = applicationBody.shape.clients.element;

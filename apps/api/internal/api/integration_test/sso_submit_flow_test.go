@@ -37,7 +37,7 @@ func TestFlowSSOSubmitRedirectsToProvider(t *testing.T) {
 	// The document carries a reference; the engine fills it from the
 	// project's variables when it builds the authorize URL.
 	oidcConn.ClientID = "${{ GOOGLE_CLIENT_ID }}"
-	connection.Oidc = api.NewOptIdpConnectionOidc(oidcConn)
+	connection.Oidc = api.NewOptConnectionOidc(oidcConn)
 	created := f.create(t, connection)
 	varsResp, err := f.client.SetVariables(t.Context(), api.UpdateVariablesRequest{
 		"GOOGLE_CLIENT_ID": api.NewVariableScalarVariableInput(api.NewStringVariableScalar("google-client")),

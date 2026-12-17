@@ -10,7 +10,7 @@ import {
   type ListSchemasParams,
   QueryRoleAssignmentsBodyFilterItemOperation,
   QueryApplicationsBodyFilterItemOperation,
-  QueryIdpsBodyFilterItemOperation,
+  QueryConnectionsBodyFilterItemOperation,
   QuerySessionsBodyFilterItemOperation,
   QueryTeamsBodyFilterItemOperation,
   type QueryUsers200,
@@ -1670,11 +1670,11 @@ describe("nested bodies", () => {
     },
   };
 
-  /** Capture the connection `POST /idps` receives. */
+  /** Capture the connection `POST /connections` receives. */
   const capturingIdps = (server: SetupServer): { idp?: Record<string, unknown> }[] => {
     const seen: { idp?: Record<string, unknown> }[] = [];
     server.use(
-      http.post(`${SERVER}/api/v1/projects/:projectId/idps`, async ({ request }) => {
+      http.post(`${SERVER}/api/v1/projects/:projectId/connections`, async ({ request }) => {
         seen.push((await request.json()) as { idp?: Record<string, unknown> });
         return HttpResponse.json({ id: "idp_1", slug: "acme-sso" }, { status: 201 });
       }),
@@ -2513,7 +2513,7 @@ describe("the query resources' filters", () => {
     ["team", QueryTeamsBodyFilterItemOperation],
     ["session", QuerySessionsBodyFilterItemOperation],
     ["role-assignment", QueryRoleAssignmentsBodyFilterItemOperation],
-    ["connection", QueryIdpsBodyFilterItemOperation],
+    ["connection", QueryConnectionsBodyFilterItemOperation],
     ["application", QueryApplicationsBodyFilterItemOperation],
   ] as const)("offer the operations the %s query takes, and no other", (topic, operations) => {
     const offered = new Set<string>(
@@ -2959,7 +2959,7 @@ describe("the paged resources' lists", () => {
     ["session", pagedFunctions.querySessions],
     ["event", pagedFunctions.listEvents],
     ["role-assignment", pagedFunctions.queryRoleAssignments],
-    ["connection", pagedFunctions.queryIdps],
+    ["connection", pagedFunctions.queryConnections],
     ["application", pagedFunctions.queryApplications],
     ["project", pagedFunctions.listMyProjects],
     ["release", pagedFunctions.listReleases],

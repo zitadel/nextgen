@@ -37,7 +37,7 @@ const (
 	// (revokeDelegation).
 	DelegationRevokedReasonAdmin = "admin_revoked"
 	// DelegationRevokedReasonIDPRevised: a new revision of the id_jag
-	// connection it was granted on was published (publishIdp).
+	// connection it was granted on was published (publishConnection).
 	DelegationRevokedReasonIDPRevised = "idp_revised"
 )
 

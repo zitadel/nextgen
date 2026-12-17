@@ -413,7 +413,7 @@ sequenceDiagram
 
 ### Path 4 — Claude for the platform: ID-JAG on the platform issuer
 
-The platform project has an identity provider connection with an `id_jag` block and no `protocol` (`publishIdp`), which trusts a Claude organization's issuer for Cross App Access for the platform users at its email domains. Claude trades an identity assertion (RFC 7523 jwt-bearer, `typ` `oauth-id-jag+jwt`) for a read-only token for the MCP endpoint. No session stands behind the token: its `delegation_id` does, and the verifier checks that delegation and the user on every call. Code: `apps/api/internal/oauth/assertion.go`, `apps/api/internal/service/assertion_grant.go`, `apps/api/internal/service/access_token.go`, `apps/api/internal/domain/idjag_connection.go`. Guide: [Let your Claude organization read Zitadel](../../../apps/docs/content/docs/guides/claude-connection.mdx).
+The platform project has an identity provider connection with an `id_jag` block and no `protocol` (`publishConnection`), which trusts a Claude organization's issuer for Cross App Access for the platform users at its email domains. Claude trades an identity assertion (RFC 7523 jwt-bearer, `typ` `oauth-id-jag+jwt`) for a read-only token for the MCP endpoint. No session stands behind the token: its `delegation_id` does, and the verifier checks that delegation and the user on every call. Code: `apps/api/internal/oauth/assertion.go`, `apps/api/internal/service/assertion_grant.go`, `apps/api/internal/service/access_token.go`, `apps/api/internal/domain/idjag_connection.go`. Guide: [Let your Claude organization read Zitadel](../../../apps/docs/content/docs/guides/claude-connection.mdx).
 
 ```mermaid
 sequenceDiagram

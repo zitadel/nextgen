@@ -46,8 +46,8 @@ import {
   AddProjectOriginParams,
   AddProjectOriginResponse,
   CompleteProjectClaimResponse,
-  PublishIdpBody,
-  PublishIdpResponse,
+  PublishConnectionBody,
+  PublishConnectionResponse,
   BuildReleaseBody,
   buildReleaseBodyBundleFlowDefinitionsMax,
   CancelInvitationParams,
@@ -98,8 +98,8 @@ import {
   GetFlowDefinitionResponse,
   GetApplicationRevisionParams,
   GetApplicationRevisionResponse,
-  GetIdpParams,
-  GetIdpResponse,
+  GetConnectionParams,
+  GetConnectionResponse,
   GetInvitationParams,
   GetInvitationResponse,
   GetPolicyParams,
@@ -135,8 +135,8 @@ import {
   EvaluatePolicyBody,
   EvaluatePolicyResponse,
   PublishPolicyResponse,
-  QueryIdpsBody,
-  QueryIdpsResponse,
+  QueryConnectionsBody,
+  QueryConnectionsResponse,
   QueryUsersBody,
   CreateSessionBody,
   CreateSessionResponse,
@@ -408,7 +408,7 @@ type ClaimRecord = {
  * One identity provider connection, as the CLI's syncer publishes it.
  *
  * Keyed by `id`; `slug` is what dedupes a write. The server files each edit as
- * a revision beneath one connection id, so a second `POST /idps` carrying a
+ * a revision beneath one connection id, so a second `POST /connections` carrying a
  * slug that already exists revises it rather than creating a second row —
  * which is what keeps the CLI's `plan`/`apply` idempotent.
  */
@@ -4160,12 +4160,12 @@ export function setupPlatformHandlers() {
     // they mirror its refusals: a CLI check the mock skipped would pass a test
     // the real service fails.
 
-    http.post("*/projects/:project_id/idps", async ({ params, request }) => {
+    http.post("*/projects/:project_id/connections", async ({ params, request }) => {
       const raw = await readJson(request);
       if (raw === null) {
         return HttpResponse.json(INVALID_JSON, { status: 400 });
       }
-      const body = parse(PublishIdpBody, raw);
+      const body = parse(PublishConnectionBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -4223,19 +4223,19 @@ export function setupPlatformHandlers() {
       store.idps.set(record.id, record);
 
       const responseBody = idpResponse(record);
-      const out = parseOut(PublishIdpResponse, responseBody);
+      const out = parseOut(PublishConnectionResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
       return HttpResponse.json(out.data, { status: existing ? 200 : 201 });
     }),
 
-    http.post("*/projects/:project_id/idps/query", async ({ params, request }) => {
+    http.post("*/projects/:project_id/connections/query", async ({ params, request }) => {
       // The body carries filters, sorting and paging. Accepting it unread
       // would let a CLI slug filter appear to work while returning every
       // connection in the project.
       const raw = (await readJson(request)) ?? {};
-      const body = parse(QueryIdpsBody, raw);
+      const body = parse(QueryConnectionsBody, raw);
       if (!body.ok) {
         return body.response;
       }
@@ -4251,27 +4251,27 @@ export function setupPlatformHandlers() {
           return ascending ? order : -order;
         })
         .slice(0, body.data.limit ?? undefined);
-      const responseBody = { idps: records.map(idpResponse), next_page_token: null };
-      const out = parseOut(QueryIdpsResponse, responseBody);
+      const responseBody = { connections: records.map(idpResponse), next_page_token: null };
+      const out = parseOut(QueryConnectionsResponse, responseBody);
       if (!out.ok) {
         return out.response;
       }
       return HttpResponse.json(out.data);
     }),
 
-    http.get("*/projects/:project_id/idps/:idp_id", ({ params }) => {
-      const path = parse(GetIdpParams, params);
+    http.get("*/projects/:project_id/connections/:connection_id", ({ params }) => {
+      const path = parse(GetConnectionParams, params);
       if (!path.ok) {
         return path.response;
       }
-      const record = store.idps.get(path.data.idp_id);
+      const record = store.idps.get(path.data.connection_id);
       if (!record || record.projectId !== pathProject(params)) {
         return HttpResponse.json(
           errorBody("idp.not_found", "identity provider connection: not found"),
           { status: 404 },
         );
       }
-      const out = parseOut(GetIdpResponse, idpResponse(record));
+      const out = parseOut(GetConnectionResponse, idpResponse(record));
       if (!out.ok) {
         return out.response;
       }

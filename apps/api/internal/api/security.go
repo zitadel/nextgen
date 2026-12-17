@@ -680,9 +680,9 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.ListBrandingOperation:           true,
 	api.GetBrandingOperation:            true,
 	api.GetOAuthSettingsOperation:       true,
-	api.QueryIdpsOperation:              true,
-	api.GetIdpOperation:                 true,
-	api.GetIdpRevisionOperation:         true,
+	api.QueryConnectionsOperation:       true,
+	api.GetConnectionOperation:          true,
+	api.GetConnectionRevisionOperation:  true,
 	// The application detail page reads one application; the list is for the
 	// console's application list, not built yet.
 	api.QueryApplicationsOperation: true,
@@ -749,8 +749,8 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.PublishFlowDefinitionOperation:         true,
 	api.PublishBrandingOperation:               true,
 	api.PublishPolicyOperation:                 true,
-	api.PublishIdpOperation:                    true,
-	api.ListIdpRevisionsOperation:              true,
+	api.PublishConnectionOperation:             true,
+	api.ListConnectionRevisionsOperation:       true,
 	api.PublishApplicationOperation:            true,
 	api.RotateApplicationClientSecretOperation: true,
 	api.CreateReleaseOperation:                 true,

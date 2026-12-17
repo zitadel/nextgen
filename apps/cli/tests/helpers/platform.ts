@@ -777,7 +777,7 @@ export function usePlatformMock(): PlatformMock {
 
     cannotReadConnections() {
       server.use(
-        http.get("*/projects/:project_id/idps/:id", () =>
+        http.get("*/projects/:project_id/connections/:id", () =>
           HttpResponse.json({ code: "unavailable", message: "down" }, { status: 503 }),
         ),
       );

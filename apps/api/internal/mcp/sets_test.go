@@ -208,7 +208,7 @@ func TestInstructionsSayWhichSetsAConnectionLists(t *testing.T) {
 
 	narrowed := instructionsOf("/x/users,teams", testSecret)
 	assert.Contains(t, narrowed, "the tool sets users, teams.")
-	assert.Contains(t, narrowed, "identity_providers", "it names the sets it does not list")
+	assert.Contains(t, narrowed, "connections", "it names the sets it does not list")
 	assert.Contains(t, narrowed, ": /x/users,teams,build_release.", "the URL that lists the heavy tool beside these sets")
 
 	assert.NotContains(t, instructionsOf("/x/users/readonly", testSecret), "buildRelease", "a URL that reads only never lists a write")

@@ -1476,6 +1476,24 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/branding/{branding_id}
 	GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error)
+	// GetConnection implements getConnection operation.
+	//
+	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+	// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/connections/{connection_id}
+	GetConnection(ctx context.Context, params GetConnectionParams) (GetConnectionRes, error)
+	// GetConnectionRevision implements getConnectionRevision operation.
+	//
+	// Returns one revision of an identity provider, an external sign-in such as Google, by its
+	// `revision_id`, the value an authentication attempt or a release pins.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/connections/revisions/{revision_id}
+	GetConnectionRevision(ctx context.Context, params GetConnectionRevisionParams) (GetConnectionRevisionRes, error)
 	// GetDelegation implements getDelegation operation.
 	//
 	// Returns a delegation, revoked, expired or not.
@@ -1547,24 +1565,6 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/flows/{flow_id}
 	GetFlowStep(ctx context.Context, params GetFlowStepParams) (GetFlowStepRes, error)
-	// GetIdp implements getIdp operation.
-	//
-	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
-	// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// GET /projects/{project_id}/idps/{idp_id}
-	GetIdp(ctx context.Context, params GetIdpParams) (GetIdpRes, error)
-	// GetIdpRevision implements getIdpRevision operation.
-	//
-	// Returns one revision of an identity provider, an external sign-in such as Google, by its
-	// `revision_id`, the value an authentication attempt or a release pins.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// GET /projects/{project_id}/idps/revisions/{revision_id}
-	GetIdpRevision(ctx context.Context, params GetIdpRevisionParams) (GetIdpRevisionRes, error)
 	// GetInvitation implements getInvitation operation.
 	//
 	// Returns one invitation by ID for the project named by `project_id`.
@@ -1802,6 +1802,30 @@ type Handler interface {
 	//
 	// GET /platform/branding/{branding_id}
 	GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (GetPlatformBrandingRes, error)
+	// GetPlatformConnection implements getPlatformConnection operation.
+	//
+	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+	// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `getConnection`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/connections/{connection_id}
+	GetPlatformConnection(ctx context.Context, params GetPlatformConnectionParams) (GetPlatformConnectionRes, error)
+	// GetPlatformConnectionRevision implements getPlatformConnectionRevision operation.
+	//
+	// Returns one revision of an identity provider, an external sign-in such as Google, by its
+	// `revision_id`, the value an authentication attempt or a release pins.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `getConnectionRevision`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/connections/revisions/{revision_id}
+	GetPlatformConnectionRevision(ctx context.Context, params GetPlatformConnectionRevisionParams) (GetPlatformConnectionRevisionRes, error)
 	// GetPlatformDelegation implements getPlatformDelegation operation.
 	//
 	// Returns a delegation, revoked, expired or not.
@@ -1888,30 +1912,6 @@ type Handler interface {
 	//
 	// GET /platform/flows/{flow_id}
 	GetPlatformFlowStep(ctx context.Context, params GetPlatformFlowStepParams) (GetPlatformFlowStepRes, error)
-	// GetPlatformIdp implements getPlatformIdp operation.
-	//
-	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
-	// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
-	// who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/idps/{idp_id}
-	GetPlatformIdp(ctx context.Context, params GetPlatformIdpParams) (GetPlatformIdpRes, error)
-	// GetPlatformIdpRevision implements getPlatformIdpRevision operation.
-	//
-	// Returns one revision of an identity provider, an external sign-in such as Google, by its
-	// `revision_id`, the value an authentication attempt or a release pins.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/idps/revisions/{revision_id}
-	GetPlatformIdpRevision(ctx context.Context, params GetPlatformIdpRevisionParams) (GetPlatformIdpRevisionRes, error)
 	// GetPlatformOAuthSettings implements getPlatformOAuthSettings operation.
 	//
 	// Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
@@ -2274,6 +2274,15 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/branding
 	ListBranding(ctx context.Context, params ListBrandingParams) (ListBrandingRes, error)
+	// ListConnectionRevisions implements listConnectionRevisions operation.
+	//
+	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
+	// paginated with a cursor. The order is fixed, so there is no `sorting`.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/connections/{connection_id}/revisions
+	ListConnectionRevisions(ctx context.Context, params ListConnectionRevisionsParams) (ListConnectionRevisionsRes, error)
 	// ListDeploymentVariables implements listDeploymentVariables operation.
 	//
 	// Returns the variable values the deployment froze when it was made. Later changes to the project's
@@ -2353,15 +2362,6 @@ type Handler interface {
 	//
 	// GET /projects/{project_id}/flow_definitions
 	ListFlowDefinitions(ctx context.Context, params ListFlowDefinitionsParams) (ListFlowDefinitionsRes, error)
-	// ListIdpRevisions implements listIdpRevisions operation.
-	//
-	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-	// paginated with a cursor. The order is fixed, so there is no `sorting`.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// GET /projects/{project_id}/idps/{idp_id}/revisions
-	ListIdpRevisions(ctx context.Context, params ListIdpRevisionsParams) (ListIdpRevisionsRes, error)
 	// ListInvitations implements listInvitations operation.
 	//
 	// Lists a project's invitations, newest first, in any status, paginated with `limit` and `page_token`.
@@ -2596,6 +2596,18 @@ type Handler interface {
 	//
 	// GET /platform/branding
 	ListPlatformBranding(ctx context.Context, params ListPlatformBrandingParams) (ListPlatformBrandingRes, error)
+	// ListPlatformConnectionRevisions implements listPlatformConnectionRevisions operation.
+	//
+	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
+	// paginated with a cursor. The order is fixed, so there is no `sorting`.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `listConnectionRevisions`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/connections/{connection_id}/revisions
+	ListPlatformConnectionRevisions(ctx context.Context, params ListPlatformConnectionRevisionsParams) (ListPlatformConnectionRevisionsRes, error)
 	// ListPlatformDeploymentVariables implements listPlatformDeploymentVariables operation.
 	//
 	// Returns the variable values the deployment froze when it was made. Later changes to the project's
@@ -2687,18 +2699,6 @@ type Handler interface {
 	//
 	// GET /platform/flow_definitions
 	ListPlatformFlowDefinitions(ctx context.Context, params ListPlatformFlowDefinitionsParams) (ListPlatformFlowDefinitionsRes, error)
-	// ListPlatformIdpRevisions implements listPlatformIdpRevisions operation.
-	//
-	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-	// paginated with a cursor. The order is fixed, so there is no `sorting`.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/idps/{idp_id}/revisions
-	ListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (ListPlatformIdpRevisionsRes, error)
 	// ListPlatformPolicies implements listPlatformPolicies operation.
 	//
 	// Lists the project's policies, one per policy name, each as its newest revision.
@@ -3023,27 +3023,7 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/branding
 	PublishBranding(ctx context.Context, req *Branding, params PublishBrandingParams) (PublishBrandingRes, error)
-	// PublishFlowDefinition implements publishFlowDefinition operation.
-	//
-	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
-	// records a `flowdef.created` event.
-	//
-	// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
-	// journey, such as registration, login or password reset. The body follows the flow definition schema,
-	// which includes the flow's purpose, audience and steps.
-	//
-	// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-	// `kind: flow_definition`.
-	//
-	// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-	// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-	// newest by creation time first.
-	//
-	// [flow definition]: /docs/concepts/flows-and-schemas
-	//
-	// POST /projects/{project_id}/flow_definitions
-	PublishFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest, params PublishFlowDefinitionParams) (PublishFlowDefinitionRes, error)
-	// PublishIdp implements publishIdp operation.
+	// PublishConnection implements publishConnection operation.
 	//
 	// Creates or revises an identity provider, an external sign-in such as Google, from its connection
 	// document. If the slug does not already exist, a new identity provider is created. If one with that
@@ -3085,8 +3065,28 @@ type Handler interface {
 	//
 	// A refused document stores nothing, and on a revise the current revision stays unchanged.
 	//
-	// POST /projects/{project_id}/idps
-	PublishIdp(ctx context.Context, req *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error)
+	// POST /projects/{project_id}/connections
+	PublishConnection(ctx context.Context, req *PublishConnectionRequest, params PublishConnectionParams) (PublishConnectionRes, error)
+	// PublishFlowDefinition implements publishFlowDefinition operation.
+	//
+	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
+	// records a `flowdef.created` event.
+	//
+	// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
+	// journey, such as registration, login or password reset. The body follows the flow definition schema,
+	// which includes the flow's purpose, audience and steps.
+	//
+	// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
+	// `kind: flow_definition`.
+	//
+	// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
+	// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
+	// newest by creation time first.
+	//
+	// [flow definition]: /docs/concepts/flows-and-schemas
+	//
+	// POST /projects/{project_id}/flow_definitions
+	PublishFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest, params PublishFlowDefinitionParams) (PublishFlowDefinitionRes, error)
 	// PublishPlatformApplication implements publishPlatformApplication operation.
 	//
 	// Creates or revises a registered application that authenticates its users via Zitadel. If the slug
@@ -3140,30 +3140,7 @@ type Handler interface {
 	//
 	// POST /platform/branding
 	PublishPlatformBranding(ctx context.Context, req *Branding) (PublishPlatformBrandingRes, error)
-	// PublishPlatformFlowDefinition implements publishPlatformFlowDefinition operation.
-	//
-	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
-	// records a `flowdef.created` event.
-	//
-	// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
-	// journey, such as registration, login or password reset. The body follows the flow definition schema,
-	// which includes the flow's purpose, audience and steps.
-	//
-	// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-	// `kind: flow_definition`.
-	//
-	// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-	// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-	// newest by creation time first.
-	//
-	// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
-	//
-	// [flow definition]: /docs/concepts/flows-and-schemas
-	//
-	// POST /platform/flow_definitions
-	PublishPlatformFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest) (PublishPlatformFlowDefinitionRes, error)
-	// PublishPlatformIdp implements publishPlatformIdp operation.
+	// PublishPlatformConnection implements publishPlatformConnection operation.
 	//
 	// Creates or revises an identity provider, an external sign-in such as Google, from its connection
 	// document. If the slug does not already exist, a new identity provider is created. If one with that
@@ -3205,11 +3182,34 @@ type Handler interface {
 	//
 	// A refused document stores nothing, and on a revise the current revision stays unchanged.
 	//
-	// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
+	// The platform's own `publishConnection`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
 	//
-	// POST /platform/idps
-	PublishPlatformIdp(ctx context.Context, req *CreateIdpRequest) (PublishPlatformIdpRes, error)
+	// POST /platform/connections
+	PublishPlatformConnection(ctx context.Context, req *PublishConnectionRequest) (PublishPlatformConnectionRes, error)
+	// PublishPlatformFlowDefinition implements publishPlatformFlowDefinition operation.
+	//
+	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
+	// records a `flowdef.created` event.
+	//
+	// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
+	// journey, such as registration, login or password reset. The body follows the flow definition schema,
+	// which includes the flow's purpose, audience and steps.
+	//
+	// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
+	// `kind: flow_definition`.
+	//
+	// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
+	// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
+	// newest by creation time first.
+	//
+	// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
+	// [flow definition]: /docs/concepts/flows-and-schemas
+	//
+	// POST /platform/flow_definitions
+	PublishPlatformFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest) (PublishPlatformFlowDefinitionRes, error)
 	// PublishPlatformPolicy implements publishPlatformPolicy operation.
 	//
 	// Publishes one policy of the project as a new immutable revision, creating the policy on its first
@@ -3314,6 +3314,13 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/applications/query
 	QueryApplications(ctx context.Context, req *QueryApplicationsRequest, params QueryApplicationsParams) (QueryApplicationsRes, error)
+	// QueryConnections implements queryConnections operation.
+	//
+	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
+	// cursor. Each identity provider appears once, with its newest revision.
+	//
+	// POST /projects/{project_id}/connections/query
+	QueryConnections(ctx context.Context, req *QueryConnectionsRequest, params QueryConnectionsParams) (QueryConnectionsRes, error)
 	// QueryDelegations implements queryDelegations operation.
 	//
 	// Returns a page of a project's delegations: which client acts for which user, on an identity
@@ -3328,13 +3335,6 @@ type Handler interface {
 	//
 	// POST /projects/{project_id}/delegations/query
 	QueryDelegations(ctx context.Context, req *QueryDelegationsRequest, params QueryDelegationsParams) (QueryDelegationsRes, error)
-	// QueryIdps implements queryIdps operation.
-	//
-	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-	// cursor. Each identity provider appears once, with its newest revision.
-	//
-	// POST /projects/{project_id}/idps/query
-	QueryIdps(ctx context.Context, req *QueryIdpsRequest, params QueryIdpsParams) (QueryIdpsRes, error)
 	// QueryPlatformApplications implements queryPlatformApplications operation.
 	//
 	// Returns the applications of a project, paginated with a cursor. Each application appears once, at
@@ -3354,6 +3354,16 @@ type Handler interface {
 	//
 	// POST /platform/applications/query
 	QueryPlatformApplications(ctx context.Context, req *QueryApplicationsRequest) (QueryPlatformApplicationsRes, error)
+	// QueryPlatformConnections implements queryPlatformConnections operation.
+	//
+	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
+	// cursor. Each identity provider appears once, with its newest revision.
+	//
+	// The platform's own `queryConnections`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/connections/query
+	QueryPlatformConnections(ctx context.Context, req *QueryConnectionsRequest) (QueryPlatformConnectionsRes, error)
 	// QueryPlatformDelegations implements queryPlatformDelegations operation.
 	//
 	// Returns a page of a project's delegations: which client acts for which user, on an identity
@@ -3371,16 +3381,6 @@ type Handler interface {
 	//
 	// POST /platform/delegations/query
 	QueryPlatformDelegations(ctx context.Context, req *QueryDelegationsRequest) (QueryPlatformDelegationsRes, error)
-	// QueryPlatformIdps implements queryPlatformIdps operation.
-	//
-	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-	// cursor. Each identity provider appears once, with its newest revision.
-	//
-	// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/idps/query
-	QueryPlatformIdps(ctx context.Context, req *QueryIdpsRequest) (QueryPlatformIdpsRes, error)
 	// QueryPlatformSessions implements queryPlatformSessions operation.
 	//
 	// Returns a page of a project's sessions.

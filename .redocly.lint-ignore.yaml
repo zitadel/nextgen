@@ -18,8 +18,8 @@ apps/api/api/openapi/endpoints/schemas/sso-auth-method.yaml:
 apps/api/api/openapi/openapi-spec.yaml:
   no-ambiguous-paths:
     # Redocly compares templates and does not know the id format. Exactly one
-    # request fits both `/idps/{idp_id}/revisions` and
-    # `/idps/revisions/{revision_id}`: `/idps/revisions/revisions`, with `{idp_id}`
+    # request fits both `/connections/{connection_id}/revisions` and
+    # `/connections/revisions/{revision_id}`: `/connections/revisions/revisions`, with `{connection_id}`
     # set to the literal `revisions`. No minted connection id is that literal,
     # because ids carry the `idp_` prefix, and the generated router matches the
     # literal before `{idp_id}`, so such a request is a 404 on the revision read.

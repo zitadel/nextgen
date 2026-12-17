@@ -113,8 +113,8 @@ func TestUnlistedErrorIsNilWhenEveryCodeIsAdmitted(t *testing.T) {
 func TestResponseStatusPrefersTheOperationsOwnStatus(t *testing.T) {
 	statuses := map[string]int{"idp.endpoints_partial": 500}
 
-	if got := responseStatus(statuses, "publishIdp", "idp.endpoints_partial"); got != 400 {
-		t.Errorf("publishIdp: got %d, want 400", got)
+	if got := responseStatus(statuses, "publishConnection", "idp.endpoints_partial"); got != 400 {
+		t.Errorf("publishConnection: got %d, want 400", got)
 	}
 	if got := responseStatus(statuses, "getFlowStep", "idp.endpoints_partial"); got != 500 {
 		t.Errorf("getFlowStep: got %d, want 500", got)

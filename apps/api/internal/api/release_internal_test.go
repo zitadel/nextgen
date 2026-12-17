@@ -169,7 +169,7 @@ func TestRequireBuildKindScopes(t *testing.T) {
 		Branding: api.NewOptBranding(api.Branding{
 			Layout: api.NewOptBrandingLayout(api.BrandingLayoutCentered),
 		}),
-		Idps: []api.IdpConnection{{Slug: "google"}},
+		Idps: []api.Connection{{Slug: "google"}},
 	}
 
 	t.Run("project.write covers every kind", func(t *testing.T) {

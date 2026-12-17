@@ -111,7 +111,7 @@ export async function resolvePointer(
         return { ...base, name: handleName(pointer), document: body.oauth };
       }
       case "idp": {
-        const body = await api.getIdpRevision(projectId, pointer.revision_id);
+        const body = await api.getConnectionRevision(projectId, pointer.revision_id);
         return { ...base, name: handleName(pointer), document: body.definition };
       }
       case "application": {
