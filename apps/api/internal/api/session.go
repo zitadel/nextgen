@@ -346,7 +346,7 @@ func (h Handler) RevokeSession(ctx context.Context, params api.RevokeSessionPara
 	projectID, err := h.requireResourceAccess(ctx, string(params.SessionID), sessionAccess, opDelete)
 	if err != nil {
 		if errors.Is(err, errResourceGone) {
-			return &api.RevokeSessionNoContent{SetCookie: ownSessionCookieCleared(ctx, string(params.SessionID))}, nil
+			return &api.RevokeSessionNoContent{}, nil
 		}
 		return nil, err
 	}
