@@ -5,6 +5,7 @@ package integration_test
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -1257,20 +1258,18 @@ func TestRevokeSessionWithSessionCookie(t *testing.T) {
 		t.Helper()
 		client, err := helpers.NewApiClient(harness.EnsureTestServer(t).URL)
 		require.NoError(t, err)
-		if c != nil {
-			client.SetSessionToken(c.Value)
-		}
+		client.SetSessionToken(c.Value)
 		return client
 	}
 	revoke := func(t *testing.T, client *helpers.ApiClient, id string) api.RevokeSessionRes {
 		t.Helper()
-		res, err := client.RevokeSession(t.Context(), api.RevokeSessionParams{SessionID: api.SessionID(id)})
+		res, err := client.RevokeSession(t.Context(), api.RevokeSessionParams{ProjectID: api.ProjectID(home.ID), SessionID: api.SessionID(id)})
 		require.NoError(t, err)
 		return res
 	}
 	listStatus := func(t *testing.T, c *http.Cookie) int {
 		t.Helper()
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/users/me/sessions", nil)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, harness.APIBaseURL(t)+"/projects/"+home.ID+"/users/me/sessions", nil)
 		require.NoError(t, err)
 		req.AddCookie(c)
 		resp, err := harness.EnsureHttpClient(t).Do(req)
@@ -1295,8 +1294,24 @@ func TestRevokeSessionWithSessionCookie(t *testing.T) {
 	})
 
 	t.Run("a request without a session is unauthorized", func(t *testing.T) {
-		res := revoke(t, newClient(t, nil), otherDevice.ID)
-		assertAuthzError(t, res, "auth.unauthorized")
+		// The generated client refuses to send an unauthenticated request, so
+		// exercise the server's missing-credential path with a raw request.
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete,
+			harness.APIBaseURL(t)+"/projects/"+home.ID+"/sessions/"+otherDevice.ID, nil)
+		require.NoError(t, err)
+
+		resp, err := harness.EnsureHttpClient(t).Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+
+		assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+		var answer struct {
+			Code string `json:"code"`
+		}
+		require.NoError(t, json.Unmarshal(body, &answer))
+		assert.Equal(t, "auth.unauthorized", answer.Code)
 		assert.Equal(t, http.StatusOK, listStatus(t, otherDeviceCookie), "the session stays")
 	})
 
