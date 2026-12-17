@@ -17,6 +17,10 @@
     "build": {
       "dependsOn": ["@zitadel/api#build", "@zitadel/components#build"]
     },
+    // knip loads vitest.config.ts, which imports @zitadel/api-mock/public-dir from its dist.
+    "lint": {
+      "dependsOn": ["@zitadel/api-mock#build", "@zitadel/components#build"]
+    },
     // contract.spec.ts reads these SDK specs to check that each still runs
     // @zitadel/client-sdk-contract, the client entries, every edge project's
     // config, every SDK's manifest, docs, public-api.json and sources (the public API standard,
