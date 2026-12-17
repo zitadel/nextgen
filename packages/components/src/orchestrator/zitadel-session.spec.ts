@@ -502,6 +502,29 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).not.toBeNull();
   });
 
+  it("shows nobody when the read that started after signOut() asked fails", async ({
+    heldRead,
+  }) => {
+    const element = mount();
+    await element.updateComplete;
+    const errors: Event[] = [];
+    element.addEventListener("zitadel-session-error", (event) => {
+      errors.push(event);
+    });
+
+    document.dispatchEvent(
+      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, { detail: { projectId: "test", askedAt: 0 } }),
+    );
+    sessionStatus = 500;
+    heldRead.release();
+    await flush(element);
+
+    expect({
+      identity: element.shadowRoot?.querySelector(".identity"),
+      errors: errors.length,
+    }).toEqual({ identity: null, errors: 0 });
+  });
+
   it("drops the identity in place once another element on the page signs out", async () => {
     const element = mount();
     await flush(element);

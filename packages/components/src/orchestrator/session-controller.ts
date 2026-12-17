@@ -96,6 +96,16 @@ export class SessionController implements ReactiveController {
   private readStartedAt = Number.NEGATIVE_INFINITY;
 
   /**
+   * Where the newest read stands.
+   */
+  private readState: "running" | "answered" | "failed" = "answered";
+
+  /**
+   * Whether `signOut()` found no session while the newest read ran, so its failure means signed out.
+   */
+  private signedOutIfReadFails = false;
+
+  /**
    * Drops the error shown and reads the identity again once another tab has changed the session.
    *
    * @returns Nothing; the read runs in the background.
@@ -111,14 +121,18 @@ export class SessionController implements ReactiveController {
    * Shows nobody once `signOut()` found no session of the host's project. Nothing is read for it: a
    * read can fail, and a `zitadel-session-error` listener that calls `signOut()` would loop.
    *
-   * The event is ignored when a read started after `signOut()` asked: the user can sign in while
-   * `signOut()` waits for the server, and that read knows it.
+   * A read that started after `signOut()` asked knows more, because the user can sign in while
+   * `signOut()` waits for the server: its answer stands, and only its failure means signed out.
    *
    * @param event - The stale event.
    */
   private readonly onNoSession = (event: Event): void => {
     const { detail } = event as CustomEvent<ZitadelSessionStaleDetail>;
-    if (detail.projectId !== this.projectId() || this.readStartedAt > detail.askedAt) {
+    if (detail.projectId !== this.projectId()) {
+      return;
+    }
+    if (this.readStartedAt > detail.askedAt && this.readState !== "failed") {
+      this.signedOutIfReadFails = this.readState === "running";
       return;
     }
     this.currentRead?.abort();
@@ -289,6 +303,8 @@ export class SessionController implements ReactiveController {
       return;
     }
     this.readStartedAt = performance.now();
+    this.readState = "running";
+    this.signedOutIfReadFails = false;
     this.currentRead = new AbortController();
     void this.loadIdentity(resolved, this.currentRead.signal);
   }
@@ -350,9 +366,16 @@ export class SessionController implements ReactiveController {
       if (this.errorMessage === FAILURE_MESSAGE.load) {
         this.errorMessage = "";
       }
+      this.readState = "answered";
       this.show(session, noSession);
     } catch (error) {
       if (signal.aborted) {
+        return;
+      }
+      this.readState = "failed";
+      if (this.signedOutIfReadFails) {
+        this.errorMessage = "";
+        this.show(null, true);
         return;
       }
       const detail = sessionErrorDetail(error, "load");

@@ -306,6 +306,47 @@ describe("createStore()", () => {
     },
   );
 
+  test.for([{ when: "while it runs" }, { when: "after it failed" }])(
+    "shows signed out when the read that started after signOut() asked fails, told $when",
+    async ({ when }, { events }) => {
+      const failures: Array<() => void> = [];
+      const answering = createStore<Answer>(
+        {
+          loading: { status: "loading", value: null },
+          read: () => {
+            return new Promise<Answer>((_resolve, reject) => {
+              failures.push(() => {
+                reject(new Error("unreachable"));
+              });
+            });
+          },
+          failed: (previous) => {
+            return { status: "error", value: previous.value };
+          },
+          signedOut: () => {
+            return { status: "ready", value: null };
+          },
+        },
+        { config: () => PROJECT, events },
+      );
+      const running = answering.refresh();
+      await vi.waitFor(() => {
+        expect(failures).toHaveLength(1);
+      });
+
+      if (when === "while it runs") {
+        events.dispatchEvent(noSession(0));
+      }
+      failures[0]?.();
+      await running;
+      if (when === "after it failed") {
+        events.dispatchEvent(noSession(0));
+      }
+
+      expect(answering.getSnapshot()).toEqual({ status: "ready", value: null });
+    },
+  );
+
   test.for(["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT, ZITADEL_SESSION_STALE_EVENT])(
     "reads nothing on %s when its definition opts out",
     async (type, { releasable, reads, events }) => {

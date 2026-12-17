@@ -310,18 +310,23 @@ export function createStore<S extends ZitadelStoreSnapshot>(
    *
    * `generation` moves on with every read; a read publishes its answer only while its generation is
    * still the current one, so the newest read always wins. `startedAt` is when it started, as a
-   * `performance.now()` timestamp, and `current` is that read while it runs. `awaitingProject` is
-   * whether the answer held is that no project was known.
+   * `performance.now()` timestamp, and `current` is that read while it runs. `failed` is whether it
+   * failed, and `signedOutIfItFails` whether `signOut()` found no session while it ran.
+   * `awaitingProject` is whether the answer held is that no project was known.
    */
   const reads: {
     generation: number;
     startedAt: number;
+    failed: boolean;
+    signedOutIfItFails: boolean;
     current?: Promise<void>;
     replaced: Replaced;
     awaitingProject: boolean;
   } = {
     generation: 0,
     startedAt: Number.NEGATIVE_INFINITY,
+    failed: false,
+    signedOutIfItFails: false,
     replaced: replacedSignal(),
     awaitingProject: false,
   };
@@ -366,6 +371,8 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   function read(): void {
     dropRead();
     reads.startedAt = performance.now();
+    reads.failed = false;
+    reads.signedOutIfItFails = false;
     const generation = reads.generation;
     const answer = (snapshot: () => S, awaitingProject: boolean): void => {
       if (generation === reads.generation) {
@@ -387,7 +394,13 @@ export function createStore<S extends ZitadelStoreSnapshot>(
           const snapshot = await definition.read(project);
           answer(() => snapshot, false);
         } catch (error) {
-          answer(() => definition.failed(held(), { reason: "read_failed", error }), false);
+          answer(() => {
+            reads.failed = true;
+            if (reads.signedOutIfItFails && definition.signedOut) {
+              return definition.signedOut(held());
+            }
+            return definition.failed(held(), { reason: "read_failed", error });
+          }, false);
         }
       })
       .finally(() => {
@@ -444,19 +457,20 @@ export function createStore<S extends ZitadelStoreSnapshot>(
    * Holds the signed-out answer once `signOut()` found no session to end. The store does not read
    * for it: a read can fail, and a subscriber that calls `signOut()` on the failure would loop.
    *
-   * It ignores the event for another project, and when a read started after `signOut()` asked: the
-   * user can sign in while `signOut()` waits for the server, and that read knows it.
+   * It ignores the event for another project. A read that started after `signOut()` asked knows
+   * more, because the user can sign in while `signOut()` waits for the server: its answer stands,
+   * and only its failure means signed out.
    *
    * @param event - The stale event.
    */
   function holdSignedOut(event: Event): void {
     const { signedOut } = definition;
     const { detail } = event as CustomEvent<ZitadelSessionStaleDetail>;
-    if (
-      !signedOut ||
-      detail.projectId !== source.config()?.projectId ||
-      reads.startedAt > detail.askedAt
-    ) {
+    if (!signedOut || detail.projectId !== source.config()?.projectId) {
+      return;
+    }
+    if (reads.startedAt > detail.askedAt && !reads.failed) {
+      reads.signedOutIfItFails = reads.current !== undefined;
       return;
     }
     dropRead();
