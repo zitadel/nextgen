@@ -24,16 +24,16 @@ import {
 } from "./support";
 
 /**
- * The password policy a release carries is the one sign-up enforces. Setup
+ * The password policy a deploy applies is the one sign-up enforces. Setup
  * writes `.zitadel/policies/password.json` and deploys it, so
  * a fresh app refuses a password below its minimum. `zitadel policy test`
  * answers as the live sign-up does and refuses an expectation that cannot
  * pass. Deploying a higher minimum and a maximum bounds new passwords from
  * both sides, and leaves existing ones signing in; `policy test` checks the
  * history depth deployed with them, which no sign-up can reach because a new
- * user has no history; a release that is built but not deployed
- * changes nothing; rolling back brings the earlier minimum back; deploying
- * without the file switches the policy off.
+ * user has no history; a dry run of a change applies nothing; deploying the
+ * earlier file again brings the earlier minimum back; deploying without the
+ * file switches the policy off.
  * Its own Playwright project runs it last, because it leaves the app with no
  * password policy deployed.
  */
@@ -52,9 +52,12 @@ let maximum: number;
 const HISTORY_DEPTH = 2;
 /** A user who registered under the default minimum, with a password exactly that long. */
 const earlyUser = { email: identity().email, password: "" };
+/** The policy file the first deploy made live, which the rollback deploys again. */
+let defaultPolicy: string;
 
 test.beforeAll(async () => {
   metadata = await journeyMetadataOrSkip();
+  defaultPolicy = await readFile(join(metadata.appDir, POLICY), "utf8");
   const policy = await readPolicy();
   defaultMinimum = policy.config.min_length ?? 0;
   expect(defaultMinimum, "the default configuration sets a minimum length").toBeGreaterThan(1);
@@ -168,11 +171,11 @@ test("a password set under the earlier minimum still signs in", async ({ page })
   await logout(page);
 });
 
-test("a released but undeployed minimum does not apply", async ({ page }) => {
+test("a lower minimum checked with a dry run does not apply", async ({ page }) => {
   await setPolicy({ min_length: defaultMinimum - 1 });
   await runCli(metadata, [
-    "release",
-    "create",
+    "deploy",
+    "--dry-run",
     "-m",
     "lower the password minimum",
     "--non-interactive",
@@ -182,9 +185,13 @@ test("a released but undeployed minimum does not apply", async ({ page }) => {
   await expectRefused(page, identity().email, passwordOf(defaultMinimum), tooShort(raisedMinimum));
 });
 
-test("rolling back brings the default minimum back", async ({ page }) => {
-  // Bare, rollback undoes the last deploy: the raised minimum's.
-  await runCli(metadata, ["deployment", "rollback", "--force", "--non-interactive", "--json"]);
+test("deploying the earlier policy file again brings the default minimum back", async ({
+  page,
+}) => {
+  // A rollback is the earlier files deployed again, as `git revert` would
+  // leave them.
+  await writeFile(join(metadata.appDir, POLICY), defaultPolicy);
+  await deploy("roll back the password policy");
 
   const { email } = identity();
   await expectRefused(page, email, passwordOf(defaultMinimum - 1), tooShort(defaultMinimum));
@@ -233,7 +240,7 @@ async function writePolicyTest(cases: unknown[]): Promise<void> {
   await writeFile(join(metadata.appDir, POLICY_TEST), `${JSON.stringify(file, null, 2)}\n`);
 }
 
-/** Builds a release from `.zitadel/` and deploys it to the project's primary origins. */
+/** Applies `.zitadel/` to the project's primary origins. */
 async function deploy(message: string): Promise<void> {
   await runCli(metadata, ["deploy", "-m", message, "--non-interactive", "--json"]);
 }
