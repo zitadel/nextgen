@@ -1184,7 +1184,7 @@
         "operationId": "getUserPasswordState",
         "x-zitadel-availability": "both",
         "summary": "Get a user's password state",
-        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one.\n",
+        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` says whether\npassword sign-in is on, as the project's newest primary deployment turns it on.\n",
         "tags": [
           "Users"
         ],
@@ -1682,6 +1682,9 @@
           "403": {
             "$ref": "#/components/responses/listMyConsents-forbidden",
             "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n"
+          },
+          "404": {
+            "$ref": "#/components/responses/listMyConsents-not-found"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -2183,7 +2186,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-self": true,
         "summary": "Get my password state",
-        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
+        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether password sign-in is on, as the project's\nnewest primary deployment turns it on.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n",
         "tags": [
           "Users"
         ],
@@ -15561,7 +15564,7 @@
         "operationId": "getPlatformUserPasswordState",
         "x-zitadel-availability": "platform",
         "summary": "Get a user's password state on the platform",
-        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one.\n\nThe platform's own `getUserPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Returns when the user's current password was set, and leaves `set_at` out\nwhen the user has none. The password and its hash are never returned;\n`setUserPassword` (`PUT` on the same path) sets one. `enabled` says whether\npassword sign-in is on, as the project's newest primary deployment turns it on.\n\nThe platform's own `getUserPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -16042,6 +16045,9 @@
           "403": {
             "$ref": "#/components/responses/listMyConsents-forbidden",
             "description": "`sess.project_mismatch`: the session or the token belongs to a\ndifferent project than `project_id`.\n\n`auth.scope_insufficient`: the token was not issued with `user.read`.\nAsk the person for it.\n"
+          },
+          "404": {
+            "$ref": "#/components/responses/listMyConsents-not-found"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -16530,7 +16536,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-self": true,
         "summary": "Get my password state on the platform",
-        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n\nThe platform's own `getMyPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Returns when the signed-in user's current password was set, and leaves\n`set_at` out when they have none. The password and its hash are never\nreturned. `enabled` says whether password sign-in is on, as the project's\nnewest primary deployment turns it on.\n\nWith `project_id`, the state is read only when the session belongs to that\nproject.\n\nA token issued for the person reads the state too, when it carries\n`user.read`. A project secret is no person: it is answered `401`, as\na request without a credential.\n\nThe platform's own `getMyPasswordState`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -29178,6 +29184,7 @@
         "required": [
           "id",
           "connection_id",
+          "connection_name",
           "created_at"
         ],
         "properties": {
@@ -29190,6 +29197,11 @@
             "type": "string",
             "description": "The ID of the identity provider connection the account signs in through,\nnot a revision ID. `getConnection` (`GET /connections/{connection_id}`) resolves it.\n",
             "example": "conn_01KWH3A9F2J7K5P3Q1W8E6Y4UB"
+          },
+          "connection_name": {
+            "type": "string",
+            "description": "The display name of the identity provider connection, such as `Google`.\nIt is the name in the connection revision the project's live release\npins, or in the newest revision when the live release does not pin the\nconnection. Use it instead of `connection_id` to tell the link apart.\n",
+            "example": "Google"
           },
           "created_at": {
             "type": "string",
@@ -29223,6 +29235,26 @@
             ]
           }
         }
+      },
+      "proj-not_found": {
+        "description": "Project not found\n\nError code: proj.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "proj.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "user-passkey": {
         "type": "object",
@@ -29649,8 +29681,15 @@
             "type": "string",
             "format": "date-time",
             "description": "When the current password was set. Absent when the user has no password."
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether password sign-in is on for the user, as the project's newest\nprimary deployment turns it on. A UI hides its password section when it is\n`false`. A project with no primary deployment, or whose newest primary\ndeployment has a revoked or missing release, reads it as `true`.\n"
           }
-        }
+        },
+        "required": [
+          "enabled"
+        ]
       },
       "set-user-password-request": {
         "type": "object",
@@ -29697,26 +29736,6 @@
               "code": {
                 "type": "string",
                 "const": "proj.preview_not_live"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "proj-not_found": {
-        "description": "Project not found\n\nError code: proj.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "proj.not_found"
               }
             },
             "required": [
@@ -29895,6 +29914,11 @@
             "type": "string",
             "description": "The client the user consented to: a client ID of an application, or the\nURL of the client's metadata document.\n",
             "example": "https://agent.example.com/oauth/client-metadata.json"
+          },
+          "client_name": {
+            "type": "string",
+            "description": "The name the client is shown under: the client's name in the application\nit belongs to, or the application's name when the client has none. Absent\nfor a client whose name is not stored, such as a client that identifies\nitself by the URL of its metadata document, and for a client no\napplication of the project holds. The name comes from the application\nrevision the project's live release pins, or from the newest revision\nwhen the live release does not pin it.\n",
+            "example": "Support assistant"
           },
           "resource": {
             "type": "string",
@@ -45193,6 +45217,13 @@
           "message": "the user was modified concurrently, retry the request"
         }
       },
+      "proj-not_found": {
+        "summary": "proj.not_found",
+        "value": {
+          "code": "proj.not_found",
+          "message": "project not found"
+        }
+      },
       "user-passkey_not_found": {
         "summary": "user.passkey_not_found",
         "value": {
@@ -45282,13 +45313,6 @@
         "value": {
           "code": "proj.preview_not_live",
           "message": "no live preview for this origin; run zitadel preview on this branch"
-        }
-      },
-      "proj-not_found": {
-        "summary": "proj.not_found",
-        "value": {
-          "code": "proj.not_found",
-          "message": "project not found"
         }
       },
       "rel-not_found": {
@@ -47213,17 +47237,24 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
             "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
               }
@@ -47826,17 +47857,24 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
             "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
               }
@@ -48329,6 +48367,31 @@
           }
         }
       },
+      "listMyConsents-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found"
+                }
+              }
+            },
+            "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              }
+            }
+          }
+        }
+      },
       "revokeMyConsents-bad-request": {
         "description": "Bad Request",
         "content": {
@@ -48503,17 +48566,24 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
             "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
               }
@@ -48855,17 +48925,24 @@
             "schema": {
               "oneOf": [
                 {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
             },
             "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
               }

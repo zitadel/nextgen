@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -37,6 +38,11 @@ JOIN application_revisions r
 		` WHERE newer.project_id = r.project_id` +
 		` AND newer.application_id = r.application_id` +
 		` AND newer.created_at > r.created_at)`
+
+	// listApplicationRevisionsByIDStmt reads pinned revisions by their primary
+	// key, the ids as a JSON array. No newest-revision conjunct: a pinned read
+	// must reach a superseded row.
+	listApplicationRevisionsByIDStmt = applicationQuery + ` WHERE r.project_id = ? AND r.id IN (SELECT value FROM json_each(?))`
 
 	applicationClientColumns = `SELECT project_id, application_id, id, slug, client_id, created_at` +
 		` FROM application_clients`
@@ -233,6 +239,23 @@ func (s applicationStatements) ListApplications(ctx context.Context, opts *datab
 		return nil, err
 	}
 	return &database.ListResult[*domain.Application]{Items: items, NextCursor: nextCursor}, nil
+}
+
+// ListApplicationRevisionsByID implements [service.ApplicationStatements].
+func (s applicationStatements) ListApplicationRevisionsByID(ctx context.Context, projectID string, revisionIDs []string) ([]*domain.Application, error) {
+	ids, err := json.Marshal(revisionIDs)
+	if err != nil {
+		return nil, fmt.Errorf("encode revision IDs: %w", err)
+	}
+	rows, err := s.client.Query(ctx, listApplicationRevisionsByIDStmt, projectID, string(ids))
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	applications, err := collectRows(rows, scanApplication)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return applications, nil
 }
 
 // ListApplicationRevisions implements [service.ApplicationStatements].

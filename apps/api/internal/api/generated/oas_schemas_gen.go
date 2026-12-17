@@ -23812,6 +23812,12 @@ type Consent struct {
 	// The client the user consented to: a client ID of an application, or the URL of the client's metadata
 	// document.
 	ClientID string `json:"client_id"`
+	// The name the client is shown under: the client's name in the application it belongs to, or the
+	// application's name when the client has none. Absent for a client whose name is not stored, such as a
+	// client that identifies itself by the URL of its metadata document, and for a client no application
+	// of the project holds. The name comes from the application revision the project's live release pins,
+	// or from the newest revision when the live release does not pin it.
+	ClientName OptString `json:"client_name"`
 	// The API the consent is for, by the identifier the client's request named as its `resource`. Absent
 	// when the request named none.
 	Resource OptString `json:"resource"`
@@ -23837,6 +23843,11 @@ func (s *Consent) GetID() ConsentID {
 // GetClientID returns the value of ClientID.
 func (s *Consent) GetClientID() string {
 	return s.ClientID
+}
+
+// GetClientName returns the value of ClientName.
+func (s *Consent) GetClientName() OptString {
+	return s.ClientName
 }
 
 // GetResource returns the value of Resource.
@@ -23877,6 +23888,11 @@ func (s *Consent) SetID(val ConsentID) {
 // SetClientID sets the value of ClientID.
 func (s *Consent) SetClientID(val string) {
 	s.ClientID = val
+}
+
+// SetClientName sets the value of ClientName.
+func (s *Consent) SetClientName(val OptString) {
+	s.ClientName = val
 }
 
 // SetResource sets the value of Resource.
@@ -51244,6 +51260,7 @@ func (*GetMyPasswordStateForbidden) getMyPlatformPasswordStateRes() {}
 type GetMyPasswordStateNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         GetMyPasswordStateNotFoundType
+	ProjNotFound ProjNotFound
 	UserNotFound UserNotFound
 }
 
@@ -51252,12 +51269,39 @@ type GetMyPasswordStateNotFoundType string
 
 // Possible values for GetMyPasswordStateNotFoundType.
 const (
+	ProjNotFoundGetMyPasswordStateNotFound GetMyPasswordStateNotFoundType = "proj.not_found"
 	UserNotFoundGetMyPasswordStateNotFound GetMyPasswordStateNotFoundType = "user.not_found"
 )
+
+// IsProjNotFound reports whether GetMyPasswordStateNotFound is ProjNotFound.
+func (s GetMyPasswordStateNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundGetMyPasswordStateNotFound
+}
 
 // IsUserNotFound reports whether GetMyPasswordStateNotFound is UserNotFound.
 func (s GetMyPasswordStateNotFound) IsUserNotFound() bool {
 	return s.Type == UserNotFoundGetMyPasswordStateNotFound
+}
+
+// SetProjNotFound sets GetMyPasswordStateNotFound to ProjNotFound.
+func (s *GetMyPasswordStateNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundGetMyPasswordStateNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if GetMyPasswordStateNotFound is ProjNotFound.
+func (s GetMyPasswordStateNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundGetMyPasswordStateNotFound returns new GetMyPasswordStateNotFound from ProjNotFound.
+func NewProjNotFoundGetMyPasswordStateNotFound(v ProjNotFound) GetMyPasswordStateNotFound {
+	var s GetMyPasswordStateNotFound
+	s.SetProjNotFound(v)
+	return s
 }
 
 // SetUserNotFound sets GetMyPasswordStateNotFound to UserNotFound.
@@ -53510,6 +53554,7 @@ func (*GetUserPasswordStateForbidden) getUserPasswordStateRes()         {}
 type GetUserPasswordStateNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         GetUserPasswordStateNotFoundType
+	ProjNotFound ProjNotFound
 	UserNotFound UserNotFound
 }
 
@@ -53518,12 +53563,39 @@ type GetUserPasswordStateNotFoundType string
 
 // Possible values for GetUserPasswordStateNotFoundType.
 const (
+	ProjNotFoundGetUserPasswordStateNotFound GetUserPasswordStateNotFoundType = "proj.not_found"
 	UserNotFoundGetUserPasswordStateNotFound GetUserPasswordStateNotFoundType = "user.not_found"
 )
+
+// IsProjNotFound reports whether GetUserPasswordStateNotFound is ProjNotFound.
+func (s GetUserPasswordStateNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundGetUserPasswordStateNotFound
+}
 
 // IsUserNotFound reports whether GetUserPasswordStateNotFound is UserNotFound.
 func (s GetUserPasswordStateNotFound) IsUserNotFound() bool {
 	return s.Type == UserNotFoundGetUserPasswordStateNotFound
+}
+
+// SetProjNotFound sets GetUserPasswordStateNotFound to ProjNotFound.
+func (s *GetUserPasswordStateNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundGetUserPasswordStateNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if GetUserPasswordStateNotFound is ProjNotFound.
+func (s GetUserPasswordStateNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundGetUserPasswordStateNotFound returns new GetUserPasswordStateNotFound from ProjNotFound.
+func NewProjNotFoundGetUserPasswordStateNotFound(v ProjNotFound) GetUserPasswordStateNotFound {
+	var s GetUserPasswordStateNotFound
+	s.SetProjNotFound(v)
+	return s
 }
 
 // SetUserNotFound sets GetUserPasswordStateNotFound to UserNotFound.
@@ -60851,6 +60923,50 @@ func NewSessProjectMismatchListMyConsentsForbidden(v SessProjectMismatch) ListMy
 func (*ListMyConsentsForbidden) listMyConsentsRes()         {}
 func (*ListMyConsentsForbidden) listMyPlatformConsentsRes() {}
 
+// ListMyConsentsNotFound represents sum type.
+type ListMyConsentsNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type         ListMyConsentsNotFoundType
+	ProjNotFound ProjNotFound
+}
+
+// ListMyConsentsNotFoundType is oneOf type of ListMyConsentsNotFound.
+type ListMyConsentsNotFoundType string
+
+// Possible values for ListMyConsentsNotFoundType.
+const (
+	ProjNotFoundListMyConsentsNotFound ListMyConsentsNotFoundType = "proj.not_found"
+)
+
+// IsProjNotFound reports whether ListMyConsentsNotFound is ProjNotFound.
+func (s ListMyConsentsNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundListMyConsentsNotFound
+}
+
+// SetProjNotFound sets ListMyConsentsNotFound to ProjNotFound.
+func (s *ListMyConsentsNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundListMyConsentsNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if ListMyConsentsNotFound is ProjNotFound.
+func (s ListMyConsentsNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundListMyConsentsNotFound returns new ListMyConsentsNotFound from ProjNotFound.
+func NewProjNotFoundListMyConsentsNotFound(v ProjNotFound) ListMyConsentsNotFound {
+	var s ListMyConsentsNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+func (*ListMyConsentsNotFound) listMyConsentsRes()         {}
+func (*ListMyConsentsNotFound) listMyPlatformConsentsRes() {}
+
 // The signed-in user's consents.
 // Ref: #
 type ListMyConsentsResponse struct {
@@ -61013,6 +61129,7 @@ func (*ListMyIdentityLinksForbidden) listMyPlatformIdentityLinksRes() {}
 type ListMyIdentityLinksNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         ListMyIdentityLinksNotFoundType
+	ProjNotFound ProjNotFound
 	UserNotFound UserNotFound
 }
 
@@ -61021,12 +61138,39 @@ type ListMyIdentityLinksNotFoundType string
 
 // Possible values for ListMyIdentityLinksNotFoundType.
 const (
+	ProjNotFoundListMyIdentityLinksNotFound ListMyIdentityLinksNotFoundType = "proj.not_found"
 	UserNotFoundListMyIdentityLinksNotFound ListMyIdentityLinksNotFoundType = "user.not_found"
 )
+
+// IsProjNotFound reports whether ListMyIdentityLinksNotFound is ProjNotFound.
+func (s ListMyIdentityLinksNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundListMyIdentityLinksNotFound
+}
 
 // IsUserNotFound reports whether ListMyIdentityLinksNotFound is UserNotFound.
 func (s ListMyIdentityLinksNotFound) IsUserNotFound() bool {
 	return s.Type == UserNotFoundListMyIdentityLinksNotFound
+}
+
+// SetProjNotFound sets ListMyIdentityLinksNotFound to ProjNotFound.
+func (s *ListMyIdentityLinksNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundListMyIdentityLinksNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if ListMyIdentityLinksNotFound is ProjNotFound.
+func (s ListMyIdentityLinksNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundListMyIdentityLinksNotFound returns new ListMyIdentityLinksNotFound from ProjNotFound.
+func NewProjNotFoundListMyIdentityLinksNotFound(v ProjNotFound) ListMyIdentityLinksNotFound {
+	var s ListMyIdentityLinksNotFound
+	s.SetProjNotFound(v)
+	return s
 }
 
 // SetUserNotFound sets ListMyIdentityLinksNotFound to UserNotFound.
@@ -63643,6 +63787,7 @@ func (*ListUserIdentityLinksForbidden) listUserIdentityLinksRes()         {}
 type ListUserIdentityLinksNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         ListUserIdentityLinksNotFoundType
+	ProjNotFound ProjNotFound
 	UserNotFound UserNotFound
 }
 
@@ -63651,12 +63796,39 @@ type ListUserIdentityLinksNotFoundType string
 
 // Possible values for ListUserIdentityLinksNotFoundType.
 const (
+	ProjNotFoundListUserIdentityLinksNotFound ListUserIdentityLinksNotFoundType = "proj.not_found"
 	UserNotFoundListUserIdentityLinksNotFound ListUserIdentityLinksNotFoundType = "user.not_found"
 )
+
+// IsProjNotFound reports whether ListUserIdentityLinksNotFound is ProjNotFound.
+func (s ListUserIdentityLinksNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundListUserIdentityLinksNotFound
+}
 
 // IsUserNotFound reports whether ListUserIdentityLinksNotFound is UserNotFound.
 func (s ListUserIdentityLinksNotFound) IsUserNotFound() bool {
 	return s.Type == UserNotFoundListUserIdentityLinksNotFound
+}
+
+// SetProjNotFound sets ListUserIdentityLinksNotFound to ProjNotFound.
+func (s *ListUserIdentityLinksNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundListUserIdentityLinksNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if ListUserIdentityLinksNotFound is ProjNotFound.
+func (s ListUserIdentityLinksNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundListUserIdentityLinksNotFound returns new ListUserIdentityLinksNotFound from ProjNotFound.
+func NewProjNotFoundListUserIdentityLinksNotFound(v ProjNotFound) ListUserIdentityLinksNotFound {
+	var s ListUserIdentityLinksNotFound
+	s.SetProjNotFound(v)
+	return s
 }
 
 // SetUserNotFound sets ListUserIdentityLinksNotFound to UserNotFound.
@@ -129197,6 +129369,10 @@ type UserIdentityLink struct {
 	// The ID of the identity provider connection the account signs in through, not a revision ID.
 	// `getConnection` (`GET /connections/{connection_id}`) resolves it.
 	ConnectionID string `json:"connection_id"`
+	// The display name of the identity provider connection, such as `Google`. It is the name in the
+	// connection revision the project's live release pins, or in the newest revision when the live release
+	// does not pin the connection. Use it instead of `connection_id` to tell the link apart.
+	ConnectionName string `json:"connection_name"`
 	// When the account was linked to the user.
 	CreatedAt time.Time `json:"created_at"`
 }
@@ -129209,6 +129385,11 @@ func (s *UserIdentityLink) GetID() string {
 // GetConnectionID returns the value of ConnectionID.
 func (s *UserIdentityLink) GetConnectionID() string {
 	return s.ConnectionID
+}
+
+// GetConnectionName returns the value of ConnectionName.
+func (s *UserIdentityLink) GetConnectionName() string {
+	return s.ConnectionName
 }
 
 // GetCreatedAt returns the value of CreatedAt.
@@ -129224,6 +129405,11 @@ func (s *UserIdentityLink) SetID(val string) {
 // SetConnectionID sets the value of ConnectionID.
 func (s *UserIdentityLink) SetConnectionID(val string) {
 	s.ConnectionID = val
+}
+
+// SetConnectionName sets the value of ConnectionName.
+func (s *UserIdentityLink) SetConnectionName(val string) {
+	s.ConnectionName = val
 }
 
 // SetCreatedAt sets the value of CreatedAt.
@@ -129785,6 +129971,10 @@ func (s *UserPasswordPolicyViolationDetails) init() UserPasswordPolicyViolationD
 type UserPasswordState struct {
 	// When the current password was set. Absent when the user has no password.
 	SetAt OptDateTime `json:"set_at"`
+	// Whether password sign-in is on for the user, as the project's newest primary deployment turns it on.
+	// A UI hides its password section when it is `false`. A project with no primary deployment, or whose
+	// newest primary deployment has a revoked or missing release, reads it as `true`.
+	Enabled bool `json:"enabled"`
 }
 
 // GetSetAt returns the value of SetAt.
@@ -129792,9 +129982,19 @@ func (s *UserPasswordState) GetSetAt() OptDateTime {
 	return s.SetAt
 }
 
+// GetEnabled returns the value of Enabled.
+func (s *UserPasswordState) GetEnabled() bool {
+	return s.Enabled
+}
+
 // SetSetAt sets the value of SetAt.
 func (s *UserPasswordState) SetSetAt(val OptDateTime) {
 	s.SetAt = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *UserPasswordState) SetEnabled(val bool) {
+	s.Enabled = val
 }
 
 func (*UserPasswordState) getPlatformUserPasswordStateRes() {}
