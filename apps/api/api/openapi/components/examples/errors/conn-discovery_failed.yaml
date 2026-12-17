@@ -2,4 +2,4 @@
 summary: conn.discovery_failed
 value:
   code: conn.discovery_failed
-  message: 'identity provider connection: discovery failed'
+  message: 'connection: discovery failed'

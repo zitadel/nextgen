@@ -13436,7 +13436,7 @@ func (s *Server) handleGetBrandingRequest(args [2]string, argsEscaped bool, w ht
 
 // handleGetConnectionRequest handles getConnection operation.
 //
-// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+// Returns a connection, an external sign-in such as Google, by ID at its newest revision.
 // `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
 //
 // The lookup is scoped to the project in `project_id`.
@@ -13593,7 +13593,7 @@ func (s *Server) handleGetConnectionRequest(args [2]string, argsEscaped bool, w 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetConnectionOperation,
-			OperationSummary: "Get an identity provider by ID",
+			OperationSummary: "Get a connection by ID",
 			OperationID:      "getConnection",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -13648,8 +13648,8 @@ func (s *Server) handleGetConnectionRequest(args [2]string, argsEscaped bool, w 
 
 // handleGetConnectionRevisionRequest handles getConnectionRevision operation.
 //
-// Returns one revision of an identity provider, an external sign-in such as Google, by its
-// `revision_id`, the value an authentication attempt or a release pins.
+// Returns one revision of a connection, an external sign-in such as Google, by its `revision_id`, the
+// value an authentication attempt or a release pins.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -13805,7 +13805,7 @@ func (s *Server) handleGetConnectionRevisionRequest(args [2]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetConnectionRevisionOperation,
-			OperationSummary: "Get a revision of an identity provider",
+			OperationSummary: "Get a revision of a connection",
 			OperationID:      "getConnectionRevision",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -18432,7 +18432,7 @@ func (s *Server) handleGetPlatformBrandingRequest(args [1]string, argsEscaped bo
 
 // handleGetPlatformConnectionRequest handles getPlatformConnection operation.
 //
-// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+// Returns a connection, an external sign-in such as Google, by ID at its newest revision.
 // `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
 //
 // The lookup is scoped to the project in `project_id`.
@@ -18592,7 +18592,7 @@ func (s *Server) handleGetPlatformConnectionRequest(args [1]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformConnectionOperation,
-			OperationSummary: "Get an identity provider by ID on the platform",
+			OperationSummary: "Get a connection by ID on the platform",
 			OperationID:      "getPlatformConnection",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -18643,8 +18643,8 @@ func (s *Server) handleGetPlatformConnectionRequest(args [1]string, argsEscaped 
 
 // handleGetPlatformConnectionRevisionRequest handles getPlatformConnectionRevision operation.
 //
-// Returns one revision of an identity provider, an external sign-in such as Google, by its
-// `revision_id`, the value an authentication attempt or a release pins.
+// Returns one revision of a connection, an external sign-in such as Google, by its `revision_id`, the
+// value an authentication attempt or a release pins.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -18803,7 +18803,7 @@ func (s *Server) handleGetPlatformConnectionRevisionRequest(args [1]string, args
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetPlatformConnectionRevisionOperation,
-			OperationSummary: "Get a revision of an identity provider on the platform",
+			OperationSummary: "Get a revision of a connection on the platform",
 			OperationID:      "getPlatformConnectionRevision",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -25282,8 +25282,8 @@ func (s *Server) handleListBrandingRequest(args [1]string, argsEscaped bool, w h
 
 // handleListConnectionRevisionsRequest handles listConnectionRevisions operation.
 //
-// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-// paginated with a cursor. The order is fixed, so there is no `sorting`.
+// Lists every revision of one connection, an external sign-in such as Google, newest first, paginated
+// with a cursor. The order is fixed, so there is no `sorting`.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -25421,7 +25421,7 @@ func (s *Server) handleListConnectionRevisionsRequest(args [2]string, argsEscape
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListConnectionRevisionsOperation,
-			OperationSummary: "List the revisions of an identity provider",
+			OperationSummary: "List the revisions of a connection",
 			OperationID:      "listConnectionRevisions",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -29777,8 +29777,8 @@ func (s *Server) handleListPlatformBrandingRequest(args [0]string, argsEscaped b
 
 // handleListPlatformConnectionRevisionsRequest handles listPlatformConnectionRevisions operation.
 //
-// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-// paginated with a cursor. The order is fixed, so there is no `sorting`.
+// Lists every revision of one connection, an external sign-in such as Google, newest first, paginated
+// with a cursor. The order is fixed, so there is no `sorting`.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -29919,7 +29919,7 @@ func (s *Server) handleListPlatformConnectionRevisionsRequest(args [1]string, ar
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListPlatformConnectionRevisionsOperation,
-			OperationSummary: "List the revisions of an identity provider on the platform",
+			OperationSummary: "List the revisions of a connection on the platform",
 			OperationID:      "listPlatformConnectionRevisions",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -35819,15 +35819,15 @@ func (s *Server) handlePublishBrandingRequest(args [1]string, argsEscaped bool, 
 
 // handlePublishConnectionRequest handles publishConnection operation.
 //
-// Creates or revises an identity provider, an external sign-in such as Google, from its connection
-// document. If the slug does not already exist, a new identity provider is created. If one with that
-// slug already exists, a revision is created.
+// Creates or revises a connection, an external sign-in such as Google, from its connection document.
+// If the slug does not already exist, a new connection is created. If one with that slug already
+// exists, a revision is created.
 //
 // A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
 // links, which tie a user to an account at the provider, keep resolving. Releases and authentication
 // attempts stay pinned to the revision they captured.
 //
-// Identity fields are fixed for the life of the identity provider and a revision that changes one is
+// Identity fields are fixed for the life of the connection and a revision that changes one is
 // rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
 // authority. Their values decide which provider account a stored subject belongs to, so changing one
 // would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
@@ -35837,15 +35837,15 @@ func (s *Server) handlePublishBrandingRequest(args [1]string, argsEscaped bool, 
 // `subject_claim` to a different value than the one set during creation, the request is rejected.
 //
 // A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
-// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
-// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
-// tokens for the project's existing users with the JWT bearer grant. A connection with only an
-// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
-// refused when it is released. On the platform project, the block lets an organization's people use
-// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
-// connection at most: a second `id_jag` block with the same issuer is refused with
-// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
-// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
+// its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
+// assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
+// for the project's existing users with the JWT bearer grant. A connection with only an `id_jag` block
+// has no `protocol` and signs nobody in, so a user schema or flow that names it is refused when it is
+// released. On the platform project, the block lets an organization's people use Zitadel's MCP
+// endpoint, read-only, as their own platform users. A project trusts an issuer on one connection at
+// most: a second `id_jag` block with the same issuer is refused with `409 conn.issuer_taken`. A
+// revision that changes or drops the `id_jag` block revokes the delegations granted on the
+// connection's assertions, each with an `authz.delegation.revoked` event (reason
 // `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
 // to `false` to turn Cross App Access off.
 //
@@ -36008,7 +36008,7 @@ func (s *Server) handlePublishConnectionRequest(args [1]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    PublishConnectionOperation,
-			OperationSummary: "Publish an identity provider",
+			OperationSummary: "Publish a connection",
 			OperationID:      "publishConnection",
 			Body:             request,
 			RawBody:          rawBody,
@@ -36705,15 +36705,15 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 
 // handlePublishPlatformConnectionRequest handles publishPlatformConnection operation.
 //
-// Creates or revises an identity provider, an external sign-in such as Google, from its connection
-// document. If the slug does not already exist, a new identity provider is created. If one with that
-// slug already exists, a revision is created.
+// Creates or revises a connection, an external sign-in such as Google, from its connection document.
+// If the slug does not already exist, a new connection is created. If one with that slug already
+// exists, a revision is created.
 //
 // A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
 // links, which tie a user to an account at the provider, keep resolving. Releases and authentication
 // attempts stay pinned to the revision they captured.
 //
-// Identity fields are fixed for the life of the identity provider and a revision that changes one is
+// Identity fields are fixed for the life of the connection and a revision that changes one is
 // rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
 // authority. Their values decide which provider account a stored subject belongs to, so changing one
 // would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
@@ -36723,15 +36723,15 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 // `subject_claim` to a different value than the one set during creation, the request is rejected.
 //
 // A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
-// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
-// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
-// tokens for the project's existing users with the JWT bearer grant. A connection with only an
-// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
-// refused when it is released. On the platform project, the block lets an organization's people use
-// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
-// connection at most: a second `id_jag` block with the same issuer is refused with
-// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
-// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
+// its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
+// assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
+// for the project's existing users with the JWT bearer grant. A connection with only an `id_jag` block
+// has no `protocol` and signs nobody in, so a user schema or flow that names it is refused when it is
+// released. On the platform project, the block lets an organization's people use Zitadel's MCP
+// endpoint, read-only, as their own platform users. A project trusts an issuer on one connection at
+// most: a second `id_jag` block with the same issuer is refused with `409 conn.issuer_taken`. A
+// revision that changes or drops the `id_jag` block revokes the delegations granted on the
+// connection's assertions, each with an `authz.delegation.revoked` event (reason
 // `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
 // to `false` to turn Cross App Access off.
 //
@@ -36887,7 +36887,7 @@ func (s *Server) handlePublishPlatformConnectionRequest(args [0]string, argsEsca
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    PublishPlatformConnectionOperation,
-			OperationSummary: "Publish an identity provider on the platform",
+			OperationSummary: "Publish a connection on the platform",
 			OperationID:      "publishPlatformConnection",
 			Body:             request,
 			RawBody:          rawBody,
@@ -38228,8 +38228,8 @@ func (s *Server) handleQueryApplicationsRequest(args [1]string, argsEscaped bool
 
 // handleQueryConnectionsRequest handles queryConnections operation.
 //
-// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-// cursor. Each identity provider appears once, with its newest revision.
+// Returns the connections of a project, external sign-ins such as Google, paginated with a cursor.
+// Each connection appears once, with its newest revision.
 //
 // POST /projects/{project_id}/connections/query
 func (s *Server) handleQueryConnectionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -38398,7 +38398,7 @@ func (s *Server) handleQueryConnectionsRequest(args [1]string, argsEscaped bool,
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    QueryConnectionsOperation,
-			OperationSummary: "Query identity providers",
+			OperationSummary: "Query connections",
 			OperationID:      "queryConnections",
 			Body:             request,
 			RawBody:          rawBody,
@@ -38877,8 +38877,8 @@ func (s *Server) handleQueryPlatformApplicationsRequest(args [0]string, argsEsca
 
 // handleQueryPlatformConnectionsRequest handles queryPlatformConnections operation.
 //
-// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-// cursor. Each identity provider appears once, with its newest revision.
+// Returns the connections of a project, external sign-ins such as Google, paginated with a cursor.
+// Each connection appears once, with its newest revision.
 //
 // The platform's own `queryConnections`: the same operation for the platform project, which signs in
 // the people who use the console, the CLI and other clients of the platform.
@@ -39040,7 +39040,7 @@ func (s *Server) handleQueryPlatformConnectionsRequest(args [0]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    QueryPlatformConnectionsOperation,
-			OperationSummary: "Query identity providers on the platform",
+			OperationSummary: "Query connections on the platform",
 			OperationID:      "queryPlatformConnections",
 			Body:             request,
 			RawBody:          rawBody,

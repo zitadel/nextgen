@@ -2,4 +2,4 @@
 summary: conn.not_found
 value:
   code: conn.not_found
-  message: 'identity provider connection: not found'
+  message: 'connection: not found'

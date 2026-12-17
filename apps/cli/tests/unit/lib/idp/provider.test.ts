@@ -41,7 +41,7 @@ describe("ProviderChoice.fromFlags", () => {
     expect(error).toBeInstanceOf(IdpError);
     expect(error).toMatchObject({
       code: "E_VALIDATION",
-      reason: "idp-provider-unknown",
+      reason: "connection-provider-unknown",
       message: "Unknown provider nope",
     });
   });
@@ -52,7 +52,7 @@ describe("ProviderChoice.fromFlags", () => {
     });
 
     expect(error).toBeInstanceOf(IdpError);
-    expect(error).toMatchObject({ code: "E_VALIDATION", reason: "idp-setting-needs-custom" });
+    expect(error).toMatchObject({ code: "E_VALIDATION", reason: "connection-setting-needs-oidc" });
   });
 
   it("holds a script to the flags and names the ones a custom connection lacks", () => {
@@ -63,7 +63,7 @@ describe("ProviderChoice.fromFlags", () => {
     expect(error).toBeInstanceOf(IdpError);
     expect(error).toMatchObject({
       code: "E_VALIDATION",
-      reason: "idp-custom-incomplete",
+      reason: "connection-oidc-incomplete",
       details: { missing: ["--display-name", "--issuer"] },
     });
   });

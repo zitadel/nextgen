@@ -256,7 +256,7 @@ export class Connections extends Collection<Connection> {
       .map((flow): Notice => {
         return {
           severity: "info",
-          message: `The steps ${new Intl.ListFormat("en", { type: "conjunction" }).format(flow.generatedSsoSteps)} stay in ${flow.path} for the next provider you enable.`,
+          message: `The steps ${new Intl.ListFormat("en", { type: "conjunction" }).format(flow.generatedSsoSteps)} stay in ${flow.path} for the next provider you add.`,
         };
       });
     return new Change({

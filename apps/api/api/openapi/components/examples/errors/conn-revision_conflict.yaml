@@ -2,4 +2,4 @@
 summary: conn.revision_conflict
 value:
   code: conn.revision_conflict
-  message: 'identity provider connection: another revision of the same connection was created at the same instant'
+  message: 'connection: another revision of the same connection was created at the same instant'

@@ -2,4 +2,4 @@
 summary: conn.endpoint_cleartext
 value:
   code: conn.endpoint_cleartext
-  message: 'identity provider connection: an endpoint is not https'
+  message: 'connection: an endpoint is not https'

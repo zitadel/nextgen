@@ -82,13 +82,21 @@ function MethodRow({ row }: { row: SignInMethodRow }) {
     <ResourceRow
       onOpen={
         idpId
-          ? () => void navigate({ to: "/authentication/idps/$idpId", params: { idpId } })
+          ? () =>
+              void navigate({
+                to: "/authentication/connections/$connectionId",
+                params: { connectionId: idpId },
+              })
           : undefined
       }
     >
       <TableCell className={`${RESOURCE_CELL} truncate`}>
         {idpId ? (
-          <Link to="/authentication/idps/$idpId" params={{ idpId }} className={RESOURCE_ROW_LINK}>
+          <Link
+            to="/authentication/connections/$connectionId"
+            params={{ connectionId: idpId }}
+            className={RESOURCE_ROW_LINK}
+          >
             {row.label}
           </Link>
         ) : row.missing ? (
@@ -152,7 +160,7 @@ export function IdentityProviders({
         <TableBody>
           {idps.length === 0 ? (
             <ResourceEmptyRow colSpan={4}>
-              This project has no identity providers. Add one with{" "}
+              This project has no connections. Add one with{" "}
               <InlineCode>zitadel connection add</InlineCode>.
             </ResourceEmptyRow>
           ) : (
@@ -170,12 +178,17 @@ function IdpRow({ idp, users }: { idp: IdpConnection; users: IdpReference[] }) {
 
   return (
     <ResourceRow
-      onOpen={() => void navigate({ to: "/authentication/idps/$idpId", params: { idpId: idp.id } })}
+      onOpen={() =>
+        void navigate({
+          to: "/authentication/connections/$connectionId",
+          params: { connectionId: idp.id },
+        })
+      }
     >
       <TableCell className={`${RESOURCE_CELL} truncate`}>
         <Link
-          to="/authentication/idps/$idpId"
-          params={{ idpId: idp.id }}
+          to="/authentication/connections/$connectionId"
+          params={{ connectionId: idp.id }}
           className={RESOURCE_ROW_LINK}
         >
           <Shield aria-hidden strokeWidth={1.5} className={RESOURCE_ROW_ICON} />
@@ -191,7 +204,7 @@ function IdpRow({ idp, users }: { idp: IdpConnection; users: IdpReference[] }) {
       <ResourceMenuCell narrow>
         <RowMenu name={name}>
           <DropdownMenuItem asChild>
-            <Link to="/authentication/idps/$idpId" params={{ idpId: idp.id }}>
+            <Link to="/authentication/connections/$connectionId" params={{ connectionId: idp.id }}>
               View connection
             </Link>
           </DropdownMenuItem>

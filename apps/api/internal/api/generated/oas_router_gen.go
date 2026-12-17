@@ -7740,7 +7740,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "POST":
 									r.name = PublishPlatformConnectionOperation
-									r.summary = "Publish an identity provider on the platform"
+									r.summary = "Publish a connection on the platform"
 									r.operationID = "publishPlatformConnection"
 									r.operationGroup = ""
 									r.pathPattern = "/platform/connections"
@@ -7777,7 +7777,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = QueryPlatformConnectionsOperation
-											r.summary = "Query identity providers on the platform"
+											r.summary = "Query connections on the platform"
 											r.operationID = "queryPlatformConnections"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/connections/query"
@@ -7812,7 +7812,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = GetPlatformConnectionRevisionOperation
-											r.summary = "Get a revision of an identity provider on the platform"
+											r.summary = "Get a revision of a connection on the platform"
 											r.operationID = "getPlatformConnectionRevision"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/connections/revisions/{revision_id}"
@@ -7839,7 +7839,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "GET":
 										r.name = GetPlatformConnectionOperation
-										r.summary = "Get an identity provider by ID on the platform"
+										r.summary = "Get a connection by ID on the platform"
 										r.operationID = "getPlatformConnection"
 										r.operationGroup = ""
 										r.pathPattern = "/platform/connections/{connection_id}"
@@ -7864,7 +7864,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "GET":
 											r.name = ListPlatformConnectionRevisionsOperation
-											r.summary = "List the revisions of an identity provider on the platform"
+											r.summary = "List the revisions of a connection on the platform"
 											r.operationID = "listPlatformConnectionRevisions"
 											r.operationGroup = ""
 											r.pathPattern = "/platform/connections/{connection_id}/revisions"
@@ -10971,7 +10971,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = PublishConnectionOperation
-											r.summary = "Publish an identity provider"
+											r.summary = "Publish a connection"
 											r.operationID = "publishConnection"
 											r.operationGroup = ""
 											r.pathPattern = "/projects/{project_id}/connections"
@@ -11008,7 +11008,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "POST":
 													r.name = QueryConnectionsOperation
-													r.summary = "Query identity providers"
+													r.summary = "Query connections"
 													r.operationID = "queryConnections"
 													r.operationGroup = ""
 													r.pathPattern = "/projects/{project_id}/connections/query"
@@ -11043,7 +11043,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "GET":
 													r.name = GetConnectionRevisionOperation
-													r.summary = "Get a revision of an identity provider"
+													r.summary = "Get a revision of a connection"
 													r.operationID = "getConnectionRevision"
 													r.operationGroup = ""
 													r.pathPattern = "/projects/{project_id}/connections/revisions/{revision_id}"
@@ -11070,7 +11070,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "GET":
 												r.name = GetConnectionOperation
-												r.summary = "Get an identity provider by ID"
+												r.summary = "Get a connection by ID"
 												r.operationID = "getConnection"
 												r.operationGroup = ""
 												r.pathPattern = "/projects/{project_id}/connections/{connection_id}"
@@ -11095,7 +11095,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "GET":
 													r.name = ListConnectionRevisionsOperation
-													r.summary = "List the revisions of an identity provider"
+													r.summary = "List the revisions of a connection"
 													r.operationID = "listConnectionRevisions"
 													r.operationGroup = ""
 													r.pathPattern = "/projects/{project_id}/connections/{connection_id}/revisions"

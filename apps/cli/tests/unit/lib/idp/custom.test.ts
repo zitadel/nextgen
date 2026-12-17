@@ -71,7 +71,7 @@ describe("selectionFromFlags for a custom connection", () => {
 
     expect(error.code).toBe("E_VALIDATION");
     expect(error.message).toBe("A custom connection needs --slug, --display-name, --issuer");
-    expect(error.reason).toBe("idp-custom-incomplete");
+    expect(error.reason).toBe("connection-oidc-incomplete");
     expect(error.details).toEqual({
       missing: ["--slug", "--display-name", "--issuer"],
       example: "oidc ...",
@@ -95,7 +95,7 @@ describe("selectionFromFlags for a custom connection", () => {
     const error = refusal(() => custom({ ...valid, ...over }));
 
     expect(error.code).toBe("E_VALIDATION");
-    expect(error.reason).toBe("idp-setting-invalid");
+    expect(error.reason).toBe("connection-setting-invalid");
     expect(error.message).toContain(expected);
   });
 
@@ -134,7 +134,7 @@ describe("selectionFromFlags for a catalog provider", () => {
     );
 
     expect(error.message).toBe("--issuer, --scopes only applies to a custom connection");
-    expect(error.reason).toBe("idp-settings-need-custom");
+    expect(error.reason).toBe("connection-settings-need-oidc");
     expect(error.details).toEqual({ flags: ["--issuer", "--scopes"], provider: "<provider>" });
   });
 

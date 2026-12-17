@@ -1,4 +1,4 @@
-title: IdpPayload
+title: ConnectionPayload
 type: object
 description: |
   Payload for `connection.created`, which holds every field, and `connection.updated`, which

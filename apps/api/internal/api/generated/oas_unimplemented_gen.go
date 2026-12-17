@@ -1804,7 +1804,7 @@ func (UnimplementedHandler) GetBranding(ctx context.Context, params GetBrandingP
 
 // GetConnection implements getConnection operation.
 //
-// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+// Returns a connection, an external sign-in such as Google, by ID at its newest revision.
 // `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
 //
 // The lookup is scoped to the project in `project_id`.
@@ -1816,8 +1816,8 @@ func (UnimplementedHandler) GetConnection(ctx context.Context, params GetConnect
 
 // GetConnectionRevision implements getConnectionRevision operation.
 //
-// Returns one revision of an identity provider, an external sign-in such as Google, by its
-// `revision_id`, the value an authentication attempt or a release pins.
+// Returns one revision of a connection, an external sign-in such as Google, by its `revision_id`, the
+// value an authentication attempt or a release pins.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -2205,7 +2205,7 @@ func (UnimplementedHandler) GetPlatformBranding(ctx context.Context, params GetP
 
 // GetPlatformConnection implements getPlatformConnection operation.
 //
-// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+// Returns a connection, an external sign-in such as Google, by ID at its newest revision.
 // `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
 //
 // The lookup is scoped to the project in `project_id`.
@@ -2220,8 +2220,8 @@ func (UnimplementedHandler) GetPlatformConnection(ctx context.Context, params Ge
 
 // GetPlatformConnectionRevision implements getPlatformConnectionRevision operation.
 //
-// Returns one revision of an identity provider, an external sign-in such as Google, by its
-// `revision_id`, the value an authentication attempt or a release pins.
+// Returns one revision of a connection, an external sign-in such as Google, by its `revision_id`, the
+// value an authentication attempt or a release pins.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -2776,8 +2776,8 @@ func (UnimplementedHandler) ListBranding(ctx context.Context, params ListBrandin
 
 // ListConnectionRevisions implements listConnectionRevisions operation.
 //
-// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-// paginated with a cursor. The order is fixed, so there is no `sorting`.
+// Lists every revision of one connection, an external sign-in such as Google, newest first, paginated
+// with a cursor. The order is fixed, so there is no `sorting`.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -3158,8 +3158,8 @@ func (UnimplementedHandler) ListPlatformBranding(ctx context.Context, params Lis
 
 // ListPlatformConnectionRevisions implements listPlatformConnectionRevisions operation.
 //
-// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-// paginated with a cursor. The order is fixed, so there is no `sorting`.
+// Lists every revision of one connection, an external sign-in such as Google, newest first, paginated
+// with a cursor. The order is fixed, so there is no `sorting`.
 //
 // The lookup is scoped to the project in `project_id`.
 //
@@ -3666,15 +3666,15 @@ func (UnimplementedHandler) PublishBranding(ctx context.Context, req *Branding, 
 
 // PublishConnection implements publishConnection operation.
 //
-// Creates or revises an identity provider, an external sign-in such as Google, from its connection
-// document. If the slug does not already exist, a new identity provider is created. If one with that
-// slug already exists, a revision is created.
+// Creates or revises a connection, an external sign-in such as Google, from its connection document.
+// If the slug does not already exist, a new connection is created. If one with that slug already
+// exists, a revision is created.
 //
 // A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
 // links, which tie a user to an account at the provider, keep resolving. Releases and authentication
 // attempts stay pinned to the revision they captured.
 //
-// Identity fields are fixed for the life of the identity provider and a revision that changes one is
+// Identity fields are fixed for the life of the connection and a revision that changes one is
 // rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
 // authority. Their values decide which provider account a stored subject belongs to, so changing one
 // would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
@@ -3684,15 +3684,15 @@ func (UnimplementedHandler) PublishBranding(ctx context.Context, req *Branding, 
 // `subject_claim` to a different value than the one set during creation, the request is rejected.
 //
 // A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
-// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
-// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
-// tokens for the project's existing users with the JWT bearer grant. A connection with only an
-// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
-// refused when it is released. On the platform project, the block lets an organization's people use
-// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
-// connection at most: a second `id_jag` block with the same issuer is refused with
-// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
-// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
+// its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
+// assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
+// for the project's existing users with the JWT bearer grant. A connection with only an `id_jag` block
+// has no `protocol` and signs nobody in, so a user schema or flow that names it is refused when it is
+// released. On the platform project, the block lets an organization's people use Zitadel's MCP
+// endpoint, read-only, as their own platform users. A project trusts an issuer on one connection at
+// most: a second `id_jag` block with the same issuer is refused with `409 conn.issuer_taken`. A
+// revision that changes or drops the `id_jag` block revokes the delegations granted on the
+// connection's assertions, each with an `authz.delegation.revoked` event (reason
 // `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
 // to `false` to turn Cross App Access off.
 //
@@ -3795,15 +3795,15 @@ func (UnimplementedHandler) PublishPlatformBranding(ctx context.Context, req *Br
 
 // PublishPlatformConnection implements publishPlatformConnection operation.
 //
-// Creates or revises an identity provider, an external sign-in such as Google, from its connection
-// document. If the slug does not already exist, a new identity provider is created. If one with that
-// slug already exists, a revision is created.
+// Creates or revises a connection, an external sign-in such as Google, from its connection document.
+// If the slug does not already exist, a new connection is created. If one with that slug already
+// exists, a revision is created.
 //
 // A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
 // links, which tie a user to an account at the provider, keep resolving. Releases and authentication
 // attempts stay pinned to the revision they captured.
 //
-// Identity fields are fixed for the life of the identity provider and a revision that changes one is
+// Identity fields are fixed for the life of the connection and a revision that changes one is
 // rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
 // authority. Their values decide which provider account a stored subject belongs to, so changing one
 // would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
@@ -3813,15 +3813,15 @@ func (UnimplementedHandler) PublishPlatformBranding(ctx context.Context, req *Br
 // `subject_claim` to a different value than the one set during creation, the request is rejected.
 //
 // A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
-// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
-// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
-// tokens for the project's existing users with the JWT bearer grant. A connection with only an
-// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
-// refused when it is released. On the platform project, the block lets an organization's people use
-// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
-// connection at most: a second `id_jag` block with the same issuer is refused with
-// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
-// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
+// its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
+// assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
+// for the project's existing users with the JWT bearer grant. A connection with only an `id_jag` block
+// has no `protocol` and signs nobody in, so a user schema or flow that names it is refused when it is
+// released. On the platform project, the block lets an organization's people use Zitadel's MCP
+// endpoint, read-only, as their own platform users. A project trusts an issuer on one connection at
+// most: a second `id_jag` block with the same issuer is refused with `409 conn.issuer_taken`. A
+// revision that changes or drops the `id_jag` block revokes the delegations granted on the
+// connection's assertions, each with an `authz.delegation.revoked` event (reason
 // `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
 // to `false` to turn Cross App Access off.
 //
@@ -3990,8 +3990,8 @@ func (UnimplementedHandler) QueryApplications(ctx context.Context, req *QueryApp
 
 // QueryConnections implements queryConnections operation.
 //
-// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-// cursor. Each identity provider appears once, with its newest revision.
+// Returns the connections of a project, external sign-ins such as Google, paginated with a cursor.
+// Each connection appears once, with its newest revision.
 //
 // POST /projects/{project_id}/connections/query
 func (UnimplementedHandler) QueryConnections(ctx context.Context, req *QueryConnectionsRequest, params QueryConnectionsParams) (r QueryConnectionsRes, _ error) {
@@ -4039,8 +4039,8 @@ func (UnimplementedHandler) QueryPlatformApplications(ctx context.Context, req *
 
 // QueryPlatformConnections implements queryPlatformConnections operation.
 //
-// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-// cursor. Each identity provider appears once, with its newest revision.
+// Returns the connections of a project, external sign-ins such as Google, paginated with a cursor.
+// Each connection appears once, with its newest revision.
 //
 // The platform's own `queryConnections`: the same operation for the platform project, which signs in
 // the people who use the console, the CLI and other clients of the platform.

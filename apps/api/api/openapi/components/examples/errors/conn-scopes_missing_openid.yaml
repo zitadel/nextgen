@@ -2,4 +2,4 @@
 summary: conn.scopes_missing_openid
 value:
   code: conn.scopes_missing_openid
-  message: 'identity provider connection: OIDC scopes must contain openid'
+  message: 'connection: OIDC scopes must contain openid'

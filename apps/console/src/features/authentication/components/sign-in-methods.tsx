@@ -59,8 +59,8 @@ export function IdentityLinks({
           <li key={link.id} className={METHOD_ROW}>
             {idp && linkIdps ? (
               <Link
-                to="/authentication/idps/$idpId"
-                params={{ idpId: idp.id }}
+                to="/authentication/connections/$connectionId"
+                params={{ connectionId: idp.id }}
                 className={`${SECONDARY_LINK} min-w-0`}
               >
                 {name}

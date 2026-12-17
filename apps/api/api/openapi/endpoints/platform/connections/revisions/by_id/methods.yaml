@@ -2,9 +2,9 @@
 get:
   operationId: getPlatformConnectionRevision
   x-zitadel-availability: platform
-  summary: Get a revision of an identity provider on the platform
+  summary: Get a revision of a connection on the platform
   description: |
-    Returns one revision of an identity provider, an external sign-in such as
+    Returns one revision of a connection, an external sign-in such as
     Google, by its `revision_id`, the value an authentication attempt or a
     release pins.
 
@@ -29,7 +29,7 @@ get:
             $ref: ../../../../connections/connection-response.yaml
           examples:
             first:
-              summary: The first revision of an identity provider that has since been revised
+              summary: The first revision of a connection that has since been revised
               value:
                 id: conn_01KWH3B72K7M7F0N9WD3P2E4YM
                 revision_id: connrev_01KWH3B72K7M7F0N9WD3P2E4YN

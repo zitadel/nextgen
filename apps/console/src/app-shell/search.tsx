@@ -457,8 +457,8 @@ function SearchPalette({
           });
         case "connection":
           return navigate({
-            to: "/authentication/idps/$idpId",
-            params: { idpId: hit.id },
+            to: "/authentication/connections/$connectionId",
+            params: { connectionId: hit.id },
             search,
           });
       }

@@ -21458,8 +21458,8 @@ type Connection struct {
 	// Editor affordance: path or URL of this schema so editors validate and autocomplete the file
 	// (scaffolded connection files point at `.zitadel/meta/connection.json`). Ignored by the platform.
 	Schema OptString `json:"$schema"`
-	// Stable identifier of the identity provider. User schemas (`x-auth-methods.sso.providers`) and flow
-	// steps (`sso_providers`) reference it. Unique within the project.
+	// Stable identifier of the connection. User schemas (`x-auth-methods.sso.providers`) and flow steps
+	// (`sso_providers`) reference it. Unique within the project.
 	Slug     string                `json:"slug"`
 	Protocol OptConnectionProtocol `json:"protocol"`
 	// A hint for rendering the provider (logo, colors). It also lets a client's `idp_hint` (such as
@@ -21492,7 +21492,7 @@ type Connection struct {
 	// (`is_linking_allowed`, `auto_linking`), together with the account-linking journey; and
 	// `is_auto_update`, together with per-property verification state.
 	Provisioning OptConnectionProvisioning `json:"provisioning"`
-	// OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its
+	// OIDC settings of the connection. Endpoints come from the issuer's discovery document (its
 	// `.well-known` document). A provider that exposes no `.well-known` document names them all instead:
 	// `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless
 	// `id_token_mapping` is set. Setting any endpoint without the others is rejected with
@@ -22126,9 +22126,9 @@ func (s *ConnectionCreatedEventDelegationType) UnmarshalText(data []byte) error 
 	}
 }
 
-// The field to filter or sort identity providers by, one of:
+// The field to filter or sort connections by, one of:
 //
-//   - `slug`: unique within the project. `equals` returns the newest revision of that identity provider
+//   - `slug`: unique within the project. `equals` returns the newest revision of that connection
 //   - `created_at`: RFC3339 timestamp
 //
 // Ref: #
@@ -22749,7 +22749,7 @@ func (s *ConnectionIdentityLinkCreatedPayload) SetUserID(val string) {
 	s.UserID = val
 }
 
-// OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its
+// OIDC settings of the connection. Endpoints come from the issuer's discovery document (its
 // `.well-known` document). A provider that exposes no `.well-known` document names them all instead:
 // `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless
 // `id_token_mapping` is set. Setting any endpoint without the others is rejected with
@@ -23142,24 +23142,23 @@ func (s *ConnectionProvisioningCreation) UnmarshalText(data []byte) error {
 	}
 }
 
-// An identity provider, with its connection document as `definition`.
+// A connection, with its connection document as `definition`.
 // Ref: #
 type ConnectionResponse struct {
-	// A unique ID, generated when the identity provider is created and shared by every revision. The
-	// identity links reference this ID.
+	// A unique ID, generated when the connection is created and shared by every revision. The identity
+	// links reference this ID.
 	ID string `json:"id"`
 	// The ID of the revision this entry holds, pinned by authentication attempts and releases.
 	// `getConnection` (`GET /connections/{connection_id}`) and `queryConnections`
 	// (`POST /connections/query`) return the newest one; `getConnectionRevision`
-	// (`GET /connections/revisions/{revision_id}`) (`GET /connections/revisions/{revision_id}`) returns
-	// the requested revision.
+	// (`GET /connections/revisions/{revision_id}`) returns the requested revision.
 	RevisionID string `json:"revision_id"`
-	// The identifier by which user schemas and flow definitions reference the identity provider. Fixed for
-	// the life of the identity provider.
+	// The identifier by which user schemas and flow definitions reference the connection. Fixed for the
+	// life of the connection.
 	Slug string `json:"slug"`
-	// When the identity provider was created.
+	// When the connection was created.
 	CreatedAt time.Time `json:"created_at"`
-	// When this revision was created. On the newest revision, that is when the identity provider was last
+	// When this revision was created. On the newest revision, that is when the connection was last
 	// revised.
 	UpdatedAt time.Time `json:"updated_at"`
 	// The stored connection document.
@@ -59289,7 +59288,7 @@ func NewConnNotFoundListConnectionRevisionsNotFound(v ConnNotFound) ListConnecti
 func (*ListConnectionRevisionsNotFound) listConnectionRevisionsRes()         {}
 func (*ListConnectionRevisionsNotFound) listPlatformConnectionRevisionsRes() {}
 
-// Paginated list of the revisions of one identity provider, newest first.
+// Paginated list of the revisions of one connection, newest first.
 // Ref: #
 type ListConnectionRevisionsResponse struct {
 	Revisions []ConnectionResponse `json:"revisions"`
@@ -102194,7 +102193,7 @@ func NewConnNotFoundQueryConnectionsNotFound(v ConnNotFound) QueryConnectionsNot
 func (*QueryConnectionsNotFound) queryConnectionsRes()         {}
 func (*QueryConnectionsNotFound) queryPlatformConnectionsRes() {}
 
-// Request to query the identity providers of a project.
+// Request to query the connections of a project.
 // Ref: #
 type QueryConnectionsRequest struct {
 	Limit OptLimit `json:"limit"`
@@ -102204,7 +102203,7 @@ type QueryConnectionsRequest struct {
 	PageToken OptNilPageToken `json:"page_token"`
 	// Sort order. Defaults to `created_at` ascending; `id` breaks ties either way.
 	Sorting OptQueryConnectionsRequestSorting `json:"sorting"`
-	// Filter criteria for querying identity providers. Combined with AND.
+	// Filter criteria for querying connections. Combined with AND.
 	Filter []QueryConnectionsRequestFilterItem `json:"filter"`
 }
 
@@ -114773,7 +114772,7 @@ type SearchResult struct {
 	//  - a team: its name
 	//  - a schema: its `title`, else its `objectType`, else its `id`
 	//  - a flow definition: its name
-	//  - an identity provider connection: its `display_name`, else its `slug`
+	//  - a connection: its `display_name`, else its `slug`
 	//  - an application: its `name`, else its `slug`
 	Title string `json:"title"`
 	// A second line that tells two titles apart, absent when there is nothing to add:

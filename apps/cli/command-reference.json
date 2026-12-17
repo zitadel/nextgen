@@ -2498,7 +2498,7 @@
         {
           "name": "force",
           "char": "f",
-          "description": "Disable the schema's last way to sign in. Its users can then only be managed through the API.",
+          "description": "Turn off the schema's last way to sign in. Its users can then only be managed through the API.",
           "type": "boolean"
         }
       ],
@@ -2536,7 +2536,7 @@
         {
           "name": "force",
           "char": "f",
-          "description": "Disable the schema's last way to sign in. Its users can then only be managed through the API.",
+          "description": "Turn off the schema's last way to sign in. Its users can then only be managed through the API.",
           "type": "boolean"
         }
       ],
@@ -2606,7 +2606,7 @@
         {
           "name": "force",
           "char": "f",
-          "description": "Disable the schema's last way to sign in. Its users can then only be managed through the API.",
+          "description": "Turn off the schema's last way to sign in. Its users can then only be managed through the API.",
           "type": "boolean"
         }
       ],
@@ -2659,7 +2659,7 @@
       "flags": [
         {
           "name": "slug",
-          "description": "(required) Stable identifier of the identity provider.",
+          "description": "(required) Stable identifier of the connection.",
           "type": "option",
           "helpGroup": "REQUIRED FIELD"
         },
