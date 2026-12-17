@@ -15,11 +15,6 @@ import { nextWithCampaign } from "../attribution";
 export const signUpScreen: AddonSignedOutScreen = {
   path: "/signup",
   Screen: ({ next }) => (
-    <SignInScreen
-      purpose="register"
-      title="Create your Zitadel account"
-      description="An account for managing Zitadel projects. Your app's users sign up through your app, not here."
-      next={nextWithCampaign(next, new URL(window.location.href))}
-    />
+    <SignInScreen purpose="register" next={nextWithCampaign(next, new URL(window.location.href))} />
   ),
 };

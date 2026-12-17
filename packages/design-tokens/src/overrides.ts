@@ -116,8 +116,10 @@ export interface BreakpointTokens {
  * width the scale has. Keys are kebab-case role names.
  */
 export interface ContainerTokens {
-  /** Column the console's settings screens render in. */
+  /** Column the console's settings screens render in: the page layout's Narrow width. */
   settings: string;
+  /** Column most console screens render in: the page layout's Default width. */
+  "page-default": string;
 }
 
 /** One stop of a composed gradient: which exported `gradient/*` colour, and where. */
@@ -206,6 +208,10 @@ export const overrides: DesignTokenOverrides = {
     // 704px. The settings frames draw this column and the scale has no step
     // for it (`2xl` is 672, `3xl` is 768).
     settings: "44rem",
+    // 1120px. The console frames draw their content this wide from 1440 up
+    // and the scale has no step for it (`6xl` is 1152, `5xl` is 1024). The
+    // generated `page` role is the scale's `7xl`, which no frame uses.
+    "page-default": "70rem",
   },
   gradient: {
     // The `Gradient/Red` style: red/start to base/end, with base/end at its

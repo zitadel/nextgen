@@ -20,7 +20,6 @@ import {
   PANEL_HEAD_CELL,
   Page,
   SettingsCard,
-  SettingsColumn,
   SettingsSection,
   Card,
   CardContent,
@@ -51,21 +50,19 @@ export const billingScreen = screen({
 
 function BillingScreen({ data }: AddonScreenProps<Live<BillingOverview>>) {
   return (
-    <Page>
-      <SettingsColumn>
-        <div className={PAGE_TITLE_ROW}>
-          <h1 className={DETAIL_TITLE}>Billing</h1>
-        </div>
-        {!data.live ? (
-          <BillingPreview />
-        ) : data.data.teams.length === 0 ? (
-          <p className="mt-6 text-sm text-muted-foreground">
-            You administer no team, so there is nothing to bill you for.
-          </p>
-        ) : (
-          data.data.teams.map((team) => <TeamBillingSections key={team.team_id} team={team} />)
-        )}
-      </SettingsColumn>
+    <Page width="narrow">
+      <div className={PAGE_TITLE_ROW}>
+        <h1 className={DETAIL_TITLE}>Billing</h1>
+      </div>
+      {!data.live ? (
+        <BillingPreview />
+      ) : data.data.teams.length === 0 ? (
+        <p className="mt-6 text-sm text-muted-foreground">
+          You administer no team, so there is nothing to bill you for.
+        </p>
+      ) : (
+        data.data.teams.map((team) => <TeamBillingSections key={team.team_id} team={team} />)
+      )}
     </Page>
   );
 }
