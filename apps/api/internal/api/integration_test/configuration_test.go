@@ -92,6 +92,7 @@ func TestSetConfiguration(t *testing.T) {
 	assert.True(t, empty.AppliedAt.Null)
 	assert.True(t, empty.Message.Null)
 	assert.True(t, empty.GitSha.Null)
+	assert.False(t, empty.GitDirty)
 	assert.Empty(t, empty.Resources)
 
 	dry := fixture.applied(t, &api.SetConfigurationRequest{
@@ -110,9 +111,10 @@ func TestSetConfiguration(t *testing.T) {
 	assert.Zero(t, fixture.releaseCount(t), "a dry run writes no release")
 
 	first := fixture.applied(t, &api.SetConfigurationRequest{
-		Bundle:  brandingBundle(configurationTemplate),
-		Message: api.NewOptString("first apply"),
-		GitSha:  api.NewOptString("4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7"),
+		Bundle:   brandingBundle(configurationTemplate),
+		Message:  api.NewOptString("first apply"),
+		GitSha:   api.NewOptString("4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7"),
+		GitDirty: api.NewOptBool(true),
 	})
 	assert.False(t, first.DryRun)
 	assert.True(t, first.Changed)
@@ -126,6 +128,7 @@ func TestSetConfiguration(t *testing.T) {
 	assert.False(t, live.AppliedAt.Null)
 	assert.Equal(t, "first apply", live.Message.Value)
 	assert.Equal(t, "4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7", live.GitSha.Value, "the files came from a repository")
+	assert.True(t, live.GitDirty, "the files differ from that commit")
 	require.Len(t, live.Resources, 1)
 	assert.Equal(t, api.ReleasePointerKindBranding, live.Resources[0].Kind)
 	assert.Equal(t, "default", live.Resources[0].Handle)

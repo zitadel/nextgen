@@ -45,6 +45,7 @@ func (h *Handler) GetConfiguration(ctx context.Context, params api.GetConfigurat
 	}
 	if sha := live.Release.Metadata.GitSHA; sha != nil {
 		resp.GitSha = api.NewNilString(*sha)
+		resp.GitDirty = live.Release.Metadata.GitDirty
 	} else {
 		resp.GitSha.SetToNull()
 	}

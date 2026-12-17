@@ -2778,6 +2778,7 @@ export function setupPlatformHandlers() {
         applied_at: live?.deployment.deployedAt ?? null,
         message: live?.deployment.message ?? null,
         git_sha: live?.release.gitSha ?? null,
+        git_dirty: live?.release.gitSha != null && live.release.gitDirty,
         resources: [...(live?.release.pointers ?? [])].sort(
           byKindThenHandle,
         ) as GetConfiguration200["resources"],

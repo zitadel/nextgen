@@ -19183,6 +19183,9 @@ type Configuration struct {
 	// a repository, and the next apply from it replaces a change made anywhere else. Null when no apply of
 	// these files named a commit.
 	GitSha NilString `json:"git_sha"`
+	// Whether the apply that named `git_sha` sent files that differ from that commit, so the commit does
+	// not hold exactly what the project serves. False when no apply named a commit.
+	GitDirty bool `json:"git_dirty"`
 	// Every resource the project serves and the revision of it, sorted by kind and then by handle.
 	Resources []ReleasePointer `json:"resources"`
 }
@@ -19205,6 +19208,11 @@ func (s *Configuration) GetMessage() NilString {
 // GetGitSha returns the value of GitSha.
 func (s *Configuration) GetGitSha() NilString {
 	return s.GitSha
+}
+
+// GetGitDirty returns the value of GitDirty.
+func (s *Configuration) GetGitDirty() bool {
+	return s.GitDirty
 }
 
 // GetResources returns the value of Resources.
@@ -19230,6 +19238,11 @@ func (s *Configuration) SetMessage(val NilString) {
 // SetGitSha sets the value of GitSha.
 func (s *Configuration) SetGitSha(val NilString) {
 	s.GitSha = val
+}
+
+// SetGitDirty sets the value of GitDirty.
+func (s *Configuration) SetGitDirty(val bool) {
+	s.GitDirty = val
 }
 
 // SetResources sets the value of Resources.

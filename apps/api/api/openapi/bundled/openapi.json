@@ -10374,6 +10374,7 @@
                       "applied_at": "2026-10-02T15:03:00Z",
                       "message": "add phone_number to human-user",
                       "git_sha": "4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7",
+                      "git_dirty": false,
                       "resources": [
                         {
                           "kind": "branding",
@@ -10400,6 +10401,7 @@
                       "applied_at": null,
                       "message": null,
                       "git_sha": null,
+                      "git_dirty": false,
                       "resources": []
                     }
                   }
@@ -20944,6 +20946,7 @@
                       "applied_at": "2026-10-02T15:03:00Z",
                       "message": "add phone_number to human-user",
                       "git_sha": "4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7",
+                      "git_dirty": false,
                       "resources": [
                         {
                           "kind": "branding",
@@ -20970,6 +20973,7 @@
                       "applied_at": null,
                       "message": null,
                       "git_sha": null,
+                      "git_dirty": false,
                       "resources": []
                     }
                   }
@@ -34297,6 +34301,7 @@
           "applied_at",
           "message",
           "git_sha",
+          "git_dirty",
           "resources"
         ],
         "properties": {
@@ -34346,6 +34351,10 @@
                 "type": "null"
               }
             ]
+          },
+          "git_dirty": {
+            "type": "boolean",
+            "description": "Whether the apply that named `git_sha` sent files that differ from\nthat commit, so the commit does not hold exactly what the project\nserves. False when no apply named a commit.\n"
           },
           "resources": {
             "type": "array",

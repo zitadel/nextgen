@@ -1981,6 +1981,7 @@ describe("api-mock configuration", () => {
       applied_at: null,
       message: null,
       git_sha: null,
+      git_dirty: false,
       resources: [],
     });
   });
@@ -1989,7 +1990,11 @@ describe("api-mock configuration", () => {
     const project = await aProjectToApplyTo("configuration-apply");
     const gitSha = "4a5b6c7d8e9f0a1b2c3d4e5f60718293a4b5c6d7";
 
-    const res = await setConfiguration(project, { bundle: bundleOf("login"), git_sha: gitSha });
+    const res = await setConfiguration(project, {
+      bundle: bundleOf("login"),
+      git_sha: gitSha,
+      git_dirty: true,
+    });
 
     const applied = (await res.json()) as { revision: string };
     expect({ status: res.status, applied }).toEqual({
@@ -2006,6 +2011,7 @@ describe("api-mock configuration", () => {
     expect(await getConfiguration(project)).toMatchObject({
       revision: applied.revision,
       git_sha: gitSha,
+      git_dirty: true,
       resources: [{ kind: "flow_definition", handle: "login" }],
     });
   });

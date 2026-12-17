@@ -8,6 +8,7 @@ required:
   - applied_at
   - message
   - git_sha
+  - git_dirty
   - resources
 properties:
   revision:
@@ -40,6 +41,12 @@ properties:
       - type: string
         maxLength: 64
       - type: 'null'
+  git_dirty:
+    type: boolean
+    description: |
+      Whether the apply that named `git_sha` sent files that differ from
+      that commit, so the commit does not hold exactly what the project
+      serves. False when no apply named a commit.
   resources:
     type: array
     description: |

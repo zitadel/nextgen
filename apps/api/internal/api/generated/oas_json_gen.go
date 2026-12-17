@@ -31325,6 +31325,10 @@ func (s *Configuration) encodeFields(e *jx.Encoder) {
 		s.GitSha.Encode(e)
 	}
 	{
+		e.FieldStart("git_dirty")
+		e.Bool(s.GitDirty)
+	}
+	{
 		e.FieldStart("resources")
 		e.ArrStart()
 		for _, elem := range s.Resources {
@@ -31334,12 +31338,13 @@ func (s *Configuration) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfConfiguration = [5]string{
+var jsonFieldsNameOfConfiguration = [6]string{
 	0: "revision",
 	1: "applied_at",
 	2: "message",
 	3: "git_sha",
-	4: "resources",
+	4: "git_dirty",
+	5: "resources",
 }
 
 // Decode decodes Configuration from json.
@@ -31391,8 +31396,20 @@ func (s *Configuration) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"git_sha\"")
 			}
-		case "resources":
+		case "git_dirty":
 			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Bool()
+				s.GitDirty = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"git_dirty\"")
+			}
+		case "resources":
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				s.Resources = make([]ReleasePointer, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -31419,7 +31436,7 @@ func (s *Configuration) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

@@ -21,6 +21,7 @@ export const SERVED = {
   applied_at: "2026-01-01T00:00:00Z",
   message: null,
   git_sha: null,
+  git_dirty: false,
   resources: [
     { kind: "flow_definition", handle: "login", revision_id: "flowdef_1" },
     { kind: "schema", handle: "human-user", revision_id: "sch_1" },
