@@ -516,7 +516,7 @@ describe("refusedTitle", () => {
 describe("a promise that is not kept says why", () => {
   const places = {
     flows: new Map([["passkey", ".zitadel/flows/default-login.json"]]),
-    connections: new Map([["google", ".zitadel/idps/google.json"]]),
+    connections: new Map([["google", ".zitadel/connections/google.json"]]),
   };
 
   it("says what the check that broke it says, with that check's fix", () => {
@@ -560,7 +560,7 @@ describe("a promise that is not kept says why", () => {
       places,
     });
     expect(verdict.suggestedFix).toBe(
-      'Map a claim the provider sends to "first_name" under "claim_mapping" in .zitadel/idps/google.json.',
+      'Map a claim the provider sends to "first_name" under "claim_mapping" in .zitadel/connections/google.json.',
     );
   });
 

@@ -116,11 +116,11 @@ export function notJson(error: unknown): string {
 
 /** The OIDC connections a configuration declares, as the checks need them. */
 async function readConnections(configDir: string): Promise<ConnectionInfo[]> {
-  const dir = join(configDir, ".zitadel", "idps");
+  const dir = join(configDir, ".zitadel", "connections");
   const files = await readdir(dir).catch(() => [] as string[]);
   const connections: ConnectionInfo[] = [];
   for (const name of files.filter((entry) => entry.endsWith(".json")).sort()) {
-    const file = `.zitadel/idps/${name}`;
+    const file = `.zitadel/connections/${name}`;
     const parsed = await readJson<{
       slug: string;
       protocol?: string;

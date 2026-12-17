@@ -2381,6 +2381,50 @@
       ]
     },
     {
+      "id": "check",
+      "group": "Sign-in",
+      "description": "Check that people can still sign up and sign in under your local configuration.\n\nReads .zitadel/, works out what its login has to let people do, and walks it as each of them: someone new, with a password and through each identity provider, and returning users by what they hold. With --baseline it also signs people up under the configuration from before the change, so you see whether they still get in. What .zitadel/checks.json promises is checked as well.\n\nThe checks run on a local server, in a project they create for themselves. Without --server they start a server for the run and stop it again. Nothing is deployed to your own project, and none of your files is changed. https://preview.zitadel.com/docs/guides/check-login-changes explains each result.",
+      "args": [],
+      "flags": [
+        {
+          "name": "baseline",
+          "description": "The configuration from before the change: a folder that holds its .zitadel/ folder, or a commit as git:<ref>, such as git:HEAD for what is committed.",
+          "type": "option"
+        },
+        {
+          "name": "revert",
+          "description": "Also apply the baseline again after the change, and check that everyone still gets in on the way back.",
+          "type": "boolean"
+        },
+        {
+          "name": "accept",
+          "description": "The id of a check that may fail or stay unverified, such as existing:password, for a change that means it; repeat it for several.",
+          "type": "option",
+          "multiple": true
+        },
+        {
+          "name": "server",
+          "char": "s",
+          "description": "Override the resolved server URL.",
+          "type": "option"
+        }
+      ],
+      "examples": [
+        {
+          "command": "check"
+        },
+        {
+          "command": "check --baseline git:HEAD"
+        },
+        {
+          "command": "check --baseline git:main --revert"
+        },
+        {
+          "command": "check --baseline ../before --accept existing:password"
+        }
+      ]
+    },
+    {
       "id": "connection add",
       "group": "Sign-in",
       "description": "Add a sign-in connection from the catalog, or any OpenID Connect provider, and offer it on the login.",

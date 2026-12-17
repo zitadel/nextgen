@@ -697,7 +697,7 @@ describe("Checks.run, deploying for the checks", () => {
    */
   function aProjectToDeployTo(server: SetupServer): readonly Sent<"buildRelease">[] {
     answeringVariables(server, { ACME_CLIENT_SECRET: SECRET_VARIABLE });
-    answering(server, "queryIdps", { idps: [] });
+    answering(server, "queryConnections", { connections: [] });
     answeringPages(server, "listDeployments", { deployments: [] });
     answeringPages(server, "queryUsers", { users: [] });
     answering(server, "createDeployment", aDeployment());

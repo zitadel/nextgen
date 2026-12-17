@@ -49,7 +49,7 @@ function flowFile(places: Places, step?: string): string {
 }
 
 function connectionFile(places: Places, slug: string): string {
-  return places.connections.get(slug) ?? `.zitadel/idps/${slug}.json`;
+  return places.connections.get(slug) ?? `.zitadel/connections/${slug}.json`;
 }
 
 /** `a`, `a and b`, `a, b and c`. */
