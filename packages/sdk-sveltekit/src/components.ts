@@ -1,8 +1,9 @@
 /**
  * The Svelte widget components of `@zitadel/sdk-sveltekit`, for pages and layouts.
  *
- * {@link ZitadelLogin}, {@link ZitadelLogout} and {@link ZitadelSession} wrap the
- * `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>` custom elements. They come from
+ * {@link ZitadelLogin}, {@link ZitadelLogout}, {@link ZitadelSession}, {@link ZitadelMyProfile} and the
+ * `ZitadelMy*` section components each wrap the `<zitadel-*>` custom element of the same name.
+ * They come from
  * `@zitadel/sdk-svelte`, which this entry re-exports by name. The re-export exists so that an app
  * imports everything Zitadel adds to SvelteKit from one package: the `handle` hook from
  * the server entry, the browser configuration from the client entry and the widgets from this one.
@@ -33,7 +34,15 @@
 
 export {
   businessLocales,
+  ZitadelMyPassword,
+  ZitadelMyAccounts,
+  ZitadelMyApps,
+  ZitadelMyPasskeys,
+  ZitadelMyDeletion,
   configureZitadel,
+  ZitadelMyDetails,
+  ZitadelMySessions,
+  ZitadelMyProfile,
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
@@ -47,13 +56,22 @@ export type {
   ZitadelFlowCompleteDetail,
   ZitadelFlowErrorDetail,
   ZitadelFlowInputDetail,
+  ZitadelMyPasswordProps,
+  ZitadelMyAccountsProps,
+  ZitadelMyAppsProps,
+  ZitadelMyPasskeysProps,
+  ZitadelMyDeletionProps,
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
+  ZitadelMyDetailsProps,
+  ZitadelMySessionsProps,
+  ZitadelMyProfileProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "@zitadel/sdk-svelte";
 
 /**

@@ -1,9 +1,18 @@
 /*
- * Registers <zitadel-login>, <zitadel-logout> and <zitadel-session> in the browser.
+ * Registers <zitadel-login>, <zitadel-logout>, <zitadel-session> and the <zitadel-my-*> account
+ * widgets in the browser.
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
 
+export { default as ZitadelMyDetails } from "./components/ZitadelMyDetails.js";
+export { default as ZitadelMyPassword } from "./components/ZitadelMyPassword.js";
+export { default as ZitadelMyAccounts } from "./components/ZitadelMyAccounts.js";
+export { default as ZitadelMyApps } from "./components/ZitadelMyApps.js";
+export { default as ZitadelMyPasskeys } from "./components/ZitadelMyPasskeys.js";
+export { default as ZitadelMyDeletion } from "./components/ZitadelMyDeletion.js";
+export { default as ZitadelMySessions } from "./components/ZitadelMySessions.js";
+export { default as ZitadelMyProfile } from "./components/ZitadelMyProfile.js";
 export { default as ZitadelLogin } from "./components/ZitadelLogin.js";
 export { default as ZitadelLogout } from "./components/ZitadelLogout.js";
 export { default as ZitadelSession } from "./components/ZitadelSession.js";
@@ -58,11 +67,20 @@ export type {
   ZitadelFlowInputDetail,
   ZitadelFlowRedirectDetail,
   ZitadelFlowStepDetail,
+  ZitadelMyPasswordProps,
+  ZitadelMyAccountsProps,
+  ZitadelMyAppsProps,
+  ZitadelMyPasskeysProps,
+  ZitadelMyDeletionProps,
+  ZitadelMyDetailsProps,
+  ZitadelMySessionsProps,
+  ZitadelMyProfileProps,
   ZitadelLoginProps,
   ZitadelLogoutProps,
   ZitadelSessionProps,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "./types.js";
 
 /*

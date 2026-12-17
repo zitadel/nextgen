@@ -14,8 +14,9 @@ The package exports:
 - **Orchestrators** — `<zitadel-login>`, a single drop-in element that calls
   the flow API, renders each step through a Liquid template, manages focus
   and form submission, and applies branding/theme/locale; `<zitadel-logout>`
-  for sign-out; and `<zitadel-session>`, the post-sign-in "signed in" card
-  (session read + sign-out in one element).
+  for sign-out; `<zitadel-session>`, the post-sign-in "signed in" card
+  (session read + sign-out in one element); and `<zitadel-my-profile>`, the
+  signed-in user's account page.
 - **Tokens & manifests** — design tokens (`--zl-*` CSS custom properties), a
   Liquid template registry, and per-atom manifests describing allowed
   attributes/parts/events for sanitiser allowlists.
@@ -267,6 +268,11 @@ payload's `liquid_template` field; a dedicated declarative `template`
 surface on `<zitadel-login>` is not yet exposed. The orchestrator otherwise
 renders the bundled `default.liquid`. Tracked as a follow-up.
 
+The account elements (`<zitadel-my-*>`, `<zitadel-my-profile>`), `<zitadel-session>`
+and `<zitadel-logout>` add `::part()` names, `:state()` custom states and slots. The
+naming scheme and examples are in
+[Customize the account page](https://github.com/zitadel/nextgen/blob/main/apps/docs/content/docs/sdks/my-profile.mdx).
+
 ## Server rendering and late configuration
 
 A server-rendered page ships the widget as a bare custom element, and the browser upgrades it as soon as the components bundle has run, usually before the framework has hydrated and handed the element its configuration. Attributes the server writes into the markup (`project-id`, `proxy-path`, `purpose`, `flow-name`) are there at upgrade, but properties (the `project` handle from `configureZitadel()`, `locales`) only arrive on hydration, and some wrappers set even the attribute-shaped values as properties once the element is running. `<zitadel-login>` reads its configuration once, when it starts, and does not restart when the configuration changes later: an element that starts with no resolvable project sends no request and shows "requires a configured project", and a `purpose` or `flow-name` that arrives after the start does not change the flow already running. `<zitadel-session>` and `<zitadel-logout>` wait for a project, then fetch the identity with the configuration current at that moment. They fetch it again, with the configuration current then, when they are attached again, when the Back button restores the page and when another tab signs in or out.
@@ -292,6 +298,7 @@ Cloudflare Workers and Vercel Edge have no DOM, and bundlers target them with th
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property (not an attribute). When unset, the element falls back to the global handle from `getZitadelConfig()` |
 | `lang` | `string` | BCP 47 tag (e.g. `"de"`, `"en-US"`). Resolves to a built-in dictionary; falls back to `<html lang>` / `navigator.language` |
 | `locales` | `Record<string, Locale>` | Custom locale dictionaries keyed by language code; spread over the built-in dictionary so partial overrides work. The `en` entries also fill whatever another language has no text for. The widget loads the built-in translation for the page's language itself; import one from `@zitadel/components/locales` only to extend it |
+| `loginHint` / `login-hint` | `string` | The login name the identifier field starts with on the first step, such as the address the visitor signed in with before. A `login_hint` query parameter of the page wins over it. Nothing is submitted until the visitor continues |
 | `postSignInUrl` / `post-sign-in-url` | `string` | After `complete: "show"`, exchange the `handoff_token` for a session cookie and navigate here, or back to the path in the page's `next` query parameter when that is a path on the page's origin: every server SDK's middleware sends a signed-out visit to a protected route to the login page with `?next=<path>`. A `next` that is a URL, starts with `//`, or holds a `\` or a control character is ignored |
 | `forcePostSignInUrl` / `force-post-sign-in-url` | `boolean` | Navigate to `post-sign-in-url` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own |
 | `resumeFlowId` / `resume-flow-id` | `string` | Resume an existing flow handle instead of starting fresh. Unset, `null` or `""` fall back to the `flow` query parameter. Every SDK's login wrapper takes it as `resumeFlowId` |
@@ -372,6 +379,21 @@ asks.
 The orchestrator exposes `::part(form)` for tenant-side CSS hooks. Adopts
 design tokens and `branding.font_url` into its shadow root on each update.
 
+### `<zitadel-my-profile>`
+
+The signed-in user's account page. It reads the identity from `GET /sessions/me`,
+shows who is signed in, and lists one tab per account section: details, sessions,
+password, passkeys, accounts, apps and deletion. When nobody is signed in it says so, and
+when the session cannot be read it shows the error and fires `zitadel-session-error`.
+
+Each tab draws a `<zitadel-my-*>` element embedded, which reads and writes its
+section. The password tab changes the password after the visitor gives the current one, the passkeys tab adds a passkey with an optional name, renames one and removes one after a confirmation, the accounts tab unlinks a linked account, the apps tab revokes one connected app or all of them, after a confirmation, and the deletion tab deletes the account after the visitor types the phrase "Delete account" and confirms it. Once the account is deleted the element shows as signed out and fires `zitadel-signout`.
+A successful write fires `zitadel-profile-update` with `{ section, action }`,
+and a sign-out fires `zitadel-signout`. The page takes `project`, `lang`,
+`locales`, `variant`, `theme`, `suppress-header` and `sign-in-url`, and exposes the parts
+`heading`, `identity`, `identity-name`, `identity-identifier`, `nav`, `nav-item`,
+`panel` and `state`.
+
 ### `<zitadel-logout>`
 
 Session menu / sign-out control for embedded apps. Reads the signed-in
@@ -403,6 +425,7 @@ card keeps its surface and shows the error; the avatar menu stays hidden.
 | --- | --- | --- |
 | `project` | `ZitadelProject` | SDK handle from `configureZitadel()`. Object property; falls back to the global handle from `getZitadelConfig()` |
 | `postSignOutUrl` / `post-sign-out-url` | `string` | Navigate here after sign-out; unset, the menu stops rendering in place |
+| `profileUrl` / `profile-url` | `string` | Adds a "Manage account" link to the menu. Only an `http:` or `https:` address is used; any other value shows no link |
 
 Supports a light-DOM `<template>` slot for a fully custom menu; default UI is
 the avatar trigger + dropdown.
@@ -518,7 +541,8 @@ packages/components/
 │   │                       zl-card, zl-checkbox, zl-select, zl-page-shell,
 │   │                       zl-sso-providers, zl-passkey + tests
 │   ├── orchestrator/      <zitadel-login>, <zitadel-logout>, <zitadel-session>,
-│   │                       api-client, liquid, branding
+│   │                       <zitadel-my-profile>, api-client, liquid, branding
+│   │   ├── account/       the base of <zitadel-my-*> elements, their sections and tabs
 │   │   ├── locales/       bundled en, on-demand de and it, business copy
 │   │   └── templates/     default.liquid (all steps) + layout-chrome.css
 │   ├── tokens/            re-export of @zitadel/design-tokens

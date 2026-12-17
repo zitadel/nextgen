@@ -1,9 +1,13 @@
 import { html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
-import { bufferToBase64Url, base64UrlToBuffer } from "../internal/base64url.js";
 import { emit } from "../internal/emit.js";
 import { parseJsonAttribute } from "../internal/json-attribute.js";
+import {
+  createPasskeyCredential,
+  getPasskeyCredential,
+  serializePasskeyCredential,
+} from "../internal/webauthn.js";
 import type { AtomManifest } from "../manifest.js";
 
 import "./zl-alert.js";
@@ -211,16 +215,16 @@ export class ZlPasskey extends LitElement {
     this.emitStarted();
 
     try {
-      const credential =
-        this.ceremony === "register" ? await this.createCredential() : await this.getCredential();
+      const ceremony =
+        this.ceremony === "register" ? createPasskeyCredential : getPasskeyCredential;
+      const credential = await ceremony(this.options, controller.signal);
 
       if (!credential) {
         this.emitError("No credential returned by the browser.", false);
         return;
       }
 
-      const proof = this.serializeCredential(credential);
-      this.emitResult(proof);
+      this.emitResult(serializePasskeyCredential(credential));
     } catch (error) {
       const aborted =
         error instanceof DOMException &&
@@ -276,131 +280,6 @@ export class ZlPasskey extends LitElement {
     `;
   }
 
-  /**
-   * `navigator.credentials.get()` — authentication ceremony.
-   */
-  private async getCredential(): Promise<PublicKeyCredential | null> {
-    const opts = this.options;
-    if (!opts) throw new Error("getCredential called without options");
-
-    const publicKeyOptions: PublicKeyCredentialRequestOptions = {
-      challenge: base64UrlToBuffer(opts.challenge as string),
-      rpId: opts.rpId as string | undefined,
-      timeout: opts.timeout as number | undefined,
-      userVerification: opts.userVerification as UserVerificationRequirement | undefined,
-      allowCredentials: this.decodeCredentialDescriptors(
-        opts.allowCredentials as Array<Record<string, unknown>> | undefined,
-      ),
-    };
-
-    const result = await navigator.credentials.get({
-      publicKey: publicKeyOptions,
-      signal: this.abortController?.signal,
-    });
-
-    return result as PublicKeyCredential | null;
-  }
-
-  /**
-   * `navigator.credentials.create()` — registration ceremony.
-   */
-  private async createCredential(): Promise<PublicKeyCredential | null> {
-    const opts = this.options;
-    if (!opts) throw new Error("createCredential called without options");
-
-    const rp = opts.rp as { id?: string; name: string };
-    const user = opts.user as Record<string, unknown>;
-    const pubKeyCredParams = opts.pubKeyCredParams as Array<{
-      type: string;
-      alg: number;
-    }>;
-
-    const publicKeyOptions: PublicKeyCredentialCreationOptions = {
-      challenge: base64UrlToBuffer(opts.challenge as string),
-      rp: { name: rp.name, ...(rp.id ? { id: rp.id } : {}) },
-      user: {
-        id: base64UrlToBuffer(user.id as string),
-        name: user.name as string,
-        displayName: user.displayName as string,
-      },
-      pubKeyCredParams: pubKeyCredParams.map((p) => ({
-        type: p.type as PublicKeyCredentialType,
-        alg: p.alg,
-      })),
-      timeout: opts.timeout as number | undefined,
-      attestation: (opts.attestation as AttestationConveyancePreference) ?? "none",
-      authenticatorSelection: opts.authenticatorSelection as
-        | AuthenticatorSelectionCriteria
-        | undefined,
-      excludeCredentials: this.decodeCredentialDescriptors(
-        opts.excludeCredentials as Array<Record<string, unknown>> | undefined,
-      ),
-    };
-
-    const result = await navigator.credentials.create({
-      publicKey: publicKeyOptions,
-      signal: this.abortController?.signal,
-    });
-
-    return result as PublicKeyCredential | null;
-  }
-
-  /**
-   * Decode a list of credential descriptors from the server's base64url
-   * format to the browser's ArrayBuffer format.
-   */
-  private decodeCredentialDescriptors(
-    descriptors: Array<Record<string, unknown>> | undefined,
-  ): PublicKeyCredentialDescriptor[] {
-    if (!descriptors) return [];
-    return descriptors.map((d) => ({
-      type: d.type as PublicKeyCredentialType,
-      id: base64UrlToBuffer(d.id as string),
-      transports: d.transports as AuthenticatorTransport[] | undefined,
-    }));
-  }
-
-  /**
-   * Serialize a `PublicKeyCredential` to the JSON shape defined in
-   * `passkey-proof.yaml`. All `ArrayBuffer` fields are base64url-encoded.
-   */
-  private serializeCredential(credential: PublicKeyCredential): ZlPasskeyResultDetail["proof"] {
-    const response = credential.response;
-
-    const serialized: ZlPasskeyResultDetail["proof"] = {
-      id: credential.id,
-      rawId: bufferToBase64Url(credential.rawId),
-      type: "public-key",
-      response: {
-        clientDataJSON: bufferToBase64Url(response.clientDataJSON),
-      },
-    };
-
-    // Attestation response (registration)
-    if ("attestationObject" in response) {
-      const attestation = response as AuthenticatorAttestationResponse;
-      serialized.response.attestationObject = bufferToBase64Url(attestation.attestationObject);
-    }
-
-    // Assertion response (authentication)
-    if ("authenticatorData" in response) {
-      const assertion = response as AuthenticatorAssertionResponse;
-      serialized.response.authenticatorData = bufferToBase64Url(assertion.authenticatorData);
-      serialized.response.signature = bufferToBase64Url(assertion.signature);
-      if (assertion.userHandle) {
-        serialized.response.userHandle = bufferToBase64Url(assertion.userHandle);
-      }
-    }
-
-    if (credential.authenticatorAttachment) {
-      serialized.authenticatorAttachment = credential.authenticatorAttachment as
-        | "platform"
-        | "cross-platform";
-    }
-
-    return serialized;
-  }
-
   private emitResult(proof: ZlPasskeyResultDetail["proof"]): void {
     const detail: ZlPasskeyResultDetail = {
       challenge_id: this.challengeId,
@@ -440,6 +319,9 @@ export class ZlPasskey extends LitElement {
   }
 }
 
+/**
+ * The manifest of `<zl--passkey>`: its attributes, parts, slots and events.
+ */
 export const zlPasskeyManifest: AtomManifest = {
   tag: "zl-passkey",
   consumes: {},

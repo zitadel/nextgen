@@ -1,6 +1,14 @@
 import type {
   ZitadelLogin as ZitadelLoginElement,
   ZitadelLogout as ZitadelLogoutElement,
+  ZitadelMyDetails as ZitadelMyDetailsElement,
+  ZitadelMyPassword as ZitadelMyPasswordElement,
+  ZitadelMyAccounts as ZitadelMyAccountsElement,
+  ZitadelMyApps as ZitadelMyAppsElement,
+  ZitadelMyPasskeys as ZitadelMyPasskeysElement,
+  ZitadelMyDeletion as ZitadelMyDeletionElement,
+  ZitadelMySessions as ZitadelMySessionsElement,
+  ZitadelMyProfile as ZitadelMyProfileElement,
   ZitadelSession as ZitadelSessionElement,
 } from "@zitadel/components";
 import type {
@@ -8,28 +16,31 @@ import type {
   ZitadelLoginHandlers,
   ZitadelLogoutConfig,
   ZitadelLogoutHandlers,
+  ZitadelMyConfig,
+  ZitadelMyHandlers,
   ZitadelSessionConfig,
   ZitadelSessionHandlers,
 } from "@zitadel/sdk-core/types";
 
 /*
- * Registers <zitadel-login>, <zitadel-logout> and <zitadel-session> in the browser.
+ * Registers <zitadel-login>, <zitadel-logout>, <zitadel-session> and the <zitadel-my-*> account
+ * widgets in the browser.
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
 import {
   component$,
+  Slot,
   createSignal,
   isServer,
   useSignal,
   useVisibleTask$,
+  type JSXOutput,
   type QRL,
   type Signal,
-  type JSXOutput,
 } from "@qwik.dev/core";
 import { sessionGate, sessionStore } from "@zitadel/sdk-core/session";
-
-import { standardAttributes, withDetail } from "@zitadel/sdk-core/types";
+import { standardAttributes, widgetTags, withDetail } from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
   getApi,
@@ -106,6 +117,7 @@ export type {
   ZitadelFlowStepDetail,
   ZitadelSignoutDetail,
   ZitadelSessionErrorDetail,
+  ZitadelProfileUpdateDetail,
 } from "./types.js";
 
 /*
@@ -222,6 +234,7 @@ function loginAttrs(props: ZitadelLoginProps): Attrs {
     purpose: props.purpose ?? "login",
     "flow-name": props.flowName,
     "post-sign-in-url": props.postSignInUrl || undefined,
+    "login-hint": props.loginHint || undefined,
     "force-post-sign-in-url": flag(props.forcePostSignInUrl),
     // Without it a resumed widget would boot with no handle and start a new flow.
     "resume-flow-id": props.resumeFlowId || undefined,
@@ -243,6 +256,8 @@ function logoutAttrs(props: ZitadelLogoutProps): Attrs {
   return {
     ...projectAttrs(props),
     "post-sign-out-url": props.postSignOutUrl || undefined,
+    "profile-url": props.profileUrl || undefined,
+    lang: props.lang,
     theme: props.theme,
   };
 }
@@ -257,11 +272,122 @@ function sessionAttrs(props: ZitadelSessionProps): Attrs {
   return {
     ...projectAttrs(props),
     "post-sign-out-url": props.postSignOutUrl || undefined,
+    lang: props.lang,
     heading: props.heading,
     "logout-label": props.logoutLabel,
     variant: props.variant,
     theme: props.theme,
     "suppress-header": flag(props.suppressHeader),
+  };
+}
+
+/**
+ * What one `<zitadel-my-*>` wrapper is made of.
+ *
+ * Every `<zitadel-my-*>` element shares its events, so the listeners are written once in
+ * {@link useMyWidget} and an entry names only what differs.
+ *
+ * @example
+ * ```ts
+ * const entry: MyWidgetEntry = MY_PROFILE;
+ * ```
+ */
+type MyWidgetEntry = {
+  /**
+   * The custom element the wrapper renders.
+   */
+  readonly tag:
+    | typeof widgetTags.myProfile
+    | typeof widgetTags.myDetails
+    | typeof widgetTags.mySessions
+    | typeof widgetTags.myPassword
+    | typeof widgetTags.myAccounts
+    | typeof widgetTags.myApps
+    | typeof widgetTags.myPasskeys
+    | typeof widgetTags.myDeletion;
+  /**
+   * The string props that are both server-rendered attributes and element properties.
+   */
+  readonly attributes: readonly ("variant" | "theme" | "lang")[];
+};
+
+/**
+ * The entry of the account page.
+ */
+const MY_PROFILE: MyWidgetEntry = {
+  tag: widgetTags.myProfile,
+  attributes: ["variant", "theme", "lang"],
+};
+
+/**
+ * The entry of the details element.
+ */
+const MY_DETAILS: MyWidgetEntry = {
+  tag: widgetTags.myDetails,
+  attributes: ["variant", "theme", "lang"],
+};
+
+/**
+ * The entry of the sessions element.
+ */
+const MY_SESSIONS: MyWidgetEntry = {
+  tag: widgetTags.mySessions,
+  attributes: ["variant", "theme", "lang"],
+};
+
+/**
+ * The entry of the password element.
+ */
+const MY_PASSWORD: MyWidgetEntry = {
+  tag: widgetTags.myPassword,
+  attributes: ["variant", "theme", "lang"],
+};
+
+/**
+ * The entry of the accounts element.
+ */
+const MY_ACCOUNTS: MyWidgetEntry = {
+  tag: widgetTags.myAccounts,
+  attributes: ["variant", "theme", "lang"],
+};
+
+/**
+ * The entry of the apps element.
+ */
+const MY_APPS: MyWidgetEntry = {
+  tag: widgetTags.myApps,
+  attributes: ["variant", "theme", "lang"],
+};
+
+/**
+ * The entry of the passkeys element.
+ */
+const MY_PASSKEYS: MyWidgetEntry = {
+  tag: widgetTags.myPasskeys,
+  attributes: ["variant", "theme", "lang"],
+};
+
+/**
+ * The entry of the deletion element.
+ */
+const MY_DELETION: MyWidgetEntry = {
+  tag: widgetTags.myDeletion,
+  attributes: ["variant", "theme", "lang"],
+};
+
+/**
+ * Builds the server-renderable attributes of a `<zitadel-my-*>` widget.
+ *
+ * @param entry - The entry of the element.
+ * @param props - The widget props.
+ * @returns The attributes, with unset values omitted.
+ */
+function myAttrs(entry: MyWidgetEntry, props: ZitadelMyConfig): Attrs {
+  return {
+    ...projectAttrs(props),
+    ...Object.fromEntries(entry.attributes.map((name) => [name, props[name]])),
+    "suppress-header": flag(props.suppressHeader),
+    "sign-in-url": props.signInUrl || undefined,
   };
 }
 
@@ -314,6 +440,8 @@ function bindLogoutConfig(el: ZitadelLogoutElement, props: ZitadelLogoutProps): 
   setProp(el, "proxyPath", proxyPathAttr(props.project?.proxyPath ?? props.proxyPath));
   setProp(el, "postSignOutUrl", props.postSignOutUrl);
   setProp(el, "theme", props.theme);
+  setProp(el, "locales", props.locales);
+  setProp(el, "lang", props.lang);
 }
 
 /**
@@ -334,6 +462,42 @@ function bindSessionConfig(el: ZitadelSessionElement, props: ZitadelSessionProps
   setProp(el, "variant", props.variant);
   setProp(el, "theme", props.theme);
   setProp(el, "suppressHeader", props.suppressHeader === true);
+  setProp(el, "locales", props.locales);
+  setProp(el, "lang", props.lang);
+}
+
+/**
+ * Applies the configuration of a `<zitadel-my-*>` element to it as DOM properties.
+ *
+ * This is the only place property-only config, such as the project handle, reaches the widget.
+ * It runs in the `ref` callback at mount and again in the visible task whenever a prop changes.
+ *
+ * @param el - The widget element.
+ * @param entry - The entry of the element.
+ * @param props - The props to apply.
+ */
+function bindMyConfig(
+  el:
+    | ZitadelMyProfileElement
+    | ZitadelMyDetailsElement
+    | ZitadelMySessionsElement
+    | ZitadelMyPasswordElement
+    | ZitadelMyAccountsElement
+    | ZitadelMyAppsElement
+    | ZitadelMyPasskeysElement
+    | ZitadelMyDeletionElement,
+  entry: MyWidgetEntry,
+  props: ZitadelMyConfig,
+): void {
+  setProp(el, "project", props.project);
+  setProp(el, "projectId", props.project?.projectId ?? props.projectId);
+  setProp(el, "proxyPath", proxyPathAttr(props.project?.proxyPath ?? props.proxyPath));
+  for (const name of entry.attributes) {
+    setProp(el, name, props[name]);
+  }
+  setProp(el, "locales", props.locales);
+  setProp(el, "suppressHeader", props.suppressHeader === true);
+  setProp(el, "signInUrl", props.signInUrl);
 }
 
 /**
@@ -567,7 +731,9 @@ export const ZitadelLogout = component$<ZitadelLogoutProps>((props) => {
         bindLogoutConfig(el, props);
       }}
       {...logoutAttrs(props)}
-    />
+    >
+      <Slot />
+    </zitadel-logout>
   );
 });
 
@@ -644,7 +810,615 @@ export const ZitadelSession = component$<ZitadelSessionProps>((props) => {
         bindSessionConfig(el, props);
       }}
       {...sessionAttrs(props)}
-    />
+    >
+      <Slot />
+    </zitadel-session>
+  );
+});
+
+/**
+ * The props of {@link ZitadelMyProfile}.
+ *
+ * It combines the shared configuration from `@zitadel/sdk-core`, the standard HTML attributes, the
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$` QRL callbacks, and `ref`.
+ *
+ * Supply the project through `project` (the project handle that {@link configureZitadel}
+ * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
+ * is present, and the handle wins when both are set.
+ *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMyProfileProps = { project, variant: "page" };
+ * ```
+ */
+export type ZitadelMyProfileProps = ZitadelMyConfig &
+  ZitadelWidgetAttributes &
+  Qrlify<ZitadelMyHandlers> & {
+    /**
+     * A signal that receives the underlying `<zitadel-my-profile>` element once it mounts.
+     *
+     * Use it for code that needs the element itself. The value is `undefined` until the element
+     * mounts, and on the server. Left unset, nothing is exposed.
+     */
+    readonly ref?: Signal<ZitadelMyProfileElement | undefined>;
+  };
+
+/**
+ * The props of {@link ZitadelMyDetails}.
+ *
+ * It combines the shared configuration from `@zitadel/sdk-core`, the standard HTML attributes, the
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$` QRL callbacks, and `ref`.
+ *
+ * Supply the project through `project` (the project handle that {@link configureZitadel}
+ * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
+ * is present, and the handle wins when both are set.
+ *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMyDetailsProps = { project, variant: "page" };
+ * ```
+ */
+export type ZitadelMyDetailsProps = ZitadelMyConfig &
+  ZitadelWidgetAttributes &
+  Qrlify<ZitadelMyHandlers> & {
+    /**
+     * A signal that receives the underlying `<zitadel-my-details>` element once it mounts.
+     *
+     * Use it for code that needs the element itself. The value is `undefined` until the element
+     * mounts, and on the server. Left unset, nothing is exposed.
+     */
+    readonly ref?: Signal<ZitadelMyDetailsElement | undefined>;
+  };
+
+/**
+ * The props of {@link ZitadelMySessions}.
+ *
+ * It combines the shared configuration from `@zitadel/sdk-core`, the standard HTML attributes, the
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$` QRL callbacks, and `ref`.
+ *
+ * Supply the project through `project` (the project handle that {@link configureZitadel}
+ * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
+ * is present, and the handle wins when both are set.
+ *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMySessionsProps = { project, variant: "page" };
+ * ```
+ */
+export type ZitadelMySessionsProps = ZitadelMyConfig &
+  ZitadelWidgetAttributes &
+  Qrlify<ZitadelMyHandlers> & {
+    /**
+     * A signal that receives the underlying `<zitadel-my-sessions>` element once it mounts.
+     *
+     * Use it for code that needs the element itself. The value is `undefined` until the element
+     * mounts, and on the server. Left unset, nothing is exposed.
+     */
+    readonly ref?: Signal<ZitadelMySessionsElement | undefined>;
+  };
+
+/**
+ * The props of {@link ZitadelMyPassword}.
+ *
+ * It combines the shared configuration from `@zitadel/sdk-core`, the standard HTML attributes, the
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$` QRL callbacks, and `ref`.
+ *
+ * Supply the project through `project` (the project handle that {@link configureZitadel}
+ * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
+ * is present, and the handle wins when both are set.
+ *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMyPasswordProps = { project, variant: "page" };
+ * ```
+ */
+export type ZitadelMyPasswordProps = ZitadelMyConfig &
+  ZitadelWidgetAttributes &
+  Qrlify<ZitadelMyHandlers> & {
+    /**
+     * A signal that receives the underlying `<zitadel-my-password>` element once it mounts.
+     *
+     * Use it for code that needs the element itself. The value is `undefined` until the element
+     * mounts, and on the server. Left unset, nothing is exposed.
+     */
+    readonly ref?: Signal<ZitadelMyPasswordElement | undefined>;
+  };
+
+/**
+ * The props of {@link ZitadelMyAccounts}.
+ *
+ * It combines the shared configuration from `@zitadel/sdk-core`, the standard HTML attributes, the
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$` QRL callbacks, and `ref`.
+ *
+ * Supply the project through `project` (the project handle that {@link configureZitadel}
+ * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
+ * is present, and the handle wins when both are set.
+ *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMyAccountsProps = { project, variant: "page" };
+ * ```
+ */
+export type ZitadelMyAccountsProps = ZitadelMyConfig &
+  ZitadelWidgetAttributes &
+  Qrlify<ZitadelMyHandlers> & {
+    /**
+     * A signal that receives the underlying `<zitadel-my-accounts>` element once it mounts.
+     *
+     * Use it for code that needs the element itself. The value is `undefined` until the element
+     * mounts, and on the server. Left unset, nothing is exposed.
+     */
+    readonly ref?: Signal<ZitadelMyAccountsElement | undefined>;
+  };
+
+/**
+ * The props of {@link ZitadelMyApps}.
+ *
+ * It combines the shared configuration from `@zitadel/sdk-core`, the standard HTML attributes, the
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$` QRL callbacks, and `ref`.
+ *
+ * Supply the project through `project` (the project handle that {@link configureZitadel}
+ * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
+ * is present, and the handle wins when both are set.
+ *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMyAppsProps = { project, variant: "page" };
+ * ```
+ */
+export type ZitadelMyAppsProps = ZitadelMyConfig &
+  ZitadelWidgetAttributes &
+  Qrlify<ZitadelMyHandlers> & {
+    /**
+     * A signal that receives the underlying `<zitadel-my-apps>` element once it mounts.
+     *
+     * Use it for code that needs the element itself. The value is `undefined` until the element
+     * mounts, and on the server. Left unset, nothing is exposed.
+     */
+    readonly ref?: Signal<ZitadelMyAppsElement | undefined>;
+  };
+
+/**
+ * The props of {@link ZitadelMyPasskeys}.
+ *
+ * It combines the shared configuration from `@zitadel/sdk-core`, the standard HTML attributes, the
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$` QRL callbacks, and `ref`.
+ *
+ * Supply the project through `project` (the project handle that {@link configureZitadel}
+ * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
+ * is present, and the handle wins when both are set.
+ *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMyPasskeysProps = { project, variant: "page" };
+ * ```
+ */
+export type ZitadelMyPasskeysProps = ZitadelMyConfig &
+  ZitadelWidgetAttributes &
+  Qrlify<ZitadelMyHandlers> & {
+    /**
+     * A signal that receives the underlying `<zitadel-my-passkeys>` element once it mounts.
+     *
+     * Use it for code that needs the element itself. The value is `undefined` until the element
+     * mounts, and on the server. Left unset, nothing is exposed.
+     */
+    readonly ref?: Signal<ZitadelMyPasskeysElement | undefined>;
+  };
+
+/**
+ * The props of {@link ZitadelMyDeletion}.
+ *
+ * It combines the shared configuration from `@zitadel/sdk-core`, the standard HTML attributes, the
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$` QRL callbacks, and `ref`.
+ *
+ * Supply the project through `project` (the project handle that {@link configureZitadel}
+ * returns), or through the discrete `projectId` and `proxyPath` props. The widget uses whichever
+ * is present, and the handle wins when both are set.
+ *
+ * A callback may return a promise, but the widget does not wait for it: each handler is a Qwik QRL
+ * that loads lazily, so the widget can navigate before the handler has run, and async work the
+ * callback starts can be cut off when the page changes.
+ *
+ * @example
+ * ```tsx
+ * const props: ZitadelMyDeletionProps = { project, variant: "page" };
+ * ```
+ */
+export type ZitadelMyDeletionProps = ZitadelMyConfig &
+  ZitadelWidgetAttributes &
+  Qrlify<ZitadelMyHandlers> & {
+    /**
+     * A signal that receives the underlying `<zitadel-my-deletion>` element once it mounts.
+     *
+     * Use it for code that needs the element itself. The value is `undefined` until the element
+     * mounts, and on the server. Left unset, nothing is exposed.
+     */
+    readonly ref?: Signal<ZitadelMyDeletionElement | undefined>;
+  };
+
+/**
+ * Sets up the state every `<zitadel-my-*>` wrapper shares. Call it only from a component body.
+ *
+ * The element itself and its listeners stay in each component's JSX, because Qwik compiles the
+ * `on...$` handlers of a statically written tag only.
+ *
+ * @param entry - The entry of the element.
+ * @param props - The widget props.
+ * @returns The standard attributes, the server-rendered attributes and the `ref` callback.
+ * @example
+ * ```ts
+ * const { attributes, config, ref } = useMyWidget<ZitadelMyProfileElement, ZitadelMyProfileProps>(MY_PROFILE, props);
+ * ```
+ */
+function useMyWidget<
+  E extends
+    | ZitadelMyProfileElement
+    | ZitadelMyDetailsElement
+    | ZitadelMySessionsElement
+    | ZitadelMyPasswordElement
+    | ZitadelMyAccountsElement
+    | ZitadelMyAppsElement
+    | ZitadelMyPasskeysElement
+    | ZitadelMyDeletionElement,
+  P extends ZitadelMyConfig & ZitadelWidgetAttributes & { readonly ref?: Signal<E | undefined> },
+>(entry: MyWidgetEntry, props: P) {
+  // The standard HTML attributes are the only extra props the element takes.
+  const attributes = standardAttributes(props);
+  const host = useSignal<E>();
+  // biome-ignore lint/correctness/noQwikUseVisibleTask: wrapping a web component needs an imperative mount task to set DOM properties and wire native listeners Qwik's declarative APIs cannot express.
+  useVisibleTask$(
+    ({ track }) => {
+      const el = track(() => host.value);
+      if (!el) {
+        return;
+      }
+      track(() => ({ ...props }));
+      bindMyConfig(el, entry, props);
+    },
+    { strategy: "document-ready" },
+  );
+  return {
+    attributes,
+    config: myAttrs(entry, props),
+    ref: (el: E) => {
+      host.value = el;
+      if (props.ref) {
+        props.ref.value = el;
+      }
+      bindMyConfig(el, entry, props);
+    },
+  };
+}
+
+/**
+ * Renders the `<zitadel-my-profile>` widget: the signed-in user's account page.
+ *
+ * The widget shows who is signed in and the account tabs, and says so when nobody is signed in.
+ * Its `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events reach
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$`.
+ *
+ * Like {@link ZitadelLogin}, the element's attribute-backed config rides in the server-rendered
+ * markup. The property-only config is applied in the browser.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyProfile } from "@zitadel/sdk-qwik";
+ *
+ * export default () => <ZitadelMyProfile project={project} variant="page" />;
+ * ```
+ *
+ * @see {@link ZitadelMyProfileProps}
+ */
+export const ZitadelMyProfile = component$<ZitadelMyProfileProps>((props) => {
+  const { attributes, config, ref } = useMyWidget<ZitadelMyProfileElement, ZitadelMyProfileProps>(
+    MY_PROFILE,
+    props,
+  );
+  return (
+    <zitadel-my-profile
+      {...attributes}
+      onZitadel-signout$={(event) => withDetail(event, props.onSignout$)}
+      onZitadel-session-error$={(event) => withDetail(event, props.onSessionError$)}
+      onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
+      ref={ref}
+      {...config}
+    >
+      <Slot />
+    </zitadel-my-profile>
+  );
+});
+
+/**
+ * Renders the signed-in user's own details as the `<zitadel-my-details>` element.
+ *
+ * The element shows a form with the user's attributes, as far as the user schema lets them be edited.
+ * Its `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events reach
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$`.
+ *
+ * Like {@link ZitadelLogin}, the element's attribute-backed config rides in the server-rendered
+ * markup. The property-only config is applied in the browser.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyDetails } from "@zitadel/sdk-qwik";
+ *
+ * export default () => <ZitadelMyDetails project={project} variant="page" />;
+ * ```
+ *
+ * @see {@link ZitadelMyDetailsProps}
+ */
+export const ZitadelMyDetails = component$<ZitadelMyDetailsProps>((props) => {
+  const { attributes, config, ref } = useMyWidget<ZitadelMyDetailsElement, ZitadelMyDetailsProps>(
+    MY_DETAILS,
+    props,
+  );
+  return (
+    <zitadel-my-details
+      {...attributes}
+      onZitadel-signout$={(event) => withDetail(event, props.onSignout$)}
+      onZitadel-session-error$={(event) => withDetail(event, props.onSessionError$)}
+      onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
+      ref={ref}
+      {...config}
+    >
+      <Slot />
+    </zitadel-my-details>
+  );
+});
+
+/**
+ * Renders the places the signed-in user is signed in as the `<zitadel-my-sessions>` element.
+ *
+ * The element lists each session of the signed-in user and lets the visitor sign each one out.
+ * Its `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events reach
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$`.
+ *
+ * Like {@link ZitadelLogin}, the element's attribute-backed config rides in the server-rendered
+ * markup. The property-only config is applied in the browser.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMySessions } from "@zitadel/sdk-qwik";
+ *
+ * export default () => <ZitadelMySessions project={project} variant="page" />;
+ * ```
+ *
+ * @see {@link ZitadelMySessionsProps}
+ */
+export const ZitadelMySessions = component$<ZitadelMySessionsProps>((props) => {
+  const { attributes, config, ref } = useMyWidget<ZitadelMySessionsElement, ZitadelMySessionsProps>(
+    MY_SESSIONS,
+    props,
+  );
+  return (
+    <zitadel-my-sessions
+      {...attributes}
+      onZitadel-signout$={(event) => withDetail(event, props.onSignout$)}
+      onZitadel-session-error$={(event) => withDetail(event, props.onSessionError$)}
+      onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
+      ref={ref}
+      {...config}
+    >
+      <Slot />
+    </zitadel-my-sessions>
+  );
+});
+
+/**
+ * Renders the password of the signed-in user as the `<zitadel-my-password>` element.
+ *
+ * The element asks for the current password and the new one, and changes the password.
+ * Its `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events reach
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$`.
+ *
+ * Like {@link ZitadelLogin}, the element's attribute-backed config rides in the server-rendered
+ * markup. The property-only config is applied in the browser.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyPassword } from "@zitadel/sdk-qwik";
+ *
+ * export default () => <ZitadelMyPassword project={project} variant="page" />;
+ * ```
+ *
+ * @see {@link ZitadelMyPasswordProps}
+ */
+export const ZitadelMyPassword = component$<ZitadelMyPasswordProps>((props) => {
+  const { attributes, config, ref } = useMyWidget<ZitadelMyPasswordElement, ZitadelMyPasswordProps>(
+    MY_PASSWORD,
+    props,
+  );
+  return (
+    <zitadel-my-password
+      {...attributes}
+      onZitadel-signout$={(event) => withDetail(event, props.onSignout$)}
+      onZitadel-session-error$={(event) => withDetail(event, props.onSessionError$)}
+      onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
+      ref={ref}
+      {...config}
+    >
+      <Slot />
+    </zitadel-my-password>
+  );
+});
+
+/**
+ * Renders the linked accounts of the signed-in user as the `<zitadel-my-accounts>` element.
+ *
+ * The element lists the linked accounts of the signed-in user and unlinks one.
+ * Its `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events reach
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$`.
+ *
+ * Like {@link ZitadelLogin}, the element's attribute-backed config rides in the server-rendered
+ * markup. The property-only config is applied in the browser.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyAccounts } from "@zitadel/sdk-qwik";
+ *
+ * export default () => <ZitadelMyAccounts project={project} variant="page" />;
+ * ```
+ *
+ * @see {@link ZitadelMyAccountsProps}
+ */
+export const ZitadelMyAccounts = component$<ZitadelMyAccountsProps>((props) => {
+  const { attributes, config, ref } = useMyWidget<ZitadelMyAccountsElement, ZitadelMyAccountsProps>(
+    MY_ACCOUNTS,
+    props,
+  );
+  return (
+    <zitadel-my-accounts
+      {...attributes}
+      onZitadel-signout$={(event) => withDetail(event, props.onSignout$)}
+      onZitadel-session-error$={(event) => withDetail(event, props.onSessionError$)}
+      onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
+      ref={ref}
+      {...config}
+    >
+      <Slot />
+    </zitadel-my-accounts>
+  );
+});
+
+/**
+ * Renders the apps the signed-in user let act for them as the `<zitadel-my-apps>` element.
+ *
+ * The element lists the connected apps of the signed-in user and revokes one or all of them.
+ * Its `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events reach
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$`.
+ *
+ * Like {@link ZitadelLogin}, the element's attribute-backed config rides in the server-rendered
+ * markup. The property-only config is applied in the browser.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyApps } from "@zitadel/sdk-qwik";
+ *
+ * export default () => <ZitadelMyApps project={project} variant="page" />;
+ * ```
+ *
+ * @see {@link ZitadelMyAppsProps}
+ */
+export const ZitadelMyApps = component$<ZitadelMyAppsProps>((props) => {
+  const { attributes, config, ref } = useMyWidget<ZitadelMyAppsElement, ZitadelMyAppsProps>(
+    MY_APPS,
+    props,
+  );
+  return (
+    <zitadel-my-apps
+      {...attributes}
+      onZitadel-signout$={(event) => withDetail(event, props.onSignout$)}
+      onZitadel-session-error$={(event) => withDetail(event, props.onSessionError$)}
+      onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
+      ref={ref}
+      {...config}
+    >
+      <Slot />
+    </zitadel-my-apps>
+  );
+});
+
+/**
+ * Renders the passkeys of the signed-in user as the `<zitadel-my-passkeys>` element.
+ *
+ * The element lists the passkeys of the signed-in user and adds or removes them.
+ * Its `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events reach
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$`.
+ *
+ * Like {@link ZitadelLogin}, the element's attribute-backed config rides in the server-rendered
+ * markup. The property-only config is applied in the browser.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyPasskeys } from "@zitadel/sdk-qwik";
+ *
+ * export default () => <ZitadelMyPasskeys project={project} variant="page" />;
+ * ```
+ *
+ * @see {@link ZitadelMyPasskeysProps}
+ */
+export const ZitadelMyPasskeys = component$<ZitadelMyPasskeysProps>((props) => {
+  const { attributes, config, ref } = useMyWidget<ZitadelMyPasskeysElement, ZitadelMyPasskeysProps>(
+    MY_PASSKEYS,
+    props,
+  );
+  return (
+    <zitadel-my-passkeys
+      {...attributes}
+      onZitadel-signout$={(event) => withDetail(event, props.onSignout$)}
+      onZitadel-session-error$={(event) => withDetail(event, props.onSessionError$)}
+      onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
+      ref={ref}
+      {...config}
+    >
+      <Slot />
+    </zitadel-my-passkeys>
+  );
+});
+
+/**
+ * Renders the account deletion of the signed-in user as the `<zitadel-my-deletion>` element.
+ *
+ * The element deletes the account of the signed-in user, after a confirmation.
+ * Its `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update` events reach
+ * `onSignout$`, `onSessionError$` and `onProfileUpdate$`.
+ *
+ * Like {@link ZitadelLogin}, the element's attribute-backed config rides in the server-rendered
+ * markup. The property-only config is applied in the browser.
+ *
+ * @example
+ * ```tsx
+ * import { ZitadelMyDeletion } from "@zitadel/sdk-qwik";
+ *
+ * export default () => <ZitadelMyDeletion project={project} variant="page" />;
+ * ```
+ *
+ * @see {@link ZitadelMyDeletionProps}
+ */
+export const ZitadelMyDeletion = component$<ZitadelMyDeletionProps>((props) => {
+  const { attributes, config, ref } = useMyWidget<ZitadelMyDeletionElement, ZitadelMyDeletionProps>(
+    MY_DELETION,
+    props,
+  );
+  return (
+    <zitadel-my-deletion
+      {...attributes}
+      onZitadel-signout$={(event) => withDetail(event, props.onSignout$)}
+      onZitadel-session-error$={(event) => withDetail(event, props.onSessionError$)}
+      onZitadel-profile-update$={(event) => withDetail(event, props.onProfileUpdate$)}
+      ref={ref}
+      {...config}
+    >
+      <Slot />
+    </zitadel-my-deletion>
   );
 });
 

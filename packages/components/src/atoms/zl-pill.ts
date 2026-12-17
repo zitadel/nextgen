@@ -53,6 +53,9 @@ export class ZlPill extends LitElement {
   }
 }
 
+/**
+ * The manifest of `<zl--pill>`: its attributes, parts, slots and events.
+ */
 export const zlPillManifest: AtomManifest = {
   tag: "zl-pill",
   attrs: ["tone", "href", "aria-label"],

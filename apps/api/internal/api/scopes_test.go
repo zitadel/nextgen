@@ -100,6 +100,24 @@ func TestPersonScopesHaveConsentTextsInTheConsole(t *testing.T) {
 	}
 }
 
+// The account's connected apps word each scope of the API from the component's
+// own locales, because the login's consent step does not ship them: a scope
+// without its default line shows its raw name in the list of apps a person
+// has connected.
+func TestPersonScopesHaveConnectedAppsTextsInTheComponent(t *testing.T) {
+	t.Parallel()
+	person, err := PersonScopes()
+	require.NoError(t, err)
+	for _, language := range []string{"en", "de", "it"} {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "packages", "components", "src", "orchestrator", "locales", language+".ts"))
+		require.NoError(t, err)
+		has := func(key string) bool { return strings.Count(string(raw), strconv.Quote(key)+":") == 1 }
+		for _, scope := range person {
+			assert.True(t, has("account.apps.scope."+scope), "a default line for %s in %s", scope, language)
+		}
+	}
+}
+
 // The scopes a token for the API can be asked to carry are the ones its
 // operations name: a scope an operation names and the document does not
 // declare could never be granted, and the operation never called with a

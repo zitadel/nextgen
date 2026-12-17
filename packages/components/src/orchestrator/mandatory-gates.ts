@@ -29,13 +29,27 @@ import type { CreateFlow201Step } from "@zitadel/api/generated/model";
 import { CONSENT_CHOICE_DATA_ATTRIBUTES, consentChoiceAttributes } from "./consent-choices.js";
 import type { Locale } from "./locales/en.js";
 
+/**
+ * The text that marks the mandatory gates in a flow's markup.
+ */
 export const MANDATORY_GATES_MARKER = "ZL_MANDATORY_GATES";
 
 /** Every atom tag that participates as a named form field. */
 const FIELD_ATOM_TAGS = "zl-field, zl-select, zl-checkbox";
 
+/**
+ * The marker as an HTML comment, which the markup carries.
+ */
 export const mandatoryGatesMarkerComment = `<!--${MANDATORY_GATES_MARKER}-->`;
 
+/**
+ * Puts the mandatory gates of a step into its markup.
+ *
+ * @param html - The markup of the step.
+ * @param step - The step the markup draws.
+ * @param locale - The texts of the language of the element.
+ * @returns The markup with the gates in place.
+ */
 export function patchMandatoryGates(html: string, step: CreateFlow201Step, locale: Locale): string {
   const template = document.createElement("template");
   template.innerHTML = html;

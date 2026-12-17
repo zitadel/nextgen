@@ -7,6 +7,13 @@ import {
 } from "../config.js";
 
 /**
+ * The event the account widgets fire once the server has saved a change to the profile.
+ *
+ * @internal
+ */
+const ZITADEL_PROFILE_UPDATE_EVENT = "zitadel-profile-update";
+
+/**
  * The least a store's snapshot holds: where its read stands. `loading` means no answer has arrived.
  *
  * @internal
@@ -22,6 +29,13 @@ export interface ZitadelStoreSnapshot {
  * One shared browser read: its answer, and the ways to read it again.
  *
  * The store reads when something first subscribes and keeps the answer for the store's life. It
+ * reads again only on `refresh()`; on `zitadel-profile-update`, after a change the page saved; on
+ * sign-out, when another tab of the site signs in or out with the components and when the Back
+ * button restores the page, unless its definition opts out; and once `configureZitadel()` supplies
+ * the project it lacked. A failed read is an answer too: a later subscriber does not read again. A
+ * store whose definition sets `mounted` is released once nothing subscribes, and its next subscriber
+ * reads again. Other tabs and the Back button reach it only on a page that loads
+ * `@zitadel/components`, which fires the event it reads on.
  * reads again only on `refresh()`; on sign-out, when another tab of the site signs in or out with
  * the components or `signOut()`, and when the Back button restores the page, unless its definition
  * opts out; and once `configureZitadel()` supplies the project it lacked. A failed read is an answer too: a later
@@ -160,6 +174,8 @@ export interface ZitadelStoreDefinition<S extends ZitadelStoreSnapshot> {
   /**
    * Whether the store reads again on `zitadel-signout` and `zitadel-session-changed`. Unset, it does,
    * as the session store does. A store that follows the session store instead sets it to `false`.
+   * Every store reads again on `zitadel-profile-update`, since a profile change the page saved
+   * changes what the store holds.
    *
    * @defaultValue `true`
    */
@@ -419,7 +435,8 @@ export function createStore<S extends ZitadelStoreSnapshot>(
 
   /**
    * Starts listening, once per store, for the events that change the answer. A sign-out fires once
-   * the server has ended the session, a session change once another tab signed in or out, and the
+   * the server has ended the session, a session change once another tab signed in or out, a profile
+   * update once the server has saved a change, and the
    * configuration event once a project is known.
    * `zitadel-flow-complete` is not one of them: it fires before the sign-in is exchanged for the
    * session cookie, so a read then would answer signed out. The listeners stay until the store is
@@ -436,6 +453,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
         source.events.addEventListener(type, read);
       }
     }
+    source.events.addEventListener(ZITADEL_PROFILE_UPDATE_EVENT, read);
     source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
   }
 
@@ -450,6 +468,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
       for (const type of sessionEvents) {
         source.events.removeEventListener(type, read);
       }
+      source.events.removeEventListener(ZITADEL_PROFILE_UPDATE_EVENT, read);
       source.events.removeEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
     }
     reads.generation += 1;

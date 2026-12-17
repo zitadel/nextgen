@@ -246,7 +246,7 @@ To test an app that uses this SDK end to end, against a real local Zitadel serve
 
 ## Reading the session in components
 
-`useSession` from `@zitadel/sdk-solid-start/components` is the hook that `sdk-solid` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. It reads the session in the browser only.
+`useSession` from `@zitadel/sdk-solid-start/components` is the hook that `sdk-solid` exports, re-exported here by name together with `sessionStore` and the `ZitadelSession*` types. The account components, `ZitadelMyProfile` and the `ZitadelMy*` section components, come through the same entry. It reads the session in the browser only.
 
 The session hooks read the project only from `configureZitadel()`, and the widget routes above never call it, because they pass `projectId` and `proxyPath` as props. Call it once at the top of `src/entry-client.tsx`, which every page runs in the browser:
 

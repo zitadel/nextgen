@@ -35,6 +35,50 @@ export function safeReturnPath(value: string | null | undefined, base: string): 
 }
 
 /**
+ * `value` as an absolute `http:` or `https:` address, resolved against `base`, or `undefined` when it
+ * does not parse or names another scheme such as `javascript:`. An address the integrator sets is
+ * checked this way before any element links to it or navigates to it.
+ *
+ * @param value - The address the integrator set, absolute or relative to `base`.
+ * @param base - The address a relative `value` is resolved against.
+ * @returns The parsed address, or `undefined` when it is not a web address.
+ */
+export function webAddress(value: string, base: string): URL | undefined {
+  let url: URL;
+  try {
+    url = new URL(value, base);
+  } catch {
+    return undefined;
+  }
+  return url.protocol === "https:" || url.protocol === "http:" ? url : undefined;
+}
+
+/**
+ * The link an account element shows to sign in again: the sign-in page the integrator set, with the
+ * page the visitor is on in its `next` parameter, so the sign-in returns to it.
+ *
+ * Only an `http:` or `https:` address is used, so a `javascript:` value never becomes a link. The
+ * parameters the sign-in page already has are kept, and a relative address is resolved against
+ * `here`.
+ *
+ * @param signInUrl - The sign-in page, absolute or relative to `here`. Empty for no link.
+ * @param here - The address of the page the visitor is on.
+ * @returns The link, or `undefined` when there is no sign-in page or it is not a web address.
+ */
+export function signInAgainHref(signInUrl: string, here: string): string | undefined {
+  if (!signInUrl) {
+    return undefined;
+  }
+  const url = webAddress(signInUrl, here);
+  if (url === undefined) {
+    return undefined;
+  }
+  const current = new URL(here);
+  url.searchParams.set(RETURN_PATH_PARAM, `${current.pathname}${current.search}${current.hash}`);
+  return url.href;
+}
+
+/**
  * The path the page's `next` query parameter names, when it is a safe one to
  * return to ({@link safeReturnPath}).
  */

@@ -23,6 +23,9 @@ import {
 } from "./atoms/index.js";
 import type { AtomManifest } from "./manifest.js";
 
+/**
+ * The manifest of every atom, in the order the registry lists them.
+ */
 export const manifestRegistry: readonly AtomManifest[] = [
   zlAccountManifest,
   zlAlertManifest,
@@ -40,10 +43,21 @@ export const manifestRegistry: readonly AtomManifest[] = [
   zlSsoProvidersManifest,
 ] as const;
 
+/**
+ * Finds the manifest of an atom by its tag.
+ *
+ * @param tag - The tag of the atom, such as `zl-button`.
+ * @returns The manifest, or `undefined` when no atom has the tag.
+ */
 export function findManifest(tag: string): AtomManifest | undefined {
   return manifestRegistry.find((manifest) => manifest.tag === tag);
 }
 
+/**
+ * Lists the tags of every atom the registry knows.
+ *
+ * @returns The tags, in registry order.
+ */
 export function listKnownTags(): readonly string[] {
   return manifestRegistry.map((manifest) => manifest.tag);
 }

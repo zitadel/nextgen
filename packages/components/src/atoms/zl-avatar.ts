@@ -41,6 +41,9 @@ export class ZlAvatar extends LitElement {
   }
 }
 
+/**
+ * The manifest of `<zl--avatar>`: its attributes, parts, slots and events.
+ */
 export const zlAvatarManifest: AtomManifest = {
   tag: "zl-avatar",
   attrs: ["seed"],

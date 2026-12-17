@@ -1,13 +1,22 @@
 /**
- * Orchestrator surface: the `<zitadel-login>`, `<zitadel-logout>`, and
- * `<zitadel-session>` elements and their supporting primitives. Importing this
- * barrel side-effect-registers the elements.
+ * Orchestrator surface: the `<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`,
+ * `<zitadel-my-profile>`, `<zitadel-my-details>`, `<zitadel-my-sessions>`,
+ * `<zitadel-my-password>`, `<zitadel-my-passkeys>`, `<zitadel-my-accounts>` and `<zitadel-my-apps>` elements and their
+ * supporting primitives. Importing this barrel side-effect-registers the elements.
  */
 
 import "../internal/lit-dev-mode.js";
 
 import "./zitadel-login.js";
 import "./zitadel-logout.js";
+import "./zitadel-my-details.js";
+import "./zitadel-my-accounts.js";
+import "./zitadel-my-apps.js";
+import "./zitadel-my-passkeys.js";
+import "./zitadel-my-deletion.js";
+import "./zitadel-my-password.js";
+import "./zitadel-my-sessions.js";
+import "./zitadel-my-profile.js";
 import "./zitadel-session.js";
 
 export {
@@ -17,6 +26,14 @@ export {
   type LoginPreviewState,
 } from "./zitadel-login.js";
 export { ZitadelLogout } from "./zitadel-logout.js";
+export { ZitadelMyDetails } from "./zitadel-my-details.js";
+export { ZitadelMyAccounts } from "./zitadel-my-accounts.js";
+export { ZitadelMyApps } from "./zitadel-my-apps.js";
+export { ZitadelMyPasskeys } from "./zitadel-my-passkeys.js";
+export { ZitadelMyDeletion } from "./zitadel-my-deletion.js";
+export { ZitadelMyPassword } from "./zitadel-my-password.js";
+export { ZitadelMySessions } from "./zitadel-my-sessions.js";
+export { ZitadelMyProfile } from "./zitadel-my-profile.js";
 export { ZitadelSession } from "./zitadel-session.js";
 export {
   applyBrandingTokens,
@@ -44,7 +61,13 @@ export {
 import defaultTemplateSource from "./templates/default.liquid";
 import layoutChromeCssSource from "./templates/layout-chrome.css?inline";
 export { createSanitiser } from "./sanitiser/index.js";
+/**
+ * The default template of the login page, as HTML.
+ */
 export const defaultTemplate: string = defaultTemplateSource;
+/**
+ * The CSS of the page chrome that wraps a flow.
+ */
 export const layoutChromeCss: string = layoutChromeCssSource;
 export { startFlow, submitStep, getCurrentStep } from "./api-client.js";
 export { solveSignupPow } from "./signup-pow.js";

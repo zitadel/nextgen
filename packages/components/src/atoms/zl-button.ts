@@ -62,6 +62,13 @@ export class ZlButton extends LitElement {
 
   @property() accessor label: string | undefined = undefined;
 
+  /**
+   * The accessible name of the button, for a button whose visible label does not say what it acts
+   * on, such as a "Remove" in a list of items. Left unset, the name is the label.
+   */
+  @property({ attribute: "accessible-name" }) accessor accessibleName: string | undefined =
+    undefined;
+
   @property({ attribute: "data-testid" }) accessor testId: string | undefined = undefined;
 
   /**
@@ -96,9 +103,9 @@ export class ZlButton extends LitElement {
     const hierarchy = this.stringOption("hierarchy", this.hierarchy, "primary");
     const size = this.stringOption("size", this.size, "medium");
     const type = this.buttonType();
-    const loading = this.booleanOption("loading", this.loading);
-    const disabled = this.booleanOption("disabled", this.disabled);
-    const block = this.booleanOption("block", this.block);
+    const loading = this.loading;
+    const disabled = this.disabled;
+    const block = this.block;
     const label = this.stringOption("label", this.label);
     const blocked = disabled || loading;
     // If `label` is provided, render the text directly and treat the default
@@ -118,6 +125,7 @@ export class ZlButton extends LitElement {
         type=${type}
         ?disabled=${blocked}
         aria-busy=${loading ? "true" : "false"}
+        aria-label=${this.accessibleName ?? nothing}
         data-testid=${this.nativeButtonTestId() ?? nothing}
         data-state=${this.forcedState ?? nothing}
         @click=${this.handleClick}
@@ -163,10 +171,7 @@ export class ZlButton extends LitElement {
   private activate(event: MouseEvent): void {
     const type = this.buttonType();
     const action = this.buttonAction();
-    if (
-      this.booleanOption("disabled", this.disabled) ||
-      this.booleanOption("loading", this.loading)
-    ) {
+    if (this.disabled || this.loading) {
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
@@ -207,12 +212,11 @@ export class ZlButton extends LitElement {
     }
     return fallback;
   }
-
-  private booleanOption(attribute: string, value: boolean): boolean {
-    return value === true || this.hasAttribute(attribute);
-  }
 }
 
+/**
+ * The manifest of `<zl--button>`: its attributes, parts, slots and events.
+ */
 export const zlButtonManifest: AtomManifest = {
   tag: "zl-button",
   consumes: { action: { kind: "submit", required: false } },
@@ -225,6 +229,7 @@ export const zlButtonManifest: AtomManifest = {
     "disabled",
     "block",
     "label",
+    "accessible-name",
     "data-testid",
   ],
   parts: ["root", "spinner"],

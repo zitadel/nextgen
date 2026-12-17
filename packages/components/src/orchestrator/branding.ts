@@ -20,8 +20,14 @@ import type {
   CreateFlow201BrandingTypography,
 } from "@zitadel/api/generated/model";
 
+/**
+ * The layout a flow asks the page to use.
+ */
 export type FlowLayout = CreateFlow201BrandingLayout;
 
+/**
+ * The colours of one theme side of a branding.
+ */
 export type BrandingPalette = CreateFlow201BrandingThemeLightPalette;
 
 /**
@@ -30,15 +36,27 @@ export type BrandingPalette = CreateFlow201BrandingThemeLightPalette;
  */
 export type BrandingThemeSide = CreateFlow201BrandingThemeLight;
 
+/**
+ * The light and dark theme sides of a branding.
+ */
 export type BrandingTheme = CreateFlow201BrandingTheme;
 
+/**
+ * The fonts of a branding.
+ */
 export type BrandingTypography = CreateFlow201BrandingTypography;
 
+/**
+ * The shape of the controls of a branding, such as their radius and density.
+ */
 export type BrandingShape = CreateFlow201BrandingShape;
 
 /** The published sides a revision offers, in the order the surface prefers them. */
 export type PublishedSides = readonly ResolvableSide[];
 
+/**
+ * A theme side that a page can resolve: light or dark.
+ */
 export type ResolvableSide = "light" | "dark";
 
 /**
@@ -83,6 +101,9 @@ export type Branding = CreateFlow201Branding & {
   attribution?: BrandingAttribution;
 };
 
+/**
+ * Who gets credit for a branding, as the server sends it.
+ */
 export type BrandingAttribution = {
   show_zitadel?: boolean;
   custom_link?: { label: string; href: string };

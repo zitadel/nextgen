@@ -15,7 +15,17 @@
  * classes' reactive properties, and the demo apps typecheck the chain.
  */
 import type React from "react";
-import type { ZitadelLogin, ZitadelLogout, ZitadelSession } from "@zitadel/components";
+import type {
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelMyDetails,
+  ZitadelMyAccounts,
+  ZitadelMyApps,
+  ZitadelMyPassword,
+  ZitadelMySessions,
+  ZitadelMyProfile,
+  ZitadelSession,
+} from "@zitadel/components";
 
 declare module "react" {
   namespace JSX {
@@ -40,6 +50,7 @@ declare module "react" {
           "post-sign-in-url"?: string;
           forcePostSignInUrl?: ZitadelLogin["forcePostSignInUrl"];
           "force-post-sign-in-url"?: boolean;
+          "login-hint"?: string;
           "resume-flow-id"?: string;
           "preview-state"?: ZitadelLogin["previewState"];
           "preview-success-step"?: string;
@@ -60,6 +71,143 @@ declare module "react" {
           "post-sign-out-url"?: string;
           heading?: string;
           "logout-label"?: string;
+          lang?: ZitadelSession["lang"];
+          locales?: ZitadelSession["locales"];
+        };
+      "zitadel-my-profile": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyProfile> & {
+          project?: ZitadelMyProfile["project"];
+          variant?: ZitadelMyProfile["variant"];
+          theme?: ZitadelMyProfile["theme"];
+          suppressHeader?: ZitadelMyProfile["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMyProfile["lang"];
+          locales?: ZitadelMyProfile["locales"];
+          signInUrl?: ZitadelMyProfile["signInUrl"];
+          "sign-in-url"?: string;
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
+        };
+      "zitadel-my-details": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyDetails> & {
+          embedded?: ZitadelMyDetails["embedded"];
+          project?: ZitadelMyDetails["project"];
+          variant?: ZitadelMyDetails["variant"];
+          theme?: ZitadelMyDetails["theme"];
+          suppressHeader?: ZitadelMyDetails["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMyDetails["lang"];
+          locales?: ZitadelMyDetails["locales"];
+          signInUrl?: ZitadelMyDetails["signInUrl"];
+          "sign-in-url"?: string;
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
+        };
+      "zitadel-my-accounts": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyAccounts> & {
+          embedded?: ZitadelMyAccounts["embedded"];
+          project?: ZitadelMyAccounts["project"];
+          variant?: ZitadelMyAccounts["variant"];
+          theme?: ZitadelMyAccounts["theme"];
+          suppressHeader?: ZitadelMyAccounts["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMyAccounts["lang"];
+          locales?: ZitadelMyAccounts["locales"];
+          signInUrl?: ZitadelMyAccounts["signInUrl"];
+          "sign-in-url"?: string;
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
+        };
+      "zitadel-my-apps": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyApps> & {
+          embedded?: ZitadelMyApps["embedded"];
+          project?: ZitadelMyApps["project"];
+          variant?: ZitadelMyApps["variant"];
+          theme?: ZitadelMyApps["theme"];
+          suppressHeader?: ZitadelMyApps["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMyApps["lang"];
+          locales?: ZitadelMyApps["locales"];
+          signInUrl?: ZitadelMyApps["signInUrl"];
+          "sign-in-url"?: string;
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
+        };
+      "zitadel-my-passkeys": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyPasskeys> & {
+          embedded?: ZitadelMyPasskeys["embedded"];
+          project?: ZitadelMyPasskeys["project"];
+          variant?: ZitadelMyPasskeys["variant"];
+          theme?: ZitadelMyPasskeys["theme"];
+          suppressHeader?: ZitadelMyPasskeys["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMyPasskeys["lang"];
+          locales?: ZitadelMyPasskeys["locales"];
+          signInUrl?: ZitadelMyPasskeys["signInUrl"];
+          "sign-in-url"?: string;
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
+        };
+      "zitadel-my-deletion": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyDeletion> & {
+          embedded?: ZitadelMyDeletion["embedded"];
+          project?: ZitadelMyDeletion["project"];
+          variant?: ZitadelMyDeletion["variant"];
+          theme?: ZitadelMyDeletion["theme"];
+          suppressHeader?: ZitadelMyDeletion["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMyDeletion["lang"];
+          locales?: ZitadelMyDeletion["locales"];
+          signInUrl?: ZitadelMyDeletion["signInUrl"];
+          "sign-in-url"?: string;
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
+        };
+      "zitadel-my-password": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMyPassword> & {
+          embedded?: ZitadelMyPassword["embedded"];
+          project?: ZitadelMyPassword["project"];
+          variant?: ZitadelMyPassword["variant"];
+          theme?: ZitadelMyPassword["theme"];
+          suppressHeader?: ZitadelMyPassword["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMyPassword["lang"];
+          locales?: ZitadelMyPassword["locales"];
+          signInUrl?: ZitadelMyPassword["signInUrl"];
+          "sign-in-url"?: string;
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
+        };
+      "zitadel-my-sessions": React.HTMLAttributes<HTMLElement> &
+        React.RefAttributes<ZitadelMySessions> & {
+          embedded?: ZitadelMySessions["embedded"];
+          project?: ZitadelMySessions["project"];
+          variant?: ZitadelMySessions["variant"];
+          theme?: ZitadelMySessions["theme"];
+          suppressHeader?: ZitadelMySessions["suppressHeader"];
+          "suppress-header"?: boolean;
+          lang?: ZitadelMySessions["lang"];
+          locales?: ZitadelMySessions["locales"];
+          signInUrl?: ZitadelMySessions["signInUrl"];
+          "sign-in-url"?: string;
+          "project-id"?: string;
+          "proxy-path"?: string;
+          "publishable-key"?: string;
+          url?: string;
         };
       "zitadel-logout": React.HTMLAttributes<HTMLElement> &
         React.RefAttributes<ZitadelLogout> & {
@@ -70,6 +218,9 @@ declare module "react" {
           "publishable-key"?: string;
           url?: string;
           "post-sign-out-url"?: string;
+          "profile-url"?: string;
+          lang?: ZitadelLogout["lang"];
+          locales?: ZitadelLogout["locales"];
         };
     }
   }

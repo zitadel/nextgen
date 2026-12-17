@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it as base } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it as base, vi } from "vitest";
 
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -297,13 +297,14 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector("zl-page-shell")).toBeNull();
   });
 
-  it("shows the error when the session cannot be read", async () => {
+  it("shows the error and still offers Sign out when the session cannot be read", async () => {
     sessionStatus = 500;
     const element = mount();
     await flush(element);
     expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
       "Could not load the session. Please try again.",
     );
+    expect(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]')).not.toBeNull();
   });
 
   it("clears the load error once a later read succeeds", async () => {
@@ -495,6 +496,40 @@ describe("<zitadel-session>", () => {
     expect(projectOf(getLog[0] ?? "")).toBe("test");
   });
 
+  it("shows the signed-out message in place of the heading and the button", async () => {
+    server.use(
+      http.get(`${API_BASE}/api/v1/sessions/me`, () => {
+        return HttpResponse.json(
+          { code: "auth.unauthorized", message: "Missing or invalid session token." },
+          { status: 401 },
+        );
+      }),
+    );
+    const element = mount();
+    await flush(element);
+    expect(element.shadowRoot?.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      "You are not signed in.",
+    );
+    expect(element.shadowRoot?.querySelector(".title")).toBeNull();
+    expect(element.shadowRoot?.querySelector("zl-button")).toBeNull();
+  });
+
+  it("forgets the identity after Sign out, in the status region that was already there", async () => {
+    const element = mount();
+    await flush(element);
+    const status = shadowQuery<HTMLElement>(element, '[role="status"]');
+    expect(status.textContent?.trim()).toBe("");
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+    await new Promise((resolve) => setTimeout(resolve, 32));
+    await element.updateComplete;
+
+    expect(status.isConnected).toBe(true);
+    expect(status.textContent?.trim()).toBe("You are not signed in.");
+    expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+    expect(element.shadowRoot?.querySelector("zl-button")).toBeNull();
+  });
+
   // One host's cookie reaches every app on it, so the session it holds may be
   // another project's: the server refuses it, or an older one answers for it.
   it.each([
@@ -505,6 +540,7 @@ describe("<zitadel-session>", () => {
     const element = mount();
     await flush(element);
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
+    expect(element.shadowRoot?.querySelector("zl-button")).toBeNull();
   });
 
   it("suppress-header visually hides the heading but keeps it accessible", async () => {
@@ -532,6 +568,54 @@ describe("<zitadel-session>", () => {
     expect(element.suppressHeader).toBe(false);
     expect(shadowQuery<HTMLElement>(element, ".title").classList.contains("sr-only")).toBe(false);
     expect(shadowQuery<HTMLElement>(element, ".identity").getAttribute("slot")).toBe("header");
+  });
+
+  it("shows the heading and the sign-out label in the language of lang", async () => {
+    const element = mount('<zitadel-session lang="de"></zitadel-session>');
+    await flush(element);
+    await vi.waitFor(() => {
+      expect(shadowQuery<HTMLElement>(element, ".title").textContent?.trim()).toBe(
+        "Angemeldet als",
+      );
+    });
+    const out = shadowQuery<HTMLElement>(
+      element,
+      'zl-button[data-testid="zitadel-session-logout"]',
+    );
+    expect(out.getAttribute("label")).toBe("Abmelden");
+  });
+
+  it("shows the sign-out failure in the language of lang", async () => {
+    server.use(http.delete(`${API_BASE}/api/v1/sessions/me`, () => HttpResponse.error()));
+    const element = mount('<zitadel-session lang="de"></zitadel-session>');
+    await flush(element);
+
+    activate(shadowQuery(element, 'zl-button[data-testid="zitadel-session-logout"]'));
+
+    await vi.waitFor(() => {
+      expect(shadowQuery<HTMLElement>(element, ".error").textContent?.trim()).toBe(
+        "Abmelden fehlgeschlagen. Bitte versuche es erneut.",
+      );
+    });
+  });
+
+  it("keeps an explicit heading over the translation", async () => {
+    const element = mount('<zitadel-session lang="de" heading="Willkommen"></zitadel-session>');
+    await flush(element);
+    expect(shadowQuery<HTMLElement>(element, ".title").textContent?.trim()).toBe("Willkommen");
+  });
+
+  it("takes the sign-out label from locales", async () => {
+    const element = mount();
+    element.locales = { en: { "signed-in.logout": "Leave" } };
+    await flush(element);
+    await vi.waitFor(() => {
+      const out = shadowQuery<HTMLElement>(
+        element,
+        'zl-button[data-testid="zitadel-session-logout"]',
+      );
+      expect(out.getAttribute("label")).toBe("Leave");
+    });
   });
 
   it("renders a single primary Sign out action", async () => {
@@ -721,15 +805,11 @@ describe("<zitadel-session>", () => {
   });
 
   // On a shared host the cookie may hold another project's session (the
-  // Console's, on localhost), whether the identity read found it or the cookie
-  // changed since (the Console signed in, in another tab). Signing out of this
+  // Console's, on localhost) since the identity read (the Console signed in, in
+  // another tab). Signing out of this
   // app sends the revoke in its own project, which the server refuses: that
   // session stays, and sign-out completes.
-  it.each([
-    ["the identity read found it", () => (sessionStatus = 403)],
-    ["the cookie changed after the identity read", () => undefined],
-  ])("leaves another project's session alone on Sign out when %s", async (_label, arrange) => {
-    arrange();
+  it("leaves another project's session alone on Sign out when the cookie changed", async () => {
     revokeStatus = 403;
     const loc = stubLocation();
     const element = mount();

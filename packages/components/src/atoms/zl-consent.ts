@@ -466,6 +466,9 @@ export class ZlConsent extends FormAtom {
   }
 }
 
+/**
+ * The manifest of `<zl--consent>`: its attributes, parts, slots and events.
+ */
 export const zlConsentManifest: AtomManifest = {
   tag: "zl-consent",
   attrs: [

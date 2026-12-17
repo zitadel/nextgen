@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { PublishSchemaBody } from "@zitadel/api/generated/endpoints/zitadelNextGen.zod";
 import { describe, expect, it } from "vitest";
 
@@ -11,6 +14,18 @@ import {
 } from "./defaults";
 
 describe("default config rendering", () => {
+  it.each(["centered", "minimal"])(
+    "gives the %s design the message of an incomplete field",
+    (design) => {
+      const source = readFileSync(
+        join(import.meta.dirname, "..", "defaults", "branding", design, "login.liquid"),
+        "utf8",
+      );
+
+      expect(source).toContain(`bad-input-message="{{ 'error.incomplete_value' | t }}"`);
+    },
+  );
+
   it("trims the schema base when rendering the default user schema URL", () => {
     expect(defaultHumanUserSchemaUrl("https://example.test/api/schemas///")).toBe(
       "https://example.test/api/schemas/default-human-user.json",

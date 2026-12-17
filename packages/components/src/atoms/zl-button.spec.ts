@@ -88,6 +88,16 @@ describe("<zl-button> rendering (jsdom)", () => {
     expect(detail).toEqual({ action: null });
   });
 
+  it("enables the inner button again when disabled is taken back", async () => {
+    const el = mount(`<zl-button label="Next"></zl-button>`);
+    el.disabled = true;
+    await el.updateComplete;
+    el.disabled = false;
+    await el.updateComplete;
+
+    expect(el.shadowRoot?.querySelector("button")?.disabled).toBe(false);
+  });
+
   it("suppresses zl-submit while disabled", async () => {
     const el = mount(`<zl-button label="Next" action="go" disabled></zl-button>`);
     await el.updateComplete;

@@ -18,8 +18,11 @@
     variant,
     theme,
     suppressHeader,
+    lang,
+    locales,
     onSignout,
     onSessionError,
+    children,
     ...rest
   }: ZitadelSessionProps = $props();
 
@@ -74,6 +77,8 @@
   url={project?.url}
   publishable-key={project?.publishableKey}
   post-sign-out-url={postSignOutUrl || undefined}
+  lang={lang}
+  locales={onClient(locales)}
   {...serverOnly({
     heading,
     'logout-label': logoutLabel,
@@ -81,7 +86,7 @@
     theme,
     'suppress-header': flag(suppressHeader)
   })}
-></zitadel-session>
+>{@render children?.()}</zitadel-session>
 
 <!--
   @component

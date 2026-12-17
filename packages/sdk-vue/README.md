@@ -81,9 +81,11 @@ The signed-in session card is `<ZitadelSession :project="project" />` (exported 
 | `proxyPath` | `string` | `"/__nextgen"` | Login, Logout, Session | Same-origin path the widget calls. |
 | `purpose` | `ZitadelFlowPurpose` | `"login"` | Login | Flow purpose. |
 | `flowName` | `string` | unset | Login | Runs the flow definition with this `name`; unset runs the project's default flow for the purpose. |
+| `loginHint` | `string` | unset | Login | The login name the identifier field starts with on the first step, such as the address the visitor signed in with before. A `login_hint` query parameter of the page wins over it, and nothing is submitted until the visitor continues. |
 | `postSignInUrl` | `string` | unset | Login | Where to navigate after a completed sign-in. When the page's `next` query parameter names a path on the same origin, as the server SDKs' middleware sets it for a signed-out visit to a protected route, the widget returns there instead. |
 | `forcePostSignInUrl` | `boolean` | `false` | Login | Navigates to `postSignInUrl` even when the page's `next` query parameter names a path, for a page that uses `next` for something of its own. |
 | `postSignOutUrl` | `string` | unset | Logout, Session | Where to navigate after sign-out. |
+| `profileUrl` | `string` | unset | Logout | The account page the user menu links to as "Manage account". Only an `http:` or `https:` address is used; any other value shows no link. |
 | `resumeFlowId` | `string` or `null` | unset | Login | An existing flow's id to resume instead of starting a new flow; unset, `null` or `""` falls back to the `flow` query parameter, and an id that no longer resolves starts a new flow. |
 | `variant` | `"widget"` or `"page"` | `"widget"` | Login, Session | `widget` is content-sized and paints no page chrome; `page` claims the viewport, paints the surface background and loads the brand font, and on Login focuses the first field. |
 | `theme` | `"light"`, `"dark"` or `"auto"` | unset | Login, Logout, Session | Colour mode. Unset follows the tenant's branding theme on Login, then the variant default (`dark` for `page`, `auto` for `widget`); Logout defaults to `auto`. `auto` follows `prefers-color-scheme`. |
@@ -209,9 +211,13 @@ const { status, user } = useUser();
 </template>
 ```
 
+## Account components
+
+`ZitadelMyProfile` renders the account page of the signed-in user. Its tabs are the seven section components, `ZitadelMyDetails`, `ZitadelMySessions`, `ZitadelMyPassword`, `ZitadelMyAccounts`, `ZitadelMyApps`, `ZitadelMyPasskeys` and `ZitadelMyDeletion`, and each of them also renders on its own. Nest the sections inside the page to choose its tabs and their order; with no nested section the page shows the registry's tabs. Every one takes the project handle as `project`, or `projectId` and `proxyPath`, plus `lang`, `locales`, `signInUrl`, `variant`, `theme` and `suppressHeader`. They fire `zitadel-signout`, `zitadel-session-error` and `zitadel-profile-update`, which reach `onSignout`, `onSessionError` and `onProfileUpdate`. The profile-update detail is `{ section, action }`, the `ZitadelProfileUpdateDetail` type.
+
 ## Standard HTML attributes
 
-`ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` also take the standard HTML attributes (`class`, `style`, `id`, `title`, `slot`, `hidden`, `role`, `tabindex`, `data-*` and `aria-*`) and pass them to the widget element, so you can position, style and label the widget without an extra wrapper element. Nothing else reaches the element: any other prop is ignored.
+`ZitadelLogin`, `ZitadelLogout`, `ZitadelSession` and every `ZitadelMy*` component also take the standard HTML attributes (`class`, `style`, `id`, `title`, `slot`, `hidden`, `role`, `tabindex`, `data-*` and `aria-*`) and pass them to the widget element, so you can position, style and label the widget without an extra wrapper element. Nothing else reaches the element: any other prop is ignored.
 
 ```vue
 <ZitadelLogin :project="project" class="login" data-testid="login" aria-label="Sign in" />

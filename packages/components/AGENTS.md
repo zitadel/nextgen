@@ -1,7 +1,8 @@
 # Agent Instructions — `packages/components`
 
 The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
-(`<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`). Consumer docs:
+(`<zitadel-login>`, `<zitadel-logout>`, `<zitadel-session>`,
+`<zitadel-my-profile>`). Consumer docs:
 [`README.md`](README.md). To add an atom, follow the recipe in
 [`apps/storybook/AGENTS.md`](../../apps/storybook/AGENTS.md).
 
@@ -45,6 +46,8 @@ The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
   property: `undefined` toggles on every render, and wrappers assign
   `undefined` for unset props where TypeScript cannot see it.
 - Never call `CSS.escape` in runtime code: jsdom does not ship it.
+- No layout shift: a confirm, message or busy state replaces content inside the box already there.
+  Some account sections still break this (my-profile docs, known limits).
 - Atom CSS references `var(--zl-*)`; a Lit `css` template uses the `t` helper
   (`src/styles/tokens.ts`). New tokens belong in `@zitadel/design-tokens`.
 - A new attribute or part on an atom goes into its manifest
@@ -52,6 +55,7 @@ The Lit atoms (`<zl-*>`) and the orchestrators under `src/orchestrator/`
   from `manifestRegistry`, so an unlisted part is unreachable.
 - Never mutate `innerHTML`; only the orchestrator renders Liquid output, with
   `unsafeHTML` inside `render()`.
+- Account actions use `<zl-button>` with `hierarchy` and `size`, never a hand-styled native `<button>`.
 - Coordinate before adding a `template` accessor to `<zitadel-login>`: it
   changes the public surface.
 - `src/server.ts` is what the package root resolves to on edge runtimes
@@ -115,8 +119,9 @@ test; a warm `.vitest` cache brings that down to seconds.
 
 ## Build
 
-`tsdown.config.ts` keeps `lit`, `@lit/task`, `liquidjs`, `dompurify` and `lucide` external
-in the library build so consumers share one copy; never bundle them there.
+`tsdown.config.ts` keeps `lit`, `@lit/task`, `liquidjs`, `dompurify`, `lucide` and `bowser` external
+in the library build so consumers share one copy; never bundle them there. The standalone build
+inlines all of them.
 
 ## Bundle size
 

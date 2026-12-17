@@ -1,9 +1,18 @@
 /*
- * Registers <zitadel-login>, <zitadel-logout> and <zitadel-session> in the browser.
+ * Registers <zitadel-login>, <zitadel-logout>, <zitadel-session> and the <zitadel-my-*> account
+ * widgets in the browser.
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
 
+export { default as ZitadelMyDetails } from "./ZitadelMyDetails.svelte";
+export { default as ZitadelMyPassword } from "./ZitadelMyPassword.svelte";
+export { default as ZitadelMyAccounts } from "./ZitadelMyAccounts.svelte";
+export { default as ZitadelMyApps } from "./ZitadelMyApps.svelte";
+export { default as ZitadelMyPasskeys } from "./ZitadelMyPasskeys.svelte";
+export { default as ZitadelMyDeletion } from "./ZitadelMyDeletion.svelte";
+export { default as ZitadelMySessions } from "./ZitadelMySessions.svelte";
+export { default as ZitadelMyProfile } from "./ZitadelMyProfile.svelte";
 export { default as ZitadelLogin } from "./ZitadelLogin.svelte";
 export { default as ZitadelLogout } from "./ZitadelLogout.svelte";
 export { default as ZitadelSession } from "./ZitadelSession.svelte";

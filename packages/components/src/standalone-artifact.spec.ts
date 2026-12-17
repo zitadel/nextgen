@@ -43,6 +43,7 @@ describe("standalone artifact", () => {
       [],
     );
     expect(findArtifactViolations(`const m = await import("@zitadel/config");\n`)).not.toEqual([]);
+    expect(findArtifactViolations("const m = await import(`bowser`);\n")).not.toEqual([]);
     expect(
       findArtifactViolations(
         `import { x } from "./chunk.mjs";\nimport "/abs.mjs";\nconst d = await import("./lazy.mjs");\n`,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { exportpartsFor, stampExportparts } from "./exportparts.js";
+import { atomPartNames, exportpartsFor, stampExportparts } from "./exportparts.js";
 
 describe("exportparts forwarding map", () => {
   it("derives <atom>-<part> mappings from the manifest registry", () => {
@@ -8,6 +8,11 @@ describe("exportparts forwarding map", () => {
     expect(exportpartsFor("zl-field")).toContain("error: field-error");
     expect(exportpartsFor("zl-button")).toBe("root: button-root, spinner: button-spinner");
     expect(exportpartsFor("zl-page-shell")).toContain("shell: page-shell-shell");
+  });
+
+  it("names every forwarded part for a widget that nests another", () => {
+    expect(atomPartNames).toEqual(expect.arrayContaining(["button-root", "field-input"]));
+    expect(atomPartNames).not.toContain("input");
   });
 
   it("skips part-less atoms and unknown tags", () => {

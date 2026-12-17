@@ -51,6 +51,14 @@ sit under `Orchestrator/`:
 | `Orchestrator/Login` | `<zitadel-login>` | `no-test` |
 | `Orchestrator/Login/SSO` | `<zitadel-login>` | `no-test` |
 | `Orchestrator/Session` | `<zitadel-session>` | `no-test` |
+| `Orchestrator/My Profile/Page` | `<zitadel-my-profile>` | `no-test` |
+| `Orchestrator/My Profile/Details` | `<zitadel-my-details>` | `no-test` |
+| `Orchestrator/My Profile/Sessions` | `<zitadel-my-sessions>` | `no-test` |
+| `Orchestrator/My Profile/Password` | `<zitadel-my-password>` | `no-test` |
+| `Orchestrator/My Profile/Passkeys` | `<zitadel-my-passkeys>` | `no-test` |
+| `Orchestrator/My Profile/Accounts` | `<zitadel-my-accounts>` | `no-test` |
+| `Orchestrator/My Profile/Connected apps` | `<zitadel-my-apps>` | `no-test` |
+| `Orchestrator/My Profile/Delete account` | `<zitadel-my-deletion>` | `no-test` |
 
 `<zl-passkey>` has no story: it drives `navigator.credentials` and is covered
 by its `packages/components` spec. The atom stories carry no `play` function,

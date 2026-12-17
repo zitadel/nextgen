@@ -4,7 +4,20 @@ import { describeEdgeEntry, describeEdgeRender } from "@zitadel/client-sdk-contr
 
 import { jsx } from "@qwik.dev/core";
 import { renderToString } from "@qwik.dev/core/server";
-import { ZitadelLogin, ZitadelLogout, ZitadelSession, businessLocales } from "@zitadel/sdk-qwik";
+import {
+  ZitadelMyProfile,
+  ZitadelMyDetails,
+  ZitadelMyPassword,
+  ZitadelMyAccounts,
+  ZitadelMyApps,
+  ZitadelMyPasskeys,
+  ZitadelMyDeletion,
+  ZitadelMySessions,
+  ZitadelLogin,
+  ZitadelLogout,
+  ZitadelSession,
+  businessLocales,
+} from "@zitadel/sdk-qwik";
 
 const render = async <Props extends object>(
   component: Component<Props>,
@@ -15,6 +28,14 @@ const render = async <Props extends object>(
 const WIDGETS = {
   login: ZitadelLogin,
   session: ZitadelSession,
+  myProfile: ZitadelMyProfile,
+  myPassword: ZitadelMyPassword,
+  myAccounts: ZitadelMyAccounts,
+  myApps: ZitadelMyApps,
+  myPasskeys: ZitadelMyPasskeys,
+  myDeletion: ZitadelMyDeletion,
+  myDetails: ZitadelMyDetails,
+  mySessions: ZitadelMySessions,
   logout: ZitadelLogout,
 };
 
