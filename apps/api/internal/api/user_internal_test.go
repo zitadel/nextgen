@@ -282,16 +282,7 @@ func TestWithPrimaryRuntime_ReadsWithoutAUsableRelease(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ctrl := gomock.NewController(t)
-			pool := servicemocks.NewMockPool(ctrl)
-			statements := servicemocks.NewMockAllStatements(ctrl)
-			pool.EXPECT().Statements().Return(statements).AnyTimes()
-			statements.EXPECT().GetPrimaryRuntime(gomock.Any(), projectID).Return(
-				&domain.Project{ID: projectID},
-				&domain.Deployment{ID: "dep_1", ProjectID: projectID, ReleaseID: "rel_1"},
-				tt.release,
-				nil,
-			)
+			pool, _ := newPrimaryRuntimePool(t, projectID, tt.release)
 			h := &Handler{runtime: service.NewRuntimeResolver(service.NewPool(pool))}
 
 			ctx, err := h.withPrimaryRuntime(t.Context(), projectID)
@@ -303,6 +294,103 @@ func TestWithPrimaryRuntime_ReadsWithoutAUsableRelease(t *testing.T) {
 			}
 		})
 	}
+}
+
+// newPrimaryRuntimePool is the pool a runtime resolver reads the project's
+// newest primary deployment from, which is deployed with release (nil for a
+// deployment with none). It returns the statements too, for a test that reads
+// more than the deployment.
+func newPrimaryRuntimePool(t *testing.T, projectID string, release *domain.Release) (*servicemocks.MockPool, *servicemocks.MockAllStatements) {
+	t.Helper()
+	ctrl := gomock.NewController(t)
+	pool := servicemocks.NewMockPool(ctrl)
+	statements := servicemocks.NewMockAllStatements(ctrl)
+	pool.EXPECT().Statements().Return(statements).AnyTimes()
+	statements.EXPECT().GetPrimaryRuntime(gomock.Any(), projectID).Return(
+		&domain.Project{ID: projectID},
+		&domain.Deployment{ID: "dep_1", ProjectID: projectID, ReleaseID: "rel_1"},
+		release,
+		nil,
+	)
+	return pool, statements
+}
+
+// selfSessionContext carries the session of userID in projectID, as requireSelf reads it.
+func selfSessionContext(projectID, userID string) context.Context {
+	sid := "sess_1"
+	return context.WithValue(context.Background(), sessionTokenKey{}, &domain.Token{
+		Type:      domain.TokenTypeSessionToken,
+		ProjectID: projectID,
+		SessionID: &sid,
+		TokenID:   "tkn_1",
+		UserID:    userID,
+	})
+}
+
+// requireReleasedUnder asserts that the one read recorded ran under releaseID.
+func requireReleasedUnder(t *testing.T, resolutions []*service.RuntimeResolution, releaseID string) {
+	t.Helper()
+	require.Len(t, resolutions, 1)
+	require.NotNil(t, resolutions[0])
+	require.NotNil(t, resolutions[0].Release)
+	assert.Equal(t, releaseID, resolutions[0].Release.ID)
+}
+
+// identityLinksUserService records the release each identity link list runs under.
+type identityLinksUserService struct {
+	stubQueryUsersService
+	resolutions []*service.RuntimeResolution
+}
+
+func (s *identityLinksUserService) ListIdentityLinks(ctx context.Context, _ service.ListIdentityLinksInput) ([]*domain.IDPIdentityLink, string, error) {
+	s.resolutions = append(s.resolutions, service.RuntimeResolutionFromContext(ctx))
+	return nil, "", nil
+}
+
+// Both identity link lists read under the project's primary release, so the
+// names they carry are the ones the live release pins.
+func TestIdentityLinkLists_ReadUnderThePrimaryRelease(t *testing.T) {
+	t.Parallel()
+
+	const projectID = "proj_1"
+	release := &domain.Release{ID: "rel_1", ProjectID: projectID}
+
+	t.Run("ListUserIdentityLinks", func(t *testing.T) {
+		t.Parallel()
+
+		pool, statements := newPrimaryRuntimePool(t, projectID, release)
+		statements.EXPECT().GetResourceScope(gomock.Any(), "user_1").Return(&domain.ResourceScope{
+			ResourceID:   "user_1",
+			ResourceKind: domain.ResourceKindUser,
+			ProjectID:    projectID,
+		}, nil)
+		statements.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, false, nil).AnyTimes()
+		users := &identityLinksUserService{}
+		h := &Handler{pool: service.NewPool(pool), runtime: service.NewRuntimeResolver(service.NewPool(pool)), userService: users}
+		ctx := WithScopeContext(t.Context(), ScopeContext{
+			ProjectID:     projectID,
+			PrincipalType: domain.AuthzPrincipalTypeUser,
+			PrincipalID:   "user_alice",
+		})
+
+		_, err := h.ListUserIdentityLinks(ctx, api.ListUserIdentityLinksParams{ProjectID: projectID, UserID: "user_1"})
+
+		require.NoError(t, err)
+		requireReleasedUnder(t, users.resolutions, "rel_1")
+	})
+
+	t.Run("ListMyIdentityLinks", func(t *testing.T) {
+		t.Parallel()
+
+		pool, _ := newPrimaryRuntimePool(t, projectID, release)
+		users := &identityLinksUserService{}
+		h := &Handler{runtime: service.NewRuntimeResolver(service.NewPool(pool)), userService: users}
+
+		_, err := h.ListMyIdentityLinks(selfSessionContext(projectID, "user_1"), api.ListMyIdentityLinksParams{ProjectID: projectID})
+
+		require.NoError(t, err)
+		requireReleasedUnder(t, users.resolutions, "rel_1")
+	})
 }
 
 // A passkey change that is refused answers with its own status, not an internal
