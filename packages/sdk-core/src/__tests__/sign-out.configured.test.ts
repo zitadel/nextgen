@@ -367,6 +367,36 @@ describe("signOut()", () => {
     await second;
   });
 
+  signedIn(
+    "waits for the listener work of a later sign-out before it navigates",
+    async ({ location }) => {
+      const held = holdSignout();
+      const first = signOut();
+      await held.fired;
+      await sessionStore().refresh();
+      applySession(BOB);
+      const seen: string[] = [];
+      page.addEventListener(
+        "zitadel-signout",
+        (event) => {
+          (event as CustomEvent<{ waitUntil: (work: Promise<void>) => void }>).detail.waitUntil(
+            (async () => {
+              await sessionStore().refresh();
+              seen.push(location.href);
+            })(),
+          );
+        },
+        { once: true },
+      );
+
+      const later = signOut({ redirectTo: "/bye" });
+      held.finish();
+      await Promise.all([first, later]);
+
+      expect([...seen, location.href]).toEqual([PAGE, "/bye"]);
+    },
+  );
+
   signedIn("does not navigate for a later call whose revoke failed", async ({ location, mock }) => {
     const held = holdSignout();
     const first = signOut();

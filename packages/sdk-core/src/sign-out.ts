@@ -173,29 +173,36 @@ async function endSession(project: ZitadelProject): Promise<Revoked> {
 let revoking: Promise<Revoked> | undefined;
 
 /**
- * Returns the revoke that is in flight, or starts one.
+ * The call that navigates: the first one, until every revoke made meanwhile has answered and the
+ * work of its listeners is done. A call made meanwhile leaves its `redirectTo` here once its revoke
+ * succeeded, and does not wait for any of that work, so it can be awaited from inside it.
  */
-function revoke(project: ZitadelProject): Promise<Revoked> {
-  revoking ??= endSession(project).finally(() => {
-    revoking = undefined;
-  });
-  return revoking;
-}
+let leaving: { redirectTo: string | undefined; work: Promise<unknown> } | undefined;
 
 /**
- * The call that navigates: the first one, until its listeners' work is done. A call made meanwhile
- * leaves its `redirectTo` here once its revoke succeeded, and does not wait for that work, so it
- * can be awaited from inside it.
+ * Returns the revoke that is in flight, or starts one and adds it, with the work of its listeners,
+ * to what the navigating call waits for.
  */
-let leaving: { redirectTo: string | undefined } | undefined;
+function revoke(project: ZitadelProject): Promise<Revoked> {
+  if (!revoking) {
+    revoking = endSession(project).finally(() => {
+      revoking = undefined;
+    });
+    if (leaving) {
+      leaving.work = Promise.allSettled([leaving.work, revoking.then(({ work }) => work)]);
+    }
+  }
+  return revoking;
+}
 
 /**
  * Signs the user out of the project of `configureZitadel()`, and then navigates to `redirectTo` when
  * you pass one.
  *
  * When the call ends a session, it tells the other tabs of the site and fires `zitadel-signout` on
- * `document`. The event bubbles to `window`, its `display` and `identifier` are empty, and the call
- * waits up to two seconds for work that a listener passes to `detail.waitUntil()`.
+ * `document`. The event bubbles to `window`, and its `display` and `identifier` are empty. The call
+ * that navigates waits for work that a listener passes to `detail.waitUntil()`, for two seconds per
+ * event at most.
  *
  * A user who is already signed out counts as success. `zitadel-signout` does not fire then, so a
  * listener for it can call `signOut()` without starting a loop. This differs from the sign-out
@@ -207,7 +214,7 @@ let leaving: { redirectTo: string | undefined } | undefined;
  *
  * Calls made while a revoke is in flight share it. A call made while the first one still waits for
  * listener work resolves without waiting for that work, and leaves the navigation to the first
- * call, which goes to the `redirectTo` that was passed last.
+ * call, which goes to the `redirectTo` that was passed last by a call that succeeded.
  *
  * It runs in the browser only.
  *
@@ -258,13 +265,15 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
     return;
   }
 
-  const first = { redirectTo };
+  const first = { redirectTo, work: Promise.resolve<unknown>(undefined) };
   leaving = first;
   try {
-    const { work } = await revoke(project);
-    await work;
-    // Navigating now would cut off the revoke of a later call.
-    await revoking?.catch(() => undefined);
+    await revoke(project);
+    let work: Promise<unknown>;
+    do {
+      work = first.work;
+      await work;
+    } while (work !== first.work);
   } finally {
     leaving = undefined;
   }
