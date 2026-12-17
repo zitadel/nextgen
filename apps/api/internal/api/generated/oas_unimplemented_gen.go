@@ -534,7 +534,8 @@ func (UnimplementedHandler) CreateInvitation(ctx context.Context, req CreateInvi
 // `navigator.credentials.create()`. A passkey is added in two steps: this one returns options for the
 // browser, and `completeMyPasskeyRegistration`
 // (`POST /users/me/passkeys/registrations/{registration_id}`) verifies the browser's answer and stores
-// the passkey.
+// the passkey. A passkey is stored only when the authenticator verified the user, with a PIN, a
+// fingerprint or a face scan.
 //
 // A session alone does not allow this. `auth_attempt_id` names an auth attempt on this session, which
 // `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
@@ -600,7 +601,8 @@ func (UnimplementedHandler) CreateMyPersonalAccessToken(ctx context.Context, req
 // `navigator.credentials.create()`. A passkey is added in two steps: this one returns options for the
 // browser, and `completeMyPasskeyRegistration`
 // (`POST /users/me/passkeys/registrations/{registration_id}`) verifies the browser's answer and stores
-// the passkey.
+// the passkey. A passkey is stored only when the authenticator verified the user, with a PIN, a
+// fingerprint or a face scan.
 //
 // A session alone does not allow this. `auth_attempt_id` names an auth attempt on this session, which
 // `createAuthAttempt` (`POST /auth_attempts`) returned for this session's `session_id`. That call
