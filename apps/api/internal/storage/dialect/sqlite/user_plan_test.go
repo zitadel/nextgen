@@ -145,6 +145,9 @@ func TestListUserLoginGroups_Plan(t *testing.T) {
 	assert.Contains(t, plan, "SEARCH u USING INDEX idx_users_schema_url (project_id=?)")
 	assert.Contains(t, plan, "SEARCH js USING INDEX sqlite_autoindex_json_schemas_1 (project_id=? AND url=?)")
 	assert.Contains(t, plan, "SEARCH a USING INDEX sqlite_autoindex_user_attributes_1 (project_id=? AND user_id=? AND key=?)")
+	assert.True(t, slices.ContainsFunc(plan, func(detail string) bool {
+		return strings.HasPrefix(detail, "SEARCH c USING") && strings.Contains(detail, "(project_id=? AND id=?)")
+	}), "the connection of a link must be read by its primary key; plan: %v", plan)
 	for _, alias := range []string{"p", "k", "l"} {
 		assert.True(t, slices.ContainsFunc(plan, func(detail string) bool {
 			return strings.HasPrefix(detail, "SEARCH "+alias+" USING") && strings.Contains(detail, "(project_id=? AND user_id=?")

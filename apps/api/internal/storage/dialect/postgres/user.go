@@ -192,19 +192,23 @@ WHERE project_id = $1
 
 	// userLoginGroupsStmt groups a project's active users by what the login
 	// sees of them, from the primary keys and the (project_id, user_id)
-	// prefixes of the three credential tables and of user_attributes. The
+	// prefixes of the three credential tables and of user_attributes. A user's
+	// links are the slugs of their connections, as one sorted JSON array. The
 	// identifiers arrive as two parallel arrays; the COLLATE "C" matches the
 	// columns they are compared with.
 	userLoginGroupsStmt = `
-SELECT object_type, has_password, has_passkey, has_sso, missing_identifier, COUNT(*)
+SELECT object_type, has_password, has_passkey, sso_connections, missing_identifier, COUNT(*)
 FROM (
     SELECT COALESCE(js.object_type, '') AS object_type,
         EXISTS (SELECT 1 FROM zitadel_nextgen.user_passwords p
                 WHERE p.project_id = u.project_id AND p.user_id = u.id) AS has_password,
         EXISTS (SELECT 1 FROM zitadel_nextgen.user_passkeys k
                 WHERE k.project_id = u.project_id AND k.user_id = u.id) AS has_passkey,
-        EXISTS (SELECT 1 FROM zitadel_nextgen.idp_identity_links l
-                WHERE l.project_id = u.project_id AND l.user_id = u.id) AS has_sso,
+        COALESCE((SELECT jsonb_agg(DISTINCT c.slug ORDER BY c.slug)::text
+                  FROM zitadel_nextgen.idp_identity_links l
+                  JOIN zitadel_nextgen.idp_connections c
+                    ON c.project_id = l.project_id AND c.id = l.connection_id
+                  WHERE l.project_id = u.project_id AND l.user_id = u.id), '[]') AS sso_connections,
         (i.identifier IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM zitadel_nextgen.user_attributes a
             WHERE a.project_id = u.project_id AND a.user_id = u.id
@@ -218,9 +222,9 @@ FROM (
     ) i ON i.object_type = js.object_type
     WHERE u.project_id = $1 AND u.status = 'active'
 ) per_user
-WHERE has_password OR has_passkey OR has_sso
-GROUP BY object_type, has_password, has_passkey, has_sso, missing_identifier
-ORDER BY object_type, has_password, has_passkey, has_sso, missing_identifier
+WHERE has_password OR has_passkey OR sso_connections <> '[]'
+GROUP BY object_type, has_password, has_passkey, sso_connections, missing_identifier
+ORDER BY object_type, has_password, has_passkey, sso_connections, missing_identifier
 `
 
 	deactivateUserStmt = `
@@ -886,8 +890,17 @@ func (us userStatements) ListUserLoginGroups(ctx context.Context, projectID stri
 	}
 	groups, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.UserLoginGroup, error) {
 		var group domain.UserLoginGroup
-		err := row.Scan(&group.ObjectType, &group.HasPassword, &group.HasPasskey, &group.HasSSO, &group.MissingIdentifier, &group.Count)
-		return group, err
+		var connections string
+		if err := row.Scan(&group.ObjectType, &group.HasPassword, &group.HasPasskey, &connections, &group.MissingIdentifier, &group.Count); err != nil {
+			return group, err
+		}
+		if err := json.Unmarshal([]byte(connections), &group.SSOConnections); err != nil {
+			return group, fmt.Errorf("read the connections of a login group: %w", err)
+		}
+		if len(group.SSOConnections) == 0 {
+			group.SSOConnections = nil
+		}
+		return group, nil
 	})
 	if err != nil {
 		return nil, wrapError(err)

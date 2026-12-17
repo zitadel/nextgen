@@ -928,7 +928,9 @@ type UserStatements interface {
 	// without hydrating user attributes.
 	UserActive(ctx context.Context, projectID, userID string) (bool, error)
 	// ListUserLoginGroups groups the active users of projectID who hold a
-	// password, a passkey or a link to an identity provider, in one statement.
+	// password, a passkey or a link to an identity provider connection, in one
+	// statement. Users linked to different sets of connections form different
+	// groups.
 	// identifiers maps an object type to the attribute its users sign in by;
 	// a group is flagged MissingIdentifier when its object type has an entry
 	// and its users have no value for it, an empty string counting as none.

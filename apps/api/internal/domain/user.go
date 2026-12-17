@@ -27,7 +27,7 @@ const (
 func (s UserStatus) String() string { return string(s) }
 
 // UserLoginGroup counts the active users of a project who look the same to
-// the login: the object type of their schema, the credentials they hold, and
+// the login: the object type of their schema, the credentials they hold (a link counting once per connection), and
 // whether they lack the attribute their schema identifies them by.
 type UserLoginGroup struct {
 	// ObjectType is the object type of the users' schema, empty when it has none.
@@ -36,8 +36,10 @@ type UserLoginGroup struct {
 	HasPassword bool
 	// HasPasskey is true when the users have at least one passkey, verified or not.
 	HasPasskey bool
-	// HasSSO is true when the users have at least one identity link.
-	HasSSO bool
+	// SSOConnections are the slugs of the connections the users have an
+	// identity link on, sorted and without repeats; empty when they have none.
+	// Two users linked to different connections are in different groups.
+	SSOConnections []string
 	// MissingIdentifier is true when the object type has an identifier
 	// attribute the users have no value for.
 	MissingIdentifier bool

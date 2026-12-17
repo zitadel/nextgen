@@ -75,7 +75,8 @@ func lockoutContent(ctx context.Context, stmts AllStatements, projectID string, 
 }
 
 // userKinds groups the project's active users by what the login sees of
-// them: their schema's object type, the credentials they hold, and whether
+// them: their schema's object type, the credentials they hold (one sso
+// credential per connection they are linked to), and whether
 // they lack the attribute the release's schema for that type identifies them
 // by. A user holding no credential is left out: they could not sign in under
 // any configuration, so a deploy locks nobody out of anything. The grouping
@@ -98,8 +99,8 @@ func userKinds(ctx context.Context, stmts AllStatements, projectID string, conte
 		if group.HasPassword {
 			kind.Has = append(kind.Has, lockout.CredentialPassword)
 		}
-		if group.HasSSO {
-			kind.Has = append(kind.Has, lockout.CredentialSSO)
+		for _, slug := range group.SSOConnections {
+			kind.Has = append(kind.Has, lockout.SSOCredential(slug))
 		}
 		if group.MissingIdentifier {
 			kind.Missing = []string{identifiers[group.ObjectType]}

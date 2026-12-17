@@ -114,15 +114,20 @@ WHERE project_id = ? AND user_id = ? AND status <> ?`
 	// userLoginGroupsStmt is the Postgres statement of the same name; the
 	// identifiers arrive as one JSON object of object type to attribute.
 	userLoginGroupsStmt = `
-SELECT object_type, has_password, has_passkey, has_sso, missing_identifier, COUNT(*)
+SELECT object_type, has_password, has_passkey, sso_connections, missing_identifier, COUNT(*)
 FROM (
     SELECT COALESCE(js.object_type, '') AS object_type,
         EXISTS (SELECT 1 FROM user_passwords p
                 WHERE p.project_id = u.project_id AND p.user_id = u.id) AS has_password,
         EXISTS (SELECT 1 FROM user_passkeys k
                 WHERE k.project_id = u.project_id AND k.user_id = u.id) AS has_passkey,
-        EXISTS (SELECT 1 FROM idp_identity_links l
-                WHERE l.project_id = u.project_id AND l.user_id = u.id) AS has_sso,
+        COALESCE((SELECT json_group_array(slug) FROM (
+                    SELECT DISTINCT c.slug AS slug
+                    FROM idp_identity_links l
+                    JOIN idp_connections c
+                      ON c.project_id = l.project_id AND c.id = l.connection_id
+                    WHERE l.project_id = u.project_id AND l.user_id = u.id
+                    ORDER BY c.slug)), '[]') AS sso_connections,
         (i.identifier IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM user_attributes a
             WHERE a.project_id = u.project_id AND a.user_id = u.id
@@ -134,9 +139,9 @@ FROM (
     ) i ON i.object_type = js.object_type
     WHERE u.project_id = ? AND u.status = 'active'
 ) per_user
-WHERE has_password OR has_passkey OR has_sso
-GROUP BY object_type, has_password, has_passkey, has_sso, missing_identifier
-ORDER BY object_type, has_password, has_passkey, has_sso, missing_identifier
+WHERE has_password OR has_passkey OR sso_connections <> '[]'
+GROUP BY object_type, has_password, has_passkey, sso_connections, missing_identifier
+ORDER BY object_type, has_password, has_passkey, sso_connections, missing_identifier
 `
 
 	// No FOR SHARE or FOR UPDATE: the write lock is held from BEGIN IMMEDIATE
@@ -644,8 +649,15 @@ func (us userStatements) ListUserLoginGroups(ctx context.Context, projectID stri
 	var groups []domain.UserLoginGroup
 	for rows.Next() {
 		var group domain.UserLoginGroup
-		if err := rows.Scan(&group.ObjectType, &group.HasPassword, &group.HasPasskey, &group.HasSSO, &group.MissingIdentifier, &group.Count); err != nil {
+		var connections string
+		if err := rows.Scan(&group.ObjectType, &group.HasPassword, &group.HasPasskey, &connections, &group.MissingIdentifier, &group.Count); err != nil {
 			return nil, wrapError(err)
+		}
+		if err := json.Unmarshal([]byte(connections), &group.SSOConnections); err != nil {
+			return nil, fmt.Errorf("read the connections of a login group: %w", err)
+		}
+		if len(group.SSOConnections) == 0 {
+			group.SSOConnections = nil
 		}
 		groups = append(groups, group)
 	}

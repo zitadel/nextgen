@@ -54,12 +54,17 @@ func TestUserStatements_ListUserLoginGroups(t *testing.T) {
 				ProjectID: projectID, UserID: userID, CredentialID: credentialID, PublicKey: []byte{1}, Transports: []string{"internal"},
 			}))
 		}
-		connection := createIDPConnection(t, d.stmts, projectID, "google", idpConnectionDocument("https://accounts.example.com"))
-		link := func(userID, subject string) {
+		google := createIDPConnection(t, d.stmts, projectID, "google", idpConnectionDocument("https://accounts.example.com"))
+		okta := createIDPConnection(t, d.stmts, projectID, "okta", idpConnectionDocument("https://okta.example.com"))
+		linkTo := func(connection *domain.IDPConnection, userID, subject string) {
 			t.Helper()
 			require.NoError(t, d.stmts.CreateIDPIdentityLink(ctx, &domain.IDPIdentityLink{
 				ProjectID: projectID, ConnectionID: connection.ID, Subject: subject, UserID: userID,
 			}))
+		}
+		link := func(userID, subject string) {
+			t.Helper()
+			linkTo(google, userID, subject)
 		}
 
 		passwordOnly := newUser("password-only", "a@example.com", personURL)
@@ -74,6 +79,17 @@ func TestUserStatements_ListUserLoginGroups(t *testing.T) {
 		linkedWithoutEmail := newUser("linked", nil, personURL)
 		link(linkedWithoutEmail, "subject-1")
 		link(linkedWithoutEmail, "subject-2")
+		oktaOnly := newUser("okta-only", "f@example.com", personURL)
+		linkTo(okta, oktaOnly, "okta-subject")
+		linkedToBoth := newUser("both", "g@example.com", personURL)
+		linkTo(okta, linkedToBoth, "both-okta")
+		link(linkedToBoth, "both-google")
+		anotherLinkedToBoth := newUser("both-too", "h@example.com", personURL)
+		link(anotherLinkedToBoth, "both-too-google")
+		linkTo(okta, anotherLinkedToBoth, "both-too-okta")
+		linkedWithPassword := newUser("linked-with-password", "i@example.com", personURL)
+		setPassword(linkedWithPassword)
+		link(linkedWithPassword, "password-google")
 		emptyEmail := newUser("empty", "", personURL)
 		setPassword(emptyEmail)
 		newUser("no-credential", "d@example.com", personURL)
@@ -90,7 +106,10 @@ func TestUserStatements_ListUserLoginGroups(t *testing.T) {
 			{ObjectType: "person", HasPassword: true, Count: 2},
 			{ObjectType: "person", HasPassword: true, HasPasskey: true, Count: 1},
 			{ObjectType: "person", HasPassword: true, MissingIdentifier: true, Count: 1},
-			{ObjectType: "person", HasSSO: true, MissingIdentifier: true, Count: 1},
+			{ObjectType: "person", SSOConnections: []string{"google"}, MissingIdentifier: true, Count: 1},
+			{ObjectType: "person", SSOConnections: []string{"okta"}, Count: 1},
+			{ObjectType: "person", SSOConnections: []string{"google", "okta"}, Count: 2},
+			{ObjectType: "person", HasPassword: true, SSOConnections: []string{"google"}, Count: 1},
 		}, groups)
 
 		groups, err = d.stmts.ListUserLoginGroups(ctx, projectID, nil)
