@@ -5,6 +5,51 @@ It lists what the "validate every save" option would remove from the data
 model if it were adopted. The proof of concept removes nothing: it drives the
 existing release and deployment tables from inside one save.
 
+## What this proof of concept is
+
+It keeps the bundle check and the atomic write of a release, and removes the
+release as a thing that exists afterwards. Applying the whole folder is a
+release that is built, deployed and forgotten in one step. The difference
+from `main` is not the checking. It is that nothing is kept between "checked"
+and "live".
+
+There are two kinds of save:
+
+1. **One resource** (`zitadel apply <file>`, or a single API write). It is
+   checked against everything that is live. A change that needs another
+   resource to change too is refused.
+2. **The whole folder** (`zitadel apply`). Every file is checked together, on
+   the end state, and saved in one transaction. There is no in-between state.
+   A resource the folder does not hold stays as it is.
+
+Adding a required field to the user schema alone is refused with
+`required_field_not_collected`. The same schema change applied together with
+the flows that collect the field is accepted.
+
+There are two because a schema and the flow that depends on it could otherwise
+never change together, and file order would matter. A single-resource write is
+what a console or a direct API call does. That is where the ordered three-step
+change shows up: add the field as optional, update the flow, make the field
+required.
+
+| Part of a release | In this proof of concept |
+| --- | --- |
+| Validating a set of changes together, on the end state | Kept |
+| Saving them atomically | Kept |
+| A conflict check against what is live | Kept, as `expected_version` on the API. `zitadel apply` does not send it |
+| A stored snapshot to point at later | Dropped from what the user sees. One is still written per accepted save |
+| A separate deploy step | Dropped from the CLI. The release and deployment endpoints still answer for such a project; nothing refuses them |
+| Preview of a bundle before it is live | Not offered. `--dry-run` checks a change without saving it. Preview origins are not handled |
+| Roll back to an earlier snapshot | Dropped from the CLI; undo is applying the earlier files again. The rollback endpoint still answers |
+| Sign-ins in progress finishing on the configuration they started with | Expected to still happen, only because of the hidden release: the runtime code is unchanged. The demo does not exercise it. A real build with one live version would not have it |
+
+Existing users who lack a newly required field are not looked at, by either
+kind of save.
+
+The hidden release and deployment written per accepted save are a shortcut to
+reach the behaviour, not the intended design. The rest of this note lists what
+would leave the data model without them.
+
 ## What the option keeps true
 
 In the `validate_on_save` mode a project has one configuration, and it is the

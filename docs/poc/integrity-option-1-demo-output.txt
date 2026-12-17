@@ -17,7 +17,7 @@
 > }
 < 201
 < {
-<   "id": "proj_01M9ZMDYQFC6219X756V6ZX67N",
+<   "id": "proj_01MA1XP5DAZG205HN1RZXNSM4W",
 <   "name": "integrity-demo",
 <   "project_secret": "<redacted>",
 <   "preview_secret": "<redacted>",
@@ -31,10 +31,10 @@
 <       "kind": "primary"
 <     }
 <   ],
-<   "created_at": "2026-12-16T14:34:47Z"
+<   "created_at": "2026-12-17T11:55:02Z"
 < }
 
-> PATCH /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/variables
+> PATCH /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/variables
 > {
 >   "GOOGLE_CLIENT_ID": "demo-client-id",
 >   "GOOGLE_CLIENT_SECRET": {
@@ -55,13 +55,13 @@
 <   }
 < }
 
-> PATCH /projects/proj_01M9ZMDYQFC6219X756V6ZX67N
+> PATCH /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W
 > {
 >   "integrity_mode": "validate_on_save"
 > }
 < 200
 < {
-<   "id": "proj_01M9ZMDYQFC6219X756V6ZX67N",
+<   "id": "proj_01MA1XP5DAZG205HN1RZXNSM4W",
 <   "name": "integrity-demo",
 <   "origins": [
 <     {
@@ -73,8 +73,8 @@
 <       "kind": "primary"
 <     }
 <   ],
-<   "created_at": "2026-12-16T14:34:47Z",
-<   "updated_at": "2026-12-16T14:34:47Z",
+<   "created_at": "2026-12-17T11:55:02Z",
+<   "updated_at": "2026-12-17T11:55:02Z",
 <   "password_hash": null,
 <   "owning_team_id": null,
 <   "integrity_mode": "validate_on_save"
@@ -82,7 +82,7 @@
 
 # Setup: apply the fixture folder
 
-> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/apply
+> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/apply
 > {
 >   "bundle": {
 >     "schemas": [
@@ -558,7 +558,7 @@
 > }
 < 200
 < {
-<   "version": "dep_01M9ZMDYR6D9Q9ST4HZRKYPSJP",
+<   "version": "dep_01MA1XP5DYK6J7YBVN16B4XBPR",
 <   "live": true,
 <   "resources": [
 <     "flow_definition/backoffice-login",
@@ -573,7 +573,7 @@
 
 # Case 1: add required field company to end-user
 
-> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/schemas
+> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/schemas
 > {
 >   "title": "EndUser",
 >   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
@@ -645,7 +645,7 @@
 
 # Case 2: add company as optional
 
-> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/schemas
+> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/schemas
 > {
 >   "title": "EndUser",
 >   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
@@ -690,9 +690,9 @@
 >   }
 > }
 < 201
-< zitadel-version: dep_01M9ZMDYRF55YEFNAZF2TQ7KJZ
+< zitadel-version: dep_01MA1XP5E6BXGP82YKE1QH5DDD
 < {
-<   "id": "sch_01M9ZMDYREGT7CEFAC581Z1FXG",
+<   "id": "sch_01MA1XP5E5PGYHA712M6TXQ92R",
 <   "schema": {
 <     "kind": "user-schema",
 <     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -714,11 +714,6 @@
 <     },
 <     "x-identifier": "email",
 <     "properties": {
-<       "company": {
-<         "x-audit": false,
-<         "type": "string",
-<         "description": "The user's company."
-<       },
 <       "email": {
 <         "x-unique": "project",
 <         "x-audit": false,
@@ -730,6 +725,11 @@
 <         "x-audit": false,
 <         "type": "string",
 <         "description": "The user's name."
+<       },
+<       "company": {
+<         "x-audit": false,
+<         "type": "string",
+<         "description": "The user's company."
 <       }
 <     },
 <     "type": "object",
@@ -741,14 +741,14 @@
 <     "title": "EndUser"
 <   },
 <   "metadata": {
-<     "created_at": "2026-12-16T14:34:47Z"
+<     "created_at": "2026-12-17T11:55:02Z"
 <   }
 < }
 = PASS case 2: saved: 201
 
 # Case 3: add company to the sign-up step of both flows, one save each
 
-> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/flow_definitions
+> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/flow_definitions
 > {
 >   "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
 >   "flow_definition": {
@@ -972,10 +972,10 @@
 >   }
 > }
 < 201
-< zitadel-version: dep_01M9ZMDYRKQHQMSBV992XZ76G6
+< zitadel-version: dep_01MA1XP5E9MEAGPF5VRGEA4N98
 < {
-<   "id": "flowdef_01M9ZMDYRJEQNRMCRQ3SGAKKZW",
-<   "project_id": "proj_01M9ZMDYQFC6219X756V6ZX67N",
+<   "id": "flowdef_01MA1XP5E9MEAGPF5VR9F9MPVA",
+<   "project_id": "proj_01MA1XP5DAZG205HN1RZXNSM4W",
 <   "flow_definition": {
 <     "name": "main-login",
 <     "user_schema": "end-user",
@@ -1044,9 +1044,6 @@
 <           "google"
 <         ],
 <         "transitions": {
-<           "sso_authenticated": {
-<             "target": "done"
-<           },
 <           "sso_user_not_found": {
 <             "target": "register-sso"
 <           },
@@ -1055,6 +1052,9 @@
 <           },
 <           "user_already_exists": {
 <             "target": "sso-conflict"
+<           },
+<           "sso_authenticated": {
+<             "target": "done"
 <           }
 <         }
 <       },
@@ -1082,9 +1082,6 @@
 <           "google"
 <         ],
 <         "transitions": {
-<           "user_already_exists": {
-<             "target": "sso-conflict"
-<           },
 <           "sign_in": {
 <             "purpose": "login"
 <           },
@@ -1096,6 +1093,9 @@
 <           },
 <           "submit": {
 <             "target": "register-password"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
 <           }
 <         }
 <       },
@@ -1139,11 +1139,11 @@
 <         ],
 <         "on_success": "create_user_with_sso",
 <         "transitions": {
-<           "user_already_exists": {
-<             "target": "sso-conflict"
-<           },
 <           "submit": {
 <             "target": "done"
+<           },
+<           "user_already_exists": {
+<             "target": "sso-conflict"
 <           }
 <         }
 <       },
@@ -1169,6 +1169,10 @@
 <           "google"
 <         ],
 <         "transitions": {
+<           "sign_in": {
+<             "target": "identifier",
+<             "purpose": "login"
+<           },
 <           "sso_authenticated": {
 <             "target": "done"
 <           },
@@ -1180,10 +1184,6 @@
 <           },
 <           "user_already_exists": {
 <             "target": "sso-conflict"
-<           },
-<           "sign_in": {
-<             "target": "identifier",
-<             "purpose": "login"
 <           }
 <         }
 <       },
@@ -1193,12 +1193,12 @@
 <       }
 <     ]
 <   },
-<   "created_at": "2026-12-16T14:34:47Z",
-<   "updated_at": "2026-12-16T14:34:47Z"
+<   "created_at": "2026-12-17T11:55:02Z",
+<   "updated_at": "2026-12-17T11:55:02Z"
 < }
 = PASS case 3: saved for main-login: 201
 
-> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/flow_definitions
+> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/flow_definitions
 > {
 >   "schema_uri": "https://zitadel.com/schemas/v1/flow-definition.json",
 >   "flow_definition": {
@@ -1366,10 +1366,10 @@
 >   }
 > }
 < 201
-< zitadel-version: dep_01M9ZMDYRRG5JT2D1A0Z4JZDEM
+< zitadel-version: dep_01MA1XP5EGJ0RS3BPCQZ4X8NFQ
 < {
-<   "id": "flowdef_01M9ZMDYRQ4Q7BFG7TFT9B4GCY",
-<   "project_id": "proj_01M9ZMDYQFC6219X756V6ZX67N",
+<   "id": "flowdef_01MA1XP5EF95S7538AT5XQYQK9",
+<   "project_id": "proj_01MA1XP5DAZG205HN1RZXNSM4W",
 <   "flow_definition": {
 <     "name": "backoffice-login",
 <     "user_schema": "end-user",
@@ -1449,14 +1449,14 @@
 <           }
 <         ],
 <         "transitions": {
-<           "sign_in": {
-<             "purpose": "login"
-<           },
 <           "submit": {
 <             "target": "register-password"
 <           },
 <           "user_already_exists": {
 <             "target": "password"
+<           },
+<           "sign_in": {
+<             "purpose": "login"
 <           }
 <         }
 <       },
@@ -1499,10 +1499,10 @@
 <           }
 <         ],
 <         "transitions": {
-<           "passkey_register": {
+<           "passkey": {
 <             "target": "done"
 <           },
-<           "passkey": {
+<           "passkey_register": {
 <             "target": "done"
 <           }
 <         }
@@ -1529,14 +1529,14 @@
 <       }
 <     ]
 <   },
-<   "created_at": "2026-12-16T14:34:47Z",
-<   "updated_at": "2026-12-16T14:34:47Z"
+<   "created_at": "2026-12-17T11:55:02Z",
+<   "updated_at": "2026-12-17T11:55:02Z"
 < }
 = PASS case 3: saved for backoffice-login: 201
 
 # Case 4: make company required
 
-> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/schemas
+> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/schemas
 > {
 >   "title": "EndUser",
 >   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
@@ -1582,9 +1582,9 @@
 >   }
 > }
 < 201
-< zitadel-version: dep_01M9ZMDYRXR71A6C891Q2CXHRQ
+< zitadel-version: dep_01MA1XP5EPVTKKEEHF7MJZ5Z3Q
 < {
-<   "id": "sch_01M9ZMDYRWXQ42ZQSKTDFARRTD",
+<   "id": "sch_01MA1XP5ENDWH5P6M39XRB583P",
 <   "schema": {
 <     "kind": "user-schema",
 <     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1609,47 +1609,47 @@
 <       "email": {
 <         "x-unique": "project",
 <         "x-audit": false,
-<         "description": "The user's email address.",
 <         "type": "string",
-<         "format": "email"
+<         "format": "email",
+<         "description": "The user's email address."
 <       },
 <       "name": {
 <         "x-audit": false,
-<         "type": "string",
-<         "description": "The user's name."
+<         "description": "The user's name.",
+<         "type": "string"
 <       },
 <       "company": {
 <         "x-audit": false,
-<         "type": "string",
-<         "description": "The user's company."
+<         "description": "The user's company.",
+<         "type": "string"
 <       }
 <     },
-<     "type": "object",
 <     "description": "The users of the integrity example.",
 <     "required": [
 <       "email",
 <       "name",
 <       "company"
 <     ],
-<     "title": "EndUser"
+<     "title": "EndUser",
+<     "type": "object"
 <   },
 <   "metadata": {
-<     "created_at": "2026-12-16T14:34:47Z"
+<     "created_at": "2026-12-17T11:55:02Z"
 <   }
 < }
 = PASS case 4: saved: 201
 
 # Case 9: after case 4, start a sign-up on each origin
 
-> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/flows
+> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/flows
 > {
 >   "purpose": "register",
 >   "flow_definition_name": "main-login"
 > }
 < 201
 < {
-<   "id": "flow_01M9ZMDYS0CW312HKEWW7G03YH",
-<   "session_id": "sess_01M9ZMDYS0CW312HKEWXFRVV3Q",
+<   "id": "flow_01MA1XP5ESHGNKQEW8H8DC6VSC",
+<   "session_id": "sess_01MA1XP5ESHGNKQEW8HA4772T7",
 <   "step": {
 <     "name": "register",
 <     "texts": {
@@ -1710,15 +1710,15 @@
 < }
 = PASS case 9: the sign-up step on http://main.localhost:3000 asks for company: 201
 
-> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/flows
+> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/flows
 > {
 >   "purpose": "register",
 >   "flow_definition_name": "backoffice-login"
 > }
 < 201
 < {
-<   "id": "flow_01M9ZMDYS325SVEBEP1H0RW97X",
-<   "session_id": "sess_01M9ZMDYS325SVEBEP1JF61VAW",
+<   "id": "flow_01MA1XP5EWWSQYD53PGB50DNZ0",
+<   "session_id": "sess_01MA1XP5EWWSQYD53PGEVS3Z28",
 <   "step": {
 <     "name": "register",
 <     "texts": {
@@ -1774,7 +1774,7 @@
 
 # Case 5: set mfa_enabled: true
 
-> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/policies
+> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/policies
 > {
 >   "policy": "authentication",
 >   "config": {
@@ -1801,7 +1801,7 @@
 
 # Case 6: remove name from the schema
 
-> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/schemas
+> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/schemas
 > {
 >   "title": "EndUser",
 >   "metaSchema": "https://zitadel.com/schemas/v1/user-schema.json",
@@ -1868,7 +1868,7 @@
 
 # Case 7: apply a folder that adds a required field and collects it in both flows
 
-> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/apply
+> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/apply
 > {
 >   "bundle": {
 >     "schemas": [
@@ -2361,7 +2361,7 @@
 > }
 < 200
 < {
-<   "version": "dep_01M9ZMDYRXR71A6C891Q2CXHRQ",
+<   "version": "dep_01MA1XP5EPVTKKEEHF7MJZ5Z3Q",
 <   "live": false,
 <   "resources": [
 <     "flow_definition/backoffice-login",
@@ -2374,7 +2374,7 @@
 < }
 = PASS case 7: the dry run passes and writes nothing: 200
 
-> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/apply
+> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/apply
 > {
 >   "bundle": {
 >     "schemas": [
@@ -2866,7 +2866,7 @@
 > }
 < 200
 < {
-<   "version": "dep_01M9ZMDYSJXJ1RKW70GMRGX2JA",
+<   "version": "dep_01MA1XP5FCS4HCF915GACBK3GY",
 <   "live": true,
 <   "resources": [
 <     "flow_definition/backoffice-login",
@@ -2881,7 +2881,7 @@
 
 # Case 8: save with a stale expected_version
 
-> POST /projects/proj_01M9ZMDYQFC6219X756V6ZX67N/policies?expected_version=dep_01M9ZMDYR6D9Q9ST4HZRKYPSJP
+> POST /projects/proj_01MA1XP5DAZG205HN1RZXNSM4W/policies?expected_version=dep_01MA1XP5DYK6J7YBVN16B4XBPR
 > {
 >   "policy": "authentication",
 >   "config": {
@@ -2894,13 +2894,13 @@
 <   "message": "The configuration changed since expected_version.",
 <   "details": {
 <     "details": {
-<       "version": "dep_01M9ZMDYSJXJ1RKW70GMRGX2JA"
+<       "version": "dep_01MA1XP5FCS4HCF915GACBK3GY"
 <     }
 <   }
 < }
 = PASS case 8: 409 naming the current version: 409
 
-# CLI: zitadel apply <file> with a change that would break both flows
+# CLI: one file. zitadel apply <file> adds a required field to the schema alone
 
 $ zitadel apply .zitadel/schemas/end-user.json --non-interactive
   Error: Not saved. It would break:
@@ -2908,9 +2908,16 @@ $ zitadel apply .zitadel/schemas/end-user.json --non-interactive
     flow_definition/main-login: no step collects the required field team (required_field_not_collected) (E_VALIDATION)
   Fix what is listed, or save the resources it names in the same apply.
   
-  project proj_01M9ZMDYQFC6219X756V6ZX67N on 127.0.0.1:62000
+  project proj_01MA1XP5DAZG205HN1RZXNSM4W on 127.0.0.1:62523
   (exit 3)
-= PASS cli: apply <file> lists the failures: exit 3
+= PASS cli: apply <file> is refused: no flow collects the field yet: exit 3
+
+# CLI: the whole folder. zitadel apply sends the same schema with flows that collect the field
+
+$ zitadel apply --non-interactive
+  Saved. Live now.
+  (exit 0)
+= PASS cli: apply on the folder is accepted: the files are checked together and saved together: exit 0
 
 # CLI: zitadel apply --dry-run, then zitadel apply, on the fixture folder
 
@@ -3017,7 +3024,8 @@ PASS  case 6: 422, both flows, unknown_field  (422 flow_definition/backoffice-lo
 PASS  case 7: the dry run passes and writes nothing  (200)
 PASS  case 7: 200  (200)
 PASS  case 8: 409 naming the current version  (409)
-PASS  cli: apply <file> lists the failures  (exit 3)
+PASS  cli: apply <file> is refused: no flow collects the field yet  (exit 3)
+PASS  cli: apply on the folder is accepted: the files are checked together and saved together  (exit 0)
 PASS  cli: apply --dry-run validates and writes nothing  (exit 0)
 PASS  cli: apply prints Saved. Live now.  (exit 0)
 PASS  cli: help lists apply and leaves deploy, release and deployment out  (see above)

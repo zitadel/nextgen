@@ -172,7 +172,7 @@ export async function cases(demo: Demo): Promise<void> {
     got(eight),
   );
 
-  demo.step("CLI: zitadel apply <file> with a change that would break both flows");
+  demo.step("CLI: one file. zitadel apply <file> adds a required field to the schema alone");
   const folder = mkdtempSync(join(tmpdir(), "integrity-demo-"));
   cpSync(demo.fixture, folder, { recursive: true });
   const schemaFile = join(folder, ".zitadel", "schemas", "end-user.json");
@@ -185,11 +185,32 @@ export async function cases(demo: Demo): Promise<void> {
     folder,
   );
   demo.expect(
-    "cli: apply <file> lists the failures",
+    "cli: apply <file> is refused: no flow collects the field yet",
     refused.exitCode !== 0 &&
+      refused.output.includes("required_field_not_collected") &&
       refused.output.includes("flow_definition/main-login") &&
       refused.output.includes("flow_definition/backoffice-login"),
     `exit ${refused.exitCode}`,
+  );
+
+  demo.step(
+    "CLI: the whole folder. zitadel apply sends the same schema with flows that collect the field",
+  );
+  for (const name of FLOWS) {
+    const flowFile = join(folder, ".zitadel", "flows", `${name}.json`);
+    const flow = JSON.parse(readFileSync(flowFile, "utf8"));
+    for (const step of flow.steps) {
+      if (step.name === "register" || step.name === "register-sso") {
+        step.fields.push("team");
+      }
+    }
+    writeFileSync(flowFile, `${JSON.stringify(flow, null, 2)}\n`);
+  }
+  const together = await demo.cli(["apply", "--non-interactive"], folder);
+  demo.expect(
+    "cli: apply on the folder is accepted: the files are checked together and saved together",
+    together.exitCode === 0 && together.output.includes("Saved. Live now."),
+    `exit ${together.exitCode}`,
   );
 
   demo.step("CLI: zitadel apply --dry-run, then zitadel apply, on the fixture folder");
