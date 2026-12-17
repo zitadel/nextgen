@@ -173,24 +173,27 @@ async function endSession(project: ZitadelProject): Promise<Revoked> {
 let revoking: Promise<Revoked> | undefined;
 
 /**
+ * Where a navigating call will go, and what it waits for first.
+ */
+type Leaving = { redirectTo: string | undefined; work: Promise<unknown> };
+
+/**
  * The call that navigates: the first one, until every revoke made meanwhile has answered and the
  * work of its listeners is done. A call made meanwhile leaves its `redirectTo` here once its revoke
  * succeeded, and does not wait for any of that work, so it can be awaited from inside it.
  */
-let leaving: { redirectTo: string | undefined; work: Promise<unknown> } | undefined;
+let leaving: Leaving | undefined;
 
 /**
  * Returns the revoke that is in flight, or starts one and adds it, with the work of its listeners,
- * to what the navigating call waits for.
+ * to what `first` waits for before it navigates.
  */
-function revoke(project: ZitadelProject): Promise<Revoked> {
+function revoke(project: ZitadelProject, first: Leaving): Promise<Revoked> {
   if (!revoking) {
     revoking = endSession(project).finally(() => {
       revoking = undefined;
     });
-    if (leaving) {
-      leaving.work = Promise.allSettled([leaving.work, revoking.then(({ work }) => work)]);
-    }
+    first.work = Promise.allSettled([first.work, revoking.then(({ work }) => work)]);
   }
   return revoking;
 }
@@ -209,8 +212,8 @@ function revoke(project: ZitadelProject): Promise<Revoked> {
  * button of `<zitadel-logout>` and `<zitadel-session>`, which fires the event on every click.
  *
  * Afterwards the session hooks and the widgets on the page show the user as signed out. A call that
- * ends nothing does not notify a session subscriber that already sees the user signed out, so such
- * a subscriber can call `signOut()` too.
+ * ends nothing does not notify a session subscriber that already sees the user signed out, so a
+ * call from such a subscriber does not loop.
  *
  * Calls made while a revoke is in flight share it. A call made while the first one still waits for
  * listener work resolves without waiting for that work, and leaves the navigation to the first
@@ -260,15 +263,15 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
 
   if (leaving) {
     const first = leaving;
-    await revoke(project);
+    await revoke(project, first);
     first.redirectTo = redirectTo || first.redirectTo;
     return;
   }
 
-  const first = { redirectTo, work: Promise.resolve<unknown>(undefined) };
+  const first: Leaving = { redirectTo, work: Promise.resolve() };
   leaving = first;
   try {
-    await revoke(project);
+    await revoke(project, first);
     let work: Promise<unknown>;
     do {
       work = first.work;

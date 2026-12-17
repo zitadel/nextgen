@@ -64,8 +64,8 @@ Known limits of every resource hook, from
   shows after it, so Svelte and Angular may show `loading` for one frame when an answer is already cached.
 - The server renders `loading` and does not send the session to the browser, because there is no server
   seeding yet.
-- The session store reads again on `zitadel-signout`, `zitadel-session-changed`, `zitadel-session-stale`, and
-  `zitadel-configured` while it holds `session.no_project`; account stores follow it. It never reads on `zitadel-flow-complete`.
+- The session store reads again on `zitadel-signout`, `zitadel-session-changed`, `zitadel-session-stale` (unless it holds signed out) and
+  `zitadel-configured` (while it holds `session.no_project`). Account stores follow it. It never reads on `zitadel-flow-complete`.
 - A `signOut()` that ends nothing changes nothing an app can observe: no `zitadel-signout`, and no store
   publish while signed out. Otherwise a listener or a subscriber that calls `signOut()` loops.
 - A host that does its own handoff exchange calls `refresh()` after it. Other tabs do not hear that sign-in.

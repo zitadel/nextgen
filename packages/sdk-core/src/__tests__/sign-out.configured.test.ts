@@ -458,23 +458,14 @@ describe("signOut()", () => {
   signedIn(
     "does not navigate a second call before the first one's listener work ends",
     async ({ location }) => {
-      const fired = deferred();
-      const work = deferred();
-      const listener = (event: Event): void => {
-        (event as CustomEvent<{ waitUntil: (work: Promise<void>) => void }>).detail.waitUntil(
-          work.promise,
-        );
-        fired.resolve();
-      };
-      page.addEventListener("zitadel-signout", listener, { once: true });
-
+      const held = holdSignout();
       const first = signOut();
-      await fired.promise;
+      await held.fired;
       const second = signOut({ redirectTo: "/bye" });
       await sessionStore().refresh();
       await sessionStore().refresh();
       const whileWorking = location.href;
-      work.resolve();
+      held.finish();
       await Promise.all([first, second]);
 
       expect([whileWorking, location.href]).toEqual([PAGE, "/bye"]);
