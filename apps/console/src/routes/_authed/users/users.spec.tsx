@@ -1178,7 +1178,9 @@ describe("users screen", () => {
     expect(router.state.resolvedLocation?.pathname).toBe("/users");
 
     await userEvent.click(screen.getByRole("link", { name: "Acme Web" }));
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_1"));
+    await waitFor(() =>
+      expect(router.state.resolvedLocation?.pathname).toBe("/teams/team_1/users"),
+    );
   });
 
   it("asks for the memberships and lists every team a user is on", async () => {

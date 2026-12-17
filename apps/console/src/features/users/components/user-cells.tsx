@@ -6,6 +6,7 @@ import { SECONDARY_LINK } from "@/components/typography";
 import { DocumentViewer } from "@/components/document-viewer";
 import {
   RESOURCE_CELL,
+  RESOURCE_CELL_LEAD,
   RESOURCE_CLAMP,
   RESOURCE_ROW_LINK,
   RESOURCE_STICKY_BODY,
@@ -53,7 +54,7 @@ export function UserIdentityCell({
     <Link
       to="/users/$userId"
       params={{ userId: user.id }}
-      className={cn(RESOURCE_ROW_LINK, "block min-w-0")}
+      className={cn(RESOURCE_ROW_LINK, "inline-block max-w-full align-middle")}
     >
       {user.name}
     </Link>
@@ -62,6 +63,7 @@ export function UserIdentityCell({
     <TableCell
       className={cn(
         RESOURCE_CELL,
+        RESOURCE_CELL_LEAD,
         RESOURCE_CLAMP,
         "text-sm",
         sticky && [RESOURCE_STICKY_START, RESOURCE_STICKY_BODY],
@@ -176,11 +178,7 @@ function UserIdentityCard({ user, context }: { user: UserRow; context: IdentityC
   );
 }
 
-/**
- * The ID cell of a user table: the shared one (`ResourceIdCell`), which takes
- * the slack, so the default schema's table fits a 1024px window without
- * scrolling.
- */
+/** The ID cell of a user table: the shared one (`ResourceIdCell`). */
 export function UserIdCell({ user }: { user: UserRow }) {
   return <ResourceIdCell id={user.id} name={user.name} />;
 }

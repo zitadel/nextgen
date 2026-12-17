@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authed/teams/$teamId/users")({
   staticData: {
     view: "list",
     scope: "project",
-    nav: { label: "Users", view: "team", order: 2, icon: User },
+    nav: { label: "Users", view: "team", order: 1, icon: User },
   },
   validateSearch: (search: Record<string, unknown>): TeamUsersSearch =>
     search.relation === "owned" ? { relation: "owned" } : {},

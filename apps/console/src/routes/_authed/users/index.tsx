@@ -66,8 +66,7 @@ const LEGACY_LATEST = "latest";
 export const Route = createFileRoute("/_authed/users/")({
   // `User`, not `Users`: the single-person glyph. The plural two-person one
   // reads as a group.
-  // Order 4: Teams sits at 2, Applications at 3.
-  staticData: { view: "list", scope: "project", nav: { label: "Users", order: 4, icon: User } },
+  staticData: { view: "list", scope: "project", nav: { label: "Users", order: 2, icon: User } },
   // The filter lives in the URL, as the Teams tabs do: it is a server-side
   // filter, so it belongs to the request the loader makes, is linkable and
   // survives a reload. Only what the filter can send is kept: a revision
@@ -220,7 +219,7 @@ function UsersScreen() {
   );
 
   return (
-    <Page>
+    <Page width="full">
       <ResourceTitle
         filter={
           searchable && (
@@ -255,8 +254,8 @@ function UsersScreen() {
         Users
       </ResourceTitle>
 
-      {/* The pinned columns give the table no fixed width. The ID gives way
-          first; more pinned columns than fit scroll the table horizontally
+      {/* The pinned columns give the table no fixed width. The User column
+          takes what the others leave; more columns than fit scroll the table horizontally
           rather than compressing cells. The row menu (and from 640px the User
           column) stays pinned to the card's edge while the rest scrolls under
           it, so the menu is reachable at any width. Right-clicking the table
