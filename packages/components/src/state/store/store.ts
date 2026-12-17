@@ -122,9 +122,7 @@ export class Store<T, M = never> {
       const data = await request;
       if (this.request === request) {
         this.request = null;
-        this.state.set(
-          Object.freeze({ status: "ready", data, error: undefined, refreshing: false }),
-        );
+        this.set(data);
       }
     } catch (error) {
       if (this.request === request) {
