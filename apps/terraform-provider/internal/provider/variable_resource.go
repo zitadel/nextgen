@@ -49,7 +49,8 @@ func (r *variableResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			"as `${{ NAME }}`, such as an IdP's client secret. A variable has a value for primary origins and one " +
 			"for preview URLs, and each is a resource of its own.\n\n" +
 			"An apply of the `zitadel_configuration` freezes the values of the variables it uses, so a changed " +
-			"value reaches the primary origins with the next apply.\n\n" +
+			"value reaches the primary origins with the next apply of it. A changed variable alone plans none: " +
+			"list the variable in the configuration's `replace_triggered_by`.\n\n" +
 			"A secret is given as `value_wo`, which is write-only: Terraform never stores it in the state or a " +
 			"plan, and it needs Terraform 1.11 or OpenTofu 1.11 or later. The API never returns it either, so a " +
 			"secret changed outside Terraform is not detected. Change `value_wo_version` to write it again.",

@@ -27,9 +27,14 @@ resource "zitadel_configuration" "shop" {
     zitadel_variable.google_client_secret,
   ]
 
-  # Serve the configuration on a new primary origin in the same apply that
-  # adds it.
+  # Apply again in the same run when a primary origin is added or a variable
+  # changes: the origin serves nothing, and a rotated secret is not served,
+  # until the next apply.
   lifecycle {
-    replace_triggered_by = [zitadel_project_origin.app]
+    replace_triggered_by = [
+      zitadel_project_origin.app,
+      zitadel_variable.google_client_id,
+      zitadel_variable.google_client_secret,
+    ]
   }
 }

@@ -70,10 +70,12 @@ func (r *configurationResource) Schema(_ context.Context, _ resource.SchemaReque
 			"the `zitadel` CLI deploys from `.zitadel/`. Every apply makes the documents the whole configuration " +
 			"in one step: a document left out is no longer served, and the project serves either all of them " +
 			"or, when the apply fails, what it served before. Keep one `zitadel_configuration` per project.\n\n" +
-			"A document whose content matches a revision the project holds of the same handle reuses that " +
-			"revision; other content allocates a new one. So applying the same documents again keeps the " +
+			"A document whose content matches one of the project's recent revisions of the same handle reuses " +
+			"that revision; other content allocates a new one. So applying the same documents again keeps the " +
 			"`revision`, and applying earlier documents again serves their earlier revisions, which is how to " +
-			"roll back. Changing only `message`, `git_sha` or `git_dirty` applies nothing new.\n\n" +
+			"roll back. A policy is the exception: it reuses only its newest revision, so a policy changed back " +
+			"gets a new revision with the same rules, and the `revision` differs from the earlier one. Changing " +
+			"only `message`, `git_sha` or `git_dirty` keeps the `revision`.\n\n" +
 			"Documents reference each other by handle: a flow's `user_schema` names a schema by its `objectType`, " +
 			"and a flow step's `sso_providers` names IdPs by `slug`. A document references a `zitadel_variable` " +
 			"as `${{ NAME }}`; inside a Terraform string, write it as `$${{ NAME }}`.\n\n" +
@@ -83,6 +85,9 @@ func (r *configurationResource) Schema(_ context.Context, _ resource.SchemaReque
 			"origin is added applies again, or set `replace_triggered_by` to the origin to apply in the same " +
 			"run; `depends_on` only orders the two. An apply needs at least one primary " +
 			"`zitadel_project_origin`.\n\n" +
+			"An apply freezes the values of the variables the documents use, and a changed `zitadel_variable` " +
+			"alone plans no apply here. List the variables in `replace_triggered_by` too, so a rotated secret " +
+			"is served in the same run.\n\n" +
 			"There is no history to keep: the documents are in your repository. Destroying this resource leaves " +
 			"the configuration live and only removes it from the Terraform state.",
 		Attributes: map[string]schema.Attribute{
