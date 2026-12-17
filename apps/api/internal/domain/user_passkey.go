@@ -305,11 +305,14 @@ type PasskeyRegistrationChallenge struct {
 	// Extensions are the extension inputs sent to the client; see
 	// [PasskeyChallenge.Extensions].
 	Extensions protocol.AuthenticationExtensions
+	// UserVerification is the WebAuthn UserVerificationRequirement the
+	// ceremony asks for; empty is preferred. Verification enforces required.
+	UserVerification string
 }
 
 // CreatePasskeyRegistrationChallenge calls webauthn.BeginRegistration and maps
 // the returned SessionData to a PasskeyRegistrationChallenge.
-func CreatePasskeyRegistrationChallenge(userID, username, displayName string, existing []*UserPasskey, rpID string, origins []url.URL) (*PasskeyRegistrationChallenge, error) {
+func CreatePasskeyRegistrationChallenge(userID, username, displayName string, existing []*UserPasskey, verification string, rpID string, origins []url.URL) (*PasskeyRegistrationChallenge, error) {
 	w, err := webAuthNConfig(rpID, origins...)
 	if err != nil {
 		return nil, err
@@ -339,6 +342,8 @@ func CreatePasskeyRegistrationChallenge(userID, username, displayName string, ex
 		Expires:     sessionData.Expires,
 		CredParams:  sessionData.CredParams,
 		Extensions:  creation.Response.Extensions,
+
+		UserVerification: verification,
 	}, nil
 }
 
@@ -433,7 +438,18 @@ func registrationSessionData(c *PasskeyRegistrationChallenge) webauthn.SessionDa
 		Expires:        c.Expires,
 		CredParams:     c.CredParams,
 		Extensions:     c.Extensions.Session(),
+
+		UserVerification: registrationUserVerification(c),
 	}
+}
+
+// registrationUserVerification is the requirement a registration ceremony
+// asks for: preferred unless the challenge stores another.
+func registrationUserVerification(c *PasskeyRegistrationChallenge) protocol.UserVerificationRequirement {
+	if c.UserVerification == "" {
+		return protocol.VerificationPreferred
+	}
+	return protocol.UserVerificationRequirement(c.UserVerification)
 }
 
 // EncodePasskeyCredentialID returns the storage form for WebAuthn credential IDs.
@@ -519,7 +535,7 @@ func BuildPasskeyCreationOptions(c *AuthChallengePasskeyRegistration) ([]byte, e
 		Attestation:           protocol.PreferNoAttestation,
 		AuthenticatorSelection: protocol.AuthenticatorSelection{
 			ResidentKey:      protocol.ResidentKeyRequirementRequired,
-			UserVerification: protocol.VerificationPreferred,
+			UserVerification: registrationUserVerification(c.PasskeyRegistrationChallenge),
 		},
 		Extensions: c.Extensions,
 	}

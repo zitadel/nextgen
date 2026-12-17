@@ -167,7 +167,8 @@ event's payload equals its `correlation_id`.
   `auth.sso.authorization.failed`, `auth.sso.exchange.failed`,
   `auth.sso.exchange.succeeded`.
 - A credential or an identity of a user: `auth.factor.password.set`,
-  `auth.factor.passkey.enrolled`, `idp.identity_link.created`.
+  `auth.factor.passkey.enrolled`, `auth.factor.passkey.enrollment_refused`,
+  `idp.identity_link.created`.
 - A role assignment to a user: `role_assignment.created`, `role_assignment.deleted`.
 - A delegation of a user's authority: `authz.delegation.created`,
   `authz.delegation.revoked`.
@@ -309,6 +310,7 @@ tracked below.
 | InvitationService decline | `invitation.rejected` | `admin` | `invitation` | `journey_id`, `user_id` (secondary) |
 | Set password (`entity_id` / `factor_id` = password row id) | `auth.factor.password.set` | `auth` | `user_password` | `user_id`, `factor_id` |
 | Create passkey (`entity_id` / `factor_id` = credential id) | `auth.factor.passkey.enrolled` | `auth` | `user_passkey` | `user_id`, `factor_id` |
+| An auth attempt refuses to enroll a passkey for an existing user, at issue or at verification (best-effort, outside any transaction; ADR 097 §4.3, rule 1) | `auth.factor.passkey.enrollment_refused` | `auth` | `user` | `auth_attempt_id`, `reason` (`no_check`, `no_user_verified_passkey`); `session_id` column set for an attempt on a session; a flow's attempt writes each reason once |
 
 **Non-events:** pure reads; RSI upserts as create side-effects; crypto/catalog
 internals without a product mutate API; signal category deferred until ADR 019

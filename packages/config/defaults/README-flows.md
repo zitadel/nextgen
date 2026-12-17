@@ -148,6 +148,11 @@ at it:
 }
 ```
 
+A user who already has a passkey adds another only after a passkey check
+with user verification in the same sign-in. After the password, the server
+hides `passkey_register` from that user. To let them add one, point the
+`passkey` action at a step that offers `passkey_register`.
+
 For sign-up, add a second step without the `passkey` action, because a new
 user has no passkey, and point the `submit` of the step with
 `"on_success": "create_user"` at it. `--preset password-passkey` scaffolds

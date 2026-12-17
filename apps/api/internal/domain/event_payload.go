@@ -563,6 +563,14 @@ type AuthFactorPayload struct {
 	FactorID string `json:"factor_id,omitempty"`
 }
 
+// AuthFactorEnrollmentRefusedPayload is the
+// auth.factor.passkey.enrollment_refused payload. The user is the event's
+// entity. Reason is one of the PasskeyEnrollmentRefused* values.
+type AuthFactorEnrollmentRefusedPayload struct {
+	AuthAttemptID string `json:"auth_attempt_id"`
+	Reason        string `json:"reason"`
+}
+
 // IDPConnectionPayload is shared by idp.created (snapshot) and idp.updated
 // (delta). revision_id is on both: it is the revision the write appended, a
 // secondary id, since entity_id is the connection. The document body stays

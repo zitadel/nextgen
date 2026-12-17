@@ -23,10 +23,12 @@ var PasskeyRelyingParty = virtualwebauthn.RelyingParty{
 
 // RegisterPasskey runs a full registration ceremony through the auth attempt
 // machinery and leaves one credential behind for the user, named passkeyName.
-// The user and a password factor are pinned on the attempt first, as after a
-// sign-in, so the ceremony targets the existing user and excludes credentials
-// already registered for it — hence a fresh virtual authenticator per call.
-// The user factor alone would only identify the user, which enrols nothing.
+// The user and a passkey factor with user verification are pinned on the
+// attempt first, as after a sign-in, so the ceremony targets the existing user
+// and excludes credentials already registered for it — hence a fresh virtual
+// authenticator per call. The user factor alone would only identify the user,
+// which enrols nothing, and a user who has a passkey adds another only after
+// a passkey check with user verification.
 func (h *Harness) RegisterPasskey(t testing.TB, projectID, userID, passkeyName string) {
 	t.Helper()
 
@@ -37,7 +39,7 @@ func (h *Harness) RegisterPasskey(t testing.TB, projectID, userID, passkeyName s
 
 	attempt, err := svc.Create(t.Context(), service.CreateAuthAttemptInput{ProjectID: projectID})
 	require.NoError(t, err)
-	for _, factor := range []domain.AuthFactor{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPassword{}} {
+	for _, factor := range []domain.AuthFactor{&domain.AuthFactorUser{UserID: userID}, &domain.AuthFactorPasskey{UserID: userID, UserVerified: true}} {
 		_, err = h.EnsureServiceDB(t).Statements().SetAuthAttemptFactor(t.Context(), projectID, attempt.ID, factor, userID)
 		require.NoError(t, err)
 	}
