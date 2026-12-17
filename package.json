@@ -9,6 +9,8 @@
     "cli": "node scripts/run-cli.mjs",
     "server": "node scripts/run-server.mjs",
     "cloud": "node scripts/run-cloud.mjs",
+    "cells:up": "docker compose -f deploy/cells/docker-compose.yaml up --build --detach && docker compose -f deploy/cells/docker-compose.yaml wait bootstrap && docker compose -f deploy/cells/docker-compose.yaml logs --no-log-prefix bootstrap",
+    "cells:down": "docker compose -f deploy/cells/docker-compose.yaml down",
     "install:cloud": "pnpm install --filter=@zitadel/source --filter='@zitadel/cloud*...' --filter=@zitadel/docs... --filter=@zitadel/website... --os=current --cpu=current --optimistic-repeat-install --config.modules-cache-max-age=0",
     "docs": "turbo run dev --filter=@zitadel/docs",
     "docs:api": "turbo run docs:api --filter=\"@zitadel/sdk-*\" --output-logs=full --log-order=grouped",

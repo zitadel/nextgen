@@ -1,0 +1,154 @@
+# The cells prototype on one machine (ADR 102; README.md, "Run the prototype
+# locally"): the platform with its built-in cell eu1, the remote cell us1, and
+# the router in front of both, at http://localhost:8080.
+#
+#   docker compose -f deploy/cells/docker-compose.yaml up --build
+#
+# root, enroll and bootstrap are one-shot steps of bootstrap.mjs, in this
+# order around the servers:
+#
+#   root ─▶ platform ─▶ router ─▶ enroll ─▶ us1 ─▶ bootstrap
+#
+# Every server's public base is the router's origin: the router forwards the
+# Host unchanged, and the console, the OAuth issuer and the claim links all
+# name that origin. CELLS_PORT moves it.
+name: nextgen-cells
+
+# One image for the three: the platform builds it, and the router and us1
+# use what it built rather than pull it.
+x-image: &image
+  image: nextgen-cells:local
+  pull_policy: never
+
+x-server-env: &server-env
+  NEXTGEN_SERVER_ADDRESS: ":8080"
+  NEXTGEN_SERVER_PUBLIC_BASE: http://localhost:${CELLS_PORT:-8080}
+  NEXTGEN_OAUTH_ENABLED: "true"
+  NEXTGEN_PERSONAL_ACCESS_TOKENS_ENABLED: "true"
+
+x-healthcheck: &healthcheck
+  test: ["CMD", "/usr/local/bin/healthcheck"]
+  interval: 2s
+  timeout: 5s
+  retries: 60
+
+x-step: &step
+  image: node:24-alpine
+  working_dir: /work
+  entrypoint: ["node", "deploy/cells/bootstrap.mjs"]
+  environment:
+    CELLS_URL: http://router:8080
+    CELLS_ORIGIN: http://localhost:${CELLS_PORT:-8080}
+    CELLS_STATE_DIR: /state
+    # The image's user, for the servers to read what the steps write.
+    CELLS_STATE_OWNER: "65532:65532"
+  volumes:
+    - ./bootstrap.mjs:/work/deploy/cells/bootstrap.mjs:ro
+    - ../../packages/config/bootstrap-user.mjs:/work/packages/config/bootstrap-user.mjs:ro
+    - state:/state
+
+services:
+  # Mints the root account: its login (root.json) and the document the
+  # platform imports when it seeds (root-user.json).
+  root:
+    <<: *step
+    command: ["root"]
+
+  # The platform, and the built-in cell eu1 in the same process and database.
+  platform:
+    image: nextgen-cells:local
+    build:
+      context: ../..
+      dockerfile: deploy/cells/Dockerfile
+    command: ["--migrate", "--user-file", "/state/root-user.json"]
+    environment:
+      <<: *server-env
+      NEXTGEN_ROLE: platform
+      NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT: "true"
+      NEXTGEN_PLATFORM_ROOT_USER_ID: user_root
+      NEXTGEN_CELL_ID: eu1
+      NEXTGEN_CELL_JURISDICTION: eu
+      NEXTGEN_SERVER_CONSOLE_PATH: /console
+    volumes:
+      - platform-data:/var/lib/zitadel/nextgen-data
+      - state:/state:ro
+    ports:
+      - "127.0.0.1:${CELLS_PLATFORM_PORT:-8081}:8080"
+    healthcheck: *healthcheck
+    depends_on:
+      root:
+        condition: service_completed_successfully
+
+  # The one public origin: deploy/cells/router.json, mounted so an edit
+  # applies at the next restart.
+  router:
+    <<: *image
+    entrypoint: ["/usr/local/bin/nextgen-router"]
+    environment:
+      ROUTER_CONFIG: /etc/nextgen/router.json
+      ROUTER_SERVICES: platform=http://platform:8080,us1=http://us1:8080
+      PORT: "8080"
+    volumes:
+      - ./router.json:/etc/nextgen/router.json:ro
+    ports:
+      - "${CELLS_PORT:-8080}:8080"
+    # The router's readyz is the platform's.
+    healthcheck: *healthcheck
+    depends_on:
+      platform:
+        condition: service_healthy
+
+  # Signs the root in through the router, adds us1 on the platform and
+  # leaves its one-time join token in the state volume for us1.
+  enroll:
+    <<: *step
+    command: ["enroll"]
+    depends_on:
+      router:
+        condition: service_healthy
+
+  # The remote cell us1, with a database of its own. It joins the platform
+  # with the token at its first start; later starts sign with the key it kept.
+  us1:
+    <<: *image
+    entrypoint:
+      - /bin/bash
+      - -c
+      - NEXTGEN_CELL_JOIN_TOKEN="$$(cat /state/us1.join-token 2>/dev/null)" exec /usr/local/bin/nextgen "$$@"
+      - us1
+    command: ["--migrate"]
+    environment:
+      <<: *server-env
+      NEXTGEN_ROLE: cell
+      NEXTGEN_CELL_ID: us1
+      # The platform itself, on the network: the router refuses /_cp.
+      NEXTGEN_CELL_PLATFORM_URL: http://platform:8080
+    volumes:
+      - us1-data:/var/lib/zitadel/nextgen-data
+      - state:/state:ro
+    ports:
+      - "127.0.0.1:${CELLS_US1_PORT:-8082}:8080"
+    healthcheck: *healthcheck
+    depends_on:
+      platform:
+        condition: service_healthy
+      enroll:
+        condition: service_completed_successfully
+
+  # Once us1 has joined: the root's personal team creates in us1, a personal
+  # access token for the root, and what to do next. `run --rm bootstrap`
+  # prints it again.
+  bootstrap:
+    <<: *step
+    command: ["setup"]
+    depends_on:
+      router:
+        condition: service_healthy
+      us1:
+        condition: service_healthy
+
+volumes:
+  # root.json, root-user.json, us1.join-token and root.pat.
+  state:
+  platform-data:
+  us1-data:
