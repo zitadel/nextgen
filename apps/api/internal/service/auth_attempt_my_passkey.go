@@ -115,9 +115,6 @@ func requirePasskeyEnrollmentProof(ctx context.Context, stmts AllStatements, sel
 	if session.UserID == nil || *session.UserID != userID {
 		return nil, domain.ErrAuthAttemptUnmetAuthenticationRequirements()
 	}
-	if err := requirePasskeyMethod(ctx, stmts, projectID, userID); err != nil {
-		return nil, err
-	}
 
 	in := domain.PasskeyEnrollmentInput{
 		Now:       time.Now(),
@@ -158,13 +155,20 @@ func requirePasskeyEnrollmentProof(ctx context.Context, stmts AllStatements, sel
 	if err := domain.CheckPasskeyEnrollment(in); err != nil {
 		return nil, err
 	}
+	if err := requirePasskeyMethod(ctx, stmts, attempt, userID); err != nil {
+		return nil, err
+	}
 	audit.JoinCorrelation(ctx, attempt.CorrelationID)
 	return attempt, nil
 }
 
 // requirePasskeyMethod refuses a passkey for a user whose schema does not let
-// them sign in with one.
-func requirePasskeyMethod(ctx context.Context, stmts AllStatements, projectID, userID string) error {
+// them sign in with one. The schema is read in the revision that the attempt's
+// release pins, so a deployment that turns passkeys on or off applies to users
+// created before it. Without a release, or when the release does not pin the
+// schema, the revision the user was created under decides.
+func requirePasskeyMethod(ctx context.Context, stmts AllStatements, attempt *domain.AuthAttempt, userID string) error {
+	projectID := attempt.ProjectID
 	user, err := stmts.GetUser(ctx, database.And(
 		database.Equal(database.Col(domain.UserFieldProjectID), projectID),
 		database.Equal(database.Col(domain.UserFieldID), userID),
@@ -178,6 +182,17 @@ func requirePasskeyMethod(ctx context.Context, stmts AllStatements, projectID, u
 	schema, err := stmts.GetJSONSchemaByID(ctx, projectID, user.SchemaURL)
 	if err != nil {
 		return signInReadFault(err, "failed to read the schema of the user")
+	}
+	if attempt.ReleaseID != "" && schema.ObjectType != nil {
+		release, err := stmts.GetReleaseByID(ctx, projectID, attempt.ReleaseID)
+		if err != nil {
+			return signInReadFault(err, "failed to read the release of the auth attempt")
+		}
+		if pin, ok := release.Pins(domain.ReleasePointerKindSchema)[*schema.ObjectType]; ok {
+			if schema, err = stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID); err != nil {
+				return signInReadFault(err, "failed to read the user schema the release pins")
+			}
+		}
 	}
 	document, err := schema.Document()
 	if err != nil {

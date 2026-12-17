@@ -339,6 +339,65 @@ func TestMyPasskeyRegistration(t *testing.T) {
 		assert.NoError(t, err)
 	})
 
+	for _, tt := range []struct {
+		name     string
+		atSignUp string
+		now      string
+		allowed  bool
+	}{
+		{name: "passkeys turned off after sign-up are refused", atSignUp: uvWithPass, now: `{"password": {"enabled": true}}`},
+		{name: "passkeys turned on after sign-up are allowed", atSignUp: `{"password": {"enabled": true}}`, now: uvWithPass, allowed: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			released, _ := uvProject(t)
+			signUpSchema := uvDeploy(t, released.ID, tt.atSignUp, false, nil)
+			userID := "user_addpk" + helpers.RandString(10)
+			email, err := domain.NewCreateAttribute("email", userID+"@example.com", domain.AttributeUniquenessUnspecified)
+			require.NoError(t, err)
+			require.NoError(t, harness.EnsureUserFixture(t).Create(t.Context(), &domain.CreateUser{
+				ProjectID:  released.ID,
+				SchemaURL:  signUpSchema,
+				ID:         userID,
+				Attributes: domain.CreateAttributes{*email},
+			}))
+			require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
+				ProjectID:   released.ID,
+				UserID:      userID,
+				EncodedHash: "not-a-real-hash",
+			}))
+			nowSchema := uvDeploy(t, released.ID, tt.now, false, nil)
+			_, _, releases, err := stmts.GetPrimaryRuntime(t.Context(), released.ID)
+			require.NoError(t, err)
+			pin, ok := releases.Pins(domain.ReleasePointerKindSchema)[uvObjectType]
+			require.True(t, ok)
+			require.Equal(t, nowSchema, pin.RevisionID)
+
+			session := harness.CreateActiveSession(t, released.ID, userID)
+			client := clientOf(t, session)
+			attempt := &domain.AuthAttempt{
+				ProjectID:  released.ID,
+				SessionID:  &session.ID,
+				ReleaseID:  releases.ID,
+				TimeToLive: new(domain.AuthAttemptTTL),
+				Checks:     []domain.AuthCheck{&domain.AuthFactorUser{UserID: userID}, password()},
+			}
+			require.NoError(t, stmts.CreateAuthAttempt(t.Context(), attempt))
+			t.Cleanup(func() { _ = stmts.DeleteAuthAttemptByID(context.Background(), released.ID, attempt.ID) })
+
+			resp, err := client.CreateMyPasskeyRegistration(t.Context(),
+				&api.CreateMyPasskeyRegistrationRequest{AuthAttemptID: api.AttemptID(attempt.ID)},
+				api.CreateMyPasskeyRegistrationParams{ProjectID: api.ProjectID(released.ID), Origin: api.NewOptURI(*origin)})
+			require.NoError(t, err)
+
+			if !tt.allowed {
+				requireUnmet(t, resp)
+				return
+			}
+			require.IsType(t, &api.CreateMyPasskeyRegistrationResponse{}, resp, helpers.MustMarshal(t, resp))
+		})
+	}
+
 	t.Run("a request without the CSRF header is refused", func(t *testing.T) {
 		t.Parallel()
 		userID := withPassword(t)
