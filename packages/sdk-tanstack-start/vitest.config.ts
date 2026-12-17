@@ -25,7 +25,7 @@ export default defineConfig({
           globals: true,
           environment: "node",
           include: ["src/**/*.test.{ts,tsx}"],
-          exclude: ["src/**/components.test.tsx", edgeSpecs],
+          exclude: ["src/**/components.test.tsx", "src/__tests__/sign-out.test.ts", edgeSpecs],
         },
       },
       {
@@ -39,7 +39,7 @@ export default defineConfig({
           expect: { poll: { timeout: 30_000 } },
           globals: true,
           setupFiles: ["src/test-setup.ts"],
-          include: ["src/**/components.test.tsx"],
+          include: ["src/**/components.test.tsx", "src/__tests__/sign-out.test.ts"],
           browser: {
             enabled: true,
             provider: playwright(),

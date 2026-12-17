@@ -126,24 +126,11 @@ function tellOtherTabs(): void {
 }
 
 /**
- * The work that listeners of the last `zitadel-signout` passed to `detail.waitUntil()`, bounded by
- * the two-second limit. A call that navigates waits for it, whichever call fired the event.
- */
-let listenerWork = Promise.resolve();
-
-/**
- * Ends the session, and tells the page and the other tabs. Resolves `true` when it ended one, once
- * the event has been dispatched and before its listeners' work is done: a listener may await a
- * `signOut()` of its own inside that work.
- *
- * `zitadel-signout` fires only for a session that this call ended. A listener for it can therefore
- * call `signOut()`: that call finds no session and fires nothing. Without a session to end, the
- * hooks and the widgets may still show a user, so they get an event of their own to read again on.
+ * Revokes the session, and rejects with the error `signOut()` documents when it cannot.
  */
 async function endSession(project: ZitadelProject): Promise<boolean> {
-  let revoked: boolean;
   try {
-    revoked = await revokeSession(project);
+    return await revokeSession(project);
   } catch (error) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_SIGN_OUT_FAILED",
@@ -151,20 +138,32 @@ async function endSession(project: ZitadelProject): Promise<boolean> {
       { cause: error },
     );
   }
-  if (!revoked) {
-    document.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
-    return false;
-  }
-  tellOtherTabs();
-  listenerWork = fireSignout();
-  return true;
 }
 
 /**
- * The revoke that is running. A call made before it ends joins it, so calls that overlap send one
- * revoke and fire one event.
+ * Tells the page and the other tabs how the revoke went, and waits for the listeners' work.
+ *
+ * `zitadel-signout` fires only for a session that was ended. A listener for it can therefore call
+ * `signOut()` without starting a loop. Without a session to end, the hooks and the widgets may
+ * still show a user, so they get an event of their own to read again on.
  */
-let running: Promise<boolean> | undefined;
+async function announce(ended: boolean): Promise<void> {
+  if (!ended) {
+    document.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    return;
+  }
+  tellOtherTabs();
+  await fireSignout();
+}
+
+/**
+ * The sign-out that is running, from its first request until its listeners' work is done.
+ *
+ * Only the call that started it waits for that work and navigates. A call made in the meantime
+ * leaves its `redirectTo` here and waits for the revoke alone, so it can be awaited from inside
+ * the listeners' work.
+ */
+let running: { revoked: Promise<boolean>; redirectTo: string | undefined } | undefined;
 
 /**
  * Signs the user out of the project of `configureZitadel()`, and then navigates to `redirectTo` when
@@ -178,13 +177,16 @@ let running: Promise<boolean> | undefined;
  * listener for it can call `signOut()` without starting a loop. This differs from the sign-out
  * button of `<zitadel-logout>` and `<zitadel-session>`, which fires the event on every click.
  *
- * In both cases the session hooks and the widgets on the page read the session again. A call made
- * while another one is still running joins it.
+ * In both cases the session hooks and the widgets on the page read the session again.
+ *
+ * A call made while another one is still running joins it: it resolves once the session is revoked,
+ * and the first call navigates, to the `redirectTo` that was passed last.
  *
  * It runs in the browser only.
  *
  * @param options - Where to go once signed out.
- * @returns Once the session is revoked and any navigation has started.
+ * @returns Once the session is revoked and, for the first of overlapping calls, any navigation has
+ * started.
  * @throws `ZitadelRuntimeError`, as a rejection, with the code `E_ZITADEL_SIGN_OUT_FAILED` when the
  * session could not be revoked (the `cause` says why), `E_ZITADEL_NAVIGATION_REFUSED` when
  * `redirectTo` is not an http(s) target, `E_ZITADEL_SIGN_OUT_NO_PROJECT` before
@@ -222,16 +224,21 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
     );
   }
 
-  const joined = running !== undefined;
-  running ??= endSession(project).finally(() => {
-    running = undefined;
-  });
-  const ended = await running;
-  if ((ended && !joined) || redirectTo) {
-    await listenerWork;
+  if (running) {
+    running.redirectTo = redirectTo || running.redirectTo;
+    await running.revoked;
+    return;
   }
 
-  if (redirectTo) {
-    window.location.href = redirectTo;
+  const run = { revoked: endSession(project), redirectTo };
+  running = run;
+  try {
+    await announce(await run.revoked);
+  } finally {
+    running = undefined;
+  }
+
+  if (run.redirectTo) {
+    window.location.href = run.redirectTo;
   }
 }

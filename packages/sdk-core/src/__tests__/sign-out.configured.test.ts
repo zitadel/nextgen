@@ -297,6 +297,26 @@ describe("signOut()", () => {
   );
 
   signedIn(
+    "leaves the navigation of a signOut() awaited in listener work to the first call",
+    async ({ location }) => {
+      const seen: string[] = [];
+      const listener = (event: Event): void => {
+        (event as CustomEvent<{ waitUntil: (work: Promise<void>) => void }>).detail.waitUntil(
+          (async () => {
+            await signOut({ redirectTo: "/bye" });
+            seen.push(location.href);
+          })(),
+        );
+      };
+      page.addEventListener("zitadel-signout", listener, { once: true });
+
+      await signOut();
+
+      expect([...seen, location.href]).toEqual([PAGE, "/bye"]);
+    },
+  );
+
+  signedIn(
     "does not navigate a second call before the first one's listener work ends",
     async ({ location }) => {
       const fired = deferred();
