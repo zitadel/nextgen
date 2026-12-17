@@ -47,7 +47,7 @@ export function firstSentence(markdown: string) {
       case "text":
         append(node.value, literal);
         return;
-      // A code span starts a sentence like a word: "revision. `GET /idps` lists".
+      // A code span starts a sentence like a word: "revision. `GET /connections` lists".
       case "inlineCode":
         append(node.value, true);
         return;

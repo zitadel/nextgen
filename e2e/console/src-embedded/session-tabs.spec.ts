@@ -45,7 +45,7 @@ function teamWrites(page: Page): Response[] {
   const seen: Response[] = [];
   page.on("response", (response) => {
     if (
-      new URL(response.url()).pathname === "/api/v1/teams" &&
+      /^\/api\/v1\/(platform|projects\/[^/]+)\/teams$/.test(new URL(response.url()).pathname) &&
       response.request().method() === "POST"
     ) {
       seen.push(response);

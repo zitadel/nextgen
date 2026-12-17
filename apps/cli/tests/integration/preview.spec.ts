@@ -122,6 +122,18 @@ describe("preview", () => {
     });
 
     describe("--json", () => {
+      it("warns about a route mfa_enabled would refuse", async () => {
+        const app = await anAppAdmittingPreviews();
+        await app.requireMfa();
+
+        const result = await app.run(["preview", "--origin", PREVIEW_URL, "--json"]);
+
+        expect(app.envelopeOf(result)).toMatchObject({
+          status: "ok",
+          warnings: [expect.stringContaining("default-login.json")],
+        });
+      });
+
       it("deploys to the preview URL it is given", async () => {
         const app = await anAppAdmittingPreviews();
 
@@ -598,7 +610,7 @@ describe("preview", () => {
           source: "http://mock.zitadel.test",
           code: "E_VALIDATION",
           message:
-            'Configuration validation failed (1 issue):\n  - .zitadel/idps/google.json: client_secret must reference a variable, not hold a value. Use "client_secret": "${{ NAME }}" and publish the value as that variable.',
+            'Configuration validation failed (1 issue):\n  - .zitadel/connections/google.json: client_secret must reference a variable, not hold a value. Use "client_secret": "${{ NAME }}" and publish the value as that variable.',
           hint: 'Publish a secret with the command below and reference it as "${{ NAME }}".',
           next_commands: [expectedPublicCliCommand(app.againAsRun("variable set NAME --secret"))],
           details: {
@@ -606,7 +618,7 @@ describe("preview", () => {
               {
                 message:
                   'client_secret must reference a variable, not hold a value. Use "client_secret": "${{ NAME }}" and publish the value as that variable.',
-                path: ".zitadel/idps/google.json",
+                path: ".zitadel/connections/google.json",
                 rule: "connection/literal-secret",
               },
             ],

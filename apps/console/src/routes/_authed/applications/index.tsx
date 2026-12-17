@@ -60,10 +60,10 @@ export const Route = createFileRoute("/_authed/applications/")({
   },
   loaderDeps: projectScopeDeps,
   loader: async ({ deps }) => {
-    const page = await api.queryApplications(
-      { limit: LIST_PAGE_SIZE, sorting: SORTING },
-      { project_id: requireProjectScope(deps.project) },
-    );
+    const page = await api.queryApplications(requireProjectScope(deps.project), {
+      limit: LIST_PAGE_SIZE,
+      sorting: SORTING,
+    });
     return { applications: page.applications, nextPageToken: page.next_page_token ?? undefined };
   },
   component: ApplicationsScreen,
@@ -80,10 +80,11 @@ function ApplicationsScreen() {
     async (pageToken) => {
       // The sorting the token was issued under: the server refuses a token
       // sent with another.
-      const page = await api.queryApplications(
-        { limit: LIST_PAGE_SIZE, sorting: SORTING, page_token: pageToken },
-        { project_id: projectId },
-      );
+      const page = await api.queryApplications(projectId, {
+        limit: LIST_PAGE_SIZE,
+        sorting: SORTING,
+        page_token: pageToken,
+      });
       return { items: page.applications, nextPageToken: page.next_page_token ?? undefined };
     },
     "Could not load more applications.",

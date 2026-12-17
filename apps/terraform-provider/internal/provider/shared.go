@@ -45,10 +45,26 @@ func projectIDAttribute() schema.StringAttribute {
 		Optional: true,
 		Computed: true,
 		PlanModifiers: []planmodifier.String{
-			stringplanmodifier.RequiresReplace(),
+			stringplanmodifier.RequiresReplaceIf(replacesAKnownProject,
+				"A change of project_id replaces the resource.",
+				"A change of `project_id` replaces the resource."),
 			stringplanmodifier.UseStateForUnknown(),
 		},
 	}
+}
+
+// replacesAKnownProject replaces a resource whose project_id changes, but not
+// one whose state holds none: a team_membership or role_assignment written
+// before those resources had project_id is in the provider's project, which
+// planDefaultProjectID and Read fill in.
+func replacesAKnownProject(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+	resp.RequiresReplace = !legacyProjectID(req.StateValue)
+}
+
+// legacyProjectID reports whether value, read from state, holds no project:
+// the state of a resource written before it had project_id.
+func legacyProjectID(value types.String) bool {
+	return value.IsNull() || value.IsUnknown() || value.ValueString() == ""
 }
 
 // projectIDOrDefault returns value, or the provider's project_id when value
@@ -62,6 +78,40 @@ func (d *providerData) projectIDOrDefault(value types.String, diags *diag.Diagno
 			"Set project_id on the resource, or on the provider.")
 	}
 	return d.projectID
+}
+
+// stateProjectID is the project of a resource read from state. A
+// team_membership or role_assignment written by a provider before those
+// resources had project_id holds none: they were created in the provider's
+// project, so its project_id stands in, and *value is set to it so that Read
+// writes it into state and the next plan does not replace the resource.
+func (d *providerData) stateProjectID(value *types.String, diags *diag.Diagnostics) string {
+	if legacyProjectID(*value) && d.projectID == "" {
+		diags.AddAttributeError(path.Root("project_id"), "Missing project_id",
+			"This resource was written to the state before it recorded its project, and the provider sets no "+
+				"project_id. Set project_id on the provider, or ZITADEL_PROJECT_ID, to the project it was created "+
+				"in. Its own project_id does not help here: reading and deleting it see only the state. Or remove "+
+				"it from the state with `terraform state rm` and import it again with its project.")
+		return ""
+	}
+	projectID := d.projectIDOrDefault(*value, diags)
+	if projectID != "" && value.ValueString() != projectID {
+		*value = types.StringValue(projectID)
+	}
+	return projectID
+}
+
+// recordPlannedProjectID is the Update of a resource whose every attribute
+// but project_id requires replacement. The one change planned in place is a
+// state written before the resource had project_id gaining its project, so
+// Update records the planned project_id and keeps the rest of the state.
+func recordPlannedProjectID(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var projectID types.String
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("project_id"), &projectID)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("project_id"), projectID)...)
 }
 
 // rfc3339Value is a time of the API as the provider writes it into state.
@@ -99,6 +149,7 @@ func (d *providerData) objectGone(ctx context.Context, projectID string, err err
 	if !isNotFound(err) {
 		return false, err
 	}
+
 	_, projectErr := successResponse[*api.ProjectDetailResponse](d.client.GetProject(ctx,
 		api.GetProjectParams{ProjectID: api.ProjectID(projectID)}))
 	if projectErr != nil {
@@ -106,6 +157,17 @@ func (d *providerData) objectGone(ctx context.Context, projectID string, err err
 			"lost access to it, and the object is kept in the state", err, projectID, projectErr)
 	}
 	return true, nil
+}
+
+// notInAssumedProject is the error for an object that a state with no
+// project_id names and the provider's project does not hold: it may have
+// been created in another project before the provider's project_id changed,
+// so the provider keeps it in the state rather than create it again.
+func notInAssumedProject(err error, projectID string) error {
+	return fmt.Errorf("%w; the state records no project for it and the provider's project %s does not hold it. "+
+		"If it is gone, remove it from the state with `terraform state rm`. If it was created in another project, "+
+		"remove it from the state and import it again with that project (`terraform import`), or point the "+
+		"provider's project_id at that project", err, projectID)
 }
 
 // planDefaultProjectID plans the provider's project_id for a resource whose
@@ -134,6 +196,12 @@ func (d *providerData) planDefaultProjectID(ctx context.Context, req resource.Mo
 	var current types.String
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("project_id"), &current)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+	if legacyProjectID(current) {
+		// Written before the resource had project_id, so created in the
+		// provider's project: plan that, as Read records it.
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("project_id"), d.projectID)...)
 		return
 	}
 	resp.Diagnostics.AddAttributeError(path.Root("project_id"), "The provider's project_id changed",

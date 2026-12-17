@@ -97,7 +97,7 @@ describe("deployment create at a terminal", () => {
       }),
     );
     server.use(
-      http.post(`${SERVER}/api/v1/deployments`, () =>
+      http.post(`${SERVER}/api/v1/projects/:projectId/deployments`, () =>
         HttpResponse.json({
           id: "dep_1",
           release_id: "rel_1",

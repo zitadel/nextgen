@@ -4,7 +4,7 @@
  * boundary stays observable.
  *
  * **Source of truth.** The connection document's shape is
- * `idp-connection.json`, the meta-schema generated from the OpenAPI spec and
+ * `connection.json`, the meta-schema generated from the OpenAPI spec and
  * shipped by `@zitadel/config`; the vendor knowledge a connection is built
  * from is the provider classes in `@zitadel/config/idp`. Adding a provider to
  * the configuration, and finding the connection one already has, is
@@ -42,5 +42,6 @@ export {
   selectionFromFlags,
 } from "./custom";
 export { CredentialDelivery, type DeliveryRun } from "./delivery";
+export { IdpError } from "./errors";
 export { CredentialPrompt, type PromptRun } from "./prompt";
 export { ProviderChoice } from "./provider";

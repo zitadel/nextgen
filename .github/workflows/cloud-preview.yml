@@ -1,0 +1,298 @@
+# Previews of the hosted cloud on Google Cloud Run (deploy/cloud/). Every
+# pull request from a branch of this repository gets one service,
+# pr-<number>, in zitadel-cloud-preview, with a database of its branch's own
+# on the shared preview instance. Each of vercel.json's services runs as a
+# container of that one service, all on one URL:
+#
+#   router            takes the requests and routes them by vercel.json
+#                     (apps/api/cmd/cloud-router), as Vercel does
+#   server            the cloud launcher, console and add-on embedded; it
+#                     migrates and seeds before it serves
+#   cloud-functions,  the Next.js apps as standalone servers
+#   docs, website     (deploy/cloud/web)
+#
+# Each container sends its own spans to Google, as staging's services do.
+#
+# Vercel previews stay the merge gate while this runs beside them.
+#
+# The pull request gets one comment with the preview's addresses, kept up
+# to date by every deploy.
+#
+# Closing the pull request deletes the service and keeps the database, so
+# reopening it brings the data back. Only a deliberate run drops data:
+# cloud-preview-maintenance.yml resets one preview on a `/reset-preview`
+# comment and sweeps the databases of closed pull requests after 3 days.
+#
+# Only branches of this repository get a preview, so only people with write
+# access: fork and Dependabot pull requests get no token, so no preview.
+name: cloud-preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions: {}
+
+concurrency:
+  group: cloud-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: ${{ github.event.action != 'closed' }}
+
+env:
+  PROJECT: zitadel-cloud-preview
+  PROJECT_NUMBER: "204556312500"
+  REGION: europe-west3
+  REGISTRY: europe-west3-docker.pkg.dev/zitadel-cloud-infra/cloud
+  SQL_INSTANCE: zitadel-cloud-preview:europe-west3:preview
+  # Not secret: Google checks the token, not these names.
+  WIF_PROVIDER: projects/42811773565/locations/global/workloadIdentityPools/github/providers/nextgen
+  DEPLOY_SA: gh-preview-deploy@zitadel-cloud-infra.iam.gserviceaccount.com
+  RUN_SA: preview-run@zitadel-cloud-preview.iam.gserviceaccount.com
+  SERVICE: pr-${{ github.event.pull_request.number }}
+
+jobs:
+  deploy:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
+      && github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      BRANCH: ${{ github.head_ref }}
+      COMMIT: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      # Vercel's remote cache over OIDC, as in ci.yml: an app that did not
+      # change restores its build instead of making it again, byte for
+      # byte, so its image's content tag below matches too.
+      - name: Set up Turborepo remote cache
+        id: remote-cache
+        continue-on-error: true
+        uses: vercel/setup-turborepo-remote-cache-action@49d7b1b46ba4c9251e1977986bfe18336feabc8f # v1.1.0
+        with:
+          team: ${{ vars.TURBO_TEAM }}
+
+      - name: Use the local cache only without a token
+        if: ${{ steps.remote-cache.outcome != 'success' }}
+        run: echo "TURBO_CACHE=local:rw" >> "$GITHUB_ENV"
+
+      # The branch picks the preview's database.
+      - name: Build what the images hold
+        uses: ./.github/actions/cloud-images
+        with:
+          commit: ${{ env.COMMIT }}
+          branch: ${{ env.BRANCH }}
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      # Each image is tagged by a hash of its build context and arguments,
+      # and one the registry already holds is reused rather than built and
+      # pushed again: an app the pull request did not change costs nothing.
+      # The server's binaries carry the commit, so it is always new. The
+      # pr- prefix puts the tags under the registry's 14-day cleanup.
+      - name: Build and push the images
+        id: image
+        run: |
+          gcloud auth configure-docker "${REGISTRY%%/*}" --quiet
+          push() { # name context [build args...]
+            name="$1" context="$2"
+            shift 2
+            hash="$( (tar -C "$context" --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf - . && echo "$*") |
+              sha256sum | cut -c1-32)"
+            image="${REGISTRY}/${name}"
+            tag="pr-content-${hash}"
+            if digest="$(gcloud artifacts docker images describe "${image}:${tag}" --format='value(image_summary.digest)' 2>/dev/null)" \
+              && [ -n "$digest" ]; then
+              echo "${name}: unchanged, reusing ${tag}"
+            else
+              docker build --label "org.opencontainers.image.revision=${COMMIT}" "$@" -t "${image}:${tag}" "$context"
+              docker push --quiet "${image}:${tag}"
+              digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${image}:${tag}" | sed 's/.*@//')"
+            fi
+            echo "${name}=${image}@${digest}" >>"$GITHUB_OUTPUT"
+          }
+          push server deploy/cloud/image
+          for app in cloud-functions docs website; do
+            push "$app" "$RUNNER_TEMP/web-$app" --build-arg "APP=$app"
+          done
+
+      # Cloud Run's deterministic URL, known before the first deploy, so the
+      # server gets it as its public base and console origin. Scales from
+      # zero to one instance. The containers share the instance's network:
+      # each listens on a port of its own on localhost, and only the
+      # router's (8080) takes requests from outside. The router starts last,
+      # once the others answer their startup probes.
+      - name: Deploy
+        id: deploy
+        env:
+          SERVER_IMAGE: ${{ steps.image.outputs.server }}
+          FUNCTIONS_IMAGE: ${{ steps.image.outputs.cloud-functions }}
+          DOCS_IMAGE: ${{ steps.image.outputs.docs }}
+          WEBSITE_IMAGE: ${{ steps.image.outputs.website }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          url="https://${SERVICE}-${PROJECT_NUMBER}.${REGION}.run.app"
+          echo "url=$url" >>"$GITHUB_OUTPUT"
+          probe="periodSeconds=5,timeoutSeconds=5,failureThreshold=48"
+          # Every container's telemetry names the pull request, its branch
+          # and its commit (OpenTelemetry's vcs.* resource attributes), so
+          # Cloud Trace and Monitoring filter by PR. The project is where
+          # each container files its spans, with no collector in between
+          # (apps/*/instrumentation.ts, the router's setupTelemetry); the
+          # server is told to use its Google exporters, as on staging.
+          # cloud.region: Google refuses metrics that name no location.
+          # Cloud Run appends the caller's address to X-Forwarded-For and the
+          # router appends its peer's, so the server trusts the last two.
+          attrs="cloud.region=${REGION},vcs.change.id=${PR},vcs.ref.head.name=${BRANCH},vcs.ref.head.revision=${COMMIT},vcs.repository.url.full=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          telemetry="GOOGLE_CLOUD_PROJECT=${PROJECT}~OTEL_RESOURCE_ATTRIBUTES=${attrs}"
+          google="NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_TYPE=google~NEXTGEN_INSTRUMENTATION_TRACE_EXPORTER_GOOGLE_PROJECT_ID=${PROJECT}~NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_TYPE=google~NEXTGEN_INSTRUMENTATION_METRIC_EXPORTER_GOOGLE_PROJECT_ID=${PROJECT}"
+          # The variables are separated by ~ (^~^), which no URL here and
+          # no git branch name holds: their values hold commas.
+          gcloud run deploy "$SERVICE" --quiet \
+            --project="$PROJECT" --region="$REGION" \
+            --service-account="$RUN_SA" \
+            --add-cloudsql-instances="$SQL_INSTANCE" \
+            --no-invoker-iam-check \
+            --min-instances=0 --max-instances=1 \
+            --no-cpu-throttling --cpu-boost \
+            --timeout=300 \
+            --labels="pr=${PR},commit=${COMMIT:0:12}" \
+            --container=router --image="$SERVER_IMAGE" --command=nextgen-router \
+              --port=8080 --cpu=0.5 --memory=256Mi \
+              --depends-on=server,cloud-functions,docs,website \
+              --set-env-vars="^~^${telemetry}~ROUTER_SERVICES=server=http://127.0.0.1:8081,console=http://127.0.0.1:8081,cloud-functions=http://127.0.0.1:5180,docs=http://127.0.0.1:3003,website=http://127.0.0.1:3004" \
+            --container=server --image="$SERVER_IMAGE" --cpu=1 --memory=1Gi \
+              --startup-probe="httpGet.path=/readyz,httpGet.port=8081,${probe}" \
+              --set-env-vars="^~^PORT=8081~${telemetry}~${google}~NEXTGEN_ENV=preview~CLOUD_MIGRATE_ON_START=1~NEXTGEN_SERVER_TRUSTED_PROXY_HOPS=2~NEXTGEN_SERVER_PUBLIC_BASE=${url}~NEXTGEN_SERVER_CONSOLE_ORIGINS=${url}" \
+              --set-secrets="CLOUD_DATABASE_URL=preview-db-migrator-url:latest,CLOUD_MIGRATOR_DATABASE_URL=preview-db-migrator-url:latest,MASTER_KEY_PEM_B64=preview-master-key:latest,MASTER_KEY_ID=preview-master-key-id:latest,BOOTSTRAP_ADMIN_USER_JSON_B64=preview-admin-user:latest" \
+            --container=cloud-functions --image="$FUNCTIONS_IMAGE" --cpu=0.5 --memory=512Mi \
+              --startup-probe="tcpSocket.port=5180,${probe}" \
+              --set-env-vars="^~^PORT=5180~${telemetry}~NEXTGEN_ENV=preview~CLOUD_ZITADEL_URL=http://127.0.0.1:8081~WORKFLOW_LOCAL_BASE_URL=http://127.0.0.1:5180~WORKFLOW_LOCAL_DATA_DIR=/tmp/workflow-data" \
+            --container=docs --image="$DOCS_IMAGE" --cpu=0.5 --memory=512Mi \
+              --startup-probe="tcpSocket.port=3003,${probe}" \
+              --set-env-vars="^~^PORT=3003~NEXTGEN_ENV=preview~${telemetry}" \
+            --container=website --image="$WEBSITE_IMAGE" --cpu=0.5 --memory=512Mi \
+              --startup-probe="tcpSocket.port=3004,${probe}" \
+              --set-env-vars="^~^PORT=3004~NEXTGEN_ENV=preview~${telemetry}"
+
+      - name: Check the preview
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --max-time 30 "$URL/readyz"
+          for path in /console/ /docs /; do
+            curl -fsS -o /dev/null --max-time 30 "$URL$path"
+          done
+          {
+            echo "### GCP preview"
+            echo
+            echo "- Console: $URL/console/"
+            echo "- Website: $URL/"
+            echo "- Docs: $URL/docs"
+            echo "- Traces: https://console.cloud.google.com/traces/explorer?project=${PROJECT}"
+            echo "- Commit: \`${COMMIT}\`"
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      # Nobody else can open the preview project, so a failed deploy prints
+      # what went wrong here. Previews hold seeded test data only.
+      - name: Explain a failed deploy
+        if: failure() && steps.image.outcome == 'success'
+        run: |
+          gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" \
+            --format='yaml(status.conditions,status.latestCreatedRevisionName,status.latestReadyRevisionName)' || true
+          gcloud logging read \
+            "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"${SERVICE}\"" \
+            --project="$PROJECT" --freshness=30m --limit=200 --order=asc \
+            --format='value(timestamp,labels.container_name,severity,textPayload,jsonPayload.msg,jsonPayload.message,jsonPayload.error)' || true
+
+  # A job of its own, so the build's steps never hold a token that writes to
+  # the pull request.
+  comment:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Comment the preview's addresses
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ needs.deploy.outputs.url }}
+          PR: ${{ github.event.pull_request.number }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          .github/scripts/cloud-preview-comment.sh "$PR" <<EOF
+          ### GCP preview
+
+          | | |
+          | --- | --- |
+          | Console | $URL/console/ |
+          | Website | $URL/ |
+          | Docs | $URL/docs |
+          | Traces | [Cloud Trace](https://console.cloud.google.com/traces/explorer?project=${PROJECT}), filter \`vcs.change.id\` = \`${PR}\` |
+
+          Deployed \`${COMMIT:0:12}\`. Every push deploys again and keeps the data.
+
+          **Start over with fresh data:** comment \`/reset-preview\`. It drops this branch's database, and the preview creates, migrates and seeds a new one within a few minutes. Only people with write access to the repository can reset a preview.
+
+          Closing the pull request removes the preview and keeps its database for 3 days, so reopening it brings the data back.
+          EOF
+
+  remove:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.action == 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    steps:
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+
+      # The database stays: the daily sweep drops it once the pull request
+      # has been closed for 3 days.
+      - name: Delete the service
+        run: |
+          if gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" >/dev/null 2>&1; then
+            gcloud run services delete "$SERVICE" --project="$PROJECT" --region="$REGION" --quiet
+          else
+            echo "no service $SERVICE: nothing to delete"
+          fi
+
+      # After the delete, so nothing here can keep the service alive.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Say so in the preview's comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          .github/scripts/cloud-preview-comment.sh "$PR" edit <<EOF
+          ### GCP preview
+
+          Removed with the pull request's close. Its database is kept for 3 days: reopening the pull request brings the preview back with its data.
+          EOF

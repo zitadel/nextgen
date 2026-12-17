@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { type ConnectedZitadel, loginWithPassword } from "@zitadel/testing/playwright";
 
-import { grantProjectAdmin } from "./api";
+import { assignProjectAdmin } from "./api";
 
 /** The console's login screen under the embed base, where the binary serves it. */
 export const EMBEDDED_LOGIN_URL = "/ui/console/login";
@@ -13,7 +13,7 @@ export const EMBEDDED_LOGIN_URL = "/ui/console/login";
  * into signing in differently while looking identical.
  *
  * The console authenticates with the session cookie alone (#1300): what a
- * person sees is what their grants allow, hence the grant first.
+ * person sees is what their role assignments allow, hence the role assignment first.
  */
 export async function signIn(
   page: Page,
@@ -21,7 +21,7 @@ export async function signIn(
   user: { id: string; email: string; password: string },
   loginUrl?: string,
 ): Promise<void> {
-  await grantProjectAdmin(zitadel, user.id);
+  await assignProjectAdmin(zitadel, user.id);
   await completeLogin(page, user, loginUrl);
 }
 
@@ -32,7 +32,7 @@ export async function signIn(
  * session cookie and performs a full-document navigation away
  * from /login.
  *
- * Only the login, not the grant `signIn` writes first, and free of the test
+ * Only the login, not the role assignment `signIn` writes first, and free of the test
  * runner: `scripts/screenshot-grid.mts` signs in with it too, outside
  * Playwright Test, so this waits on locators rather than `expect`.
  *

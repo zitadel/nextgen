@@ -1,6 +1,7 @@
 import {
   configureZitadel,
   ZITADEL_CONFIGURED_EVENT,
+  ZITADEL_SESSION_CHANGED_EVENT,
   type ZitadelProject,
 } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
@@ -9,8 +10,10 @@ import { describe, expect, vi } from "vitest";
 
 import {
   createSessionStore,
+  sessionGate,
   sessionStore,
   type ZitadelSessionSnapshot,
+  type ZitadelSessionStatus,
   type ZitadelSessionStore,
 } from "../../session.js";
 
@@ -112,6 +115,23 @@ describe("createSessionStore()", () => {
     first();
 
     expect(snapshot).toBe(failure);
+  });
+
+  test("reads again when the components report that another tab changed the session", async ({
+    events,
+  }) => {
+    const store = createSessionStore({ config: () => PROJECT, events });
+    applySession(BOB);
+    const unsubscribe = store.subscribe(() => {});
+    await store.settled();
+
+    applySession(null);
+    events.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
+
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().status).toBe("unauthenticated");
+    });
+    unsubscribe();
   });
 
   test("reports a missing project, then reads once a project is configured", async ({
@@ -427,5 +447,67 @@ describe("createSessionStore()", () => {
     await store.refresh();
 
     await expect(first).resolves.toMatchObject({ status: "authenticated" });
+  });
+});
+
+describe("sessionGate()", () => {
+  const failure = { code: "session.read_failed", message: "boom" } as const;
+  const session = { userId: "user-1" } as ZitadelSessionSnapshot["session"];
+
+  it.each<[string, ZitadelSessionSnapshot, ReturnType<typeof sessionGate>]>([
+    ["loading", { status: "loading", session: null, error: null, isRefreshing: false }, null],
+    [
+      "authenticated",
+      { status: "authenticated", session, error: null, isRefreshing: false },
+      "signed-in",
+    ],
+    [
+      "unauthenticated",
+      { status: "unauthenticated", session: null, error: null, isRefreshing: false },
+      "signed-out",
+    ],
+    ["error", { status: "error", session: null, error: failure, isRefreshing: false }, null],
+    [
+      "authenticated with a failed refresh",
+      { status: "authenticated", session, error: failure, isRefreshing: false },
+      "signed-in",
+    ],
+    [
+      "unauthenticated with a failed refresh",
+      { status: "unauthenticated", session: null, error: failure, isRefreshing: false },
+      "signed-out",
+    ],
+    [
+      "loading while refreshing",
+      { status: "loading", session: null, error: null, isRefreshing: true },
+      null,
+    ],
+    [
+      "authenticated while refreshing",
+      { status: "authenticated", session, error: null, isRefreshing: true },
+      "signed-in",
+    ],
+    [
+      "unauthenticated while refreshing",
+      { status: "unauthenticated", session: null, error: null, isRefreshing: true },
+      "signed-out",
+    ],
+    [
+      "error while refreshing",
+      { status: "error", session: null, error: failure, isRefreshing: true },
+      null,
+    ],
+    [
+      "a status the server added later",
+      {
+        status: "suspended" as ZitadelSessionStatus,
+        session: null,
+        error: null,
+        isRefreshing: false,
+      },
+      null,
+    ],
+  ])("answers %s", (_name, snapshot, expected) => {
+    expect(sessionGate(snapshot)).toBe(expected);
   });
 });

@@ -24,6 +24,13 @@ type TokenService interface {
 	GetActivePreviewToken(ctx context.Context, projectID string) (*domain.Token, error)
 }
 
+// SessionTokenIntrospector is an optional extension of TokenService that joins
+// the linked session's current token_id and expires_at onto the token lookup
+// so session-cookie endpoints can verify liveness in one round trip.
+type SessionTokenIntrospector interface {
+	IntrospectSessionToken(ctx context.Context, token string) (*domain.Token, *SessionTokenStatus, error)
+}
+
 // ---- Implementation -------------------------------------------------------------
 
 type tokenService struct {
@@ -162,6 +169,17 @@ func tokenUserID(tok *domain.Token) *string {
 func (s *tokenService) IntrospectToken(ctx context.Context, token string) (_ *domain.Token, err error) {
 	ctx, end := startSpan(ctx, "TokenService.IntrospectToken")
 	defer end(&err)
+	payload, _, err := s.introspect(ctx, token, false)
+	return payload, err
+}
+
+func (s *tokenService) IntrospectSessionToken(ctx context.Context, token string) (_ *domain.Token, _ *SessionTokenStatus, err error) {
+	ctx, end := startSpan(ctx, "TokenService.IntrospectSessionToken")
+	defer end(&err)
+	return s.introspect(ctx, token, true)
+}
+
+func (s *tokenService) introspect(ctx context.Context, token string, withSession bool) (_ *domain.Token, _ *SessionTokenStatus, err error) {
 	// err is the named result, so this sees every return below.
 	start := time.Now()
 	defer func() {
@@ -174,10 +192,10 @@ func (s *tokenService) IntrospectToken(ctx context.Context, token string) (_ *do
 		},
 	)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if !payload.IsRevocable() {
-		return payload, nil
+		return payload, nil, nil
 	}
 	// Credentials minted before token records existed carry no `jti`. They stay
 	// authentic — a token cannot be forged without the encryption key — so they
@@ -185,29 +203,41 @@ func (s *tokenService) IntrospectToken(ctx context.Context, token string) (_ *do
 	// honors that promise for typeless (pre-#760) JWEs: TokenTypeUnspecified is
 	// not a project secret, so those bearers fail the security requirement.
 	if payload.TokenID == "" {
-		return payload, nil
+		return payload, nil, nil
 	}
 
-	record, err := s.v2Pool.Statements().GetTokenByID(ctx, payload.ProjectID, payload.TokenID)
+	var (
+		record *domain.Token
+		status *SessionTokenStatus
+	)
+	if withSession && payload.Type == domain.TokenTypeSessionToken {
+		var joined SessionTokenStatus
+		record, joined, err = s.v2Pool.Statements().GetTokenWithSession(ctx, payload.ProjectID, payload.TokenID)
+		if err == nil {
+			status = &joined
+		}
+	} else {
+		record, err = s.v2Pool.Statements().GetTokenByID(ctx, payload.ProjectID, payload.TokenID)
+	}
 	revocation := metrics.RevocationError
 	defer func() { metrics.RecordRevocationCheck(ctx, revocation) }()
 	if err != nil {
 		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
 			revocation = metrics.RevocationRevoked
-			return nil, domain.ErrTokenRevoked()
+			return nil, nil, domain.ErrTokenRevoked()
 		}
 		// A classified failure keeps its code, so a token store that is
 		// unavailable answers 503, not 500, and clients retry.
 		if mapped := mapStorageError(err); mapped != err {
-			return nil, mapped
+			return nil, nil, mapped
 		}
-		return nil, domain.ErrInternal(err).WithMessage("failed to read token record")
+		return nil, nil, domain.ErrInternal(err).WithMessage("failed to read token record")
 	}
 	if !record.Active(time.Now()) {
 		revocation = metrics.RevocationRevoked
-		return nil, domain.ErrTokenRevoked()
+		return nil, nil, domain.ErrTokenRevoked()
 	}
 	revocation = metrics.RevocationActive
 
-	return payload, nil
+	return payload, status, nil
 }

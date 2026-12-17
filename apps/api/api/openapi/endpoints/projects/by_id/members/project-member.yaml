@@ -5,7 +5,7 @@ description: |
 type: object
 required:
   - user
-  - relation
+  - role
   - sources
 properties:
   user:
@@ -13,7 +13,7 @@ properties:
       The person. A user-ref: render `display`, falling back to `identifier`,
       then `user_id`.
     $ref: ../../../../components/schemas/user-ref.yaml
-  relation:
+  role:
     type: string
     enum:
       - viewer
@@ -26,8 +26,8 @@ properties:
     type: array
     minItems: 1
     description: |
-      How the person holds `relation`: owning-team access first, then grants
-      to teams, then grants to the person. Grants of a weaker role are left
-      out; they still show in the project's grants.
+      How the person holds `role`: owning-team access first, then role assignments
+      to teams, then role assignments to the person. Role assignments of a weaker role are left
+      out; they still show in the project's role assignments.
     items:
       $ref: project-member-source.yaml

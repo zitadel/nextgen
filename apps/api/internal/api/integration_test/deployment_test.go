@@ -723,8 +723,7 @@ func TestDeploymentsCheckAccessBeforeNotImplemented(t *testing.T) {
 			},
 			api.CreateDeploymentParams{ProjectID: project})
 		require.NoError(t, err)
-		// A declared 404 decodes into a typed body, which carries no status.
-		assertAuthzError(t, resp, domain.ErrEnvironmentProjectNotFound().Code)
+		assertProjectMismatch(t, resp)
 	})
 
 	t.Run("get in another project", func(t *testing.T) {
@@ -733,7 +732,7 @@ func TestDeploymentsCheckAccessBeforeNotImplemented(t *testing.T) {
 			DeploymentID: "dep_01KX5N7C9D2E7F0N9WD3P2E4YM6",
 		})
 		require.NoError(t, err)
-		expectError(t, resp, http.StatusNotFound, domain.ErrDeploymentNotFound().Code)
+		expectError(t, resp, http.StatusForbidden, domain.ErrAuthProjectMismatch().Code)
 	})
 
 	t.Run("list in another project", func(t *testing.T) {
@@ -741,7 +740,7 @@ func TestDeploymentsCheckAccessBeforeNotImplemented(t *testing.T) {
 			ProjectID: project,
 		})
 		require.NoError(t, err)
-		expectError(t, resp, http.StatusNotFound, domain.ErrDeploymentNotFound().Code)
+		expectError(t, resp, http.StatusForbidden, domain.ErrAuthProjectMismatch().Code)
 	})
 
 	t.Run("expand release without release.read", func(t *testing.T) {
@@ -988,13 +987,13 @@ func TestDeploymentRefusesAMissingVariable(t *testing.T) {
 	oidc := connection.Oidc.Value
 	oidc.ClientID = "${{ ZEBRA }}"
 	oidc.ClientSecret = "${{ GONE }}"
-	connection.Oidc = api.NewOptIdpConnectionOidc(oidc)
-	created, err := fixture.client.PublishIdp(t.Context(), &api.CreateIdpRequest{Idp: connection}, api.PublishIdpParams{
+	connection.Oidc = api.NewOptConnectionOidc(oidc)
+	created, err := fixture.client.PublishConnection(t.Context(), &api.PublishConnectionRequest{Connection: connection}, api.PublishConnectionParams{
 		ProjectID: api.ProjectID(fixture.project),
 	})
 	require.NoError(t, err)
-	require.IsType(t, &api.PublishIdpCreated{}, created, helpers.MustMarshal(t, created))
-	idp := api.IdpResponse(*created.(*api.PublishIdpCreated))
+	require.IsType(t, &api.PublishConnectionCreated{}, created, helpers.MustMarshal(t, created))
+	idp := api.ConnectionResponse(*created.(*api.PublishConnectionCreated))
 
 	release := fixture.create(t, &api.CreateReleaseRequest{Pointers: append(fixture.pointers(), api.CreateReleasePointer{
 		Kind: api.ReleasePointerKindIdp, RevisionID: idp.RevisionID,

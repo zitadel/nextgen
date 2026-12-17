@@ -37,15 +37,16 @@ describe("Ttl.parse", () => {
 });
 
 describe("TtlError", () => {
-  it("carries the words a caller shows, and is not a product error", () => {
+  it("states the reason it is not a TTL, as a library error", () => {
     const error = thrownBy(() => {
       return Ttl.parse("1w");
     });
 
     expect(error).toBeInstanceOf(TtlError);
     expect(error).toMatchObject({
+      code: "E_VALIDATION",
       message: "1w is not a valid ttl",
-      hint: "Use a whole number followed by s, m, h or d, e.g. 7d, 12h or 90m.",
+      reason: "ttl-invalid",
     });
   });
 });

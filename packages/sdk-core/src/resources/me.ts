@@ -1,4 +1,4 @@
-import { ApiError } from "@zitadel/api/runtime/fetch";
+import { HttpUnauthorizedError } from "@zitadel/api/runtime/fetch";
 
 import { getApi, getZitadelConfig, type ZitadelApi, type ZitadelProject } from "../config.js";
 import {
@@ -10,7 +10,7 @@ import {
   type ZitadelStoreFailure,
 } from "../hooks/store.js";
 import { sessionStore, type ZitadelSessionSnapshot } from "../hooks/session-store.js";
-import { projectScopedReads } from "./self-reads.js";
+import { selfReadArguments, type ZitadelSelfReadOptions } from "./self-reads.js";
 
 /**
  * Where an account read stands: `loading` until the first answer, `ready` once it has data, and
@@ -55,7 +55,6 @@ export const selfReadOperations = [
   "getMyPasswordState",
   "listMyPersonalAccessTokens",
   "listMyTeams",
-  "listMyProjects",
 ] as const;
 
 /**
@@ -64,6 +63,8 @@ export const selfReadOperations = [
  */
 export const pendingWriteOperations = [
   "updateMyUser",
+  "updateMyPasskey",
+  "deleteMyPasskey",
   "revokeMySession",
   "revokeMyConsents",
   "revokeMyConsent",
@@ -76,6 +77,8 @@ export const pendingWriteOperations = [
  */
 export const excludedOperations: Readonly<Record<string, string>> = {
   getMySessionCsrfToken: "Returns a request token, not data to render.",
+  listMyProjects:
+    "Answers a platform account, the console's and the CLI's: an app's session belongs to its own project and is refused.",
 };
 
 /**
@@ -91,7 +94,7 @@ type Operation<K extends SelfRead> = Extract<ZitadelApi[K], (...args: never[]) =
 /**
  * The options a self-scoped read takes.
  */
-type Params<K extends SelfRead> = NonNullable<Parameters<Operation<K>>[0]>;
+type Params<K extends SelfRead> = ZitadelSelfReadOptions[K];
 
 /**
  * The data a self-scoped read answers with.
@@ -134,7 +137,7 @@ const loading: ZitadelResourceSnapshot<never> = Object.freeze({
  * @returns `true` when the server answered 401.
  */
 function signedOut(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 401;
+  return error instanceof HttpUnauthorizedError;
 }
 
 /**
@@ -215,18 +218,15 @@ async function callOperation(
   project: ZitadelProject,
   options: Readonly<Record<string, unknown>> | undefined,
 ): Promise<unknown> {
-  const withProject = projectScopedReads.has(op)
-    ? { ...options, project_id: options?.project_id ?? project.projectId }
-    : options;
   const api = getApi(project) as unknown as Record<
     string,
-    ((p: unknown, init: RequestInit) => Promise<unknown>) | undefined
+    ((...args: unknown[]) => Promise<unknown>) | undefined
   >;
   const call = api[op];
   if (!call) {
     throw new Error(`Unknown operation: ${op}`);
   }
-  return call(withProject, SELF_READ_INIT);
+  return call(...selfReadArguments(op, options, project.projectId), SELF_READ_INIT);
 }
 
 /**
@@ -330,11 +330,11 @@ type AccountStores<P, T> = (options?: P) => ZitadelStore<ZitadelResourceSnapshot
  * reads. On a server it builds nothing and keeps nothing: every call returns one store
  * that stays `loading`, so distinct options do not fill a cache for the life of the process.
  *
- * A store does not read on `zitadel-signout` itself: every account store reads again when the
- * page's session store answers with another signed-in user, so an in-place sign-in and a sign-out
- * both reach it. A store is released once nothing has subscribed to it for nanostores' unmount
- * delay: it leaves the map and stops hearing the page's events, so the next caller with the same
- * options gets a new store that reads again.
+ * A store does not read on `zitadel-signout` or `zitadel-session-changed` itself: every account
+ * store reads again when the page's session store answers with another signed-in user, so an
+ * in-place sign-in and a sign-out both reach it. A store is released once nothing has subscribed to
+ * it for nanostores' unmount delay: it leaves the map and stops hearing the page's events, so the
+ * next caller with the same options gets a new store that reads again.
  *
  * @param op - The operation name.
  * @returns The function that returns the shared store for a set of options.
@@ -368,7 +368,7 @@ function selfResource<K extends SelfRead>(op: K): AccountStores<Params<K>, Data<
         deepFreeze(next.data);
         return next;
       },
-      readsOnSignOut: false,
+      readsOnSessionChange: false,
       mounted: () => {
         // A store released while a caller kept it comes back on that caller's next subscribe.
         if (!stores.has(key)) {
@@ -434,8 +434,4 @@ export const selfStores = {
    * The teams the signed-in user belongs to. Returns the shared store for the given options.
    */
   listMyTeams: selfResource("listMyTeams"),
-  /**
-   * The projects the signed-in user can reach. Returns the shared store for the given options.
-   */
-  listMyProjects: selfResource("listMyProjects"),
 } satisfies Record<SelfRead, unknown>;

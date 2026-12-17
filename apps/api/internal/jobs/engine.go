@@ -32,6 +32,13 @@ type Transactor interface {
 	Transaction(ctx context.Context, fn func(ctx context.Context, stmts JobExec) error) error
 }
 
+// directExec lets PoolTransactor expose non-transactional statements to Engine
+// for calls that are already a single atomic SQL statement (or manage their
+// own transaction). Exported Transactor stays unchanged for test doubles.
+type directExec interface {
+	Direct() JobExec
+}
+
 // PoolTransactor adapts service.Pool to Transactor.
 func PoolTransactor(pool service.Pool) Transactor {
 	return poolTx{pool: pool}
@@ -45,6 +52,10 @@ func (p poolTx) Transaction(ctx context.Context, fn func(ctx context.Context, st
 	return p.pool.Transaction(ctx, func(ctx context.Context, tx service.Statementer[service.AllStatements]) error {
 		return fn(ctx, tx.Statements())
 	})
+}
+
+func (p poolTx) Direct() JobExec {
+	return p.pool.Statements()
 }
 
 type registered struct {
@@ -289,7 +300,7 @@ func (e *Engine) takeAndPerformOne(ctx context.Context, budgetRemaining int) (in
 		names := e.registeredNames()
 		var results []domain.TakeResult
 		var dbNow time.Time
-		takeErr := e.db.Transaction(ctx, func(ctx context.Context, stmts JobExec) error {
+		takeErr := e.withJob(ctx, func(ctx context.Context, stmts JobExec) error {
 			var err error
 			results, dbNow, err = stmts.Take(ctx, 1, e.cfg.LeaseBy, e.cfg.LeaseDuration, names)
 			return err
@@ -535,6 +546,9 @@ func (e *Engine) performOne(ctx context.Context, result domain.TakeResult, dbNow
 }
 
 func (e *Engine) withJob(ctx context.Context, fn func(ctx context.Context, stmts JobExec) error) error {
+	if d, ok := e.db.(directExec); ok {
+		return fn(ctx, d.Direct())
+	}
 	return e.db.Transaction(ctx, fn)
 }
 

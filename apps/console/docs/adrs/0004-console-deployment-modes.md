@@ -324,10 +324,9 @@ it does not choose a different Console login project and does not grant access.
 > Console reads the reserved project's id from this field only, never from a
 > written id, and never infers it from `console_project_id` alone.
 >
-> The Console never selects the reserved project: its lists ask
-> `listMyProjects` with `exclude_platform`, and a `?project=` naming it is
-> dropped. Without the parameter, `listMyProjects` is unchanged (root ADR 075
-> §6).
+> The Console never selects the reserved project: `listMyProjects` never
+> lists it (amended 2026-12-12, root ADR 101 §3), and a `?project=` naming it
+> is dropped: the root is the URL with no `?project=` (D44).
 
 > **Amendment (2026-11-30, [#3395](https://github.com/zitadel/nextgen/issues/3395)):**
 > the document carries one server fact besides the sign-in target, whether

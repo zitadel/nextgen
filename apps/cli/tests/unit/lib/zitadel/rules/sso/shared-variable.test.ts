@@ -5,7 +5,7 @@ import { CONNECTION_FILE, ACME, issuesOf } from "@tests/helpers/sso-rules";
 /**
  * A second connection, `other`, that nobody lists or offers.
  */
-const OTHER_PATH = ".zitadel/idps/other.json";
+const OTHER_PATH = ".zitadel/connections/other.json";
 
 describe("sso/shared-variable", () => {
   it.each([
