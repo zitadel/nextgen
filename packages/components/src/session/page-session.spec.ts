@@ -80,6 +80,10 @@ interface Backend {
    */
   holdRevoke(): Held;
   /**
+   * Answers the next revoke with a server error.
+   */
+  refuseRevoke(): void;
+  /**
    * Answers the next revoke as the server does for a session that ended after its token was read.
    */
   loseSessionBeforeRevoke(): void;
@@ -117,6 +121,11 @@ const it = base.extend<{ backend: Backend; events: EventTarget; session: PageSes
     server.listen({ onUnhandledRequest: "error" });
     try {
       await use({
+        refuseRevoke() {
+          server.use(
+            http.delete(SESSION_URL, () => new HttpResponse(null, { status: 500 }), { once: true }),
+          );
+        },
         loseSessionBeforeRevoke() {
           server.use(
             http.delete(
@@ -308,6 +317,13 @@ describe("createPageSession()", () => {
 });
 
 describe("PageSession.signOut()", () => {
+  it("gives up on a revoke the server never answers", async ({ backend, events }) => {
+    const session = createPageSession(PROJECT, events, { timeoutMs: 50 });
+    backend.holdRevoke();
+
+    await expect(session.signOut()).rejects.toThrow(/timeout/);
+  }, 3000);
+
   it("fires for a sign-out button that joins a revoke before showing signed out", async ({
     backend,
     session,
@@ -468,12 +484,14 @@ describe("PageSession.signOut()", () => {
     },
   );
 
-  it("changes nothing and rejects when the server refuses the revoke", async ({ session }) => {
+  it("changes nothing and rejects when the server refuses the revoke", async ({
+    backend,
+    session,
+  }) => {
     const before = await session.settled();
-    const controller = new AbortController();
-    controller.abort();
+    backend.refuseRevoke();
 
-    await expect(session.signOut({ init: { signal: controller.signal } })).rejects.toThrow();
+    await expect(session.signOut()).rejects.toThrow();
     expect(session.getState()).toBe(before);
   });
 });

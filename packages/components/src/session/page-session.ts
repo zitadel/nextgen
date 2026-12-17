@@ -1,8 +1,10 @@
 import { getClient, type ZitadelProject, ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
+import type { ZitadelClient } from "@zitadel/api/runtime/client";
 import { AuthUnauthorizedError, SessNotFoundError } from "@zitadel/api/generated/errors";
 
 import { SessionBroadcast } from "./broadcast.js";
 import { emit } from "../internal/emit.js";
+import { once } from "../internal/once.js";
 
 export { isHttpUrl } from "../internal/sign-out-target.js";
 import { getSession, revokeSession, type SessionIdentity } from "../orchestrator/api-client.js";
@@ -67,10 +69,18 @@ export interface PageSessionSignOutOptions {
    * Fires `zitadel-signout` also when there was no session to end, as the sign-out buttons do.
    */
   readonly always?: boolean | undefined;
+}
+
+/**
+ * The options of {@link createPageSession}.
+ */
+export interface PageSessionSettings {
   /**
-   * Passed to both requests, for example an abort signal.
+   * How long one request of the session may take before it fails.
+   *
+   * @defaultValue 10 seconds.
    */
-  readonly init?: RequestInit | undefined;
+  readonly timeoutMs?: number;
 }
 
 /**
@@ -151,14 +161,18 @@ const signedOutState: PageSessionState = Object.freeze({
 /**
  * Reads one answer from the server.
  *
+ * @param client - The client to read with.
  * @param project - The project whose session to read.
  * @returns The state the server's answer amounts to.
  * @throws When the server gave no answer about the session.
  */
-async function readState(project: PageSessionProject): Promise<PageSessionState> {
+async function readState(
+  client: ZitadelClient,
+  project: PageSessionProject,
+): Promise<PageSessionState> {
   let session: SessionIdentity | null;
   try {
-    session = await getSession(getClient(project), project);
+    session = await getSession(client, project);
   } catch (error) {
     if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) {
       return signedOutState;
@@ -190,9 +204,15 @@ async function readState(project: PageSessionProject): Promise<PageSessionState>
  *
  * @param project - The project whose session this is.
  * @param events - Where `zitadel-session-changed` arrives.
+ * @param settings - How long a request may take.
  * @returns The project's session.
  */
-export function createPageSession(project: PageSessionProject, events: EventTarget): PageSession {
+export function createPageSession(
+  project: PageSessionProject,
+  events: EventTarget,
+  { timeoutMs = 10_000 }: PageSessionSettings = {},
+): PageSession {
+  const client = getClient(project).with({ timeoutMs });
   const listeners = new Set<(state: PageSessionState) => void>();
   let state = loadingPageSession;
   let clock = 0;
@@ -239,7 +259,7 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
     const ticket = clock;
     newestRead = ticket;
     const current: Promise<void> = Promise.resolve()
-      .then(() => readState(project))
+      .then(() => readState(client, project))
       .then(
         (next) => {
           if (ticket !== newestRead) {
@@ -317,20 +337,8 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
   }
 
   /**
-   * One revoke and what hangs off it: the server's answer, the sign-out buttons that joined it, and
-   * the moment the page shows the user as signed out.
-   */
-  type Revoke = {
-    answered: Promise<boolean>;
-    joined: PageSessionSignOutOptions[];
-    shown: Promise<void>;
-  };
-  /**
-   * The revoke waiting for the server, which calls made meanwhile share.
-   */
-  let revoking: Revoke | undefined;
-  /**
-   * The call that will navigate, where it will go and what it waits for first.
+   * The call that will navigate, where it will go and what it waits for first. A later call leaves
+   * its `redirectTo` here, since navigating now could cancel a request of its own.
    */
   let leaving: { redirectTo: string | undefined; waitFor: Promise<unknown>[] } | undefined;
 
@@ -349,41 +357,30 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
   }
 
   /**
-   * Starts a revoke, or joins the one waiting for the server. The page shows signed out only after
-   * the event has fired and its listeners are done.
-   *
-   * @param options - The sign-out asking for the revoke.
-   * @returns The revoke.
+   * The sign-outs that share the revoke in flight.
    */
-  function revoke(options: PageSessionSignOutOptions): Revoke {
-    if (revoking) {
-      const shared = revoking;
-      if (options.always) {
-        shared.joined.push(options);
-      }
-      return shared;
-    }
+  let callers: PageSessionSignOutOptions[] = [];
+
+  /**
+   * Revokes the session and fires the events of the sign-outs that asked for it. It resolves with
+   * `shown` still running: the page shows signed out only once the listeners are done, and a
+   * listener that signs out too must not wait for that.
+   */
+  const revoke = once(async () => {
     clock += 1;
     const asked = clock;
-    const answered = revokeSession(getClient(project), project, options.init);
-    const joined: PageSessionSignOutOptions[] = [];
-    const shown = answered.then(async (ended) => {
-      const firing = ended || options.always ? [options, ...joined] : joined;
-      try {
-        await Promise.all(firing.map(fire));
-      } finally {
+    const mine: PageSessionSignOutOptions[] = [];
+    callers = mine;
+    const ended = await revokeSession(client, project);
+    const firing = mine.filter((caller, index) => caller.always || (ended && index === 0));
+    const shown = Promise.all(firing.map(fire))
+      .then(() => undefined)
+      .finally(() => {
         publishSignOut(asked, ended);
-      }
-    });
-    const run: Revoke = { answered, joined, shown };
-    revoking = run;
-    const clear = (): void => {
-      revoking = undefined;
-    };
-    answered.then(clear, clear);
+      });
     shown.catch(() => {});
-    return run;
-  }
+    return { ended, shown };
+  });
 
   async function newest(): Promise<PageSessionState> {
     while (running) {
@@ -427,19 +424,22 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
       return newest();
     },
     async signOut(options = {}) {
-      const run = revoke(options);
+      const pending = revoke();
+      callers.push(options);
+      const shown = pending.then((run) => run.shown);
+      shown.catch(() => {});
       if (leaving) {
         const first = leaving;
-        first.waitFor.push(Promise.allSettled([run.shown]));
-        const ended = await run.answered;
+        first.waitFor.push(Promise.allSettled([shown]));
+        const { ended } = await pending;
         first.redirectTo = options.redirectTo || first.redirectTo;
         return ended;
       }
-      const first = { redirectTo: options.redirectTo, waitFor: [run.shown] as Promise<unknown>[] };
+      const first = { redirectTo: options.redirectTo, waitFor: [shown] as Promise<unknown>[] };
       leaving = first;
       let ended: boolean;
       try {
-        ended = await run.answered;
+        ({ ended } = await pending);
         for (const work of first.waitFor) {
           await work;
         }

@@ -222,7 +222,6 @@ export async function getSession(
  *
  * @param client - The API client to send the calls with.
  * @param project - The project whose session to revoke.
- * @param options - Passed to both requests, for example an abort signal.
  * @returns `true` once this call revoked a session, `false` when there was
  *   none to revoke or the cookie holds another project's session, which stays.
  * @throws When the revoke fails for any other reason, such as an `ApiError` for an HTTP error
@@ -231,20 +230,18 @@ export async function getSession(
 export async function revokeSession(
   client: ZitadelClient,
   project: SessionProject,
-  options: RequestInit = {},
 ): Promise<boolean> {
   const { projectId } = project;
   if (!projectId) {
     return false;
   }
-  const base: RequestInit = { ...options, ...apiRequestInit };
   try {
     const id = projectIdOf(project);
     const { csrf_token } =
       id === undefined
-        ? await getMyPlatformSessionCsrfToken(client, base)
-        : await getMySessionCsrfToken(client, id, base);
-    const init = { ...base, headers: { [CSRF_HEADER]: csrf_token } };
+        ? await getMyPlatformSessionCsrfToken(client, apiRequestInit)
+        : await getMySessionCsrfToken(client, id, apiRequestInit);
+    const init = { ...apiRequestInit, headers: { [CSRF_HEADER]: csrf_token } };
     await (id === undefined
       ? revokeMyPlatformSession(client, init)
       : revokeMySession(client, id, init));

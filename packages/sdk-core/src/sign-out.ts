@@ -89,12 +89,7 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
   }
 
   try {
-    await pageSession(project).signOut({
-      redirectTo,
-      // Calls made meanwhile share the revoke, so one that never answered would otherwise block
-      // every sign-out on the page.
-      init: { signal: AbortSignal.timeout(10_000) },
-    });
+    await pageSession(project).signOut({ redirectTo });
   } catch (error) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_SIGN_OUT_FAILED",
