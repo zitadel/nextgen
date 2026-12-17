@@ -1,6 +1,7 @@
 get:
   operationId: listDeploymentVariables
   x-zitadel-cli: variable resolve
+  x-zitadel-availability: both
   summary: List a deployment's variables
   description: |
     Returns the variable values the deployment froze when it was made. Later
@@ -15,7 +16,7 @@ get:
         - deployment.read
         - variable.read
   parameters:
-    - $ref: ../../../../components/parameters/project-id.yaml
+    - $ref: ../../../../components/parameters/project-id-path.yaml
     - $ref: ../../../../components/parameters/deployment-id.yaml
   responses:
     '200':

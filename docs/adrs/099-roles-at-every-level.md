@@ -172,7 +172,9 @@ MVP branch) uses Zitadel's `user`, `team` and `client` types. The same shape
 is the recommended one there: `admin`, `editor`, `viewer` on each object,
 each reaching what belongs to it through `from`, and `team#member` given
 roles, never access by itself.
-Nothing enforces it in a customer's model.
+Nothing enforces it in a customer's model. A customer project's teams are its
+tenants: `team.admin`, `team.editor` and `team.viewer` are the platform's
+teams' roles, and Zitadel gives none on a customer project's team.
 
 ### 6. Order of work
 
@@ -182,14 +184,51 @@ Nothing enforces it in a customer's model.
    `platform.admin`; the oracle and resolver tests; personal teams get
    `team.admin` and the scoped `editor` row goes; `ValidateAssignment`
    refuses platform-project assignments; stand-ins and recovery removed.
+   Built in two parts. **2a:** the catalog (Postgres and SQLite), the
+   resolver, discovery and oracle, personal teams and a platform team's
+   creator get `team.admin`, the team gates ask the team's own roles beside
+   the project's, deactivating a team ends the roles held on it, the last
+   active admin of a team that holds a project cannot leave, and the
+   ownerless-team recovery is gone: a team of the platform project that
+   holds a project is changed by its admins and platform admins only
+   (`team_admins_only`). Because previews and local databases are not reset,
+   2a migrates once: active members of a team that holds a project become its
+   admins, and personal-team `editor` rows become `team.admin`. **2b:**
+   `ValidateAssignment` refusing platform-project assignments and the
+   `operatorNamed()` stand-ins, whose removal rewrites the bootstrap and the
+   tests that seed platform-project admins; and an operation that gives
+   team roles, which today only creating a team and sign-up do: `GET`, `PUT`
+   and `DELETE /platform/teams/{team_id}/memberships/{user_id}/role`, one
+   role per member, under the rule that adds a member. They are the
+   platform's alone: a team of a customer project is one of that project's
+   tenants, whose roles are the customer's model's (§5), so the same path
+   under `/projects/{project_id}/teams/...` does not exist. The platform project's secret
+   holds no admin row, and refusals that only a platform admin passes say
+   where a deployment names one (`platform.root_user_id`,
+   `platform.operators`); a server that names none warns at start. The
+   refusal keys on the reserved id `proj_platform`, the only id a platform
+   project has. 2b migrates once: role assignments on the platform project
+   object are revoked. A user that a bootstrap user file puts on a team is
+   made its admin when the file creates the user; an import that finds the
+   user already there leaves their roles alone.
 3. With ADR 098's platform admin API: the operator names in code, paths
-   (`platform_admin`), sources and refusal codes.
+   (`platform_admin`), sources and refusal codes. Built in two parts.
+   **3a:** the names: identifiers, the refusal reason `platform_admins_only`,
+   the event authorization path `platform_admin` (stored events migrated
+   once) and the API's wording; `platform.operators` keeps its key until
+   ADR 098's step 3 removes it. **3b:** ADR 098 §3's platform admin
+   operations.
 4. Role assignments on main: `/grants` → `/role_assignments`, `relation` →
    `role`, `grant.*` scopes, events `role_assignment.*`, CLI and MCP tool
    names, effective-access source `owning_team` → `team_admin`. Steps 3 and 4
    ship in one release, so SDKs, the CLI and tools break once.
 
-Pre-1.x: no rows are migrated; the cloud is reset.
+Pre-1.x: no rows are migrated; the cloud is reset. One exception: the rename of
+step 4 migrates the stored `authz.granted` and `authz.revoked` events, the
+`relation` key in their payloads and in invitation events, and the `grant.*`
+scopes that tokens, consents, delegations and sign-ins in flight hold, so it
+can merge before the reset without breaking the events list. The source
+`owning_team` → `team_admin` waits for step 2, which makes a team's admins.
 
 ## Consequences
 

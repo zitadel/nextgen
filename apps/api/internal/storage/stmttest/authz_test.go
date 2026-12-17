@@ -200,20 +200,20 @@ func TestAuthzAssignmentStatements_ListManagedGrants(t *testing.T) {
 		teamID := "team-mgr-" + uniqueSuffix(t)
 		require.NoError(t, d.stmts.CreateTeam(t.Context(), newTestTeam(projectID, teamID)))
 
-		userGrant := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, "user_mgr_"+uniqueSuffix(t), "project", "viewer", domain.NewProjectAssignmentScope())
-		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), userGrant))
+		userRoleAssignment := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, "user_mgr_"+uniqueSuffix(t), "project", "viewer", domain.NewProjectAssignmentScope())
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), userRoleAssignment))
 
-		teamGrant := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, teamID, "project", "editor", domain.NewProjectAssignmentScope())
-		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), teamGrant))
+		teamRoleAssignment := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeTeam, teamID, "project", "editor", domain.NewProjectAssignmentScope())
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), teamRoleAssignment))
 
 		expired := time.Now().Add(-time.Hour)
 		expiredGrant := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, "user_exp_"+uniqueSuffix(t), "project", "admin", domain.NewProjectAssignmentScope())
 		expiredGrant.ExpiresAt = &expired
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), expiredGrant))
 
-		revokedGrant := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, "user_rev_"+uniqueSuffix(t), "project", "viewer", domain.NewProjectAssignmentScope())
-		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), revokedGrant))
-		require.NoError(t, d.stmts.RevokeAuthzAssignment(t.Context(), projectID, revokedGrant.ID))
+		revokedRoleAssignment := newTestAssignment(projectID, "", domain.AuthzPrincipalTypeUser, "user_rev_"+uniqueSuffix(t), "project", "viewer", domain.NewProjectAssignmentScope())
+		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), revokedRoleAssignment))
+		require.NoError(t, d.stmts.RevokeAuthzAssignment(t.Context(), projectID, revokedRoleAssignment.ID))
 
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), domain.NewSKProjProjectSetupAssignment(projectID)))
 		require.NoError(t, d.stmts.CreateAuthzAssignment(t.Context(), domain.NewClaimTeamAssignment(projectID, teamID)))
@@ -252,10 +252,10 @@ func TestAuthzAssignmentStatements_ListManagedGrants(t *testing.T) {
 		for _, a := range listed.Items {
 			got[a.ID] = a
 		}
-		assert.Contains(t, got, userGrant.ID)
-		assert.Contains(t, got, teamGrant.ID)
+		assert.Contains(t, got, userRoleAssignment.ID)
+		assert.Contains(t, got, teamRoleAssignment.ID)
 		assert.Contains(t, got, expiredGrant.ID)
-		assert.NotContains(t, got, revokedGrant.ID)
+		assert.NotContains(t, got, revokedRoleAssignment.ID)
 		assert.NotContains(t, got, teamScoped.ID)
 		assert.NotContains(t, got, appGrant.ID)
 		assert.Len(t, listed.Items, 3)

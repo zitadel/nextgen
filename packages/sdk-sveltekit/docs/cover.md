@@ -32,7 +32,7 @@ re-exports them. The hook sits in front of every request:
 
 - `/__nextgen/*` is forwarded to your Zitadel server, so the browser only ever
   talks to your own origin. The project secret is attached as the bearer on
-  the `POST /sessions/exchange` handoff alone and never reaches the browser.
+  the `POST /projects/{project_id}/sessions/exchange` handoff alone and never reaches the browser.
 - Every other request has its session token verified against the server's
   JWKS with Web Crypto, and the result is written to `event.locals.zitadelAuth`.
   `App.Locals` is augmented for you, so {@link server!getAuth} is typed.

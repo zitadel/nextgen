@@ -24,7 +24,7 @@ export function passProtection(headers: Headers): Headers {
   return headers;
 }
 
-/** `GET /users/me`, as far as the functions read it. */
+/** `GET /platform/users/me`, as far as the functions read it. */
 interface MyUser {
   id: string;
   attributes?: Record<string, unknown>;
@@ -32,15 +32,24 @@ interface MyUser {
   display?: string;
 }
 
-/** One page of `GET /users/me/teams`. */
+/** One page of `GET /platform/users/me/teams`, as far as the functions read it. */
 interface MyTeams {
-  teams: { id: string; name: string; membership_status: string; created_at: string }[];
+  teams: {
+    id: string;
+    name: string;
+    membership_status: string;
+    /** The team sign-in made for the person (`teams.personal_owner_user_id`). */
+    personal: boolean;
+    /** The person's role on the team, absent when they hold none. */
+    role?: "admin" | "editor" | "viewer";
+    created_at: string;
+  }[];
   next_page_token?: string | null;
 }
 
 /**
  * Zitadel as the person reads it with their session cookie (root ADR 084 §4):
- * who they are, and the teams they are an active member of. The server has
+ * who they are, and the teams they are an active admin of. The server has
  * no usage or plan API yet (§8.3), so those refuse.
  */
 export function liveDirectory(server: string): Directory {
@@ -57,7 +66,7 @@ export function liveDirectory(server: string): Directory {
 
   return {
     async caller(cookie) {
-      const user = await read<MyUser>(cookie, "/users/me");
+      const user = await read<MyUser>(cookie, "/platform/users/me");
       if (!user) return undefined;
       const email = user.attributes?.email;
       return {
@@ -75,29 +84,31 @@ export function liveDirectory(server: string): Directory {
           limit: "100",
           ...(pageToken ? { page_token: pageToken } : {}),
         });
-        const page = await read<MyTeams>(cookie, `/users/me/teams?${query}`);
+        const page = await read<MyTeams>(cookie, `/platform/users/me/teams?${query}`);
         if (!page) return [];
         memberships.push(...page.teams);
         pageToken = page.next_page_token ?? undefined;
       } while (pageToken);
-      // The server models no personal team: it is the person's earliest
-      // membership, whatever its status, and only while that one is active. It
-      // never falls back to a later team (`GetPersonalTeamForUser` in
-      // internal/service/statement.go). The API leaves out memberships the
-      // person was removed from.
-      const earliest = memberships.reduce<(typeof memberships)[number] | undefined>(
-        (first, membership) =>
-          !first || Date.parse(membership.created_at) < Date.parse(first.created_at)
-            ? membership
-            : first,
-        undefined,
-      );
+      // A server older than the team roles names neither: every team would
+      // read as one the person does not admin, and billing would go quiet
+      // instead of failing.
+      if (memberships.some((membership) => typeof membership.personal !== "boolean")) {
+        throw new Error(
+          "Zitadel's team list names no personal team: the server predates team roles.",
+        );
+      }
+      // Billing is the team admins' (ADR 099 §1): an editor or a viewer of a
+      // team neither sees nor changes what it pays. The server names the
+      // personal team itself, so a person who joined another team first still
+      // has theirs.
       return memberships
-        .filter((membership) => membership.membership_status === "active")
-        .map(({ id, name, created_at }) => ({
+        .filter(
+          (membership) => membership.membership_status === "active" && membership.role === "admin",
+        )
+        .map(({ id, name, personal, created_at }) => ({
           id,
           name,
-          personal: id === earliest?.id,
+          personal,
           joined_at: created_at,
         }));
     },

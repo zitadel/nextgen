@@ -6,7 +6,7 @@ import { describe, expect } from "vitest";
 import { z } from "zod";
 
 import { COMMANDS, NO_PLURAL } from "@/index";
-import { aliasedCommands, pluralAliasOf } from "@/lib/oclif/plural-aliases";
+import { aliasedCommands, nounOf, pluralAliasOf } from "@/lib/oclif/plural-aliases";
 import { COLLECTION_PLURALS } from "@tests/helpers/collections";
 import { it } from "@tests/fixtures";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
@@ -25,11 +25,6 @@ const ANSWERED = aliasedCommands(config.commands);
 const DECLARED = config.commands.filter((command) => {
   return ![...command.aliases, ...(command.hiddenAliases ?? [])].includes(command.id);
 });
-
-/** The first word of a command's id: its noun, when more words follow. */
-function nounOf(id: string): string {
-  return id.split(":")[0] ?? "";
-}
 
 /** Every command of more than one word: a noun, then what to do with it. */
 const NOUN_VERB = Object.keys(COMMANDS).filter((id) => {

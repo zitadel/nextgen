@@ -1,4 +1,4 @@
-import { ZitadelError } from "@/lib/errors";
+import { ZitadelError, ZitadelLibError } from "@/lib/errors";
 import { Ui } from "@/lib/ui";
 import type { SuggestedCommand } from "@/lib/suggestion";
 import type { Confirmer } from "@/lib/ui";
@@ -130,7 +130,10 @@ export class Consent {
       granted.add(consent);
       return consent;
     } catch (error) {
-      if (error instanceof ZitadelError && error.code === "E_CONFIRMATION_REQUIRED") {
+      if (
+        (error instanceof ZitadelError || error instanceof ZitadelLibError) &&
+        error.code === "E_CONFIRMATION_REQUIRED"
+      ) {
         refusals.add(error);
       }
       throw error;

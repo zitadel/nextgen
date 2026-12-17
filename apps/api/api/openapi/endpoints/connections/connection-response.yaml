@@ -1,0 +1,48 @@
+type: object
+description: |
+  A connection, with its connection document as `definition`.
+required:
+  - id
+  - revision_id
+  - slug
+  - definition
+  - created_at
+  - updated_at
+properties:
+  id:
+    type: string
+    description: |
+      A unique ID, generated when the connection is created and shared
+      by every revision. The identity links reference this ID.
+    example: conn_01KWH3B72K7M7F0N9WD3P2E4YM
+  revision_id:
+    type: string
+    description: |
+      The ID of the revision this entry holds, pinned by authentication
+      attempts and releases. `getConnection` (`GET /connections/{connection_id}`)
+      and `queryConnections` (`POST /connections/query`) return the newest
+      one; `getConnectionRevision` (`GET /connections/revisions/{revision_id}`)
+      returns the requested revision.
+    example: connrev_01KWH3B72K7M7F0N9WD3P2E4YN
+  slug:
+    type: string
+    description: |
+      The identifier by which user schemas and flow definitions reference the
+      connection. Fixed for the life of the connection.
+    example: google
+  created_at:
+    type: string
+    format: date-time
+    description: When the connection was created.
+    example: '2026-07-14T09:11:00Z'
+  updated_at:
+    type: string
+    format: date-time
+    description: |
+      When this revision was created. On the newest revision, that is when
+      the connection was last revised.
+    example: '2026-07-14T09:11:00Z'
+  definition:
+    $ref: connection.yaml
+    description: |
+      The stored connection document.

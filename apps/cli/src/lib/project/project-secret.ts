@@ -1,9 +1,9 @@
 import { dirname, join } from "node:path";
 
-import { ZitadelError } from "@/lib/errors";
 import type { Folder } from "@/lib/folder";
 import { parseJsonObject, stableStringify } from "@/lib/json";
 
+import { ProjectError } from "./errors";
 import { SecretFile } from "./secret-file";
 
 /**
@@ -75,15 +75,15 @@ export class ProjectSecret {
    *
    * @param folder - The project's folder.
    * @returns The secret.
-   * @throws {@link ZitadelError} When there is no secret.
-   * @throws {Error} When the file lacks a required field.
+   * @throws {@link ProjectError} When there is no secret.
+   * @throws {@link ProjectError} When the file lacks a required field.
    */
   static async read(folder: Folder): Promise<ProjectSecret> {
     const text = await folder.readIfExists(PATH, { sensitive: true });
     if (text === undefined) {
-      throw new ZitadelError("E_VALIDATION", ".zitadel/secret was not found", {
-        hint: "Run `zitadel doctor --fix` to restore the project secret from .env.development.local.",
-        nextCommands: [{ id: "doctor", flags: { fix: true } }],
+      throw new ProjectError(".zitadel/secret was not found", {
+        code: "E_VALIDATION",
+        reason: "project-secret-missing",
       });
     }
     const secret = parseJsonObject(text, PATH);
@@ -93,7 +93,10 @@ export class ProjectSecret {
       typeof secret.preview_secret !== "string" ||
       !Array.isArray(secret.preview_origins)
     ) {
-      throw new Error(".zitadel/secret is missing required fields");
+      throw new ProjectError(".zitadel/secret is missing required fields", {
+        code: "E_VALIDATION",
+        reason: "project-secret-invalid",
+      });
     }
     // primary_origins was added with kinded origins; older secrets only have
     // preview_origins. A missing array reads as empty so doctor --fix can
@@ -102,7 +105,10 @@ export class ProjectSecret {
       secret.primary_origins = [];
     }
     if (!Array.isArray(secret.primary_origins)) {
-      throw new Error(".zitadel/secret is missing required fields");
+      throw new ProjectError(".zitadel/secret is missing required fields", {
+        code: "E_VALIDATION",
+        reason: "project-secret-invalid",
+      });
     }
     return new ProjectSecret(folder, secret as ProjectSecretData);
   }

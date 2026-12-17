@@ -1,5 +1,6 @@
 post:
   operationId: search
+  x-zitadel-availability: platform
   x-zitadel-read-only: true
   x-zitadel-lists: results
   x-zitadel-agent-note: >-
@@ -25,8 +26,7 @@ post:
     - `team`: its name
     - `schema`: the `title` and the `objectType` of a user schema
     - `flow_definition`: its name
-    - `idp`: the `slug` and the `display_name` of an identity provider
-      connection
+    - `connection`: the `slug` and the `display_name` of a connection
     - `application`: the `slug` and the `name` of an application, at its
       newest revision
 
@@ -50,7 +50,7 @@ post:
     operation. An access token issued for a person also needs the read scope
     of each type it names in `types`, the one that type's own list names:
     `user.read`, `team.read`, `schema.read`, `flow_definition.read`,
-    `idp.read` or `application.read`. Without one the request answers `403`
+    `connection.read` or `application.read`. Without one the request answers `403`
     `auth.scope_insufficient` and names the scope.
 
     Results come best match first, at most `limit_per_type` of each type

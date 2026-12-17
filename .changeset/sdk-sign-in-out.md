@@ -1,0 +1,18 @@
+---
+"@zitadel/components": minor
+"@zitadel/sdk-core": minor
+"@zitadel/sdk-angular": minor
+"@zitadel/sdk-next": minor
+"@zitadel/sdk-nuxt": minor
+"@zitadel/sdk-qwik": minor
+"@zitadel/sdk-qwik-router": minor
+"@zitadel/sdk-react": minor
+"@zitadel/sdk-solid": minor
+"@zitadel/sdk-solid-start": minor
+"@zitadel/sdk-svelte": minor
+"@zitadel/sdk-sveltekit": minor
+"@zitadel/sdk-tanstack-start": minor
+"@zitadel/sdk-vue": minor
+---
+
+Every SDK now exports `signIn()` and `signOut()`, plain functions that send the browser to your login page and end the session from your own buttons. See [Session, user and account hooks](https://preview.zitadel.com/docs/sdks/hooks).

@@ -24,8 +24,8 @@ type Response = {
 type Operation = { responses?: Record<string, Response> };
 type PathItem = Partial<Record<(typeof METHODS)[number], Operation>>;
 
-/** An error code the spec answers with, and the HTTP status it is answered under. */
-type ErrorSite = Readonly<{ code: string; status: number }>;
+/** An error code the spec answers with, and the HTTP statuses it is answered under, ascending. */
+type ErrorSite = Readonly<{ code: string; statuses: readonly number[] }>;
 
 /** Names the generated file already uses, which a class may not take. */
 const RESERVED = new Set(["ApiError", "Error"]);
@@ -33,30 +33,29 @@ const RESERVED = new Set(["ApiError", "Error"]);
 /**
  * Writes `src/generated/errors.ts`: one error class per error code the spec
  * answers with under an HTTP status of `400` or more, each extending the
- * status's class. orval runs it
+ * status's class. A code answered under two statuses extends the class they
+ * share. orval runs it
  * after it has written the client (`hooks.afterAllFilesWrite` in
  * `orval.config.ts`), reading the spec in the same task as the other writers.
  *
  * @returns A promise that resolves once the file is written.
- * @throws When a code is answered under two statuses, a status has no status
- * class, or two codes make one class name.
+ * @throws When a status has no status class, or two codes make one class name.
  */
 export async function writeErrors(): Promise<void> {
   await writeFile(output, errorsSource(errorSites(await loadSpec())));
 }
 
 /**
- * The error codes an operation answers with, each once, under the status it
- * answers with them: for each response whose status is `400` or more, the
+ * The error codes the operations answer with, each once, under every status
+ * one answers with them: for each response whose status is `400` or more, the
  * entries of its `x-zitadel-error-codes` array and the `code` values its
  * content schemas fix. `default` and the `2xx` responses name none.
  *
  * @param spec - The dereferenced OpenAPI document.
- * @returns Each code with its status, sorted by code.
- * @throws When a code is answered under two statuses, since one code has one class.
+ * @returns Each code with its statuses, sorted by code.
  */
 export function errorSites(spec: unknown): ErrorSite[] {
-  const statusOf = new Map<string, number>();
+  const statusesOf = new Map<string, Set<number>>();
   for (const item of Object.values((spec as { paths?: Record<string, PathItem> }).paths ?? {})) {
     for (const method of METHODS) {
       for (const [key, response] of Object.entries(item[method]?.responses ?? {})) {
@@ -65,17 +64,13 @@ export function errorSites(spec: unknown): ErrorSite[] {
           continue;
         }
         for (const code of responseCodes(response)) {
-          const seen = statusOf.get(code);
-          if (seen !== undefined && seen !== status) {
-            throw new Error(`the code ${code} is answered with both ${seen} and ${status}`);
-          }
-          statusOf.set(code, status);
+          statusesOf.set(code, (statusesOf.get(code) ?? new Set()).add(status));
         }
       }
     }
   }
-  return [...statusOf]
-    .map(([code, status]) => ({ code, status }))
+  return [...statusesOf]
+    .map(([code, statuses]) => ({ code, statuses: [...statuses].sort((a, b) => a - b) }))
     .sort((a, b) => a.code.localeCompare(b.code));
 }
 
@@ -133,11 +128,8 @@ function schemaCodes(schema: Schema | undefined, seen = new Set<Schema>()): stri
 export function errorsSource(sites: readonly ErrorSite[]): string {
   const names = new Map<string, string>();
   const statusClasses = new Set<string>();
-  const classes = sites.map(({ code, status }) => {
-    const parent = statusErrors[status]?.name;
-    if (parent === undefined) {
-      throw new Error(`the code ${code} is answered with ${status}, which has no status class`);
-    }
+  const classes = sites.map(({ code, statuses }) => {
+    const parent = parentClass(code, statuses);
     const name = errorClassName(code);
     if (!/^[A-Z][A-Za-z0-9]*$/.test(name) || RESERVED.has(name)) {
       throw new Error(`the code ${code} makes the class name ${name}, which cannot be used`);
@@ -148,7 +140,7 @@ export function errorsSource(sites: readonly ErrorSite[]): string {
     }
     names.set(name, code);
     statusClasses.add(parent);
-    return `/** The server answered \`${code}\` with ${status}. */\nexport const ${name} = /* @__PURE__ */ errorCodeClass(${parent}, ${JSON.stringify(code)});\n/** An instance of {@link ${name}}. */\nexport type ${name} = InstanceType<typeof ${name}>;`;
+    return `/** The server answered \`${code}\` with ${statuses.join(" or ")}. */\nexport const ${name} = /* @__PURE__ */ errorCodeClass(${parent}, ${JSON.stringify(code)});\n/** An instance of {@link ${name}}. */\nexport type ${name} = InstanceType<typeof ${name}>;`;
   });
   const imports =
     statusClasses.size > 0
@@ -158,6 +150,34 @@ export function errorsSource(sites: readonly ErrorSite[]): string {
 
 ${imports}${classes.join("\n\n")}
 `;
+}
+
+/**
+ * The class a code's error class extends: its status's class, or for a code
+ * answered under several, the class of the `4xx` or `5xx` family they are in,
+ * or `ApiError` when they are in both.
+ *
+ * @param code - The error code, for the message.
+ * @param statuses - The statuses the code is answered under.
+ * @returns The name of the class in `runtime/api-error`.
+ * @throws When a status has no status class.
+ */
+function parentClass(code: string, statuses: readonly number[]): string {
+  const names = statuses.map((status) => {
+    const name = statusErrors[status]?.name;
+    if (name === undefined) {
+      throw new Error(`the code ${code} is answered with ${status}, which has no status class`);
+    }
+    return name;
+  });
+  const [only, ...others] = names;
+  if (only !== undefined && others.length === 0) {
+    return only;
+  }
+  if (statuses.every((status) => status < 500)) {
+    return "HttpClientError";
+  }
+  return statuses.every((status) => status >= 500) ? "HttpServerError" : "ApiError";
 }
 
 /**

@@ -26,7 +26,7 @@ which the server embeds (`configdefaults.DefaultLoginFlowDefinition()`).
 - Credential fields are keyed by the schema pointer `x-auth-methods#password`
   (`PASSWORD_FIELD`), never `"password"`, which the server refuses with
   `req.invalid`.
-- The steps `zitadel auth-method sso enable` adds (`register-sso`,
+- The steps `zitadel connection add` adds (`register-sso`,
   `sso-conflict`) follow
   [`default-login.scaffold.json`](../../docs/design/idp/schemas/default-login.scaffold.json),
   which the CLI's `applySsoToFlow` test keeps in step with the generator.
@@ -92,21 +92,21 @@ default flow's switch between sign-in and sign-up (its JSDoc has the rules).
 
 ## Sessions
 
-- `applySession(...)` is how a test reaches the signed-in state: `GET /sessions/me` then answers
+- `applySession(...)` is how a test reaches the signed-in state: `GET /projects/{project_id}/sessions/me` then answers
   with that session, so a session read reports an authenticated user without driving a flow.
   `clearSession()` and `reset()` put it back to signed out.
-- `refuseNextSessionRead(status, body)` makes the next `GET /sessions/me` answer that status and
+- `refuseNextSessionRead(status, body)` makes the next `GET /projects/{project_id}/sessions/me` answer that status and
   body once, then the normal answer resumes; use it for every refusal case, not a per-status helper.
-- `delayNextSessionReadUntil(released)` holds the next `GET /sessions/me` until the promise
+- `delayNextSessionReadUntil(released)` holds the next `GET /projects/{project_id}/sessions/me` until the promise
   resolves, then answers normally; `reset()` clears both.
-- `failNextSessionReadWithNetworkError()` makes the next `GET /sessions/me` fail as a network error
+- `failNextSessionReadWithNetworkError()` makes the next `GET /projects/{project_id}/sessions/me` fail as a network error
   (the caller's `fetch` rejects) once; use it for every unreachable-backend case. `reset()` clears it.
-- A seeded session signs out as on the server: `GET /sessions/me/csrf` hands out its token, and
-  `DELETE /sessions/me` with that token answers 204 and clears the session; without it, 403 and the
+- A seeded session signs out as on the server: `GET /projects/{project_id}/sessions/me/csrf` hands out its token, and
+  `DELETE /projects/{project_id}/sessions/me` with that token answers 204 and clears the session; without it, 403 and the
   session is kept. A session of another project is refused the same way.
-- `failNextSignOutWithNetworkError()` makes the next `DELETE /sessions/me` fail as a network error
+- `failNextSignOutWithNetworkError()` makes the next `DELETE /projects/{project_id}/sessions/me` fail as a network error
   once, leaving the session. `reset()` clears it.
-- `refuseNextSignOut(status, body)` makes the next `DELETE /sessions/me` answer that status and body
+- `refuseNextSignOut(status, body)` makes the next `DELETE /projects/{project_id}/sessions/me` answer that status and body
   once, leaving the session; use it for every server-error case on sign-out. `reset()` clears it.
 - Seed the `project_id` of the project the test configured. A reader counts a session of another
   project as signed out, which is the case to seed deliberately rather than by accident.

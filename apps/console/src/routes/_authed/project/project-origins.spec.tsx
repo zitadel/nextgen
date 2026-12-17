@@ -23,7 +23,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
  */
 const PROJECT_ID = "proj_1";
 const PROJECT_URL = `http://localhost/api/v1/projects/${PROJECT_ID}`;
-const ORIGINS_URL = `${PROJECT_URL}/origins`;
+const ORIGINS_URL = `http://localhost/api/v1/projects/${PROJECT_ID}/origins`;
 
 interface Origin {
   pattern: string;
@@ -33,19 +33,21 @@ interface Origin {
 const PRIMARY: Origin = { pattern: "https://app.acme.com", kind: "primary" };
 const PREVIEW: Origin = { pattern: "https://*-acmeinc.vercel.app", kind: "preview" };
 
-// The page also reads the project's grants and variables; empty answers keep
+// The page also reads the project's role assignments and variables; empty answers keep
 // these tests about the origins.
 beforeEach(() =>
   server.use(
-    http.post("http://localhost/api/v1/grants/query", () => HttpResponse.json({ grants: [] })),
+    http.post(`http://localhost/api/v1/projects/:projectId/role_assignments/query`, () =>
+      HttpResponse.json({ role_assignments: [] }),
+    ),
     http.get("http://localhost/api/v1/projects/:id/members", () =>
       HttpResponse.json({ members: [] }),
     ),
-    http.get("http://localhost/api/v1/variables", () => HttpResponse.json({})),
-    http.get("http://localhost/api/v1/deployments", () =>
+    http.get(`http://localhost/api/v1/projects/:projectId/variables`, () => HttpResponse.json({})),
+    http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
       HttpResponse.json({ deployments: [], next_page_token: null }),
     ),
-    http.get("http://localhost/api/v1/users/me/projects", () =>
+    http.get("http://localhost/api/v1/platform/users/me/projects", () =>
       HttpResponse.json({ projects: [{ id: PROJECT_ID, name: "River" }] }),
     ),
   ),
@@ -210,6 +212,88 @@ describe("project origins", () => {
     expect(form.submit).toBeEnabled();
   });
 
+  it("words a malformed URL for the chosen kind", async () => {
+    stubProject([]);
+    server.use(
+      http.post(ORIGINS_URL, () =>
+        HttpResponse.json(
+          { code: "origin.invalid", message: "origin: must be scheme://host[:port]" },
+          { status: 400 },
+        ),
+      ),
+    );
+    await renderProject();
+
+    const form = await openAddOrigin();
+    await userEvent.type(form.pattern, "app.example.com");
+    await userEvent.click(form.submit);
+    expect(
+      await form.dialog.findByText("Enter a valid origin URL, e.g. https://app.example.com."),
+    ).toBeInTheDocument();
+    expect(form.pattern).toHaveAttribute("aria-invalid", "true");
+    // The hint stays over the refusal, and the field is described by both.
+    expect(form.pattern).toHaveAccessibleDescription(
+      "The exact URL your app is served from, with no path. Enter a valid origin URL, e.g. https://app.example.com.",
+    );
+
+    await userEvent.click(form.preview);
+    await userEvent.type(form.pattern, "x");
+    await userEvent.click(form.submit);
+    expect(
+      await form.dialog.findByText("Enter a valid URL pattern, e.g. https://pr-*.example.com."),
+    ).toBeInTheDocument();
+  });
+
+  it("names the kind that holds a URL the server refuses under the other", async () => {
+    stubProject([]);
+    server.use(
+      http.post(ORIGINS_URL, () =>
+        HttpResponse.json(
+          { code: "origin.kind_conflict", message: "origin: the pattern is already stored" },
+          { status: 409 },
+        ),
+      ),
+    );
+    await renderProject();
+
+    const form = await openAddOrigin();
+    await userEvent.click(form.preview);
+    await userEvent.type(form.pattern, PRIMARY.pattern);
+    await userEvent.click(form.submit);
+
+    expect(
+      await form.dialog.findByText(
+        "This URL is already added as a Primary origin. Choose a different URL or remove the existing origin first.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("answers a URL the project already holds without asking the server", async () => {
+    stubProject([PRIMARY, PREVIEW]);
+    let added = 0;
+    server.use(
+      http.post(ORIGINS_URL, () => {
+        added += 1;
+        return HttpResponse.json(PRIMARY, { status: 201 });
+      }),
+    );
+    await renderProject();
+
+    // The server trims a pattern before storing it, so that is what is compared.
+    const form = await openAddOrigin();
+    await userEvent.type(form.pattern, ` ${PRIMARY.pattern} `);
+    await userEvent.click(form.submit);
+
+    expect(
+      await form.dialog.findByText(
+        "This URL is already added as a Primary origin. Choose a different URL or remove the existing origin first.",
+      ),
+    ).toBeInTheDocument();
+    expect(form.pattern).toHaveAttribute("aria-invalid", "true");
+    expect(form.submit).toBeDisabled();
+    expect(added).toBe(0);
+  });
+
   it("removes an origin after confirmation", async () => {
     stubProject([PRIMARY, PREVIEW]);
     const removed: { pattern: string }[] = [];
@@ -354,6 +438,25 @@ describe("project origins", () => {
       expect(writes).toEqual([]);
     });
 
+    it("refuses a rename to a URL the project already holds, before any write", async () => {
+      stubProject([PRIMARY, PREVIEW]);
+      const writes = recordWrites();
+      await renderProject();
+
+      // The add would be answered as done, and the origin renamed from would be gone.
+      const form = await openEdit(PRIMARY.pattern);
+      await userEvent.clear(form.url);
+      await userEvent.type(form.url, PREVIEW.pattern);
+      await userEvent.click(form.save);
+
+      expect(
+        await form.dialog.findByText(
+          "This URL is already added as a Preview origin. Choose a different URL or remove the existing origin first.",
+        ),
+      ).toBeInTheDocument();
+      expect(writes).toEqual([]);
+    });
+
     it("puts the origin back and shows the refusal when the new one is refused", async () => {
       stubProject([PRIMARY]);
       const writes = recordWrites({ refuse: ["https://app2.acme.com"] });
@@ -364,8 +467,10 @@ describe("project origins", () => {
       await userEvent.type(form.url, "https://app2.acme.com");
       await userEvent.click(form.save);
 
-      // The project ends as it began, and the refusal is the server's own.
-      expect(await form.dialog.findByText("Refused")).toBeInTheDocument();
+      // The project ends as it began, and the refusal is worded for its kind.
+      expect(
+        await form.dialog.findByText("Enter a valid origin URL, e.g. https://app.example.com."),
+      ).toBeInTheDocument();
       expect(writes).toEqual([
         `remove ${PRIMARY.pattern}`,
         "add primary https://app2.acme.com",
@@ -407,7 +512,7 @@ describe("OAuth issuers", () => {
    */
   function serveLive(served: Origin[], enabled: boolean) {
     server.use(
-      http.get("http://localhost/api/v1/deployments", () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
         HttpResponse.json({
           deployments: [
             {
@@ -432,7 +537,7 @@ describe("OAuth issuers", () => {
           next_page_token: null,
         }),
       ),
-      http.get("http://localhost/api/v1/oauth_settings/oauthset_1", () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/oauth_settings/oauthset_1`, () =>
         HttpResponse.json({
           id: "oauthset_1",
           created_at: "2026-07-08T09:00:00Z",
@@ -539,7 +644,7 @@ describe("OAuth issuers", () => {
   it("says Unknown, and nothing of the origins, when the deployment cannot be read", async () => {
     stubProject([PRIMARY]);
     server.use(
-      http.get("http://localhost/api/v1/deployments", () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/deployments`, () =>
         HttpResponse.json({ code: "internal", message: "down" }, { status: 500 }),
       ),
     );
@@ -553,7 +658,7 @@ describe("OAuth issuers", () => {
     stubProject([PRIMARY, STAGING]);
     serveLive([PRIMARY], true);
     server.use(
-      http.get("http://localhost/api/v1/oauth_settings/:id", () =>
+      http.get(`http://localhost/api/v1/projects/:projectId/oauth_settings/:id`, () =>
         HttpResponse.json({ code: "internal", message: "down" }, { status: 500 }),
       ),
     );

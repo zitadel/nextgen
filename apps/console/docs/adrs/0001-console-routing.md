@@ -266,6 +266,18 @@ the sidebar.
 > D36's kept selection and its pill on Projects and `/settings`, and D42's
 > `All projects` for the root.
 
+> **Amendment (2026-12-12, D44 amended):** the URL never names the platform
+> project. No `?project=` is the root: `validateProjectScopeSearch` fills in
+> the platform project for someone the last read said may act on it
+> (`knownPlatformAccess`), and the `_authed` layout's outermost search
+> middleware, `leavePlatformOutOfUrl`, leaves it out of every URL the console
+> builds. So the root's screens are `/users`, `/teams` and the rest, and a
+> customer's project is always `?project=proj_…`. The guard drops a URL's own
+> `?project=` naming the platform; on the first load, before the read
+> answers, it loads the same URL again once it does. The landing `/` goes on
+> as with nothing selected, so an operator's only customer project still
+> opens, and otherwise Projects.
+
 > **Amendment (2026-11-10, design decision D35):** `/` is a screen again, the
 > project's Overview, declaring `scope: "project"` and the portal list's first
 > entry. The `_authed` guard sends it to Projects without `?next=` when no
@@ -320,9 +332,10 @@ the sidebar.
 > **Amendment (2026-12-07, Console ADR 0005 §2):** an open team shows a list
 > of its own too. `/teams/$teamId` is a layout route
 > (`routes/_authed/teams/$teamId/route.tsx`) that reads the team and draws its
-> header; its pages are routes beneath it with `nav.view: "team"` (Overview,
-> Users). The list sits under a heading row that leads back to Teams. Its
-> rows' paths carry `$teamId`, which each link keeps from the URL.
+> header; its pages are routes beneath it with `nav.view: "team"` (Users,
+> Team settings), and its index forwards to Users. The list sits under a
+> heading row that leads back to Teams. Its rows' paths carry `$teamId`, which
+> each link keeps from the URL.
 
 ## Consequences
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -86,5 +87,83 @@ func TestRestoreMethodsFilesPutsBackWhatTheSnapshotRead(t *testing.T) {
 	got, _ := os.ReadFile(path)
 	if string(got) != "original\n" {
 		t.Errorf("got %q, want the original back", got)
+	}
+}
+
+func TestUnlistedErrorNamesEveryResponseThatDoesNotAdmitACode(t *testing.T) {
+	err := unlistedError(map[string][]string{
+		"getFlowStep 429":      {"flow.rate_limited"},
+		"createDeployment 400": {"var.document_too_deep", "evt.invalid", "evt.invalid"},
+	})
+
+	want := "2 hand-written responses do not admit every error the server sends with their status:\n" +
+		"   createDeployment 400: evt.invalid, var.document_too_deep\n" +
+		"   getFlowStep 429: flow.rate_limited"
+	if err == nil || err.Error() != want {
+		t.Errorf("got %v, want %q", err, want)
+	}
+}
+
+func TestUnlistedErrorIsNilWhenEveryCodeIsAdmitted(t *testing.T) {
+	if err := unlistedError(map[string][]string{}); err != nil {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestResponseStatusPrefersTheOperationsOwnStatus(t *testing.T) {
+	statuses := map[string]int{"conn.endpoints_partial": 500}
+
+	if got := responseStatus(statuses, "publishConnection", "conn.endpoints_partial"); got != 400 {
+		t.Errorf("publishConnection: got %d, want 400", got)
+	}
+	if got := responseStatus(statuses, "getFlowStep", "conn.endpoints_partial"); got != 500 {
+		t.Errorf("getFlowStep: got %d, want 500", got)
+	}
+}
+
+func TestGenerationFailsOnAHandWrittenResponseThatOmitsACode(t *testing.T) {
+	if dir := os.Getenv("GEN_UNLISTED_DIR"); dir != "" {
+		tmpl := template.Must(template.New("default").
+			Funcs(template.FuncMap{"yamlScalar": yamlScalar}).
+			Parse(defaultResponseTemplate))
+		errorMapping := map[string]errorInfo{}
+		for _, codes := range sharedResponses {
+			for _, code := range codes {
+				errorMapping["domain.Err"+code] = errorInfo{code: code, message: code}
+			}
+		}
+		for _, errFunc := range transportErrors {
+			errorMapping[errFunc] = errorInfo{code: "req.invalid", message: "invalid"}
+		}
+		endpoints := []endpointOperation{{operationID: "makeThing", yamlPath: filepath.Join(dir, "methods.yaml")}}
+		writeErrorResponses(endpoints, tmpl, errorMapping, map[string]int{"req.invalid": 400}, dir, false,
+			func(endpointOperation) []string { return nil })
+		return
+	}
+
+	dir := t.TempDir()
+	methods := `post:
+  operationId: makeThing
+  responses:
+    '400':
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: ../components/error-details.yaml
+              - properties:
+                  code:
+                    const: thing.invalid
+`
+	if err := os.WriteFile(filepath.Join(dir, "methods.yaml"), []byte(methods), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^TestGenerationFailsOnAHandWrittenResponseThatOmitsACode$")
+	cmd.Env = append(os.Environ(), "GEN_UNLISTED_DIR="+dir)
+
+	out, err := cmd.CombinedOutput()
+
+	if err == nil || !strings.Contains(string(out), "makeThing 400: req.invalid") {
+		t.Errorf("got %v:\n%s", err, out)
 	}
 }

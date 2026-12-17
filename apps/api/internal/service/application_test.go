@@ -686,10 +686,7 @@ func TestApplicationService_AuthenticateDeclaredClientRefusals(t *testing.T) {
 				GetApplication(gomock.Any(), gomock.Any()).
 				Return(&domain.Application{ProjectID: appProjectID, ID: "app_1", Slug: "shop", IsDeclared: true}, nil)
 			if tt.deploymentID != "" {
-				f.pool.EXPECT().GetDeploymentByID(gomock.Any(), appProjectID, tt.deploymentID).Return(deployment, tt.deploymentErr)
-			}
-			if tt.release != nil {
-				f.pool.EXPECT().GetReleaseByID(gomock.Any(), appProjectID, "rel_1").Return(tt.release, nil)
+				f.pool.EXPECT().GetDeploymentWithRelease(gomock.Any(), appProjectID, tt.deploymentID).Return(deployment, tt.release, tt.deploymentErr)
 			}
 
 			_, err := f.svc.AuthenticateClient(t.Context(), appProjectID, tt.deploymentID, "shop-web", "s3cr3t")
@@ -708,13 +705,14 @@ func TestApplicationService_ClientUsesDeploymentReleaseForDeclaredApplication(t 
 		GetApplication(gomock.Any(), gomock.Any()).
 		Return(&domain.Application{ProjectID: appProjectID, ID: "app_1", Slug: "shop", IsDeclared: true}, nil)
 	f.pool.EXPECT().
-		GetDeploymentByID(gomock.Any(), appProjectID, "dep_1").
-		Return(&domain.Deployment{ProjectID: appProjectID, ID: "dep_1", ReleaseID: "rel_1"}, nil)
-	f.pool.EXPECT().
-		GetReleaseByID(gomock.Any(), appProjectID, "rel_1").
-		Return(&domain.Release{ID: "rel_1", Pointers: []domain.ReleasePointer{{
-			Kind: domain.ReleasePointerKindApplication, Handle: "shop", RevisionID: "apprev_1",
-		}}}, nil)
+		GetDeploymentWithRelease(gomock.Any(), appProjectID, "dep_1").
+		Return(
+			&domain.Deployment{ProjectID: appProjectID, ID: "dep_1", ReleaseID: "rel_1"},
+			&domain.Release{ID: "rel_1", Pointers: []domain.ReleasePointer{{
+				Kind: domain.ReleasePointerKindApplication, Handle: "shop", RevisionID: "apprev_1",
+			}}},
+			nil,
+		)
 	f.pool.EXPECT().
 		GetApplicationRevision(gomock.Any(), appProjectID, "apprev_1").
 		Return(&domain.Application{
@@ -756,8 +754,7 @@ func TestApplicationService_ClientRefusesARevokedRelease(t *testing.T) {
 			if tt.resolved {
 				ctx = service.WithRuntimeResolution(ctx, &service.RuntimeResolution{Deployment: deployment, Release: revoked})
 			} else {
-				f.pool.EXPECT().GetDeploymentByID(gomock.Any(), appProjectID, "dep_1").Return(deployment, nil)
-				f.pool.EXPECT().GetReleaseByID(gomock.Any(), appProjectID, "rel_1").Return(revoked, nil)
+				f.pool.EXPECT().GetDeploymentWithRelease(gomock.Any(), appProjectID, "dep_1").Return(deployment, revoked, nil)
 			}
 
 			_, err := f.svc.Client(ctx, appProjectID, "dep_1", "shop-web")

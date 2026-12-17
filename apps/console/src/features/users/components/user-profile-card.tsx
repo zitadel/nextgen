@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { api } from "@/api/zitadel";
+import { useRequiredProjectScope } from "@/features/projects/project-scope";
 import {
   CARD_ACTION_BUTTON,
   DetailSection,
@@ -77,6 +78,7 @@ export function UserProfileCard({
   attributes: Record<string, unknown>;
   onSaved: () => Promise<void>;
 }) {
+  const projectId = useRequiredProjectScope();
   const root = useMemo(() => formRoot(schema ? schemaFields(schema) : []), [schema]);
   const stored = useMemo(() => draftFromAttributes(root, attributes), [root, attributes]);
   const form = useSchemaForm(root, stored, "edit");
@@ -86,7 +88,7 @@ export function UserProfileCard({
   );
   const save = useSubmit(async () => {
     try {
-      await api.updateUser(userId, { attributes: patch });
+      await api.updateUser(projectId, userId, { attributes: patch });
     } catch (cause) {
       form.applyServerError(cause);
       throw cause;

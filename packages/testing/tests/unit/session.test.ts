@@ -49,13 +49,18 @@ const terminalStep = {
 };
 
 const userHandlers = [
-  http.post(`${BASE}/api/v1/users`, () => HttpResponse.json({ id: "user_1" }, { status: 201 })),
-  http.put(`${BASE}/api/v1/users/:userId/password`, () => new HttpResponse(null, { status: 204 })),
+  http.post(`${BASE}/api/v1/projects/:projectId/users`, () =>
+    HttpResponse.json({ id: "user_1" }, { status: 201 }),
+  ),
+  http.put(
+    `${BASE}/api/v1/projects/:projectId/users/:userId/password`,
+    () => new HttpResponse(null, { status: 204 }),
+  ),
 ];
 
 const server = setupServer(
   ...userHandlers,
-  http.post(`${BASE}/api/v1/flows`, async ({ request }) => {
+  http.post(`${BASE}/api/v1/projects/:projectId/flows`, async ({ request }) => {
     captured.flowStart = (await request.json()) as Record<string, unknown>;
     captured.flowStartOrigin = request.headers.get("origin");
     return HttpResponse.json(identifierStep, {
@@ -63,7 +68,7 @@ const server = setupServer(
       headers: { "set-cookie": "_zflow_flow_1=state-1; HttpOnly; Path=/" },
     });
   }),
-  http.post(`${BASE}/api/v1/flows/:id/submit`, async ({ request }) => {
+  http.post(`${BASE}/api/v1/projects/:projectId/flows/:id/submit`, async ({ request }) => {
     const body = (await request.json()) as Record<string, unknown>;
     captured.submits.push(body);
     captured.submitCookies.push(request.headers.get("cookie"));
@@ -73,9 +78,9 @@ const server = setupServer(
       },
     });
   }),
-  http.post(`${BASE}/api/v1/sessions/exchange`, async ({ request }) => {
+  http.post(`${BASE}/api/v1/projects/:projectId/sessions/exchange`, async ({ request, params }) => {
     captured.exchangeBody = (await request.json()) as Record<string, unknown>;
-    captured.exchangeProject = new URL(request.url).searchParams.get("project_id") ?? "";
+    captured.exchangeProject = String(params.projectId);
     return HttpResponse.json({
       session: { id: "sess_1", user_id: "user_1", expires_at: "2027-01-01T00:00:00Z" },
       session_token: "session-token-1",
@@ -100,7 +105,7 @@ describe("seedSession", () => {
     const zitadel = connectZitadel(handle);
     const session = await zitadel.seedSession();
 
-    expect(captured.flowStart).toEqual({ project_id: "proj_1", purpose: "login" });
+    expect(captured.flowStart).toEqual({ purpose: "login" });
     // Step 1: only the declared email field, threading the flow session token.
     expect(captured.submits[0]).toEqual({
       session_token: "flow-token-1",
@@ -142,7 +147,7 @@ describe("seedSession", () => {
     const zitadel = connectZitadel(handle);
     const user = { id: "user_9", email: "kept@acme.com", password: "Fixed-pw-1" };
     server.use(
-      http.post(`${BASE}/api/v1/users`, () => {
+      http.post(`${BASE}/api/v1/projects/:projectId/users`, () => {
         throw new Error("must not seed when a user is provided");
       }),
     );
@@ -153,7 +158,6 @@ describe("seedSession", () => {
       origin: "http://other.invalid",
     });
     expect(captured.flowStart).toEqual({
-      project_id: "proj_1",
       purpose: "login",
       flow_definition_name: "custom-login",
     });
@@ -164,7 +168,7 @@ describe("seedSession", () => {
 
   it("fails loudly on a step declaring fields it cannot fill", async () => {
     server.use(
-      http.post(`${BASE}/api/v1/flows`, () =>
+      http.post(`${BASE}/api/v1/projects/:projectId/flows`, () =>
         HttpResponse.json(
           {
             id: "flow_1",
@@ -183,7 +187,7 @@ describe("seedSession", () => {
 
   it("explains a missing Origin when the allowlist rejects the call", async () => {
     server.use(
-      http.post(`${BASE}/api/v1/flows`, () =>
+      http.post(`${BASE}/api/v1/projects/:projectId/flows`, () =>
         HttpResponse.json(
           { code: "req.invalid", message: 'origin "x" is not allowed for this project' },
           { status: 400 },
@@ -196,7 +200,9 @@ describe("seedSession", () => {
 
   it("caps the number of flow steps instead of looping", async () => {
     server.use(
-      http.post(`${BASE}/api/v1/flows/:id/submit`, () => HttpResponse.json(identifierStep)),
+      http.post(`${BASE}/api/v1/projects/:projectId/flows/:id/submit`, () =>
+        HttpResponse.json(identifierStep),
+      ),
     );
     const zitadel = connectZitadel(handle);
     await expect(zitadel.seedSession()).rejects.toThrow(/did not complete within 6 steps/);

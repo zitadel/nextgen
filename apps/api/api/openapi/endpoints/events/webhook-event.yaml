@@ -153,6 +153,36 @@ oneOf:
             const: auth.factor.passkey.enrolled
           data:
             $ref: payloads/auth-factor-payload.yaml
+  - title: auth.factor.passkey.removed
+    description: |
+      A passkey was removed from a user.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: auth.factor.passkey.removed
+          data:
+            $ref: payloads/auth-factor-payload.yaml
+  - title: auth.factor.passkey.renamed
+    description: |
+      A passkey was renamed by its user.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: auth.factor.passkey.renamed
+          data:
+            $ref: payloads/auth-factor-payload.yaml
   - title: auth.factor.password.set
     description: |
       A user's password was set.
@@ -290,13 +320,16 @@ oneOf:
     description: |
       A token was revoked. Deleting a session revokes its tokens too. Those
       events have an `entity.id` of `null`; the session's ID is `session_id`
-      of the event that `getEvent` (`GET /events/{event_id}`) returns.
-      Setting a person's password ends their personal access tokens: that
-      event has an `entity.id` of `null` too, the person is the `user_id` of
-      the event `getEvent` returns, and `data` holds the `reason`, the
-      `type` and the `count` of tokens that ended. Disconnecting one app
-      revokes its tokens with the `reason` `app_disconnected`; the app is
-      the `client_id` of the event `getEvent` returns.
+      of the event that `getEvent` (`GET
+      /projects/{project_id}/events/{event_id}`) returns. The `reason` is
+      `passkey_removed` when a removed passkey ended the session. Setting a
+      person's password or removing a passkey ends their personal access
+      tokens: that event has an `entity.id` of `null` too, the person is the
+      `user_id` of the event `getEvent` returns, and `data` holds the
+      `reason`, the `type` and the `count` of tokens that ended.
+      Disconnecting one app revokes its tokens with the `reason`
+      `app_disconnected`; the app is the `client_id` of the event `getEvent`
+      returns.
     allOf:
       - $ref: webhook-event-base.yaml
       - type: object
@@ -343,36 +376,6 @@ oneOf:
             const: authz.delegation.revoked
           data:
             $ref: payloads/authz-delegation-revoked-payload.yaml
-  - title: authz.granted
-    description: |
-      A role on a project was granted.
-    allOf:
-      - $ref: webhook-event-base.yaml
-      - type: object
-        required:
-          - type
-          - data
-        properties:
-          type:
-            type: string
-            const: authz.granted
-          data:
-            $ref: payloads/authz-granted-payload.yaml
-  - title: authz.revoked
-    description: |
-      A role on a project was revoked.
-    allOf:
-      - $ref: webhook-event-base.yaml
-      - type: object
-        required:
-          - type
-          - data
-        properties:
-          type:
-            type: string
-            const: authz.revoked
-          data:
-            $ref: payloads/authz-granted-payload.yaml
   - title: branding.created
     description: |
       A branding revision was created.
@@ -408,9 +411,9 @@ oneOf:
   - title: claim.completed
     description: |
       A claim of the project finished: the challenge completed and the
-      owning team grant was written. The `entity_id` is the challenge's
-      stored hash; the payload names the team. The grant itself is recorded
-      as `authz.granted`.
+      owning team's role assignment was written. The `entity_id` is the
+      challenge's stored hash; the payload names the team. The role
+      assignment itself is recorded as `role_assignment.created`.
     allOf:
       - $ref: webhook-event-base.yaml
       - type: object
@@ -423,6 +426,53 @@ oneOf:
             const: claim.completed
           data:
             $ref: payloads/claim-completed-payload.yaml
+  - title: connection.created
+    description: |
+      A connection was created.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: connection.created
+          data:
+            $ref: payloads/connection-payload.yaml
+  - title: connection.identity_link.created
+    description: |
+      A user was created by a sign-in through an identity provider (SSO) and
+      linked to the provider account.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: connection.identity_link.created
+          data:
+            $ref: payloads/connection-identity-link-created-payload.yaml
+  - title: connection.updated
+    description: |
+      A connection was revised. `data` holds the new revision and the fields
+      that changed.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: connection.updated
+          data:
+            $ref: payloads/connection-payload.yaml
   - title: deployment.created
     description: |
       A release was deployed, or a deployment rolled back. One event per
@@ -525,59 +575,12 @@ oneOf:
             const: flowdef.updated
           data:
             $ref: payloads/flowdef-payload.yaml
-  - title: idp.created
-    description: |
-      An identity provider (IdP) connection was created.
-    allOf:
-      - $ref: webhook-event-base.yaml
-      - type: object
-        required:
-          - type
-          - data
-        properties:
-          type:
-            type: string
-            const: idp.created
-          data:
-            $ref: payloads/idp-payload.yaml
-  - title: idp.identity_link.created
-    description: |
-      A user was created by a sign-in through an identity provider (SSO) and
-      linked to the provider account.
-    allOf:
-      - $ref: webhook-event-base.yaml
-      - type: object
-        required:
-          - type
-          - data
-        properties:
-          type:
-            type: string
-            const: idp.identity_link.created
-          data:
-            $ref: payloads/idp-identity-link-created-payload.yaml
-  - title: idp.updated
-    description: |
-      An IdP connection was revised. `data` holds the new revision and the
-      fields that changed.
-    allOf:
-      - $ref: webhook-event-base.yaml
-      - type: object
-        required:
-          - type
-          - data
-        properties:
-          type:
-            type: string
-            const: idp.updated
-          data:
-            $ref: payloads/idp-payload.yaml
   - title: invitation.accepted
     description: |
-      An invitation was accepted. The grant events the acceptance writes
-      share its `request_id`, which is on the event that `getEvent` (`GET
-      /events/{event_id}`) returns; there are none when the user already
-      holds an identical active grant.
+      An invitation was accepted. The role assignment events the acceptance
+      writes share its `request_id`, which is on the event that `getEvent`
+      (`GET /projects/{project_id}/events/{event_id}`) returns; there are
+      none when the user already holds an identical active role assignment.
     allOf:
       - $ref: webhook-event-base.yaml
       - type: object
@@ -853,8 +856,8 @@ oneOf:
       An API request in the project completed. One event per request; the
       health, liveness, and readiness probes send none. The requester's IP,
       user agent and origin are in `metadata.client` of the event that
-      `getEvent` (`GET /events/{event_id}`) returns, and its `request_id`
-      joins the other events of the same request to it.
+      `getEvent` (`GET /projects/{project_id}/events/{event_id}`) returns,
+      and its `request_id` joins the other events of the same request to it.
     allOf:
       - $ref: webhook-event-base.yaml
       - type: object
@@ -867,6 +870,36 @@ oneOf:
             const: request.api
           data:
             $ref: payloads/request-api-payload.yaml
+  - title: role_assignment.created
+    description: |
+      A role on a project was assigned to a user or a team.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: role_assignment.created
+          data:
+            $ref: payloads/role-assignment-payload.yaml
+  - title: role_assignment.deleted
+    description: |
+      A role assignment on a project was revoked.
+    allOf:
+      - $ref: webhook-event-base.yaml
+      - type: object
+        required:
+          - type
+          - data
+        properties:
+          type:
+            type: string
+            const: role_assignment.deleted
+          data:
+            $ref: payloads/role-assignment-payload.yaml
   - title: schema.created
     description: |
       A schema was created.
@@ -884,8 +917,9 @@ oneOf:
             $ref: payloads/schema-created-payload.yaml
   - title: session.deleted
     description: |
-      A session ended before it expired: it was revoked, or its user was
-      deleted. The payload's `reason` says which.
+      A session ended before it expired: it was revoked, through the API or
+      by the removal of a passkey of its user, or its user was deleted. The
+      payload's `reason` says which.
     allOf:
       - $ref: webhook-event-base.yaml
       - type: object

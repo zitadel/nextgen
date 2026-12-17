@@ -17,7 +17,18 @@ import type {
  * The edge build of the components package has no elements, so this does nothing there.
  */
 import "@zitadel/components";
-import { component$, useSignal, useVisibleTask$, type QRL, type Signal } from "@qwik.dev/core";
+import {
+  component$,
+  createSignal,
+  isServer,
+  useSignal,
+  useVisibleTask$,
+  type QRL,
+  type Signal,
+  type JSXOutput,
+} from "@qwik.dev/core";
+import { sessionGate, sessionStore } from "@zitadel/sdk-core/session";
+
 import { standardAttributes, withDetail } from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
@@ -56,6 +67,13 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
 } from "@zitadel/sdk-core/session";
+
+/*
+ * The session actions. Reading the session is a hook; signing in and signing out are plain
+ * functions that run in the browser only.
+ */
+export { signIn, signOut } from "@zitadel/sdk-core/session";
+export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-core/session";
 export { useSession } from "./hooks/session.js";
 export type { ZitadelSessionResult } from "./hooks/types.js";
 export { useUser } from "./hooks/user.js";
@@ -70,7 +88,6 @@ export {
   useMyPasswordState,
   useMyAccessTokens,
   useMyTeams,
-  useMyProjects,
 } from "./hooks/me.js";
 export type { ZitadelUserResult } from "./hooks/types.js";
 export { userStore } from "@zitadel/sdk-core/session";
@@ -630,3 +647,157 @@ export const ZitadelSession = component$<ZitadelSessionProps>((props) => {
     />
   );
 });
+
+/**
+ * Changes whenever the session's answer changes, in the browser. Every session component reads it
+ * while it renders, which makes Qwik render the component it is written in again.
+ */
+const pageGate = createSignal<ReturnType<typeof sessionGate>>(null);
+
+/**
+ * Writes each answer of the session store to {@link pageGate} and to `rendered`. It renders nothing.
+ *
+ * `rendered` is the signal that the last render read. On a resumed page that is a signal of the
+ * server render, so writing it is what renders the page's component in the browser for the first
+ * time.
+ *
+ * `shown` is the answer that the last render used. {@link pageGate} is stale while no session
+ * component is mounted, so it can already hold the new answer, and writing that renders nothing: the
+ * signal is triggered instead.
+ */
+const SessionConnector = component$(
+  (props: {
+    rendered: Signal<ReturnType<typeof sessionGate>>;
+    shown: ReturnType<typeof sessionGate>;
+  }) => {
+    // biome-ignore lint/correctness/noQwikUseVisibleTask: the session is read in the browser only, and a resumed page ran its first render on the server, where no task runs.
+    useVisibleTask$(
+      ({ cleanup }) => {
+        cleanup(
+          sessionStore().subscribe((snapshot) => {
+            const gate = sessionGate(snapshot);
+            const unnoticed = pageGate.value === gate && props.shown !== gate;
+            props.rendered.value = gate;
+            pageGate.value = gate;
+            if (unnoticed) {
+              pageGate.trigger();
+            }
+          }),
+        );
+      },
+      { strategy: "document-ready" },
+    );
+    return null;
+  },
+);
+
+/**
+ * Renders its children while the session is in the state that `gate` names.
+ *
+ * It has to stay a plain function, so that the children stay part of the render of the component
+ * they are written in. A `component$` would receive them as a prop or through a `<Slot />`: Qwik
+ * serializes a prop, which fails on a plain function component such as an icon, and it writes
+ * unrendered Slot content into the server's HTML, where a table row escapes its hiding place.
+ *
+ * The signal has to be read here in the body. Read inside the JSX, Qwik binds it to a node and
+ * renders nothing on a resumed page.
+ */
+const SessionContent = (props: {
+  gate: ReturnType<typeof sessionGate>;
+  children?: JSXOutput | (() => JSXOutput);
+}) => {
+  // A signal of its own on the server: the module's one would collect subscribers across requests.
+  const rendered = isServer ? createSignal<ReturnType<typeof sessionGate>>(null) : pageGate;
+  const written = rendered.value;
+  // In the browser the store answers, because the signal is stale while no session component is mounted.
+  const gate = isServer ? written : sessionGate(sessionStore().getSnapshot());
+  const shown = gate === props.gate;
+  const visible = shown ? props.children : null;
+  const content = typeof visible === "function" ? visible() : visible;
+  return (
+    <>
+      <SessionConnector rendered={rendered} shown={gate} />
+      {content}
+    </>
+  );
+};
+
+/**
+ * Shows its content only while a user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `useSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
+ * page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the
+ * content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+ *
+ * Do not put a `<Slot />` inside it: Qwik writes the slotted content into the page source while it
+ * is not shown, and a slotted table row is visible there.
+ *
+ * Qwik renders the component that you write it in again in the browser, so that component must not
+ * need a value that exists only on the server, such as one from `useServerData`.
+ *
+ * Do not pass it to another component in a prop: Qwik cannot serialize it, and the server render
+ * fails. A `<Slot />` in that component works. On a server-rendered page, Qwik adds a hidden
+ * `<script>` element next to it, so sibling styles such as `:first-child` count that element.
+ *
+ * @example
+ * ```tsx
+ * import { component$ } from "@qwik.dev/core";
+ * import { ZitadelSignedIn } from "@zitadel/sdk-qwik";
+ *
+ * export const Header = component$(() => (
+ *   <ZitadelSignedIn>
+ *     <a href="/profile">Profile</a>
+ *   </ZitadelSignedIn>
+ * ));
+ * ```
+ */
+export const ZitadelSignedIn = (props: { children?: JSXOutput | (() => JSXOutput) }) => {
+  return <SessionContent gate="signed-in">{props.children}</SessionContent>;
+};
+
+/**
+ * Shows its content only while no user is signed in, for an app's own UI.
+ *
+ * It reads the same session as `useSession` and takes no props. It shows nothing on the server, on the
+ * edge, while hydrating, while the session is loading and when the first read failed; use
+ * `useSession` to render those states. A session revoked elsewhere shows after `refresh()` or a reload.
+ *
+ * It is for display only and is not access control: do not put private data inside it, and protect
+ * pages and data on the server.
+ *
+ * Do not put `ZitadelLogin` inside `ZitadelSignedOut`: a signed-in user can still need the login
+ * page. Code in the content runs only while it is shown. In the React and Qwik based SDKs, pass the
+ * content as a function for this, such as `{() => <p>{session?.display}</p>}`, and call no hooks in it.
+ *
+ * Do not put a `<Slot />` inside it: Qwik writes the slotted content into the page source while it
+ * is not shown, and a slotted table row is visible there.
+ *
+ * Qwik renders the component that you write it in again in the browser, so that component must not
+ * need a value that exists only on the server, such as one from `useServerData`.
+ *
+ * Do not pass it to another component in a prop: Qwik cannot serialize it, and the server render
+ * fails. A `<Slot />` in that component works. On a server-rendered page, Qwik adds a hidden
+ * `<script>` element next to it, so sibling styles such as `:first-child` count that element.
+ *
+ * @example
+ * ```tsx
+ * import { component$ } from "@qwik.dev/core";
+ * import { ZitadelSignedOut } from "@zitadel/sdk-qwik";
+ *
+ * export const Header = component$(() => (
+ *   <ZitadelSignedOut>
+ *     <a href="/login">Sign in</a>
+ *   </ZitadelSignedOut>
+ * ));
+ * ```
+ */
+export const ZitadelSignedOut = (props: { children?: JSXOutput | (() => JSXOutput) }) => {
+  return <SessionContent gate="signed-out">{props.children}</SessionContent>;
+};

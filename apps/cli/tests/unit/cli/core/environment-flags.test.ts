@@ -39,7 +39,7 @@ describe("the flag bags", () => {
   });
 
   it("are the same flags on every command that takes them", () => {
-    // Hidden copies sit on the `auth-method` commands that only edit files and
+    // Hidden copies sit on the `sign-in` and `connection` commands that only edit files and
     // resolve no environment; they exist so those commands share a base class
     // with the one that does, and `--env` means nothing to them.
     const takers = Object.values(COMMANDS).filter(

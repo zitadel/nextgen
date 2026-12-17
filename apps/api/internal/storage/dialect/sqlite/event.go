@@ -131,6 +131,25 @@ func (e eventStatements) InsertEvent(ctx context.Context, event *domain.Event) e
 	return nil
 }
 
+// InsertEvents implements [service.EventStatements].
+func (e eventStatements) InsertEvents(ctx context.Context, list []*domain.Event) error {
+	if len(list) == 0 {
+		return nil
+	}
+	if len(list) == 1 {
+		return e.InsertEvent(ctx, list[0])
+	}
+	return withTransaction(ctx, e.client, func(ctx context.Context, client queryExecutor) error {
+		tx := newEventStatements(client)
+		for _, ev := range list {
+			if err := tx.InsertEvent(ctx, ev); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // GetEventByID implements [service.EventStatements].
 func (e eventStatements) GetEventByID(ctx context.Context, projectID, id string) (*domain.Event, error) {
 	var compiler statementCompiler
@@ -162,6 +181,71 @@ func (e eventStatements) ListEvents(ctx context.Context, filter *database.ListOp
 		if err := compileRead(&compiler, eventQuery, filter, events.Schema); err != nil {
 			return nil, err
 		}
+		rows, err := e.client.Query(ctx, compiler.String(), compiler.args...)
+		if err != nil {
+			return nil, wrapError(err)
+		}
+		defer rows.Close()
+		items, err := collectRows(rows, scanEvent)
+		if err != nil {
+			return nil, wrapError(err)
+		}
+		return items, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &database.ListResult[*domain.Event]{
+		Items:      items,
+		NextCursor: nextCursor,
+	}, nil
+}
+
+// ListEventsByValues implements [service.EventStatements]. Each distinct value
+// runs as its own ordered, limited index-range subquery arm in a single
+// UNION ALL query so SQLite walks each arm's index range up to the page probe
+// limit and merges the bounded arms in one statement.
+//
+// More values than [events.MaxValuesPerStatement] run as several such
+// statements whose pages merge in Go ([events.ListBatched]): SQLite refuses a
+// compound SELECT of more than 500 terms.
+func (e eventStatements) ListEventsByValues(ctx context.Context, opts *database.ListOptions[domain.EventField], field domain.EventField, values []string) (*database.ListResult[*domain.Event], error) {
+	distinct := events.Unique(values)
+	if len(distinct) > events.MaxValuesPerStatement {
+		return events.ListBatched(ctx, func(ctx context.Context, opts *database.ListOptions[domain.EventField], batch []string) (*database.ListResult[*domain.Event], error) {
+			return e.listEventsByValues(ctx, opts, field, batch)
+		}, opts, distinct, events.MaxValuesPerStatement)
+	}
+	return e.listEventsByValues(ctx, opts, field, distinct)
+}
+
+// listEventsByValues is ListEventsByValues for distinct values, in one
+// statement.
+func (e eventStatements) listEventsByValues(ctx context.Context, opts *database.ListOptions[domain.EventField], field domain.EventField, distinct []string) (*database.ListResult[*domain.Event], error) {
+	if len(distinct) == 0 {
+		return &database.ListResult[*domain.Event]{Items: []*domain.Event{}}, nil
+	}
+	if len(distinct) == 1 {
+		sub := *opts
+		sub.Filter = database.And(opts.Filter, database.Equal(database.Col(field), distinct[0]))
+		return e.ListEvents(ctx, &sub)
+	}
+	items, nextCursor, err := pagination.Page(opts.Pagination, events.Schema, func(limit uint32) ([]*domain.Event, error) {
+		var compiler statementCompiler
+		for i, value := range distinct {
+			if i > 0 {
+				compiler.WriteString(" UNION ALL ")
+			}
+			arm := opts.WithLimit(limit)
+			arm.Filter = database.And(opts.Filter, database.Equal(database.Col(field), value))
+			compiler.WriteString("SELECT * FROM (")
+			if err := compileRead(&compiler, eventQuery, arm, events.Schema); err != nil {
+				return nil, err
+			}
+			compiler.WriteByte(')')
+		}
+		compileOrderBy(&compiler, opts.Pagination.OrderBy, events.Schema)
+		compileLimit(&compiler, limit)
 		rows, err := e.client.Query(ctx, compiler.String(), compiler.args...)
 		if err != nil {
 			return nil, wrapError(err)

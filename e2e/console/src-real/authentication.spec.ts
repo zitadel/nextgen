@@ -29,7 +29,7 @@ test("lists a connection with its schemas and opens its detail", async ({
   const created = await createIdpConnection(zitadel, CONNECTION);
   await signIn(page, zitadel, await seed.user());
 
-  await page.goto("/authentication?tab=identity-providers");
+  await page.goto("/authentication?tab=connections");
   const row = page.getByRole("row").filter({ hasText: CONNECTION.display_name });
   await expect(row).toContainText("Not used");
 
