@@ -3,23 +3,18 @@ import { startCommand } from "./commands";
 import { TalkLink } from "./cta";
 import { links } from "./links";
 import { Logo } from "./logo";
-import { NAV } from "./nav";
+import { PLATFORM_GROUPS } from "./nav";
 
 const FOOTER_LINK = "text-text-secondary transition-colors hover:text-text-primary";
 
 type Column = { title: string; links: readonly { label: string; href: string }[] };
 
-// The header's menus (nav.ts) as columns, a column per group with its
-// pages, so the header and the footer never drift apart; then the footer's
-// own.
-const MENU_COLUMNS: readonly Column[] = NAV.flatMap((item) =>
-  item.kind === "menu"
-    ? item.groups.map((group) => ({
-        title: group.heading,
-        links: group.entries.map(({ label, href }) => ({ label, href })),
-      }))
-    : [],
-);
+// The platform's groups (nav.ts) as columns, a column per group with its
+// pages; then the footer's own.
+const MENU_COLUMNS: readonly Column[] = PLATFORM_GROUPS.map((group) => ({
+  title: group.heading,
+  links: group.entries.map(({ label, href }) => ({ label, href })),
+}));
 
 const COLUMNS: readonly Column[] = [
   {
@@ -37,8 +32,8 @@ const COLUMNS: readonly Column[] = [
       { label: "Issues", href: links.issues },
       { label: "Discord", href: links.discord },
       { label: "Changelog", href: links.changelog },
-      { label: "Choose a version", href: links.chooseVersion },
-      { label: "zitadel.com", href: links.zitadel },
+      { label: "Which Zitadel?", href: links.chooseVersion },
+      { label: "Zitadel Classic", href: links.classic },
       // The way to talk to us, on every page (the header has none).
       { label: "Talk to us", href: links.contact },
     ],

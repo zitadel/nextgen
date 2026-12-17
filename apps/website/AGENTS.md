@@ -3,13 +3,23 @@
 The hosted cloud's front page at `/`, the platform's pages (`/platform/*`;
 `/platform` itself redirects to the front page's section 02), its changelog
 at `/changelog`, with a page
-per entry and a feed under it, and the guide to choosing it or Zitadel v4 at
-`/choose-version`.
+per entry and a feed under it, and the guide to choosing it or Zitadel
+Classic at `/choose-version`.
+- Zitadel has two products: this one (`PRODUCT` in `app/message.ts`, a
+  working name until the final one is chosen) and Zitadel Classic, formerly
+  Zitadel v4, on zitadel.com. Never call this one the next version of
+  Zitadel, v5 or an upgrade of v4; say how they relate only with
+  `TWO_PRODUCTS`, word for word.
 Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 
 - The website says what Zitadel is and why; the docs say how. Never list
   commands to follow: link the feature's docs guide.
-- The header is Platform ▾, Docs and Changelog (`app/nav.ts`), in the shape
+- The header is Zitadel Arx (`PRODUCT`), Zitadel Classic, Docs, Pricing
+  and Changelog, with Sign in beside Get started (`app/nav.ts`). Each
+  product's name is a plain link to its page (`/product`, `/classic`), never
+  a menu: an agent reading the page sees a link with the name, not a button
+  over hidden links. The platform's groups are boxes on `/product` and
+  columns in the footer (`PLATFORM_GROUPS`). The bar keeps the shape
   the agency gave zitadel.com's bar: few items, and a menu's panel hanging
   from the bar's left edge with its groups side by side, each a quiet
   heading over plain names. No Solutions menu, no second row and no row of
@@ -36,8 +46,14 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - Claim only what ships today; check `apps/cli`, the OpenAPI source and
   `apps/docs`. Shared copy (`app/message.ts`, `commands.ts`' `agentAsks`,
   section 02's heading) names no planned feature.
+- Docs, Pricing, Sign in and Get started lead to this product; each page
+  of it that a Classic customer may land on (pricing, product) has one
+  quiet line to Classic's (`ClassicDoor`, `app/two-products.tsx`).
+  `/classic` is Classic's overview: its customers' links first, then its
+  features and our support commitment.
 - The front page says your agent can do the auth work and shows how, in
-  this order and nothing else: the hero (on the left only "The open-source
+  this order and nothing else: the hero, Who it is for (`ForYou`) and Two
+  products (`TwoProducts`, with the way back for Classic's customers), then (on the left only the product's name and "The open-source
   auth platform", the title, one line, the ways to start and an existing-project connection link; on the right the start window, your
   agent's tab first with its ask typing through the asks, and the frameworks
   setup scaffolds at its foot, from `app/frameworks.ts`, never floating over
@@ -56,7 +72,9 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
   entries on every page, and the founder found the line lost between the
   sections.
 - Keep the hero's promise static; let only the start window cycle through
-  concrete asks from `app/commands.ts`.
+  concrete asks from `app/commands.ts`. The promise is confidence: your agent
+  changes your auth and you know it still works. Ground it only in what
+  ships (policy tests, deploy's dry run).
 - Use the hero to name outcomes; explain the CLI and MCP connection in
   How it works, with connection instructions in the docs.
 - A front-page section opens on a bold statement (`Part`, `app/sections.tsx`),
@@ -162,9 +180,9 @@ Shared app rules: [`apps/AGENTS.md`](../AGENTS.md).
 - A planned feature's page (SCIM) carries the Planned tag and explains, in
   the future tense, how the feature will work, from its design note; then
   one line on what works in its place today. No ways to start.
-- No feature page points to Zitadel v4 or says where an older product has
-  a feature: the founder struck every such line as not forward-looking.
-  Choose a version is the one page that compares versions. Leave Google
+- No feature page points to Zitadel Classic or says where the other product
+  has a feature: the founder struck every such line as not forward-looking.
+  Which Zitadel? (`/choose-version`) is the one page that compares the two. Leave Google
   Cloud Spanner out of the copy for now.
 - A customer's own provider coming into your app is Enterprise SSO, since
   "single sign-on" alone also means Zitadel as the provider (the OAuth
