@@ -63,7 +63,10 @@ func TestCheckPasskeyEnrollment(t *testing.T) {
 		{"any of the user's passkeys", owned, nil, attempt(nil, check("second", true, recent)), true},
 		{"a passkey without user verification", owned, nil, attempt(nil, check("first", false, recent)), false},
 		{"a password while the user has a passkey", owned, setLongAgo, attempt(nil, password), false},
-		{"a password and a passkey without user verification", owned, setLongAgo, attempt(nil, password, check("first", false, recent)), false},
+		{"a passkey without user verification and a password", owned, setLongAgo, attempt(nil, password, check("first", false, recent)), true},
+		{"a passkey without user verification and a password check from before the attempt", owned, setLongAgo, attempt(nil, SetAuthFactorPassword(now.Add(-10*time.Minute)), check("first", false, recent)), false},
+		{"a passkey without user verification and a password set after the check", owned, new(now), attempt(nil, password, check("first", false, recent)), false},
+		{"a passkey the user no longer has without user verification and a password", owned, setLongAgo, attempt(nil, password, check("gone", false, recent)), false},
 		{"a passkey the user no longer has", owned, nil, attempt(nil, check("gone", true, recent)), false},
 		{"a passkey registered in the attempt", owned, nil, attempt(nil, registration), false},
 		{"a passkey check from before the attempt", owned, nil, attempt(nil, check("first", true, now.Add(-10*time.Minute))), false},
@@ -89,14 +92,100 @@ func TestCheckPasskeyEnrollment(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			err := CheckPasskeyEnrollment(PasskeyEnrollmentInput{
-				Now:           now,
-				ProjectID:     project,
-				UserID:        user,
-				SessionID:     session,
-				Passkeys:      tt.passkeys,
-				PasswordSetAt: tt.passwordSetAt,
-				Attempt:       tt.attempt,
+				Now:             now,
+				ProjectID:       project,
+				UserID:          user,
+				SessionID:       session,
+				Passkeys:        tt.passkeys,
+				PasswordSetAt:   tt.passwordSetAt,
+				PasswordEnabled: true,
+				Attempt:         tt.attempt,
 			})
+			if tt.allowed {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorIs(t, err, ErrAuthAttemptUnmetAuthenticationRequirements())
+		})
+	}
+}
+
+func TestCheckPasskeyEnrollmentConditions(t *testing.T) {
+	t.Parallel()
+
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	owned := []*UserPasskey{{ID: "upk_1", CredentialID: EncodePasskeyCredentialID([]byte("first"))}}
+	passkeyCheck := func(verified bool, at time.Time) AuthCheck {
+		factor := SetAuthFactorPasskey(at)
+		factor.CredentialID = []byte("first")
+		factor.UserVerified = verified
+		return factor
+	}
+	input := func(mutate func(*PasskeyEnrollmentInput), checks ...AuthCheck) PasskeyEnrollmentInput {
+		in := PasskeyEnrollmentInput{
+			Now:             now,
+			ProjectID:       "proj_1",
+			UserID:          "user_1",
+			SessionID:       "sess_1",
+			PasswordSetAt:   new(now.Add(-24 * time.Hour)),
+			PasswordEnabled: true,
+			Attempt: &AuthAttempt{
+				ID:         "att_1",
+				ProjectID:  "proj_1",
+				SessionID:  new("sess_1"),
+				CreatedAt:  now.Add(-time.Hour),
+				TimeToLive: new(2 * time.Hour),
+				Checks:     append([]AuthCheck{&AuthFactorUser{UserID: "user_1"}}, checks...),
+			},
+		}
+		if mutate != nil {
+			mutate(&in)
+		}
+		return in
+	}
+	expiresIn := func(left time.Duration) func(*PasskeyEnrollmentInput) {
+		return func(in *PasskeyEnrollmentInput) {
+			in.Attempt.TimeToLive = new(time.Hour + left)
+		}
+	}
+	reserve := func(in *PasskeyEnrollmentInput) {
+		in.Reserve = PasskeyRegistrationChallengeTTL
+	}
+	both := func(mutations ...func(*PasskeyEnrollmentInput)) func(*PasskeyEnrollmentInput) {
+		return func(in *PasskeyEnrollmentInput) {
+			for _, mutate := range mutations {
+				mutate(in)
+			}
+		}
+	}
+	password := func(at time.Time) AuthCheck {
+		return SetAuthFactorPassword(at)
+	}
+
+	tests := []struct {
+		name    string
+		in      PasskeyEnrollmentInput
+		allowed bool
+	}{
+		{"a password of a schema that turned passwords off", input(func(in *PasskeyEnrollmentInput) { in.PasswordEnabled = false }, password(now.Add(-time.Minute))), false},
+		{"a passkey without user verification and a password of a schema that turned passwords off", input(func(in *PasskeyEnrollmentInput) {
+			in.Passkeys = owned
+			in.PasswordEnabled = false
+		}, password(now.Add(-time.Minute)), passkeyCheck(false, now.Add(-time.Minute))), false},
+		{"a passkey with user verification of a schema that turned passwords off", input(func(in *PasskeyEnrollmentInput) {
+			in.Passkeys = owned
+			in.PasswordEnabled = false
+		}, passkeyCheck(true, now.Add(-time.Minute))), true},
+		{"a check that outlasts the reserve", input(reserve, password(now.Add(-10*time.Minute))), true},
+		{"a check that does not outlast the reserve", input(reserve, password(now.Add(-10*time.Minute-time.Second))), false},
+		{"the same check without a reserve", input(nil, password(now.Add(-10*time.Minute-time.Second))), true},
+		{"an attempt that outlasts the reserve", input(both(reserve, expiresIn(PasskeyRegistrationChallengeTTL)), password(now.Add(-time.Minute))), true},
+		{"an attempt that does not outlast the reserve", input(both(reserve, expiresIn(PasskeyRegistrationChallengeTTL-time.Second)), password(now.Add(-time.Minute))), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			err := CheckPasskeyEnrollment(tt.in)
 			if tt.allowed {
 				assert.NoError(t, err)
 				return

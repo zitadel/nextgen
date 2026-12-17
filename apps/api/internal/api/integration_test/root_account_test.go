@@ -95,6 +95,15 @@ func TestRootAccountIsManagedByConfiguration(t *testing.T) {
 		rootProtected(t, status, body)
 	})
 
+	t.Run("it does not add a passkey to itself", func(t *testing.T) {
+		t.Parallel()
+		origin := http.Header{"Origin": {"https://example.com"}}
+		status, body := reservedCallWith(t, h, root, http.MethodPost, "/platform/users/me/passkeys/registrations", `{"auth_attempt_id":"att_`+helpers.RandString(10)+`"}`, origin)
+		rootProtected(t, status, body)
+		status, body = reservedCallWith(t, h, root, http.MethodPost, "/platform/users/me/passkeys/registrations/att_"+helpers.RandString(10), `{"auth_attempt_id":"att_`+helpers.RandString(10)+`","attestation":{}}`, origin)
+		rootProtected(t, status, body)
+	})
+
 	t.Run("it does not rename its own passkeys", func(t *testing.T) {
 		t.Parallel()
 		status, body := reservedCall(t, h, root, http.MethodPatch, "/platform/users/me/passkeys/upk_"+helpers.RandString(10), `{"name":"Laptop"}`)

@@ -1705,8 +1705,9 @@ type CreateMyPasskeyRegistrationParams struct {
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 	// Standard browser `Origin` header. The WebAuthn relying-party ID and the allowed origin of the
-	// ceremony are derived from it. Browsers send it automatically; no client action is required.
-	Origin OptURI `json:",omitempty,omitzero"`
+	// ceremony are derived from it, and it must be an origin of the project. Browsers send it on every
+	// `POST`.
+	Origin url.URL
 }
 
 func unpackCreateMyPasskeyRegistrationParams(packed middleware.Parameters) (params CreateMyPasskeyRegistrationParams) {
@@ -1722,9 +1723,7 @@ func unpackCreateMyPasskeyRegistrationParams(packed middleware.Parameters) (para
 			Name: "Origin",
 			In:   "header",
 		}
-		if v, ok := packed[key]; ok {
-			params.Origin = v.(OptURI)
-		}
+		params.Origin = packed[key].(url.URL)
 	}
 	return params
 }
@@ -1799,28 +1798,23 @@ func decodeCreateMyPasskeyRegistrationParams(args [1]string, argsEscaped bool, r
 		}
 		if err := h.HasParam(cfg); err == nil {
 			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOriginVal url.URL
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToURL(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotOriginVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.Origin.SetTo(paramsDotOriginVal)
+
+				c, err := conv.ToURL(val)
+				if err != nil {
+					return err
+				}
+
+				params.Origin = c
 				return nil
 			}); err != nil {
 				return err
 			}
+		} else {
+			return err
 		}
 		return nil
 	}(); err != nil {
@@ -1836,8 +1830,9 @@ func decodeCreateMyPasskeyRegistrationParams(args [1]string, argsEscaped bool, r
 // CreateMyPlatformPasskeyRegistrationParams is parameters of createMyPlatformPasskeyRegistration operation.
 type CreateMyPlatformPasskeyRegistrationParams struct {
 	// Standard browser `Origin` header. The WebAuthn relying-party ID and the allowed origin of the
-	// ceremony are derived from it. Browsers send it automatically; no client action is required.
-	Origin OptURI `json:",omitempty,omitzero"`
+	// ceremony are derived from it, and it must be an origin of the project. Browsers send it on every
+	// `POST`.
+	Origin url.URL
 }
 
 func unpackCreateMyPlatformPasskeyRegistrationParams(packed middleware.Parameters) (params CreateMyPlatformPasskeyRegistrationParams) {
@@ -1846,9 +1841,7 @@ func unpackCreateMyPlatformPasskeyRegistrationParams(packed middleware.Parameter
 			Name: "Origin",
 			In:   "header",
 		}
-		if v, ok := packed[key]; ok {
-			params.Origin = v.(OptURI)
-		}
+		params.Origin = packed[key].(url.URL)
 	}
 	return params
 }
@@ -1863,28 +1856,23 @@ func decodeCreateMyPlatformPasskeyRegistrationParams(args [0]string, argsEscaped
 		}
 		if err := h.HasParam(cfg); err == nil {
 			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
-				var paramsDotOriginVal url.URL
-				if err := func() error {
-					val, err := d.DecodeValue()
-					if err != nil {
-						return err
-					}
-
-					c, err := conv.ToURL(val)
-					if err != nil {
-						return err
-					}
-
-					paramsDotOriginVal = c
-					return nil
-				}(); err != nil {
+				val, err := d.DecodeValue()
+				if err != nil {
 					return err
 				}
-				params.Origin.SetTo(paramsDotOriginVal)
+
+				c, err := conv.ToURL(val)
+				if err != nil {
+					return err
+				}
+
+				params.Origin = c
 				return nil
 			}); err != nil {
 				return err
 			}
+		} else {
+			return err
 		}
 		return nil
 	}(); err != nil {

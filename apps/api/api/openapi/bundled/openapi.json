@@ -2186,7 +2186,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-self": true,
         "summary": "Begin adding a passkey to my account",
-        "description": "Starts adding a passkey to the signed-in user's account, and returns the\ncreation options for `navigator.credentials.create()`. A passkey is added\nin two steps: this one returns options for the browser, and\n`completeMyPasskeyRegistration` (`POST /users/me/passkeys/registrations/{registration_id}`)\nverifies the browser's answer and stores the passkey.\n\nA session alone does not allow this. `auth_attempt_id` names an auth\nattempt on this session, which `createAuthAttempt` (`POST /auth_attempts`)\nreturned for this session's `session_id`. That call needs a project secret\nwith `auth_attempt.write`, so the application's backend makes it. In that\nattempt, within the last 15 minutes, the user must have completed:\n\n- a check of one of their passkeys, with user verification, when they have\n  a passkey;\n- a check of their current password, when they have no passkey.\n\nA check copied from the session, a passkey registered in the attempt and\nan external sign-in do not count. An attempt that does not prove the\nchange, or a user whose schema does not enable passkeys, answers\n`409 att.unmet_authentication_requirements`. There is no fallback to the\nsign-in of the session. A user who has neither a passkey nor a password,\nsuch as one who signs in only through an external provider, cannot add a\npasskey here.\n\nA passkey without user verification, such as a security key that only asks\nfor a touch, cannot be the check for adding another passkey. A user who has\nonly such passkeys needs an administrator to add their next one.\n\nThe relying party is taken from the request's origin, which must be one the\nproject allows. Finish the ceremony within five minutes. Nothing is stored\nfor the user until then.\n\nWith `project_id`, the ceremony starts only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
+        "description": "Starts adding a passkey to the signed-in user's account, and returns the\ncreation options for `navigator.credentials.create()`. A passkey is added\nin two steps: this one returns options for the browser, and\n`completeMyPasskeyRegistration` (`POST /users/me/passkeys/registrations/{registration_id}`)\nverifies the browser's answer and stores the passkey.\n\nA session alone does not allow this. `auth_attempt_id` names an auth\nattempt on this session, which `createAuthAttempt` (`POST /auth_attempts`)\nreturned for this session's `session_id`. That call needs a project secret\nwith `auth_attempt.write`, so the application's backend makes it. In that\nattempt, within the last 15 minutes, the user must have completed:\n\n- when they have a passkey, a check of one of their passkeys with user\n  verification, or a check of one of their passkeys without it together\n  with a check of their current password;\n- when they have no passkey, a check of their current password.\n\nA password counts only when the user's schema enables it. A check copied\nfrom the session, a passkey registered in the attempt and an external\nsign-in do not count. An attempt that does not prove the change answers\n`409 att.unmet_authentication_requirements`. A user whose schema does not\nenable passkeys answers `409 user.passkeys_not_enabled`. There is no\nfallback to the sign-in of the session. A user who has neither a passkey\nnor a password, such as one who signs in only through an external provider,\ncannot add a passkey here, and neither can a user who has only passkeys\nwithout user verification and no password. They need an administrator.\n\nThe check must still hold for the five minutes that the ceremony lasts, so\nit must be at most 10 minutes old, and the attempt must not expire within\nfive minutes, when this operation runs. Otherwise the user would answer the\nbrowser for nothing.\n\n`createUserPasskeyRegistration`, which an administrator uses, does not apply\nthe schema rule: it adds a passkey for a user whose schema does not enable\nthem.\n\nThe passkey is stored for the hostname of the request's `Origin` header,\nwhich must be one the project allows. A relying party ID that is a parent\ndomain of that hostname is not supported. Finish the ceremony within five\nminutes. Nothing is stored for the user until then.\n\nWith `project_id`, the ceremony starts only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n",
         "tags": [
           "Users"
         ],
@@ -2197,8 +2197,8 @@
           {
             "name": "Origin",
             "in": "header",
-            "required": false,
-            "description": "Standard browser `Origin` header. The WebAuthn relying-party ID and the\nallowed origin of the ceremony are derived from it. Browsers send it\nautomatically; no client action is required.\n",
+            "required": true,
+            "description": "Standard browser `Origin` header. The WebAuthn relying-party ID and the\nallowed origin of the ceremony are derived from it, and it must be an\norigin of the project. Browsers send it on every `POST`.\n",
             "schema": {
               "type": "string",
               "format": "uri",
@@ -2247,7 +2247,7 @@
           },
           "409": {
             "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
-            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change, or the user's schema\ndoes not enable passkeys.\n"
+            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -2331,7 +2331,7 @@
           },
           "409": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
-            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change, or the user's schema\ndoes not enable passkeys.\n"
+            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
           },
           "429": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
@@ -16727,7 +16727,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-self": true,
         "summary": "Begin adding a passkey to my account on the platform",
-        "description": "Starts adding a passkey to the signed-in user's account, and returns the\ncreation options for `navigator.credentials.create()`. A passkey is added\nin two steps: this one returns options for the browser, and\n`completeMyPasskeyRegistration` (`POST /users/me/passkeys/registrations/{registration_id}`)\nverifies the browser's answer and stores the passkey.\n\nA session alone does not allow this. `auth_attempt_id` names an auth\nattempt on this session, which `createAuthAttempt` (`POST /auth_attempts`)\nreturned for this session's `session_id`. That call needs a project secret\nwith `auth_attempt.write`, so the application's backend makes it. In that\nattempt, within the last 15 minutes, the user must have completed:\n\n- a check of one of their passkeys, with user verification, when they have\n  a passkey;\n- a check of their current password, when they have no passkey.\n\nA check copied from the session, a passkey registered in the attempt and\nan external sign-in do not count. An attempt that does not prove the\nchange, or a user whose schema does not enable passkeys, answers\n`409 att.unmet_authentication_requirements`. There is no fallback to the\nsign-in of the session. A user who has neither a passkey nor a password,\nsuch as one who signs in only through an external provider, cannot add a\npasskey here.\n\nA passkey without user verification, such as a security key that only asks\nfor a touch, cannot be the check for adding another passkey. A user who has\nonly such passkeys needs an administrator to add their next one.\n\nThe relying party is taken from the request's origin, which must be one the\nproject allows. Finish the ceremony within five minutes. Nothing is stored\nfor the user until then.\n\nWith `project_id`, the ceremony starts only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n\nThe platform's own `createMyPasskeyRegistration`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
+        "description": "Starts adding a passkey to the signed-in user's account, and returns the\ncreation options for `navigator.credentials.create()`. A passkey is added\nin two steps: this one returns options for the browser, and\n`completeMyPasskeyRegistration` (`POST /users/me/passkeys/registrations/{registration_id}`)\nverifies the browser's answer and stores the passkey.\n\nA session alone does not allow this. `auth_attempt_id` names an auth\nattempt on this session, which `createAuthAttempt` (`POST /auth_attempts`)\nreturned for this session's `session_id`. That call needs a project secret\nwith `auth_attempt.write`, so the application's backend makes it. In that\nattempt, within the last 15 minutes, the user must have completed:\n\n- when they have a passkey, a check of one of their passkeys with user\n  verification, or a check of one of their passkeys without it together\n  with a check of their current password;\n- when they have no passkey, a check of their current password.\n\nA password counts only when the user's schema enables it. A check copied\nfrom the session, a passkey registered in the attempt and an external\nsign-in do not count. An attempt that does not prove the change answers\n`409 att.unmet_authentication_requirements`. A user whose schema does not\nenable passkeys answers `409 user.passkeys_not_enabled`. There is no\nfallback to the sign-in of the session. A user who has neither a passkey\nnor a password, such as one who signs in only through an external provider,\ncannot add a passkey here, and neither can a user who has only passkeys\nwithout user verification and no password. They need an administrator.\n\nThe check must still hold for the five minutes that the ceremony lasts, so\nit must be at most 10 minutes old, and the attempt must not expire within\nfive minutes, when this operation runs. Otherwise the user would answer the\nbrowser for nothing.\n\n`createUserPasskeyRegistration`, which an administrator uses, does not apply\nthe schema rule: it adds a passkey for a user whose schema does not enable\nthem.\n\nThe passkey is stored for the hostname of the request's `Origin` header,\nwhich must be one the project allows. A relying party ID that is a parent\ndomain of that hostname is not supported. Finish the ceremony within five\nminutes. Nothing is stored for the user until then.\n\nWith `project_id`, the ceremony starts only when the session belongs to\nthat project. The request carries the `X-Zitadel-CSRF` header that\n`GET /sessions/me/csrf` returns.\n\nThe root account is managed by configuration only, so the request is refused with `user.root_protected`, whoever asks.\n\nThe platform's own `createMyPasskeyRegistration`: the same operation for the platform project, whose users\nare the people who sign in to the console and manage projects.\n",
         "tags": [
           "Platform accounts"
         ],
@@ -16735,8 +16735,8 @@
           {
             "name": "Origin",
             "in": "header",
-            "required": false,
-            "description": "Standard browser `Origin` header. The WebAuthn relying-party ID and the\nallowed origin of the ceremony are derived from it. Browsers send it\nautomatically; no client action is required.\n",
+            "required": true,
+            "description": "Standard browser `Origin` header. The WebAuthn relying-party ID and the\nallowed origin of the ceremony are derived from it, and it must be an\norigin of the project. Browsers send it on every `POST`.\n",
             "schema": {
               "type": "string",
               "format": "uri",
@@ -16785,7 +16785,7 @@
           },
           "409": {
             "$ref": "#/components/responses/createMyPasskeyRegistration-conflict",
-            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change, or the user's schema\ndoes not enable passkeys.\n"
+            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -16867,7 +16867,7 @@
           },
           "409": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-conflict",
-            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change, or the user's schema\ndoes not enable passkeys.\n"
+            "description": "`att.unmet_authentication_requirements`: the attempt that\n`auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:\nthe user's schema does not enable passkeys.\n"
           },
           "429": {
             "$ref": "#/components/responses/completeMyPasskeyRegistration-too-many-requests"
@@ -30491,6 +30491,26 @@
             "additionalProperties": true
           }
         }
+      },
+      "user-passkeys_not_enabled": {
+        "description": "The user's schema does not enable passkeys.\n\nError code: user.passkeys_not_enabled\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "user.passkeys_not_enabled"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "complete-my-passkey-registration-request": {
         "type": "object",
@@ -45809,6 +45829,13 @@
           "message": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt."
         }
       },
+      "user-passkeys_not_enabled": {
+        "summary": "user.passkeys_not_enabled",
+        "value": {
+          "code": "user.passkeys_not_enabled",
+          "message": "The user's schema does not enable passkeys."
+        }
+      },
       "user-password_hashing_busy": {
         "summary": "user.password_hashing_busy",
         "value": {
@@ -49462,6 +49489,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
+                  "$ref": "#/components/schemas/user-passkeys_not_enabled"
                 }
               ],
               "discriminator": {
@@ -49469,7 +49499,8 @@
                 "mapping": {
                   "att.already_handed_off": "#/components/schemas/att-already_handed_off",
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
-                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements"
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
+                  "user.passkeys_not_enabled": "#/components/schemas/user-passkeys_not_enabled"
                 }
               }
             },
@@ -49482,6 +49513,9 @@
               },
               "att.unmet_authentication_requirements": {
                 "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              },
+              "user.passkeys_not_enabled": {
+                "$ref": "#/components/examples/user-passkeys_not_enabled"
               }
             }
           }
@@ -49652,6 +49686,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
+                  "$ref": "#/components/schemas/user-passkeys_not_enabled"
                 }
               ],
               "discriminator": {
@@ -49661,7 +49698,8 @@
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
-                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements"
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
+                  "user.passkeys_not_enabled": "#/components/schemas/user-passkeys_not_enabled"
                 }
               }
             },
@@ -49680,6 +49718,9 @@
               },
               "att.unmet_authentication_requirements": {
                 "$ref": "#/components/examples/att-unmet_authentication_requirements"
+              },
+              "user.passkeys_not_enabled": {
+                "$ref": "#/components/examples/user-passkeys_not_enabled"
               }
             }
           }

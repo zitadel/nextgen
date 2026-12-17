@@ -87,28 +87,15 @@ func (h *Handler) CompleteMyPasskeyRegistration(ctx context.Context, req *api.Co
 }
 
 // ownPasskeyOrigin is the origin a ceremony on the user's own account runs
-// on: the Origin header, or the host the request arrived at when a same-origin
-// fetch sends none. It is held to the project's origins as a flow's is, and
-// the caller never names it, so an attestation made elsewhere does not verify.
-func (h *Handler) ownPasskeyOrigin(ctx context.Context, projectID string, header api.OptURI) (url.URL, error) {
-	var origin url.URL
-	admit := true
-	if value, ok := header.Get(); ok {
-		origin = value
-	} else if claimed, vouched, ok := claimedOriginFromContext(ctx); ok {
-		parsed, err := url.Parse(claimed)
-		if err != nil {
-			return url.URL{}, domain.ErrRequestInvalid().WithParent(err).WithMessage("The request's host is not a valid origin.")
-		}
-		origin, admit = *parsed, !vouched
+// on: the Origin header, which a browser sends on every POST. It is held to the
+// project's origins as a flow's is, and the caller never names it in the body,
+// so an attestation made elsewhere does not verify.
+func (h *Handler) ownPasskeyOrigin(ctx context.Context, projectID string, header url.URL) (url.URL, error) {
+	if header.Hostname() == "" {
+		return url.URL{}, domain.ErrRequestInvalid().WithMessage("The Origin header must have a host.")
 	}
-	if origin.Hostname() == "" {
-		return url.URL{}, domain.ErrRequestInvalid().WithMessage("An Origin header with a host is required to add a passkey.")
+	if _, err := h.admitOrigin(ctx, projectID, header.String()); err != nil {
+		return url.URL{}, err
 	}
-	if admit {
-		if _, err := h.admitOrigin(ctx, projectID, origin.String()); err != nil {
-			return url.URL{}, err
-		}
-	}
-	return origin, nil
+	return header, nil
 }

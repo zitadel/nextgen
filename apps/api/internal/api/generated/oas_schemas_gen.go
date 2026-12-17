@@ -20021,6 +20021,7 @@ type CompleteMyPasskeyRegistrationConflict struct {
 	AttProofRejected                   AttProofRejected
 	AttStaleChallenge                  AttStaleChallenge
 	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
+	UserPasskeysNotEnabled             UserPasskeysNotEnabled
 }
 
 // CompleteMyPasskeyRegistrationConflictType is oneOf type of CompleteMyPasskeyRegistrationConflict.
@@ -20033,6 +20034,7 @@ const (
 	AttProofRejectedCompleteMyPasskeyRegistrationConflict                   CompleteMyPasskeyRegistrationConflictType = "att.proof_rejected"
 	AttStaleChallengeCompleteMyPasskeyRegistrationConflict                  CompleteMyPasskeyRegistrationConflictType = "att.stale_challenge"
 	AttUnmetAuthenticationRequirementsCompleteMyPasskeyRegistrationConflict CompleteMyPasskeyRegistrationConflictType = "att.unmet_authentication_requirements"
+	UserPasskeysNotEnabledCompleteMyPasskeyRegistrationConflict             CompleteMyPasskeyRegistrationConflictType = "user.passkeys_not_enabled"
 )
 
 // IsAttAlreadyHandedOff reports whether CompleteMyPasskeyRegistrationConflict is AttAlreadyHandedOff.
@@ -20058,6 +20060,11 @@ func (s CompleteMyPasskeyRegistrationConflict) IsAttStaleChallenge() bool {
 // IsAttUnmetAuthenticationRequirements reports whether CompleteMyPasskeyRegistrationConflict is AttUnmetAuthenticationRequirements.
 func (s CompleteMyPasskeyRegistrationConflict) IsAttUnmetAuthenticationRequirements() bool {
 	return s.Type == AttUnmetAuthenticationRequirementsCompleteMyPasskeyRegistrationConflict
+}
+
+// IsUserPasskeysNotEnabled reports whether CompleteMyPasskeyRegistrationConflict is UserPasskeysNotEnabled.
+func (s CompleteMyPasskeyRegistrationConflict) IsUserPasskeysNotEnabled() bool {
+	return s.Type == UserPasskeysNotEnabledCompleteMyPasskeyRegistrationConflict
 }
 
 // SetAttAlreadyHandedOff sets CompleteMyPasskeyRegistrationConflict to AttAlreadyHandedOff.
@@ -20162,6 +20169,27 @@ func (s CompleteMyPasskeyRegistrationConflict) GetAttUnmetAuthenticationRequirem
 func NewAttUnmetAuthenticationRequirementsCompleteMyPasskeyRegistrationConflict(v AttUnmetAuthenticationRequirements) CompleteMyPasskeyRegistrationConflict {
 	var s CompleteMyPasskeyRegistrationConflict
 	s.SetAttUnmetAuthenticationRequirements(v)
+	return s
+}
+
+// SetUserPasskeysNotEnabled sets CompleteMyPasskeyRegistrationConflict to UserPasskeysNotEnabled.
+func (s *CompleteMyPasskeyRegistrationConflict) SetUserPasskeysNotEnabled(v UserPasskeysNotEnabled) {
+	s.Type = UserPasskeysNotEnabledCompleteMyPasskeyRegistrationConflict
+	s.UserPasskeysNotEnabled = v
+}
+
+// GetUserPasskeysNotEnabled returns UserPasskeysNotEnabled and true boolean if CompleteMyPasskeyRegistrationConflict is UserPasskeysNotEnabled.
+func (s CompleteMyPasskeyRegistrationConflict) GetUserPasskeysNotEnabled() (v UserPasskeysNotEnabled, ok bool) {
+	if !s.IsUserPasskeysNotEnabled() {
+		return v, false
+	}
+	return s.UserPasskeysNotEnabled, true
+}
+
+// NewUserPasskeysNotEnabledCompleteMyPasskeyRegistrationConflict returns new CompleteMyPasskeyRegistrationConflict from UserPasskeysNotEnabled.
+func NewUserPasskeysNotEnabledCompleteMyPasskeyRegistrationConflict(v UserPasskeysNotEnabled) CompleteMyPasskeyRegistrationConflict {
+	var s CompleteMyPasskeyRegistrationConflict
+	s.SetUserPasskeysNotEnabled(v)
 	return s
 }
 
@@ -28956,6 +28984,7 @@ type CreateMyPasskeyRegistrationConflict struct {
 	AttAlreadyHandedOff                AttAlreadyHandedOff
 	AttInvalidState                    AttInvalidState
 	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
+	UserPasskeysNotEnabled             UserPasskeysNotEnabled
 }
 
 // CreateMyPasskeyRegistrationConflictType is oneOf type of CreateMyPasskeyRegistrationConflict.
@@ -28966,6 +28995,7 @@ const (
 	AttAlreadyHandedOffCreateMyPasskeyRegistrationConflict                CreateMyPasskeyRegistrationConflictType = "att.already_handed_off"
 	AttInvalidStateCreateMyPasskeyRegistrationConflict                    CreateMyPasskeyRegistrationConflictType = "att.invalid_state"
 	AttUnmetAuthenticationRequirementsCreateMyPasskeyRegistrationConflict CreateMyPasskeyRegistrationConflictType = "att.unmet_authentication_requirements"
+	UserPasskeysNotEnabledCreateMyPasskeyRegistrationConflict             CreateMyPasskeyRegistrationConflictType = "user.passkeys_not_enabled"
 )
 
 // IsAttAlreadyHandedOff reports whether CreateMyPasskeyRegistrationConflict is AttAlreadyHandedOff.
@@ -28981,6 +29011,11 @@ func (s CreateMyPasskeyRegistrationConflict) IsAttInvalidState() bool {
 // IsAttUnmetAuthenticationRequirements reports whether CreateMyPasskeyRegistrationConflict is AttUnmetAuthenticationRequirements.
 func (s CreateMyPasskeyRegistrationConflict) IsAttUnmetAuthenticationRequirements() bool {
 	return s.Type == AttUnmetAuthenticationRequirementsCreateMyPasskeyRegistrationConflict
+}
+
+// IsUserPasskeysNotEnabled reports whether CreateMyPasskeyRegistrationConflict is UserPasskeysNotEnabled.
+func (s CreateMyPasskeyRegistrationConflict) IsUserPasskeysNotEnabled() bool {
+	return s.Type == UserPasskeysNotEnabledCreateMyPasskeyRegistrationConflict
 }
 
 // SetAttAlreadyHandedOff sets CreateMyPasskeyRegistrationConflict to AttAlreadyHandedOff.
@@ -29043,6 +29078,27 @@ func (s CreateMyPasskeyRegistrationConflict) GetAttUnmetAuthenticationRequiremen
 func NewAttUnmetAuthenticationRequirementsCreateMyPasskeyRegistrationConflict(v AttUnmetAuthenticationRequirements) CreateMyPasskeyRegistrationConflict {
 	var s CreateMyPasskeyRegistrationConflict
 	s.SetAttUnmetAuthenticationRequirements(v)
+	return s
+}
+
+// SetUserPasskeysNotEnabled sets CreateMyPasskeyRegistrationConflict to UserPasskeysNotEnabled.
+func (s *CreateMyPasskeyRegistrationConflict) SetUserPasskeysNotEnabled(v UserPasskeysNotEnabled) {
+	s.Type = UserPasskeysNotEnabledCreateMyPasskeyRegistrationConflict
+	s.UserPasskeysNotEnabled = v
+}
+
+// GetUserPasskeysNotEnabled returns UserPasskeysNotEnabled and true boolean if CreateMyPasskeyRegistrationConflict is UserPasskeysNotEnabled.
+func (s CreateMyPasskeyRegistrationConflict) GetUserPasskeysNotEnabled() (v UserPasskeysNotEnabled, ok bool) {
+	if !s.IsUserPasskeysNotEnabled() {
+		return v, false
+	}
+	return s.UserPasskeysNotEnabled, true
+}
+
+// NewUserPasskeysNotEnabledCreateMyPasskeyRegistrationConflict returns new CreateMyPasskeyRegistrationConflict from UserPasskeysNotEnabled.
+func NewUserPasskeysNotEnabledCreateMyPasskeyRegistrationConflict(v UserPasskeysNotEnabled) CreateMyPasskeyRegistrationConflict {
+	var s CreateMyPasskeyRegistrationConflict
+	s.SetUserPasskeysNotEnabled(v)
 	return s
 }
 
@@ -90669,6 +90725,52 @@ func (o OptUserPasskeyNotFoundDetails) Or(d UserPasskeyNotFoundDetails) UserPass
 	return d
 }
 
+// NewOptUserPasskeysNotEnabledDetails returns new OptUserPasskeysNotEnabledDetails with value set to v.
+func NewOptUserPasskeysNotEnabledDetails(v UserPasskeysNotEnabledDetails) OptUserPasskeysNotEnabledDetails {
+	return OptUserPasskeysNotEnabledDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptUserPasskeysNotEnabledDetails is optional UserPasskeysNotEnabledDetails.
+type OptUserPasskeysNotEnabledDetails struct {
+	Value UserPasskeysNotEnabledDetails
+	Set   bool
+}
+
+// IsSet returns true if OptUserPasskeysNotEnabledDetails was set.
+func (o OptUserPasskeysNotEnabledDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptUserPasskeysNotEnabledDetails) Reset() {
+	var v UserPasskeysNotEnabledDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptUserPasskeysNotEnabledDetails) SetTo(v UserPasskeysNotEnabledDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptUserPasskeysNotEnabledDetails) Get() (v UserPasskeysNotEnabledDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptUserPasskeysNotEnabledDetails) Or(d UserPasskeysNotEnabledDetails) UserPasskeysNotEnabledDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptUserPasswordEmptyDetails returns new OptUserPasswordEmptyDetails with value set to v.
 func NewOptUserPasswordEmptyDetails(v UserPasswordEmptyDetails) OptUserPasswordEmptyDetails {
 	return OptUserPasswordEmptyDetails{
@@ -131026,6 +131128,59 @@ func (s *UserPasskeyNotFound) SetDetails(val OptUserPasskeyNotFoundDetails) {
 type UserPasskeyNotFoundDetails map[string]jx.Raw
 
 func (s *UserPasskeyNotFoundDetails) init() UserPasskeyNotFoundDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type UserPasskeysNotEnabled struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptUserPasskeysNotEnabledDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *UserPasskeysNotEnabled) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *UserPasskeysNotEnabled) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *UserPasskeysNotEnabled) GetDetails() OptUserPasskeysNotEnabledDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *UserPasskeysNotEnabled) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *UserPasskeysNotEnabled) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *UserPasskeysNotEnabled) SetDetails(val OptUserPasskeysNotEnabledDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type UserPasskeysNotEnabledDetails map[string]jx.Raw
+
+func (s *UserPasskeysNotEnabledDetails) init() UserPasskeysNotEnabledDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}

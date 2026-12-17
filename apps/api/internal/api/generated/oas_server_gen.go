@@ -485,20 +485,27 @@ type Handler interface {
 	// needs a project secret with `auth_attempt.write`, so the application's backend makes it. In that
 	// attempt, within the last 15 minutes, the user must have completed:
 	//
-	//  - a check of one of their passkeys, with user verification, when they have a passkey;
-	//  - a check of their current password, when they have no passkey.
+	//  - when they have a passkey, a check of one of their passkeys with user verification, or a check of
+	//    one of their passkeys without it together with a check of their current password;
+	//  - when they have no passkey, a check of their current password.
 	//
-	// A check copied from the session, a passkey registered in the attempt and an external sign-in do not
-	// count. An attempt that does not prove the change, or a user whose schema does not enable passkeys,
-	// answers `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the
+	// A password counts only when the user's schema enables it. A check copied from the session, a passkey
+	// registered in the attempt and an external sign-in do not count. An attempt that does not prove the
+	// change answers `409 att.unmet_authentication_requirements`. A user whose schema does not enable
+	// passkeys answers `409 user.passkeys_not_enabled`. There is no fallback to the sign-in of the
 	// session. A user who has neither a passkey nor a password, such as one who signs in only through an
-	// external provider, cannot add a passkey here.
+	// external provider, cannot add a passkey here, and neither can a user who has only passkeys without
+	// user verification and no password. They need an administrator.
 	//
-	// A passkey without user verification, such as a security key that only asks for a touch, cannot be
-	// the check for adding another passkey. A user who has only such passkeys needs an administrator to
-	// add their next one.
+	// The check must still hold for the five minutes that the ceremony lasts, so it must be at most 10
+	// minutes old, and the attempt must not expire within five minutes, when this operation runs.
+	// Otherwise the user would answer the browser for nothing.
 	//
-	// The relying party is taken from the request's origin, which must be one the project allows. Finish
+	// `createUserPasskeyRegistration`, which an administrator uses, does not apply the schema rule: it
+	// adds a passkey for a user whose schema does not enable them.
+	//
+	// The passkey is stored for the hostname of the request's `Origin` header, which must be one the
+	// project allows. A relying party ID that is a parent domain of that hostname is not supported. Finish
 	// the ceremony within five minutes. Nothing is stored for the user until then.
 	//
 	// With `project_id`, the ceremony starts only when the session belongs to that project. The request
@@ -549,20 +556,27 @@ type Handler interface {
 	// needs a project secret with `auth_attempt.write`, so the application's backend makes it. In that
 	// attempt, within the last 15 minutes, the user must have completed:
 	//
-	//  - a check of one of their passkeys, with user verification, when they have a passkey;
-	//  - a check of their current password, when they have no passkey.
+	//  - when they have a passkey, a check of one of their passkeys with user verification, or a check of
+	//    one of their passkeys without it together with a check of their current password;
+	//  - when they have no passkey, a check of their current password.
 	//
-	// A check copied from the session, a passkey registered in the attempt and an external sign-in do not
-	// count. An attempt that does not prove the change, or a user whose schema does not enable passkeys,
-	// answers `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the
+	// A password counts only when the user's schema enables it. A check copied from the session, a passkey
+	// registered in the attempt and an external sign-in do not count. An attempt that does not prove the
+	// change answers `409 att.unmet_authentication_requirements`. A user whose schema does not enable
+	// passkeys answers `409 user.passkeys_not_enabled`. There is no fallback to the sign-in of the
 	// session. A user who has neither a passkey nor a password, such as one who signs in only through an
-	// external provider, cannot add a passkey here.
+	// external provider, cannot add a passkey here, and neither can a user who has only passkeys without
+	// user verification and no password. They need an administrator.
 	//
-	// A passkey without user verification, such as a security key that only asks for a touch, cannot be
-	// the check for adding another passkey. A user who has only such passkeys needs an administrator to
-	// add their next one.
+	// The check must still hold for the five minutes that the ceremony lasts, so it must be at most 10
+	// minutes old, and the attempt must not expire within five minutes, when this operation runs.
+	// Otherwise the user would answer the browser for nothing.
 	//
-	// The relying party is taken from the request's origin, which must be one the project allows. Finish
+	// `createUserPasskeyRegistration`, which an administrator uses, does not apply the schema rule: it
+	// adds a passkey for a user whose schema does not enable them.
+	//
+	// The passkey is stored for the hostname of the request's `Origin` header, which must be one the
+	// project allows. A relying party ID that is a parent domain of that hostname is not supported. Finish
 	// the ceremony within five minutes. Nothing is stored for the user until then.
 	//
 	// With `project_id`, the ceremony starts only when the session belongs to that project. The request

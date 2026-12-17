@@ -86,7 +86,7 @@ func TestMyPasskeyRegistration(t *testing.T) {
 		t.Helper()
 		resp, err := client.CreateMyPasskeyRegistration(t.Context(),
 			&api.CreateMyPasskeyRegistrationRequest{AuthAttemptID: api.AttemptID(attemptID)},
-			api.CreateMyPasskeyRegistrationParams{ProjectID: api.ProjectID(project.ID), Origin: api.NewOptURI(*origin)})
+			api.CreateMyPasskeyRegistrationParams{ProjectID: api.ProjectID(project.ID), Origin: *origin})
 		require.NoError(t, err)
 		return resp
 	}
@@ -128,6 +128,12 @@ func TestMyPasskeyRegistration(t *testing.T) {
 		t.Helper()
 		require.IsType(t, &api.CreateMyPasskeyRegistrationConflict{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode(domain.ErrAuthAttemptUnmetAuthenticationRequirements().Code), api.ErrorCode(resp.(*api.CreateMyPasskeyRegistrationConflict).Type))
+	}
+
+	requireNotEnabled := func(t *testing.T, resp api.CreateMyPasskeyRegistrationRes) {
+		t.Helper()
+		require.IsType(t, &api.CreateMyPasskeyRegistrationConflict{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode(domain.ErrUserPasskeysNotEnabled().Code), api.ErrorCode(resp.(*api.CreateMyPasskeyRegistrationConflict).Type))
 	}
 
 	t.Run("a password check adds the first passkey", func(t *testing.T) {
@@ -231,7 +237,7 @@ func TestMyPasskeyRegistration(t *testing.T) {
 		}))
 		session, client := signedIn(t, userID)
 
-		requireUnmet(t, begin(t, client, proofFor(t, session, userID, password())))
+		requireNotEnabled(t, begin(t, client, proofFor(t, session, userID, password())))
 	})
 
 	t.Run("a real check of a passkey adds another one", func(t *testing.T) {
@@ -245,6 +251,8 @@ func TestMyPasskeyRegistration(t *testing.T) {
 		resp := complete(t, client, attemptID, began(t, client, attemptID))
 
 		require.IsType(t, &api.FinishUserPasskeyRegistrationResponse{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, 2, stored(t, userID))
+		requireUnmet(t, begin(t, client, attemptID))
 		assert.Equal(t, 2, stored(t, userID))
 	})
 
@@ -290,16 +298,6 @@ func TestMyPasskeyRegistration(t *testing.T) {
 		requireUnmet(t, begin(t, client, "att_"+helpers.RandString(12)))
 	})
 
-	t.Run("one attempt adds one passkey", func(t *testing.T) {
-		t.Parallel()
-		userID := withPassword(t)
-		session, client := signedIn(t, userID)
-		attemptID := proofFor(t, session, userID, password())
-		require.IsType(t, &api.FinishUserPasskeyRegistrationResponse{}, complete(t, client, attemptID, began(t, client, attemptID)))
-
-		requireUnmet(t, begin(t, client, attemptID))
-	})
-
 	t.Run("a proof that is gone before the ceremony finishes stores nothing", func(t *testing.T) {
 		t.Parallel()
 		userID := withPassword(t)
@@ -312,6 +310,20 @@ func TestMyPasskeyRegistration(t *testing.T) {
 
 		require.IsType(t, &api.CompleteMyPasskeyRegistrationConflict{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, 0, stored(t, userID))
+	})
+
+	t.Run("a proof that no longer proves the change before the ceremony finishes stores nothing", func(t *testing.T) {
+		t.Parallel()
+		userID := withPassword(t)
+		session, client := signedIn(t, userID)
+		attemptID := proofFor(t, session, userID, password())
+		begun := began(t, client, attemptID)
+		registerSignInPasskey(t, project.ID, userID)
+
+		resp := complete(t, client, attemptID, begun)
+
+		require.IsType(t, &api.CompleteMyPasskeyRegistrationConflict{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, 1, stored(t, userID))
 	})
 
 	t.Run("another session cannot finish the ceremony", func(t *testing.T) {
@@ -388,11 +400,11 @@ func TestMyPasskeyRegistration(t *testing.T) {
 
 			resp, err := client.CreateMyPasskeyRegistration(t.Context(),
 				&api.CreateMyPasskeyRegistrationRequest{AuthAttemptID: api.AttemptID(attempt.ID)},
-				api.CreateMyPasskeyRegistrationParams{ProjectID: api.ProjectID(released.ID), Origin: api.NewOptURI(*origin)})
+				api.CreateMyPasskeyRegistrationParams{ProjectID: api.ProjectID(released.ID), Origin: *origin})
 			require.NoError(t, err)
 
 			if !tt.allowed {
-				requireUnmet(t, resp)
+				requireNotEnabled(t, resp)
 				return
 			}
 			require.IsType(t, &api.CreateMyPasskeyRegistrationResponse{}, resp, helpers.MustMarshal(t, resp))
@@ -411,6 +423,20 @@ func TestMyPasskeyRegistration(t *testing.T) {
 		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(resp.(*api.CreateMyPasskeyRegistrationForbidden).Type))
 	})
 
+	t.Run("an origin the project does not allow is refused", func(t *testing.T) {
+		t.Parallel()
+		userID := withPassword(t)
+		session, client := signedIn(t, userID)
+
+		resp, err := client.CreateMyPasskeyRegistration(t.Context(),
+			&api.CreateMyPasskeyRegistrationRequest{AuthAttemptID: api.AttemptID(proofFor(t, session, userID, password()))},
+			api.CreateMyPasskeyRegistrationParams{ProjectID: api.ProjectID(project.ID), Origin: url.URL{Scheme: "https", Host: "evil.example"}})
+		require.NoError(t, err)
+
+		require.IsType(t, &api.CreateMyPasskeyRegistrationForbidden{}, resp, helpers.MustMarshal(t, resp))
+		assert.Equal(t, api.ErrorCode("proj.origin_not_allowed"), api.ErrorCode(resp.(*api.CreateMyPasskeyRegistrationForbidden).Type))
+	})
+
 	t.Run("another project's id is refused", func(t *testing.T) {
 		t.Parallel()
 		elsewhere, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
@@ -420,7 +446,7 @@ func TestMyPasskeyRegistration(t *testing.T) {
 
 		resp, err := client.CreateMyPasskeyRegistration(t.Context(),
 			&api.CreateMyPasskeyRegistrationRequest{AuthAttemptID: api.AttemptID(proofFor(t, session, userID, password()))},
-			api.CreateMyPasskeyRegistrationParams{ProjectID: api.ProjectID(elsewhere.ID), Origin: api.NewOptURI(url.URL{Scheme: origin.Scheme, Host: origin.Host})})
+			api.CreateMyPasskeyRegistrationParams{ProjectID: api.ProjectID(elsewhere.ID), Origin: url.URL{Scheme: origin.Scheme, Host: origin.Host}})
 		require.NoError(t, err)
 
 		require.IsType(t, &api.CreateMyPasskeyRegistrationForbidden{}, resp, helpers.MustMarshal(t, resp))

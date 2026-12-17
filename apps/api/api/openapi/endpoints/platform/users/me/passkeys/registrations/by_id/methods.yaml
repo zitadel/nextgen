@@ -61,8 +61,8 @@ post:
       $ref: ../../../../../../users/me/passkeys/registrations/by_id/errors/completeMyPasskeyRegistration-conflict.yaml
       description: |
         `att.unmet_authentication_requirements`: the attempt that
-        `auth_attempt_id` names does not prove the change, or the user's schema
-        does not enable passkeys.
+        `auth_attempt_id` names does not prove the change. `user.passkeys_not_enabled`:
+        the user's schema does not enable passkeys.
     '500':
       $ref: ../../../../../../../components/responses/internal-server-error-response.yaml
     '501':

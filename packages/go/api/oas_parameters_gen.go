@@ -2,6 +2,10 @@
 
 package api
 
+import (
+	"net/url"
+)
+
 // AddProjectOriginParams is parameters of addProjectOrigin operation.
 type AddProjectOriginParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
@@ -134,15 +138,17 @@ type CreateMyPasskeyRegistrationParams struct {
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
 	// Standard browser `Origin` header. The WebAuthn relying-party ID and the allowed origin of the
-	// ceremony are derived from it. Browsers send it automatically; no client action is required.
-	Origin OptURI `json:",omitempty,omitzero"`
+	// ceremony are derived from it, and it must be an origin of the project. Browsers send it on every
+	// `POST`.
+	Origin url.URL
 }
 
 // CreateMyPlatformPasskeyRegistrationParams is parameters of createMyPlatformPasskeyRegistration operation.
 type CreateMyPlatformPasskeyRegistrationParams struct {
 	// Standard browser `Origin` header. The WebAuthn relying-party ID and the allowed origin of the
-	// ceremony are derived from it. Browsers send it automatically; no client action is required.
-	Origin OptURI `json:",omitempty,omitzero"`
+	// ceremony are derived from it, and it must be an origin of the project. Browsers send it on every
+	// `POST`.
+	Origin url.URL
 }
 
 // CreatePlatformAuthAttemptChallengeParams is parameters of createPlatformAuthAttemptChallenge operation.
