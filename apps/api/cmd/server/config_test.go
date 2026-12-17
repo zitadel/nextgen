@@ -285,3 +285,52 @@ func TestCellConfigValidate(t *testing.T) {
 		require.Error(t, CellConfig{ID: invalid}.Validate(), invalid)
 	}
 }
+
+// ADR 102 §1: NEXTGEN_ROLE says what a server is, `all` unless it names
+// another; a platform's cell is its built-in one, eu1 unless named.
+func TestLoadConfigRole(t *testing.T) {
+	t.Setenv("NEXTGEN_SERVER_DATA_DIR", t.TempDir())
+	configPath := filepath.Join(t.TempDir(), "nextgen.yaml")
+	require.NoError(t, os.WriteFile(configPath, nil, 0o600))
+
+	cfg, err := readConfig(configPath)
+	require.NoError(t, err)
+	assert.Equal(t, RoleAll, cfg.Role)
+
+	t.Setenv("NEXTGEN_ROLE", "platform")
+	_, err = readConfig(configPath)
+	require.ErrorContains(t, err, "platform.bootstrap_project", "a platform holds the platform project")
+	t.Setenv("NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT", "true")
+	cfg, err = readConfig(configPath)
+	require.NoError(t, err)
+	assert.Equal(t, RolePlatform, cfg.Role)
+	assert.Equal(t, DefaultBuiltinCellID, cfg.Cell.ID)
+	t.Setenv("NEXTGEN_CELL_ID", "de1")
+	t.Setenv("NEXTGEN_CELL_JURISDICTION", "de")
+	cfg, err = readConfig(configPath)
+	require.NoError(t, err)
+	assert.Equal(t, "de1", cfg.Cell.ID)
+	assert.Equal(t, "de", cfg.Cell.Jurisdiction)
+	t.Setenv("NEXTGEN_CELL_JURISDICTION", "DE")
+	_, err = readConfig(configPath)
+	require.ErrorContains(t, err, "NEXTGEN_CELL_JURISDICTION")
+
+	t.Setenv("NEXTGEN_ROLE", "cell")
+	t.Setenv("NEXTGEN_CELL_ID", "us1")
+	t.Setenv("NEXTGEN_CELL_JURISDICTION", "")
+	t.Setenv("NEXTGEN_CELL_PLATFORM_URL", "https://platform.internal")
+	_, err = readConfig(configPath)
+	require.ErrorContains(t, err, "holds no platform project")
+	t.Setenv("NEXTGEN_PLATFORM_BOOTSTRAP_PROJECT", "false")
+	t.Setenv("NEXTGEN_CELL_JOIN_TOKEN", "zcjt_secret")
+	cfg, err = readConfig(configPath)
+	require.NoError(t, err)
+	assert.Equal(t, CellConfig{ID: "us1", PlatformURL: "https://platform.internal", JoinToken: "zcjt_secret"}, cfg.Cell)
+	t.Setenv("NEXTGEN_CELL_PLATFORM_URL", "platform.internal/x")
+	_, err = readConfig(configPath)
+	require.ErrorContains(t, err, "NEXTGEN_CELL_PLATFORM_URL")
+
+	t.Setenv("NEXTGEN_ROLE", "edge")
+	_, err = readConfig(configPath)
+	require.ErrorContains(t, err, "NEXTGEN_ROLE")
+}

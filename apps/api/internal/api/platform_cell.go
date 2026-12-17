@@ -88,6 +88,10 @@ func cellErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 		// Only the platform's /_cp/ handlers answer it; a cell's own API never
 		// should, but if it does it is a refusal, not a fault.
 		return errorResponseWithStatusCode(http.StatusForbidden, err)
+	case domain.ErrCellMisdirected().Code:
+		// Another server serves the request (ADR 102 §8): the edge's to
+		// send there, never this server's to relay.
+		return errorResponseWithStatusCode(http.StatusMisdirectedRequest, err)
 	default:
 		return internalErrorResponse(err)
 	}

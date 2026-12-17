@@ -150,3 +150,42 @@ func RegistryOrigins(patterns, kinds []string) []Origin {
 	}
 	return origins
 }
+
+// ErrCellMisdirected answers a request this server does not serve because
+// another one does (ADR 102 §8): a project path whose id names another cell,
+// read from the id before any lookup, or, in a deployment with cells, a path
+// of the other side (the platform's on a cell). Its details say who serves
+// it ([MisdirectedDetails]). 421 Misdirected Request: the edge sends it
+// elsewhere; a server never relays.
+func ErrCellMisdirected() Error {
+	return newError("cell.misdirected", "The request reached a server that does not serve it: send it where its details say.", nil, nil)
+}
+
+// Who serves a misdirected request ([MisdirectedDetails.ServedBy]).
+const (
+	ServedByCell     = "cell"
+	ServedByPlatform = "platform"
+)
+
+// MisdirectedDetails are the details of [ErrCellMisdirected]: who serves the
+// request, ServedByPlatform or ServedByCell, and, for a cell, its id.
+type MisdirectedDetails struct {
+	ServedBy string `json:"served_by"`
+	CellID   string `json:"cell_id,omitempty"`
+}
+
+// ErrProjectOfAnotherCell is [ErrCellMisdirected] for a project whose id
+// names cellID.
+func ErrProjectOfAnotherCell(cellID string) Error {
+	return ErrCellMisdirected().
+		WithMessage("This project is served by the cell " + cellID + ", which its id names: send the request there.").
+		WithDetails(MisdirectedDetails{ServedBy: ServedByCell, CellID: cellID})
+}
+
+// ErrServedByPlatform is [ErrCellMisdirected] for a path only the platform
+// serves, sent to a cell.
+func ErrServedByPlatform() Error {
+	return ErrCellMisdirected().
+		WithMessage("This path is served by the platform, not by a cell: send the request there.").
+		WithDetails(MisdirectedDetails{ServedBy: ServedByPlatform})
+}

@@ -71,6 +71,8 @@ post:
       $ref: ../../../../components/responses/service-unavailable-response.yaml
     '403':
       $ref: errors/createAuthAttemptHandoff-forbidden.yaml
+    '421':
+      $ref: ../../../../components/responses/misdirected-request-response.yaml
     default:
       description: Any other error, with the shared error body.
       content:
