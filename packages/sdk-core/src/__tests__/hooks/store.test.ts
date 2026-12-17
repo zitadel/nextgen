@@ -12,7 +12,7 @@ interface Answer {
   /**
    * Where the read stands.
    */
-  readonly status: "loading" | "ready" | "error" | "unauthenticated";
+  readonly status: "loading" | "ready" | "error";
   /**
    * The answer, or `null` before the first one.
    */
@@ -210,9 +210,9 @@ describe("createStore()", () => {
   });
 
   test.for([
-    { held: "unauthenticated", expected: 1 },
-    { held: "ready", expected: 2 },
-  ] as const)(
+    { held: null, expected: 1 },
+    { held: "alice", expected: 2 },
+  ])(
     "has read $expected time(s) after zitadel-session-stale when it holds $held",
     async ({ held, expected }, { events }) => {
       const answered: Answer[] = [];
@@ -220,11 +220,12 @@ describe("createStore()", () => {
         {
           loading: { status: "loading", value: null },
           read: async () => {
-            const answer: Answer = { status: held, value: null };
+            const answer: Answer = { status: "ready", value: held };
             answered.push(answer);
             return answer;
           },
           failed: (previous) => previous,
+          signedOut: (snapshot) => snapshot.value === null,
         },
         { config: () => PROJECT, events },
       );
@@ -250,12 +251,13 @@ describe("createStore()", () => {
           });
         },
         failed: (previous) => previous,
+        signedOut: (snapshot) => snapshot.value === null,
       },
       { config: () => PROJECT, events },
     );
     const first = answering.settled();
     await started(waiting, 1);
-    waiting[0]?.({ status: "unauthenticated", value: null });
+    waiting[0]?.({ status: "ready", value: null });
     await first;
 
     const refreshed = answering.refresh();

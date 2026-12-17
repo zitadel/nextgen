@@ -167,6 +167,14 @@ export interface ZitadelStoreDefinition<S extends ZitadelStoreSnapshot> {
    */
   readonly readsOnSessionChange?: boolean;
   /**
+   * Whether a snapshot says that nobody is signed in. `zitadel-session-stale` starts no read over
+   * such an answer unless a read is already running. Unset, no answer counts as signed out.
+   *
+   * @param snapshot - The answer the store holds.
+   * @returns `true` when the answer is signed out.
+   */
+  readonly signedOut?: (snapshot: S) => boolean;
+  /**
    * Called when the store gains its first subscriber, and returns the function called when it is
    * released. Set, the store is released through nanostores' `onMount` once it has had no
    * subscriber for nanostores' unmount delay: it stops hearing the page's events, drops its answer
@@ -427,7 +435,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
    * make a subscriber that calls `signOut()` while the user is signed out loop forever.
    */
   function readUnlessSignedOut(): void {
-    if (reads.current || held().status !== "unauthenticated") {
+    if (reads.current || !definition.signedOut?.(held())) {
       read();
     }
   }
