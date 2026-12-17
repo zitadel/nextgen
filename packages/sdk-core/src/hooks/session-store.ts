@@ -69,12 +69,12 @@ export interface ZitadelSessionSnapshot {
  * The page's session store.
  *
  * It reads the project and proxy path that `configureZitadel()` set up. The store holds one answer
- * for the page: it reads when something first subscribes and keeps the answer for the rest of the
- * page's life. A sign-out by `signOut()` or by a widget changes it at once, and so does a read a
+ * for the page: it reads when something subscribes and there is no answer yet, and keeps the answer
+ * for the rest of the page's life. A sign-out by `signOut()` or by a widget changes it at once, and so does a read a
  * widget starts, because they all use one session per project. It reads again on `refresh()`, when
  * another tab of the site signs in or out, when the Back button restores the page, and once
- * `configureZitadel()` supplies the project it lacked. A failed read is an answer too: a later
- * subscriber does not read again, so mounting a component never starts a read after the first one.
+ * `configureZitadel()` supplies the project it lacked. If the only read so far failed, the next
+ * subscriber tries once more, without setting `isRefreshing`.
  *
  * The session itself lives in `@zitadel/components/session`, which also listens to the other tabs.
  */
@@ -333,10 +333,11 @@ export function createSessionStore(source: ZitadelSessionStoreSource): ZitadelSe
     getSnapshot: current,
     getServerSnapshot: () => loading,
     subscribe: (listener) => {
+      const bound = bind();
       current();
       listeners.add(listener);
       notify(listener);
-      void bind()?.settled();
+      void bound?.settled();
       return () => {
         listeners.delete(listener);
       };

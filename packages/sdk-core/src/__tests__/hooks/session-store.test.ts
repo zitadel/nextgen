@@ -98,6 +98,21 @@ describe("sessionStore()", () => {
 });
 
 describe("createSessionStore()", () => {
+  it("tells a subscriber the answer a widget read before it subscribed", async () => {
+    applySession(BOB);
+    const project = { projectId: "sess-proj", proxyPath: "/__nextgen" };
+    await pageSession(project).refresh();
+    const store = createSessionStore({ config: () => project, events: document });
+    const seen: string[] = [];
+
+    const unsubscribe = store.subscribe((snapshot) => {
+      seen.push(snapshot.status);
+    });
+    unsubscribe();
+
+    expect(seen).toEqual(["authenticated"]);
+  });
+
   test("reads nothing more when a later subscriber finds a failed read", async ({
     unconfigured,
   }) => {

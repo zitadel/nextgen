@@ -266,8 +266,9 @@ function settledUser(snapshot: ZitadelSessionSnapshot): string | null | undefine
 /**
  * Makes account stores follow the signed-in user of a session store. When a settled answer names
  * another user than the previous settled answer, signed out to signed in, signed in to signed out,
- * or one user to another, every store that `stores` returns reads again. The session's first settled
- * answer only records the user, because an account store already reads on its own first subscribe,
+ * or one user to another, every store that `stores` returns reads again. When the session's first
+ * settled answer is signed out, the stores that hold data read again. Otherwise the first answer
+ * only records the user, because an account store already reads on its own first subscribe,
  * and an answer that changes only `isRefreshing` or the error names the same user and reads nothing.
  *
  * @param session - The session store to follow.
@@ -277,28 +278,28 @@ function settledUser(snapshot: ZitadelSessionSnapshot): string | null | undefine
  * @internal
  */
 export function followSession(
-  session: Pick<ZitadelStore<ZitadelSessionSnapshot>, "getSnapshot" | "subscribe">,
-  stores: () => Iterable<Pick<AnyAccountStore, "refresh">>,
+  session: Pick<ZitadelStore<ZitadelSessionSnapshot>, "subscribe">,
+  stores: () => Iterable<Pick<AnyAccountStore, "getSnapshot" | "refresh">>,
 ): () => void {
   const seen: { user: string | null | undefined } = { user: undefined };
-  const stop = session.subscribe((snapshot) => {
+  return session.subscribe((snapshot) => {
     const user = settledUser(snapshot);
     if (user === undefined) {
       return;
     }
     const previous = seen.user;
     seen.user = user;
-    if (previous === undefined || previous === user) {
+    if (previous === user || (previous === undefined && user !== null)) {
       return;
     }
     for (const store of stores()) {
-      void store.refresh();
+      // With no earlier answer to compare to, only a signed-out answer says something: data that a
+      // store already holds belongs to somebody who is no longer signed in.
+      if (previous !== undefined || (user === null && store.getSnapshot().data !== null)) {
+        void store.refresh();
+      }
     }
   });
-  // A widget can have read the session before this store first subscribed, and nothing is
-  // published for an answer that was already there.
-  seen.user ??= settledUser(session.getSnapshot());
-  return stop;
 }
 
 /**

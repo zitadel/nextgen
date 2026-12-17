@@ -72,15 +72,25 @@ type Revoked = { work: Promise<void> };
  * with the error `signOut()` documents.
  *
  * `zitadel-signout` fires only for a session that was ended, so a listener for it can call
- * `signOut()` without starting a loop.
+ * `signOut()` without starting a loop. It fires before the page shows the user as signed out,
+ * because that removes the components, and their listeners, which show only to a signed-in user.
  *
  * Both requests share a ten-second limit. Calls made meanwhile share the revoke, so one that never
  * answered would otherwise block every sign-out on the page.
  */
 async function endSession(project: ZitadelProject): Promise<Revoked> {
-  let ended: boolean;
+  const revoked: Revoked = { work: Promise.resolve() };
   try {
-    ended = await pageSession(project).signOut({ signal: AbortSignal.timeout(10_000) });
+    await pageSession(project).signOut(
+      { signal: AbortSignal.timeout(10_000) },
+      {
+        beforePublish: (ended) => {
+          if (ended) {
+            revoked.work = fireSignout();
+          }
+        },
+      },
+    );
   } catch (error) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_SIGN_OUT_FAILED",
@@ -88,7 +98,7 @@ async function endSession(project: ZitadelProject): Promise<Revoked> {
       { cause: error },
     );
   }
-  return { work: ended ? fireSignout() : Promise.resolve() };
+  return revoked;
 }
 
 /**

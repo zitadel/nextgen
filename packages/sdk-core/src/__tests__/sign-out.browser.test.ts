@@ -2,6 +2,7 @@ import "@zitadel/components";
 
 import { configureZitadel, ZITADEL_SESSION_CHANGED_EVENT } from "@zitadel/api/config";
 import { applySession } from "@zitadel/api-mock";
+import { pageSession } from "@zitadel/components/session";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import { delay, http } from "msw";
 import { describe, expect } from "vitest";
@@ -59,6 +60,30 @@ describe("signOut() on a page with the components", () => {
       await expect(signOut()).resolves.toBeUndefined();
     },
   );
+
+  signedIn("fires zitadel-signout before a component that hides on sign-out is gone", async () => {
+    const session = pageSession(PROJECT);
+    await session.refresh();
+    let fired = 0;
+    const listener = (): void => {
+      fired += 1;
+    };
+    document.addEventListener("zitadel-signout", listener);
+    const stop = session.subscribe((state) => {
+      if (state.status === "unauthenticated") {
+        document.removeEventListener("zitadel-signout", listener);
+      }
+    });
+
+    try {
+      await signOut();
+
+      expect(fired).toBe(1);
+    } finally {
+      stop();
+      document.removeEventListener("zitadel-signout", listener);
+    }
+  });
 
   signedIn("tells the other tabs once, and not this page", async () => {
     const here: unknown[] = [];
