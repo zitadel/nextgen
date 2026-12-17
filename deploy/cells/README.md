@@ -72,6 +72,9 @@ sqlite3 deploy/cells/.data/platform/zitadel.db   # the platform and eu1
 sqlite3 deploy/cells/.data/us1/zitadel.db        # us1
 ```
 
+On Docker Desktop the files are yours. On Linux they belong to the user the
+image runs as (65532), so read them with `sudo`.
+
 The steps are idempotent: `up` again reuses `.data/` and changes nothing.
 Stop with `docker compose -f deploy/cells/docker-compose.yaml down`
 (`pnpm cells:down`). To start over, delete the databases and the root
