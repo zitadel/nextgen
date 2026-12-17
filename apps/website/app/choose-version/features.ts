@@ -1,12 +1,12 @@
-// What the preview has next to what Zitadel v4 has, by area. The preview's
+// What the preview has next to what Zitadel Classic (formerly v4) has, by area. The preview's
 // column follows the OpenAPI contract (api/openapi), the docs and the ADRs;
 // when one of them changes what ships, change its row here.
 
 // The day the rows last changed, shown on the page: change it with them.
 export const UPDATED = "2026-12-01";
 
-// The guide above the tables: when to start with the next version, when
-// with v4. Keep it in step with the rows.
+// The guide above the tables: when to start with the preview, when with
+// Zitadel Classic. Keep it in step with the rows.
 export const CHOOSE = {
   next: [
     "You are starting a new app.",
@@ -37,9 +37,9 @@ export const STATUS_LABELS: Record<Status, string> = {
 
 // The legend, in this order: what each status means for the preview.
 export const STATUS_DESCRIPTIONS: [Status, string][] = [
-  ["available", "Ships in the next version today."],
+  ["available", "Ships today."],
   ["next", "In implementation, or planned for the near future."],
-  ["roadmap", "Planned for the next version, to match v4 or beyond it; not scheduled yet."],
+  ["roadmap", "Planned, to match Zitadel Classic or beyond it; not scheduled yet."],
   ["partial", "Covers part of the feature; the note says which."],
 ];
 

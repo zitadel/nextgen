@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { links } from "../links";
+import { CLASSIC, PRODUCT, TWO_PRODUCTS } from "../message";
 import og from "../og.jpg";
 import { SiteFooter } from "../site-footer";
 import { SiteHeader } from "../site-header";
@@ -15,9 +16,8 @@ import {
   UPDATED,
 } from "./features";
 
-const title = "Choose your Zitadel version";
-const description =
-  "What the next version of Zitadel has today next to Zitadel v4, and which of the two to start with.";
+const title = "Which Zitadel is right for you?";
+const description = `What ${PRODUCT} has today next to ${CLASSIC}, and which of the two to start with.`;
 
 // The share image is the front page's (layout.tsx): a page's openGraph
 // replaces the layout's whole.
@@ -57,23 +57,23 @@ export default function ChooseVersionPage() {
       <main className="px-6 pt-12 pb-20 md:pt-20 md:pb-28">
         <div className="mx-auto max-w-3xl">
           <h1 className="font-heading text-4xl text-text-primary leading-tight tracking-[-0.025em] md:text-5xl">
-            Which Zitadel version is right for you?
+            Which Zitadel is right for you?
           </h1>
           <p className="mt-4 text-base text-text-secondary leading-7 md:text-lg md:leading-8">
-            What the next version of Zitadel has today, next to{" "}
-            <a href={links.zitadel} className={LINK}>
-              Zitadel v4
-            </a>
-            . If the features you need are already here, go ahead and start with the next version:
-            we add more with every release.
+            {TWO_PRODUCTS}
           </p>
           <p className="mt-4 text-base text-text-secondary leading-7 md:text-lg md:leading-8">
-            If you rely on a feature that is not available yet, we recommend Zitadel v4. Be aware
-            that you will migrate to the next version at some point.
+            Below is what {PRODUCT} has today, next to{" "}
+            <a href={links.classic} className={LINK}>
+              {CLASSIC}
+            </a>
+            . If the features you need are here, start with {PRODUCT}: we add more with every
+            release. If you rely on one it does not have yet, choose {CLASSIC}, which stays fully
+            supported.
           </p>
           <div className="mt-10 grid gap-4 sm:grid-cols-2">
             <Choice
-              title="Start with the next version if"
+              title={`Start with ${PRODUCT} if`}
               reasons={CHOOSE.next}
               action={
                 <a
@@ -85,7 +85,7 @@ export default function ChooseVersionPage() {
               }
             />
             <Choice
-              title="Choose Zitadel v4 if"
+              title={`Choose ${CLASSIC} if`}
               reasons={CHOOSE.v4}
               action={
                 <a
@@ -125,18 +125,18 @@ export default function ChooseVersionPage() {
                 <dt className="font-semibold text-text-primary">Is it ready for production?</dt>
                 <dd>
                   It depends on what you run. For a home lab, a service that is not critical, or an
-                  app you build now and launch in a few months, start with the next version. If you
-                  need to go live now with an SLA, guaranteed uptime, and backup and recovery,
-                  choose Zitadel v4.
+                  app you build now and launch in a few months, start with {PRODUCT}. If you need to
+                  go live now with an SLA, guaranteed uptime, and backup and recovery, choose{" "}
+                  {CLASSIC}.
                 </dd>
               </div>
               <div>
                 <dt className="font-semibold text-text-primary">Cloud or self-hosted.</dt>
                 <dd>
-                  The next version&apos;s cloud runs at preview.zitadel.com, apart from Zitadel
-                  v4&apos;s on zitadel.com. It does not have full backup and recovery yet, runs in
-                  fewer regions and is offered as a developer preview. Self-host Zitadel if you need
-                  to choose where your data lives and manage your own backups.
+                  {PRODUCT}&apos;s cloud runs at preview.zitadel.com, apart from {CLASSIC}&apos;s on
+                  zitadel.com. It does not have full backup and recovery yet, runs in fewer regions
+                  and is offered as a developer preview. Self-host Zitadel if you need to choose
+                  where your data lives and manage your own backups.
                 </dd>
               </div>
             </dl>
@@ -175,10 +175,10 @@ export default function ChooseVersionPage() {
                         Feature
                       </th>
                       <th scope="col" className="py-2 pr-3 font-normal">
-                        Next version
+                        {PRODUCT}
                       </th>
                       <th scope="col" className="py-2 font-normal">
-                        Zitadel v4
+                        {CLASSIC}
                       </th>
                     </tr>
                   </thead>

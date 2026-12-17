@@ -9,7 +9,7 @@ import { CommandWords } from "./command-line";
 import { dryRunCommand, eventListCommand, rollbackCommand } from "./commands";
 import { ConnectAgentLink, StartButtons } from "./cta";
 import { links } from "./links";
-import { SENTENCE } from "./message";
+import { CLASSIC, SENTENCE } from "./message";
 import { featureOf, featurePath } from "./platform";
 import { SchemaDiff } from "./schema-diff-frame";
 import { Part, Unbroken } from "./sections";
@@ -20,10 +20,12 @@ import { StartWindow } from "./start-window";
 import { Stories } from "./stories";
 import { StructuredData } from "./structured-data";
 
-// The hero covers building and operating auth. Concrete asks stay in the
-// start window; the title stays still.
+// The hero promises confidence in what your agent changes: you say how
+// sign-in should behave and see each change before it goes live (policy
+// tests and deploy's dry run ship today). Concrete asks stay in the start
+// window; the title stays still.
 const LINE =
-  "Embed sign-in in your app, connect a customer's SSO, and investigate failed logins with the agent you already use. Self-host Zitadel or use our cloud.";
+  "Describe how sign-in should behave and test it. Before a change goes live, you see what it changes, whether your agent made it or you did. No account needed to start.";
 
 // What stays yours, whatever your agent runs, in the order the section's
 // heading names them: each with its notched card's label and what is behind
@@ -96,7 +98,7 @@ function MoreLink({ href, children }: { href: string; children: ReactNode }) {
 // three notched cards, with the ways on to Releases and Events; and the
 // ways to start again over the footer's light, with who it fits today and
 // the way to choosing a version. What shipped last is the header's
-// Changelog menu's, on every page. The questions about Zitadel Next as a
+// Changelog menu's, on every page. The questions about the product as a
 // whole are /llms.txt's (message.ts).
 export default function Home() {
   return (
@@ -125,9 +127,11 @@ export default function Home() {
                 className="hero-title lg:text-left lg:text-[2.75rem] xl:text-[3.5rem]"
               >
                 <span className="display-title">
-                  Bring your agent. <br />
+                  Let your agent change your auth. <br />
                 </span>
-                <span className="font-heading text-brand tracking-[-0.025em]">Run your auth.</span>
+                <span className="font-heading text-brand tracking-[-0.025em]">
+                  Know it still works.
+                </span>
               </h1>
               <p className="teaser mt-6 max-w-[34rem] text-pretty text-center text-lg text-text-secondary leading-8 lg:text-left">
                 <Unbroken text={LINE} />
@@ -171,7 +175,7 @@ export default function Home() {
 
         <Part
           id="in-charge"
-          title="Review what ships. Know what changed."
+          title="Know a change works before it ships."
           wide
           divider={<Divider number="03" tag="You stay in charge" shape="rosette" />}
         >
@@ -249,7 +253,7 @@ export default function Home() {
                 <Unbroken text={"Self-host it or use our cloud."} />
               </span>
             </h2>
-            {/* What Zitadel Next is, the message house's sentence, the one
+            {/* What the product is, the message house's sentence, the one
                 place the page's text says it (message.ts). */}
             <p className="mt-5 max-w-2xl text-balance text-center text-base text-text-secondary leading-7 md:text-lg md:leading-8">
               {SENTENCE}
@@ -258,13 +262,13 @@ export default function Home() {
             {/* Who it fits today, as the page on choosing a version says it
                 (choose-version/page.tsx), and the way there. */}
             <p className="mt-8 max-w-xl text-balance text-center text-sm text-text-muted leading-6">
-              Building a new app? Try the Next preview. If your launch requires SAML, SCIM or a
-              production SLA,{" "}
+              Built for teams that work with coding agents. If your launch requires SAML, SCIM or a
+              production SLA today,{" "}
               <a
                 href={links.chooseVersion}
                 className="text-text-secondary underline decoration-border-secondary underline-offset-4 transition-colors hover:text-text-primary"
               >
-                compare Next with Zitadel v4
+                compare it with {CLASSIC}
               </a>
               .
             </p>

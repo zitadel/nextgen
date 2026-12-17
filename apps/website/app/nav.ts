@@ -1,4 +1,5 @@
 import { links } from "./links";
+import { CLASSIC } from "./message";
 import { FEATURE_GROUPS, FEATURES, featurePath } from "./platform";
 
 // The header's top level after the logo, left to right (site-header.tsx):
@@ -46,4 +47,6 @@ export const NAV: readonly NavItem[] = [
   },
   { kind: "link", label: "Docs", href: links.docs },
   { kind: "link", label: "Changelog", href: links.changelog, id: "changelog" },
+  // Zitadel's other product, one click away for its customers.
+  { kind: "link", label: CLASSIC, href: links.classic },
 ];

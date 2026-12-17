@@ -25,6 +25,8 @@ export const links = {
   releases: "https://github.com/zitadel/nextgen/releases",
   changelogFeed: "/changelog/feed.xml",
   zitadel: "https://zitadel.com",
+  // Zitadel Classic, formerly Zitadel v4, lives on zitadel.com.
+  classic: "https://zitadel.com",
   // The split licensing (repo-root LICENSING.md) and how to report a
   // vulnerability (SECURITY.md, which /.well-known/security.txt follows).
   licensing: "https://github.com/zitadel/nextgen/blob/main/LICENSING.md",

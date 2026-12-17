@@ -1,5 +1,5 @@
 import { commands, deployCommand, dryRunCommand, folderCommand, skillsCommand } from "../commands";
-import { QUESTIONS, SENTENCE } from "../message";
+import { CLASSIC, QUESTIONS, SENTENCE, TWO_PRODUCTS } from "../message";
 import { FEATURES, featurePath } from "../platform";
 import { sessions } from "../showcase/sessions";
 
@@ -22,12 +22,12 @@ const featurePages = FEATURES.map(
     `- [${name}](${featurePath(slug)})${status === "planned" ? " (planned)" : ""}: ${line}`,
 );
 
-// The questions about Zitadel Next as a whole, word for word (message.ts).
+// The questions about the product as a whole, word for word (message.ts).
 const questions = QUESTIONS.map(({ question, answer }) => `- **${question}** ${answer}`);
 
 const body = `# Zitadel (developer preview)
 
-> ${SENTENCE} One terminal session gives an app a local Zitadel with login, registration, and profile pages, and the user model, the login flow, and the styling are files in the app's repo. This is the preview of the next Zitadel: APIs, CLI flags and packages still change.
+> ${SENTENCE} One terminal session gives an app a local Zitadel with login, registration, and profile pages, and the user model, the login flow, and the styling are files in the app's repo. ${TWO_PRODUCTS} It is in developer preview: APIs, CLI flags and packages still change.
 
 Run it locally with the published CLI (Node.js 24 or newer), in a new folder for a Next.js app. Every Zitadel command takes \`--non-interactive --json\` and prints one JSON envelope on stdout:
 
@@ -75,10 +75,10 @@ ${featurePages.join("\n")}
 
 - [Run Zitadel locally](/docs/guides/local-runtime.md): how the CLI starts and stores local Zitadel state
 - [Configuration as code](/docs/concepts/repo-config.md): how the app's auth configuration stays reviewable
-- [Choose a version](/choose-version): what the next version has next to Zitadel v4, and which to pick
+- [Which Zitadel?](/choose-version): what this product has next to ${CLASSIC}, and which to pick
 - [Source](https://github.com/zitadel/nextgen): the repository on GitHub
 - [Vision](https://github.com/zitadel/nextgen/blob/main/VISION.md): the four pillars and where each stands
-- [Zitadel v4](https://zitadel.com): the current release, for production
+- [${CLASSIC}](https://zitadel.com): Zitadel's other product, formerly Zitadel v4, for SAML, SCIM and production SLAs today
 `;
 
 export const revalidate = false;
