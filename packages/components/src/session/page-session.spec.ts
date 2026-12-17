@@ -79,6 +79,10 @@ interface Backend {
    * @returns The held revoke.
    */
   holdRevoke(): Held;
+  /**
+   * Answers the next revoke as the server does for a session that ended after its token was read.
+   */
+  loseSessionBeforeRevoke(): void;
 }
 
 /**
@@ -113,6 +117,15 @@ const it = base.extend<{ backend: Backend; events: EventTarget; session: PageSes
     server.listen({ onUnhandledRequest: "error" });
     try {
       await use({
+        loseSessionBeforeRevoke() {
+          server.use(
+            http.delete(
+              SESSION_URL,
+              () => HttpResponse.json({ code: "sess.not_found", message: "gone" }, { status: 404 }),
+              { once: true },
+            ),
+          );
+        },
         answer(answer) {
           current = answer;
         },
@@ -323,23 +336,40 @@ describe("PageSession.signOut()", () => {
     ]);
   });
 
-  it("drops a read that was running when a session was revoked, however late it started", async ({
+  it("counts a session that ended between the token read and the revoke as signed out", async ({
     backend,
     session,
   }) => {
-    const revoke = backend.holdRevoke();
-    const call = session.signOut();
-    await revoke.arrived;
-    const read = backend.holdRead();
-    void session.refresh();
-    await read.arrived;
+    await session.settled();
+    backend.loseSessionBeforeRevoke();
 
-    revoke.release("signed-in");
-    await call;
-    read.release("signed-in");
-
-    expect((await session.settled()).status).toBe("unauthenticated");
+    expect([await session.signOut(), session.getState().status]).toEqual([
+      false,
+      "unauthenticated",
+    ]);
   });
+
+  it.for<[Answer, string]>([
+    ["signed-out", "unauthenticated"],
+    ["signed-in", "authenticated"],
+  ])(
+    "reads again, and shows %s, when a read overlapped a revoke",
+    async ([after, status], { backend, session }) => {
+      const revoke = backend.holdRevoke();
+      const call = session.signOut();
+      await revoke.arrived;
+      const read = backend.holdRead();
+      void session.refresh();
+      await read.arrived;
+
+      backend.answer(after);
+      revoke.release("signed-in");
+      await call;
+      read.release("signed-in");
+
+      expect((await session.settled()).status).toBe(status);
+    },
+  );
 
   it("changes nothing and rejects when the server refuses the revoke", async ({ session }) => {
     const before = await session.settled();

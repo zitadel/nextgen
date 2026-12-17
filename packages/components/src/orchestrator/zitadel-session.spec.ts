@@ -425,6 +425,17 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
+  it("renders no card once its own Sign out succeeds", async () => {
+    const element = mount();
+    await flush(element);
+
+    activate(shadowQuery(element, "zl-button"));
+    await flush(element);
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector("zl-button")).toBeNull();
+  });
+
   it.each([
     { found: "a session to end", status: 204 },
     { found: "no session left to end", status: 401 },

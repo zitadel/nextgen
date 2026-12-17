@@ -7343,7 +7343,7 @@
               "description": "Passed to both requests, for example an abort signal."
             }
           ],
-          "description": "Revokes the current session (`DELETE /projects/{project_id}/sessions/me`)\nwith credentials. The\nserver deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.\nSign-out is a write, so it carries the session's CSRF token (ADR 053 §5),\nread first from `GET .../sessions/me/csrf` and sent on this one request only:\nthe element shares the page with the host app's own API client.\n\nBoth calls name the element's project. Two refusals leave nothing of this\napp's to revoke, so the call resolves: a session that is already gone, signed\nout in another tab or expired (`401 auth.unauthorized`), and a session of\nanother project on the same server (`403 sess.project_mismatch`), which stays\nlive and keeps its cookie. Any other failure rejects."
+          "description": "Revokes the current session (`DELETE /projects/{project_id}/sessions/me`)\nwith credentials. The\nserver deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.\nSign-out is a write, so it carries the session's CSRF token (ADR 053 §5),\nread first from `GET .../sessions/me/csrf` and sent on this one request only:\nthe element shares the page with the host app's own API client.\n\nBoth calls name the element's project. Two refusals leave nothing of this\napp's to revoke, so the call resolves: a session that is already gone, signed\nout in another tab or expired (`401 auth.unauthorized`, or `404 sess.not_found` when it ended\nbetween the two requests), and a session of\nanother project on the same server (`403 sess.project_mismatch`), which stays\nlive and keeps its cookie. Any other failure rejects."
         }
       ],
       "exports": [
@@ -9691,6 +9691,16 @@
                   "text": "void"
                 }
               }
+            },
+            {
+              "kind": "method",
+              "name": "showSession",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Shows what the page session says, once the host's own sign-out is over and the host stays on\nthe page. That is signed out, unless the user signed in again meanwhile."
             },
             {
               "kind": "method",
@@ -13373,7 +13383,7 @@
               "description": "Where `zitadel-session-changed` arrives."
             }
           ],
-          "description": "Builds the session of one project. A page uses pageSession; a test builds its own, with an\nevent target of its own.\n\nAnswers are ordered by one counter. Every read and every sign-out takes the next number when it\nstarts, so \"which is newer\" is a comparison of two numbers:\n\n- a read publishes only while it is the newest read;\n- a sign-out that revoked a session outranks every read that started before it answered;\n- a sign-out that found no session outranks every read, except one that started after it asked\n  and has already answered;\n- a failed read says nothing about the session, so it never replaces a sign-out's answer."
+          "description": "Builds the session of one project. A page uses pageSession; a test builds its own, with an\nevent target of its own.\n\nAnswers are ordered by one counter. Every read and every sign-out takes the next number when it\nstarts, so \"which is newer\" is a comparison of two numbers:\n\n- a read publishes only while it is the newest read;\n- a sign-out that revoked a session outranks every read that started before it answered. If one\n  of them started after it asked, the user may have signed in meanwhile, so it reads again;\n- a sign-out that found no session outranks every read, except one that started after it asked\n  and has already answered;\n- a failed read says nothing about the session, so it never replaces a sign-out's answer."
         },
         {
           "kind": "function",

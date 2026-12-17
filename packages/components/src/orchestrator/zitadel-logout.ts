@@ -341,11 +341,15 @@ export class ZitadelLogout extends ZitadelConfigured {
       if (navigated && leavesDocument(this.postSignOutUrl)) {
         return;
       }
-      if (!navigated && !this.templateMode) {
+      if (!navigated) {
+        if (this.templateMode) {
+          this.session.clearIdentity();
+          this.projectTemplate();
+        }
         return;
       }
     }
-    this.session.clearIdentity();
+    this.session.showSession();
     this.projectTemplate();
   }
 

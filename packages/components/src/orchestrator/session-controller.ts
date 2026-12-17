@@ -165,6 +165,19 @@ export class SessionController implements ReactiveController {
   }
 
   /**
+   * Shows what the page session says, once the host's own sign-out is over and the host stays on
+   * the page. That is signed out, unless the user signed in again meanwhile.
+   */
+  showSession(): void {
+    if (this.page) {
+      this.apply(this.page.getState());
+    } else {
+      this.clearIdentity();
+    }
+    this.host.requestUpdate();
+  }
+
+  /**
    * Forgets the identity the last read named, so a host that renders only for
    * a signed-in visitor stops rendering once the session is revoked.
    */

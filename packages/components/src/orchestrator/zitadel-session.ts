@@ -137,8 +137,12 @@ export class ZitadelSession extends ZitadelSurface {
       if (navigated && leavesDocument(this.postSignOutUrl)) {
         return;
       }
+      if (!navigated) {
+        this.session.clearIdentity();
+        return;
+      }
     }
-    this.session.clearIdentity();
+    this.session.showSession();
   }
 
   /**

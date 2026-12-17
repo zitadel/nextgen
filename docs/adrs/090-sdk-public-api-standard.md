@@ -282,7 +282,7 @@ the rest of the page's life, so a subscriber that comes later reuses it instead 
 `settled()` resolves once no read runs, reading first when the store has no answer.
 
 Reads and sign-outs are ordered by one counter. A sign-out that revoked a session outranks every read that
-started before it answered. A sign-out that found no session outranks every read, except one that started after
+started before it answered, and reads again if one of them started after it asked. A sign-out that found no session outranks every read, except one that started after
 it asked and has already answered, because the user can sign in while `signOut()` waits for the server. A failed
 read never replaces a sign-out's answer.
 

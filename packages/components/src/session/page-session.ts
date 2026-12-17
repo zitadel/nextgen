@@ -129,7 +129,8 @@ async function readState(project: PageSessionProject): Promise<PageSessionState>
  * starts, so "which is newer" is a comparison of two numbers:
  *
  * - a read publishes only while it is the newest read;
- * - a sign-out that revoked a session outranks every read that started before it answered;
+ * - a sign-out that revoked a session outranks every read that started before it answered. If one
+ *   of them started after it asked, the user may have signed in meanwhile, so it reads again;
  * - a sign-out that found no session outranks every read, except one that started after it asked
  *   and has already answered;
  * - a failed read says nothing about the session, so it never replaces a sign-out's answer.
@@ -241,11 +242,15 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
       const ended = await revokeSession(getClient(project), project, init);
       clock += 1;
       if (ended) {
+        const overlapped = newestRead > asked;
         newestRead = clock;
         running = undefined;
         signedOutAt = clock;
         publish(signedOutState);
         SessionBroadcast.shared()?.announce("signed-out");
+        if (overlapped) {
+          read();
+        }
         return true;
       }
       if (answered > asked) {
