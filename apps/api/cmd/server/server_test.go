@@ -23,6 +23,7 @@ import (
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/instrumentation"
 	"github.com/zitadel/nextgen/internal/instrumentation/zlog"
+	"github.com/zitadel/nextgen/internal/oauth"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -145,6 +146,25 @@ func TestPublicOrigin(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+// A remote cell sorts the platform's access tokens by the issuer the
+// platform signs them as, on the public origin both share.
+func TestPlatformIssuerAt(t *testing.T) {
+	for publicBase, want := range map[string]string{
+		"http://localhost:8080":                  "http://localhost:8080" + oauth.Prefix,
+		"https://Zitadel.Example.com:443/":       "https://zitadel.example.com" + oauth.Prefix,
+		"https://proxy.example.com/nextgen":      "https://proxy.example.com/nextgen" + oauth.Prefix,
+		"https://zitadel.example.com:8443/base/": "https://zitadel.example.com:8443/base" + oauth.Prefix,
+	} {
+		t.Run(publicBase, func(t *testing.T) {
+			got, err := platformIssuerAt(publicBase)
+			require.NoError(t, err)
+			assert.Equal(t, want, got)
+		})
+	}
+	_, err := platformIssuerAt("")
+	require.Error(t, err)
 }
 
 func TestLoadConfigServerPublicBase(t *testing.T) {

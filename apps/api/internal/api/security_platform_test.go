@@ -95,3 +95,45 @@ func TestHandleOAuth2BuildsThePrincipalFromTheAnswer(t *testing.T) {
 		{Relation: "viewer", Path: domain.AuthzGrantPathTeam, ScopeKind: domain.AuthzScopeKindTeam, ScopeID: "team_1"},
 	}}, scope.Grants)
 }
+
+// A remote cell verifies no access token itself: it sorts one by the
+// platform's issuer and asks the platform, whose answer makes the person the
+// principal. Without the issuer it cannot tell the token is the platform's,
+// and refuses it unasked.
+func TestHandleOAuth2SortsAPlatformAccessTokenByTheIssuerItIsGiven(t *testing.T) {
+	t.Parallel()
+	answer := &cell.Answer{
+		Principal: cell.Principal{
+			UserID: "user_1", HomeProjectID: domain.PlatformProjectID, Active: true,
+			TokenID: "tkn_session_1", TokenType: string(domain.TokenTypeSessionToken),
+			Scopes: []string{"project.write"}, Ceiling: cell.CeilingScopes,
+		},
+		ExpiresAt: time.Now().Add(time.Minute),
+	}
+	token := signedFixture(testPlatformIssuer)
+	call := func(h *SecurityHandler) (context.Context, error) {
+		return h.HandleOAuth2(withPathProject(t.Context(), "proj_us1_1"), api.CreateProjectOperation,
+			api.OAuth2{Token: token, Scopes: []string{"project.write"}})
+	}
+
+	t.Run("with the issuer", func(t *testing.T) {
+		t.Parallel()
+		authority := &stubAuthority{answer: answer}
+		ctx, err := call(NewSecurityHandler(nil).WithPlatformProject(domain.PlatformProjectID).
+			WithPlatformAuthority(authority).WithPlatformIssuer(testPlatformIssuer))
+		require.NoError(t, err)
+		require.Len(t, authority.asked, 1)
+		assert.Equal(t, token, authority.asked[0].Credential)
+		scope, ok := GetScopeContext(ctx)
+		require.True(t, ok)
+		assert.Equal(t, "user_1", scope.PrincipalID)
+	})
+	t.Run("without it", func(t *testing.T) {
+		t.Parallel()
+		authority := &stubAuthority{answer: answer}
+		_, err := call(NewSecurityHandler(nil).WithPlatformProject(domain.PlatformProjectID).
+			WithPlatformAuthority(authority))
+		require.ErrorIs(t, err, ogenerrors.ErrSecurityRequirementIsNotSatisfied)
+		assert.Empty(t, authority.asked)
+	})
+}
