@@ -37,6 +37,8 @@ export {
   ZitadelLogin,
   ZitadelLogout,
   ZitadelSession,
+  ZitadelSignedIn,
+  ZitadelSignedOut,
 } from "@zitadel/sdk-svelte";
 export type {
   ZitadelFlowPurpose,
@@ -73,6 +75,13 @@ export type {
   ZitadelSessionStatus,
   ZitadelSessionStore,
 } from "@zitadel/sdk-svelte";
+
+/*
+ * The session actions. Reading the session is a hook; signing in and signing out are plain
+ * functions that run in the browser only.
+ */
+export { signIn, signOut } from "@zitadel/sdk-svelte";
+export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-svelte";
 
 /**
  * The signed-in user read of `@zitadel/sdk-svelte`, re-exported by name: the hook that returns the user for a component, and

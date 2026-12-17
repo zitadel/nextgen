@@ -212,14 +212,14 @@ var gateRows = []gateRow{
 	{op: "RevokeDelegation", relation: admin, target: onProject, denied: delegationCodes.denied, miss: delegationCodes.readMiss},
 
 	// Identity provider connections.
-	{op: "PublishIdp", relation: editor, target: onProject, denied: idpCodes.denied, miss: idpCodes.writeMiss},
-	{op: "QueryIdps", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: idpCodes.readMiss},
-	{op: "GetIdp", cookie: true, relation: viewer, target: onResource, idField: "IdpID", kind: domain.ResourceKindIDPConnection, denied: idpCodes.denied, miss: idpCodes.readMiss},
-	{op: "ListIdpRevisions", relation: viewer, target: onResource, idField: "IdpID", kind: domain.ResourceKindIDPConnection, denied: idpCodes.denied, miss: idpCodes.readMiss},
+	{op: "PublishConnection", relation: editor, target: onProject, denied: idpCodes.denied, miss: idpCodes.writeMiss},
+	{op: "QueryConnections", cookie: true, relation: viewer, why: whyQuery, target: onProject, list: true, miss: idpCodes.readMiss},
+	{op: "GetConnection", cookie: true, relation: viewer, target: onResource, idField: "ConnectionID", kind: domain.ResourceKindIDPConnection, denied: idpCodes.denied, miss: idpCodes.readMiss},
+	{op: "ListConnectionRevisions", relation: viewer, target: onResource, idField: "ConnectionID", kind: domain.ResourceKindIDPConnection, denied: idpCodes.denied, miss: idpCodes.readMiss},
 	// The revision is read before the gate: a found revision is checked on
 	// its connection, an unknown one on its own id as the target (#2112).
 	{
-		op: "GetIdpRevision", variant: "revision found", cookie: true, relation: viewer, target: onResource,
+		op: "GetConnectionRevision", variant: "revision found", cookie: true, relation: viewer, target: onResource,
 		idField: "RevisionID", kind: domain.ResourceKindIDPConnection, rsiID: "idp_of_revision",
 		denied: idpCodes.denied, miss: idpCodes.readMiss,
 		setup: func(_ *testing.T, f *gateFixture, c gateCall) {
@@ -227,7 +227,7 @@ var gateRows = []gateRow{
 		},
 	},
 	{
-		op: "GetIdpRevision", variant: "revision unknown", cookie: true, relation: viewer, target: onTarget,
+		op: "GetConnectionRevision", variant: "revision unknown", cookie: true, relation: viewer, target: onTarget,
 		idField: "RevisionID", denied: idpCodes.denied, miss: idpCodes.readMiss,
 		setup: func(_ *testing.T, f *gateFixture, c gateCall) {
 			f.idps.EXPECT().GetRevision(gomock.Any(), c.project, c.id).Return(nil, domain.ErrIDPConnectionNotFound())
@@ -367,6 +367,7 @@ var gateRows = []gateRow{
 	{op: "DeleteUser", cookie: true, relation: admin, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "ListUserIdentityLinks", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "ListUserPasskeys", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
+	{op: "DeleteUserPasskey", cookie: true, relation: admin, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "ListUserTeams", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "GetUserPasswordState", cookie: true, relation: viewer, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
 	{op: "SetUserPassword", cookie: true, relation: admin, why: whyCredentialTier, target: onResource, idField: "UserID", kind: domain.ResourceKindUser, denied: userCodes.denied, miss: userCodes.readMiss},
@@ -592,6 +593,11 @@ type recordingUserService struct {
 func (s *recordingUserService) ListUsers(context.Context, service.ListUsersInput) (*service.ListUsersOutput, error) {
 	s.calls = append(s.calls, "ListUsers")
 	return nil, errReachedService
+}
+
+func (s *recordingUserService) DeletePasskey(context.Context, service.DeletePasskeyInput) error {
+	s.calls = append(s.calls, "DeletePasskey")
+	return errReachedService
 }
 
 func (s *recordingUserService) GetUserByID(context.Context, service.GetUserInput) (*domain.User, error) {
@@ -1009,7 +1015,7 @@ func TestGateRelationsFollowTheOperation(t *testing.T) {
 	}
 }
 
-// credentialTierOperations set or add a credential of another user, or end
+// credentialTierOperations set, add or remove a credential of another user, or end
 // the grants the user's credentials gave apps (revokeUserConsents). Each asks
 // admin on the user's project and runs the cover check (ADR 094 §4,
 // TestCredentialTierOperationsRunTheCoverCheck), so the credential plane is no
@@ -1019,6 +1025,7 @@ var credentialTierOperations = []string{
 	"RevokeUserConsents",
 	"CreateUserPasskeyRegistration",
 	"CompleteUserPasskeyRegistration",
+	"DeleteUserPasskey",
 }
 
 // credentialTierPath matches a management route that writes another user's
@@ -1027,8 +1034,8 @@ var credentialTierPath = regexp.MustCompile(`^/users/\{user_id\}/(password|passk
 
 // TestCredentialTierOperationsAskAdmin pins that every credential-tier
 // operation asks admin, and keeps the Console cookie off them but
-// setUserPassword, which ADR 098 §3's own-session class opens: the passkey
-// registrations stay on the application plane for good.
+// setUserPassword and deleteUserPasskey, which ADR 098 §3's own-session class
+// opens: the passkey registrations stay on the application plane for good.
 func TestCredentialTierOperationsAskAdmin(t *testing.T) {
 	t.Parallel()
 	ops := bundledOperations(t)
@@ -1039,11 +1046,11 @@ func TestCredentialTierOperationsAskAdmin(t *testing.T) {
 			continue
 		}
 		assert.Equal(t, admin, soleGateRow(t, op).relation, "%s %s: the credential tier asks admin", spec.method, spec.path)
-		// ADR 098 §3 opens setUserPassword to the Console session: a
-		// platform admin sets a platform-project user's password only from
-		// it. The passkey registrations stay on the application plane.
-		assert.Equal(t, op == "SetUserPassword", spec.schemes["sessionCookie"],
-			"%s %s: only setUserPassword takes the Console session cookie (ADR 094 §5, ADR 098 §3)", spec.method, spec.path)
+		// ADR 098 §3 opens both to the Console session: a platform admin sets
+		// a platform-project user's password, or removes their passkey, only
+		// from it. The passkey registrations stay on the application plane.
+		assert.Equal(t, op == "SetUserPassword" || op == "DeleteUserPasskey", spec.schemes["sessionCookie"],
+			"%s %s: only setUserPassword and deleteUserPasskey take the Console session cookie (ADR 094 §5, ADR 098 §3)", spec.method, spec.path)
 	}
 	for op, spec := range ops {
 		if spec.method == "GET" || !credentialTierPath.MatchString(spec.path) {

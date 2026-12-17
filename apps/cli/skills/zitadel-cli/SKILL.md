@@ -58,10 +58,6 @@ without one, `next_commands` lists `doctor --fix` first, then the plain rerun.
 An error's `details` may gain keys, so read the ones you need and ignore the rest.
 The CLI requires Node.js 24+.
 
-The app's framework must be at or above a minimum version: Next.js 15.2.3,
-React 18, Vue 3.2, Nuxt 4, Angular 19, Solid 1.6, Svelte 5, Qwik 2.0.0-beta.45.
-Newer major versions are not refused.
-
 The skills that add sign-in to an app's code (zitadel-add-login and one per
 SDK) are served by the Zitadel MCP server as `skill://` resources, so an agent
 connected to it always reads the ones that match the server.
@@ -215,7 +211,7 @@ connected to it always reads the ones that match the server.
   say the project id and project secret are not one, name where they live, and
   check `application list` for the project's OAuth clients. A `client_secret`
   field the CLI knows belongs to an external sign-in provider's connection
-  (`idp`, `auth-method sso`), which exists only once someone adds one.
+  (`connection`), which exists only once someone adds one.
 - **Application list and get.** `zitadel application list` and
   `application get <id>` read the project's applications and each OAuth
   client's `client_id`. `declared: true` marks an application a release
@@ -742,7 +738,7 @@ Each invocation prints one JSON object:
   diff), including rapid same-size edits and untracked configuration files.
   The diff never carries colour codes, and any other control character a file
   holds is shown escaped, so a file cannot hide a line of the change.
-  It covers `schemas/`, `flows/`, `branding/`, `idps/`, `applications/` and
+  It covers `schemas/`, `flows/`, `branding/`, `connections/`, `applications/` and
   `oauth/` under `.zitadel/`,
   the `*.json` files at the top of `.zitadel/policies/` but not their
   `*.test.json` test files, and any file a branding descriptor's `$file`
@@ -882,7 +878,7 @@ Ask about:
 
 - **Sign-in methods** — password (the usual default), passkeys, and single
   sign-on. If they want SSO, which providers? A provider the CLI does not list
-  by name is still possible: run `zitadel auth-method sso enable --help` to see
+  by name is still possible: run `zitadel connection add --help` to see
   whether the installed CLI takes one, and which settings it needs, and ask for
   those too.
 - **Profile fields** — which attributes sign-up collects. The starting field
@@ -915,7 +911,7 @@ like. Read the current sets from `project create --help`, but know the traps:
   password, then offers to use, create or skip a passkey, so users enroll one
   before the project requires MFA (remove the skip actions first). None of
   them gives you password-only. If the developer does not want passkeys, run
-  `zitadel auth-method passkey disable`, then `deploy`. On `passkey-first` and
+  `zitadel sign-in passkey disable`, then `deploy`. On `passkey-first` and
   `password-passkey` the command first lists the flow steps to edit.
 - **No password reset yet.** The login offers no "Forgot password?" path and
   no preset adds one; tell the developer rather than promising one.
@@ -1069,11 +1065,11 @@ For a project set up against a hosted server, `doctor` checks no local
 runtime, unless a local server was started in its directory or a parent, or
 `--port`, `--runtime` or `--image` asks about one.
 
-When `auth-method sso enable` adds a social sign-in provider, the user
+When `connection add` adds a social sign-in provider, the user
 must register the connection's redirect URI with the provider themselves: give
 them `data.callback_uri` verbatim. Each connection has its own URI, so a URI from another
 provider or an older CLI version does not work. `data.callback_uri` is the development URI only. The
-text output of `auth-method sso enable` also lists the URI for each deployed origin, and one pattern for
+text output of `connection add` also lists the URI for each deployed origin, and one pattern for
 each preview origin, since a preview URL is known only when its build runs. A preview pattern is not a
 URI to register: replace it with the concrete preview URL first. A JSON caller reads the project's origins
 with `origin list` and builds the same URIs itself.
@@ -1116,22 +1112,24 @@ serves the release, then remove the old origin with `origin rm` (which asks
 first). A social sign-in provider still redirects to the old port: add the new
 redirect URI at each provider. Restart the dev server afterwards.
 
-To change how users sign in, use the `auth-method` commands. Each
-sign-in method has its own command, with `--schema` when the project has more
+To change how users sign in, use the `sign-in` and `connection` commands.
+Each sign-in method has its own command, with `--schema` when the project has more
 than one. `--schema` takes the schema's file name or its `objectType`;
 `<file>.json` names the file alone when the two collide:
 
-- `auth-method password enable` and `auth-method password disable`
-- `auth-method passkey enable` and `auth-method passkey disable`
-- `auth-method sso enable --provider google` adds a provider. It prompts for
+- `sign-in password enable` and `sign-in password disable`
+- `sign-in passkey enable` and `sign-in passkey disable`
+- `connection add google` adds a provider; the catalog
+  also has `claude` (Sign in with Claude) and `chatgpt` (Sign in with
+  ChatGPT, for OpenAI's trial partners). It prompts for
   the client id and secret, or takes `--client-id` with the secret piped on
   stdin when non-interactive. Any other OpenID Connect provider is
-  `--provider custom` with `--slug`, `--display-name`, `--issuer` and optionally
+  `connection add oidc` with `--slug`, `--display-name`, `--issuer` and optionally
   `--scopes` (default `openid profile email`).
   `--dry-run` asks for and reads no credentials: it prints the callback URI and
   where to register the client. `data.connection`, `data.changed` and
   `data.would_store` name the connection file, the files the run would write
-  (a new connection's `.zitadel/idps/<slug>.json` first, then the schema and
+  (a new connection's `.zitadel/connections/<slug>.json` first, then the schema and
   flow files) and the project variables it would store. The text output lists
   them as `Would write <file>` and `Would store <variables> on the project`,
   and a notice about a region left alone says it "would be" left alone. A
@@ -1151,18 +1149,25 @@ than one. `--schema` takes the schema's file name or its `objectType`;
   `NEXTGEN_HTTPCLIENT_ALLOW_LIST=localhost,127.0.0.0/8,::1/128` unless
   `.env.local`, `.env` or the shell sets it, and setting it empty turns it off.
   Under `--runtime docker` localhost is the container, so the provider is not
-  reachable. Otherwise `sso enable` warns in `warnings` that sign-in will fail.
-  `auth-method sso disable --provider google` removes a provider; a custom one
-  is named by its slug, as in `auth-method sso disable --provider acme-sso`.
+  reachable. Otherwise `connection add` warns in `warnings` that sign-in will fail.
+  `connection remove google` removes a provider; a custom one
+  is named by its slug, as in `connection remove acme-sso`.
   A provider the schema and its flows do not offer fails with `E_NOT_FOUND`,
   listing the offered providers and connections, unless the catalog lists it or
-  a `.zitadel/idps/` connection names it; then the run is an `ok` no-op.
+  a `.zitadel/connections/` connection names it; then the run is an `ok` no-op.
   It keeps the connection file, its variables and the `register-sso` /
   `sso-conflict` steps, and says so in `data.notices`. When nothing else offers
   the provider, `data.next_actions` says to delete the file before deploying
   and to `variable rm` its variables once that deploy is live, in that order.
 
-In a flow from the `password-passkey` preset, `sso enable` sends a provider
+`connection add` and `connection remove` edit the project's files and go live
+with `deploy`; use them to offer a provider on the login. `connection list`,
+`connection get` and `connection create` are resource commands that read and
+write connections on the server directly and touch no schema or flow;
+`connection create` takes the client secret only as a `${{ NAME }}` variable
+reference.
+
+In a flow from the `password-passkey` preset, `connection add` sends a provider
 sign-in to a passkey step, because a provider alone is one factor:
 
 | The user | Step and outcome | Goes to |
@@ -1177,14 +1182,14 @@ flow whose provider sign-ins already end on `done` with none on `passkey`,
 ends every provider sign-in on `done`. In a flow with a `passkey` step, a
 warning in `data.notices` names each route that still ends without it.
 
-Every `auth-method` result carries `data.notices`, a list of `{severity,
+Every `sign-in` and `connection` result carries `data.notices`, a list of `{severity,
 message}` (`severity` is `warning` or `info`): what the change left alone, kept
-or still needs doing, such as the files `sso disable` keeps. The text output
+or still needs doing, such as the files `connection remove` keeps. The text output
 prints the same notices.
 
 The commands change only local files, apart from
-`auth-method sso enable`, which also stores the provider's credentials on the
-project. A provider added by `sso enable` is configured locally, not live: its
+`connection add`, which also stores the provider's credentials on the
+project. A provider added by `connection add` is configured locally, not live: its
 `data.title` says so, `data.next_actions` says to deploy, and `data.next_commands`
 holds `deploy --dry-run` then `deploy`. Only run those once the provider's OAuth
 application exists. `data.client_id.published` and `data.secret.published` say whether the
@@ -1214,7 +1219,7 @@ step). Disabling the schema's last
 way to sign in needs `--force` when non-interactive; only pass it for a schema
 whose users are managed through the API, and ask the user first. That refusal's
 `details.suggested_args` lists the `--force` re-run first, then the methods that
-could be enabled instead, then `sso enable --provider '<name>'` (replace
+could be enabled instead, then `connection add '<name>'` (replace
 `<name>`). A non-interactive dry run refuses it the same way, and its
 `--force` re-run keeps `--dry-run`; with `--force` it previews the change and
 warns that no way to sign in would be left. A method that is enabled but not
@@ -1508,8 +1513,9 @@ signed in at `--server`, or `E_AUTH` when the sign-in ended:
   it. Treat it as a secret: put it straight into the CI's or the agent's
   secret store, never into a file in the project, a commit or a log, and send
   it as `Authorization: Bearer <token>` to the API or the MCP endpoint.
-  After the person's password is set, their tokens stop working and `create`
-  is refused (`tkn.pat_sign_in_required`) until they sign in again: run
+  After the person's password is set, or one of their passkeys is removed,
+  their tokens stop working. If `create` is then refused
+  (`tkn.pat_sign_in_required`), they have to sign in again: run
   `zitadel login`, then create the replacement tokens.
 - `personal-access-token list` shows the person's tokens, newest first, with their scopes,
   expiry and the client that created each, never a token.

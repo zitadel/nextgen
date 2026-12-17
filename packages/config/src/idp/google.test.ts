@@ -10,7 +10,7 @@ import { issuer, slug } from "./test-support.js";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const validateConnection = new Ajv2020({ strict: false, validateFormats: false }).compile(
-  JSON.parse(readFileSync(join(packageRoot, "meta-schemas/idp-connection.json"), "utf8")) as object,
+  JSON.parse(readFileSync(join(packageRoot, "meta-schemas/connection.json"), "utf8")) as object,
 );
 
 /** The default schema's properties; the use-case schemas add name fields. */
@@ -23,12 +23,12 @@ const connection = (options: Partial<Parameters<GoogleProvider["connection"]>[0]
 const oidcOf = (document: Record<string, unknown>) => document.oidc as Record<string, unknown>;
 
 describe("the scaffolded connection", () => {
-  it("passes idp-connection.json", () => {
+  it("passes connection.json", () => {
     expect(validateConnection(connection())).toBe(true);
   });
 
   it("stays valid with the editor $schema pointer attached", () => {
-    expect(validateConnection(connection({ schemaRef: "../meta/idp-connection.json" }))).toBe(true);
+    expect(validateConnection(connection({ schemaRef: "../meta/connection.json" }))).toBe(true);
   });
 
   it("references both credentials and carries neither value", () => {
@@ -119,7 +119,7 @@ describe("endpoints", () => {
     // The engine accepts a connection naming every endpoint or none, and it
     // needs four — authorization, token, `jwks_uri`, and `userinfo_endpoint`
     // unless id_token mapping is on. A subset is rejected as
-    // `idp.endpoints_partial`, so the stand-in serves its own discovery
+    // `conn.endpoints_partial`, so the stand-in serves its own discovery
     // document, as the vendor's does.
     const oidc = oidcOf(connection({ endpoints: { issuer: issuer("http://localhost:9100") } }));
 

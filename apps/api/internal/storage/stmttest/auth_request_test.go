@@ -42,6 +42,7 @@ func TestAuthRequestStatements_CreateAndGet(t *testing.T) {
 					Prompt:    []string{domain.AuthRequestPromptConsent, domain.AuthRequestPromptCreate},
 					MaxAge:    new(90 * time.Second),
 					LoginHint: "alice@example.com",
+					IDPHint:   "claude",
 				},
 			},
 			{

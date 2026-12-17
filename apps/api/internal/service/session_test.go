@@ -834,3 +834,91 @@ func TestSessionService_List_ValidationErrors(t *testing.T) {
 		})
 	}
 }
+
+// Removing a passkey ends the person's sessions, which is
+// endOtherSessionsAction.
+func TestEndOtherSessionsAction(t *testing.T) {
+	t.Parallel()
+
+	const (
+		project = "proj_1"
+		user    = "user_1"
+	)
+	fixture := func(t *testing.T) (service.UserService, *servicemocks.MockAllStatements, *[]*domain.Event) {
+		t.Helper()
+		ctrl := gomock.NewController(t)
+		pool := servicemocks.NewMockPool(ctrl)
+		stmts := servicemocks.NewMockAllStatements(ctrl)
+		pool.EXPECT().Statements().Return(stmts).AnyTimes()
+		pool.EXPECT().Transaction(gomock.Any(), gomock.Any()).DoAndReturn(func(ctx context.Context, fn func(context.Context, service.Statementer[service.AllStatements]) error) error {
+			return fn(ctx, pool)
+		})
+		stmts.EXPECT().LockUserSignInMethods(gomock.Any(), project, user).Return(nil)
+		stmts.EXPECT().GetUserPasskey(gomock.Any(), gomock.Any()).Return(&domain.UserPasskey{ID: "upk_1"}, nil)
+		stmts.EXPECT().DeleteUserPasskey(gomock.Any(), gomock.Any()).Return(nil)
+		events := &[]*domain.Event{}
+		stmts.EXPECT().InsertEvent(gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, ev *domain.Event) error {
+			*events = append(*events, ev)
+			return nil
+		}).AnyTimes()
+		svcPool := service.NewPool(pool)
+		return service.NewUserService(svcPool, nil, nil, nil, service.StatementsUserRefResolver{Pool: svcPool}, domain.BuiltinSchemaBases{}), stmts, events
+	}
+	input := service.DeletePasskeyInput{ProjectID: project, UserID: user, PasskeyID: "upk_1"}
+
+	t.Run("with no session to keep, every session ends and each is recorded", func(t *testing.T) {
+		t.Parallel()
+		svc, stmts, events := fixture(t)
+		gomock.InOrder(
+			stmts.EXPECT().DeleteUserAuthAttempts(gomock.Any(), project, user).Return(nil),
+			stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), project, user, "").Return([]string{"sess_1", "sess_2"}, nil),
+		)
+
+		require.NoError(t, svc.DeletePasskey(t.Context(), input))
+
+		require.Len(t, *events, 5)
+		assert.Equal(t, domain.EventTypeAuthFactorPasskeyRemoved, (*events)[0].EventType)
+		for i, id := range []string{"sess_1", "sess_2"} {
+			token := (*events)[1+2*i]
+			deleted := (*events)[2+2*i]
+			assert.Equal(t, domain.EventTypeAuthTokenRevoked, token.EventType)
+			assert.JSONEq(t, `{"reason":"passkey_removed"}`, string(token.Payload))
+			assert.Equal(t, domain.EventTypeSessionDeleted, deleted.EventType)
+			assert.JSONEq(t, `{"reason":"revoked"}`, string(deleted.Payload))
+			require.NotNil(t, deleted.SessionID)
+			assert.Equal(t, id, *deleted.SessionID)
+		}
+	})
+
+	t.Run("with no session left, only the removal is recorded", func(t *testing.T) {
+		t.Parallel()
+		svc, stmts, events := fixture(t)
+		gomock.InOrder(
+			stmts.EXPECT().DeleteUserAuthAttempts(gomock.Any(), project, user).Return(nil),
+			stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), project, user, "").Return(nil, nil),
+		)
+
+		require.NoError(t, svc.DeletePasskey(t.Context(), input))
+
+		require.Len(t, *events, 1)
+	})
+
+	t.Run("auth attempts that cannot be deleted fail the removal", func(t *testing.T) {
+		t.Parallel()
+		svc, stmts, _ := fixture(t)
+		stmts.EXPECT().DeleteUserAuthAttempts(gomock.Any(), project, user).Return(errors.New("database is gone"))
+
+		assert.ErrorIs(t, svc.DeletePasskey(t.Context(), input), domain.ErrInternal(nil))
+	})
+
+	t.Run("sessions that cannot be ended fail the removal", func(t *testing.T) {
+		t.Parallel()
+		svc, stmts, _ := fixture(t)
+		gomock.InOrder(
+			stmts.EXPECT().DeleteUserAuthAttempts(gomock.Any(), project, user).Return(nil),
+			stmts.EXPECT().DeleteOtherUserSessions(gomock.Any(), project, user, "").Return(nil, errors.New("database is gone")),
+		)
+
+		assert.ErrorIs(t, svc.DeletePasskey(t.Context(), input), domain.ErrInternal(nil))
+	})
+}

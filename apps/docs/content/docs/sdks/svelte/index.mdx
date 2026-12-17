@@ -8,7 +8,7 @@ import { File, Files } from "fumadocs-ui/components/files";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
-The Svelte SDK (`@zitadel/sdk-svelte`) is the single-page-app wrapper for the shared Zitadel login and logout components, built for Svelte 5. It exports `ZitadelLogin`, `ZitadelLogout` and `ZitadelSession` as Svelte components.
+The Svelte SDK (`@zitadel/sdk-svelte`) is the single-page-app wrapper for the shared Zitadel login and logout components, built for Svelte 5. It exports `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`, `ZitadelSignedIn` and `ZitadelSignedOut` as Svelte components.
 
 <Callout title="SPA proxy requirement" type="warn">
   A Svelte single-page app has no server of its own. In development, the Vite dev server forwards `/__nextgen/*` ([Local development](#local-development)). Production needs a same-origin proxy for `/__nextgen/*` that forwards the request and adds no credential, as the dev proxy does. The browser sends the publishable key itself. See [SPAs in production](/docs/sdks/proxy#spas-in-production).
