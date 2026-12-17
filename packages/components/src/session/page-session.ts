@@ -4,6 +4,7 @@ import { AuthUnauthorizedError, SessNotFoundError } from "@zitadel/api/generated
 
 import { SessionBroadcast } from "./broadcast.js";
 import { emit } from "../internal/emit.js";
+import { leavesDocument } from "../internal/leaves-document.js";
 import { once } from "../internal/once.js";
 
 export { isHttpUrl } from "../internal/sign-out-target.js";
@@ -118,31 +119,32 @@ export interface PageSession {
    */
   settled(): Promise<PageSessionState>;
   /**
-   * Reads the session again, quietly, unless a read is already running: `isRefreshing` stays as it
-   * is, so only an answer that arrives is seen. For a widget that has just mounted. It never rejects.
+   * Reads the session again without setting `isRefreshing`, unless a read is already running. For a
+   * component that has just mounted: what is on screen changes only if the answer did. It never
+   * rejects.
    *
    * @returns The state once no read is running.
    */
   revalidate(): Promise<PageSessionState>;
   /**
-   * Drops the answer and reads the session of whoever just signed in. Until that read answers the
-   * state is `loading`, so the previous user is not shown to the new one. It never rejects.
+   * Call once a sign-in has been exchanged for the session cookie. It tells the other tabs, drops
+   * the answer and reads the session of whoever signed in, so the previous user is not shown to the
+   * new one. It never rejects.
    *
    * @returns The state after the newest read.
    */
   signedIn(): Promise<PageSessionState>;
   /**
    * Signs out, all of it: revokes the session, fires `zitadel-signout` and waits for the work its
-   * listeners ask for, shows the user as signed out, tells the other tabs and then navigates to
-   * `redirectTo`. In that order, because showing signed out removes components that need the event,
-   * and a route guard reacting to it must not win over `redirectTo`.
+   * listeners ask for, tells the other tabs, shows the user as signed out and navigates to
+   * `redirectTo`. A page that is about to be left keeps showing what it showed.
    *
-   * Calls made while a revoke is in flight share it. A call made while an earlier one still waits
-   * for listeners resolves once its revoke has answered, and leaves the navigation to that call. A
-   * failed revoke changes nothing and rejects.
+   * Sign-outs that overlap finish together: the page changes and navigates once, after the last
+   * event has fired, to the last `redirectTo` of a call that succeeded. A failed revoke changes
+   * nothing and rejects.
    *
    * @param options - Where to fire the event and where to go afterwards.
-   * @returns `true` when a session was revoked, `false` when there was none to revoke.
+   * @returns `true` when this call revoked a session.
    * @throws When the session could not be revoked.
    */
   signOut(options?: PageSessionSignOutOptions): Promise<boolean>;
@@ -192,15 +194,8 @@ async function readState(
  * Builds the session of one project. A page uses {@link pageSession}; a test builds its own, with an
  * event target of its own.
  *
- * Answers are ordered by one counter. Every read and every sign-out takes the next number when it
- * starts, so "which is newer" is a comparison of two numbers:
- *
- * - a read publishes only while it is the newest read;
- * - a sign-out that revoked a session outranks every read that started before it answered. If one
- *   of them started after it asked, the user may have signed in meanwhile, so it reads again;
- * - a sign-out that found no session outranks every read, except one that started after it asked
- *   and has already answered;
- * - a failed read says nothing about the session, so it never replaces a sign-out's answer.
+ * Every read, and every sign-out the page shows, takes the next number of one counter, and a read
+ * publishes only while its number is the newest. That is the whole ordering rule.
  *
  * @param project - The project whose session this is.
  * @param events - Where `zitadel-session-changed` arrives.
@@ -215,25 +210,15 @@ export function createPageSession(
   const client = getClient(project).with({ timeoutMs });
   const listeners = new Set<(state: PageSessionState) => void>();
   let state = loadingPageSession;
-  let clock = 0;
-  let newestRead = 0;
-  let answered = 0;
-  let signedOutAt = 0;
-  let running: Promise<void> | undefined;
-  let wake = (): void => {};
-  let replaced = new Promise<void>((resolve) => {
-    wake = resolve;
-  });
+  let version = 0;
+  let reading = false;
+  const waiting: ((state: PageSessionState) => void)[] = [];
 
-  function drop(): void {
-    const waiting = wake;
-    replaced = new Promise<void>((resolve) => {
-      wake = resolve;
-    });
-    running = undefined;
-    waiting();
-  }
-
+  /**
+   * Makes `next` the state and tells the subscribers, unless nothing changed.
+   *
+   * @param next - The new state.
+   */
   function publish(next: PageSessionState): void {
     if (
       next.status === state.status &&
@@ -253,94 +238,72 @@ export function createPageSession(
     }
   }
 
-  function read(quiet = false): void {
-    drop();
-    clock += 1;
-    const ticket = clock;
-    newestRead = ticket;
-    const current: Promise<void> = Promise.resolve()
+  /**
+   * Publishes the newest answer and releases everybody waiting for one.
+   *
+   * @param next - The answer.
+   */
+  function answer(next: PageSessionState): void {
+    reading = false;
+    publish(next);
+    for (const resolve of waiting.splice(0)) {
+      resolve(state);
+    }
+  }
+
+  /**
+   * Resolves with the state once no read is running.
+   *
+   * @returns The newest state.
+   */
+  function newest(): Promise<PageSessionState> {
+    if (!reading) {
+      return Promise.resolve(state);
+    }
+    return new Promise((resolve) => {
+      waiting.push(resolve);
+    });
+  }
+
+  /**
+   * Reads the session. A read that a newer one has overtaken publishes nothing.
+   *
+   * @param quiet - Leaves `isRefreshing` alone, and says nothing when a failed read fails again.
+   * @returns The state once no read is running.
+   */
+  function read(quiet = false): Promise<PageSessionState> {
+    version += 1;
+    const mine = version;
+    reading = true;
+    if (!quiet && state.status !== "loading") {
+      publish({ ...state, isRefreshing: true });
+    }
+    void Promise.resolve()
       .then(() => readState(client, project))
       .then(
         (next) => {
-          if (ticket !== newestRead) {
-            return;
+          if (mine === version) {
+            answer(next);
           }
-          answered = ticket;
-          running = undefined;
-          publish(next);
         },
         (error: unknown) => {
-          if (ticket !== newestRead) {
-            return;
-          }
-          running = undefined;
-          if (ticket < signedOutAt) {
-            publish({ ...state, isRefreshing: false });
+          if (mine !== version) {
             return;
           }
           if (quiet && state.status === "error") {
+            answer(state);
             return;
           }
           const known = state.status !== "loading" && state.status !== "error";
-          publish(
+          answer(
             known
               ? { ...state, error, isRefreshing: false }
               : { status: "error", session: null, error, isRefreshing: false },
           );
         },
       );
-    running = current;
-    if (!quiet && state.status !== "loading") {
-      publish({ ...state, isRefreshing: true });
-    }
+    return newest();
   }
-
-  /**
-   * Drops the answer, which was somebody else's or nobody, and reads again.
-   */
-  function readSignedInSession(): void {
-    drop();
-    publish(loadingPageSession);
-    read();
-  }
-
-  /**
-   * Shows the user as signed out and tells the other tabs, unless a read that started after a
-   * revoke which found no session has already answered.
-   *
-   * @param asked - When the revoke started, on the store's clock.
-   * @param ended - Whether a session was revoked.
-   */
-  function publishSignOut(asked: number, ended: boolean): void {
-    clock += 1;
-    if (ended) {
-      const overlapped = newestRead > asked;
-      newestRead = clock;
-      drop();
-      signedOutAt = clock;
-      publish(signedOutState);
-      SessionBroadcast.shared()?.announce("signed-out");
-      if (overlapped) {
-        read();
-      }
-      return;
-    }
-    if (answered > asked) {
-      return;
-    }
-    if (newestRead < asked) {
-      newestRead = clock;
-      drop();
-    }
-    signedOutAt = clock;
-    publish({ ...signedOutState, isRefreshing: running !== undefined });
-  }
-
-  /**
-   * The call that will navigate, where it will go and what it waits for first. A later call leaves
-   * its `redirectTo` here, since navigating now could cancel a request of its own.
-   */
-  let leaving: { redirectTo: string | undefined; waitFor: Promise<unknown>[] } | undefined;
 
   /**
    * Fires `zitadel-signout` from the caller's element, or from `document` if it has none on the page.
@@ -356,42 +319,69 @@ export function createPageSession(
     });
   }
 
-  /**
-   * The sign-outs that share the revoke in flight.
-   */
-  let callers: PageSessionSignOutOptions[] = [];
+  const revoke = once(() => revokeSession(client, project));
+  let lastRevoke: Promise<boolean> | undefined;
 
   /**
-   * Revokes the session and fires the events of the sign-outs that asked for it. It resolves with
-   * `shown` still running: the page shows signed out only once the listeners are done, and a
-   * listener that signs out too must not wait for that.
+   * How many sign-outs have not finished firing their event.
    */
-  const revoke = once(async () => {
-    clock += 1;
-    const asked = clock;
-    const mine: PageSessionSignOutOptions[] = [];
-    callers = mine;
-    const ended = await revokeSession(client, project);
-    const firing = mine.filter((caller, index) => caller.always || (ended && index === 0));
-    const shown = Promise.all(firing.map(fire))
-      .then(() => undefined)
-      .finally(() => {
-        publishSignOut(asked, ended);
-      });
-    shown.catch(() => {});
-    return { ended, shown };
-  });
+  let active = 0;
 
-  async function newest(): Promise<PageSessionState> {
-    while (running) {
-      await Promise.race([running, replaced]);
+  /**
+   * What the sign-outs that overlap add up to. `asked` is the counter when the first one started, and
+   * `finished` settles once the last one is done.
+   */
+  let batch = newBatch();
+
+  /**
+   * Starts counting a new batch of sign-outs.
+   *
+   * @returns The empty batch.
+   */
+  function newBatch() {
+    let done = (): void => {};
+    const finished = new Promise<void>((resolve) => {
+      done = resolve;
+    });
+    return {
+      asked: version,
+      ended: false,
+      succeeded: false,
+      redirectTo: "",
+      finished,
+      done,
+    };
+  }
+
+  /**
+   * Ends a batch of sign-outs: tells the other tabs, shows the user as signed out and navigates. If a
+   * read started meanwhile, somebody may have signed in again, so the server is asked once more.
+   */
+  function finish(): void {
+    const { asked, ended, succeeded, redirectTo } = batch;
+    if (!succeeded) {
+      return;
     }
-    return state;
+    const leaving = redirectTo !== "" && leavesDocument(redirectTo);
+    const raced = version !== asked;
+    if (!leaving && (ended || !raced)) {
+      version += 1;
+      answer(signedOutState);
+    }
+    if (ended) {
+      SessionBroadcast.shared()?.announce("signed-out");
+    }
+    if (raced && !leaving) {
+      void read(true);
+    }
+    if (redirectTo) {
+      window.location.href = redirectTo;
+    }
   }
 
   events.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, () => {
-    if (clock > 0) {
-      read();
+    if (version > 0) {
+      void read();
     }
   });
 
@@ -403,51 +393,47 @@ export function createPageSession(
         listeners.delete(listener);
       };
     },
-    refresh() {
-      read();
-      return newest();
-    },
+    refresh: () => read(),
     settled() {
-      if ((state.status === "loading" || state.status === "error") && !running) {
-        read(true);
+      if (!reading && (state.status === "loading" || state.status === "error")) {
+        return read(true);
       }
       return newest();
     },
-    revalidate() {
-      if (!running) {
-        read(true);
-      }
-      return newest();
-    },
+    revalidate: () => (reading ? newest() : read(true)),
     signedIn() {
-      readSignedInSession();
-      return newest();
+      SessionBroadcast.shared()?.announce("signed-in");
+      publish(loadingPageSession);
+      return read();
     },
     async signOut(options = {}) {
-      const pending = revoke();
-      callers.push(options);
-      const shown = pending.then((run) => run.shown);
-      shown.catch(() => {});
-      if (leaving) {
-        const first = leaving;
-        first.waitFor.push(Promise.allSettled([shown]));
-        const { ended } = await pending;
-        first.redirectTo = options.redirectTo || first.redirectTo;
-        return ended;
+      const opened = active === 0;
+      if (opened) {
+        batch = newBatch();
       }
-      const first = { redirectTo: options.redirectTo, waitFor: [shown] as Promise<unknown>[] };
-      leaving = first;
+      const mine = batch;
+      active += 1;
       let ended: boolean;
       try {
-        ({ ended } = await pending);
-        for (const work of first.waitFor) {
-          await work;
+        const run = revoke();
+        const first = run !== lastRevoke;
+        lastRevoke = run;
+        ended = (await run) && first;
+        batch.succeeded = true;
+        batch.ended ||= ended;
+        batch.redirectTo = options.redirectTo || batch.redirectTo;
+        if (ended || options.always) {
+          await fire(options);
         }
       } finally {
-        leaving = undefined;
+        active -= 1;
+        if (active === 0) {
+          finish();
+          mine.done();
+        }
       }
-      if (first.redirectTo) {
-        window.location.href = first.redirectTo;
+      if (opened) {
+        await mine.finished;
       }
       return ended;
     },

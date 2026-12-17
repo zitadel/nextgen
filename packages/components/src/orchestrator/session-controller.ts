@@ -5,6 +5,7 @@ import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 
 import type { resolveApi } from "./resolve-api.js";
 import { emit } from "../internal/emit.js";
+import { isHttpUrl, REFUSED } from "../internal/sign-out-target.js";
 import { type PageSession, type PageSessionState, pageSession } from "../session/page-session.js";
 
 type Resolved = ReturnType<typeof resolveApi>;
@@ -80,10 +81,9 @@ export class SessionController implements ReactiveController {
   private reported: unknown = null;
 
   /**
-   * Whether the host's own sign-out is running. The host decides what it shows until that ends,
-   * since it may be about to leave the page or to explain why it cannot.
+   * Whether the host keeps what it shows, to explain a `post-sign-out-url` it refused to open.
    */
-  private signingOut = false;
+  private refused = false;
 
   /**
    * Drops the error shown once another tab has changed the session. The page session reads again
@@ -165,19 +165,6 @@ export class SessionController implements ReactiveController {
   }
 
   /**
-   * Shows what the page session says, once the host's own sign-out is over and the host stays on
-   * the page. That is signed out, unless the user signed in again meanwhile.
-   */
-  showSession(): void {
-    if (this.page) {
-      this.apply(this.page.getState());
-    } else {
-      this.clearIdentity();
-    }
-    this.host.requestUpdate();
-  }
-
-  /**
    * Forgets the identity the last read named, so a host that renders only for
    * a signed-in visitor stops rendering once the session is revoked.
    */
@@ -190,46 +177,44 @@ export class SessionController implements ReactiveController {
 
   /**
    * Signs out through the page session of the host's project, which fires `zitadel-signout` from the
-   * host and navigates to `redirectTo`. A failure is shown on the host.
+   * host and navigates. A `redirectTo` that may not be opened still signs out, and is shown as the
+   * error; a failure is shown too.
    *
-   * @param redirectTo - Where to go once signed out, already checked to be safe to open.
-   * @returns `false` when the session could not be revoked.
+   * @param redirectTo - Where to go once signed out, or `""` to stay.
+   * @returns Whether `redirectTo` was refused after a sign-out that succeeded.
    */
-  async signOut(redirectTo?: string): Promise<boolean> {
+  async signOut(redirectTo: string): Promise<boolean> {
+    const allowed = isHttpUrl(redirectTo);
     this.loading = true;
     this.errorMessage = "";
+    this.refused = !allowed;
     this.host.requestUpdate();
-    this.signingOut = true;
     try {
       await pageSession(this.resolve().project).signOut({
-        redirectTo,
+        redirectTo: redirectTo && allowed ? redirectTo : undefined,
         target: this.host,
         detail: { display: this.display, identifier: this.identifier },
         always: true,
       });
-      return true;
     } catch (error) {
-      this.signingOut = false;
-      if (this.page) {
-        this.apply(this.page.getState());
-      }
+      this.refused = false;
       const detail = sessionErrorDetail(error, "signout");
       this.errorMessage = detail.message;
       void emit(this.host, "zitadel-session-error", detail);
       return false;
     } finally {
-      this.signingOut = false;
       this.loading = false;
       this.host.requestUpdate();
     }
+    if (this.refused) {
+      this.errorMessage = REFUSED;
+    }
+    return this.refused;
   }
 
   /**
    * Subscribes to the page session of the host's project and shows its answer, unless the host is
-   * detached, already subscribed or has no project yet. The answer is checked again quietly: a
-   * loud refresh would set `isRefreshing` for the hooks, and an app that hides the element while
-   * refreshing would mount it forever. A retry of a failed read that fails again publishes nothing,
-   * so that failure is reported here.
+   * detached, already subscribed or has no project yet.
    */
   private attach(): void {
     if (!this.host.isConnected || this.page) {
@@ -242,17 +227,11 @@ export class SessionController implements ReactiveController {
       return;
     }
     this.page = page;
-    this.reported = page.getState().error;
+    this.reported = null;
     this.unsubscribe = page.subscribe((state) => {
       this.apply(state);
     });
-    const failedBefore = page.getState().status === "error";
-    void page.revalidate().then(() => {
-      if (failedBefore && this.page === page) {
-        this.reported = null;
-        this.apply(page.getState());
-      }
-    });
+    void page.revalidate();
     this.apply(page.getState());
   }
 
@@ -262,7 +241,7 @@ export class SessionController implements ReactiveController {
    * @param state - The page session's state.
    */
   private apply(state: PageSessionState): void {
-    if (this.signingOut) {
+    if (this.refused) {
       return;
     }
     if (state.status === "authenticated") {

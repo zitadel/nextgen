@@ -1,7 +1,5 @@
 import { css, html, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
-import { leavesDocument } from "../internal/leaves-document.js";
-import { isHttpUrl, REFUSED } from "../internal/sign-out-target.js";
 import { property } from "../internal/property.js";
 
 import { resolveApi } from "./resolve-api.js";
@@ -128,26 +126,14 @@ export class ZitadelSession extends ZitadelSurface {
   }
 
   /**
-   * Signs out through the page session, which also navigates to `postSignOutUrl`; a failure stays
-   * put. A refused `postSignOutUrl` still signs out and is shown as the error message.
+   * Signs out. A refused `postSignOutUrl` is shown as the error message.
    *
    * @returns Once the sign-out has settled and any navigation has started.
    */
   private async doLogout(): Promise<void> {
-    const target = this.postSignOutUrl;
-    const allowed = isHttpUrl(target);
-    if (!(await this.session.signOut(target && allowed ? target : undefined))) {
-      return;
-    }
-    if (target && !allowed) {
-      this.session.errorMessage = REFUSED;
+    if (await this.session.signOut(this.postSignOutUrl)) {
       this.session.clearIdentity();
-      return;
     }
-    if (target && leavesDocument(target)) {
-      return;
-    }
-    this.session.showSession();
   }
 
   private handleLogout(event: Event): void {

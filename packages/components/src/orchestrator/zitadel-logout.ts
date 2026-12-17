@@ -5,8 +5,6 @@ import { initialOf, pageLanguage } from "../internal/text-case.js";
 
 import { applyBaseTokens, applyBrandingTokens } from "./branding-to-tokens.js";
 import { resolveApi } from "./resolve-api.js";
-import { leavesDocument } from "../internal/leaves-document.js";
-import { isHttpUrl, REFUSED } from "../internal/sign-out-target.js";
 import { SessionController } from "./session-controller.js";
 import { ZitadelConfigured, stampTheme } from "./surface.js";
 import { ThemeController, type ThemeMode } from "./theme-controller.js";
@@ -323,32 +321,17 @@ export class ZitadelLogout extends ZitadelConfigured {
   }
 
   /**
-   * Signs out through the page session, which also navigates to `postSignOutUrl`. A refused
-   * `postSignOutUrl` still signs out and is shown in the open menu; a projected template has nowhere
+   * Signs out. A refused `postSignOutUrl` is shown in the open menu; a projected template has nowhere
    * to show it, so it stops rendering.
    *
    * @returns Once the sign-out has settled and any navigation has started.
    */
   private async doLogout(): Promise<void> {
-    const target = this.postSignOutUrl;
-    const allowed = isHttpUrl(target);
-    if (!(await this.session.signOut(target && allowed ? target : undefined))) {
-      return;
+    const refused = await this.session.signOut(this.postSignOutUrl);
+    this.open = refused || this.session.errorMessage !== "";
+    if (refused && this.templateMode) {
+      this.session.clearIdentity();
     }
-    this.open = false;
-    if (target && !allowed) {
-      this.session.errorMessage = REFUSED;
-      this.open = true;
-      if (this.templateMode) {
-        this.session.clearIdentity();
-        this.projectTemplate();
-      }
-      return;
-    }
-    if (target && leavesDocument(target)) {
-      return;
-    }
-    this.session.showSession();
     this.projectTemplate();
   }
 

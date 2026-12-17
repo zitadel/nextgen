@@ -9675,13 +9675,13 @@
             },
             {
               "kind": "field",
-              "name": "signingOut",
+              "name": "refused",
               "type": {
                 "text": "boolean"
               },
               "privacy": "private",
               "default": "false",
-              "description": "Whether the host's own sign-out is running. The host decides what it shows until that ends,\nsince it may be about to leave the page or to explain why it cannot."
+              "description": "Whether the host keeps what it shows, to explain a `post-sign-out-url` it refused to open."
             },
             {
               "kind": "field",
@@ -9773,16 +9773,6 @@
             },
             {
               "kind": "method",
-              "name": "showSession",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "description": "Shows what the page session says, once the host's own sign-out is over and the host stays on\nthe page. That is signed out, unless the user signed in again meanwhile."
-            },
-            {
-              "kind": "method",
               "name": "clearIdentity",
               "return": {
                 "type": {
@@ -9802,14 +9792,13 @@
               "parameters": [
                 {
                   "name": "redirectTo",
-                  "optional": true,
                   "type": {
                     "text": "string"
                   },
-                  "description": "Where to go once signed out, already checked to be safe to open."
+                  "description": "Where to go once signed out, or `\"\"` to stay."
                 }
               ],
-              "description": "Signs out through the page session of the host's project, which fires `zitadel-signout` from the\nhost and navigates to `redirectTo`. A failure is shown on the host."
+              "description": "Signs out through the page session of the host's project, which fires `zitadel-signout` from the\nhost and navigates. A `redirectTo` that may not be opened still signs out, and is shown as the\nerror; a failure is shown too."
             },
             {
               "kind": "method",
@@ -9820,7 +9809,7 @@
                   "text": "void"
                 }
               },
-              "description": "Subscribes to the page session of the host's project and shows its answer, unless the host is\ndetached, already subscribed or has no project yet. The answer is checked again quietly: a\nloud refresh would set `isRefreshing` for the hooks, and an app that hides the element while\nrefreshing would mount it forever. A retry of a failed read that fails again publishes nothing,\nso that failure is reported here."
+              "description": "Subscribes to the page session of the host's project and shows its answer, unless the host is\ndetached, already subscribed or has no project yet."
             },
             {
               "kind": "method",
@@ -12334,7 +12323,7 @@
                   "text": ""
                 }
               },
-              "description": "Signs out through the page session, which also navigates to `postSignOutUrl`. A refused\n`postSignOutUrl` still signs out and is shown in the open menu; a projected template has nowhere\nto show it, so it stops rendering."
+              "description": "Signs out. A refused `postSignOutUrl` is shown in the open menu; a projected template has nowhere\nto show it, so it stops rendering."
             },
             {
               "kind": "method",
@@ -12600,7 +12589,7 @@
                   "text": ""
                 }
               },
-              "description": "Signs out through the page session, which also navigates to `postSignOutUrl`; a failure stays\nput. A refused `postSignOutUrl` still signs out and is shown as the error message."
+              "description": "Signs out. A refused `postSignOutUrl` is shown as the error message."
             },
             {
               "kind": "method",
@@ -13419,7 +13408,7 @@
               "name": "settings"
             }
           ],
-          "description": "Builds the session of one project. A page uses pageSession; a test builds its own, with an\nevent target of its own.\n\nAnswers are ordered by one counter. Every read and every sign-out takes the next number when it\nstarts, so \"which is newer\" is a comparison of two numbers:\n\n- a read publishes only while it is the newest read;\n- a sign-out that revoked a session outranks every read that started before it answered. If one\n  of them started after it asked, the user may have signed in meanwhile, so it reads again;\n- a sign-out that found no session outranks every read, except one that started after it asked\n  and has already answered;\n- a failed read says nothing about the session, so it never replaces a sign-out's answer."
+          "description": "Builds the session of one project. A page uses pageSession; a test builds its own, with an\nevent target of its own.\n\nEvery read, and every sign-out the page shows, takes the next number of one counter, and a read\npublishes only while its number is the newest. That is the whole ordering rule."
         },
         {
           "kind": "function",

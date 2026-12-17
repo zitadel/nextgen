@@ -408,7 +408,7 @@ describe("PageSession.signOut()", () => {
     const meanwhile = session.getState().status;
     read.release("signed-in");
 
-    expect([meanwhile, (await refreshed).status]).toEqual(["unauthenticated", "authenticated"]);
+    expect([meanwhile, (await refreshed).status]).toEqual(["loading", "authenticated"]);
   });
 
   it("stays signed out without an error when the read that was running fails", async ({
@@ -422,6 +422,7 @@ describe("PageSession.signOut()", () => {
     const refreshed = session.refresh();
     await read.arrived;
 
+    backend.answer("signed-out");
     revoke.release("signed-out");
     await call;
     read.release("failure");

@@ -46,7 +46,7 @@ const PAGE = "http://localhost/settings";
  * The file's one `document`. The page's session store listens on the document it first saw, so
  * every test hands it the same one.
  */
-const page = Object.assign(new EventTarget(), { baseURI: PAGE });
+const page = Object.assign(new EventTarget(), { baseURI: PAGE, URL: PAGE });
 
 /**
  * `it` on a page, signed in as Bob: a `window` whose location is a plain object, so an assignment
