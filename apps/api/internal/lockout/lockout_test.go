@@ -104,3 +104,33 @@ func TestCheck(t *testing.T) {
 		})
 	}
 }
+
+func TestCheckRefusesInputItCannotRead(t *testing.T) {
+	flow := func(edit func(*Flow)) Input {
+		f := passwordOnly()
+		edit(&f)
+		return Input{Flows: []Flow{f}, Schemas: map[string]Schema{"human-user": both()}, UserKinds: []UserKind{sarah}}
+	}
+	tests := map[string]Input{
+		"a flow with no schema":   flow(func(f *Flow) { f.Schema = "" }),
+		"a flow starting nowhere": flow(func(f *Flow) { f.Entry = "missing" }),
+		"a move to a missing step": flow(func(f *Flow) {
+			f.Steps["password"] = Step{Moves: []Move{{Kind: "submit", Needs: "password", To: "missing"}}}
+		}),
+		"a move needing a typo": flow(func(f *Flow) {
+			f.Steps["password"] = Step{Moves: []Move{{Kind: "submit", Needs: "pasword", To: "done"}}}
+		}),
+		"a move with no kind":        flow(func(f *Flow) { f.Steps["password"] = Step{Moves: []Move{{Needs: "password", To: "done"}}} }),
+		"a flow that never finishes": flow(func(f *Flow) { f.Steps["done"] = Step{} }),
+		"a schema enabling a typo":   {Schemas: map[string]Schema{"human-user": {Methods: []string{"pasword"}}}},
+		"users holding a typo":       {UserKinds: []UserKind{{Schema: "human-user", Has: []string{"pasword"}, Count: 1}}},
+		"a user kind with no users":  {UserKinds: []UserKind{{Schema: "human-user", Has: []string{"password"}}}},
+		"a user kind with no schema": {UserKinds: []UserKind{{Has: []string{"password"}, Count: 1}}},
+	}
+	for name, input := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := Check(t.Context(), input)
+			require.Error(t, err)
+		})
+	}
+}

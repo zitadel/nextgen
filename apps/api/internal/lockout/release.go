@@ -102,6 +102,11 @@ func translateFlow(flow *domain.FlowDefinition, entry, identifier string) Flow {
 			if !ok || !transition.IsCurrentFlow() {
 				continue
 			}
+			// A move into another purpose (register, recovery) makes a new
+			// account or resets one: it is not this user signing in.
+			if transition.Purpose != nil && *transition.Purpose != domain.FlowDefinitionPurposeLogin {
+				continue
+			}
 			to := flow.TransitionTarget(transition)
 			if to == "" {
 				continue

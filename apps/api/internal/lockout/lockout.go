@@ -104,8 +104,65 @@ var prepared = sync.OnceValues(func() (rego.PreparedEvalQuery, error) {
 	).PrepareForEval(context.Background())
 })
 
-// Check runs the rules over input and returns every finding.
+// credentials are the only values Needs and Has may hold besides "nothing".
+var credentials = map[string]bool{"password": true, "passkey": true, "sso": true}
+
+// validate refuses an input the rules would misread. In Rego a missing or
+// misspelled value does not fail a rule, it only stops it from firing, so a
+// broken input would pass silently. Every reference is checked here instead.
+func validate(input Input) error {
+	for _, flow := range input.Flows {
+		if flow.Schema == "" {
+			return fmt.Errorf("lockout: flow %q names no schema", flow.Name)
+		}
+		if _, ok := flow.Steps[flow.Entry]; !ok {
+			return fmt.Errorf("lockout: flow %q starts at %q, which it does not have", flow.Name, flow.Entry)
+		}
+		finishes := false
+		for name, step := range flow.Steps {
+			finishes = finishes || step.Complete
+			for _, move := range step.Moves {
+				if _, ok := flow.Steps[move.To]; !ok {
+					return fmt.Errorf("lockout: flow %q step %q moves to %q, which it does not have", flow.Name, name, move.To)
+				}
+				if move.Needs != "nothing" && !credentials[move.Needs] {
+					return fmt.Errorf("lockout: flow %q step %q has a move that needs %q", flow.Name, name, move.Needs)
+				}
+				if move.Kind == "" {
+					return fmt.Errorf("lockout: flow %q step %q has a move with no kind", flow.Name, name)
+				}
+			}
+		}
+		if !finishes {
+			return fmt.Errorf("lockout: flow %q has no finishing step", flow.Name)
+		}
+	}
+	for objectType, schema := range input.Schemas {
+		for _, method := range schema.Methods {
+			if !credentials[method] {
+				return fmt.Errorf("lockout: schema %q enables %q", objectType, method)
+			}
+		}
+	}
+	for _, kind := range input.UserKinds {
+		if kind.Schema == "" || kind.Count <= 0 {
+			return fmt.Errorf("lockout: a user kind has no schema or no users: %+v", kind)
+		}
+		for _, held := range kind.Has {
+			if !credentials[held] {
+				return fmt.Errorf("lockout: users of %q hold %q", kind.Schema, held)
+			}
+		}
+	}
+	return nil
+}
+
+// Check runs the rules over input and returns every finding. It fails,
+// rather than finding nothing, when the input is not complete.
 func Check(ctx context.Context, input Input) ([]Finding, error) {
+	if err := validate(input); err != nil {
+		return nil, err
+	}
 	query, err := prepared()
 	if err != nil {
 		return nil, fmt.Errorf("lockout: compile rules: %w", err)

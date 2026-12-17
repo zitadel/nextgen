@@ -46,7 +46,6 @@ func TestFromRelease_DefaultLogin(t *testing.T) {
 	assert.Equal(t, map[string]lockout.Step{
 		"identifier": {Moves: []lockout.Move{
 			{Kind: "submit", Needs: "nothing", NeedsFields: []string{"email"}, To: "password"},
-			{Kind: "navigate", Needs: "nothing", To: "register"},
 		}},
 		"password": {Moves: []lockout.Move{{Kind: "submit", Needs: "password", To: "done"}}},
 		"register": {Moves: []lockout.Move{
