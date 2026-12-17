@@ -12570,7 +12570,7 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "Promise<void>"
+                  "text": ""
                 }
               },
               "description": "Signs out through the page session, which also navigates to `postSignOutUrl`; a failure stays\nput. A refused `postSignOutUrl` still signs out and is shown as the error message."
@@ -13421,6 +13421,14 @@
         }
       ],
       "exports": [
+        {
+          "kind": "js",
+          "name": "isHttpUrl",
+          "declaration": {
+            "name": "isHttpUrl",
+            "module": "../internal/sign-out-target.js"
+          }
+        },
         {
           "kind": "js",
           "name": "loadingPageSession",

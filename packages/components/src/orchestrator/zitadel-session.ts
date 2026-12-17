@@ -130,6 +130,8 @@ export class ZitadelSession extends ZitadelSurface {
   /**
    * Signs out through the page session, which also navigates to `postSignOutUrl`; a failure stays
    * put. A refused `postSignOutUrl` still signs out and is shown as the error message.
+   *
+   * @returns Once the sign-out has settled and any navigation has started.
    */
   private async doLogout(): Promise<void> {
     const target = this.postSignOutUrl;

@@ -1,5 +1,5 @@
 import { getZitadelConfig } from "@zitadel/api/config";
-import { pageSession } from "@zitadel/components/session";
+import { isHttpUrl, pageSession } from "@zitadel/components/session";
 
 import { onPage } from "./hooks/store.js";
 import { ZitadelRuntimeError } from "./runtime-error.js";
@@ -23,13 +23,6 @@ export interface ZitadelSignOutOptions {
    * the page URL without checking it. When unset or empty, the page stays where it is.
    */
   redirectTo?: string;
-}
-
-/**
- * Whether `target` is an `http:` or `https:` URL once resolved against `base`.
- */
-function isHttpUrl(target: string, base: string): boolean {
-  return URL.canParse(target, base) && /^https?:$/.test(new URL(target, base).protocol);
 }
 
 /**
@@ -80,7 +73,7 @@ export async function signOut(options: ZitadelSignOutOptions = {}): Promise<void
   }
 
   const { redirectTo } = options;
-  if (redirectTo && !isHttpUrl(redirectTo, document.baseURI)) {
+  if (redirectTo && !isHttpUrl(redirectTo)) {
     throw new ZitadelRuntimeError(
       "E_ZITADEL_NAVIGATION_REFUSED",
       "signOut() refused to navigate: redirectTo must use http or https.",

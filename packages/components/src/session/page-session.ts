@@ -3,6 +3,8 @@ import { AuthUnauthorizedError, SessNotFoundError } from "@zitadel/api/generated
 
 import { SessionBroadcast } from "./broadcast.js";
 import { emit } from "../internal/emit.js";
+
+export { isHttpUrl } from "../internal/sign-out-target.js";
 import { getSession, revokeSession, type SessionIdentity } from "../orchestrator/api-client.js";
 
 /**
@@ -273,12 +275,22 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
     }
   }
 
+  /**
+   * Drops the answer, which was somebody else's or nobody, and reads again.
+   */
   function readSignedInSession(): void {
     drop();
     publish(loadingPageSession);
     read();
   }
 
+  /**
+   * Shows the user as signed out and tells the other tabs, unless a read that started after a
+   * revoke which found no session has already answered.
+   *
+   * @param asked - When the revoke started, on the store's clock.
+   * @param ended - Whether a session was revoked.
+   */
   function publishSignOut(asked: number, ended: boolean): void {
     clock += 1;
     if (ended) {
@@ -304,14 +316,30 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
     publish({ ...signedOutState, isRefreshing: running !== undefined });
   }
 
+  /**
+   * One revoke and what hangs off it: the server's answer, the work of the event's listeners, and
+   * the moment the page shows the user as signed out.
+   */
   type Revoke = {
     answered: Promise<boolean>;
     listeners: Promise<void>[];
     shown: Promise<void>;
   };
+  /**
+   * The revoke waiting for the server, which calls made meanwhile share.
+   */
   let revoking: Revoke | undefined;
+  /**
+   * The call that will navigate, where it will go and what it waits for first.
+   */
   let leaving: { redirectTo: string | undefined; waitFor: Promise<unknown>[] } | undefined;
 
+  /**
+   * Fires `zitadel-signout` from the caller's element, or from `document` if it has none on the page.
+   *
+   * @param options - The sign-out the event belongs to.
+   * @returns Once the listeners' work is done, or has taken too long.
+   */
   function fire(options: PageSessionSignOutOptions): Promise<void> {
     const { target } = options;
     const host = !target || (target instanceof Node && !target.isConnected) ? document : target;
@@ -320,6 +348,13 @@ export function createPageSession(project: PageSessionProject, events: EventTarg
     });
   }
 
+  /**
+   * Starts a revoke, or joins the one waiting for the server. The page shows signed out only after
+   * the event has fired and its listeners are done.
+   *
+   * @param options - The sign-out asking for the revoke.
+   * @returns The revoke.
+   */
   function revoke(options: PageSessionSignOutOptions): Revoke {
     if (revoking) {
       const shared = revoking;
