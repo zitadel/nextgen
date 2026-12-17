@@ -1,0 +1,32 @@
+---
+title: Deploys and revisions
+description: What a deploy makes live, how revisions keep what users run stable, and how to roll back by deploying earlier files.
+---
+
+A deploy makes the files in `.zitadel/` what your project serves on its primary [origins](/docs/concepts/origins-and-previews). It is how an edit to your configuration reaches users. The [deploy guide](/docs/guides/deploy) has the commands.
+
+## One step, all or nothing
+
+`zitadel deploy` sends every file in `.zitadel/` at once. The project then serves all of them, or the deploy fails and the project serves what it served before. A file you removed is no longer served. A login flow and the schema it names therefore always go live together.
+
+A deploy also records a message saying why, the commit the files came from (`git_sha`), and whether the files had uncommitted changes (`git_dirty`).
+
+## Revisions
+
+Each schema, login flow, policy, identity provider connection, application, branding and OAuth setting has revisions. A revision never changes. When you deploy a file, the server compares it with the revisions the project holds of the same resource: a match reuses that revision, and new content gets a new one.
+
+What the project serves as a whole has a revision too: `sha256:` and 64 hex digits, a digest of the resource revisions it serves. Deploying unchanged files serves the same revision and changes nothing.
+
+Users keep the schema revision they were created with until you [migrate them](/docs/guides/migrate-user-schema).
+
+## What a running sign-in sees
+
+A sign-in stays on the configuration it started with, even if a deploy lands meanwhile. The next sign-in gets the new configuration. A request with no origin, such as the CLI's or your backend's, and the console get what the primary origins serve. Before the first deploy they are refused (`rel.no_default`).
+
+A deploy freezes the project's [variables](/docs/concepts/repo-config#variables) with it. A changed variable reaches users with the next deploy.
+
+## Rollback
+
+Your repository holds the history. To roll back, deploy the earlier files, for example after `git revert`. Because matching content reuses its revision, the project serves the same revisions it served then. A rollback changes only configuration: users keep their data and schema revision.
+
+Every origin of a project shares the same users and sessions. Users that must stay apart, such as staging's, belong in a second project: a separate [environment](/docs/concepts/repo-config#environments).

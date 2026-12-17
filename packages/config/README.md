@@ -27,7 +27,7 @@ Versioned Zitadel local config schemas and defaults — the contract behind the
 how to edit it (`defaults/README-schemas.md`, `README-flows.md`,
 `README-policies.md`, `README-branding.md` in this package become those
 files). Those files are
-yours to edit; `zitadel deploy` publishes them to the server as a release,
+yours to edit; `zitadel deploy` publishes them to the server in one step,
 and edits publish new revisions rather than mutating state in place.
 
 ## Node-only bootstrap documents

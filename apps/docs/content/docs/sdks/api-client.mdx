@@ -86,8 +86,8 @@ The package has no root export; import from its subpaths:
 A paged list method returns one page and its `next_page_token`. Each one also carries `items()`, `pages()` and `all()`, which take the same arguments and follow the cursor for you:
 
 ```ts
-for await (const deployment of api.listDeployments.items({ project_id })) {
-  if (deployment.status === "live") break; // later pages are never fetched
+for await (const event of api.listEvents.items({ project_id })) {
+  if (event.event_type === "user.created") break; // later pages are never fetched
 }
 
 const schemas = await api.listSchemas.all({ project_id, limit: 100 });

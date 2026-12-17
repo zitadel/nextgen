@@ -89,7 +89,7 @@ With `"mfa_enabled": true` a sign-in completes only when its checks prove two
 factor types: a password and a passkey, or a passkey that verified the user
 with its PIN or biometric check. A password alone, a passkey without that
 check, and an external sign-in alone do not complete. The login then stays on its step and shows that more verification is needed. A sign-in follows the policy of the
-release it started under. A token refresh and a session read do not evaluate
+configuration it started under. A token refresh and a session read do not evaluate
 the policy yet.
 
 `factor_enrollment.json` is the factor enrollment policy:
@@ -107,7 +107,7 @@ the policy yet.
 | `first_enrollment` | Whether a user needs an administrator to enroll the first method of a factor type. `none`: the user needs no administrator. | `none` |
 | `factor_enrollment_link_seconds` | How many seconds an enrollment link is valid after an administrator issues it. | 1 to 2147483647 |
 
-With `"mfa_enabled": true`, a release is refused unless all of these hold:
+With `"mfa_enabled": true`, a deploy is refused unless all of these hold:
 
 - `factor_enrollment.json` sets `first_enrollment`.
 - Every user schema that enables `password`, `passkey` or `sso` in
@@ -142,10 +142,9 @@ for the factor enrollment policy yet.
 
 Edit the file, then run `zitadel deploy --dry-run` to see the change and
 `zitadel deploy` to publish it. A password set from then on is checked
-against the policy of the deployed release. Sign-ins, sign-ups and API calls
-from your app get the release that serves their origin, a preview URL
-included. The console and callers with no origin, such as the CLI, get your
-newest primary deployment's. Passwords already stored are not checked again.
+against the policy the project serves: sign-ins, sign-ups and API calls from
+your app, the console, and callers with no origin, such as the CLI, all get
+it. Passwords already stored are not checked again.
 
 Your editor validates the file against `.zitadel/meta/policy.json`, and
 `zitadel deploy` refuses an unknown setting, a value outside its bounds or a
@@ -257,9 +256,8 @@ in `facts.completed_factors`, in the form an attempt returns them:
   the `code` `att.unmet_authentication_requirements` when the checks hold a
   password, a passkey or an `sso` check.
 
-`zitadel policy test --release <id>` runs the same cases against the policy a
-release pins. Test the files before `zitadel preview` or `deploy`: a pull
-request's `preview` applies its policy on that pull request's preview URLs, and
-`deploy` on your app and for your backend. In CI, run the test in the
-pull-request job before `preview`. Without a policy, the cases run against
+`zitadel policy test --live` runs the same cases against the policy the
+project serves. Test the files before `zitadel deploy`, which applies the
+policy to your app and your backend. In CI, run the test in the pull-request
+job, before the job that deploys. Without a policy, the cases run against
 none, which shows what would get through.

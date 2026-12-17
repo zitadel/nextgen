@@ -12,14 +12,14 @@ application, not in this template.
 2. `zitadel deploy --dry-run` — validates the template (LiquidJS parse, banned
    patterns, the required `{% mandatory_gates %}` tag) and shows the diff
    against what is live, without publishing anything.
-3. `zitadel deploy` — builds `.zitadel/` into an immutable release and makes it
-   live. A login that starts after the deploy uses the new release. A login
-   already open keeps the release it started with.
+3. `zitadel deploy` — applies `.zitadel/` in one step and makes it live. A
+   login that starts after the deploy uses the new configuration. A login
+   already open keeps the configuration it started with.
 
-A deploy of changed content publishes a new immutable release; there is no
-in-place update. Unchanged content is deduplicated and reuses the existing
-release rather than publishing another. Roll back a deployment with
-`zitadel deployment rollback`.
+A deploy of changed content publishes a new immutable revision; there is no
+in-place update. Content the project already holds reuses its revision
+rather than publishing another. To roll back, deploy the earlier files, for
+example after `git revert`.
 
 ## Rules of the template
 

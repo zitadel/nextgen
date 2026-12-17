@@ -6,9 +6,9 @@ description: Publish and read the settings an operation is checked against, such
 A policy holds the settings a project's operation is checked against, for
 example the minimum length a new password must have. A project has at most one
 policy of each name, and each publish creates an immutable revision. An operation is
-checked against the revision the deployed [release](/docs/reference/api/releases)
-pins, from the next time it runs. Under a release that pins no policy, the
-operation is not checked. Settings left out are off: Zitadel applies no
+checked against the revision the project [serves](/docs/reference/api/configuration),
+from the next time it runs. When the project serves no policy of that name,
+the operation is not checked. Settings left out are off: Zitadel applies no
 defaults.
 
 [Test a policy](/docs/guides/test-policies) checks what a policy decides before

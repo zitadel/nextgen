@@ -34,10 +34,10 @@ The common workflow:
 3. Run `zitadel deploy` to publish it.
 
 Every deploy of an edited flow definition publishes a new immutable
-revision, and the deployed release pins it. Earlier revisions stay
-readable by id, but only the pinned one is served. A login that pins the
+revision, and the deploy makes it the live one. Earlier revisions stay
+readable by id, but only the live one is served. A login that pins the
 flow definition's name serves that revision. A login without a pin serves
-the project default: of the flow definitions the release pins, the newest
+the project default: of the flow definitions the project serves, the newest
 unscoped one for its purpose, whatever its name, so revising a flow
 definition can make it the project default.
 
@@ -266,7 +266,7 @@ unless it should become the project default.
 ## Warnings when MFA is required
 
 With `"mfa_enabled": true` in the `authentication` policy, `deploy`,
-`deploy --dry-run`, `preview`, `release create` and `doctor` warn about each flow
+`deploy --dry-run` and `doctor` warn about each flow
 with a transition that ends it without a passkey action. The warning names the
 step and the action or outcome, such as `"skip" on step "passkey"`. The command
 still succeeds. Only that last transition is checked: a user who used a passkey
@@ -285,9 +285,9 @@ follows exactly one flow definition. Which one:
   whatever its `audience`; an unknown name or wrong purpose surfaces as
   a startup error in the widget.
 - **By the project default** — without `flowName`, the server serves the
-  project default: of the flow definitions the deployed release pins, the
+  project default: of the flow definitions the project serves, the
   newest that serves the requested purpose and has no `audience`. Only the
-  pinned revision counts, so adding an `audience` to a flow definition takes
+  live revision counts, so adding an `audience` to a flow definition takes
   it out of the running once you deploy.
 
 `audience.app_ids` / `audience.team_ids` select a flow definition only

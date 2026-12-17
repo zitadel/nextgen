@@ -107,9 +107,9 @@ tools, one tool per operation ([ADR 092](../adrs/092-mcp-server.md)).
 - An operation an application's backend calls while a user signs in is never
   a tool. One whose response carries a credential is a tool whose description
   says so: `publishApplication`, `createInvitation` and `createProjectClaim`.
-  `buildRelease` is no tool either: its input alone, the files of
-  `.zitadel/`, outweighs what a tool may cost every session. An agent
-  publishes each kind of config with its own tool and calls `createRelease`.
+  `setConfiguration` is listed only where the endpoint's URL names its set,
+  `set_configuration`: its input alone, the files of `.zitadel/`, outweighs
+  what a tool may cost every session.
 - A tool that deletes, revokes, rolls back or deploys asks the person at the
   client to confirm first. A client that speaks a protocol revision before
   `2026-07-28` cannot be asked, and gets an error result that says nothing was

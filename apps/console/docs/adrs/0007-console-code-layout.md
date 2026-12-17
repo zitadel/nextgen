@@ -85,10 +85,10 @@ examples:
 
 - `fetchTeamUsers` lives in `features/users/` because it is a query on users,
   and `features/teams/` imports it.
-- Every deployment screen needs the selected project, and the project page lists
-  deployments' origins. So `features/projects/` holds the selection and the
-  project list, `features/project-settings/` holds that page's panels, and
-  `features/deployments/` sits between them.
+- The Overview and the project page read what the project serves, and the
+  project page lists the origins that serve it. So `features/projects/` holds
+  the selection and the project list, `features/project-settings/` holds that
+  page's panels, and `features/configuration/` sits between them.
 
 Biome does not check this one, so check it when adding a cross-feature import.
 
@@ -132,8 +132,6 @@ Keep that table and §1's in step.
 - **A constant for `limit: 100`:** each is one request's page size inside a
   read-everything loop, read in place, with nothing to keep in step. List screens
   do share one page size, `LIST_PAGE_SIZE`, since the same design decision sets it.
-- **Splitting `features/deployments/` further:** releases and deployments call
-  each other's reads, so one feature holds both.
 
 ## Open
 
