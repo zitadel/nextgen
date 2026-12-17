@@ -118,22 +118,54 @@ describe("createSessionStore()", () => {
     expect(snapshot).toBe(failure);
   });
 
-  test.for([ZITADEL_SESSION_CHANGED_EVENT, ZITADEL_SESSION_STALE_EVENT])(
-    "reads again on %s",
-    async (type, { events, store }) => {
-      applySession(BOB);
-      const unsubscribe = store.subscribe(() => {});
-      await store.settled();
+  test("reads again when the components report that another tab changed the session", async ({
+    events,
+  }) => {
+    const store = createSessionStore({ config: () => PROJECT, events });
+    applySession(BOB);
+    const unsubscribe = store.subscribe(() => {});
+    await store.settled();
 
-      applySession(null);
-      events.dispatchEvent(new CustomEvent(type));
+    applySession(null);
+    events.dispatchEvent(new CustomEvent(ZITADEL_SESSION_CHANGED_EVENT));
 
-      await vi.waitFor(() => {
-        expect(store.getSnapshot().status).toBe("unauthenticated");
-      });
-      unsubscribe();
-    },
-  );
+    await vi.waitFor(() => {
+      expect(store.getSnapshot().status).toBe("unauthenticated");
+    });
+    unsubscribe();
+  });
+
+  test("shows signed out on zitadel-session-stale, without a read", async ({ events, store }) => {
+    applySession(BOB);
+    const unsubscribe = store.subscribe(() => {});
+    await store.settled();
+
+    events.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    const snapshot = store.getSnapshot();
+    unsubscribe();
+
+    expect(snapshot).toEqual({
+      status: "unauthenticated",
+      session: null,
+      error: null,
+      isRefreshing: false,
+    });
+  });
+
+  test("publishes nothing on zitadel-session-stale when it already shows signed out", async ({
+    events,
+    store,
+  }) => {
+    applySession(null);
+    const unsubscribe = store.subscribe(() => {});
+    const before = await store.settled();
+
+    events.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    const after = store.getSnapshot();
+    unsubscribe();
+
+    expect(after).toBe(before);
+  });
 
   test("reports a missing project, then reads once a project is configured", async ({
     unconfigured,

@@ -435,12 +435,35 @@ describe("<zitadel-session>", () => {
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();
   });
 
-  it("drops the identity in place once signOut() finds no session left to end", async () => {
+  it("shows nobody once signOut() finds no session left to end, without reading the session", async () => {
     const element = mount();
     await flush(element);
+    getLog.length = 0;
+    const errors: Event[] = [];
+    element.addEventListener("zitadel-session-error", (event) => {
+      errors.push(event);
+    });
 
-    sessionStatus = 401;
+    sessionStatus = 500;
     document.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    await flush(element);
+
+    expect({
+      identity: element.shadowRoot?.querySelector(".identity"),
+      reads: getLog.length,
+      errors: errors.length,
+    }).toEqual({ identity: null, reads: 0, errors: 0 });
+  });
+
+  it("drops the answer of a read that was running when signOut() found no session", async ({
+    heldRead,
+  }) => {
+    const element = mount();
+    await element.updateComplete;
+
+    document.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    await flush(element);
+    heldRead.release();
     await flush(element);
 
     expect(element.shadowRoot?.querySelector(".identity")).toBeNull();

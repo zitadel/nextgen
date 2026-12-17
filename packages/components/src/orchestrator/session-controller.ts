@@ -99,6 +99,17 @@ export class SessionController implements ReactiveController {
   };
 
   /**
+   * Shows nobody once `signOut()` found no session to end. The server has just given that answer,
+   * so nothing is read: a read can fail, and a `zitadel-session-error` listener that calls
+   * `signOut()` would loop. A read still running began before the answer, so it is stopped.
+   */
+  private readonly onNoSession = (): void => {
+    this.currentRead?.abort();
+    this.errorMessage = "";
+    this.show(null, true);
+  };
+
+  /**
    * Reads the identity again once something else on the page has signed the user out. The host's
    * own sign-out is handled by {@link SessionController.signOut}.
    *
@@ -151,7 +162,7 @@ export class SessionController implements ReactiveController {
   hostConnected(): void {
     this.startRead();
     document.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
-    document.addEventListener(ZITADEL_SESSION_STALE_EVENT, this.onSessionChanged);
+    document.addEventListener(ZITADEL_SESSION_STALE_EVENT, this.onNoSession);
     document.addEventListener("zitadel-signout", this.onSignedOut);
   }
 
@@ -163,7 +174,7 @@ export class SessionController implements ReactiveController {
     this.currentRead?.abort();
     this.currentRead = undefined;
     document.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, this.onSessionChanged);
-    document.removeEventListener(ZITADEL_SESSION_STALE_EVENT, this.onSessionChanged);
+    document.removeEventListener(ZITADEL_SESSION_STALE_EVENT, this.onNoSession);
     document.removeEventListener("zitadel-signout", this.onSignedOut);
   }
 
@@ -265,6 +276,29 @@ export class SessionController implements ReactiveController {
   }
 
   /**
+   * Shows who is signed in. No session, or a live session of another project, leaves nobody to show
+   * here.
+   *
+   * @param session - The session to show, or `null` for nobody.
+   * @param noSession - Whether the server answered that there is no session for this host.
+   */
+  private show(session: Awaited<ReturnType<typeof getSession>> | null, noSession: boolean): void {
+    const display = session?.user?.display ?? "";
+    const identifier = session?.user?.identifier ?? "";
+    const userId = session?.user_id ?? "";
+    const changed =
+      userId !== this.userId || display !== this.display || identifier !== this.identifier;
+    this.display = display;
+    this.identifier = identifier;
+    this.userId = userId;
+    this.signedOut = noSession;
+    this.host.requestUpdate();
+    if (changed) {
+      this.onIdentityChanged?.();
+    }
+  }
+
+  /**
    * Reads who is signed in and shows it. A read that was stopped drops its answer.
    *
    * @param resolved - The host's API client and project.
@@ -287,20 +321,7 @@ export class SessionController implements ReactiveController {
       if (this.errorMessage === FAILURE_MESSAGE.load) {
         this.errorMessage = "";
       }
-      // No session, or a live session of another project, leaves nobody to show here.
-      const display = session?.user?.display ?? "";
-      const identifier = session?.user?.identifier ?? "";
-      const userId = session?.user_id ?? "";
-      const changed =
-        userId !== this.userId || display !== this.display || identifier !== this.identifier;
-      this.display = display;
-      this.identifier = identifier;
-      this.userId = userId;
-      this.signedOut = noSession;
-      this.host.requestUpdate();
-      if (changed) {
-        this.onIdentityChanged?.();
-      }
+      this.show(session, noSession);
     } catch (error) {
       if (signal.aborted) {
         return;

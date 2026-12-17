@@ -212,8 +212,8 @@ function revoke(project: ZitadelProject, first: Leaving): Promise<Revoked> {
  * button of `<zitadel-logout>` and `<zitadel-session>`, which fires the event on every click.
  *
  * Afterwards the session hooks and the widgets on the page show the user as signed out. A call that
- * ends nothing does not notify a session subscriber that already sees the user signed out, so a
- * call from such a subscriber does not loop.
+ * ends nothing gets there without reading the session, so a call from a session subscriber does not
+ * loop, also not while the session cannot be read.
  *
  * Calls made while a revoke is in flight share it. A call made while the first one still waits for
  * listener work resolves without waiting for that work, and leaves the navigation to the first

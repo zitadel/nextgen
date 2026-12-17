@@ -209,64 +209,59 @@ describe("createStore()", () => {
     expect(seen).toEqual([null, "fresh"]);
   });
 
-  test.for([
-    { held: null, expected: 1 },
-    { held: "alice", expected: 2 },
-  ])(
-    "has read $expected time(s) after zitadel-session-stale when it holds $held",
-    async ({ held, expected }, { events }) => {
-      const answered: Answer[] = [];
-      const answering = createStore<Answer>(
-        {
-          loading: { status: "loading", value: null },
-          read: async () => {
-            const answer: Answer = { status: "ready", value: held };
-            answered.push(answer);
-            return answer;
-          },
-          failed: (previous) => previous,
-          signedOut: (snapshot) => snapshot.value === null,
-        },
-        { config: () => PROJECT, events },
-      );
-      await answering.settled();
-
-      events.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
-      await answering.settled();
-
-      expect(answered).toHaveLength(expected);
-    },
-  );
-
-  test("reads again on zitadel-session-stale while a read runs over a signed-out answer", async ({
+  test("holds its signed-out answer on zitadel-session-stale, without a read", async ({
     events,
+    reads,
   }) => {
-    const waiting: Array<(answer: Answer) => void> = [];
     const answering = createStore<Answer>(
-      {
-        loading: { status: "loading", value: null },
-        read: () => {
-          return new Promise<Answer>((resolve) => {
-            waiting.push(resolve);
-          });
-        },
-        failed: (previous) => previous,
-        signedOut: (snapshot) => snapshot.value === null,
-      },
+      { ...waitingDefinition(reads), signedOut: () => ({ status: "ready", value: null }) },
       { config: () => PROJECT, events },
     );
     const first = answering.settled();
-    await started(waiting, 1);
-    waiting[0]?.({ status: "ready", value: null });
+    await started(reads, 1);
+    reads[0]?.("alice");
     await first;
 
-    const refreshed = answering.refresh();
-    await started(waiting, 2);
     events.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
-    await started(waiting, 3);
-    waiting[2]?.({ status: "ready", value: "bob" });
 
-    expect(await refreshed).toEqual({ status: "ready", value: "bob" });
+    expect([await answering.settled(), reads.length]).toEqual([
+      { status: "ready", value: null },
+      1,
+    ]);
+  });
+
+  test("never publishes the answer of a read that was running on zitadel-session-stale", async ({
+    events,
+    reads,
+  }) => {
+    const answering = createStore<Answer>(
+      { ...waitingDefinition(reads), signedOut: () => ({ status: "ready", value: null }) },
+      { config: () => PROJECT, events },
+    );
+    const seen: Answer[] = [];
+    const interrupted = answering.refresh();
+    const unsubscribe = answering.subscribe((snapshot) => {
+      seen.push(snapshot);
+    });
+    await started(reads, 1);
+
+    events.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    const answered = await interrupted;
+    const later = answering.refresh();
+    await started(reads, 2);
+    reads[0]?.("alice");
+    reads[1]?.("bob");
+    await later;
+    unsubscribe();
+
+    expect([answered, seen]).toEqual([
+      { status: "ready", value: null },
+      [
+        { status: "loading", value: null },
+        { status: "ready", value: null },
+        { status: "ready", value: "bob" },
+      ],
+    ]);
   });
 
   test.for(["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT, ZITADEL_SESSION_STALE_EVENT])(

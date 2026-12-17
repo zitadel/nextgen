@@ -326,6 +326,28 @@ describe("signOut()", () => {
     expect(calls).toHaveLength(1);
   });
 
+  signedIn("can be called whenever the session store shows an error", async ({ mock }) => {
+    const calls: Promise<void>[] = [];
+    applySession(null);
+    mock.failNextSessionReadWithNetworkError();
+    await sessionStore().refresh();
+    mock.failNextSessionReadWithNetworkError();
+
+    const unsubscribe = sessionStore().subscribe((snapshot) => {
+      if (snapshot.error !== null && calls.length < 3) {
+        calls.push(signOut());
+      }
+    });
+    try {
+      await calls[0];
+      await sessionStore().settled();
+    } finally {
+      unsubscribe();
+    }
+
+    expect(calls).toHaveLength(1);
+  });
+
   signedIn(
     "rejects both of two calls made at the same time when the revoke fails",
     async ({ mock }) => {
@@ -471,6 +493,12 @@ describe("signOut()", () => {
       expect([whileWorking, location.href]).toEqual([PAGE, "/bye"]);
     },
   );
+
+  signedIn("navigates to the redirectTo that was passed last", async ({ location }) => {
+    await Promise.all([signOut({ redirectTo: "/first" }), signOut({ redirectTo: "/bye" })]);
+
+    expect(location.href).toBe("/bye");
+  });
 
   signedIn("signs out on the next call after a revoke failed", async ({ location, mock }) => {
     mock.failNextSignOutWithNetworkError();

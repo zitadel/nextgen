@@ -159,21 +159,22 @@ export interface ZitadelStoreDefinition<S extends ZitadelStoreSnapshot> {
    */
   readonly published?: (previous: S, next: S) => S;
   /**
-   * Whether the store reads again on `zitadel-signout`, `zitadel-session-changed` and
-   * `zitadel-session-stale`. Unset, it does, as the session store does. A store that follows the
-   * session store instead sets it to `false`.
+   * Whether the store hears `zitadel-signout`, `zitadel-session-changed` and `zitadel-session-stale`.
+   * Unset, it does, as the session store does. A store that follows the session store instead sets
+   * it to `false`.
    *
    * @defaultValue `true`
    */
   readonly readsOnSessionChange?: boolean;
   /**
-   * Whether a snapshot says that nobody is signed in. `zitadel-session-stale` starts no read over
-   * such an answer unless a read is already running. Unset, no answer counts as signed out.
+   * Builds the snapshot to hold once the server has said that nobody is signed in. Set, the store
+   * holds it on `zitadel-session-stale`, without a read; returning `previous` itself publishes
+   * nothing. Unset, that event changes nothing.
    *
-   * @param snapshot - The answer the store holds.
-   * @returns `true` when the answer is signed out.
+   * @param previous - The snapshot the store holds.
+   * @returns The signed-out snapshot.
    */
-  readonly signedOut?: (snapshot: S) => boolean;
+  readonly signedOut?: (previous: S) => S;
   /**
    * Called when the store gains its first subscriber, and returns the function called when it is
    * released. Set, the store is released through nanostores' `onMount` once it has had no
@@ -346,14 +347,22 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   }
 
   /**
-   * Starts a read for the configured project. It replaces any read still running, whose answer is
-   * then dropped, and wakes every caller waiting on the replaced read.
+   * Drops the read that is running, if any: its answer is never published, and every caller waiting
+   * on it moves on.
    */
-  function read(): void {
+  function dropRead(): void {
     reads.generation += 1;
-    const generation = reads.generation;
     reads.replaced.wake();
     reads.replaced = replacedSignal();
+    reads.current = undefined;
+  }
+
+  /**
+   * Starts a read for the configured project, in place of any read still running.
+   */
+  function read(): void {
+    dropRead();
+    const generation = reads.generation;
     const answer = (snapshot: () => S, awaitingProject: boolean): void => {
       if (generation === reads.generation) {
         reads.awaitingProject = awaitingProject;
@@ -416,7 +425,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   }
 
   /**
-   * Whether the store reads again on the events that mean the server's session changed.
+   * Whether the store hears the events that mean the server's session changed.
    */
   const readsOnSessionChange = definition.readsOnSessionChange ?? true;
 
@@ -428,15 +437,20 @@ export function createStore<S extends ZitadelStoreSnapshot>(
   const sessionEvents = ["zitadel-signout", ZITADEL_SESSION_CHANGED_EVENT] as const;
 
   /**
-   * Reads again once `signOut()` found no session to end, unless signed out is already the answer
-   * and no read is running.
-   *
-   * A read notifies every subscriber, also when the answer is the same. Reading regardless would
-   * make a subscriber that calls `signOut()` while the user is signed out loop forever.
+   * Holds the signed-out answer once `signOut()` found no session to end. The server has just given
+   * that answer, so the store does not ask again: a read can fail, and a subscriber that calls
+   * `signOut()` on the failure would loop. A read still running began before the answer.
    */
-  function readUnlessSignedOut(): void {
-    if (reads.current || !definition.signedOut?.(held())) {
-      read();
+  function holdSignedOut(): void {
+    const { signedOut } = definition;
+    if (!signedOut) {
+      return;
+    }
+    dropRead();
+    const previous = held();
+    const next = signedOut(previous);
+    if (next !== previous) {
+      publish(next);
     }
   }
 
@@ -458,7 +472,7 @@ export function createStore<S extends ZitadelStoreSnapshot>(
       for (const type of sessionEvents) {
         source.events.addEventListener(type, read);
       }
-      source.events.addEventListener(ZITADEL_SESSION_STALE_EVENT, readUnlessSignedOut);
+      source.events.addEventListener(ZITADEL_SESSION_STALE_EVENT, holdSignedOut);
     }
     source.events.addEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
   }
@@ -474,13 +488,10 @@ export function createStore<S extends ZitadelStoreSnapshot>(
       for (const type of sessionEvents) {
         source.events.removeEventListener(type, read);
       }
-      source.events.removeEventListener(ZITADEL_SESSION_STALE_EVENT, readUnlessSignedOut);
+      source.events.removeEventListener(ZITADEL_SESSION_STALE_EVENT, holdSignedOut);
       source.events.removeEventListener(ZITADEL_CONFIGURED_EVENT, readOnceConfigured);
     }
-    reads.generation += 1;
-    reads.replaced.wake();
-    reads.replaced = replacedSignal();
-    reads.current = undefined;
+    dropRead();
     reads.awaitingProject = false;
     $state.set(definition.loading);
   }

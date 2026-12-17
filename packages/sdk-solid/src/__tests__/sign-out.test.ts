@@ -127,6 +127,28 @@ describe("signOut()", () => {
     expect(calls).toHaveLength(1);
   });
 
+  signedIn("can be called whenever the session store shows an error", async ({ mock }) => {
+    const calls: Promise<void>[] = [];
+    applySession(null);
+    mock.failNextSessionReadWithNetworkError();
+    await sessionStore().refresh();
+    mock.failNextSessionReadWithNetworkError();
+
+    const unsubscribe = sessionStore().subscribe((snapshot) => {
+      if (snapshot.error !== null && calls.length < 3) {
+        calls.push(signOut());
+      }
+    });
+    try {
+      await calls[0];
+      await sessionStore().settled();
+    } finally {
+      unsubscribe();
+    }
+
+    expect(calls).toHaveLength(1);
+  });
+
   signedIn("waits for listener work before it navigates", async () => {
     const hashes: string[] = [];
 

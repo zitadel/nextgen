@@ -231,7 +231,12 @@ const sessionDefinition: ZitadelStoreDefinition<ZitadelSessionSnapshot> = {
     return { ...previous, isRefreshing: true };
   },
   published: publishedSession,
-  signedOut: (snapshot) => snapshot.status === "unauthenticated",
+  signedOut: (previous) => {
+    if (previous.status === "unauthenticated" && !previous.error && !previous.isRefreshing) {
+      return previous;
+    }
+    return { status: "unauthenticated", session: null, error: null, isRefreshing: false };
+  },
 };
 
 /**

@@ -284,8 +284,8 @@ Besides `refresh()`, the store reads again by itself in these cases. `configureZ
 `document` when it stores a configuration for the first time, so a hook that showed `session.no_project`
 moves to its real answer. The logout and session widgets and `signOut()` fire `zitadel-signout` after the server cleared the
 session, so a sign-out in place updates every hook. A `signOut()` that found no session to end fires the internal
-`zitadel-session-stale` instead, on which the store reads again unless it already holds signed out, so a subscriber that
-calls `signOut()` does not loop. `@zitadel/components` fires `zitadel-session-changed` on
+`zitadel-session-stale` instead. The store then shows signed out without a read: the server has just given that answer,
+and a read can fail and make a subscriber that calls `signOut()` loop. `@zitadel/components` fires `zitadel-session-changed` on
 `document` when another tab signs in or out, and when the Back button restores the page, so open tabs
 follow without a reload. The store does not read again on `zitadel-flow-complete`,
 because that event fires before the sign-in is exchanged for the session cookie, and a read then would answer
@@ -327,7 +327,7 @@ Reading state is a hook; doing something is a function. Every UI SDK and every w
 | Function | Options | Behavior |
 | --- | --- | --- |
 | `signIn` | `redirectTo`, `loginPath` (default `/login`) | navigates to `loginPath` with `?next=<redirectTo>`; `redirectTo` is a same-origin path, checked with the same rule `<zitadel-login>` uses to read `next` |
-| `signOut` | `redirectTo` | revokes the session of the project of `configureZitadel()`; if that ended a session, tells the other tabs and fires `zitadel-signout` on `document`, otherwise fires the internal `zitadel-session-stale`, so an app listener can call `signOut()`; the widgets read the session again on both events; the session store always reads again on `zitadel-signout`, and on the stale event only if it does not already hold signed out; then navigates to an http(s) `redirectTo`. The revoke times out after 10 s; calls share a revoke while its requests are in flight, and only the first call waits for listener work and navigates |
+| `signOut` | `redirectTo` | revokes the session of the project of `configureZitadel()`; if that ended a session, tells the other tabs and fires `zitadel-signout` on `document`, otherwise fires the internal `zitadel-session-stale`, so an app listener can call `signOut()`; the widgets and the session store read the session again on `zitadel-signout`, and show signed out on the stale event without a read; then navigates to an http(s) `redirectTo`. The revoke times out after 10 s; calls share a revoke while its requests are in flight, and only the first call waits for listener work and navigates |
 
 Both live in `@zitadel/sdk-core/session` and are re-exported as they are; no SDK has an implementation of its own. `signOut` calls the generated endpoints itself and speaks the same `zitadel-signout` event and `zitadel-session` channel as `<zitadel-logout>`. `@zitadel/api` stays the HTTP client and holds none of it.
 
