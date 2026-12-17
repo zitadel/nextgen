@@ -93,7 +93,7 @@ export const createFlowDefinitionRequestSchema = PublishFlowDefinitionBody.exten
  * states, including that `client_secret` is a `${{ NAME }}` reference and
  * never a literal.
  */
-export const idpConnectionConfigSchema = PublishConnectionBody.shape.connection;
+export const connectionConfigSchema = PublishConnectionBody.shape.connection;
 
 const applicationBody = PublishApplicationBody.shape.application;
 const applicationClientBody = applicationBody.shape.clients.element;

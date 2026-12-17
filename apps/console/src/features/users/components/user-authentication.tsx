@@ -77,8 +77,8 @@ function identityLinkRows(
   if (!links?.length) {
     return [
       {
-        key: "identity-providers",
-        label: "Identity providers",
+        key: "connections",
+        label: "Connections",
         value: links ? "None linked" : "Could not be loaded",
       },
     ];
@@ -90,8 +90,8 @@ function identityLinkRows(
       key: link.id,
       label: idp ? (
         <Link
-          to="/authentication/idps/$idpId"
-          params={{ idpId: idp.id }}
+          to="/authentication/connections/$connectionId"
+          params={{ connectionId: idp.id }}
           className={SECONDARY_LINK}
         >
           {idp.definition.display_name}

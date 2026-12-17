@@ -1,4 +1,4 @@
-title: IdpIdentityLinkCreatedPayload
+title: ConnectionIdentityLinkCreatedPayload
 type: object
 description: |
   Payload for `connection.identity_link.created`, sent when a sign-in through an

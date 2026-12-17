@@ -191,7 +191,7 @@ func mapBuildReleaseRequest(projectID string, req *api.BuildReleaseRequest) (ser
 	for i, idp := range req.Bundle.Connections {
 		doc, err := idp.MarshalJSON()
 		if err != nil {
-			return input, domain.ErrReleaseInvalid("idp is not serialisable", err)
+			return input, domain.ErrReleaseInvalid("connection is not serialisable", err)
 		}
 		input.IDPs = append(input.IDPs, service.BuildIDP{Index: i, Document: doc})
 	}

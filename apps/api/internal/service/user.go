@@ -246,6 +246,9 @@ type UserService interface {
 	// GetPasswordSetAt reports when the user's current password was set, or
 	// nil when the user has none.
 	GetPasswordSetAt(ctx context.Context, input GetPasswordInput) (*time.Time, error)
+	// PasswordSignInEnabled reports whether the user's schema turns password
+	// sign-in on, in the revision the release carried by ctx pins.
+	PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (bool, error)
 	GetMyUser(ctx context.Context, input GetMyUserInput) (*domain.User, error)
 	GetMyUserSchema(ctx context.Context, input GetMyUserInput) (*domain.JSONSchema, error)
 	PatchMyUser(ctx context.Context, input PatchMyUserInput) (*domain.User, error)
@@ -1030,8 +1033,59 @@ func (s *userService) ListIdentityLinks(ctx context.Context, input ListIdentityL
 			return nil, "", err
 		}
 	}
+	if err := s.nameIdentityLinks(ctx, input.ProjectID, result.Items); err != nil {
+		return nil, "", err
+	}
 
 	return result.Items, string(result.NextCursor), nil
+}
+
+// nameIdentityLinks sets ConnectionName on each link of page from the
+// connection revision the request's release pins, in one read for the page.
+// A link whose connection the release does not pin keeps the newest revision's
+// name, and a request with no release changes nothing.
+func (s *userService) nameIdentityLinks(ctx context.Context, projectID string, page []*domain.IDPIdentityLink) (err error) {
+	ctx, end := startSpan(ctx, "UserService.nameIdentityLinks")
+	defer end(&err)
+
+	if len(page) == 0 {
+		return nil
+	}
+	pins, err := runtimePins(ctx, domain.ReleasePointerKindIDP)
+	if errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if len(pins) == 0 {
+		return nil
+	}
+	revisionIDs := make([]string, 0, len(pins))
+	for _, pin := range pins {
+		revisionIDs = append(revisionIDs, pin.RevisionID)
+	}
+	pinned, err := s.v2Pool.Statements().ListIDPConnectionRevisionsByID(ctx, projectID, revisionIDs)
+	if err != nil {
+		if mapped := mapStorageError(err); mapped != err {
+			return mapped
+		}
+		return domain.ErrInternal(err).WithMessage("failed to read the connections the release pins")
+	}
+	names := make(map[string]string, len(pinned))
+	for _, connection := range pinned {
+		document, err := domain.ParseIDPConnectionDocument(connection.Document)
+		if err != nil {
+			return domain.ErrInternal(err).WithMessage("failed to parse the connection the release pins")
+		}
+		names[connection.ID] = document.DisplayName
+	}
+	for _, link := range page {
+		if name, ok := names[link.ConnectionID]; ok {
+			link.ConnectionName = name
+		}
+	}
+	return nil
 }
 
 // ListUserTeams serves the user's team roster one page at a time, each entry
@@ -1305,6 +1359,53 @@ func (s *userService) GetPasswordSetAt(ctx context.Context, input GetPasswordInp
 		return nil, domain.ErrInternal(err).WithMessage("failed to get user password from database")
 	}
 	return &password.CreatedAt, nil
+}
+
+// PasswordSignInEnabled implements [UserService]. A request with no release,
+// a user with no schema, or a release that pins no revision of the schema
+// turns nothing off, so the answer is true.
+func (s *userService) PasswordSignInEnabled(ctx context.Context, input GetPasswordInput) (_ bool, err error) {
+	ctx, end := startSpan(ctx, "UserService.PasswordSignInEnabled")
+	defer end(&err)
+
+	pins, err := runtimePins(ctx, domain.ReleasePointerKindSchema)
+	if errors.Is(err, domain.ErrReleaseNotDeployed(nil)) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if len(pins) == 0 {
+		return true, nil
+	}
+	stmts := s.v2Pool.Statements()
+	user, err := stmts.GetUser(ctx, database.And(
+		database.Equal(database.Col(domain.UserFieldProjectID), input.ProjectID),
+		database.Equal(database.Col(domain.UserFieldID), input.UserID),
+	), UserQueryOptions{})
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return false, domain.ErrUserNotFound()
+		}
+		return false, domain.ErrInternal(err).WithMessage("failed to get user from database")
+	}
+	if user.SchemaURL == "" {
+		return true, nil
+	}
+	document, _, err := pinnedUserSchema(ctx, stmts, pins, input.ProjectID, user.SchemaURL)
+	if err != nil {
+		return false, err
+	}
+	// A schema that declares no objectType, and a release that pins none of it,
+	// both leave the document nil and turn nothing off.
+	if document == nil {
+		return true, nil
+	}
+	authMethods, err := domain.NewSchemaReader(document).AuthMethods()
+	if err != nil {
+		return false, domain.ErrInternal(err).WithMessage("failed to read user schema auth methods")
+	}
+	return authMethods.IsEnabled("password"), nil
 }
 
 func (s *userService) GetMyUser(ctx context.Context, input GetMyUserInput) (_ *domain.User, err error) {

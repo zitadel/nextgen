@@ -40199,6 +40199,12 @@ func (s *Consent) encodeFields(e *jx.Encoder) {
 		e.Str(s.ClientID)
 	}
 	{
+		if s.ClientName.Set {
+			e.FieldStart("client_name")
+			s.ClientName.Encode(e)
+		}
+	}
+	{
 		if s.Resource.Set {
 			e.FieldStart("resource")
 			s.Resource.Encode(e)
@@ -40234,15 +40240,16 @@ func (s *Consent) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfConsent = [8]string{
+var jsonFieldsNameOfConsent = [9]string{
 	0: "id",
 	1: "client_id",
-	2: "resource",
-	3: "scopes",
-	4: "declined_scopes",
-	5: "created_at",
-	6: "updated_at",
-	7: "expires_at",
+	2: "client_name",
+	3: "resource",
+	4: "scopes",
+	5: "declined_scopes",
+	6: "created_at",
+	7: "updated_at",
+	8: "expires_at",
 }
 
 // Decode decodes Consent from json.
@@ -40250,7 +40257,7 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode Consent to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -40276,6 +40283,16 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"client_id\"")
 			}
+		case "client_name":
+			if err := func() error {
+				s.ClientName.Reset()
+				if err := s.ClientName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"client_name\"")
+			}
 		case "resource":
 			if err := func() error {
 				s.Resource.Reset()
@@ -40287,7 +40304,7 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"resource\"")
 			}
 		case "scopes":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Scopes = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -40307,7 +40324,7 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"scopes\"")
 			}
 		case "declined_scopes":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				s.DeclinedScopes = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -40327,7 +40344,7 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"declined_scopes\"")
 			}
 		case "created_at":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -40339,7 +40356,7 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"created_at\"")
 			}
 		case "updated_at":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.UpdatedAt = v
@@ -40351,7 +40368,7 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"updated_at\"")
 			}
 		case "expires_at":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.ExpiresAt = v
@@ -40371,8 +40388,9 @@ func (s *Consent) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b11111011,
+	for i, mask := range [2]uint8{
+		0b11110011,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -93912,6 +93930,22 @@ func (s GetMyPasswordStateNotFound) Encode(e *jx.Encoder) {
 
 func (s GetMyPasswordStateNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case ProjNotFoundGetMyPasswordStateNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundGetMyPasswordStateNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -93954,6 +93988,9 @@ func (s *GetMyPasswordStateNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "proj.not_found":
+					s.Type = ProjNotFoundGetMyPasswordStateNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundGetMyPasswordStateNotFound
 					found = true
@@ -93971,6 +94008,10 @@ func (s *GetMyPasswordStateNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case ProjNotFoundGetMyPasswordStateNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
 	case UserNotFoundGetMyPasswordStateNotFound:
 		if err := s.UserNotFound.Decode(d); err != nil {
 			return err
@@ -97515,6 +97556,22 @@ func (s GetUserPasswordStateNotFound) Encode(e *jx.Encoder) {
 
 func (s GetUserPasswordStateNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case ProjNotFoundGetUserPasswordStateNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundGetUserPasswordStateNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -97557,6 +97614,9 @@ func (s *GetUserPasswordStateNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "proj.not_found":
+					s.Type = ProjNotFoundGetUserPasswordStateNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundGetUserPasswordStateNotFound
 					found = true
@@ -97574,6 +97634,10 @@ func (s *GetUserPasswordStateNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case ProjNotFoundGetUserPasswordStateNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
 	case UserNotFoundGetUserPasswordStateNotFound:
 		if err := s.UserNotFound.Decode(d); err != nil {
 			return err
@@ -110042,6 +110106,97 @@ func (s *ListMyConsentsForbidden) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ListMyConsentsNotFound as json.
+func (s ListMyConsentsNotFound) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+func (s ListMyConsentsNotFound) encodeFields(e *jx.Encoder) {
+	switch s.Type {
+	case ProjNotFoundListMyConsentsNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
+	}
+}
+
+// Decode decodes ListMyConsentsNotFound from json.
+func (s *ListMyConsentsNotFound) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ListMyConsentsNotFound to nil")
+	}
+	// Sum type discriminator.
+	if typ := d.Next(); typ != jx.Object {
+		return errors.Errorf("unexpected json type %q", typ)
+	}
+
+	var found bool
+	if err := d.Capture(func(d *jx.Decoder) error {
+		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+			if found {
+				return d.Skip()
+			}
+			switch string(key) {
+			case "code":
+				typ, err := d.Str()
+				if err != nil {
+					return err
+				}
+				switch typ {
+				case "proj.not_found":
+					s.Type = ProjNotFoundListMyConsentsNotFound
+					found = true
+				default:
+					return errors.Errorf("unknown type %s", typ)
+				}
+				return nil
+			}
+			return d.Skip()
+		})
+	}); err != nil {
+		return errors.Wrap(err, "capture")
+	}
+	if !found {
+		return errors.New("unable to detect sum type variant")
+	}
+	switch s.Type {
+	case ProjNotFoundListMyConsentsNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
+	default:
+		return errors.Errorf("inferred invalid type: %s", s.Type)
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ListMyConsentsNotFound) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ListMyConsentsNotFound) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *ListMyConsentsResponse) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -110311,6 +110466,22 @@ func (s ListMyIdentityLinksNotFound) Encode(e *jx.Encoder) {
 
 func (s ListMyIdentityLinksNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case ProjNotFoundListMyIdentityLinksNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundListMyIdentityLinksNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -110353,6 +110524,9 @@ func (s *ListMyIdentityLinksNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "proj.not_found":
+					s.Type = ProjNotFoundListMyIdentityLinksNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundListMyIdentityLinksNotFound
 					found = true
@@ -110370,6 +110544,10 @@ func (s *ListMyIdentityLinksNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case ProjNotFoundListMyIdentityLinksNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
 	case UserNotFoundListMyIdentityLinksNotFound:
 		if err := s.UserNotFound.Decode(d); err != nil {
 			return err
@@ -114274,6 +114452,22 @@ func (s ListUserIdentityLinksNotFound) Encode(e *jx.Encoder) {
 
 func (s ListUserIdentityLinksNotFound) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case ProjNotFoundListUserIdentityLinksNotFound:
+		e.FieldStart("code")
+		e.Str("proj.not_found")
+		{
+			s := s.ProjNotFound
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case UserNotFoundListUserIdentityLinksNotFound:
 		e.FieldStart("code")
 		e.Str("user.not_found")
@@ -114316,6 +114510,9 @@ func (s *ListUserIdentityLinksNotFound) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "proj.not_found":
+					s.Type = ProjNotFoundListUserIdentityLinksNotFound
+					found = true
 				case "user.not_found":
 					s.Type = UserNotFoundListUserIdentityLinksNotFound
 					found = true
@@ -114333,6 +114530,10 @@ func (s *ListUserIdentityLinksNotFound) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case ProjNotFoundListUserIdentityLinksNotFound:
+		if err := s.ProjNotFound.Decode(d); err != nil {
+			return err
+		}
 	case UserNotFoundListUserIdentityLinksNotFound:
 		if err := s.UserNotFound.Decode(d); err != nil {
 			return err
@@ -171389,6 +171590,22 @@ func (s RevokeSessionForbidden) Encode(e *jx.Encoder) {
 
 func (s RevokeSessionForbidden) encodeFields(e *jx.Encoder) {
 	switch s.Type {
+	case AuthCsrfInvalidRevokeSessionForbidden:
+		e.FieldStart("code")
+		e.Str("auth.csrf_invalid")
+		{
+			s := s.AuthCsrfInvalid
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case AuthProjectMismatchRevokeSessionForbidden:
 		e.FieldStart("code")
 		e.Str("auth.project_mismatch")
@@ -171463,6 +171680,9 @@ func (s *RevokeSessionForbidden) Decode(d *jx.Decoder) error {
 					return err
 				}
 				switch typ {
+				case "auth.csrf_invalid":
+					s.Type = AuthCsrfInvalidRevokeSessionForbidden
+					found = true
 				case "auth.project_mismatch":
 					s.Type = AuthProjectMismatchRevokeSessionForbidden
 					found = true
@@ -171486,6 +171706,10 @@ func (s *RevokeSessionForbidden) Decode(d *jx.Decoder) error {
 		return errors.New("unable to detect sum type variant")
 	}
 	switch s.Type {
+	case AuthCsrfInvalidRevokeSessionForbidden:
+		if err := s.AuthCsrfInvalid.Decode(d); err != nil {
+			return err
+		}
 	case AuthProjectMismatchRevokeSessionForbidden:
 		if err := s.AuthProjectMismatch.Decode(d); err != nil {
 			return err
@@ -204019,15 +204243,20 @@ func (s *UserIdentityLink) encodeFields(e *jx.Encoder) {
 		e.Str(s.ConnectionID)
 	}
 	{
+		e.FieldStart("connection_name")
+		e.Str(s.ConnectionName)
+	}
+	{
 		e.FieldStart("created_at")
 		json.EncodeDateTime(e, s.CreatedAt)
 	}
 }
 
-var jsonFieldsNameOfUserIdentityLink = [3]string{
+var jsonFieldsNameOfUserIdentityLink = [4]string{
 	0: "id",
 	1: "connection_id",
-	2: "created_at",
+	2: "connection_name",
+	3: "created_at",
 }
 
 // Decode decodes UserIdentityLink from json.
@@ -204063,8 +204292,20 @@ func (s *UserIdentityLink) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"connection_id\"")
 			}
-		case "created_at":
+		case "connection_name":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.ConnectionName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"connection_name\"")
+			}
+		case "created_at":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -204085,7 +204326,7 @@ func (s *UserIdentityLink) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -205707,10 +205948,15 @@ func (s *UserPasswordState) encodeFields(e *jx.Encoder) {
 			s.SetAt.Encode(e, json.EncodeDateTime)
 		}
 	}
+	{
+		e.FieldStart("enabled")
+		e.Bool(s.Enabled)
+	}
 }
 
-var jsonFieldsNameOfUserPasswordState = [1]string{
+var jsonFieldsNameOfUserPasswordState = [2]string{
 	0: "set_at",
+	1: "enabled",
 }
 
 // Decode decodes UserPasswordState from json.
@@ -205718,6 +205964,7 @@ func (s *UserPasswordState) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode UserPasswordState to nil")
 	}
+	var requiredBitSet [1]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -205731,12 +205978,56 @@ func (s *UserPasswordState) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"set_at\"")
 			}
+		case "enabled":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.Enabled = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"enabled\"")
+			}
 		default:
 			return d.Skip()
 		}
 		return nil
 	}); err != nil {
 		return errors.Wrap(err, "decode UserPasswordState")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000010,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfUserPasswordState) {
+					name = jsonFieldsNameOfUserPasswordState[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil

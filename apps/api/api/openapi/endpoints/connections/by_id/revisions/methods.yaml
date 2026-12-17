@@ -1,9 +1,9 @@
 get:
   operationId: listConnectionRevisions
   x-zitadel-availability: both
-  summary: List the revisions of an identity provider
+  summary: List the revisions of a connection
   description: |
-    Lists every revision of one identity provider, an external sign-in such as
+    Lists every revision of one connection, an external sign-in such as
     Google, newest first, paginated with a cursor. The order is fixed, so there
     is no `sorting`.
 
@@ -20,14 +20,14 @@ get:
     - $ref: ../../../../components/parameters/page-token.yaml
   responses:
     '200':
-      description: A page of the identity provider's revisions.
+      description: A page of the connection's revisions.
       content:
         application/json:
           schema:
             $ref: list-connection-revisions-response.yaml
           examples:
             twoRevisions:
-              summary: An identity provider revised once
+              summary: A connection revised once
               description: |
                 Both revisions share `id` and `slug`. The second revision added a
                 scope, so `revision_id` and `updated_at` differ. It is newest,

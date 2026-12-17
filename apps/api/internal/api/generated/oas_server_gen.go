@@ -1745,7 +1745,7 @@ type Handler interface {
 	GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error)
 	// GetConnection implements getConnection operation.
 	//
-	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+	// Returns a connection, an external sign-in such as Google, by ID at its newest revision.
 	// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
 	//
 	// The lookup is scoped to the project in `project_id`.
@@ -1754,8 +1754,8 @@ type Handler interface {
 	GetConnection(ctx context.Context, params GetConnectionParams) (GetConnectionRes, error)
 	// GetConnectionRevision implements getConnectionRevision operation.
 	//
-	// Returns one revision of an identity provider, an external sign-in such as Google, by its
-	// `revision_id`, the value an authentication attempt or a release pins.
+	// Returns one revision of a connection, an external sign-in such as Google, by its `revision_id`, the
+	// value an authentication attempt or a release pins.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
@@ -1856,7 +1856,8 @@ type Handler interface {
 	// GetMyPasswordState implements getMyPasswordState operation.
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-	// none. The password and its hash are never returned.
+	// none. The password and its hash are never returned. `enabled` says whether password sign-in is on,
+	// as the project's newest primary deployment turns it on.
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
@@ -1868,7 +1869,8 @@ type Handler interface {
 	// GetMyPlatformPasswordState implements getMyPlatformPasswordState operation.
 	//
 	// Returns when the signed-in user's current password was set, and leaves `set_at` out when they have
-	// none. The password and its hash are never returned.
+	// none. The password and its hash are never returned. `enabled` says whether password sign-in is on,
+	// as the project's newest primary deployment turns it on.
 	//
 	// With `project_id`, the state is read only when the session belongs to that project.
 	//
@@ -2071,7 +2073,7 @@ type Handler interface {
 	GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (GetPlatformBrandingRes, error)
 	// GetPlatformConnection implements getPlatformConnection operation.
 	//
-	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+	// Returns a connection, an external sign-in such as Google, by ID at its newest revision.
 	// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
 	//
 	// The lookup is scoped to the project in `project_id`.
@@ -2083,8 +2085,8 @@ type Handler interface {
 	GetPlatformConnection(ctx context.Context, params GetPlatformConnectionParams) (GetPlatformConnectionRes, error)
 	// GetPlatformConnectionRevision implements getPlatformConnectionRevision operation.
 	//
-	// Returns one revision of an identity provider, an external sign-in such as Google, by its
-	// `revision_id`, the value an authentication attempt or a release pins.
+	// Returns one revision of a connection, an external sign-in such as Google, by its `revision_id`, the
+	// value an authentication attempt or a release pins.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
@@ -2321,6 +2323,8 @@ type Handler interface {
 	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+	// `enabled` says whether password sign-in is on, as the project's newest primary deployment turns it
+	// on.
 	//
 	// The platform's own `getUserPasswordState`: the same operation for the platform project, whose users
 	// are the people who sign in to the console and manage projects.
@@ -2514,6 +2518,8 @@ type Handler interface {
 	//
 	// Returns when the user's current password was set, and leaves `set_at` out when the user has none.
 	// The password and its hash are never returned; `setUserPassword` (`PUT` on the same path) sets one.
+	// `enabled` says whether password sign-in is on, as the project's newest primary deployment turns it
+	// on.
 	//
 	// GET /projects/{project_id}/users/{user_id}/password
 	GetUserPasswordState(ctx context.Context, params GetUserPasswordStateParams) (GetUserPasswordStateRes, error)
@@ -2543,8 +2549,8 @@ type Handler interface {
 	ListBranding(ctx context.Context, params ListBrandingParams) (ListBrandingRes, error)
 	// ListConnectionRevisions implements listConnectionRevisions operation.
 	//
-	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-	// paginated with a cursor. The order is fixed, so there is no `sorting`.
+	// Lists every revision of one connection, an external sign-in such as Google, newest first, paginated
+	// with a cursor. The order is fixed, so there is no `sorting`.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
@@ -2751,9 +2757,9 @@ type Handler interface {
 	// the IP address and user agent it began with.
 	//
 	// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
-	// signed in and which of those sessions are still active. Revoking one of them is an administrator's
-	// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
-	// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+	// signed in and which of those sessions are still active. The person ends one of the others with
+	// `revokeSession` (`DELETE /sessions/{session_id}`), and the one the browser holds with
+	// `revokeMySession` (`DELETE /sessions/me`). A session never carries its token here.
 	//
 	// With `project_id`, the sessions are listed only when the session belongs to that project.
 	//
@@ -2811,9 +2817,9 @@ type Handler interface {
 	// the IP address and user agent it began with.
 	//
 	// Sessions of every lifecycle state are listed, each with its `state`, so a person can see where they
-	// signed in and which of those sessions are still active. Revoking one of them is an administrator's
-	// `revokeSession` (`DELETE /sessions/{session_id}`), or the browser's own `revokeMySession`
-	// (`DELETE /sessions/me`) for the session it holds. A session never carries its token here.
+	// signed in and which of those sessions are still active. The person ends one of the others with
+	// `revokeSession` (`DELETE /sessions/{session_id}`), and the one the browser holds with
+	// `revokeMySession` (`DELETE /sessions/me`). A session never carries its token here.
 	//
 	// With `project_id`, the sessions are listed only when the session belongs to that project.
 	//
@@ -2865,8 +2871,8 @@ type Handler interface {
 	ListPlatformBranding(ctx context.Context, params ListPlatformBrandingParams) (ListPlatformBrandingRes, error)
 	// ListPlatformConnectionRevisions implements listPlatformConnectionRevisions operation.
 	//
-	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-	// paginated with a cursor. The order is fixed, so there is no `sorting`.
+	// Lists every revision of one connection, an external sign-in such as Google, newest first, paginated
+	// with a cursor. The order is fixed, so there is no `sorting`.
 	//
 	// The lookup is scoped to the project in `project_id`.
 	//
@@ -3292,15 +3298,15 @@ type Handler interface {
 	PublishBranding(ctx context.Context, req *Branding, params PublishBrandingParams) (PublishBrandingRes, error)
 	// PublishConnection implements publishConnection operation.
 	//
-	// Creates or revises an identity provider, an external sign-in such as Google, from its connection
-	// document. If the slug does not already exist, a new identity provider is created. If one with that
-	// slug already exists, a revision is created.
+	// Creates or revises a connection, an external sign-in such as Google, from its connection document.
+	// If the slug does not already exist, a new connection is created. If one with that slug already
+	// exists, a revision is created.
 	//
 	// A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
 	// links, which tie a user to an account at the provider, keep resolving. Releases and authentication
 	// attempts stay pinned to the revision they captured.
 	//
-	// Identity fields are fixed for the life of the identity provider and a revision that changes one is
+	// Identity fields are fixed for the life of the connection and a revision that changes one is
 	// rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
 	// authority. Their values decide which provider account a stored subject belongs to, so changing one
 	// would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
@@ -3310,15 +3316,15 @@ type Handler interface {
 	// `subject_claim` to a different value than the one set during creation, the request is rejected.
 	//
 	// A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
-	// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
-	// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
-	// tokens for the project's existing users with the JWT bearer grant. A connection with only an
-	// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
-	// refused when it is released. On the platform project, the block lets an organization's people use
-	// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
-	// connection at most: a second `id_jag` block with the same issuer is refused with
-	// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
-	// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
+	// its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
+	// assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
+	// for the project's existing users with the JWT bearer grant. A connection with only an `id_jag` block
+	// has no `protocol` and signs nobody in, so a user schema or flow that names it is refused when it is
+	// released. On the platform project, the block lets an organization's people use Zitadel's MCP
+	// endpoint, read-only, as their own platform users. A project trusts an issuer on one connection at
+	// most: a second `id_jag` block with the same issuer is refused with `409 conn.issuer_taken`. A
+	// revision that changes or drops the `id_jag` block revokes the delegations granted on the
+	// connection's assertions, each with an `authz.delegation.revoked` event (reason
 	// `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
 	// to `false` to turn Cross App Access off.
 	//
@@ -3409,15 +3415,15 @@ type Handler interface {
 	PublishPlatformBranding(ctx context.Context, req *Branding) (PublishPlatformBrandingRes, error)
 	// PublishPlatformConnection implements publishPlatformConnection operation.
 	//
-	// Creates or revises an identity provider, an external sign-in such as Google, from its connection
-	// document. If the slug does not already exist, a new identity provider is created. If one with that
-	// slug already exists, a revision is created.
+	// Creates or revises a connection, an external sign-in such as Google, from its connection document.
+	// If the slug does not already exist, a new connection is created. If one with that slug already
+	// exists, a revision is created.
 	//
 	// A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
 	// links, which tie a user to an account at the provider, keep resolving. Releases and authentication
 	// attempts stay pinned to the revision they captured.
 	//
-	// Identity fields are fixed for the life of the identity provider and a revision that changes one is
+	// Identity fields are fixed for the life of the connection and a revision that changes one is
 	// rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
 	// authority. Their values decide which provider account a stored subject belongs to, so changing one
 	// would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
@@ -3427,15 +3433,15 @@ type Handler interface {
 	// `subject_claim` to a different value than the one set during creation, the request is rejected.
 	//
 	// A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
-	// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
-	// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
-	// tokens for the project's existing users with the JWT bearer grant. A connection with only an
-	// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
-	// refused when it is released. On the platform project, the block lets an organization's people use
-	// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
-	// connection at most: a second `id_jag` block with the same issuer is refused with
-	// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
-	// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
+	// its `oidc` block is a connection users sign in with. An `id_jag` block trusts an issuer of identity
+	// assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get tokens
+	// for the project's existing users with the JWT bearer grant. A connection with only an `id_jag` block
+	// has no `protocol` and signs nobody in, so a user schema or flow that names it is refused when it is
+	// released. On the platform project, the block lets an organization's people use Zitadel's MCP
+	// endpoint, read-only, as their own platform users. A project trusts an issuer on one connection at
+	// most: a second `id_jag` block with the same issuer is refused with `409 conn.issuer_taken`. A
+	// revision that changes or drops the `id_jag` block revokes the delegations granted on the
+	// connection's assertions, each with an `authz.delegation.revoked` event (reason
 	// `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
 	// to `false` to turn Cross App Access off.
 	//
@@ -3583,8 +3589,8 @@ type Handler interface {
 	QueryApplications(ctx context.Context, req *QueryApplicationsRequest, params QueryApplicationsParams) (QueryApplicationsRes, error)
 	// QueryConnections implements queryConnections operation.
 	//
-	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-	// cursor. Each identity provider appears once, with its newest revision.
+	// Returns the connections of a project, external sign-ins such as Google, paginated with a cursor.
+	// Each connection appears once, with its newest revision.
 	//
 	// POST /projects/{project_id}/connections/query
 	QueryConnections(ctx context.Context, req *QueryConnectionsRequest, params QueryConnectionsParams) (QueryConnectionsRes, error)
@@ -3623,8 +3629,8 @@ type Handler interface {
 	QueryPlatformApplications(ctx context.Context, req *QueryApplicationsRequest) (QueryPlatformApplicationsRes, error)
 	// QueryPlatformConnections implements queryPlatformConnections operation.
 	//
-	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-	// cursor. Each identity provider appears once, with its newest revision.
+	// Returns the connections of a project, external sign-ins such as Google, paginated with a cursor.
+	// Each connection appears once, with its newest revision.
 	//
 	// The platform's own `queryConnections`: the same operation for the platform project, which signs in
 	// the people who use the console, the CLI and other clients of the platform.
@@ -4000,11 +4006,15 @@ type Handler interface {
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
 	// (`GET /sessions/{session_id}`) for it answers `404`.
 	//
-	// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-	// project and to the deployment's platform admins. End-user sign-out with the session cookie is
-	// `DELETE /sessions/me` (`sessionCookie` scheme).
+	// It takes the `session.delete` scope or a session cookie, and is allowed to the session's own user,
+	// to an admin of its project and to the deployment's platform admins. A person signs out another of
+	// their devices with the cookie of the one they are on. A request on the cookie carries the
+	// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. Revoking the
+	// cookie's own session by its id also clears the cookie, as `revokeMySession` (`DELETE /sessions/me`)
+	// does; a cookie that revokes another session gets no `Set-Cookie`.
 	//
-	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
+	// A session that does not exist or was already revoked answers `404` `sess.not_found` on a session
+	// cookie or a person's token. A project secret gets `204` for it, so it can repeat a revoke safely.
 	// After revocation, any tokens derived from the session are invalidated.
 	//
 	// The platform's own `revokeSession`: the same operation for the platform project, whose users are the
@@ -4073,11 +4083,15 @@ type Handler interface {
 	// Revokes a session by deleting it, immediately and for good. A later `getSession`
 	// (`GET /sessions/{session_id}`) for it answers `404`.
 	//
-	// It requires the `session.delete` scope, and is allowed to the session's own user, to an admin of its
-	// project and to the deployment's platform admins. End-user sign-out with the session cookie is
-	// `DELETE /sessions/me` (`sessionCookie` scheme).
+	// It takes the `session.delete` scope or a session cookie, and is allowed to the session's own user,
+	// to an admin of its project and to the deployment's platform admins. A person signs out another of
+	// their devices with the cookie of the one they are on. A request on the cookie carries the
+	// `X-Zitadel-CSRF` header that `getMySessionCsrfToken` (`GET /sessions/me/csrf`) returns. Revoking the
+	// cookie's own session by its id also clears the cookie, as `revokeMySession` (`DELETE /sessions/me`)
+	// does; a cookie that revokes another session gets no `Set-Cookie`.
 	//
-	// Idempotent: revoking a session that does not exist, or was already revoked, still returns `204`.
+	// A session that does not exist or was already revoked answers `404` `sess.not_found` on a session
+	// cookie or a person's token. A project secret gets `204` for it, so it can repeat a revoke safely.
 	// After revocation, any tokens derived from the session are invalidated.
 	//
 	// DELETE /projects/{project_id}/sessions/{session_id}

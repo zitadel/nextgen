@@ -271,13 +271,13 @@ A resource whose request wraps its document declares a **root**. A
 connection travels as `{"connection": {…}}`, so its flags, `--set` paths,
 `--data` and `--file` address the connection itself — the document `setup` and
 `connection add` write to `.zitadel/connections/<slug>.json` — and the factory
-wraps it on the way out. A document still wrapped in `idp` is accepted too.
+wraps it on the way out. A document already wrapped in `connection` is accepted too.
 
 ```sh
-zitadel idp create --slug acme-sso --protocol oidc --display-name 'Acme SSO' \
+zitadel connection create --slug acme-sso --protocol oidc --display-name 'Acme SSO' \
   --oidc-issuer https://sso.acme.example --oidc-client-id abc123 \
   --oidc-client-secret '${{ ACME_SSO_CLIENT_SECRET }}' --oidc-scopes openid
-zitadel idp create --file .zitadel/connections/acme-sso.json
+zitadel connection create --file .zitadel/connections/acme-sso.json
 ```
 
 An **open record** — a user's `attributes`, whose keys come from the project's
@@ -317,7 +317,7 @@ only, so `0x10` is refused rather than read as 16. A list or an object takes
 `--set 'claim_mapping:={"a.b":"c"}'`.
 
 ```sh
-zitadel idp create --file acme-sso.json --set oidc.pkce_enabled=false
+zitadel connection create --file acme-sso.json --set oidc.pkce_enabled=false
 zitadel user update user_01J… --set attributes.address.city=Zurich --set attributes.phone:=null
 ```
 

@@ -2,4 +2,4 @@
 summary: conn.permission_denied
 value:
   code: conn.permission_denied
-  message: 'identity provider connection: the caller''s project role does not allow this operation'
+  message: 'connection: the caller''s project role does not allow this operation'

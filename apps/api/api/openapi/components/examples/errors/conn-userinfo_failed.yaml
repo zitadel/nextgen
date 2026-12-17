@@ -2,4 +2,4 @@
 summary: conn.userinfo_failed
 value:
   code: conn.userinfo_failed
-  message: 'identity provider connection: the userinfo request failed'
+  message: 'connection: the userinfo request failed'

@@ -1740,7 +1740,7 @@ describe("user detail", () => {
     expect(providers).toEqual(["Google", "GitHub"]);
     expect(panel.getAllByText(/^Linked .*2026/)).toHaveLength(2);
     // With accounts linked, the placeholder row is gone.
-    expect(panel.queryByText("Identity providers")).not.toBeInTheDocument();
+    expect(panel.queryByText("Connections")).not.toBeInTheDocument();
     expect(projects).toEqual([TEST_PROJECT_ID]);
   });
 
@@ -1767,7 +1767,7 @@ describe("user detail", () => {
 
     await userEvent.click(await screen.findByRole("tab", { name: "Authentication" }));
     const panel = within(screen.getByRole("tabpanel"));
-    expect(panel.getByText("Identity providers")).toBeInTheDocument();
+    expect(panel.getByText("Connections")).toBeInTheDocument();
     expect(panel.getByText("None linked")).toBeInTheDocument();
   });
 

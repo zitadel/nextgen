@@ -2,4 +2,4 @@
 summary: conn.exchange_failed
 value:
   code: conn.exchange_failed
-  message: 'identity provider connection: the code exchange failed'
+  message: 'connection: the code exchange failed'

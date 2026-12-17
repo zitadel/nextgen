@@ -2,4 +2,4 @@
 summary: conn.issuer_taken
 value:
   code: conn.issuer_taken
-  message: 'identity provider connection: another connection of the project already trusts this issuer'
+  message: 'connection: another connection of the project already trusts this issuer'

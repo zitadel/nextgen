@@ -1699,14 +1699,14 @@ function materializeBundle(
       : existing
         ? {
             ...existing,
-            revisionId: `idprev_${shortId()}`,
+            revisionId: `connrev_${shortId()}`,
             updatedAt: now,
             seq: ++store.lastSeq,
             body: resource,
           }
         : {
-            id: `idp_${shortId()}`,
-            revisionId: `idprev_${shortId()}`,
+            id: `conn_${shortId()}`,
+            revisionId: `connrev_${shortId()}`,
             projectId,
             slug: handle,
             createdAt: now,
@@ -4205,14 +4205,14 @@ export function setupPlatformHandlers() {
       const record: IdpConnectionRecord = existing
         ? {
             ...existing,
-            revisionId: `idprev_${shortId()}`,
+            revisionId: `connrev_${shortId()}`,
             updatedAt: now,
             seq: ++store.lastSeq,
             body: definition,
           }
         : {
-            id: `idp_${shortId()}`,
-            revisionId: `idprev_${shortId()}`,
+            id: `conn_${shortId()}`,
+            revisionId: `connrev_${shortId()}`,
             projectId: pathProject(params),
             slug,
             createdAt: now,

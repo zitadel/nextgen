@@ -826,7 +826,7 @@ RAW BODY FLAGS
 
 REQUIRED FIELD FLAGS
   --display-name=<value>  (required) Shown to the user on the sign-in button.
-  --slug=<value>          (required) Stable identifier of the identity provider.
+  --slug=<value>          (required) Stable identifier of the connection.
 
 ID JAG FIELD FLAGS
   --id-jag-domains=<value>...  (required with id_jag.*) Repeatable, one value each. The email domains whose users the
@@ -984,7 +984,7 @@ ARGUMENTS
 
 FLAGS
   -c, --cwd=<value>      Project directory to operate on.
-  -f, --force            Disable the schema's last way to sign in. Its users can then only be managed through the API.
+  -f, --force            Turn off the schema's last way to sign in. Its users can then only be managed through the API.
   -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
   -s, --server=<value>   Override the resolved server URL.
   -v, --verbose          Verbose logging.
@@ -4497,7 +4497,7 @@ USAGE
 
 FLAGS
   -c, --cwd=<value>      Project directory to operate on.
-  -f, --force            Disable the schema's last way to sign in. Its users can then only be managed through the API.
+  -f, --force            Turn off the schema's last way to sign in. Its users can then only be managed through the API.
   -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
   -s, --server=<value>   Override the resolved server URL.
   -v, --verbose          Verbose logging.
@@ -4566,7 +4566,7 @@ USAGE
 
 FLAGS
   -c, --cwd=<value>      Project directory to operate on.
-  -f, --force            Disable the schema's last way to sign in. Its users can then only be managed through the API.
+  -f, --force            Turn off the schema's last way to sign in. Its users can then only be managed through the API.
   -n, --non-interactive  Disable prompts. Required when scripting or running as an agent.
   -s, --server=<value>   Override the resolved server URL.
   -v, --verbose          Verbose logging.

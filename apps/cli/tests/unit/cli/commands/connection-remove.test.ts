@@ -119,7 +119,7 @@ const CONNECTION_KEPT =
  */
 const STEPS_KEPT =
   "The steps register-sso and sso-conflict stay in .zitadel/flows/default-human-user-login.json " +
-  "for the next provider you enable.";
+  "for the next provider you add.";
 
 /**
  * The warning for a schema left with no way to sign in.
@@ -824,7 +824,7 @@ describe("connection remove", () => {
 
       expect(parseJson(result.stdout)).toMatchObject({
         code: "E_VALIDATION",
-        message: "Name the provider to remove",
+        message: "Name the connection to remove",
         hint: expect.stringContaining("default-human-user offers: github."),
       });
     });

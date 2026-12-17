@@ -2,4 +2,4 @@
 summary: conn.id_token_invalid
 value:
   code: conn.id_token_invalid
-  message: 'identity provider connection: the id_token is invalid'
+  message: 'connection: the id_token is invalid'

@@ -134,7 +134,7 @@ export interface SignInMethodRow {
  * The methods in use across the project: Passkey and Password where any
  * schema enables them, then one row per listed provider slug by connection
  * name. A connection no schema lists is not a way anyone signs in, so it has
- * no row here; the Identity providers tab shows it as `Not used`.
+ * no row here; the Connections tab shows it as `Not used`.
  *
  * With `idps` `null` — no `connection.read` — provider rows carry the raw slug, and
  * whether a connection backs it is not known.

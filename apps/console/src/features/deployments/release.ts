@@ -42,7 +42,7 @@ const POINTER_KIND_LABELS: Record<ReleasePointerKind, { label: string; noun: str
   schema: { label: "User schemas", noun: "schema" },
   flow_definition: { label: "Login flows", noun: "definition" },
   branding: { label: "Branding", noun: "branding" },
-  idp: { label: "Identity providers", noun: "connection" },
+  idp: { label: "Connections", noun: "connection" },
   application: { label: "Applications", noun: "application" },
   policy: { label: "Policies", noun: "policy" },
   oauth: { label: "OAuth settings", noun: "settings" },

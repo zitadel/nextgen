@@ -160,7 +160,7 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     hint: "Edit the connection file to change its client id, or run the command without one to reuse it.",
   },
   "connection-exists": {
-    hint: "A connection file is yours to keep, so it is never replaced or removed. Remove it to scaffold a fresh one, or keep it and enable the provider to reuse it.",
+    hint: "A connection file is yours to keep, so it is never replaced or removed. Remove it to scaffold a fresh one, or keep it and add the provider again to reuse it.",
   },
   "directory-in-the-way": {
     hint: "Remove {file}, which is a directory where a file is expected, then run the command again.",
@@ -253,19 +253,19 @@ export const WORDINGS: Readonly<Record<string, Advice>> = {
     next: DRY_RUN,
   },
   "git-failed": {},
-  "idp-custom-incomplete": {
+  "connection-oidc-incomplete": {
     hint: "Describe the connection, e.g. {example}",
   },
-  "idp-provider-unknown": {
+  "connection-provider-unknown": {
     hint: "Use one of {known}.",
   },
-  "idp-setting-invalid": {
+  "connection-setting-invalid": {
     hint: "Fix {flag} and run the command again.",
   },
-  "idp-setting-needs-custom": {
+  "connection-setting-needs-oidc": {
     hint: `It only applies to connection add ${CUSTOM_PROVIDER}; remove it.`,
   },
-  "idp-settings-need-custom": {
+  "connection-settings-need-oidc": {
     hint: `They only apply to connection add ${CUSTOM_PROVIDER}; remove them.`,
   },
   "invalid-handle": {

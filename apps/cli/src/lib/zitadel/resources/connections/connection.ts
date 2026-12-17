@@ -14,7 +14,7 @@ import {
   referencedClientSecretVariable,
   validated,
 } from "@zitadel/config/idp";
-import { idpConnectionConfigSchema } from "@zitadel/config/schemas";
+import { connectionConfigSchema } from "@zitadel/config/schemas";
 
 import {
   CHECKED_BLOCKS,
@@ -65,10 +65,10 @@ export class Connection extends ConfigDocument<ConnectionValue> {
    * reworded where they are about a secret held as a value, and by every field
    * the contract does not have, as {@link findIssues} reports them.
    */
-  static readonly CONTRACT: DocumentContract<typeof idpConnectionConfigSchema> = {
+  static readonly CONTRACT: DocumentContract<typeof connectionConfigSchema> = {
     kind: "connection",
     rule: "contract/connection",
-    schema: idpConnectionConfigSchema,
+    schema: connectionConfigSchema,
     explain: (file, refusals) => {
       return Connection.findIssues(file, refusals);
     },

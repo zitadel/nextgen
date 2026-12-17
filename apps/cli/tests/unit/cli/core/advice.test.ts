@@ -449,37 +449,37 @@ describe("errno", () => {
 describe("idp", () => {
   const rows = [
     {
-      reason: "idp-setting-invalid",
+      reason: "connection-setting-invalid",
       error: new IdpError("--slug: is too long", {
         code: "E_VALIDATION",
-        reason: "idp-setting-invalid",
+        reason: "connection-setting-invalid",
         details: { flag: "--slug" },
       }),
       hint: "Fix {flag} and run the command again.",
     },
     {
-      reason: "idp-setting-needs-custom",
+      reason: "connection-setting-needs-oidc",
       error: new IdpError("--issuer only applies to a custom connection", {
         code: "E_VALIDATION",
-        reason: "idp-setting-needs-custom",
+        reason: "connection-setting-needs-oidc",
         details: { flags: ["--issuer"], provider: "<provider>" },
       }),
       hint: "It only applies to connection add oidc; remove it.",
     },
     {
-      reason: "idp-provider-unknown",
+      reason: "connection-provider-unknown",
       error: new IdpError("Unknown provider okta", {
         code: "E_VALIDATION",
-        reason: "idp-provider-unknown",
+        reason: "connection-provider-unknown",
         details: { known: ["google", "oidc"] },
       }),
       hint: "Use one of {known}.",
     },
     {
-      reason: "idp-custom-incomplete",
+      reason: "connection-oidc-incomplete",
       error: new IdpError("A custom connection needs --slug", {
         code: "E_VALIDATION",
-        reason: "idp-custom-incomplete",
+        reason: "connection-oidc-incomplete",
         details: { missing: ["--slug"], example: "oidc ..." },
       }),
       hint: "Describe the connection, e.g. {example}",
@@ -504,7 +504,7 @@ describe("idp", () => {
     it("says them when more than one flag is given", () => {
       const error = new IdpError("--issuer, --scopes only applies to a custom connection", {
         code: "E_VALIDATION",
-        reason: "idp-settings-need-custom",
+        reason: "connection-settings-need-oidc",
         details: { flags: ["--issuer", "--scopes"], provider: "<provider>" },
       });
 
@@ -1039,7 +1039,7 @@ describe("zitadel", () => {
     {
       reason: "connection-exists",
       error: new ConfigError("connection exists", { reason: "connection-exists" }),
-      hint: "A connection file is yours to keep, so it is never replaced or removed. Remove it to scaffold a fresh one, or keep it and enable the provider to reuse it.",
+      hint: "A connection file is yours to keep, so it is never replaced or removed. Remove it to scaffold a fresh one, or keep it and add the provider again to reuse it.",
     },
     {
       reason: "directory-in-the-way",

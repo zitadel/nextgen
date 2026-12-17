@@ -694,7 +694,7 @@ describe("Connections.disable", () => {
 
       expect(change.notices).toContainEqual({
         severity: "info",
-        message: `The steps register-sso and sso-conflict stay in ${FLOW_FILE} for the next provider you enable.`,
+        message: `The steps register-sso and sso-conflict stay in ${FLOW_FILE} for the next provider you add.`,
       });
     });
 
@@ -714,7 +714,7 @@ describe("Connections.disable", () => {
   });
 
   describe("when no generated step stays behind", () => {
-    const STEPS_STAY = "for the next provider you enable.";
+    const STEPS_STAY = "for the next provider you add.";
 
     /**
      * The messages the disabling of `google` gives.

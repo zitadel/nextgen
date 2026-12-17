@@ -19,6 +19,10 @@ type IDPIdentityLink struct {
 	Subject   string
 	UserID    string
 	CreatedAt time.Time
+	// ConnectionName is the display name from the connection revision the
+	// request's release pins, or from the newest revision otherwise. Filled
+	// only by the lists that show it.
+	ConnectionName string
 }
 
 // IDPIdentityLinkField enumerates the fields of IDPIdentityLink which can be

@@ -261,6 +261,10 @@ func (h *Handler) ListUserIdentityLinks(ctx context.Context, params api.ListUser
 	if err != nil {
 		return nil, err
 	}
+	ctx, err = h.withPrimaryRuntime(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
 
 	links, nextPage, err := h.userService.ListIdentityLinks(ctx, service.ListIdentityLinksInput{
 		ProjectID:    projectID,
@@ -281,6 +285,10 @@ func (h *Handler) ListUserIdentityLinks(ctx context.Context, params api.ListUser
 // read the user.
 func (h *Handler) ListMyIdentityLinks(ctx context.Context, params api.ListMyIdentityLinksParams) (api.ListMyIdentityLinksRes, error) {
 	self, err := requireSelf(ctx, string(params.ProjectID))
+	if err != nil {
+		return nil, err
+	}
+	ctx, err = h.withPrimaryRuntime(ctx, self.ProjectID())
 	if err != nil {
 		return nil, err
 	}
@@ -308,9 +316,10 @@ func userIdentityLinksResponse(links []*domain.IDPIdentityLink, nextPage string)
 	}
 	for i, link := range links {
 		res.IdentityLinks[i] = api.UserIdentityLink{
-			ID:           link.ID,
-			ConnectionID: link.ConnectionID,
-			CreatedAt:    link.CreatedAt,
+			ID:             link.ID,
+			ConnectionID:   link.ConnectionID,
+			ConnectionName: link.ConnectionName,
+			CreatedAt:      link.CreatedAt,
 		}
 	}
 	return res
@@ -510,15 +519,24 @@ func (h *Handler) GetUserPasswordState(ctx context.Context, params api.GetUserPa
 	if err != nil {
 		return nil, err
 	}
-	setAt, err := h.userService.GetPasswordSetAt(ctx, service.GetPasswordInput{
-		ProjectID:    projectID,
-		UserID:       string(params.UserID),
-		UserVerified: true,
-	})
+	ctx, err = h.withPrimaryRuntime(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
-	res := userPasswordState(setAt)
+	input := service.GetPasswordInput{
+		ProjectID:    projectID,
+		UserID:       string(params.UserID),
+		UserVerified: true,
+	}
+	setAt, err := h.userService.GetPasswordSetAt(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	enabled, err := h.userService.PasswordSignInEnabled(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	res := userPasswordState(setAt, enabled)
 	return &res, nil
 }
 
@@ -530,21 +548,55 @@ func (h *Handler) GetMyPasswordState(ctx context.Context, params api.GetMyPasswo
 	if err != nil {
 		return nil, err
 	}
-	setAt, err := h.userService.GetPasswordSetAt(ctx, service.GetPasswordInput{
+	ctx, err = h.withPrimaryRuntime(ctx, self.ProjectID())
+	if err != nil {
+		return nil, err
+	}
+	input := service.GetPasswordInput{
 		ProjectID: self.ProjectID(),
 		UserID:    self.UserID(),
-	})
+	}
+	setAt, err := h.userService.GetPasswordSetAt(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	enabled, err := h.userService.PasswordSignInEnabled(ctx, input)
 	if err != nil {
 		return nil, err
 	}
 	return &api.UserPasswordStateHeaders{
 		CacheControl: api.NewOptString(sessionStateCacheControl),
-		Response:     userPasswordState(setAt),
+		Response:     userPasswordState(setAt, enabled),
 	}, nil
 }
 
-func userPasswordState(setAt *time.Time) api.UserPasswordState {
-	res := api.UserPasswordState{}
+// withPrimaryRuntime puts the project's newest primary deployment on the
+// context for a request that reads whether a sign-in method is on, and for one
+// that names providers and clients as the live release does. A project with no
+// primary deployment, or whose newest one has no release or a revoked release,
+// has no release to read from, so the request goes on without one: a sign-in
+// method reads as on, and a name comes from the newest revision.
+//
+// @param ctx the request context.
+// @param projectID the project whose release is read.
+// @returns the context to go on with.
+// @throws the resolution error, except domain.ErrReleaseNoDefault,
+// domain.ErrReleaseRevoked and domain.ErrReleaseNotFound.
+func (h *Handler) withPrimaryRuntime(ctx context.Context, projectID string) (context.Context, error) {
+	resolved, err := h.resolvePrimaryRuntime(ctx, projectID)
+	if err == nil {
+		return resolved, nil
+	}
+	if errors.Is(err, domain.ErrReleaseNoDefault()) ||
+		errors.Is(err, domain.ErrReleaseRevoked()) ||
+		errors.Is(err, domain.ErrReleaseNotFound()) {
+		return ctx, nil
+	}
+	return nil, err
+}
+
+func userPasswordState(setAt *time.Time, enabled bool) api.UserPasswordState {
+	res := api.UserPasswordState{Enabled: enabled}
 	if setAt != nil {
 		res.SetAt = api.NewOptDateTime(*setAt)
 	}

@@ -772,7 +772,7 @@ export abstract class SignInMethodCommand extends Telemetered(Promptable(ChangeC
  */
 export abstract class SignInMethodDisableCommand extends Destructive(
   SignInMethodCommand,
-  "Disable the schema's last way to sign in. Its users can then only be managed through the API.",
+  "Turn off the schema's last way to sign in. Its users can then only be managed through the API.",
 ) {
   /**
    * The verb the command asks and reports with: `disable` for a method,

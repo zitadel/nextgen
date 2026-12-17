@@ -2,4 +2,4 @@
 summary: conn.protocol_block_missing
 value:
   code: conn.protocol_block_missing
-  message: 'identity provider connection: the protocol block is missing'
+  message: 'connection: the protocol block is missing'

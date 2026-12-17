@@ -27,15 +27,15 @@ import {
 import { projectScopeDeps, requireProjectScope } from "@/features/projects/project-scope";
 import { fetchAllSchemas } from "@/features/schemas/api";
 
-export const Route = createFileRoute("/_authed/authentication/idps/$idpId")({
-  staticData: { view: "details", scope: "project", resource: "identity provider" },
+export const Route = createFileRoute("/_authed/authentication/connections/$connectionId")({
+  staticData: { view: "details", scope: "project", resource: "connection" },
   loaderDeps: projectScopeDeps,
   loader: async ({ params, deps }) => {
     const projectId = requireProjectScope(deps.project);
     // "Used by" has no API: it is every schema and flow whose latest revision
     // names the slug, read from the full lists.
     const [idp, schemas, flows] = await Promise.all([
-      api.getConnection(projectId, params.idpId),
+      api.getConnection(projectId, params.connectionId),
       fetchAllSchemas(projectId),
       fetchAllFlows(projectId),
     ]);
@@ -64,12 +64,8 @@ function IdpDetail() {
       <DetailHeader
         // Authentication's tab, which the sidebar does not list on its own.
         parent={
-          <Link
-            to="/authentication"
-            search={{ tab: "identity-providers" }}
-            className={SECONDARY_LINK}
-          >
-            Identity providers
+          <Link to="/authentication" search={{ tab: "connections" }} className={SECONDARY_LINK}>
+            Connections
           </Link>
         }
         title={idp.definition.display_name}

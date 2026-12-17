@@ -17,7 +17,7 @@ const PrefixIDPConnection ResourcePrefix = "conn"
 const PrefixIDPConnectionRevision ResourcePrefix = "connrev"
 
 func ErrIDPConnectionNotFound() Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("not_found"), "identity provider connection: not found", nil, nil)
+	return newError(PrefixIDPConnection.ErrorCodePrefix("not_found"), "connection: not found", nil, nil)
 }
 
 // ErrIDPConnectionFieldImmutable rejects a revision that changes a field the
@@ -27,19 +27,19 @@ func ErrIDPConnectionNotFound() Error {
 // changing one would repoint existing identities rather than reconfigure
 // them. details names the offending field.
 func ErrIDPConnectionFieldImmutable(details any) Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("field_immutable"), "identity provider connection: the field is fixed for the life of the connection", details, nil)
+	return newError(PrefixIDPConnection.ErrorCodePrefix("field_immutable"), "connection: the field is fixed for the life of the connection", details, nil)
 }
 
 // ErrIDPConnectionPermissionDenied answers a caller whose project grant does
 // not reach the operation, such as a viewer revising a connection.
 func ErrIDPConnectionPermissionDenied() Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("permission_denied"), "identity provider connection: the caller's project role does not allow this operation", nil, nil)
+	return newError(PrefixIDPConnection.ErrorCodePrefix("permission_denied"), "connection: the caller's project role does not allow this operation", nil, nil)
 }
 
 // ErrIDPConnectionRevisionConflict reports a revision that landed on the same
 // instant as another revision of the same connection, so neither is newest.
 func ErrIDPConnectionRevisionConflict() Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("revision_conflict"), "identity provider connection: another revision of the same connection was created at the same instant", nil, nil)
+	return newError(PrefixIDPConnection.ErrorCodePrefix("revision_conflict"), "connection: another revision of the same connection was created at the same instant", nil, nil)
 }
 
 // IDPConnectionDocument holds the few document fields the server reads. The
@@ -120,7 +120,7 @@ func sameString(a, b *string) bool {
 // provider; the separate code lets the log tell an unreachable or malformed
 // provider from a rejected client. cause is log-only.
 func ErrIDPDiscoveryFailed(cause error) Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("discovery_failed"), "identity provider connection: discovery failed", nil, cause)
+	return newError(PrefixIDPConnection.ErrorCodePrefix("discovery_failed"), "connection: discovery failed", nil, cause)
 }
 
 // The following errors come from the engine's connection parse, which runs at
@@ -134,23 +134,23 @@ func ErrIDPDiscoveryFailed(cause error) Error {
 // ErrIDPProtocolBlockMissing reports a document whose protocol names a block
 // the document does not carry. protocol is the schema enum value.
 func ErrIDPProtocolBlockMissing(protocol string) Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("protocol_block_missing"), "identity provider connection: the protocol block is missing", map[string]any{"protocol": protocol}, fmt.Errorf("%s block is missing", protocol))
+	return newError(PrefixIDPConnection.ErrorCodePrefix("protocol_block_missing"), "connection: the protocol block is missing", map[string]any{"protocol": protocol}, fmt.Errorf("%s block is missing", protocol))
 }
 
 func ErrIDPScopesMissingOpenID() Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("scopes_missing_openid"), "identity provider connection: OIDC scopes must contain openid", nil, nil)
+	return newError(PrefixIDPConnection.ErrorCodePrefix("scopes_missing_openid"), "connection: OIDC scopes must contain openid", nil, nil)
 }
 
 // ErrIDPEndpointCleartext reports an endpoint that is not https and not on
 // localhost. field is the schema field name; the URL itself never appears.
 func ErrIDPEndpointCleartext(field string) Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("endpoint_cleartext"), "identity provider connection: an endpoint is not https", map[string]any{"field": field}, fmt.Errorf("%s is not https", field))
+	return newError(PrefixIDPConnection.ErrorCodePrefix("endpoint_cleartext"), "connection: an endpoint is not https", map[string]any{"field": field}, fmt.Errorf("%s is not https", field))
 }
 
 // ErrIDPEndpointsPartial rejects an OIDC block that sets an endpoint without
 // every other endpoint the connection needs. details lists the missing ones.
 func ErrIDPEndpointsPartial(missing []string) Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("endpoints_partial"), "identity provider connection: the endpoints are partially set", map[string]any{"missing": missing}, fmt.Errorf("missing endpoints: %s", strings.Join(missing, ", ")))
+	return newError(PrefixIDPConnection.ErrorCodePrefix("endpoints_partial"), "connection: the endpoints are partially set", map[string]any{"missing": missing}, fmt.Errorf("missing endpoints: %s", strings.Join(missing, ", ")))
 }
 
 // ErrIDPExchangeFailed reports that the code exchange yielded no token. One
@@ -159,7 +159,7 @@ func ErrIDPEndpointsPartial(missing []string) Error {
 // body, or no answer arrived because the address was denied, the connection
 // failed, or an egress cap struck.
 func ErrIDPExchangeFailed(cause error) Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("exchange_failed"), "identity provider connection: the code exchange failed", nil, cause)
+	return newError(PrefixIDPConnection.ErrorCodePrefix("exchange_failed"), "connection: the code exchange failed", nil, cause)
 }
 
 // ErrIDPIDTokenInvalid reports an id_token the engine will not accept: absent
@@ -167,21 +167,21 @@ func ErrIDPExchangeFailed(cause error) Error {
 // with a key the JWKS endpoint does not serve, or carrying an issuer,
 // audience, expiry, or nonce other than the attempt expects.
 func ErrIDPIDTokenInvalid(cause error) Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("id_token_invalid"), "identity provider connection: the id_token is invalid", nil, cause)
+	return newError(PrefixIDPConnection.ErrorCodePrefix("id_token_invalid"), "connection: the id_token is invalid", nil, cause)
 }
 
 // ErrIDPUserinfoFailed reports a userinfo response the engine cannot take
 // claims from: no answer, a non-2xx status, a body that is not a JSON
 // object, or a sub other than the id_token's.
 func ErrIDPUserinfoFailed(cause error) Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("userinfo_failed"), "identity provider connection: the userinfo request failed", nil, cause)
+	return newError(PrefixIDPConnection.ErrorCodePrefix("userinfo_failed"), "connection: the userinfo request failed", nil, cause)
 }
 
 // ErrIDPSubjectInvalid reports a subject claim the engine cannot key an
 // identity on: absent, null, empty, or a boolean, object, or array. The
 // cause names the claim and the shape, never the value.
 func ErrIDPSubjectInvalid(cause error) Error {
-	return newError(PrefixIDPConnection.ErrorCodePrefix("subject_invalid"), "identity provider connection: the subject claim is absent or not a string or number", nil, cause)
+	return newError(PrefixIDPConnection.ErrorCodePrefix("subject_invalid"), "connection: the subject claim is absent or not a string or number", nil, cause)
 }
 
 // IDPConnection is one identity provider connection at one revision. The

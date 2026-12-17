@@ -9,7 +9,7 @@
 # drops the URL patterns and parses the value into url.URL. The server
 # validates every body against the JSON before storing it. The mirror test in
 # endpoints/schemas/idp_connection_mirror_test.go keeps the two in step.
-title: IdentityProviderConnection
+title: Connection
 "$schema": https://json-schema.org/draft/2020-12/schema
 type: object
 required:
@@ -26,7 +26,7 @@ properties:
     pattern: '^[a-z0-9][a-z0-9_-]*$'
     x-zitadel-pattern-message: "must start with a lowercase letter or digit and use only lowercase letters, digits, _ and -"
     maxLength: 64
-    description: "Stable identifier of the identity provider. User schemas (`x-auth-methods.sso.providers`) and flow steps (`sso_providers`) reference it. Unique within the project."
+    description: "Stable identifier of the connection. User schemas (`x-auth-methods.sso.providers`) and flow steps (`sso_providers`) reference it. Unique within the project."
     examples:
       - google
       - corp_idp
@@ -81,7 +81,7 @@ properties:
   oidc:
     type: object
     additionalProperties: false
-    description: "OIDC settings of the identity provider. Endpoints come from the issuer's discovery document (its `.well-known` document). A provider that exposes no `.well-known` document names them all instead: `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless `id_token_mapping` is set. Setting any endpoint without the others is rejected with `conn.endpoints_partial`; set all of them or none."
+    description: "OIDC settings of the connection. Endpoints come from the issuer's discovery document (its `.well-known` document). A provider that exposes no `.well-known` document names them all instead: `authorization_endpoint`, `token_endpoint`, `jwks_uri`, and `userinfo_endpoint` unless `id_token_mapping` is set. Setting any endpoint without the others is rejected with `conn.endpoints_partial`; set all of them or none."
     required:
       - issuer
       - client_id
