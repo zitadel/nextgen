@@ -20,7 +20,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 const USERS_URL = `http://localhost/api/v1/projects/:projectId/users`;
 const USERS_QUERY_URL = `${USERS_URL}/query`;
 const SCHEMAS_URL = `http://localhost/api/v1/projects/:projectId/schemas`;
-const IDPS_QUERY_URL = `http://localhost/api/v1/projects/:projectId/idps/query`;
+const IDPS_QUERY_URL = `http://localhost/api/v1/projects/:projectId/connections/query`;
 const USER_ID = "user_1";
 
 const BUSINESS = {
@@ -1673,13 +1673,13 @@ describe("user detail", () => {
           password: {},
           passkeys: [],
           identityLinks: [
-            { id: "idplink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
+            { id: "connlink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
           ],
         },
       ],
     ])("stays out once the user holds %s", async (_, credentials) => {
       stub(credentials);
-      server.use(http.post(IDPS_QUERY_URL, () => HttpResponse.json({ idps: [] })));
+      server.use(http.post(IDPS_QUERY_URL, () => HttpResponse.json({ connections: [] })));
       const panel = await openAuthentication();
       expect(panel.getByText("Password")).toBeInTheDocument();
       expect(panel.queryByText(NOTICE)).not.toBeInTheDocument();
@@ -1713,8 +1713,8 @@ describe("user detail", () => {
   it("lists the linked identity providers by name on the Authentication tab", async () => {
     stub({
       identityLinks: [
-        { id: "idplink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
-        { id: "idplink_2", connection_id: "idp_github", created_at: "2026-07-04T00:00:00Z" },
+        { id: "connlink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
+        { id: "connlink_2", connection_id: "idp_github", created_at: "2026-07-04T00:00:00Z" },
       ],
     });
     const projects: (string | null)[] = [];
@@ -1722,7 +1722,7 @@ describe("user detail", () => {
       http.post(IDPS_QUERY_URL, ({ request }) => {
         projects.push(projectOf(request.url));
         return HttpResponse.json({
-          idps: [
+          connections: [
             { id: "idp_google", slug: "google", definition: { display_name: "Google" } },
             { id: "idp_github", slug: "github", definition: { display_name: "GitHub" } },
           ],
@@ -1745,10 +1745,10 @@ describe("user detail", () => {
   });
 
   it("names a linked connection by id when the connections cannot be read", async () => {
-    // `idp.read` is a separate grant: a refusal costs the name, not the row.
+    // `connection.read` is a separate grant: a refusal costs the name, not the row.
     stub({
       identityLinks: [
-        { id: "idplink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
+        { id: "connlink_1", connection_id: "idp_google", created_at: "2026-07-03T00:00:00Z" },
       ],
     });
     server.use(http.post(IDPS_QUERY_URL, () => new HttpResponse(null, { status: 403 })));
@@ -1761,7 +1761,7 @@ describe("user detail", () => {
   });
 
   it("says when no identity provider is linked, without reading the connections", async () => {
-    // No `/idps/query` handler: the unhandled request would fail the test.
+    // No `/connections/query` handler: the unhandled request would fail the test.
     stub();
     await renderDetail();
 

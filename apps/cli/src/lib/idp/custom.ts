@@ -47,7 +47,7 @@ export type CustomFlagNames = { readonly [S in FlagSetting]: string };
 type FlagKeys = { readonly [S in FlagSetting]: string };
 
 /**
- * The flag keys `auth-method sso enable` defines for a custom connection.
+ * The flag keys `connection add` defines for a custom connection.
  *
  * @remarks
  * Each command builds its flag definitions from these, reads its parsed flags
@@ -70,7 +70,8 @@ export const ENABLE_FLAG_KEYS = {
  */
 function flagNamesOf(keys: FlagKeys): CustomFlagNames {
   return {
-    provider: `--${keys.provider}`,
+    // The provider is the command's argument, not a flag.
+    provider: `<${keys.provider}>`,
     slug: `--${keys.slug}`,
     displayName: `--${keys.displayName}`,
     issuer: `--${keys.issuer}`,
@@ -79,7 +80,7 @@ function flagNamesOf(keys: FlagKeys): CustomFlagNames {
 }
 
 /**
- * The flags on `auth-method sso enable`.
+ * The flags on `connection add`.
  */
 export const ENABLE_FLAG_NAMES: CustomFlagNames = flagNamesOf(ENABLE_FLAG_KEYS);
 
@@ -196,7 +197,7 @@ export function loopbackIssuerWarning(
  */
 export function customExample(flag: CustomFlagNames, withScopes = false): string {
   const described = [
-    `${flag.provider} ${CUSTOM_PROVIDER}`,
+    CUSTOM_PROVIDER,
     `${flag.slug} acme-sso`,
     `${flag.displayName} 'Acme SSO'`,
     `${flag.issuer} https://sso.acme.example`,

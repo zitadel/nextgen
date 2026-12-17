@@ -97,7 +97,7 @@ function identityLinkRows(
           {idp.definition.display_name}
         </Link>
       ) : (
-        // The connection list may be refused (`idp.read`); the id is still
+        // The connection list may be refused (`connection.read`); the id is still
         // the honest name for it.
         <IdText id={link.connection_id} title={link.connection_id} className={MONO_VALUE} />
       ),

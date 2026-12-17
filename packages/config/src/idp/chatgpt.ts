@@ -3,7 +3,7 @@ import type { CallbackGuidance } from "./provider.js";
 import type { ConnectionSlug, DisplayName, Issuer, Scopes } from "./types.js";
 
 /**
- * Sign in with ChatGPT, as `auth-method sso enable` scaffolds it.
+ * Sign in with ChatGPT, as `connection add` scaffolds it.
  *
  * Taken from OpenAI's documentation and its discovery document. OpenAI
  * issues client ids (`oaiapp_…`) to the partners admitted to its trial; the

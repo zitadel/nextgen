@@ -72,7 +72,7 @@ export const Route = createFileRoute("/_authed/account/")({
         fetchMyPersonalAccessTokens().catch(() => undefined),
       ]);
     // A link names its connection by id; the connections give it a name. They
-    // need `idp.read` in the person's own project, which a platform user does
+    // need `connection.read` in the person's own project, which a platform user does
     // not hold, so the id stands in when they cannot be read.
     const projectId = getConsoleProjectId();
     const idps =

@@ -407,7 +407,7 @@ func loginHint(hint string) string {
 	return hint
 }
 
-// idpHintPattern is a connection slug's shape (idp-connection.json), which
+// idpHintPattern is a connection slug's shape (connection.json), which
 // a catalog template shares.
 var idpHintPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 

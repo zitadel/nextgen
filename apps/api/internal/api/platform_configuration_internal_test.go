@@ -77,7 +77,7 @@ var platformAdminOnlyOperations = []string{
 	"PublishBranding",
 	"CreateDeployment", "RollbackDeployment", "RemoveProjectPreview",
 	"PublishFlowDefinition",
-	"PublishIdp",
+	"PublishConnection",
 	"PublishPolicy",
 	"AddProjectOrigin",
 	"CreateRelease", "BuildRelease", "RevokeRelease",

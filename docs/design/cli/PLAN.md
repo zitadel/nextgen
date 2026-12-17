@@ -62,7 +62,7 @@ framework version floors are enforced per
 
 ## Not built (formerly marked done in the 2026-04 draft — they were not)
 
-- `zitadel idp add|list|remove|show` and `.zitadel/idps/` — no IdP management
+- `zitadel idp add|list|remove|show` and `.zitadel/connections/` — no IdP management
   surface exists.
 - `zitadel app add|list|remove|show` and `.zitadel/apps/` — no app management
   surface exists.

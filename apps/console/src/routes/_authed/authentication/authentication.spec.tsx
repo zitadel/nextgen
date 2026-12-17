@@ -17,8 +17,8 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const IDPS_QUERY = `*/api/v1/projects/:projectId/idps/query`;
-const IDP_BY_ID = `*/api/v1/projects/:projectId/idps/:id`;
+const IDPS_QUERY = `*/api/v1/projects/:projectId/connections/query`;
+const IDP_BY_ID = `*/api/v1/projects/:projectId/connections/:id`;
 const SCHEMAS = `*/api/v1/projects/:projectId/schemas`;
 const FLOWS = `*/api/v1/projects/:projectId/flow_definitions`;
 
@@ -84,7 +84,7 @@ const LOGIN_FLOW = {
 
 /**
  * The reads both screens make. `idps` is what the query answers, or `403` for
- * a caller without `idp.read`. Returns the bodies the query was sent, so a
+ * a caller without `connection.read`. Returns the bodies the query was sent, so a
  * spec can assert on the sorting.
  */
 function serve({
@@ -102,9 +102,12 @@ function serve({
       const body = (await request.json()) as Record<string, unknown>;
       bodies.push(body);
       if (idps === 403) {
-        return HttpResponse.json({ code: "idp.permission_denied", message: "no" }, { status: 403 });
+        return HttpResponse.json(
+          { code: "conn.permission_denied", message: "no" },
+          { status: 403 },
+        );
       }
-      return HttpResponse.json({ idps });
+      return HttpResponse.json({ connections: idps });
     }),
     http.get(SCHEMAS, () => HttpResponse.json({ schemas })),
     http.get(FLOWS, () => HttpResponse.json({ flow_definitions: flows })),
@@ -114,7 +117,7 @@ function serve({
       );
       return found
         ? HttpResponse.json(found)
-        : HttpResponse.json({ code: "idp.not_found", message: "not found" }, { status: 404 });
+        : HttpResponse.json({ code: "conn.not_found", message: "not found" }, { status: 404 });
     }),
   );
   return bodies;
@@ -221,7 +224,7 @@ describe("authentication screen", () => {
     );
   });
 
-  it("without idp.read, hides the Identity providers tab and shows raw slugs", async () => {
+  it("without connection.read, hides the Identity providers tab and shows raw slugs", async () => {
     serve({ idps: 403 });
     const router = await renderAt("/authentication?tab=identity-providers");
 
@@ -262,7 +265,7 @@ describe("authentication screen", () => {
     serve({ idps: [] });
     await renderAt("/authentication?tab=identity-providers");
     expect(await screen.findByText(/This project has no identity providers/)).toBeInTheDocument();
-    expect(screen.getByText("zitadel auth-method sso enable")).toBeInTheDocument();
+    expect(screen.getByText("zitadel connection add")).toBeInTheDocument();
   });
 });
 

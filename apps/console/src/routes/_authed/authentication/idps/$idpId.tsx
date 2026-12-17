@@ -35,7 +35,7 @@ export const Route = createFileRoute("/_authed/authentication/idps/$idpId")({
     // "Used by" has no API: it is every schema and flow whose latest revision
     // names the slug, read from the full lists.
     const [idp, schemas, flows] = await Promise.all([
-      api.getIdp(projectId, params.idpId),
+      api.getConnection(projectId, params.idpId),
       fetchAllSchemas(projectId),
       fetchAllFlows(projectId),
     ]);

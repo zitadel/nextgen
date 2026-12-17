@@ -115,9 +115,9 @@ type Invoker interface {
 	//
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-	// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-	// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-	// token with that scope. An empty kind needs no scope.
+	// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
+	// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
+	// Request a token with that scope. An empty kind needs no scope.
 	//
 	// Building a release does not deploy it. A release is not tied to an origin, and the same release can
 	// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -157,9 +157,9 @@ type Invoker interface {
 	//
 	// Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 	// bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-	// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-	// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-	// token with that scope. An empty kind needs no scope.
+	// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
+	// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
+	// Request a token with that scope. An empty kind needs no scope.
 	//
 	// Building a release does not deploy it. A release is not tied to an origin, and the same release can
 	// later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -1638,6 +1638,24 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/branding/{branding_id}
 	GetBranding(ctx context.Context, params GetBrandingParams) (GetBrandingRes, error)
+	// GetConnection invokes getConnection operation.
+	//
+	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+	// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/connections/{connection_id}
+	GetConnection(ctx context.Context, params GetConnectionParams) (GetConnectionRes, error)
+	// GetConnectionRevision invokes getConnectionRevision operation.
+	//
+	// Returns one revision of an identity provider, an external sign-in such as Google, by its
+	// `revision_id`, the value an authentication attempt or a release pins.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/connections/revisions/{revision_id}
+	GetConnectionRevision(ctx context.Context, params GetConnectionRevisionParams) (GetConnectionRevisionRes, error)
 	// GetDelegation invokes getDelegation operation.
 	//
 	// Returns a delegation, revoked, expired or not.
@@ -1709,24 +1727,6 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/flows/{flow_id}
 	GetFlowStep(ctx context.Context, params GetFlowStepParams) (GetFlowStepRes, error)
-	// GetIdp invokes getIdp operation.
-	//
-	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
-	// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// GET /projects/{project_id}/idps/{idp_id}
-	GetIdp(ctx context.Context, params GetIdpParams) (GetIdpRes, error)
-	// GetIdpRevision invokes getIdpRevision operation.
-	//
-	// Returns one revision of an identity provider, an external sign-in such as Google, by its
-	// `revision_id`, the value an authentication attempt or a release pins.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// GET /projects/{project_id}/idps/revisions/{revision_id}
-	GetIdpRevision(ctx context.Context, params GetIdpRevisionParams) (GetIdpRevisionRes, error)
 	// GetInvitation invokes getInvitation operation.
 	//
 	// Returns one invitation by ID for the project named by `project_id`.
@@ -1966,6 +1966,30 @@ type Invoker interface {
 	//
 	// GET /platform/branding/{branding_id}
 	GetPlatformBranding(ctx context.Context, params GetPlatformBrandingParams) (GetPlatformBrandingRes, error)
+	// GetPlatformConnection invokes getPlatformConnection operation.
+	//
+	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+	// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `getConnection`: the same operation for the platform project, which signs in the
+	// people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/connections/{connection_id}
+	GetPlatformConnection(ctx context.Context, params GetPlatformConnectionParams) (GetPlatformConnectionRes, error)
+	// GetPlatformConnectionRevision invokes getPlatformConnectionRevision operation.
+	//
+	// Returns one revision of an identity provider, an external sign-in such as Google, by its
+	// `revision_id`, the value an authentication attempt or a release pins.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `getConnectionRevision`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/connections/revisions/{revision_id}
+	GetPlatformConnectionRevision(ctx context.Context, params GetPlatformConnectionRevisionParams) (GetPlatformConnectionRevisionRes, error)
 	// GetPlatformDelegation invokes getPlatformDelegation operation.
 	//
 	// Returns a delegation, revoked, expired or not.
@@ -2052,30 +2076,6 @@ type Invoker interface {
 	//
 	// GET /platform/flows/{flow_id}
 	GetPlatformFlowStep(ctx context.Context, params GetPlatformFlowStepParams) (GetPlatformFlowStepRes, error)
-	// GetPlatformIdp invokes getPlatformIdp operation.
-	//
-	// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
-	// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
-	// who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/idps/{idp_id}
-	GetPlatformIdp(ctx context.Context, params GetPlatformIdpParams) (GetPlatformIdpRes, error)
-	// GetPlatformIdpRevision invokes getPlatformIdpRevision operation.
-	//
-	// Returns one revision of an identity provider, an external sign-in such as Google, by its
-	// `revision_id`, the value an authentication attempt or a release pins.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/idps/revisions/{revision_id}
-	GetPlatformIdpRevision(ctx context.Context, params GetPlatformIdpRevisionParams) (GetPlatformIdpRevisionRes, error)
 	// GetPlatformOAuthSettings invokes getPlatformOAuthSettings operation.
 	//
 	// Returns one OAuth settings revision, including its stored settings. Pass the `revision_id` of the
@@ -2442,6 +2442,15 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/branding
 	ListBranding(ctx context.Context, params ListBrandingParams) (ListBrandingRes, error)
+	// ListConnectionRevisions invokes listConnectionRevisions operation.
+	//
+	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
+	// paginated with a cursor. The order is fixed, so there is no `sorting`.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// GET /projects/{project_id}/connections/{connection_id}/revisions
+	ListConnectionRevisions(ctx context.Context, params ListConnectionRevisionsParams) (ListConnectionRevisionsRes, error)
 	// ListDeploymentVariables invokes listDeploymentVariables operation.
 	//
 	// Returns the variable values the deployment froze when it was made. Later changes to the project's
@@ -2521,15 +2530,6 @@ type Invoker interface {
 	//
 	// GET /projects/{project_id}/flow_definitions
 	ListFlowDefinitions(ctx context.Context, params ListFlowDefinitionsParams) (ListFlowDefinitionsRes, error)
-	// ListIdpRevisions invokes listIdpRevisions operation.
-	//
-	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-	// paginated with a cursor. The order is fixed, so there is no `sorting`.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// GET /projects/{project_id}/idps/{idp_id}/revisions
-	ListIdpRevisions(ctx context.Context, params ListIdpRevisionsParams) (ListIdpRevisionsRes, error)
 	// ListInvitations invokes listInvitations operation.
 	//
 	// Lists a project's invitations, newest first, in any status, paginated with `limit` and `page_token`.
@@ -2764,6 +2764,18 @@ type Invoker interface {
 	//
 	// GET /platform/branding
 	ListPlatformBranding(ctx context.Context, params ListPlatformBrandingParams) (ListPlatformBrandingRes, error)
+	// ListPlatformConnectionRevisions invokes listPlatformConnectionRevisions operation.
+	//
+	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
+	// paginated with a cursor. The order is fixed, so there is no `sorting`.
+	//
+	// The lookup is scoped to the project in `project_id`.
+	//
+	// The platform's own `listConnectionRevisions`: the same operation for the platform project, which
+	// signs in the people who use the console, the CLI and other clients of the platform.
+	//
+	// GET /platform/connections/{connection_id}/revisions
+	ListPlatformConnectionRevisions(ctx context.Context, params ListPlatformConnectionRevisionsParams) (ListPlatformConnectionRevisionsRes, error)
 	// ListPlatformDeploymentVariables invokes listPlatformDeploymentVariables operation.
 	//
 	// Returns the variable values the deployment froze when it was made. Later changes to the project's
@@ -2855,18 +2867,6 @@ type Invoker interface {
 	//
 	// GET /platform/flow_definitions
 	ListPlatformFlowDefinitions(ctx context.Context, params ListPlatformFlowDefinitionsParams) (ListPlatformFlowDefinitionsRes, error)
-	// ListPlatformIdpRevisions invokes listPlatformIdpRevisions operation.
-	//
-	// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-	// paginated with a cursor. The order is fixed, so there is no `sorting`.
-	//
-	// The lookup is scoped to the project in `project_id`.
-	//
-	// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
-	// the people who use the console, the CLI and other clients of the platform.
-	//
-	// GET /platform/idps/{idp_id}/revisions
-	ListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (ListPlatformIdpRevisionsRes, error)
 	// ListPlatformPolicies invokes listPlatformPolicies operation.
 	//
 	// Lists the project's policies, one per policy name, each as its newest revision.
@@ -3191,27 +3191,7 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/branding
 	PublishBranding(ctx context.Context, request *Branding, params PublishBrandingParams) (PublishBrandingRes, error)
-	// PublishFlowDefinition invokes publishFlowDefinition operation.
-	//
-	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
-	// records a `flowdef.created` event.
-	//
-	// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
-	// journey, such as registration, login or password reset. The body follows the flow definition schema,
-	// which includes the flow's purpose, audience and steps.
-	//
-	// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-	// `kind: flow_definition`.
-	//
-	// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-	// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-	// newest by creation time first.
-	//
-	// [flow definition]: /docs/concepts/flows-and-schemas
-	//
-	// POST /projects/{project_id}/flow_definitions
-	PublishFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest, params PublishFlowDefinitionParams) (PublishFlowDefinitionRes, error)
-	// PublishIdp invokes publishIdp operation.
+	// PublishConnection invokes publishConnection operation.
 	//
 	// Creates or revises an identity provider, an external sign-in such as Google, from its connection
 	// document. If the slug does not already exist, a new identity provider is created. If one with that
@@ -3238,23 +3218,43 @@ type Invoker interface {
 	// refused when it is released. On the platform project, the block lets an organization's people use
 	// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
 	// connection at most: a second `id_jag` block with the same issuer is refused with
-	// `409 idp.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
+	// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
 	// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
-	// `idp_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled` to
-	// `false` to turn Cross App Access off.
+	// `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
+	// to `false` to turn Cross App Access off.
 	//
-	// The document is validated against the `idp-connection.json` schema before anything is stored. The
-	// rules the server applies when it starts a sign-in then run on the document, so a document that could
-	// never start one is refused here with `idp.endpoints_partial`: the OIDC block sets an endpoint
-	// without the others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
+	// The document is validated against the `connection.json` schema before anything is stored. The rules
+	// the server applies when it starts a sign-in then run on the document, so a document that could never
+	// start one is refused here with `conn.endpoints_partial`: the OIDC block sets an endpoint without the
+	// others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
 	// `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
 	// `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
 	// the missing endpoints.
 	//
 	// A refused document stores nothing, and on a revise the current revision stays unchanged.
 	//
-	// POST /projects/{project_id}/idps
-	PublishIdp(ctx context.Context, request *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error)
+	// POST /projects/{project_id}/connections
+	PublishConnection(ctx context.Context, request *PublishConnectionRequest, params PublishConnectionParams) (PublishConnectionRes, error)
+	// PublishFlowDefinition invokes publishFlowDefinition operation.
+	//
+	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
+	// records a `flowdef.created` event.
+	//
+	// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
+	// journey, such as registration, login or password reset. The body follows the flow definition schema,
+	// which includes the flow's purpose, audience and steps.
+	//
+	// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
+	// `kind: flow_definition`.
+	//
+	// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
+	// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
+	// newest by creation time first.
+	//
+	// [flow definition]: /docs/concepts/flows-and-schemas
+	//
+	// POST /projects/{project_id}/flow_definitions
+	PublishFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest, params PublishFlowDefinitionParams) (PublishFlowDefinitionRes, error)
 	// PublishPlatformApplication invokes publishPlatformApplication operation.
 	//
 	// Creates or revises a registered application that authenticates its users via Zitadel. If the slug
@@ -3308,30 +3308,7 @@ type Invoker interface {
 	//
 	// POST /platform/branding
 	PublishPlatformBranding(ctx context.Context, request *Branding) (PublishPlatformBrandingRes, error)
-	// PublishPlatformFlowDefinition invokes publishPlatformFlowDefinition operation.
-	//
-	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
-	// records a `flowdef.created` event.
-	//
-	// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
-	// journey, such as registration, login or password reset. The body follows the flow definition schema,
-	// which includes the flow's purpose, audience and steps.
-	//
-	// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-	// `kind: flow_definition`.
-	//
-	// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-	// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-	// newest by creation time first.
-	//
-	// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
-	// in the people who use the console, the CLI and other clients of the platform.
-	//
-	// [flow definition]: /docs/concepts/flows-and-schemas
-	//
-	// POST /platform/flow_definitions
-	PublishPlatformFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest) (PublishPlatformFlowDefinitionRes, error)
-	// PublishPlatformIdp invokes publishPlatformIdp operation.
+	// PublishPlatformConnection invokes publishPlatformConnection operation.
 	//
 	// Creates or revises an identity provider, an external sign-in such as Google, from its connection
 	// document. If the slug does not already exist, a new identity provider is created. If one with that
@@ -3358,26 +3335,49 @@ type Invoker interface {
 	// refused when it is released. On the platform project, the block lets an organization's people use
 	// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
 	// connection at most: a second `id_jag` block with the same issuer is refused with
-	// `409 idp.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
+	// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
 	// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
-	// `idp_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled` to
-	// `false` to turn Cross App Access off.
+	// `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
+	// to `false` to turn Cross App Access off.
 	//
-	// The document is validated against the `idp-connection.json` schema before anything is stored. The
-	// rules the server applies when it starts a sign-in then run on the document, so a document that could
-	// never start one is refused here with `idp.endpoints_partial`: the OIDC block sets an endpoint
-	// without the others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
+	// The document is validated against the `connection.json` schema before anything is stored. The rules
+	// the server applies when it starts a sign-in then run on the document, so a document that could never
+	// start one is refused here with `conn.endpoints_partial`: the OIDC block sets an endpoint without the
+	// others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
 	// `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
 	// `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
 	// the missing endpoints.
 	//
 	// A refused document stores nothing, and on a revise the current revision stays unchanged.
 	//
-	// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
+	// The platform's own `publishConnection`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
 	//
-	// POST /platform/idps
-	PublishPlatformIdp(ctx context.Context, request *CreateIdpRequest) (PublishPlatformIdpRes, error)
+	// POST /platform/connections
+	PublishPlatformConnection(ctx context.Context, request *PublishConnectionRequest) (PublishPlatformConnectionRes, error)
+	// PublishPlatformFlowDefinition invokes publishPlatformFlowDefinition operation.
+	//
+	// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
+	// records a `flowdef.created` event.
+	//
+	// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
+	// journey, such as registration, login or password reset. The body follows the flow definition schema,
+	// which includes the flow's purpose, audience and steps.
+	//
+	// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
+	// `kind: flow_definition`.
+	//
+	// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
+	// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
+	// newest by creation time first.
+	//
+	// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
+	// in the people who use the console, the CLI and other clients of the platform.
+	//
+	// [flow definition]: /docs/concepts/flows-and-schemas
+	//
+	// POST /platform/flow_definitions
+	PublishPlatformFlowDefinition(ctx context.Context, request *CreateFlowDefinitionRequest) (PublishPlatformFlowDefinitionRes, error)
 	// PublishPlatformPolicy invokes publishPlatformPolicy operation.
 	//
 	// Publishes one policy of the project as a new immutable revision, creating the policy on its first
@@ -3482,6 +3482,13 @@ type Invoker interface {
 	//
 	// POST /projects/{project_id}/applications/query
 	QueryApplications(ctx context.Context, request *QueryApplicationsRequest, params QueryApplicationsParams) (QueryApplicationsRes, error)
+	// QueryConnections invokes queryConnections operation.
+	//
+	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
+	// cursor. Each identity provider appears once, with its newest revision.
+	//
+	// POST /projects/{project_id}/connections/query
+	QueryConnections(ctx context.Context, request *QueryConnectionsRequest, params QueryConnectionsParams) (QueryConnectionsRes, error)
 	// QueryDelegations invokes queryDelegations operation.
 	//
 	// Returns a page of a project's delegations: which client acts for which user, on an identity
@@ -3489,20 +3496,13 @@ type Invoker interface {
 	//
 	// Delegations of every state are returned, revoked and expired ones too; each says whether it is
 	// `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
-	// `user_id`, `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
-	// `created_at` or `expires_at` with a comparison.
+	// `user_id`, `client_id`, `connection_id`, `resource`, `type`, `issuer` or `active` with `equals`, and
+	// by `created_at` or `expires_at` with a comparison.
 	//
 	// Requires the `delegation.read` scope and the admin role on the project.
 	//
 	// POST /projects/{project_id}/delegations/query
 	QueryDelegations(ctx context.Context, request *QueryDelegationsRequest, params QueryDelegationsParams) (QueryDelegationsRes, error)
-	// QueryIdps invokes queryIdps operation.
-	//
-	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-	// cursor. Each identity provider appears once, with its newest revision.
-	//
-	// POST /projects/{project_id}/idps/query
-	QueryIdps(ctx context.Context, request *QueryIdpsRequest, params QueryIdpsParams) (QueryIdpsRes, error)
 	// QueryPlatformApplications invokes queryPlatformApplications operation.
 	//
 	// Returns the applications of a project, paginated with a cursor. Each application appears once, at
@@ -3522,6 +3522,16 @@ type Invoker interface {
 	//
 	// POST /platform/applications/query
 	QueryPlatformApplications(ctx context.Context, request *QueryApplicationsRequest) (QueryPlatformApplicationsRes, error)
+	// QueryPlatformConnections invokes queryPlatformConnections operation.
+	//
+	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
+	// cursor. Each identity provider appears once, with its newest revision.
+	//
+	// The platform's own `queryConnections`: the same operation for the platform project, which signs in
+	// the people who use the console, the CLI and other clients of the platform.
+	//
+	// POST /platform/connections/query
+	QueryPlatformConnections(ctx context.Context, request *QueryConnectionsRequest) (QueryPlatformConnectionsRes, error)
 	// QueryPlatformDelegations invokes queryPlatformDelegations operation.
 	//
 	// Returns a page of a project's delegations: which client acts for which user, on an identity
@@ -3529,8 +3539,8 @@ type Invoker interface {
 	//
 	// Delegations of every state are returned, revoked and expired ones too; each says whether it is
 	// `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
-	// `user_id`, `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
-	// `created_at` or `expires_at` with a comparison.
+	// `user_id`, `client_id`, `connection_id`, `resource`, `type`, `issuer` or `active` with `equals`, and
+	// by `created_at` or `expires_at` with a comparison.
 	//
 	// Requires the `delegation.read` scope and the admin role on the project.
 	//
@@ -3539,16 +3549,6 @@ type Invoker interface {
 	//
 	// POST /platform/delegations/query
 	QueryPlatformDelegations(ctx context.Context, request *QueryDelegationsRequest) (QueryPlatformDelegationsRes, error)
-	// QueryPlatformIdps invokes queryPlatformIdps operation.
-	//
-	// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-	// cursor. Each identity provider appears once, with its newest revision.
-	//
-	// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
-	// people who use the console, the CLI and other clients of the platform.
-	//
-	// POST /platform/idps/query
-	QueryPlatformIdps(ctx context.Context, request *QueryIdpsRequest) (QueryPlatformIdpsRes, error)
 	// QueryPlatformSessions invokes queryPlatformSessions operation.
 	//
 	// Returns a page of a project's sessions.
@@ -4170,7 +4170,7 @@ type Invoker interface {
 	//  - `team`: its name
 	//  - `schema`: the `title` and the `objectType` of a user schema
 	//  - `flow_definition`: its name
-	//  - `idp`: the `slug` and the `display_name` of an identity provider connection
+	//  - `connection`: the `slug` and the `display_name` of a connection
 	//  - `application`: the `slug` and the `name` of an application, at its newest revision
 	//
 	// A user matches from the start of a value. Every other type matches from the start of a name or of a
@@ -4188,8 +4188,9 @@ type Invoker interface {
 	// Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 	// preview secret is refused, as on every management operation. An access token issued for a person
 	// also needs the read scope of each type it names in `types`, the one that type's own list names:
-	// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `idp.read` or `application.read`.
-	// Without one the request answers `403` `auth.scope_insufficient` and names the scope.
+	// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `connection.read` or
+	// `application.read`. Without one the request answers `403` `auth.scope_insufficient` and names the
+	// scope.
 	//
 	// Results come best match first, at most `limit_per_type` of each type across every searched project,
 	// and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page
@@ -5299,9 +5300,9 @@ func (c *Client) sendAddProjectOrigin(ctx context.Context, request *ProjectOrigi
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-// token with that scope. An empty kind needs no scope.
+// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
+// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
+// Request a token with that scope. An empty kind needs no scope.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -5460,9 +5461,9 @@ func (c *Client) sendBuildPlatformRelease(ctx context.Context, request *BuildRel
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-// token with that scope. An empty kind needs no scope.
+// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
+// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
+// Request a token with that scope. An empty kind needs no scope.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -15241,6 +15242,342 @@ func (c *Client) sendGetBranding(ctx context.Context, params GetBrandingParams) 
 	return result, nil
 }
 
+// GetConnection invokes getConnection operation.
+//
+// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/connections/{connection_id}
+func (c *Client) GetConnection(ctx context.Context, params GetConnectionParams) (GetConnectionRes, error) {
+	res, err := c.sendGetConnection(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetConnection(ctx context.Context, params GetConnectionParams) (res GetConnectionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getConnection"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/connections/{connection_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetConnectionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/connections/"
+	{
+		// Encode "connection_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "connection_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.ConnectionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetConnectionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetConnectionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetConnectionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetConnectionRevision invokes getConnectionRevision operation.
+//
+// Returns one revision of an identity provider, an external sign-in such as Google, by its
+// `revision_id`, the value an authentication attempt or a release pins.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/connections/revisions/{revision_id}
+func (c *Client) GetConnectionRevision(ctx context.Context, params GetConnectionRevisionParams) (GetConnectionRevisionRes, error) {
+	res, err := c.sendGetConnectionRevision(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetConnectionRevision(ctx context.Context, params GetConnectionRevisionParams) (res GetConnectionRevisionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getConnectionRevision"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/connections/revisions/{revision_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetConnectionRevisionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [4]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/connections/revisions/"
+	{
+		// Encode "revision_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "revision_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.RevisionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetConnectionRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetConnectionRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetConnectionRevisionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetDelegation invokes getDelegation operation.
 //
 // Returns a delegation, revoked, expired or not.
@@ -16049,342 +16386,6 @@ func (c *Client) sendGetFlowStep(ctx context.Context, params GetFlowStepParams) 
 
 	stage = "DecodeResponse"
 	result, err := decodeGetFlowStepResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// GetIdp invokes getIdp operation.
-//
-// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
-// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
-//
-// The lookup is scoped to the project in `project_id`.
-//
-// GET /projects/{project_id}/idps/{idp_id}
-func (c *Client) GetIdp(ctx context.Context, params GetIdpParams) (GetIdpRes, error) {
-	res, err := c.sendGetIdp(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendGetIdp(ctx context.Context, params GetIdpParams) (res GetIdpRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getIdp"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/idps/{idp_id}"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetIdpOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [4]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/idps/"
-	{
-		// Encode "idp_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "idp_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.IdpID))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, GetIdpOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, GetIdpOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeGetIdpResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// GetIdpRevision invokes getIdpRevision operation.
-//
-// Returns one revision of an identity provider, an external sign-in such as Google, by its
-// `revision_id`, the value an authentication attempt or a release pins.
-//
-// The lookup is scoped to the project in `project_id`.
-//
-// GET /projects/{project_id}/idps/revisions/{revision_id}
-func (c *Client) GetIdpRevision(ctx context.Context, params GetIdpRevisionParams) (GetIdpRevisionRes, error) {
-	res, err := c.sendGetIdpRevision(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendGetIdpRevision(ctx context.Context, params GetIdpRevisionParams) (res GetIdpRevisionRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getIdpRevision"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/idps/revisions/{revision_id}"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetIdpRevisionOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [4]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/idps/revisions/"
-	{
-		// Encode "revision_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "revision_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.RevisionID))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, GetIdpRevisionOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, GetIdpRevisionOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeGetIdpRevisionResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -18939,6 +18940,304 @@ func (c *Client) sendGetPlatformBranding(ctx context.Context, params GetPlatform
 	return result, nil
 }
 
+// GetPlatformConnection invokes getPlatformConnection operation.
+//
+// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getConnection`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/connections/{connection_id}
+func (c *Client) GetPlatformConnection(ctx context.Context, params GetPlatformConnectionParams) (GetPlatformConnectionRes, error) {
+	res, err := c.sendGetPlatformConnection(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetPlatformConnection(ctx context.Context, params GetPlatformConnectionParams) (res GetPlatformConnectionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getPlatformConnection"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/connections/{connection_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformConnectionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/platform/connections/"
+	{
+		// Encode "connection_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "connection_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.ConnectionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetPlatformConnectionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetPlatformConnectionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetPlatformConnectionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// GetPlatformConnectionRevision invokes getPlatformConnectionRevision operation.
+//
+// Returns one revision of an identity provider, an external sign-in such as Google, by its
+// `revision_id`, the value an authentication attempt or a release pins.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getConnectionRevision`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/connections/revisions/{revision_id}
+func (c *Client) GetPlatformConnectionRevision(ctx context.Context, params GetPlatformConnectionRevisionParams) (GetPlatformConnectionRevisionRes, error) {
+	res, err := c.sendGetPlatformConnectionRevision(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendGetPlatformConnectionRevision(ctx context.Context, params GetPlatformConnectionRevisionParams) (res GetPlatformConnectionRevisionRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("getPlatformConnectionRevision"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/connections/revisions/{revision_id}"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformConnectionRevisionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/platform/connections/revisions/"
+	{
+		// Encode "revision_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "revision_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.RevisionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, GetPlatformConnectionRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, GetPlatformConnectionRevisionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeGetPlatformConnectionRevisionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // GetPlatformDelegation invokes getPlatformDelegation operation.
 //
 // Returns a delegation, revoked, expired or not.
@@ -19652,304 +19951,6 @@ func (c *Client) sendGetPlatformFlowStep(ctx context.Context, params GetPlatform
 
 	stage = "DecodeResponse"
 	result, err := decodeGetPlatformFlowStepResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// GetPlatformIdp invokes getPlatformIdp operation.
-//
-// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
-// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
-//
-// The lookup is scoped to the project in `project_id`.
-//
-// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
-// who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/idps/{idp_id}
-func (c *Client) GetPlatformIdp(ctx context.Context, params GetPlatformIdpParams) (GetPlatformIdpRes, error) {
-	res, err := c.sendGetPlatformIdp(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendGetPlatformIdp(ctx context.Context, params GetPlatformIdpParams) (res GetPlatformIdpRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPlatformIdp"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/idps/{idp_id}"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformIdpOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/platform/idps/"
-	{
-		// Encode "idp_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "idp_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.IdpID))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, GetPlatformIdpOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, GetPlatformIdpOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeGetPlatformIdpResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// GetPlatformIdpRevision invokes getPlatformIdpRevision operation.
-//
-// Returns one revision of an identity provider, an external sign-in such as Google, by its
-// `revision_id`, the value an authentication attempt or a release pins.
-//
-// The lookup is scoped to the project in `project_id`.
-//
-// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/idps/revisions/{revision_id}
-func (c *Client) GetPlatformIdpRevision(ctx context.Context, params GetPlatformIdpRevisionParams) (GetPlatformIdpRevisionRes, error) {
-	res, err := c.sendGetPlatformIdpRevision(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendGetPlatformIdpRevision(ctx context.Context, params GetPlatformIdpRevisionParams) (res GetPlatformIdpRevisionRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPlatformIdpRevision"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/idps/revisions/{revision_id}"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetPlatformIdpRevisionOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [2]string
-	pathParts[0] = "/platform/idps/revisions/"
-	{
-		// Encode "revision_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "revision_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.RevisionID))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, GetPlatformIdpRevisionOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, GetPlatformIdpRevisionOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeGetPlatformIdpRevisionResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -24306,6 +24307,207 @@ func (c *Client) sendListBranding(ctx context.Context, params ListBrandingParams
 	return result, nil
 }
 
+// ListConnectionRevisions invokes listConnectionRevisions operation.
+//
+// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
+// paginated with a cursor. The order is fixed, so there is no `sorting`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/connections/{connection_id}/revisions
+func (c *Client) ListConnectionRevisions(ctx context.Context, params ListConnectionRevisionsParams) (ListConnectionRevisionsRes, error) {
+	res, err := c.sendListConnectionRevisions(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListConnectionRevisions(ctx context.Context, params ListConnectionRevisionsParams) (res ListConnectionRevisionsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listConnectionRevisions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/connections/{connection_id}/revisions"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListConnectionRevisionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [5]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/connections/"
+	{
+		// Encode "connection_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "connection_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.ConnectionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[3] = encoded
+	}
+	pathParts[4] = "/revisions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListConnectionRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListConnectionRevisionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListDeploymentVariables invokes listDeploymentVariables operation.
 //
 // Returns the variable values the deployment froze when it was made. Later changes to the project's
@@ -25586,207 +25788,6 @@ func (c *Client) sendListFlowDefinitions(ctx context.Context, params ListFlowDef
 
 	stage = "DecodeResponse"
 	result, err := decodeListFlowDefinitionsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ListIdpRevisions invokes listIdpRevisions operation.
-//
-// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-// paginated with a cursor. The order is fixed, so there is no `sorting`.
-//
-// The lookup is scoped to the project in `project_id`.
-//
-// GET /projects/{project_id}/idps/{idp_id}/revisions
-func (c *Client) ListIdpRevisions(ctx context.Context, params ListIdpRevisionsParams) (ListIdpRevisionsRes, error) {
-	res, err := c.sendListIdpRevisions(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendListIdpRevisions(ctx context.Context, params ListIdpRevisionsParams) (res ListIdpRevisionsRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listIdpRevisions"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/idps/{idp_id}/revisions"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListIdpRevisionsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [5]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/idps/"
-	{
-		// Encode "idp_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "idp_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.IdpID))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[3] = encoded
-	}
-	pathParts[4] = "/revisions"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				if unwrapped := int(val); true {
-					return e.EncodeValue(conv.IntToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "page_token" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "page_token",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, ListIdpRevisionsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeListIdpRevisionsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -28664,6 +28665,188 @@ func (c *Client) sendListPlatformBranding(ctx context.Context, params ListPlatfo
 	return result, nil
 }
 
+// ListPlatformConnectionRevisions invokes listPlatformConnectionRevisions operation.
+//
+// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
+// paginated with a cursor. The order is fixed, so there is no `sorting`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `listConnectionRevisions`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/connections/{connection_id}/revisions
+func (c *Client) ListPlatformConnectionRevisions(ctx context.Context, params ListPlatformConnectionRevisionsParams) (ListPlatformConnectionRevisionsRes, error) {
+	res, err := c.sendListPlatformConnectionRevisions(ctx, params)
+	return res, err
+}
+
+func (c *Client) sendListPlatformConnectionRevisions(ctx context.Context, params ListPlatformConnectionRevisionsParams) (res ListPlatformConnectionRevisionsRes, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listPlatformConnectionRevisions"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/platform/connections/{connection_id}/revisions"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformConnectionRevisionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/platform/connections/"
+	{
+		// Encode "connection_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "connection_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.ConnectionID))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/revisions"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "limit" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Limit.Get(); ok {
+				if unwrapped := int(val); true {
+					return e.EncodeValue(conv.IntToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "page_token" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "page_token",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageToken.Get(); ok {
+				if unwrapped := string(val); true {
+					return e.EncodeValue(conv.StringToString(unwrapped))
+				}
+				return nil
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, ListPlatformConnectionRevisionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeListPlatformConnectionRevisionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListPlatformDeploymentVariables invokes listPlatformDeploymentVariables operation.
 //
 // Returns the variable values the deployment froze when it was made. Later changes to the project's
@@ -29868,188 +30051,6 @@ func (c *Client) sendListPlatformFlowDefinitions(ctx context.Context, params Lis
 
 	stage = "DecodeResponse"
 	result, err := decodeListPlatformFlowDefinitionsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// ListPlatformIdpRevisions invokes listPlatformIdpRevisions operation.
-//
-// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-// paginated with a cursor. The order is fixed, so there is no `sorting`.
-//
-// The lookup is scoped to the project in `project_id`.
-//
-// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/idps/{idp_id}/revisions
-func (c *Client) ListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (ListPlatformIdpRevisionsRes, error) {
-	res, err := c.sendListPlatformIdpRevisions(ctx, params)
-	return res, err
-}
-
-func (c *Client) sendListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (res ListPlatformIdpRevisionsRes, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("listPlatformIdpRevisions"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/platform/idps/{idp_id}/revisions"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, ListPlatformIdpRevisionsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/platform/idps/"
-	{
-		// Encode "idp_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "idp_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.IdpID))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/revisions"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				if unwrapped := int(val); true {
-					return e.EncodeValue(conv.IntToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "page_token" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "page_token",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.PageToken.Get(); ok {
-				if unwrapped := string(val); true {
-					return e.EncodeValue(conv.StringToString(unwrapped))
-				}
-				return nil
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, ListPlatformIdpRevisionsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeListPlatformIdpRevisionsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -34479,6 +34480,191 @@ func (c *Client) sendPublishBranding(ctx context.Context, request *Branding, par
 	return result, nil
 }
 
+// PublishConnection invokes publishConnection operation.
+//
+// Creates or revises an identity provider, an external sign-in such as Google, from its connection
+// document. If the slug does not already exist, a new identity provider is created. If one with that
+// slug already exists, a revision is created.
+//
+// A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
+// links, which tie a user to an account at the provider, keep resolving. Releases and authentication
+// attempts stay pinned to the revision they captured.
+//
+// Identity fields are fixed for the life of the identity provider and a revision that changes one is
+// rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
+// authority. Their values decide which provider account a stored subject belongs to, so changing one
+// would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
+// the `id_jag` block stays; a revision may add the block or drop it.
+//
+// `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
+// `subject_claim` to a different value than the one set during creation, the request is rejected.
+//
+// A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
+// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
+// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
+// tokens for the project's existing users with the JWT bearer grant. A connection with only an
+// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
+// refused when it is released. On the platform project, the block lets an organization's people use
+// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
+// connection at most: a second `id_jag` block with the same issuer is refused with
+// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
+// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
+// `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
+// to `false` to turn Cross App Access off.
+//
+// The document is validated against the `connection.json` schema before anything is stored. The rules
+// the server applies when it starts a sign-in then run on the document, so a document that could never
+// start one is refused here with `conn.endpoints_partial`: the OIDC block sets an endpoint without the
+// others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
+// `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
+// `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
+// the missing endpoints.
+//
+// A refused document stores nothing, and on a revise the current revision stays unchanged.
+//
+// POST /projects/{project_id}/connections
+func (c *Client) PublishConnection(ctx context.Context, request *PublishConnectionRequest, params PublishConnectionParams) (PublishConnectionRes, error) {
+	res, err := c.sendPublishConnection(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendPublishConnection(ctx context.Context, request *PublishConnectionRequest, params PublishConnectionParams) (res PublishConnectionRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("publishConnection"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/connections"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, PublishConnectionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/connections"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodePublishConnectionRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, PublishConnectionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodePublishConnectionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // PublishFlowDefinition invokes publishFlowDefinition operation.
 //
 // Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
@@ -34633,191 +34819,6 @@ func (c *Client) sendPublishFlowDefinition(ctx context.Context, request *CreateF
 
 	stage = "DecodeResponse"
 	result, err := decodePublishFlowDefinitionResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// PublishIdp invokes publishIdp operation.
-//
-// Creates or revises an identity provider, an external sign-in such as Google, from its connection
-// document. If the slug does not already exist, a new identity provider is created. If one with that
-// slug already exists, a revision is created.
-//
-// A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
-// links, which tie a user to an account at the provider, keep resolving. Releases and authentication
-// attempts stay pinned to the revision they captured.
-//
-// Identity fields are fixed for the life of the identity provider and a revision that changes one is
-// rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
-// authority. Their values decide which provider account a stored subject belongs to, so changing one
-// would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
-// the `id_jag` block stays; a revision may add the block or drop it.
-//
-// `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
-// `subject_claim` to a different value than the one set during creation, the request is rejected.
-//
-// A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
-// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
-// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
-// tokens for the project's existing users with the JWT bearer grant. A connection with only an
-// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
-// refused when it is released. On the platform project, the block lets an organization's people use
-// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
-// connection at most: a second `id_jag` block with the same issuer is refused with
-// `409 idp.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
-// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
-// `idp_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled` to
-// `false` to turn Cross App Access off.
-//
-// The document is validated against the `idp-connection.json` schema before anything is stored. The
-// rules the server applies when it starts a sign-in then run on the document, so a document that could
-// never start one is refused here with `idp.endpoints_partial`: the OIDC block sets an endpoint
-// without the others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
-// `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
-// `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
-// the missing endpoints.
-//
-// A refused document stores nothing, and on a revise the current revision stays unchanged.
-//
-// POST /projects/{project_id}/idps
-func (c *Client) PublishIdp(ctx context.Context, request *CreateIdpRequest, params PublishIdpParams) (PublishIdpRes, error) {
-	res, err := c.sendPublishIdp(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendPublishIdp(ctx context.Context, request *CreateIdpRequest, params PublishIdpParams) (res PublishIdpRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("publishIdp"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/idps"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, PublishIdpOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/idps"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodePublishIdpRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, PublishIdpOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodePublishIdpResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -35133,6 +35134,172 @@ func (c *Client) sendPublishPlatformBranding(ctx context.Context, request *Brand
 	return result, nil
 }
 
+// PublishPlatformConnection invokes publishPlatformConnection operation.
+//
+// Creates or revises an identity provider, an external sign-in such as Google, from its connection
+// document. If the slug does not already exist, a new identity provider is created. If one with that
+// slug already exists, a revision is created.
+//
+// A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
+// links, which tie a user to an account at the provider, keep resolving. Releases and authentication
+// attempts stay pinned to the revision they captured.
+//
+// Identity fields are fixed for the life of the identity provider and a revision that changes one is
+// rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
+// authority. Their values decide which provider account a stored subject belongs to, so changing one
+// would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
+// the `id_jag` block stays; a revision may add the block or drop it.
+//
+// `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
+// `subject_claim` to a different value than the one set during creation, the request is rejected.
+//
+// A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
+// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
+// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
+// tokens for the project's existing users with the JWT bearer grant. A connection with only an
+// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
+// refused when it is released. On the platform project, the block lets an organization's people use
+// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
+// connection at most: a second `id_jag` block with the same issuer is refused with
+// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
+// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
+// `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
+// to `false` to turn Cross App Access off.
+//
+// The document is validated against the `connection.json` schema before anything is stored. The rules
+// the server applies when it starts a sign-in then run on the document, so a document that could never
+// start one is refused here with `conn.endpoints_partial`: the OIDC block sets an endpoint without the
+// others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
+// `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
+// `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
+// the missing endpoints.
+//
+// A refused document stores nothing, and on a revise the current revision stays unchanged.
+//
+// The platform's own `publishConnection`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/connections
+func (c *Client) PublishPlatformConnection(ctx context.Context, request *PublishConnectionRequest) (PublishPlatformConnectionRes, error) {
+	res, err := c.sendPublishPlatformConnection(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendPublishPlatformConnection(ctx context.Context, request *PublishConnectionRequest) (res PublishPlatformConnectionRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("publishPlatformConnection"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/platform/connections"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, PublishPlatformConnectionOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/connections"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodePublishPlatformConnectionRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, PublishPlatformConnectionOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodePublishPlatformConnectionResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // PublishPlatformFlowDefinition invokes publishPlatformFlowDefinition operation.
 //
 // Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
@@ -35268,172 +35435,6 @@ func (c *Client) sendPublishPlatformFlowDefinition(ctx context.Context, request 
 
 	stage = "DecodeResponse"
 	result, err := decodePublishPlatformFlowDefinitionResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// PublishPlatformIdp invokes publishPlatformIdp operation.
-//
-// Creates or revises an identity provider, an external sign-in such as Google, from its connection
-// document. If the slug does not already exist, a new identity provider is created. If one with that
-// slug already exists, a revision is created.
-//
-// A revision gets a new `revision_id` and does not modify the identity provider's `id`. Identity
-// links, which tie a user to an account at the provider, keep resolving. Releases and authentication
-// attempts stay pinned to the revision they captured.
-//
-// Identity fields are fixed for the life of the identity provider and a revision that changes one is
-// rejected: `protocol`, present or absent, `subject_claim`, and `issuer`, the field that names the
-// authority. Their values decide which provider account a stored subject belongs to, so changing one
-// would silently repoint existing identities at a different provider. `id_jag.issuer` is fixed while
-// the `id_jag` block stays; a revision may add the block or drop it.
-//
-// `subject_claim` is optional, and `sub` is used as the default value. If a revision updates
-// `subject_claim` to a different value than the one set during creation, the request is rejected.
-//
-// A connection signs people in, trusts an issuer for Cross App Access, or both. `protocol` `oidc` with
-// its `oidc` block is an identity provider users sign in with. An `id_jag` block trusts an issuer of
-// identity assertions (ID-JAG), such as a company's Okta or a Claude organization: its assertions get
-// tokens for the project's existing users with the JWT bearer grant. A connection with only an
-// `id_jag` block has no `protocol` and signs nobody in, so a user schema or flow that names it is
-// refused when it is released. On the platform project, the block lets an organization's people use
-// Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
-// connection at most: a second `id_jag` block with the same issuer is refused with
-// `409 idp.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
-// granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
-// `idp_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled` to
-// `false` to turn Cross App Access off.
-//
-// The document is validated against the `idp-connection.json` schema before anything is stored. The
-// rules the server applies when it starts a sign-in then run on the document, so a document that could
-// never start one is refused here with `idp.endpoints_partial`: the OIDC block sets an endpoint
-// without the others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
-// `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
-// `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
-// the missing endpoints.
-//
-// A refused document stores nothing, and on a revise the current revision stays unchanged.
-//
-// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/idps
-func (c *Client) PublishPlatformIdp(ctx context.Context, request *CreateIdpRequest) (PublishPlatformIdpRes, error) {
-	res, err := c.sendPublishPlatformIdp(ctx, request)
-	return res, err
-}
-
-func (c *Client) sendPublishPlatformIdp(ctx context.Context, request *CreateIdpRequest) (res PublishPlatformIdpRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("publishPlatformIdp"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/idps"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, PublishPlatformIdpOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/idps"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodePublishPlatformIdpRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, PublishPlatformIdpOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodePublishPlatformIdpResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -36266,6 +36267,166 @@ func (c *Client) sendQueryApplications(ctx context.Context, request *QueryApplic
 	return result, nil
 }
 
+// QueryConnections invokes queryConnections operation.
+//
+// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
+// cursor. Each identity provider appears once, with its newest revision.
+//
+// POST /projects/{project_id}/connections/query
+func (c *Client) QueryConnections(ctx context.Context, request *QueryConnectionsRequest, params QueryConnectionsParams) (QueryConnectionsRes, error) {
+	res, err := c.sendQueryConnections(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendQueryConnections(ctx context.Context, request *QueryConnectionsRequest, params QueryConnectionsParams) (res QueryConnectionsRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("queryConnections"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/projects/{project_id}/connections/query"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, QueryConnectionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [3]string
+	pathParts[0] = "/projects/"
+	{
+		// Encode "project_id" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "project_id",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			if unwrapped := string(params.ProjectID); true {
+				return e.EncodeValue(conv.StringToString(unwrapped))
+			}
+			return nil
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/connections/query"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeQueryConnectionsRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, QueryConnectionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, QueryConnectionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeQueryConnectionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // QueryDelegations invokes queryDelegations operation.
 //
 // Returns a page of a project's delegations: which client acts for which user, on an identity
@@ -36273,8 +36434,8 @@ func (c *Client) sendQueryApplications(ctx context.Context, request *QueryApplic
 //
 // Delegations of every state are returned, revoked and expired ones too; each says whether it is
 // `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
-// `user_id`, `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
-// `created_at` or `expires_at` with a comparison.
+// `user_id`, `client_id`, `connection_id`, `resource`, `type`, `issuer` or `active` with `equals`, and
+// by `created_at` or `expires_at` with a comparison.
 //
 // Requires the `delegation.read` scope and the admin role on the project.
 //
@@ -36414,166 +36575,6 @@ func (c *Client) sendQueryDelegations(ctx context.Context, request *QueryDelegat
 
 	stage = "DecodeResponse"
 	result, err := decodeQueryDelegationsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// QueryIdps invokes queryIdps operation.
-//
-// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-// cursor. Each identity provider appears once, with its newest revision.
-//
-// POST /projects/{project_id}/idps/query
-func (c *Client) QueryIdps(ctx context.Context, request *QueryIdpsRequest, params QueryIdpsParams) (QueryIdpsRes, error) {
-	res, err := c.sendQueryIdps(ctx, request, params)
-	return res, err
-}
-
-func (c *Client) sendQueryIdps(ctx context.Context, request *QueryIdpsRequest, params QueryIdpsParams) (res QueryIdpsRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("queryIdps"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/projects/{project_id}/idps/query"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, QueryIdpsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [3]string
-	pathParts[0] = "/projects/"
-	{
-		// Encode "project_id" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "project_id",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			if unwrapped := string(params.ProjectID); true {
-				return e.EncodeValue(conv.StringToString(unwrapped))
-			}
-			return nil
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/idps/query"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeQueryIdpsRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, QueryIdpsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, QueryIdpsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeQueryIdpsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -36731,6 +36732,147 @@ func (c *Client) sendQueryPlatformApplications(ctx context.Context, request *Que
 	return result, nil
 }
 
+// QueryPlatformConnections invokes queryPlatformConnections operation.
+//
+// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
+// cursor. Each identity provider appears once, with its newest revision.
+//
+// The platform's own `queryConnections`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/connections/query
+func (c *Client) QueryPlatformConnections(ctx context.Context, request *QueryConnectionsRequest) (QueryPlatformConnectionsRes, error) {
+	res, err := c.sendQueryPlatformConnections(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendQueryPlatformConnections(ctx context.Context, request *QueryConnectionsRequest) (res QueryPlatformConnectionsRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if err := request.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("queryPlatformConnections"),
+		semconv.HTTPRequestMethodKey.String("POST"),
+		semconv.URLTemplateKey.String("/platform/connections/query"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, QueryPlatformConnectionsOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	stage = "BuildURL"
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/platform/connections/query"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeQueryPlatformConnectionsRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:OAuth2"
+			switch err := c.securityOAuth2(ctx, QueryPlatformConnectionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"OAuth2\"")
+			}
+		}
+		{
+			stage = "Security:SessionCookie"
+			switch err := c.securitySessionCookie(ctx, QueryPlatformConnectionsOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 1
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"SessionCookie\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+				{0b00000010},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	stage = "SendRequest"
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	stage = "DecodeResponse"
+	result, err := decodeQueryPlatformConnectionsResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // QueryPlatformDelegations invokes queryPlatformDelegations operation.
 //
 // Returns a page of a project's delegations: which client acts for which user, on an identity
@@ -36738,8 +36880,8 @@ func (c *Client) sendQueryPlatformApplications(ctx context.Context, request *Que
 //
 // Delegations of every state are returned, revoked and expired ones too; each says whether it is
 // `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
-// `user_id`, `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
-// `created_at` or `expires_at` with a comparison.
+// `user_id`, `client_id`, `connection_id`, `resource`, `type`, `issuer` or `active` with `equals`, and
+// by `created_at` or `expires_at` with a comparison.
 //
 // Requires the `delegation.read` scope and the admin role on the project.
 //
@@ -36860,147 +37002,6 @@ func (c *Client) sendQueryPlatformDelegations(ctx context.Context, request *Quer
 
 	stage = "DecodeResponse"
 	result, err := decodeQueryPlatformDelegationsResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// QueryPlatformIdps invokes queryPlatformIdps operation.
-//
-// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-// cursor. Each identity provider appears once, with its newest revision.
-//
-// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/idps/query
-func (c *Client) QueryPlatformIdps(ctx context.Context, request *QueryIdpsRequest) (QueryPlatformIdpsRes, error) {
-	res, err := c.sendQueryPlatformIdps(ctx, request)
-	return res, err
-}
-
-func (c *Client) sendQueryPlatformIdps(ctx context.Context, request *QueryIdpsRequest) (res QueryPlatformIdpsRes, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("queryPlatformIdps"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/platform/idps/query"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, QueryPlatformIdpsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	stage = "BuildURL"
-	u := uri.Clone(c.requestURL(ctx))
-	var pathParts [1]string
-	pathParts[0] = "/platform/idps/query"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeQueryPlatformIdpsRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:OAuth2"
-			switch err := c.securityOAuth2(ctx, QueryPlatformIdpsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"OAuth2\"")
-			}
-		}
-		{
-			stage = "Security:SessionCookie"
-			switch err := c.securitySessionCookie(ctx, QueryPlatformIdpsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 1
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"SessionCookie\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-				{0b00000010},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	stage = "SendRequest"
-	resp, err := c.cfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer func() {
-		// Drain the body to EOF before closing, so the underlying
-		// connection can be reused by the Transport regardless of the
-		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
-		_, _ = io.Copy(io.Discard, body)
-		_ = body.Close()
-	}()
-
-	stage = "DecodeResponse"
-	result, err := decodeQueryPlatformIdpsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -42058,7 +42059,7 @@ func (c *Client) sendRotatePlatformApplicationClientSecret(ctx context.Context, 
 //   - `team`: its name
 //   - `schema`: the `title` and the `objectType` of a user schema
 //   - `flow_definition`: its name
-//   - `idp`: the `slug` and the `display_name` of an identity provider connection
+//   - `connection`: the `slug` and the `display_name` of a connection
 //   - `application`: the `slug` and the `name` of an application, at its newest revision
 //
 // A user matches from the start of a value. Every other type matches from the start of a name or of a
@@ -42076,8 +42077,9 @@ func (c *Client) sendRotatePlatformApplicationClientSecret(ctx context.Context, 
 // Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 // preview secret is refused, as on every management operation. An access token issued for a person
 // also needs the read scope of each type it names in `types`, the one that type's own list names:
-// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `idp.read` or `application.read`.
-// Without one the request answers `403` `auth.scope_insufficient` and names the scope.
+// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `connection.read` or
+// `application.read`. Without one the request answers `403` `auth.scope_insufficient` and names the
+// scope.
 //
 // Results come best match first, at most `limit_per_type` of each type across every searched project,
 // and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page

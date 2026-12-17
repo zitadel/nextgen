@@ -203,12 +203,12 @@ describe("Ui", () => {
       const ui = normally();
 
       ui.printLogs();
-      log.info("Wrote .zitadel/idps/google.json");
+      log.info("Wrote .zitadel/connections/google.json");
       log.info("Callback URI   https://example.com/callback");
       ui.stopPrintingLogs();
 
       expect(printed(terminal)).toBe(
-        "Wrote .zitadel/idps/google.json\nCallback URI   https://example.com/callback\n",
+        "Wrote .zitadel/connections/google.json\nCallback URI   https://example.com/callback\n",
       );
       expect(printed(terminal)).not.toContain("┌");
     });

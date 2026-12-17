@@ -1,5 +1,5 @@
 /**
- * The providers `auth-method sso enable` can scaffold a
+ * The providers `connection add` can scaffold a
  * connection for.
  *
  * Adding a catalog one means adding a class, naming it in {@link IDP_PROVIDERS}
@@ -19,7 +19,7 @@ import { CUSTOM_PROVIDER, CustomOidcProvider, type CustomOidcInput } from "./cus
 import { GoogleProvider } from "./google.js";
 import type { IdpProvider } from "./provider.js";
 
-/** Every catalog provider's id. The `--provider` flag takes one, or `custom`. */
+/** Every catalog provider's id. `zitadel connection add` takes one, or `oidc`. */
 export const IDP_PROVIDERS = Object.freeze(["google", "claude", "chatgpt"] as const);
 
 /** What a connection may not be called: a provider the catalog names, or the word that selects a custom one. */

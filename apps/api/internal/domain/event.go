@@ -178,10 +178,10 @@ const (
 	EventTypeApplicationUpdated             EventType = "application.updated"
 	EventTypeApplicationClientSecretRotated EventType = "application.client_secret.rotated"
 
-	EventTypeIDPCreated EventType = "idp.created"
-	EventTypeIDPUpdated EventType = "idp.updated"
+	EventTypeIDPCreated EventType = "connection.created"
+	EventTypeIDPUpdated EventType = "connection.updated"
 
-	EventTypeIDPIdentityLinkCreated EventType = "idp.identity_link.created"
+	EventTypeIDPIdentityLinkCreated EventType = "connection.identity_link.created"
 
 	EventTypeDeploymentCreated EventType = "deployment.created"
 

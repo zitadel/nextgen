@@ -39,7 +39,7 @@ import { thrownBy } from "@tests/helpers/thrown-value";
 /**
  * The directory connections sit in.
  */
-const IDPS = ".zitadel/idps";
+const IDPS = ".zitadel/connections";
 
 /**
  * The file of the `customers` schema.
@@ -706,7 +706,7 @@ describe("Connections.disable", () => {
       expect(change.notices).toContainEqual({
         severity: "info",
         message:
-          `${GOOGLE_FILE} and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay, so enabling google again does not ask for its credentials. ` +
+          `${GOOGLE_FILE} and the project variables GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET stay, so adding google again does not ask for its credentials. ` +
           "Deploys publish the connection until you delete the file; the server keeps it either way, " +
           "as deleting a connection is not supported yet.",
       });
@@ -1062,7 +1062,7 @@ describe("Connections.resolveExisting", () => {
         expect(error).toBeInstanceOf(ConflictError);
         expect(error).toMatchObject({
           reason: "slug-taken-elsewhere",
-          details: { file: ".zitadel/idps/google.json", slug: "google" },
+          details: { file: ".zitadel/connections/google.json", slug: "google" },
         });
       });
     });
@@ -1225,7 +1225,7 @@ describe("Connections.resolveExisting", () => {
         expect(error).toBeInstanceOf(ConflictError);
         expect(error).toMatchObject({
           reason: "slug-taken",
-          details: { file: ".zitadel/idps/acme-sso.json", slug: "acme-sso" },
+          details: { file: ".zitadel/connections/acme-sso.json", slug: "acme-sso" },
         });
       });
     });
@@ -1243,7 +1243,7 @@ describe("Connections.resolveExisting", () => {
         expect(error).toBeInstanceOf(ConflictError);
         expect(error).toMatchObject({
           reason: "slug-taken-by-file",
-          details: { file: ".zitadel/idps/acme-sso.json", slug: "acme-sso" },
+          details: { file: ".zitadel/connections/acme-sso.json", slug: "acme-sso" },
         });
       });
     });
@@ -1267,7 +1267,7 @@ describe("Connections.resolveExisting", () => {
         expect(error).toBeInstanceOf(ConflictError);
         expect(error).toMatchObject({
           reason: "slug-taken-by-catalog-file",
-          details: { file: ".zitadel/idps/google.json", slug: "something-else" },
+          details: { file: ".zitadel/connections/google.json", slug: "something-else" },
         });
       });
     });

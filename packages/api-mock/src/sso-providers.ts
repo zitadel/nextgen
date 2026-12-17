@@ -3,7 +3,7 @@
  *
  * The shipped login flow (`packages/config/defaults/default-login.json`) has no
  * providers — they arrive only when a project runs
- * `zitadel auth-method sso enable` — and the fixtures here mirror that flow, so
+ * `zitadel connection add` — and the fixtures here mirror that flow, so
  * none is offered by default. Tests and the dev playground opt in with
  * `applySsoProviders([...])`, which adds the entries to every step that can
  * start a sign-in, exactly as the engine renders them once a connection exists.

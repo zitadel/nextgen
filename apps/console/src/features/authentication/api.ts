@@ -9,7 +9,7 @@ import type { IdpConnection, UserIdentityLink, Passkey } from "./model";
  * as shown, and the slugs schemas and flows reference resolved from it. Or
  * `null` when the caller may not read them.
  *
- * `null` is the screen's only signal for `idp.read`: the console has no
+ * `null` is the screen's only signal for `connection.read`: the console has no
  * effective-permissions read, so the refusal itself is the answer (the same
  * reading `fetchUsers` gives a refused expansion). It hides the Identity
  * providers tab and leaves the Sign-in tab on raw slugs. Any other failure is
@@ -19,12 +19,12 @@ export function fetchAllIdps(projectId: string): Promise<IdpConnection[] | null>
   return nullOnForbidden(
     readAllPages(async (pageToken) => {
       // The API sorts ascending by default.
-      const page = await api.queryIdps(projectId, {
+      const page = await api.queryConnections(projectId, {
         limit: 100,
         page_token: pageToken,
         sorting: { field: "created_at", direction: "desc" },
       });
-      return { items: page.idps, next: page.next_page_token };
+      return { items: page.connections, next: page.next_page_token };
     }),
   );
 }

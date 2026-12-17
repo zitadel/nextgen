@@ -8,7 +8,7 @@ import { heldByBrokenConnection, knownSlugs, quote } from "@/lib/zitadel/rules/s
  */
 export const CONNECTION_RESOLVES: readonly Rule[] = [
   /**
-   * A schema's sso.providers lists a provider that has no connection file under .zitadel/idps/.
+   * A schema's sso.providers lists a provider that has no connection file under .zitadel/connections/.
    *
    * @remarks
    * Why it matters: Nothing can sign in through a provider that has no connection, so its button
@@ -50,12 +50,12 @@ export const CONNECTION_RESOLVES: readonly Rule[] = [
       return fact.slug;
     },
     says: (fact) => {
-      return `sso.providers lists ${quote(fact.slug)} but there is no connection file with that slug under .zitadel/idps/.${didYouMean(fact.slug, fact.known)} Add the file, or remove ${quote(fact.slug)} from sso.providers.`;
+      return `sso.providers lists ${quote(fact.slug)} but there is no connection file with that slug under .zitadel/connections/.${didYouMean(fact.slug, fact.known)} Add the file, or remove ${quote(fact.slug)} from sso.providers.`;
     },
   }),
 
   /**
-   * A flow step offers a provider that has no connection file under .zitadel/idps/.
+   * A flow step offers a provider that has no connection file under .zitadel/connections/.
    *
    * @remarks
    * Why it matters: Nothing can sign in through a provider that has no connection, so its button
@@ -104,7 +104,7 @@ export const CONNECTION_RESOLVES: readonly Rule[] = [
       },
     },
     says: (fact, where) => {
-      return `${where}: sso provider ${quote(fact.slug)} has no connection file with that slug under .zitadel/idps/.${didYouMean(fact.slug, fact.known)} Add the file, or remove the provider from the flow.`;
+      return `${where}: sso provider ${quote(fact.slug)} has no connection file with that slug under .zitadel/connections/.${didYouMean(fact.slug, fact.known)} Add the file, or remove the provider from the flow.`;
     },
   }),
 ];

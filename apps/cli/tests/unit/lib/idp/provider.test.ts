@@ -18,13 +18,13 @@ const AT_A_TERMINAL = { interactive: true };
 /**
  * The file the `acme-sso` connection is read from.
  */
-const ACME_SSO_FILE = ".zitadel/idps/acme-sso.json";
+const ACME_SSO_FILE = ".zitadel/connections/acme-sso.json";
 
 /**
  * A custom run at a terminal that names nothing, so every setting is read
  * from the file or asked for.
  */
-const UNDESCRIBED = ProviderChoice.fromFlags({ provider: "custom" }, AT_A_TERMINAL);
+const UNDESCRIBED = ProviderChoice.fromFlags({ provider: "oidc" }, AT_A_TERMINAL);
 
 describe("ProviderChoice.fromFlags", () => {
   it("is a catalog provider by its name", () => {
@@ -57,7 +57,7 @@ describe("ProviderChoice.fromFlags", () => {
 
   it("holds a script to the flags and names the ones a custom connection lacks", () => {
     const error = thrownBy(() => {
-      return ProviderChoice.fromFlags({ provider: "custom", slug: "acme" }, SCRIPTED);
+      return ProviderChoice.fromFlags({ provider: "oidc", slug: "acme" }, SCRIPTED);
     });
 
     expect(error).toBeInstanceOf(IdpError);
@@ -69,7 +69,7 @@ describe("ProviderChoice.fromFlags", () => {
   });
 
   it("leaves a person at a terminal to be asked for the settings they left out", () => {
-    const provider = ProviderChoice.fromFlags({ provider: "custom", slug: "acme" }, AT_A_TERMINAL);
+    const provider = ProviderChoice.fromFlags({ provider: "oidc", slug: "acme" }, AT_A_TERMINAL);
 
     expect(provider).toMatchObject({ selection: undefined, values: { slug: "acme" } });
   });
@@ -96,7 +96,7 @@ describe("ProviderChoice.readStoredSettings", () => {
         ),
       );
       const choice = ProviderChoice.fromFlags(
-        { provider: "custom", displayName: "Acme SSO" },
+        { provider: "oidc", displayName: "Acme SSO" },
         AT_A_TERMINAL,
       );
 
@@ -142,7 +142,7 @@ describe("ProviderChoice.readStoredSettings", () => {
         }),
       );
       const choice = ProviderChoice.fromFlags(
-        { provider: "custom", issuer: "https://sso.acme.example" },
+        { provider: "oidc", issuer: "https://sso.acme.example" },
         AT_A_TERMINAL,
       );
 

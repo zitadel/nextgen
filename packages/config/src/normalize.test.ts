@@ -134,7 +134,7 @@ describe("normalizeFlowBody", () => {
 
 describe("normalizeIdpBody", () => {
   const authored = {
-    $schema: "../meta/idp-connection.json",
+    $schema: "../meta/connection.json",
     slug: "google",
     protocol: "oidc",
     display_name: "Google",
@@ -195,7 +195,7 @@ describe("normalizeIdpBody", () => {
   });
 
   it("matches the defaults declared by the connection meta-schema", () => {
-    const properties = metaSchema("idp-connection.json").properties as Record<
+    const properties = metaSchema("connection.json").properties as Record<
       string,
       { properties?: Record<string, { default?: unknown }> }
     >;

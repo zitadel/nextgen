@@ -610,7 +610,7 @@ describe("preview", () => {
           source: "http://mock.zitadel.test",
           code: "E_VALIDATION",
           message:
-            'Configuration validation failed (1 issue):\n  - .zitadel/idps/google.json: client_secret must reference a variable, not hold a value. Use "client_secret": "${{ NAME }}" and publish the value as that variable.',
+            'Configuration validation failed (1 issue):\n  - .zitadel/connections/google.json: client_secret must reference a variable, not hold a value. Use "client_secret": "${{ NAME }}" and publish the value as that variable.',
           hint: 'Publish a secret with the command below and reference it as "${{ NAME }}".',
           next_commands: [expectedPublicCliCommand(app.againAsRun("variable set NAME --secret"))],
           details: {
@@ -618,7 +618,7 @@ describe("preview", () => {
               {
                 message:
                   'client_secret must reference a variable, not hold a value. Use "client_secret": "${{ NAME }}" and publish the value as that variable.',
-                path: ".zitadel/idps/google.json",
+                path: ".zitadel/connections/google.json",
                 rule: "connection/literal-secret",
               },
             ],

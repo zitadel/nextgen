@@ -1364,7 +1364,7 @@ var remappedErrors = []string{
 var operationStatuses = map[string]map[string]int{
 	// A connection the server could not sign in with is the author's mistake
 	// here, and a server fault at sign-in.
-	"publishIdp": {"idp.endpoints_partial": http.StatusBadRequest},
+	"publishConnection": {"conn.endpoints_partial": http.StatusBadRequest},
 }
 
 // responseStatus is the status an operation answers a code with.
@@ -1446,7 +1446,7 @@ var operationExcludedErrors = map[string][]string{
 	// without openid, and a cleartext endpoint as req.invalid, so only the
 	// parse's own rule, the partial endpoint block, reaches the caller; any
 	// other parse refusal is reported as req.invalid.
-	"publishIdp": {
+	"publishConnection": {
 		"domain.ErrIDPEndpointCleartext",
 		"domain.ErrIDPProtocolBlockMissing",
 		"domain.ErrIDPScopesMissingOpenID",

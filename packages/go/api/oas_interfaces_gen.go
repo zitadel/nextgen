@@ -137,6 +137,18 @@ type CompleteUserPasskeyRegistrationRes interface {
 	completeUserPasskeyRegistrationRes()
 }
 
+type ConnectionCreatedRes interface {
+	connectionCreatedRes()
+}
+
+type ConnectionIdentityLinkCreatedRes interface {
+	connectionIdentityLinkCreatedRes()
+}
+
+type ConnectionUpdatedRes interface {
+	connectionUpdatedRes()
+}
+
 type CreateAuthAttemptChallengeRes interface {
 	createAuthAttemptChallengeRes()
 }
@@ -365,6 +377,14 @@ type GetBrandingRes interface {
 	getBrandingRes()
 }
 
+type GetConnectionRes interface {
+	getConnectionRes()
+}
+
+type GetConnectionRevisionRes interface {
+	getConnectionRevisionRes()
+}
+
 type GetDelegationRes interface {
 	getDelegationRes()
 }
@@ -383,14 +403,6 @@ type GetFlowDefinitionRes interface {
 
 type GetFlowStepRes interface {
 	getFlowStepRes()
-}
-
-type GetIdpRes interface {
-	getIdpRes()
-}
-
-type GetIdpRevisionRes interface {
-	getIdpRevisionRes()
 }
 
 type GetInvitationRes interface {
@@ -461,6 +473,14 @@ type GetPlatformBrandingRes interface {
 	getPlatformBrandingRes()
 }
 
+type GetPlatformConnectionRes interface {
+	getPlatformConnectionRes()
+}
+
+type GetPlatformConnectionRevisionRes interface {
+	getPlatformConnectionRevisionRes()
+}
+
 type GetPlatformDelegationRes interface {
 	getPlatformDelegationRes()
 }
@@ -479,14 +499,6 @@ type GetPlatformFlowDefinitionRes interface {
 
 type GetPlatformFlowStepRes interface {
 	getPlatformFlowStepRes()
-}
-
-type GetPlatformIdpRes interface {
-	getPlatformIdpRes()
-}
-
-type GetPlatformIdpRevisionRes interface {
-	getPlatformIdpRevisionRes()
 }
 
 type GetPlatformOAuthSettingsRes interface {
@@ -593,18 +605,6 @@ type GetVariableRes interface {
 	getVariableRes()
 }
 
-type IdpCreatedRes interface {
-	idpCreatedRes()
-}
-
-type IdpIdentityLinkCreatedRes interface {
-	idpIdentityLinkCreatedRes()
-}
-
-type IdpUpdatedRes interface {
-	idpUpdatedRes()
-}
-
 type InvitationAcceptedRes interface {
 	invitationAcceptedRes()
 }
@@ -625,6 +625,10 @@ type ListBrandingRes interface {
 	listBrandingRes()
 }
 
+type ListConnectionRevisionsRes interface {
+	listConnectionRevisionsRes()
+}
+
 type ListDeploymentVariablesRes interface {
 	listDeploymentVariablesRes()
 }
@@ -639,10 +643,6 @@ type ListEventsRes interface {
 
 type ListFlowDefinitionsRes interface {
 	listFlowDefinitionsRes()
-}
-
-type ListIdpRevisionsRes interface {
-	listIdpRevisionsRes()
 }
 
 type ListInvitationsRes interface {
@@ -705,6 +705,10 @@ type ListPlatformBrandingRes interface {
 	listPlatformBrandingRes()
 }
 
+type ListPlatformConnectionRevisionsRes interface {
+	listPlatformConnectionRevisionsRes()
+}
+
 type ListPlatformDeploymentVariablesRes interface {
 	listPlatformDeploymentVariablesRes()
 }
@@ -719,10 +723,6 @@ type ListPlatformEventsRes interface {
 
 type ListPlatformFlowDefinitionsRes interface {
 	listPlatformFlowDefinitionsRes()
-}
-
-type ListPlatformIdpRevisionsRes interface {
-	listPlatformIdpRevisionsRes()
 }
 
 type ListPlatformPoliciesRes interface {
@@ -857,12 +857,12 @@ type PublishBrandingRes interface {
 	publishBrandingRes()
 }
 
-type PublishFlowDefinitionRes interface {
-	publishFlowDefinitionRes()
+type PublishConnectionRes interface {
+	publishConnectionRes()
 }
 
-type PublishIdpRes interface {
-	publishIdpRes()
+type PublishFlowDefinitionRes interface {
+	publishFlowDefinitionRes()
 }
 
 type PublishPlatformApplicationRes interface {
@@ -873,12 +873,12 @@ type PublishPlatformBrandingRes interface {
 	publishPlatformBrandingRes()
 }
 
-type PublishPlatformFlowDefinitionRes interface {
-	publishPlatformFlowDefinitionRes()
+type PublishPlatformConnectionRes interface {
+	publishPlatformConnectionRes()
 }
 
-type PublishPlatformIdpRes interface {
-	publishPlatformIdpRes()
+type PublishPlatformFlowDefinitionRes interface {
+	publishPlatformFlowDefinitionRes()
 }
 
 type PublishPlatformPolicyRes interface {
@@ -901,24 +901,24 @@ type QueryApplicationsRes interface {
 	queryApplicationsRes()
 }
 
-type QueryDelegationsRes interface {
-	queryDelegationsRes()
+type QueryConnectionsRes interface {
+	queryConnectionsRes()
 }
 
-type QueryIdpsRes interface {
-	queryIdpsRes()
+type QueryDelegationsRes interface {
+	queryDelegationsRes()
 }
 
 type QueryPlatformApplicationsRes interface {
 	queryPlatformApplicationsRes()
 }
 
-type QueryPlatformDelegationsRes interface {
-	queryPlatformDelegationsRes()
+type QueryPlatformConnectionsRes interface {
+	queryPlatformConnectionsRes()
 }
 
-type QueryPlatformIdpsRes interface {
-	queryPlatformIdpsRes()
+type QueryPlatformDelegationsRes interface {
+	queryPlatformDelegationsRes()
 }
 
 type QueryPlatformSessionsRes interface {

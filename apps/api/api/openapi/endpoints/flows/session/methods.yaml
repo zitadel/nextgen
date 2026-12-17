@@ -90,9 +90,9 @@ get:
     '404':
       x-zitadel-error-codes:
         - att.not_found
+        - conn.not_found
         - dep.not_found
         - flow.not_found
-        - idp.not_found
         - rel.not_found
         - user.not_found
       x-zitadel-status-override: true

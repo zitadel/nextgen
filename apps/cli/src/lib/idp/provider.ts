@@ -24,12 +24,12 @@ import {
 } from "./custom";
 
 /**
- * The `auth-method sso enable` flags that name the provider and describe a
+ * The `connection add` flags that name the provider and describe a
  * custom connection, by the names they are read as.
  */
 export type ProviderFlags = {
   /**
-   * The provider `--provider` names.
+   * The provider the command's argument names.
    */
   readonly provider?: string | undefined;
 
@@ -101,7 +101,7 @@ export type StoredSettings = {
 };
 
 /**
- * The provider a run of `auth-method sso enable` adds: a catalog provider by
+ * The provider a run of `connection add` adds: a catalog provider by
  * its name, or a custom connection described by flags and, at a terminal, by
  * the answers to what the flags left out.
  *

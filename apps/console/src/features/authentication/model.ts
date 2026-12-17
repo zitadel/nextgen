@@ -8,8 +8,8 @@ import {
 import { formatDateTime } from "@/lib/date";
 import type {
   ListUserIdentityLinks200IdentityLinksItem,
-  QueryIdps200IdpsItem,
-  QueryIdps200IdpsItemDefinition,
+  QueryConnections200ConnectionsItem,
+  QueryConnections200ConnectionsItemDefinition,
   ListMyPasskeys200PasskeysItem,
 } from "@zitadel/api/generated/model";
 
@@ -19,14 +19,14 @@ import type {
  * nothing here writes.
  *
  * Orval names the same object once per operation; these alias the query's
- * names and let structural typing carry `GET /idps/{idp_id}`'s.
+ * names and let structural typing carry `GET /connections/{connection_id}`'s.
  */
 
 /** One connection, at its newest revision. */
-export type IdpConnection = QueryIdps200IdpsItem;
+export type IdpConnection = QueryConnections200ConnectionsItem;
 
 /** The stored connection document. */
-export type IdpDefinition = QueryIdps200IdpsItemDefinition;
+export type IdpDefinition = QueryConnections200ConnectionsItemDefinition;
 
 /** One provider account linked to a user. */
 export type UserIdentityLink = ListUserIdentityLinks200IdentityLinksItem;
@@ -125,7 +125,7 @@ export interface SignInMethodRow {
   /**
    * A listed slug no connection has. The CLI validator rejects this, but the
    * server can still hold it, and hiding it would make a broken sign-in
-   * option look absent rather than broken. Never set without `idp.read`.
+   * option look absent rather than broken. Never set without `connection.read`.
    */
   missing?: boolean;
 }
@@ -136,7 +136,7 @@ export interface SignInMethodRow {
  * name. A connection no schema lists is not a way anyone signs in, so it has
  * no row here; the Identity providers tab shows it as `Not used`.
  *
- * With `idps` `null` — no `idp.read` — provider rows carry the raw slug, and
+ * With `idps` `null` — no `connection.read` — provider rows carry the raw slug, and
  * whether a connection backs it is not known.
  */
 export function signInMethodRows(

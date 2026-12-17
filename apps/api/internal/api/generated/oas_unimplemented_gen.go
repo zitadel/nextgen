@@ -108,9 +108,9 @@ func (UnimplementedHandler) AddProjectOrigin(ctx context.Context, req *ProjectOr
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-// token with that scope. An empty kind needs no scope.
+// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
+// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
+// Request a token with that scope. An empty kind needs no scope.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -153,9 +153,9 @@ func (UnimplementedHandler) BuildPlatformRelease(ctx context.Context, req *Build
 //
 // Building writes revisions, so besides `release.write` it needs the write scope of every kind the
 // bundle carries a resource of: `schema.write`, `flow_definition.write`, `branding.write`,
-// `idp.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind create
-// endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind. Request a
-// token with that scope. An empty kind needs no scope.
+// `connection.write`, `application.write`, `policy.write` and `oauth_settings.write`, as the per-kind
+// create endpoints do. A missing scope answers `403` with `rel.permission_denied`, naming the kind.
+// Request a token with that scope. An empty kind needs no scope.
 //
 // Building a release does not deploy it. A release is not tied to an origin, and the same release can
 // later be deployed to any number of origins unchanged. Pass the returned `id` to `createDeployment`
@@ -1802,6 +1802,30 @@ func (UnimplementedHandler) GetBranding(ctx context.Context, params GetBrandingP
 	return r, ht.ErrNotImplemented
 }
 
+// GetConnection implements getConnection operation.
+//
+// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/connections/{connection_id}
+func (UnimplementedHandler) GetConnection(ctx context.Context, params GetConnectionParams) (r GetConnectionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetConnectionRevision implements getConnectionRevision operation.
+//
+// Returns one revision of an identity provider, an external sign-in such as Google, by its
+// `revision_id`, the value an authentication attempt or a release pins.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/connections/revisions/{revision_id}
+func (UnimplementedHandler) GetConnectionRevision(ctx context.Context, params GetConnectionRevisionParams) (r GetConnectionRevisionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetDelegation implements getDelegation operation.
 //
 // Returns a delegation, revoked, expired or not.
@@ -1885,30 +1909,6 @@ func (UnimplementedHandler) GetFlowDefinition(ctx context.Context, params GetFlo
 //
 // GET /projects/{project_id}/flows/{flow_id}
 func (UnimplementedHandler) GetFlowStep(ctx context.Context, params GetFlowStepParams) (r GetFlowStepRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetIdp implements getIdp operation.
-//
-// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
-// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
-//
-// The lookup is scoped to the project in `project_id`.
-//
-// GET /projects/{project_id}/idps/{idp_id}
-func (UnimplementedHandler) GetIdp(ctx context.Context, params GetIdpParams) (r GetIdpRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetIdpRevision implements getIdpRevision operation.
-//
-// Returns one revision of an identity provider, an external sign-in such as Google, by its
-// `revision_id`, the value an authentication attempt or a release pins.
-//
-// The lookup is scoped to the project in `project_id`.
-//
-// GET /projects/{project_id}/idps/revisions/{revision_id}
-func (UnimplementedHandler) GetIdpRevision(ctx context.Context, params GetIdpRevisionParams) (r GetIdpRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2205,6 +2205,36 @@ func (UnimplementedHandler) GetPlatformBranding(ctx context.Context, params GetP
 	return r, ht.ErrNotImplemented
 }
 
+// GetPlatformConnection implements getPlatformConnection operation.
+//
+// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
+// `listConnectionRevisions` (`GET /connections/{connection_id}/revisions`) lists every revision of it.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getConnection`: the same operation for the platform project, which signs in the
+// people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/connections/{connection_id}
+func (UnimplementedHandler) GetPlatformConnection(ctx context.Context, params GetPlatformConnectionParams) (r GetPlatformConnectionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPlatformConnectionRevision implements getPlatformConnectionRevision operation.
+//
+// Returns one revision of an identity provider, an external sign-in such as Google, by its
+// `revision_id`, the value an authentication attempt or a release pins.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `getConnectionRevision`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/connections/revisions/{revision_id}
+func (UnimplementedHandler) GetPlatformConnectionRevision(ctx context.Context, params GetPlatformConnectionRevisionParams) (r GetPlatformConnectionRevisionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetPlatformDelegation implements getPlatformDelegation operation.
 //
 // Returns a delegation, revoked, expired or not.
@@ -2303,36 +2333,6 @@ func (UnimplementedHandler) GetPlatformFlowDefinition(ctx context.Context, param
 //
 // GET /platform/flows/{flow_id}
 func (UnimplementedHandler) GetPlatformFlowStep(ctx context.Context, params GetPlatformFlowStepParams) (r GetPlatformFlowStepRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetPlatformIdp implements getPlatformIdp operation.
-//
-// Returns an identity provider, an external sign-in such as Google, by ID at its newest revision.
-// `listIdpRevisions` (`GET /idps/{idp_id}/revisions`) lists every revision of it.
-//
-// The lookup is scoped to the project in `project_id`.
-//
-// The platform's own `getIdp`: the same operation for the platform project, which signs in the people
-// who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/idps/{idp_id}
-func (UnimplementedHandler) GetPlatformIdp(ctx context.Context, params GetPlatformIdpParams) (r GetPlatformIdpRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetPlatformIdpRevision implements getPlatformIdpRevision operation.
-//
-// Returns one revision of an identity provider, an external sign-in such as Google, by its
-// `revision_id`, the value an authentication attempt or a release pins.
-//
-// The lookup is scoped to the project in `project_id`.
-//
-// The platform's own `getIdpRevision`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/idps/revisions/{revision_id}
-func (UnimplementedHandler) GetPlatformIdpRevision(ctx context.Context, params GetPlatformIdpRevisionParams) (r GetPlatformIdpRevisionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2780,6 +2780,18 @@ func (UnimplementedHandler) ListBranding(ctx context.Context, params ListBrandin
 	return r, ht.ErrNotImplemented
 }
 
+// ListConnectionRevisions implements listConnectionRevisions operation.
+//
+// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
+// paginated with a cursor. The order is fixed, so there is no `sorting`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// GET /projects/{project_id}/connections/{connection_id}/revisions
+func (UnimplementedHandler) ListConnectionRevisions(ctx context.Context, params ListConnectionRevisionsParams) (r ListConnectionRevisionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListDeploymentVariables implements listDeploymentVariables operation.
 //
 // Returns the variable values the deployment froze when it was made. Later changes to the project's
@@ -2868,18 +2880,6 @@ func (UnimplementedHandler) ListEvents(ctx context.Context, params ListEventsPar
 //
 // GET /projects/{project_id}/flow_definitions
 func (UnimplementedHandler) ListFlowDefinitions(ctx context.Context, params ListFlowDefinitionsParams) (r ListFlowDefinitionsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListIdpRevisions implements listIdpRevisions operation.
-//
-// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-// paginated with a cursor. The order is fixed, so there is no `sorting`.
-//
-// The lookup is scoped to the project in `project_id`.
-//
-// GET /projects/{project_id}/idps/{idp_id}/revisions
-func (UnimplementedHandler) ListIdpRevisions(ctx context.Context, params ListIdpRevisionsParams) (r ListIdpRevisionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3162,6 +3162,21 @@ func (UnimplementedHandler) ListPlatformBranding(ctx context.Context, params Lis
 	return r, ht.ErrNotImplemented
 }
 
+// ListPlatformConnectionRevisions implements listPlatformConnectionRevisions operation.
+//
+// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
+// paginated with a cursor. The order is fixed, so there is no `sorting`.
+//
+// The lookup is scoped to the project in `project_id`.
+//
+// The platform's own `listConnectionRevisions`: the same operation for the platform project, which
+// signs in the people who use the console, the CLI and other clients of the platform.
+//
+// GET /platform/connections/{connection_id}/revisions
+func (UnimplementedHandler) ListPlatformConnectionRevisions(ctx context.Context, params ListPlatformConnectionRevisionsParams) (r ListPlatformConnectionRevisionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListPlatformDeploymentVariables implements listPlatformDeploymentVariables operation.
 //
 // Returns the variable values the deployment froze when it was made. Later changes to the project's
@@ -3262,21 +3277,6 @@ func (UnimplementedHandler) ListPlatformEvents(ctx context.Context, params ListP
 //
 // GET /platform/flow_definitions
 func (UnimplementedHandler) ListPlatformFlowDefinitions(ctx context.Context, params ListPlatformFlowDefinitionsParams) (r ListPlatformFlowDefinitionsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListPlatformIdpRevisions implements listPlatformIdpRevisions operation.
-//
-// Lists every revision of one identity provider, an external sign-in such as Google, newest first,
-// paginated with a cursor. The order is fixed, so there is no `sorting`.
-//
-// The lookup is scoped to the project in `project_id`.
-//
-// The platform's own `listIdpRevisions`: the same operation for the platform project, which signs in
-// the people who use the console, the CLI and other clients of the platform.
-//
-// GET /platform/idps/{idp_id}/revisions
-func (UnimplementedHandler) ListPlatformIdpRevisions(ctx context.Context, params ListPlatformIdpRevisionsParams) (r ListPlatformIdpRevisionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3670,30 +3670,7 @@ func (UnimplementedHandler) PublishBranding(ctx context.Context, req *Branding, 
 	return r, ht.ErrNotImplemented
 }
 
-// PublishFlowDefinition implements publishFlowDefinition operation.
-//
-// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
-// records a `flowdef.created` event.
-//
-// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
-// journey, such as registration, login or password reset. The body follows the flow definition schema,
-// which includes the flow's purpose, audience and steps.
-//
-// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-// `kind: flow_definition`.
-//
-// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-// newest by creation time first.
-//
-// [flow definition]: /docs/concepts/flows-and-schemas
-//
-// POST /projects/{project_id}/flow_definitions
-func (UnimplementedHandler) PublishFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest, params PublishFlowDefinitionParams) (r PublishFlowDefinitionRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// PublishIdp implements publishIdp operation.
+// PublishConnection implements publishConnection operation.
 //
 // Creates or revises an identity provider, an external sign-in such as Google, from its connection
 // document. If the slug does not already exist, a new identity provider is created. If one with that
@@ -3720,23 +3697,46 @@ func (UnimplementedHandler) PublishFlowDefinition(ctx context.Context, req *Crea
 // refused when it is released. On the platform project, the block lets an organization's people use
 // Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
 // connection at most: a second `id_jag` block with the same issuer is refused with
-// `409 idp.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
+// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
 // granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
-// `idp_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled` to
-// `false` to turn Cross App Access off.
+// `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
+// to `false` to turn Cross App Access off.
 //
-// The document is validated against the `idp-connection.json` schema before anything is stored. The
-// rules the server applies when it starts a sign-in then run on the document, so a document that could
-// never start one is refused here with `idp.endpoints_partial`: the OIDC block sets an endpoint
-// without the others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
+// The document is validated against the `connection.json` schema before anything is stored. The rules
+// the server applies when it starts a sign-in then run on the document, so a document that could never
+// start one is refused here with `conn.endpoints_partial`: the OIDC block sets an endpoint without the
+// others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
 // `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
 // `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
 // the missing endpoints.
 //
 // A refused document stores nothing, and on a revise the current revision stays unchanged.
 //
-// POST /projects/{project_id}/idps
-func (UnimplementedHandler) PublishIdp(ctx context.Context, req *CreateIdpRequest, params PublishIdpParams) (r PublishIdpRes, _ error) {
+// POST /projects/{project_id}/connections
+func (UnimplementedHandler) PublishConnection(ctx context.Context, req *PublishConnectionRequest, params PublishConnectionParams) (r PublishConnectionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PublishFlowDefinition implements publishFlowDefinition operation.
+//
+// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
+// records a `flowdef.created` event.
+//
+// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
+// journey, such as registration, login or password reset. The body follows the flow definition schema,
+// which includes the flow's purpose, audience and steps.
+//
+// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
+// `kind: flow_definition`.
+//
+// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
+// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
+// newest by creation time first.
+//
+// [flow definition]: /docs/concepts/flows-and-schemas
+//
+// POST /projects/{project_id}/flow_definitions
+func (UnimplementedHandler) PublishFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest, params PublishFlowDefinitionParams) (r PublishFlowDefinitionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3799,33 +3799,7 @@ func (UnimplementedHandler) PublishPlatformBranding(ctx context.Context, req *Br
 	return r, ht.ErrNotImplemented
 }
 
-// PublishPlatformFlowDefinition implements publishPlatformFlowDefinition operation.
-//
-// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
-// records a `flowdef.created` event.
-//
-// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
-// journey, such as registration, login or password reset. The body follows the flow definition schema,
-// which includes the flow's purpose, audience and steps.
-//
-// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
-// `kind: flow_definition`.
-//
-// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
-// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
-// newest by creation time first.
-//
-// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
-// in the people who use the console, the CLI and other clients of the platform.
-//
-// [flow definition]: /docs/concepts/flows-and-schemas
-//
-// POST /platform/flow_definitions
-func (UnimplementedHandler) PublishPlatformFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest) (r PublishPlatformFlowDefinitionRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// PublishPlatformIdp implements publishPlatformIdp operation.
+// PublishPlatformConnection implements publishPlatformConnection operation.
 //
 // Creates or revises an identity provider, an external sign-in such as Google, from its connection
 // document. If the slug does not already exist, a new identity provider is created. If one with that
@@ -3852,26 +3826,52 @@ func (UnimplementedHandler) PublishPlatformFlowDefinition(ctx context.Context, r
 // refused when it is released. On the platform project, the block lets an organization's people use
 // Zitadel's MCP endpoint, read-only, as their own platform users. A project trusts an issuer on one
 // connection at most: a second `id_jag` block with the same issuer is refused with
-// `409 idp.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
+// `409 conn.issuer_taken`. A revision that changes or drops the `id_jag` block revokes the delegations
 // granted on the connection's assertions, each with an `authz.delegation.revoked` event (reason
-// `idp_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled` to
-// `false` to turn Cross App Access off.
+// `connection_revised`); one that changes only the sign-in settings revokes none. Set `id_jag.enabled`
+// to `false` to turn Cross App Access off.
 //
-// The document is validated against the `idp-connection.json` schema before anything is stored. The
-// rules the server applies when it starts a sign-in then run on the document, so a document that could
-// never start one is refused here with `idp.endpoints_partial`: the OIDC block sets an endpoint
-// without the others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
+// The document is validated against the `connection.json` schema before anything is stored. The rules
+// the server applies when it starts a sign-in then run on the document, so a document that could never
+// start one is refused here with `conn.endpoints_partial`: the OIDC block sets an endpoint without the
+// others. Set no endpoint, and discovery fills them, or set `authorization_endpoint`,
 // `token_endpoint`, `jwks_uri`, and `userinfo_endpoint`. `userinfo_endpoint` may be left out when
 // `id_token_mapping` is on, but setting it alone still counts as setting an endpoint. The details list
 // the missing endpoints.
 //
 // A refused document stores nothing, and on a revise the current revision stays unchanged.
 //
-// The platform's own `publishIdp`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
+// The platform's own `publishConnection`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
 //
-// POST /platform/idps
-func (UnimplementedHandler) PublishPlatformIdp(ctx context.Context, req *CreateIdpRequest) (r PublishPlatformIdpRes, _ error) {
+// POST /platform/connections
+func (UnimplementedHandler) PublishPlatformConnection(ctx context.Context, req *PublishConnectionRequest) (r PublishPlatformConnectionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PublishPlatformFlowDefinition implements publishPlatformFlowDefinition operation.
+//
+// Publishes a new revision of a flow definition, creating the flow definition on its first publish. It
+// records a `flowdef.created` event.
+//
+// A [flow definition] is a template that defines the sequence of steps (capabilities) for one user
+// journey, such as registration, login or password reset. The body follows the flow definition schema,
+// which includes the flow's purpose, audience and steps.
+//
+// Every call allocates a new opaque ID. That `id` is the `revision_id` a release pins for
+// `kind: flow_definition`.
+//
+// Revisions of one flow share its `name`. Posting a definition under an existing `name` publishes a
+// new revision of that flow, which is not a conflict. List with `name` to see a flow's revisions,
+// newest by creation time first.
+//
+// The platform's own `publishFlowDefinition`: the same operation for the platform project, which signs
+// in the people who use the console, the CLI and other clients of the platform.
+//
+// [flow definition]: /docs/concepts/flows-and-schemas
+//
+// POST /platform/flow_definitions
+func (UnimplementedHandler) PublishPlatformFlowDefinition(ctx context.Context, req *CreateFlowDefinitionRequest) (r PublishPlatformFlowDefinitionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3994,6 +3994,16 @@ func (UnimplementedHandler) QueryApplications(ctx context.Context, req *QueryApp
 	return r, ht.ErrNotImplemented
 }
 
+// QueryConnections implements queryConnections operation.
+//
+// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
+// cursor. Each identity provider appears once, with its newest revision.
+//
+// POST /projects/{project_id}/connections/query
+func (UnimplementedHandler) QueryConnections(ctx context.Context, req *QueryConnectionsRequest, params QueryConnectionsParams) (r QueryConnectionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // QueryDelegations implements queryDelegations operation.
 //
 // Returns a page of a project's delegations: which client acts for which user, on an identity
@@ -4001,23 +4011,13 @@ func (UnimplementedHandler) QueryApplications(ctx context.Context, req *QueryApp
 //
 // Delegations of every state are returned, revoked and expired ones too; each says whether it is
 // `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
-// `user_id`, `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
-// `created_at` or `expires_at` with a comparison.
+// `user_id`, `client_id`, `connection_id`, `resource`, `type`, `issuer` or `active` with `equals`, and
+// by `created_at` or `expires_at` with a comparison.
 //
 // Requires the `delegation.read` scope and the admin role on the project.
 //
 // POST /projects/{project_id}/delegations/query
 func (UnimplementedHandler) QueryDelegations(ctx context.Context, req *QueryDelegationsRequest, params QueryDelegationsParams) (r QueryDelegationsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// QueryIdps implements queryIdps operation.
-//
-// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-// cursor. Each identity provider appears once, with its newest revision.
-//
-// POST /projects/{project_id}/idps/query
-func (UnimplementedHandler) QueryIdps(ctx context.Context, req *QueryIdpsRequest, params QueryIdpsParams) (r QueryIdpsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4043,6 +4043,19 @@ func (UnimplementedHandler) QueryPlatformApplications(ctx context.Context, req *
 	return r, ht.ErrNotImplemented
 }
 
+// QueryPlatformConnections implements queryPlatformConnections operation.
+//
+// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
+// cursor. Each identity provider appears once, with its newest revision.
+//
+// The platform's own `queryConnections`: the same operation for the platform project, which signs in
+// the people who use the console, the CLI and other clients of the platform.
+//
+// POST /platform/connections/query
+func (UnimplementedHandler) QueryPlatformConnections(ctx context.Context, req *QueryConnectionsRequest) (r QueryPlatformConnectionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // QueryPlatformDelegations implements queryPlatformDelegations operation.
 //
 // Returns a page of a project's delegations: which client acts for which user, on an identity
@@ -4050,8 +4063,8 @@ func (UnimplementedHandler) QueryPlatformApplications(ctx context.Context, req *
 //
 // Delegations of every state are returned, revoked and expired ones too; each says whether it is
 // `active`. They come by `created_at`, oldest first, unless `sorting` says otherwise. Filter by
-// `user_id`, `client_id`, `idp_id`, `resource`, `type`, `issuer` or `active` with `equals`, and by
-// `created_at` or `expires_at` with a comparison.
+// `user_id`, `client_id`, `connection_id`, `resource`, `type`, `issuer` or `active` with `equals`, and
+// by `created_at` or `expires_at` with a comparison.
 //
 // Requires the `delegation.read` scope and the admin role on the project.
 //
@@ -4060,19 +4073,6 @@ func (UnimplementedHandler) QueryPlatformApplications(ctx context.Context, req *
 //
 // POST /platform/delegations/query
 func (UnimplementedHandler) QueryPlatformDelegations(ctx context.Context, req *QueryDelegationsRequest) (r QueryPlatformDelegationsRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// QueryPlatformIdps implements queryPlatformIdps operation.
-//
-// Returns the identity providers of a project, external sign-ins such as Google, paginated with a
-// cursor. Each identity provider appears once, with its newest revision.
-//
-// The platform's own `queryIdps`: the same operation for the platform project, which signs in the
-// people who use the console, the CLI and other clients of the platform.
-//
-// POST /platform/idps/query
-func (UnimplementedHandler) QueryPlatformIdps(ctx context.Context, req *QueryIdpsRequest) (r QueryPlatformIdpsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4793,7 +4793,7 @@ func (UnimplementedHandler) RotatePlatformApplicationClientSecret(ctx context.Co
 //   - `team`: its name
 //   - `schema`: the `title` and the `objectType` of a user schema
 //   - `flow_definition`: its name
-//   - `idp`: the `slug` and the `display_name` of an identity provider connection
+//   - `connection`: the `slug` and the `display_name` of a connection
 //   - `application`: the `slug` and the `name` of an application, at its newest revision
 //
 // A user matches from the start of a value. Every other type matches from the start of a name or of a
@@ -4811,8 +4811,9 @@ func (UnimplementedHandler) RotatePlatformApplicationClientSecret(ctx context.Co
 // Authenticate with the project secret (`oauth2`) or a console session cookie (`sessionCookie`). A
 // preview secret is refused, as on every management operation. An access token issued for a person
 // also needs the read scope of each type it names in `types`, the one that type's own list names:
-// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `idp.read` or `application.read`.
-// Without one the request answers `403` `auth.scope_insufficient` and names the scope.
+// `user.read`, `team.read`, `schema.read`, `flow_definition.read`, `connection.read` or
+// `application.read`. Without one the request answers `403` `auth.scope_insufficient` and names the
+// scope.
 //
 // Results come best match first, at most `limit_per_type` of each type across every searched project,
 // and types can be mixed in the order. `incomplete_types` lists the types that have more to show: page

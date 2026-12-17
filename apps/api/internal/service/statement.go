@@ -361,7 +361,7 @@ type IDPConnectionStatements interface {
 	// even when a newer one exists. Revision ids are unique per project. An
 	// unknown revision returns *database.NoRowFoundError. It serves both the
 	// auth attempt reading its pinned revision and the public
-	// `GET /idps/revisions/{revision_id}` read (#1252).
+	// `GET /connections/revisions/{revision_id}` read (#1252).
 	GetIDPConnectionRevision(ctx context.Context, projectID, revisionID string) (*domain.IDPConnection, error)
 	// ListIDPConnectionRevisionsByID returns, in one read, the connection at
 	// each of revisionIDs, newest or not, as a release pins them. A revision

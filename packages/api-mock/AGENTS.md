@@ -26,7 +26,7 @@ which the server embeds (`configdefaults.DefaultLoginFlowDefinition()`).
 - Credential fields are keyed by the schema pointer `x-auth-methods#password`
   (`PASSWORD_FIELD`), never `"password"`, which the server refuses with
   `req.invalid`.
-- The steps `zitadel auth-method sso enable` adds (`register-sso`,
+- The steps `zitadel connection add` adds (`register-sso`,
   `sso-conflict`) follow
   [`default-login.scaffold.json`](../../docs/design/idp/schemas/default-login.scaffold.json),
   which the CLI's `applySsoToFlow` test keeps in step with the generator.

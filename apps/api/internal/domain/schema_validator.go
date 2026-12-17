@@ -34,7 +34,7 @@ type KnownSchemaKind string
 const (
 	SchemaKindUser           KnownSchemaKind = "user"
 	SchemaKindFlowDefinition KnownSchemaKind = "flow-definition"
-	SchemaKindIDPConnection  KnownSchemaKind = "idp-connection"
+	SchemaKindIDPConnection  KnownSchemaKind = "connection"
 	SchemaKindApplication    KnownSchemaKind = "application"
 )
 
@@ -42,7 +42,7 @@ const (
 var schemaKindFilenames = map[KnownSchemaKind]string{
 	SchemaKindUser:           "user-schema.json",
 	SchemaKindFlowDefinition: "flow-definition.json",
-	SchemaKindIDPConnection:  "idp-connection.json",
+	SchemaKindIDPConnection:  "connection.json",
 	SchemaKindApplication:    "application.json",
 }
 
