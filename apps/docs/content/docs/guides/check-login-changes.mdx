@@ -48,6 +48,54 @@ A line that starts with `!` under a `✓` is a warning: the check passed, and `d
 
 Each connection is pointed at a stand-in IdP on your machine, which answers at once. For `google`, `entra` and `github` it sends only the claims that provider sends. The stand-in proves how Zitadel maps the claims. It does not prove the configuration at the real provider.
 
+## See what a run checks
+
+`--list` prints every check a run with the same flags would make, and what each one asserts. It reads the files only. Nothing runs, and no runtime is started:
+
+```sh
+npx @zitadel/cli@latest check --list
+```
+
+For the configuration `project create` writes, it prints:
+
+```text
+Apply the change (apply:change)
+  - The server takes the configuration, as it would on a deploy.
+    A refusal ends the run here, and cannot be accepted.
+    What the deploy warns about is shown under it.
+
+A new person can sign up with a password (signup:password)
+  - They get a session, proven with a password.
+  - The user holds a value for every property .zitadel/schemas/default-human-user.json requires: email.
+
+…and sign in again (signin:password)
+  - They get a session, proven with a credential they hold by then: their password, or a passkey they created on the way.
+  - The session is for the account they signed up with, not for another one.
+  - The user holds a value for every property .zitadel/schemas/default-human-user.json requires: email.
+    Runs when the sign-up before it got in.
+
+Someone who holds only a password can sign in (profile:password)
+  - They get a session, proven with their password.
+  - The session is for the account the run made for them, not for another one.
+    The run creates them through the API, holding only a password.
+    Not verified when the API cannot create them.
+    Warns, and still passes, when the user lacks a property the schema requires (email) and no step asks for it.
+
+4 login checks listed
+
+Nothing ran: the list is read from the files. A dash marks what a check asserts, and the lines under it say who the person is and when the check runs.
+```
+
+Read a listed check like this:
+
+- The first line is the check's title, then the ID that `--accept` takes.
+- A line with a dash is an assertion. The check fails when it does not hold.
+- The lines under the dashes say who the person is, when the check runs, and what it only warns about.
+
+The assertions use the names in your files: the properties your schema requires, and every claim a connection maps, with the property it must arrive in. Change a file and the list changes with it.
+
+`--list` follows the other flags. With `--baseline` it adds the checks for people from before the change, and with `--revert` the checks of the way back. A promise is listed with the checks it is read from. `--list` cannot be combined with `--accept`, and it ignores `--server`.
+
 ## Compare with the configuration before the change
 
 Without a baseline, `check` tests the configuration as it is. With one, people sign up under the configuration from before your edit first. The run then shows whether those people still get in. Compare your working tree with the last commit:
@@ -257,6 +305,8 @@ The reviewer reads the line beside the diff. Once the check passes again, the st
 - `baseline`, `server`, `throwaway_server` and `duration_ms`: what the run compared with, and where and how long it ran.
 
 A run that did not pass is an error envelope with `code` `E_VALIDATION`. Its `details` holds the same fields. `details.verdict` is `failed` when a check failed. It is `unverified` when none failed and at least one could not be verified.
+
+With `--list`, each entry of `data.checks` holds `id`, `group`, `title`, `asserts` and `notes` instead, in the order a run makes the checks. `data.baseline` and `data.revert` say what the listed run compares with, and whether it checks the way back.
 
 A coding agent that edits `.zitadel/` runs `check --baseline git:HEAD --json` after each edit and works until `verdict` is `passed`. It names any `--accept` it needs in the pull request, so a person sees what the change takes away.
 

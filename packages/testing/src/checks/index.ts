@@ -41,6 +41,7 @@ export function runChecks(options: CheckOptions): Promise<CheckReport> {
 export {
   formatReport,
   IdpDouble,
+  listChecks,
   Person,
   SoftwareAuthenticator,
   walk,
@@ -53,6 +54,8 @@ export {
   type Holds,
   type JourneyIntent,
   type JourneyResult,
+  type ListedCheck,
+  type ListOptions,
   type Outcome,
   type Profile,
   type StuckStep,

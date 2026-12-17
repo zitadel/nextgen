@@ -453,6 +453,9 @@ properties:
   is_throwaway_server:
     type: boolean
     description: Whether `check` ran on a server it started for the run; never an address.
+  is_listed:
+    type: boolean
+    description: Whether `check` only listed its checks, without running any; never a check.
   is_secret:
     type: boolean
     description: Whether a variable is secret; never its name or value.
@@ -616,7 +619,7 @@ components:
       deploy: [resources, origin_count, stage, changed_configuration_types]
       doctor: [runtime, checks_total, checks_failed, checks_warn, failed_checks]
       policy:test: [policy_source, case_count, failed_count]
-      check: [check_verdict, checks_total, checks_failed, checks_unverified, checks_accepted, baseline_source, is_revert_checked, is_throwaway_server]
+      check: [check_verdict, checks_total, checks_failed, checks_unverified, checks_accepted, baseline_source, is_revert_checked, is_throwaway_server, is_listed]
       start: [runtime]
       variable:get: [is_secret]
       variable:list: [variable_count]

@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import { ConfigurationError, notJson } from "./configuration";
 import {
   explainPromiseBreak,
@@ -181,6 +184,23 @@ export function parsePromises(raw: string, path: string): CheckPromise[] {
   });
 }
 
+/**
+ * The promises a configuration makes: what its `.zitadel/checks.json` holds,
+ * or none when it has no such file.
+ *
+ * @param configDir - The folder that holds `.zitadel/`.
+ */
+export async function readPromises(configDir: string): Promise<CheckPromise[]> {
+  const file = ".zitadel/checks.json";
+  let raw: string;
+  try {
+    raw = await readFile(join(configDir, file), "utf8");
+  } catch {
+    return [];
+  }
+  return parsePromises(raw, file);
+}
+
 function oneOf(
   value: unknown,
   allowed: readonly unknown[],
@@ -273,7 +293,7 @@ export function promisedProfiles(promises: readonly CheckPromise[]): string[] {
 }
 
 /** How a promise must end, when it says so or implies it. */
-function endOf(promise: CheckPromise): CheckPromise["ends"] {
+export function endOf(promise: CheckPromise): CheckPromise["ends"] {
   return (
     promise.ends ??
     (promise.enrolls !== undefined || promise.from_provider !== undefined ? "signed_in" : undefined)
@@ -545,7 +565,7 @@ const countOf = (count: number): string =>
   count === 1 ? "one factor type" : `${count === 2 ? "two" : count} factor types`;
 
 /** Why no check stands for the people a promise is about. */
-function absent(promise: CheckPromise): string {
+export function absent(promise: CheckPromise): string {
   const { who } = promise;
   if (isNew(who)) {
     const what = promise.does === "sign_in" ? "signed in again" : "signed up";
@@ -559,7 +579,12 @@ function absent(promise: CheckPromise): string {
   return `nobody has an account through "${who}" in this run: no connection of that name let anyone sign up`;
 }
 
-const how = (key: string): string => (key === "password" ? "with a password" : `with ${key}`);
+/**
+ * How someone signed up, by the key of their way in: `password`, or a
+ * connection's slug.
+ */
+export const howOf = (key: string): string =>
+  key === "password" ? "with a password" : `with ${key}`;
 
 /** A promise as a sentence, for the title of its check. */
 export function describePromise(promise: CheckPromise): string {
@@ -567,7 +592,7 @@ export function describePromise(promise: CheckPromise): string {
   const ends = endOf(promise);
   const subject = isNew(who)
     ? `a new person who ${promise.does === "sign_in" ? "signs in again" : "signs up"}${
-        promise.with ? ` ${how(promise.with)}` : ""
+        promise.with ? ` ${howOf(promise.with)}` : ""
       }`
     : isEveryone(who)
       ? "everyone"
@@ -605,13 +630,13 @@ export function refusedTitle(id: string, name: string): string | undefined {
   const tail = `${after ? " after a revert" : ""}, as promised (${name})`;
   switch (kind) {
     case "signup":
-      return `A new person cannot sign up ${how(key)}${tail}`;
+      return `A new person cannot sign up ${howOf(key)}${tail}`;
     case "signin":
       return `…and is refused when signing in again${tail}`;
     case "existing":
-      return `Someone who signed up ${how(key)} before the change is refused${tail}`;
+      return `Someone who signed up ${howOf(key)} before the change is refused${tail}`;
     case "new":
-      return `Someone who signed up ${how(key)} under the change is refused${tail}`;
+      return `Someone who signed up ${howOf(key)} under the change is refused${tail}`;
     default:
       return `Someone who holds ${PROFILE_PHRASES[key] ?? key} is refused${tail}`;
   }
