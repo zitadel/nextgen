@@ -106,7 +106,8 @@
     "dompurify": "catalog:",
     "liquidjs": "catalog:",
     "lit": "catalog:",
-    "lucide": "catalog:"
+    "lucide": "catalog:",
+    "nanostores": "catalog:"
   },
   "devDependencies": {
     "@custom-elements-manifest/analyzer": "catalog:",

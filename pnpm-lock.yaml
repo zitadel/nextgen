@@ -2182,6 +2182,9 @@ importers:
       lucide:
         specifier: 'catalog:'
         version: 1.72.0
+      nanostores:
+        specifier: 'catalog:'
+        version: 1.5.5
     devDependencies:
       '@custom-elements-manifest/analyzer':
         specifier: 'catalog:'
