@@ -2,18 +2,12 @@ package service
 
 import (
 	"context"
-	"fmt"
-	"slices"
 	"sort"
 	"strings"
 
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/lockout"
-	"github.com/zitadel/nextgen/internal/storage/database"
 )
-
-// lockoutPageSize is how many rows each page of the lockout scan reads.
-const lockoutPageSize = 500
 
 // refuseLockout refuses a release that leaves existing users unable to sign
 // in. It reads the content the release pins, builds the lockout rules' input
@@ -84,93 +78,33 @@ func lockoutContent(ctx context.Context, stmts AllStatements, projectID string, 
 // them: their schema's object type, the credentials they hold, and whether
 // they lack the attribute the release's schema for that type identifies them
 // by. A user holding no credential is left out: they could not sign in under
-// any configuration, so a deploy locks nobody out of anything.
-//
-// This spike reads every active user and every credential row and groups in
-// Go. The production version is one indexed GROUP BY over the schema's object
-// type and per-credential EXISTS flags, which returns the same few groups
-// without reading the users.
+// any configuration, so a deploy locks nobody out of anything. The grouping
+// is one statement, so the cost does not grow with the users.
 func userKinds(ctx context.Context, stmts AllStatements, projectID string, content domain.ReleaseContent) ([]lockout.UserKind, error) {
 	identifiers, err := schemaIdentifiers(content)
 	if err != nil {
 		return nil, err
 	}
-	keys := make([]string, 0, len(identifiers))
-	for _, identifier := range identifiers {
-		if identifier != "" && !slices.Contains(keys, identifier) {
-			keys = append(keys, identifier)
-		}
-	}
-
-	held, err := heldCredentials(ctx, stmts, projectID)
+	groups, err := stmts.ListUserLoginGroups(ctx, projectID, identifiers)
 	if err != nil {
-		return nil, err
+		return nil, domain.ErrInternal(err).WithMessage("failed to group the users for the lockout check")
 	}
-
-	objectTypes := map[string]string{}
-	options := &database.ListOptions[domain.UserField]{
-		Filter: database.And(
-			database.Equal(database.Col(domain.UserFieldProjectID), projectID),
-			database.Equal(database.Col(domain.UserFieldStatus), domain.UserStatusActive.String()),
-		),
-		Pagination: database.Page[domain.UserField]{
-			Limit: lockoutPageSize,
-			OrderBy: database.OrderBy[domain.UserField]{
-				Columns:   []database.Column[domain.UserField]{database.Col(domain.UserFieldID)},
-				Direction: database.OrderAsc,
-			},
-		},
-	}
-	queryOptions := UserQueryOptions{AttributeKeys: keys, SkipAttributes: len(keys) == 0}
-	first, err := stmts.ListUsers(WithAuthzListUnrestricted(ctx), options, queryOptions)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to list the users for the lockout check")
-	}
-	type group struct {
-		kind  lockout.UserKind
-		count int64
-	}
-	groups := map[string]*group{}
-	for user, err := range first.Iterate(func(cursor []byte) (*database.ListResult[*domain.User], error) {
-		options.Pagination.Cursor = cursor
-		return stmts.ListUsers(WithAuthzListUnrestricted(ctx), options, queryOptions)
-	}) {
-		if err != nil {
-			return nil, domain.ErrInternal(err).WithMessage("failed to list the users for the lockout check")
-		}
-		credentials := held[user.ID]
-		if len(credentials) == 0 {
-			continue
-		}
-		objectType, ok := objectTypes[user.SchemaURL]
-		if !ok {
-			schema, err := stmts.GetJSONSchemaByID(ctx, projectID, user.SchemaURL)
-			if err != nil {
-				return nil, domain.ErrInternal(err).WithMessage("failed to read a user's schema for the lockout check")
-			}
-			if schema.ObjectType != nil {
-				objectType = *schema.ObjectType
-			}
-			objectTypes[user.SchemaURL] = objectType
-		}
-		var missing []string
-		if identifier := identifiers[objectType]; identifier != "" {
-			if value, found := user.Attributes.Get(domain.AttributeKey(identifier)); !found || value == nil || value == "" {
-				missing = []string{identifier}
-			}
-		}
-		slices.Sort(credentials)
-		key := fmt.Sprintf("%s|%v|%v", objectType, credentials, missing)
-		if groups[key] == nil {
-			groups[key] = &group{kind: lockout.UserKind{Schema: objectType, Has: credentials, Missing: missing}}
-		}
-		groups[key].count++
-	}
-
 	kinds := make([]lockout.UserKind, 0, len(groups))
-	for _, g := range groups {
-		g.kind.Count = g.count
-		kinds = append(kinds, g.kind)
+	for _, group := range groups {
+		kind := lockout.UserKind{Schema: group.ObjectType, Has: []string{}, Count: group.Count}
+		if group.HasPasskey {
+			kind.Has = append(kind.Has, lockout.CredentialPasskey)
+		}
+		if group.HasPassword {
+			kind.Has = append(kind.Has, lockout.CredentialPassword)
+		}
+		if group.HasSSO {
+			kind.Has = append(kind.Has, lockout.CredentialSSO)
+		}
+		if group.MissingIdentifier {
+			kind.Missing = []string{identifiers[group.ObjectType]}
+		}
+		kinds = append(kinds, kind)
 	}
 	return kinds, nil
 }
@@ -190,82 +124,6 @@ func schemaIdentifiers(content domain.ReleaseContent) (map[string]string, error)
 		identifiers[*schema.ObjectType] = domain.NewSchemaReader(document).String(domain.SchemaAnnotationIdentifier)
 	}
 	return identifiers, nil
-}
-
-// heldCredentials maps each user of the project to the credential kinds they
-// hold: password, passkey, sso. A passkey counts verified or not, as the
-// sign-in challenge lists every one the user has.
-func heldCredentials(ctx context.Context, stmts AllStatements, projectID string) (map[string][]string, error) {
-	held := map[string][]string{}
-	add := func(userID, credential string) {
-		if !slices.Contains(held[userID], credential) {
-			held[userID] = append(held[userID], credential)
-		}
-	}
-
-	passwords := &database.ListOptions[domain.UserPasswordField]{
-		Filter: database.Equal(database.Col(domain.UserPasswordFieldProjectID), projectID),
-		Pagination: database.Page[domain.UserPasswordField]{
-			Limit:   lockoutPageSize,
-			OrderBy: database.OrderBy[domain.UserPasswordField]{Columns: []database.Column[domain.UserPasswordField]{database.Col(domain.UserPasswordFieldID)}},
-		},
-	}
-	firstPasswords, err := stmts.ListUserPasswords(ctx, passwords)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to list the passwords for the lockout check")
-	}
-	for password, err := range firstPasswords.Iterate(func(cursor []byte) (*database.ListResult[*domain.UserPassword], error) {
-		passwords.Pagination.Cursor = cursor
-		return stmts.ListUserPasswords(ctx, passwords)
-	}) {
-		if err != nil {
-			return nil, domain.ErrInternal(err).WithMessage("failed to list the passwords for the lockout check")
-		}
-		add(password.UserID, lockout.CredentialPassword)
-	}
-
-	passkeys := &database.ListOptions[domain.UserPasskeyField]{
-		Filter: database.Equal(database.Col(domain.UserPasskeyFieldProjectID), projectID),
-		Pagination: database.Page[domain.UserPasskeyField]{
-			Limit:   lockoutPageSize,
-			OrderBy: database.OrderBy[domain.UserPasskeyField]{Columns: []database.Column[domain.UserPasskeyField]{database.Col(domain.UserPasskeyFieldID)}},
-		},
-	}
-	firstPasskeys, err := stmts.ListUserPasskeys(ctx, passkeys)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to list the passkeys for the lockout check")
-	}
-	for passkey, err := range firstPasskeys.Iterate(func(cursor []byte) (*database.ListResult[*domain.UserPasskey], error) {
-		passkeys.Pagination.Cursor = cursor
-		return stmts.ListUserPasskeys(ctx, passkeys)
-	}) {
-		if err != nil {
-			return nil, domain.ErrInternal(err).WithMessage("failed to list the passkeys for the lockout check")
-		}
-		add(passkey.UserID, lockout.CredentialPasskey)
-	}
-
-	links := &database.ListOptions[domain.IDPIdentityLinkField]{
-		Filter: database.Equal(database.Col(domain.IDPIdentityLinkFieldProjectID), projectID),
-		Pagination: database.Page[domain.IDPIdentityLinkField]{
-			Limit:   lockoutPageSize,
-			OrderBy: database.OrderBy[domain.IDPIdentityLinkField]{Columns: []database.Column[domain.IDPIdentityLinkField]{database.Col(domain.IDPIdentityLinkFieldID)}},
-		},
-	}
-	firstLinks, err := stmts.ListIDPIdentityLinks(ctx, links)
-	if err != nil {
-		return nil, domain.ErrInternal(err).WithMessage("failed to list the identity links for the lockout check")
-	}
-	for link, err := range firstLinks.Iterate(func(cursor []byte) (*database.ListResult[*domain.IDPIdentityLink], error) {
-		links.Pagination.Cursor = cursor
-		return stmts.ListIDPIdentityLinks(ctx, links)
-	}) {
-		if err != nil {
-			return nil, domain.ErrInternal(err).WithMessage("failed to list the identity links for the lockout check")
-		}
-		add(link.UserID, lockout.CredentialSSO)
-	}
-	return held, nil
 }
 
 type lockoutAcceptedKey struct{}

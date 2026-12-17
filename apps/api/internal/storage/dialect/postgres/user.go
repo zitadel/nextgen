@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -187,6 +188,39 @@ FROM zitadel_nextgen.user_attributes
 WHERE project_id = $1
   AND user_id = ANY ($2::text[])
   AND (cardinality($3::text[]) = 0 OR key = ANY ($3::text[]))
+`
+
+	// userLoginGroupsStmt groups a project's active users by what the login
+	// sees of them, from the primary keys and the (project_id, user_id)
+	// prefixes of the three credential tables and of user_attributes. The
+	// identifiers arrive as two parallel arrays; the COLLATE "C" matches the
+	// columns they are compared with.
+	userLoginGroupsStmt = `
+SELECT object_type, has_password, has_passkey, has_sso, missing_identifier, COUNT(*)
+FROM (
+    SELECT COALESCE(js.object_type, '') AS object_type,
+        EXISTS (SELECT 1 FROM zitadel_nextgen.user_passwords p
+                WHERE p.project_id = u.project_id AND p.user_id = u.id) AS has_password,
+        EXISTS (SELECT 1 FROM zitadel_nextgen.user_passkeys k
+                WHERE k.project_id = u.project_id AND k.user_id = u.id) AS has_passkey,
+        EXISTS (SELECT 1 FROM zitadel_nextgen.idp_identity_links l
+                WHERE l.project_id = u.project_id AND l.user_id = u.id) AS has_sso,
+        (i.identifier IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM zitadel_nextgen.user_attributes a
+            WHERE a.project_id = u.project_id AND a.user_id = u.id
+              AND a.key = i.identifier AND a.value <> '""'::jsonb)) AS missing_identifier
+    FROM zitadel_nextgen.users u
+    JOIN zitadel_nextgen.json_schemas js ON js.project_id = u.project_id AND js.url = u.schema_url
+    LEFT JOIN (
+        SELECT t.object_type COLLATE "C" AS object_type, t.identifier COLLATE "C" AS identifier
+        FROM unnest($2::text[], $3::text[]) AS t(object_type, identifier)
+        WHERE t.identifier <> ''
+    ) i ON i.object_type = js.object_type
+    WHERE u.project_id = $1 AND u.status = 'active'
+) per_user
+WHERE has_password OR has_passkey OR has_sso
+GROUP BY object_type, has_password, has_passkey, has_sso, missing_identifier
+ORDER BY object_type, has_password, has_passkey, has_sso, missing_identifier
 `
 
 	deactivateUserStmt = `
@@ -834,6 +868,31 @@ func (us userStatements) UserActive(ctx context.Context, projectID, userID strin
 		return false, wrapError(err)
 	}
 	return active, nil
+}
+
+func (us userStatements) ListUserLoginGroups(ctx context.Context, projectID string, identifiers map[string]string) ([]domain.UserLoginGroup, error) {
+	objectTypes := make([]string, 0, len(identifiers))
+	for objectType := range identifiers {
+		objectTypes = append(objectTypes, objectType)
+	}
+	slices.Sort(objectTypes)
+	attributes := make([]string, len(objectTypes))
+	for i, objectType := range objectTypes {
+		attributes[i] = identifiers[objectType]
+	}
+	rows, err := us.client.Query(ctx, userLoginGroupsStmt, projectID, objectTypes, attributes)
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	groups, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.UserLoginGroup, error) {
+		var group domain.UserLoginGroup
+		err := row.Scan(&group.ObjectType, &group.HasPassword, &group.HasPasskey, &group.HasSSO, &group.MissingIdentifier, &group.Count)
+		return group, err
+	})
+	if err != nil {
+		return nil, wrapError(err)
+	}
+	return groups, nil
 }
 
 func (us userStatements) hydrateUsers(ctx context.Context, users []*domain.User, opts service.UserQueryOptions) error {

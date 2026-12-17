@@ -95,13 +95,10 @@ func expectServing(statements *servicemocks.MockAllStatements, serving *domain.D
 	return expectServedPrimary(statements, serving)
 }
 
-// expectNoUsers answers the lockout check's scan of a project that holds no
-// users: a primary deploy reads every credential kind and the users.
+// expectNoUsers answers the lockout check's grouping of a project that holds
+// no users: a primary deploy asks for the users' login groups once.
 func expectNoUsers(statements *servicemocks.MockAllStatements) {
-	statements.EXPECT().ListUserPasswords(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserPassword]{}, nil)
-	statements.EXPECT().ListUserPasskeys(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.UserPasskey]{}, nil)
-	statements.EXPECT().ListIDPIdentityLinks(gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.IDPIdentityLink]{}, nil)
-	statements.EXPECT().ListUsers(gomock.Any(), gomock.Any(), gomock.Any()).Return(&database.ListResult[*domain.User]{}, nil)
+	statements.EXPECT().ListUserLoginGroups(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, nil)
 }
 
 // expectRollbackServing is expectServing for a rollback: the set comes from
