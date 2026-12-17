@@ -15,6 +15,7 @@ import {
   type CheckStatus,
   Checks,
   ChecksError,
+  type ListedCheck,
 } from "@/lib/checks";
 import { prose } from "@/lib/oclif/rendering";
 import { Project } from "@/lib/project";
@@ -92,6 +93,20 @@ type ReportedCheck = Readonly<{
   warnings: readonly string[];
 }>;
 
+/** One check as `--list` reports it under `--json`. */
+type ReportedListing = Readonly<{
+  /** The check's stable name, which `--accept` takes. */
+  id: string;
+  /** What the check is about: new people, people from before the change, a promise, … */
+  group: string;
+  /** What the check shows, in a sentence. */
+  title: string;
+  /** What must hold for it to pass, a sentence each. */
+  asserts: readonly string[];
+  /** What else there is to know: who the person is, when it runs, what it only warns about. */
+  notes: readonly string[];
+}>;
+
 /** A run's checks as a terminal shows them, in the parts a rendering picks from. */
 export type DrawnChecks = Readonly<{
   /** A line per check, and under one that did not pass what belongs to it. */
@@ -123,7 +138,9 @@ export default class Check extends Telemetered(ChoosingServerCommand(BaseCommand
 
 Reads .zitadel/, works out what its login has to let people do, and walks it as each of them: someone new, with a password and through each identity provider, and returning users by what they hold. With --baseline it also signs people up under the configuration from before the change, so you see whether they still get in. What .zitadel/checks.json promises is checked as well.
 
-The checks run on a local server, in a project they create for themselves. Without --server they start a server for the run and stop it again. Nothing is deployed to your own project, and none of your files is changed. https://preview.zitadel.com/docs/guides/check-login-changes explains each result.`;
+The checks run on a local server, in a project they create for themselves. Without --server they start a server for the run and stop it again. Nothing is deployed to your own project, and none of your files is changed. https://preview.zitadel.com/docs/guides/check-login-changes explains each result.
+
+With --list nothing runs: it prints every check a run with the same flags would make, and what each one asserts, from the files alone.`;
   static override group = CommandGroups.signIn;
   static override groupOrder = 0;
 
@@ -132,6 +149,7 @@ The checks run on a local server, in a project they create for themselves. Witho
     "<%= config.bin %> check --baseline git:HEAD",
     "<%= config.bin %> check --baseline git:main --revert",
     "<%= config.bin %> check --baseline ../before --accept existing:password",
+    "<%= config.bin %> check --list --baseline git:HEAD",
   ];
   static override flags = relatedFlags(
     {
@@ -150,8 +168,12 @@ The checks run on a local server, in a project they create for themselves. Witho
         description:
           "The id of a check that may fail or stay unverified, such as existing:password, for a change that means it; repeat it for several.",
       }),
+      list: Flags.boolean({
+        description:
+          "List the checks a run with the same flags would make and what each one asserts, without running any. It reads the files only: no server is started or reached.",
+      }),
     },
-    { revert: { dependsOn: ["baseline"] } },
+    { revert: { dependsOn: ["baseline"] }, list: { exclusive: ["accept"] } },
   );
 
   /**
@@ -159,12 +181,19 @@ The checks run on a local server, in a project they create for themselves. Witho
    * are the explanation: the hint shows them on a terminal, and under `--json`
    * they travel in the error's details.
    *
-   * @param input.flags - `--baseline`, `--revert` and `--accept`.
+   * With `--list` nothing runs: the checks a run would make are listed, each
+   * with what it asserts.
+   *
+   * @param input.flags - `--baseline`, `--revert`, `--accept` and `--list`.
    * @returns Every check, when all of them passed or were accepted.
    * @throws {@link ZitadelError} With `E_VALIDATION` when a check failed or
    *   could not be verified, or the checks could not start.
    */
   protected async execute({ flags }: Admitted<typeof Check>): Promise<CommandResult> {
+    if (flags.list) {
+      // A list reads files only, so it neither needs a server nor judges the one named.
+      return this.listing(flags.baseline, flags.revert === true);
+    }
     const server = await this.givenServer();
     if (server !== undefined) {
       // A server that was named is the run's from here on, so a refusal and a
@@ -178,19 +207,7 @@ The checks run on a local server, in a project they create for themselves. Witho
         );
       }
     }
-    const run = await Checks.of(this.cwd, {
-      cliVersion: this.config.version,
-      env: this.env,
-      signal: this.signal,
-      progress: (message) => {
-        this.info(message);
-      },
-      refused: (error) => {
-        const worded = this.worded(error);
-        return { message: worded.message, fix: worded.hint };
-      },
-      engine: this.engine(),
-    })
+    const run = await this.checks()
       .run({
         baseline: flags.baseline,
         revert: flags.revert,
@@ -218,10 +235,10 @@ The checks run on a local server, in a project they create for themselves. Witho
       checks_failed: counts.failed,
       checks_unverified: counts.unverified,
       checks_accepted: counts.accepted,
-      baseline_source:
-        flags.baseline === undefined ? "none" : "commit" in flags.baseline ? "commit" : "folder",
-      is_revert_checked: flags.revert,
+      baseline_source: sourceOfBaseline(flags.baseline),
+      is_revert_checked: flags.revert === true,
       is_throwaway_server: run.throwaway,
+      is_listed: false,
     });
 
     const data = {
@@ -260,6 +277,97 @@ The checks run on a local server, in a project they create for themselves. Witho
       },
       next: { commands: await this.nextAfterPass(flags.baseline) },
     };
+  }
+
+  /**
+   * Lists the checks a run with the same flags would make, and what each one
+   * asserts. Nothing runs: no server is started, and nothing is applied.
+   *
+   * @param baseline - What a run would compare with, if anything.
+   * @param revert - Whether a run would also check the way back.
+   * @returns Every check a run would make, in the order it makes them.
+   * @throws {ChecksError} When the folder has no configuration, the baseline
+   *   cannot be found, or a file of either cannot be read.
+   */
+  private async listing(baseline: Baseline | undefined, revert: boolean): Promise<CommandResult> {
+    const checks = await this.checks().list({ baseline, revert });
+    this.annotate({
+      checks_total: checks.length,
+      baseline_source: sourceOfBaseline(baseline),
+      is_revert_checked: revert,
+      is_listed: true,
+    });
+    const title = `${this.counted(checks.length)} listed`;
+    const lines = checks.flatMap((check) => {
+      return this.listedLines(check);
+    });
+    const where =
+      "Nothing ran: the list is read from the files. A dash marks what a check asserts, and the lines under it say who the person is and when the check runs.";
+    return {
+      status: "ok",
+      data: {
+        title,
+        checks: checks.map((check): ReportedListing => {
+          return {
+            id: check.id,
+            group: check.group,
+            title: check.title,
+            asserts: check.asserts,
+            notes: check.notes,
+          };
+        }),
+        baseline: baseline ?? null,
+        revert,
+      },
+      pretty: prose([...lines, title, "", where].join("\n")),
+      summary: {
+        title,
+        sections: [],
+        lines: escapeControlCharacters([...lines, where].join("\n")).split("\n"),
+      },
+      next: { commands: [await this.again("check", { without: ["list"] })] },
+    };
+  }
+
+  /**
+   * One listed check for a terminal.
+   *
+   * @param check - The check.
+   * @returns Its title and id, what it asserts on a dash each, and under those
+   *   what else there is to know, closed by a blank line.
+   */
+  private listedLines(check: ListedCheck): string[] {
+    return [
+      `${check.title} (${check.id})`,
+      ...check.asserts.map((assert) => {
+        return `  - ${assert}`;
+      }),
+      ...check.notes.map((note) => {
+        return `    ${note}`;
+      }),
+      "",
+    ];
+  }
+
+  /**
+   * The checks of the folder the run is in, for this run.
+   *
+   * @returns The checks, ready to run or to list.
+   */
+  private checks(): Checks {
+    return Checks.of(this.cwd, {
+      cliVersion: this.config.version,
+      env: this.env,
+      signal: this.signal,
+      progress: (message) => {
+        this.info(message);
+      },
+      refused: (error) => {
+        const worded = this.worded(error);
+        return { message: worded.message, fix: worded.hint };
+      },
+      engine: this.engine(),
+    });
   }
 
   /**
@@ -477,4 +585,17 @@ The checks run on a local server, in a project they create for themselves. Witho
       ...(fix.length === 0 && closing.length === 0 ? [] : [""]),
     ];
   }
+}
+
+/**
+ * What a run compares the configuration with, as telemetry counts it.
+ *
+ * @param baseline - What `--baseline` named, if anything.
+ * @returns `none`, `commit` or `folder`, never the commit or the folder itself.
+ */
+function sourceOfBaseline(baseline: Baseline | undefined): "none" | "commit" | "folder" {
+  if (baseline === undefined) {
+    return "none";
+  }
+  return "commit" in baseline ? "commit" : "folder";
 }

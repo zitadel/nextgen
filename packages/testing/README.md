@@ -313,6 +313,11 @@ try {
 It deploys each configuration with `zitadel deploy`, run as its own process,
 to a project the run creates on that instance.
 
+`listChecks({ configDir, baselineDir, revert })` from the same entry says
+what such a run checks, without running one: every check with its `id`, its
+`title`, what it `asserts` and its `notes`, read from the two folders. It
+needs no instance, and it is what `zitadel check --list` prints.
+
 Each check walks the real Flow API the way `<zitadel-login>` does: it fills
 every field from the rules the server sends, solves the built-in sign-up
 challenge, and registers and uses a passkey with a software authenticator.
