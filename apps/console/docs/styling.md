@@ -181,7 +181,8 @@ own. Do not add a per-screen wrapper with its own padding.
 | Region | Value |
 | --- | --- |
 | Page top | 20px at `lg`, 16px below |
-| Page gutter | 16px |
+| Page gutter | 24px at `lg`, 16px below |
+| Page width | `width`: `default` centres the content at up to 1120px (`--zl-container-page-default`); `narrow` at up to 704px (`--zl-container-settings`: Profile and the cloud's Billing, Support and Email); `full` takes the main area less the gutters (Users, Events). No screen sets a width of its own per breakpoint |
 | Page bottom | 32px |
 | Title row | 36px, title centred: `PAGE_TITLE_ROW` in `typography.ts`, used by lists, settings and System; a detail screen's `DetailHeader` has its own 24px title row |
 | Fill | `fill`: at `lg`, exactly the height under the 56px top bar, as a column; the part that should take the rest uses `flex-1` with `min-h-0`, or with the least height it can show (Branding's card). Never a `100vh` offset |
@@ -211,8 +212,7 @@ its card below 576px rather than squeezing the cells. The card is a
 
 | Region | Value |
 | --- | --- |
-| Page | `Page` — 16px gutter, the same inset as the table; 20px top at `lg` |
-| Header gutter | 24px at `lg`, the page gutter plus 8px; 16px below it |
+| Page | `Page`: 24px gutter at `lg`, 16px below; the title and the table share its left edge; 20px top at `lg` |
 | Title row | 36px with or without the Add button (`PAGE_TITLE_ROW`), as settings and System; detail screens use `DetailHeader` |
 | Table top | 20px under the title row at `lg`, 16px below |
 | Table head | `--resource-head` tall (44px comfortable, 40px compact), 24px leading / 16px trailing inset |
@@ -226,13 +226,15 @@ its card below 576px rather than squeezing the cells. The card is a
 
 Two things are deliberately **not** shared, because the designs genuinely differ:
 
-- **Column widths.** Teams sits on a fixed 248px grid. Users and Projects
-  clamp their name cell and let their ID column (`ResourceIdCell`) absorb the
-  slack and truncate (D20, D21). The Users table takes the properties a viewer
+- **Column widths.** The rules are in
+  [UI-01](../../../docs/design/console/ui-patterns/01-tables-and-resource-lists.md#5-variants--exceptions);
+  each screen applies them. The identifying column is `RESOURCE_CELL_LEAD` on
+  Users and Projects and the Name column on Teams; an
+  ID column is 200px and cuts its id in the middle (`ResourceIdCell`). Teams fixes Status and Created at 248px and its menu column at 112px.
+  The Users table takes the properties a viewer
   pins, so it has no fixed grid to share, and bounds its width (D23): the
-  unpinned attributes share one 280px Attributes column, so the default
-  columns fit 1024px. Pinning enough columns scrolls the table under its
-  sticky row-menu column, and from 640px its sticky User column
+  unpinned attributes share one 280px Attributes column. A table wider than
+  its card scrolls under its sticky row-menu column, and from 640px its sticky User column
   (`ResourceMenuCell`, and `RESOURCE_STICKY_START` with `ResourceScrollCard`).
 - **The header block above the table.** Each frame places its own toolbar, so
   the table's top margin stays with the screen.
@@ -305,8 +307,8 @@ row and cards 16px apart (`DETAIL_STACK`).
 
 Settings (Profile) is a different composition: a bare title over one card of
 labelled rows, in a centred column `--zl-container-settings` wide. Compose
-`Page` + `SettingsColumn` (`src/components/layout.tsx`), a `DETAIL_TITLE`
-heading with no header gutter, then `SettingsCard`
+`<Page width="narrow">` (`src/components/layout.tsx`), a `DETAIL_TITLE`
+heading, then `SettingsCard`
 (`src/components/settings-card.tsx`) holding `Field` rows: 24px inset, 20px
 block, 16px between rows. No icon tile and no identity line: a settings screen
 is not a resource with an id.
@@ -322,8 +324,8 @@ release's menu) sits at the right, beside the title and the line together.
 
 | Region        | Value                                                 |
 | ------------- | ----------------------------------------------------- |
-| Page          | `Page` — 16px gutter, 20px top at `lg`, as every screen |
-| Header gutter | 24px — the page gutter plus 8px                        |
+| Page          | `Page`: 24px gutter at `lg`, 16px below; 20px top at `lg`, as every screen |
+| Header        | flush with the cards under it, no inset of its own     |
 | Parent link   | 14/20 muted, 8px over the title row; only where the list is not in the sidebar |
 | Title row     | 24px icon tile (`ICON_PLATE`) on a resource, 8px to a 24/24 display-face title, status 8px after |
 | Identity line | 16px under the title row; 12/16, value 4px after its label, a 1px by 16px rule with 8px either side |

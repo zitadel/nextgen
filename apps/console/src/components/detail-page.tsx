@@ -337,7 +337,7 @@ export function DetailHeader({
     Boolean(item.value),
   );
   return (
-    <header className="flex items-start justify-between gap-4 px-2">
+    <header className="flex items-start justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex min-w-0 flex-col gap-2">
           {parent && <div className="text-muted-foreground text-sm leading-5">{parent}</div>}
