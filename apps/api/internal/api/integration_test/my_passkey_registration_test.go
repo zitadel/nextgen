@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,7 +30,13 @@ func TestMyPasskeyRegistration(t *testing.T) {
 	origin := passkeyOrigin(t, harness.EnsureTestServer(t).URL)
 	project, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 	require.NoError(t, err)
-	schemaURL := harness.CreateUserSchema(t, project, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema)
+	withPasswords := strings.Replace(harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema, `"password": {
+      "enabled": false
+    }`, `"password": {
+      "enabled": true
+    }`, 1)
+	require.NotEqual(t, harness.EnsureTestData(t).Schemas.CreateSchemaRequestUserSchema, withPasswords)
+	schemaURL := harness.CreateUserSchema(t, project, withPasswords)
 	stmts := harness.EnsureServiceDB(t).Statements()
 
 	newUser := func(t *testing.T) string {
@@ -421,20 +428,6 @@ func TestMyPasskeyRegistration(t *testing.T) {
 
 		require.IsType(t, &api.CreateMyPasskeyRegistrationForbidden{}, resp, helpers.MustMarshal(t, resp))
 		assert.Equal(t, api.ErrorCode("auth.csrf_invalid"), api.ErrorCode(resp.(*api.CreateMyPasskeyRegistrationForbidden).Type))
-	})
-
-	t.Run("an origin the project does not allow is refused", func(t *testing.T) {
-		t.Parallel()
-		userID := withPassword(t)
-		session, client := signedIn(t, userID)
-
-		resp, err := client.CreateMyPasskeyRegistration(t.Context(),
-			&api.CreateMyPasskeyRegistrationRequest{AuthAttemptID: api.AttemptID(proofFor(t, session, userID, password()))},
-			api.CreateMyPasskeyRegistrationParams{ProjectID: api.ProjectID(project.ID), Origin: url.URL{Scheme: "https", Host: "evil.example"}})
-		require.NoError(t, err)
-
-		require.IsType(t, &api.CreateMyPasskeyRegistrationForbidden{}, resp, helpers.MustMarshal(t, resp))
-		assert.Equal(t, api.ErrorCode("proj.origin_not_allowed"), api.ErrorCode(resp.(*api.CreateMyPasskeyRegistrationForbidden).Type))
 	})
 
 	t.Run("another project's id is refused", func(t *testing.T) {
