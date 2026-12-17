@@ -120,7 +120,7 @@ export default function Home() {
           <div className="mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-12">
             <div className="flex min-w-0 flex-col items-center lg:items-start">
               <p className="mb-5 font-mono text-text-muted text-xs leading-4">
-                The open-source auth platform
+                <span className="text-text-primary">{PRODUCT}</span> · The open-source auth platform
               </p>
               <h1
                 id="hero-title"
