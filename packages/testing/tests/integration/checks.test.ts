@@ -14,7 +14,13 @@ import {
   type Scenario,
 } from "../../examples/checks/scenarios";
 import { bootLocalServer } from "../../src/lifecycle";
-import { runChecks, type CheckStatus } from "../../src/checks/index";
+import {
+  listChecks,
+  runChecks,
+  type CheckReport,
+  type CheckStatus,
+  type ListedCheck,
+} from "../../src/checks/index";
 
 const serverBinary = process.env.ZITADEL_SERVER_BINARY;
 
@@ -34,7 +40,8 @@ describe.skipIf(!serverBinary)("login outcome checks (real instance)", () => {
   it.each([...scenarios, ...traps, ...intent, ...returning, ...promised])(
     "$id: $change",
     async (scenario) => {
-      const report = await run(scenario, server.baseUrl);
+      const { report, listed } = await run(scenario, server.baseUrl);
+      expectListedAsRun(listed, report);
       const titles = (status: CheckStatus) =>
         report.results.filter((result) => result.status === status).map((result) => result.title);
       expectTitles(titles("failed"), scenario.fails);
@@ -60,7 +67,43 @@ function expectTitles(actual: string[], parts: string[]): void {
   }
 }
 
-async function run(scenario: Scenario, baseUrl: string) {
+/**
+ * What `listChecks` says a run checks is what the run checked: every check
+ * the run reports is listed under the same id and group, in the run's order,
+ * and every listed check that does not wait on another one ran.
+ *
+ * A stale accept is reported by the run alone, as `accept:<id>`. Listed and
+ * not run are the checks that wait on a person who got in: signing in again
+ * after a sign-up, everyone on the way back, and whoever the list itself says
+ * is left out. A refused apply ends the run, so nothing after it is expected
+ * either.
+ */
+function expectListedAsRun(listed: ListedCheck[], report: CheckReport): void {
+  const ran = report.results.filter((result) => !result.id.startsWith("accept:"));
+  const groupOf = new Map(listed.map((check) => [check.id, check.group]));
+  for (const result of ran) {
+    expect(groupOf.get(result.id), `${result.id} is listed`).toBe(result.group);
+  }
+  const order = listed.map((check) => check.id);
+  const positions = ran.map((result) => order.indexOf(result.id));
+  expect(positions, "the list is in the run's order").toEqual([...positions].sort((a, b) => a - b));
+  const applied = ran
+    .filter((result) => result.group === "apply")
+    .every((result) => result.status === "passed");
+  if (applied) {
+    const waits = /^(signin:|revert:(new|existing|profile):)/;
+    const expected = listed
+      .filter((check) => !waits.test(check.id))
+      .filter((check) => !check.notes.some((note) => note.startsWith("Left out when")))
+      .map((check) => check.id);
+    expect(ran.map((result) => result.id)).toEqual(expect.arrayContaining(expected));
+  }
+}
+
+async function run(
+  scenario: Scenario,
+  baseUrl: string,
+): Promise<{ report: CheckReport; listed: ListedCheck[] }> {
   const dir = await copyOfBase();
   const before = scenario.before ? await copyOfBase() : base;
   try {
@@ -68,13 +111,16 @@ async function run(scenario: Scenario, baseUrl: string) {
       await scenario.before(before);
     }
     await scenario.edit(dir);
-    return await runChecks({
+    const baselineDir = scenario.alone ? undefined : before;
+    const listed = await listChecks({ configDir: dir, baselineDir, revert: scenario.revert });
+    const report = await runChecks({
       configDir: dir,
-      baselineDir: scenario.alone ? undefined : before,
+      baselineDir,
       baseUrl,
       accept: scenario.accept,
       revert: scenario.revert,
     });
+    return { report, listed };
   } finally {
     await rm(dir, { recursive: true, force: true });
     if (before !== base) {

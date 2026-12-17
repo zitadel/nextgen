@@ -629,7 +629,7 @@ Check that people can still sign up and sign in under your local configuration.
 ```
 USAGE
   $ zitadel check [--json] [-c <value>] [-s <value>] [--input <value>] [-n] [-v] [--debug] [--color]
-    [--telemetry] [--revert --baseline <value>] [--accept <value>...]
+    [--telemetry] [--revert --baseline <value>] [--list | --accept <value>...]
 
 FLAGS
   -c, --cwd=<value>        Project directory to operate on.
@@ -644,6 +644,8 @@ FLAGS
       --debug              Debug logging.
       --input=<value>      The whole invocation as JSON: inline, '@file.json' or '-' for stdin. Keys are flag names;
                            positional arguments go under "args". Only the global flags may stand beside it.
+      --list               List the checks a run with the same flags would make and what each one asserts, without
+                           running any. It reads the files only: no server is started or reached.
       --revert             Also apply the baseline again after the change, and check that everyone still gets in on the
                            way back.
       --[no-]telemetry     Send anonymous usage analytics. Disable with --no-telemetry.
@@ -663,6 +665,9 @@ DESCRIPTION
   the run and stop it again. Nothing is deployed to your own project, and none of your files is changed.
   https://preview.zitadel.com/docs/guides/check-login-changes explains each result.
 
+  With --list nothing runs: it prints every check a run with the same flags would make, and what each one asserts, from
+  the files alone.
+
 EXAMPLES
   $ zitadel check
 
@@ -671,6 +676,8 @@ EXAMPLES
   $ zitadel check --baseline git:main --revert
 
   $ zitadel check --baseline ../before --accept existing:password
+
+  $ zitadel check --list --baseline git:HEAD
 ```
 
 ## `zitadel claim`

@@ -5,6 +5,7 @@ import Check, { type DrawnChecks } from "@/cli/commands/check";
 import { ZitadelError } from "@/lib/errors";
 import type { CheckHost, CheckReport, CheckResult, CheckRun } from "@/lib/checks";
 import { it } from "@tests/fixtures";
+import { aPasswordLoginIn, CHECKED_SCHEMA } from "@tests/helpers/checked-configuration";
 import { write } from "@tests/helpers/git-repo";
 import { parseFlag } from "@tests/helpers/inputs";
 import { makeProject } from "@tests/helpers/local-project";
@@ -209,6 +210,19 @@ function anEngineReporting(...results: CheckResult[]): {
 async function aConfigurationIn(dir: string): Promise<string> {
   await write(dir, { [FLOW]: "{}\n" });
   return dir;
+}
+
+/**
+ * The ids of the checks a `--json` run printed.
+ *
+ * @param stdout - What the run printed.
+ * @returns The ids, in the order the run printed its checks.
+ */
+function idsIn(stdout: string): string[] {
+  const { data } = parseJson(stdout) as { data: { checks: { id: string }[] } };
+  return data.checks.map((check) => {
+    return check.id;
+  });
 }
 
 describe("--baseline", () => {
@@ -737,6 +751,326 @@ describe("check", () => {
       ]);
 
       expect(parseJson(result.stdout)).toMatchObject({ details: { verdict: "unverified" } });
+    });
+  });
+
+  describe("with --list", () => {
+    it("lists each check a run would make, with what it asserts", async ({ dir }) => {
+      const { engine } = anEngineReporting(SIGNED_UP);
+      await aPasswordLoginIn(dir);
+
+      const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+        "--cwd",
+        dir,
+        "--list",
+        "--json",
+      ]);
+
+      expect(parseJson(result.stdout)).toMatchObject({
+        status: "ok",
+        data: {
+          title: "4 login checks listed",
+          checks: [
+            {
+              id: "apply:change",
+              group: "apply",
+              title: "Apply the change",
+              asserts: ["The server takes the configuration, as it would on a deploy."],
+              notes: [
+                "A refusal ends the run here, and cannot be accepted.",
+                "What the deploy warns about is shown under it.",
+              ],
+            },
+            {
+              id: "signup:password",
+              group: "new",
+              title: "A new person can sign up with a password",
+              asserts: [
+                "They get a session, proven with a password.",
+                `The user holds a value for every property ${CHECKED_SCHEMA} requires: email.`,
+              ],
+              notes: [],
+            },
+            { id: "signin:password", group: "new", title: "…and sign in again" },
+            {
+              id: "profile:password",
+              group: "profiles",
+              title: "Someone who holds only a password can sign in",
+            },
+          ],
+          baseline: null,
+          revert: false,
+        },
+      });
+    });
+
+    it("succeeds", async ({ dir }) => {
+      const { engine } = anEngineReporting(SIGNED_UP);
+      await aPasswordLoginIn(dir);
+
+      const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+        "--cwd",
+        dir,
+        "--list",
+        "--json",
+      ]);
+
+      expect(result).toSucceed();
+    });
+
+    it("runs no check", async ({ dir }) => {
+      const { engine, asked } = anEngineReporting(SIGNED_UP);
+      await aPasswordLoginIn(dir);
+
+      await runCommandForTest(aCheckRunBy(engine), "check", ["--cwd", dir, "--list", "--json"]);
+
+      expect(asked).toEqual([]);
+    });
+
+    it("starts no server, so one that would not come up is no obstacle", async ({ dir }) => {
+      vi.stubEnv("ZITADEL_SERVER_BINARY", await aFakeServerBinary("dying"));
+      const { engine } = anEngineReporting(SIGNED_UP);
+      await aPasswordLoginIn(dir);
+
+      const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+        "--cwd",
+        dir,
+        "--list",
+        "--json",
+      ]);
+
+      expect(result).toSucceed();
+    });
+
+    it("judges no server either, since it reaches none", async ({ dir }) => {
+      const { engine } = anEngineReporting(SIGNED_UP);
+      await aPasswordLoginIn(dir);
+
+      const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+        "--cwd",
+        dir,
+        "--server",
+        "https://zitadel.example.com",
+        "--list",
+        "--json",
+      ]);
+
+      expect(result).toSucceed();
+    });
+
+    it("suggests the run it listed", async ({ dir }) => {
+      const { engine } = anEngineReporting(SIGNED_UP);
+      await aPasswordLoginIn(dir);
+
+      const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+        "--cwd",
+        dir,
+        "--list",
+        "--json",
+      ]);
+
+      expect(result).toSuggestOnly(`check --cwd ${dir}`);
+    });
+
+    it("draws a check as its title and id, a dash per assertion, and the rest under them", async ({
+      dir,
+    }) => {
+      const { engine } = anEngineReporting(SIGNED_UP);
+      await aPasswordLoginIn(dir);
+
+      const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+        "--cwd",
+        dir,
+        "--list",
+      ]);
+
+      expect(result.stdout).toContain(
+        [
+          "Apply the change (apply:change)",
+          "  - The server takes the configuration, as it would on a deploy.",
+          "    A refusal ends the run here, and cannot be accepted.",
+          "    What the deploy warns about is shown under it.",
+          "",
+          "A new person can sign up with a password (signup:password)",
+          "  - They get a session, proven with a password.",
+          `  - The user holds a value for every property ${CHECKED_SCHEMA} requires: email.`,
+          "",
+        ].join("\n"),
+      );
+    });
+
+    it("says under the checks how many there are, and that none ran", async ({ dir }) => {
+      const { engine } = anEngineReporting(SIGNED_UP);
+      await aPasswordLoginIn(dir);
+
+      const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+        "--cwd",
+        dir,
+        "--list",
+      ]);
+
+      expect(result.stdout).toContain(
+        "\n4 login checks listed\n\nNothing ran: the list is read from the files.",
+      );
+    });
+
+    describe("with a baseline", () => {
+      it("lists the checks of the people from before the change too", async ({ dir, other }) => {
+        const { engine } = anEngineReporting(SIGNED_UP);
+        await aPasswordLoginIn(dir);
+        await aPasswordLoginIn(other);
+
+        const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+          "--cwd",
+          dir,
+          "--baseline",
+          other,
+          "--list",
+          "--json",
+        ]);
+
+        expect(idsIn(result.stdout)).toEqual([
+          "apply:before",
+          "apply:change",
+          "signup:password",
+          "signin:password",
+          "existing:password",
+          "profile:password",
+        ]);
+      });
+
+      it("reports the baseline it would compare with", async ({ dir, other }) => {
+        const { engine } = anEngineReporting(SIGNED_UP);
+        await aPasswordLoginIn(dir);
+        await aPasswordLoginIn(other);
+
+        const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+          "--cwd",
+          dir,
+          "--baseline",
+          other,
+          "--list",
+          "--json",
+        ]);
+
+        expect(parseJson(result.stdout)).toMatchObject({
+          data: { baseline: { folder: other }, revert: false },
+        });
+      });
+
+      it("lists the checks of the way back with --revert", async ({ dir, other }) => {
+        const { engine } = anEngineReporting(SIGNED_UP);
+        await aPasswordLoginIn(dir);
+        await aPasswordLoginIn(other);
+
+        const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+          "--cwd",
+          dir,
+          "--baseline",
+          other,
+          "--revert",
+          "--list",
+          "--json",
+        ]);
+
+        expect(parseJson(result.stdout)).toMatchObject({ data: { revert: true } });
+        expect(idsIn(result.stdout)).toEqual(
+          expect.arrayContaining([
+            "apply:revert",
+            "revert:existing:password",
+            "revert:profile:password",
+            "revert:new:password",
+          ]),
+        );
+      });
+
+      it("suggests the run with the same baseline and way back", async ({ dir, other }) => {
+        const { engine } = anEngineReporting(SIGNED_UP);
+        await aPasswordLoginIn(dir);
+        await aPasswordLoginIn(other);
+
+        const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+          "--cwd",
+          dir,
+          "--baseline",
+          other,
+          "--revert",
+          "--list",
+          "--json",
+        ]);
+
+        expect(result).toSuggestOnly(`check --baseline ${other} --revert --cwd ${dir}`);
+      });
+
+      it("refuses one that cannot be read, as a run does", async ({ dir }) => {
+        const { engine } = anEngineReporting(SIGNED_UP);
+        await aPasswordLoginIn(dir);
+
+        const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+          "--cwd",
+          dir,
+          "--baseline",
+          "../nowhere",
+          "--list",
+          "--json",
+        ]);
+
+        expect(result).toFailWith("E_VALIDATION");
+        expect(result).toExplain("The baseline cannot be read: ");
+      });
+    });
+
+    describe("with --accept", () => {
+      it("refuses, since a list accepts nothing", async ({ dir }) => {
+        const { engine } = anEngineReporting(SIGNED_UP);
+        await aPasswordLoginIn(dir);
+
+        const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+          "--cwd",
+          dir,
+          "--list",
+          "--accept",
+          "signup:password",
+          "--json",
+        ]);
+
+        expect(result).toFailWith("E_VALIDATION");
+        expect(result).toExplain("--list");
+      });
+    });
+
+    describe("in a directory that holds no configuration", () => {
+      it("refuses, as a run does", async ({ dir }) => {
+        const { engine } = anEngineReporting(SIGNED_UP);
+
+        const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+          "--cwd",
+          dir,
+          "--list",
+          "--json",
+        ]);
+
+        expect(result).toFailWith("E_VALIDATION");
+        expect(result).toExplainExactly("This directory holds no .zitadel/ folder to check");
+      });
+    });
+
+    describe("with a file of the configuration the checks cannot read", () => {
+      it("refuses, naming the file and what is wrong with it", async ({ dir }) => {
+        const { engine } = anEngineReporting(SIGNED_UP);
+        await write(dir, { [FLOW]: "{" });
+
+        const result = await runCommandForTest(aCheckRunBy(engine), "check", [
+          "--cwd",
+          dir,
+          "--list",
+          "--json",
+        ]);
+
+        expect(result).toFailWith("E_VALIDATION");
+        expect(result).toExplain(`The checks cannot read ${FLOW}: not valid JSON`);
+        expect(result).toHintAt("Fix the file and run the checks again.");
+      });
     });
   });
 
