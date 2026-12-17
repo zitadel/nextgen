@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { scopedPath } from "@/test/project-scope.fixture";
+import { scopedPath, TEST_PROJECT_ID } from "@/test/project-scope.fixture";
 import { server } from "@/test/msw";
 import { createAppRouter } from "../../../router";
 
@@ -31,6 +31,7 @@ function team(overrides: Record<string, unknown> = {}) {
 }
 
 const USERS_PATH = `/teams/${TEAM_ID}/users`;
+const SETTINGS_PATH = `/teams/${TEAM_ID}/settings`;
 const USERS_URL = "http://localhost/api/v1/projects/:projectId/users";
 const SCHEMAS_URL = "http://localhost/api/v1/projects/:projectId/schemas";
 
@@ -59,7 +60,7 @@ function stubUsers(answer: (body: Record<string, unknown>) => Response) {
 
 const denied = () => HttpResponse.json({ code: "user.permission_denied" }, { status: 403 });
 
-async function renderDetail(path = `/teams/${TEAM_ID}`) {
+async function renderDetail(path = USERS_PATH) {
   const router = createAppRouter({
     history: createMemoryHistory({ initialEntries: [scopedPath(path)] }),
   });
@@ -111,7 +112,7 @@ describe("team detail", () => {
 
   it("keeps Save disabled until the name changes", async () => {
     server.use(http.get(TEAM_URL, () => HttpResponse.json(team())));
-    await renderDetail();
+    await renderDetail(SETTINGS_PATH);
 
     const field = await screen.findByLabelText("Team name");
     expect(screen.getByRole("heading", { name: "Team details" })).toBeInTheDocument();
@@ -131,7 +132,7 @@ describe("team detail", () => {
         return HttpResponse.json(team({ name: "Acme Group" }));
       }),
     );
-    await renderDetail();
+    await renderDetail(SETTINGS_PATH);
 
     const field = await screen.findByLabelText("Team name");
     await userEvent.clear(field);
@@ -154,7 +155,7 @@ describe("team detail", () => {
         return HttpResponse.json(team({ name }));
       }),
     );
-    await renderDetail();
+    await renderDetail(SETTINGS_PATH);
 
     const switcher = await screen.findByRole("button", { name: "Switch team" });
     await waitFor(() => expect(switcher).toHaveTextContent("Acme Web"));
@@ -167,27 +168,38 @@ describe("team detail", () => {
     await waitFor(() => expect(switcher).toHaveTextContent("Acme Group"));
   });
 
-  it("lists the team's pages in the sidebar, under a way back to Teams", async () => {
+  it("lands on Users, and lists the team's pages under a way back to Teams", async () => {
     server.use(http.get(TEAM_URL, () => HttpResponse.json(team())));
-    const router = await renderDetail();
+    const router = await renderDetail(`/teams/${TEAM_ID}`);
 
     const nav = within(await screen.findByRole("navigation", { name: "Team" }));
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe(USERS_PATH));
+    // The selected project comes along.
+    expect(router.state.resolvedLocation?.search).toMatchObject({ project: TEST_PROJECT_ID });
     expect(nav.getByRole("link", { name: "Team: back to Teams" })).toHaveAttribute(
       "href",
       scopedPath("/teams"),
     );
-    expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("data-active", "true");
-    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("data-active", "false");
+    expect(nav.getAllByRole("link").map((link) => link.textContent?.trim())).toEqual([
+      "Team",
+      "Users",
+      "Team settings",
+    ]);
+    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("data-active", "true");
+    expect(nav.getByRole("link", { name: "Team settings" })).toHaveAttribute(
+      "data-active",
+      "false",
+    );
     // The project's own list is a step back up.
     expect(screen.queryByRole("link", { name: "Login flows" })).not.toBeInTheDocument();
 
-    await userEvent.click(nav.getByRole("link", { name: "Users" }));
-    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe(USERS_PATH));
-    expect(await screen.findByText("No members yet.")).toBeInTheDocument();
-    // The header stays, and Overview is marked on itself alone.
+    await userEvent.click(nav.getByRole("link", { name: "Team settings" }));
+    await waitFor(() => expect(router.state.resolvedLocation?.pathname).toBe(SETTINGS_PATH));
+    expect(await screen.findByLabelText("Team name")).toBeInTheDocument();
+    // The header stays.
     expect(screen.getByRole("heading", { name: "Acme Web" })).toBeInTheDocument();
-    expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("data-active", "false");
-    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("data-active", "true");
+    expect(nav.getByRole("link", { name: "Users" })).toHaveAttribute("data-active", "false");
+    expect(nav.getByRole("link", { name: "Team settings" })).toHaveAttribute("data-active", "true");
   });
 
   it("lists the team's members on its Users page, each with their lifecycle owner", async () => {

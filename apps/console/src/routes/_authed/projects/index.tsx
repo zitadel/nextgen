@@ -66,8 +66,8 @@ import { useSearchedLoad } from "@/hooks/use-searched-load";
  * (`NewProjectCard`, `ProjectLifecycle`).
  *
  * A row opens the project — selects it and goes to its first screen — rather
- * than a detail page: the project's own page is `Settings` in the
- * sidebar once it is selected, and the row menu links there directly.
+ * than a detail page: the project's own page is `Project settings` in
+ * the sidebar once it is selected, and the row menu links there directly.
  *
  * The list can hold every project of a deployment — a platform admin acts
  * on all of them — so a row tells projects apart the way the project switcher

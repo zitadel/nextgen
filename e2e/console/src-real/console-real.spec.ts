@@ -44,7 +44,7 @@ test("shows the bootstrapped project in the list and detail views", async ({
   await expectNoErrorBoundary(page);
   await page
     .getByRole("navigation", { name: "Primary" })
-    .getByRole("link", { name: "Settings" })
+    .getByRole("link", { name: "Project settings" })
     .click();
   await expect(page).toHaveURL(
     new RegExp(`/project/general\\?project=${zitadel.handle.projectId}$`),

@@ -52,8 +52,8 @@ import { SETTINGS_PATH, type ShellUser, UserMenuItem } from "./user-menu";
  * person is is the sidebar's list (`useShellView`) and the bar, never the
  * frame, so going from a project to Projects, and from there into Settings,
  * moves nothing else. Those are the root's, which holds the root as the
- * selection, never the project left behind (D44). Both Settings rows open a list of
- * their own: Projects' the root settings, a project's that project's (D40).
+ * selection, never the project left behind (D44). Settings and Project settings
+ * each open a list of their own: the root's settings, and that project's (D40).
  * Opening a list from a row of another slides it in from the right, and the
  * way back from the left (`useListEntrance`).
  */
@@ -265,16 +265,16 @@ const NAV_LABEL: Record<NavView, string> = {
  * platform project's Settings pages, then what an add-on lists
  * (`useSettingsListItems`). A row stays marked on the screens
  * beneath it, so a resource's detail keeps its list marked. The project's
- * Settings row opens a list the same way, under a heading that leads back to
- * the project: its General and Members pages (D40).
+ * Project settings row opens a list the same way, under a heading that leads
+ * back to the project: its General and Members pages (D40).
  *
  * Events is one screen's own list, under a heading that leads back to the
  * project's, or to the root's for the platform project's Events (D42): a
  * picker of the list's views, not routes, and its filters in a group of
  * their own (D30). The events feature draws both.
  *
- * A team's list is its pages, under a heading that leads back to Teams
- * (Console ADR 0005 §2). Their paths carry the team's id, which each row's
+ * A team's list is its pages, Users then Team settings, under a heading that
+ * leads back to Teams (Console ADR 0005 §2). Their paths carry the team's id, which each row's
  * link keeps from the URL.
  *
  * Rows are 32px with no gap, the glyph 8px in and the label 8px after it.
@@ -298,7 +298,9 @@ function NavList({ view }: { view: NavView }) {
         <SidebarMenu className="gap-0">
           {/* Projects is the account list's first screen. */}
           {view === "settings" && <ListHeading name="Settings" to="/projects" back="Projects" />}
-          {view === "project-settings" && <ListHeading name="Settings" to="/" back="the project" />}
+          {view === "project-settings" && (
+            <ListHeading name={NAV_LABEL["project-settings"]} to="/" back="the project" />
+          )}
           {/* `/` is where a project lands, whichever screen that is. */}
           {view === "events" &&
             (atPlatform ? (
@@ -314,12 +316,9 @@ function NavList({ view }: { view: NavView }) {
                 asChild
                 // A row of the platform project's is marked only while the
                 // screen is drawn for it: Projects' own rows read the selection.
-                // A list's first page (a project's and a team's Overview) is
-                // marked on itself alone: the others sit beneath its path.
-                isActive={
-                  !!matchRoute({ to, fuzzy: to !== "/" && to !== TEAM_PATH }) &&
-                  (!project || atPlatform)
-                }
+                // A project's Overview is marked on itself alone: the others
+                // sit beneath its path.
+                isActive={!!matchRoute({ to, fuzzy: to !== "/" }) && (!project || atPlatform)}
                 tooltip={name}
                 className={NAV_ROW}
               >
@@ -327,7 +326,7 @@ function NavList({ view }: { view: NavView }) {
                     selects that project (D42); every other row keeps the
                     selection, which `_authed` retains. */}
                 <Link to={to} search={project ? { project } : undefined} title={name}>
-                  <Icon aria-hidden />
+                  <Icon aria-hidden strokeWidth={1.5} />
                   {/* Cut short itself: with the arrow after it, it is no
                       longer the button's last child, which is what the
                       button truncates. */}
@@ -337,6 +336,7 @@ function NavList({ view }: { view: NavView }) {
                     // as this row opens a list. Not drawn in the rail.
                     <ChevronRight
                       aria-hidden
+                      strokeWidth={1.5}
                       data-opens-list
                       className="text-sidebar-foreground ml-auto group-data-[collapsible=icon]:hidden"
                     />
@@ -381,8 +381,8 @@ function listOf(to: string): NavView | undefined {
 
 /**
  * Whether a row of the list `view` names swaps the sidebar for a list one
- * level down (Events and Settings in a project's list, Settings in the
- * account's), rather than opening a screen beside it. Such a row carries an
+ * level down (Events and Project settings in a project's list, Settings in
+ * the account's), rather than opening a screen beside it. Such a row carries an
  * arrow, so the swap is no surprise. A row of the list it is already in (Settings' Profile) does
  * not: the rule is the depth, so a new list needs no change here.
  */
@@ -438,10 +438,10 @@ function ListHeading({
 }) {
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild tooltip={`Back to ${back}`} className="font-medium">
+      <SidebarMenuButton asChild tooltip={`Back to ${back}`} className={NAV_ROW}>
         {/* The name keeps the visible label and says where the row leads. */}
         <Link to={to} aria-label={`${name}: back to ${back}`}>
-          <ChevronLeft aria-hidden />
+          <ChevronLeft aria-hidden strokeWidth={1.5} />
           <span>{name}</span>
         </Link>
       </SidebarMenuButton>
