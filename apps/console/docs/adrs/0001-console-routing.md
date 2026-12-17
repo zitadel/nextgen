@@ -314,6 +314,11 @@ the sidebar.
 > search above the table and shown there as chips. The URL keeps every filter
 > as before.
 
+> **Amendment (2026-12-15, Events view switching):** choosing another view keeps
+> the time range and the ids the search above the table holds, and starts the
+> sidebar's filters (category, type, status, outcome) and the operation over.
+> Choosing a type still opens All by itself.
+
 > **Amendment (2026-11-11, design decision D38):** the screen and its list are
 > named Events, as the route, the API and the CLI are, and the list's
 > `NavView` is `"events"`.

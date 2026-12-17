@@ -427,25 +427,33 @@ describe("eventsQuery", () => {
 });
 
 describe("the list in another view, category or range", () => {
-  it("keeps the filters across the views, but a type only in All", () => {
+  it("keeps the time and the ids", () => {
     const current = parseEventsSearch({ view: "all", actor: "user_1", since: "7d" });
-    expect(withView(current, "audit")).toMatchObject({
-      view: "audit",
-      actor: "user_1",
-      since: "7d",
-    });
-
-    const typed = parseEventsSearch({ type: "user.created", session: "sess_1" });
-    expect(withView(typed, "all").type).toEqual(["user.created"]);
-    for (const view of ["audit", "requests"] as const) {
-      expect(withView(typed, view)).toMatchObject({ view, type: undefined, session: "sess_1" });
+    const fixed = parseEventsSearch({ from: "2026-11-10T08:00:00Z", session: "sess_1" });
+    for (const view of ["audit", "signins", "requests"] as const) {
+      expect(withView(current, view)).toMatchObject({ view, actor: "user_1", since: "7d" });
     }
+    expect(withView(fixed, "all")).toMatchObject({
+      view: "all",
+      from: fixed.from,
+      session: "sess_1",
+    });
   });
 
-  it("drops the category on the way into the requests", () => {
-    const current = parseEventsSearch({ category: "auth" });
-    expect(withView(current, "requests")).toMatchObject({ view: "requests", category: undefined });
-    expect(withView(current, "all")).toMatchObject({ view: "all", category: ["auth"] });
+  it.each([
+    [{ view: "audit", category: "auth" }, "all"],
+    [{ view: "all", category: "auth" }, "audit"],
+    [{ type: "user.created" }, "audit"],
+    [{ view: "signins", outcome: "failed" }, "requests"],
+    [{ view: "requests", status: "5xx", operation: "createUser" }, "all"],
+  ] as const)("starts the filters of the view it leaves over: %o to %s", (url, view) => {
+    const left = withView(parseEventsSearch({ ...url, since: "24h" }), view);
+    expect(left).toEqual(parseEventsSearch({ view, since: "24h" }));
+  });
+
+  it("keeps every filter in the view the list is already in", () => {
+    const typed = parseEventsSearch({ type: "user.created", since: "24h" });
+    expect(withView(typed, "all")).toEqual(typed);
   });
 
   it("gives up the type for a category, and keeps it when the category is cleared", () => {

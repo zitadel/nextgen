@@ -2,9 +2,9 @@ import { Link, useMatch, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
   Check,
-  ChevronRight,
+  ChevronDown,
   ChevronsUpDown,
-  Logs,
+  List,
   LogIn,
   type LucideIcon,
   ScrollText,
@@ -46,6 +46,7 @@ import {
   SidebarGroupLabel,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 import {
@@ -101,53 +102,90 @@ function useEventsSearch(): { current: EventsSearch; onList: boolean } {
 
 const NO_FILTERS = parseEventsSearch({});
 
+/** The view's field: search's above it, filled as the filters' are; in the rail, the current row. */
+const VIEW_FIELD = `${SIDEBAR_FIELD} dark:bg-input/30 dark:hover:bg-input/50 group-data-[collapsible=icon]:bg-sidebar-accent! group-data-[collapsible=icon]:hover:bg-sidebar-accent!`;
+
 /** A glyph per view, which is all the icon rail shows of it. */
 const VIEW_ICON: Record<EventView, LucideIcon> = {
   audit: ScrollText,
   signins: LogIn,
   requests: ArrowLeftRight,
-  all: Logs,
+  all: List,
 };
 
 /**
  * The list's view, chosen from a menu as Vercel's Logs chooses its kind of
  * log: each view by its glyph, its name and what it holds, the one the list
  * is in checked. The trigger names that view; in the icon rail it is its
- * glyph alone.
+ * glyph alone, marked as the current row is, and the menu opens beside it.
  */
 export function EventViewPicker() {
   const { current } = useEventsSearch();
+  const { isMobile, openMobile, state } = useSidebar();
+  // On a phone the sidebar is the rail until its sheet is open.
+  const inRail = isMobile ? !openMobile : state === "collapsed";
   const Icon = VIEW_ICON[current.view];
 
   return (
-    <SidebarMenuItem className="mt-1">
+    <SidebarMenuItem className="mt-3">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <SidebarMenuButton
-            // The sidebar's field, as search above it.
-            className={SIDEBAR_FIELD}
+            className={VIEW_FIELD}
             tooltip={`View: ${VIEW_LABEL[current.view]}`}
             aria-label={`View: ${VIEW_LABEL[current.view]}`}
           >
-            <Icon aria-hidden />
+            <Icon
+              aria-hidden
+              strokeWidth={1.5}
+              className="text-muted-foreground group-data-[collapsible=icon]:text-sidebar-accent-foreground"
+            />
             <span className="flex-1">{VIEW_LABEL[current.view]}</span>
-            <ChevronsUpDown aria-hidden className="text-muted-foreground ml-auto size-3.5!" />
+            <ChevronsUpDown
+              aria-hidden
+              strokeWidth={1.5}
+              className="text-muted-foreground ml-auto"
+            />
           </SidebarMenuButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" side="bottom" className="w-72">
+        <DropdownMenuContent
+          align="start"
+          side={inRail ? "right" : "bottom"}
+          // Clear of the rail's edge, which is 8px past the trigger.
+          sideOffset={inRail ? 12 : 4}
+          // Level with the field the rail's button stands in for.
+          alignOffset={inRail ? -2 : 0}
+          className="border-foreground/10 w-74 max-w-(--radix-dropdown-menu-content-available-width) p-0"
+        >
           {EVENT_VIEWS.map((view) => {
             const ViewIcon = VIEW_ICON[view];
             const chosen = current.view === view;
             return (
               // The router marks the view the list is in `aria-current="page"`.
-              <DropdownMenuItem key={view} asChild className="items-start gap-3 py-2">
+              <DropdownMenuItem
+                key={view}
+                asChild
+                className="group/view min-h-12 items-start gap-2 px-2 py-1.5"
+              >
                 <Link to="/events" search={withView(current, view)}>
-                  <ViewIcon aria-hidden className="mt-0.5" />
+                  <ViewIcon
+                    aria-hidden
+                    strokeWidth={1.5}
+                    className="text-popover-foreground mt-0.5 size-6"
+                  />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-sm">{VIEW_LABEL[view]}</span>
-                    <span className="text-muted-foreground text-xs">{VIEW_DESCRIPTION[view]}</span>
+                    <span className="text-sm leading-5 font-medium">{VIEW_LABEL[view]}</span>
+                    <span className="text-muted-foreground group-data-highlighted/view:text-accent-foreground text-xs leading-4">
+                      {VIEW_DESCRIPTION[view]}
+                    </span>
                   </span>
-                  {chosen && <Check aria-hidden className="mt-0.5" />}
+                  {chosen && (
+                    <Check
+                      aria-hidden
+                      strokeWidth={1.5}
+                      className="text-popover-foreground mt-2.5 size-4"
+                    />
+                  )}
                 </Link>
               </DropdownMenuItem>
             );
@@ -177,7 +215,7 @@ const CATEGORY_OPTIONS: CheckOption<AuditCategory>[] = AUDIT_CATEGORIES.map((cat
   label: category.charAt(0).toUpperCase() + category.slice(1),
 }));
 
-const NEUTRAL_DOT = "bg-muted-foreground/60";
+const NEUTRAL_DOT = "bg-muted-foreground";
 
 const OUTCOME_OPTIONS: CheckOption<SigninOutcome>[] = SIGNIN_OUTCOMES.map((outcome) => ({
   value: outcome,
@@ -229,11 +267,11 @@ export function EventFilters() {
     <SidebarGroup
       role="group"
       aria-label="Filters"
-      className="pt-1 group-data-[collapsible=icon]:hidden"
+      className="gap-1 py-0 group-data-[collapsible=icon]:hidden"
     >
       {/* The group's name, a step above its filters' names. Clearing is the
           group's action, so it sits on the heading. */}
-      <div className="flex h-9 items-center justify-between pr-1 pl-2">
+      <div className="flex h-8 items-center justify-between pr-1 pl-2">
         <SidebarGroupLabel className="text-sidebar-foreground h-auto px-0 text-sm">
           Filters
         </SidebarGroupLabel>
@@ -249,7 +287,7 @@ export function EventFilters() {
           </Button>
         )}
       </div>
-      <SidebarGroupContent className="flex flex-col px-2 pb-2">
+      <SidebarGroupContent className="flex flex-col gap-1 pb-2">
         <FilterGroup label="Timeline" set={current.since || hasCustomRange(current) ? 1 : 0}>
           {(labelId) => <TimeFilter current={current} go={go} labelId={labelId} />}
         </FilterGroup>
@@ -331,15 +369,10 @@ function FilterGroup({
         // Folded over a value, the name says so: the parts would run together.
         aria-label={!open && set > 0 ? `${label}, ${set} set` : undefined}
         className={cn(
-          "text-sidebar-foreground hover:bg-sidebar-accent group/filter -mx-1 flex h-9 w-[calc(100%+--spacing(2))] items-center gap-2 rounded-md px-1 text-left text-sm font-medium outline-none",
+          "text-sidebar-foreground hover:bg-sidebar-accent group/filter flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm font-medium outline-none",
           "focus-visible:ring-ring/50 focus-visible:ring-[3px]",
         )}
       >
-        <ChevronRight
-          aria-hidden
-          strokeWidth={1.5}
-          className="text-muted-foreground size-4 shrink-0 transition-transform group-data-[state=open]/filter:rotate-90 motion-reduce:transition-none"
-        />
         <span id={labelId} className="flex-1">
           {label}
         </span>
@@ -348,8 +381,13 @@ function FilterGroup({
             {set}
           </Badge>
         )}
+        <ChevronDown
+          aria-hidden
+          strokeWidth={1.5}
+          className="size-4 shrink-0 transition-transform group-data-[state=closed]/filter:-rotate-90 motion-reduce:transition-none"
+        />
       </CollapsibleTrigger>
-      <CollapsibleContent className="pt-1 pb-3">{children(labelId)}</CollapsibleContent>
+      <CollapsibleContent className="pt-2 pb-3">{children(labelId)}</CollapsibleContent>
     </Collapsible>
   );
 }
@@ -374,7 +412,7 @@ function CheckList<T extends string>({
   return (
     <ul
       aria-labelledby={labelId}
-      className="border-input bg-background dark:bg-input/30 divide-border divide-y rounded-md border"
+      className="border-border divide-border divide-y rounded-lg border"
     >
       {options.map((option) => {
         const checked = chosen.includes(option.value);
@@ -382,7 +420,7 @@ function CheckList<T extends string>({
           <li key={option.value}>
             <label
               htmlFor={`${id}-${option.value}`}
-              className="flex h-9 cursor-pointer items-center gap-2.5 px-2.5 text-sm"
+              className="flex h-11 cursor-pointer items-center gap-2 px-3 text-sm"
             >
               <Checkbox
                 id={`${id}-${option.value}`}
@@ -396,7 +434,7 @@ function CheckList<T extends string>({
                 }
               />
               {option.dot && (
-                <span aria-hidden className={cn("size-2 shrink-0 rounded-full", option.dot)} />
+                <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", option.dot)} />
               )}
               <span className="text-foreground min-w-0 flex-1 truncate">{option.label}</span>
               {option.note && (
@@ -584,7 +622,7 @@ function CustomRange({
         className={CONTROL}
       />
       {backwards && (
-        <p role="alert" className="text-destructive text-xs leading-4">
+        <p role="alert" className="text-destructive px-2 text-xs leading-4">
           The start must be before the end.
         </p>
       )}
@@ -699,7 +737,7 @@ function TypeFilter({
 }
 
 /** A filter's control: the sidebar's width, and its field's 36px and 14px. */
-const CONTROL = "h-9 w-full text-sm md:text-sm";
+const CONTROL = "h-9 w-full pr-2 pl-2.5 text-sm md:text-sm";
 
 /** A custom range's field names, under the group's. */
-const FIELD_LABEL = "text-xs leading-4 text-muted-foreground";
+const FIELD_LABEL = "px-2 text-xs leading-4 text-muted-foreground";
