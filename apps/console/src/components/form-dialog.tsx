@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 
 import {
   DIALOG_CONTENT,
@@ -15,6 +15,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { returnFocusTo } from "@/lib/return-focus";
 import { cn } from "@/lib/utils";
 
 /** A form dialog's body: the dialog's 24px inset, 16px between the fields. */
@@ -44,6 +45,7 @@ export function FormDialog({
   open,
   onOpenChange,
   trigger,
+  returnFocus,
   title,
   description,
   width = "md",
@@ -52,6 +54,8 @@ export function FormDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trigger?: ReactNode;
+  /** Takes focus on close, for a caller with no `trigger`: the button of the menu that opened it. */
+  returnFocus?: RefObject<HTMLElement | null>;
   title: string;
   description?: string;
   width?: keyof typeof WIDTH;
@@ -64,6 +68,7 @@ export function FormDialog({
           or it warns; with one, it wires `aria-describedby` itself. */}
       <DialogContent
         className={cn(DIALOG_CONTENT, WIDTH[width])}
+        onCloseAutoFocus={returnFocusTo(returnFocus)}
         {...(description ? {} : { "aria-describedby": undefined })}
       >
         <DialogHeader className={DIALOG_HEADER}>
