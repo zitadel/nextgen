@@ -3,6 +3,7 @@ import {
   getZitadelConfig,
   ZITADEL_SESSION_STALE_EVENT,
   type ZitadelProject,
+  type ZitadelSessionStaleDetail,
 } from "@zitadel/api/config";
 import {
   getMySessionCsrfToken,
@@ -139,9 +140,13 @@ type Revoked = { work: Promise<void> };
  * `signOut()` without starting a loop. Without a session to end, the hooks and the widgets may
  * still show a user, so they get an event of their own.
  */
-function announce(ended: boolean): Revoked {
+function announce(project: ZitadelProject, ended: boolean): Revoked {
   if (!ended) {
-    document.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    document.dispatchEvent(
+      new CustomEvent<ZitadelSessionStaleDetail>(ZITADEL_SESSION_STALE_EVENT, {
+        detail: { projectId: project.projectId },
+      }),
+    );
     return { work: Promise.resolve() };
   }
   tellOtherTabs();
@@ -162,7 +167,7 @@ async function endSession(project: ZitadelProject): Promise<Revoked> {
       { cause: error },
     );
   }
-  return announce(ended);
+  return announce(project, ended);
 }
 
 /**

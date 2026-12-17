@@ -232,9 +232,9 @@ describe("signOut()", () => {
 
   signedIn("fires zitadel-session-stale when there was no session to end", async () => {
     applySession(null);
-    let fired = 0;
-    const listener = (): void => {
-      fired += 1;
+    const details: unknown[] = [];
+    const listener = (event: Event): void => {
+      details.push((event as CustomEvent<unknown>).detail);
     };
     page.addEventListener("zitadel-session-stale", listener);
 
@@ -244,7 +244,7 @@ describe("signOut()", () => {
       page.removeEventListener("zitadel-session-stale", listener);
     }
 
-    expect(fired).toBe(1);
+    expect(details).toEqual([{ projectId: BOB.project_id }]);
   });
 
   signedIn.for([

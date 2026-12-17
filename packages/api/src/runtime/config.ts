@@ -122,6 +122,17 @@ export const ZITADEL_SESSION_CHANGED_EVENT = "zitadel-session-changed";
 export const ZITADEL_SESSION_STALE_EVENT = "zitadel-session-stale";
 
 /**
+ * The detail of {@link ZITADEL_SESSION_STALE_EVENT}.
+ */
+export interface ZitadelSessionStaleDetail {
+  /**
+   * The project that `signOut()` found no session of. A session of another project can still be
+   * live, so whatever shows another project ignores the event.
+   */
+  projectId: string;
+}
+
+/**
  * Initializes app-wide SDK configuration and returns the frozen
  * {@link ZitadelProject} handle.
  *

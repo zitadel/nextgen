@@ -445,7 +445,9 @@ describe("<zitadel-session>", () => {
     });
 
     sessionStatus = 500;
-    document.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    document.dispatchEvent(
+      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, { detail: { projectId: "test" } }),
+    );
     await flush(element);
 
     expect({
@@ -455,13 +457,27 @@ describe("<zitadel-session>", () => {
     }).toEqual({ identity: null, reads: 0, errors: 0 });
   });
 
+  it("keeps the user once signOut() finds no session of another project", async () => {
+    const element = mount();
+    await flush(element);
+
+    document.dispatchEvent(
+      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, { detail: { projectId: "other" } }),
+    );
+    await flush(element);
+
+    expect(element.shadowRoot?.querySelector(".identity")).not.toBeNull();
+  });
+
   it("drops the answer of a read that was running when signOut() found no session", async ({
     heldRead,
   }) => {
     const element = mount();
     await element.updateComplete;
 
-    document.dispatchEvent(new Event(ZITADEL_SESSION_STALE_EVENT));
+    document.dispatchEvent(
+      new CustomEvent(ZITADEL_SESSION_STALE_EVENT, { detail: { projectId: "test" } }),
+    );
     await flush(element);
     heldRead.release();
     await flush(element);

@@ -1,6 +1,10 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 
-import { ZITADEL_SESSION_CHANGED_EVENT, ZITADEL_SESSION_STALE_EVENT } from "@zitadel/api/config";
+import {
+  ZITADEL_SESSION_CHANGED_EVENT,
+  ZITADEL_SESSION_STALE_EVENT,
+  type ZitadelSessionStaleDetail,
+} from "@zitadel/api/config";
 import { AuthUnauthorizedError, SessNotFoundError } from "@zitadel/api/generated/errors";
 import { ApiError, apiErrorCode } from "@zitadel/api/runtime/fetch";
 
@@ -99,11 +103,17 @@ export class SessionController implements ReactiveController {
   };
 
   /**
-   * Shows nobody once `signOut()` found no session to end. The server has just given that answer,
-   * so nothing is read: a read can fail, and a `zitadel-session-error` listener that calls
-   * `signOut()` would loop. A read still running began before the answer, so it is stopped.
+   * Shows nobody once `signOut()` found no session of the host's project. The server has just given
+   * that answer, so nothing is read: a read can fail, and a `zitadel-session-error` listener that
+   * calls `signOut()` would loop. A read still running began before the answer, so it is stopped.
+   *
+   * @param event - The stale event, which names the project that has no session.
    */
-  private readonly onNoSession = (): void => {
+  private readonly onNoSession = (event: Event): void => {
+    const { detail } = event as CustomEvent<ZitadelSessionStaleDetail>;
+    if (detail.projectId !== this.projectId()) {
+      return;
+    }
     this.currentRead?.abort();
     this.errorMessage = "";
     this.show(null, true);
@@ -273,6 +283,17 @@ export class SessionController implements ReactiveController {
     }
     this.currentRead = new AbortController();
     void this.loadIdentity(resolved, this.currentRead.signal);
+  }
+
+  /**
+   * Returns the id of the host's project, or `undefined` while no project is resolvable.
+   */
+  private projectId(): string | undefined {
+    try {
+      return this.resolve().project.projectId;
+    } catch {
+      return undefined;
+    }
   }
 
   /**
