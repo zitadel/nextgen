@@ -20,6 +20,9 @@ const lockoutPageSize = 500
 // from it and from the project's active users, and answers
 // [domain.ErrDeploymentInvalid] naming each group of users left out.
 func refuseLockout(ctx context.Context, stmts AllStatements, projectID string, release *domain.Release) error {
+	if lockoutAccepted(ctx) {
+		return nil
+	}
 	content, err := lockoutContent(ctx, stmts, projectID, release)
 	if err != nil {
 		return domain.ErrInternal(err).WithMessage("failed to load the release for the lockout check")
@@ -263,4 +266,18 @@ func heldCredentials(ctx context.Context, stmts AllStatements, projectID string)
 		add(link.UserID, lockout.CredentialSSO)
 	}
 	return held, nil
+}
+
+type lockoutAcceptedKey struct{}
+
+// WithLockoutAccepted marks a deploy whose lockout is on purpose, so the
+// lockout check lets it through. The spike sets it only from code; the
+// product version is an explicit override on the deploy request.
+func WithLockoutAccepted(ctx context.Context) context.Context {
+	return context.WithValue(ctx, lockoutAcceptedKey{}, true)
+}
+
+func lockoutAccepted(ctx context.Context) bool {
+	accepted, _ := ctx.Value(lockoutAcceptedKey{}).(bool)
+	return accepted
 }

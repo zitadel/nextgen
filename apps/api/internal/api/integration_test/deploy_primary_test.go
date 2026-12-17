@@ -22,6 +22,19 @@ const primaryOriginForTests = "https://deployed.acme.test"
 // again after publishing something the next request should serve.
 func deployPrimary(t *testing.T, projectID string) {
 	t.Helper()
+	deployPrimaryFrom(t, t.Context(), projectID)
+}
+
+// deployPrimaryLockingOut is deployPrimary for a test whose fixture leaves
+// existing users unable to sign in on purpose, to test what the engine does
+// with them.
+func deployPrimaryLockingOut(t *testing.T, projectID string) {
+	t.Helper()
+	deployPrimaryFrom(t, service.WithLockoutAccepted(t.Context()), projectID)
+}
+
+func deployPrimaryFrom(t *testing.T, base context.Context, projectID string) {
+	t.Helper()
 	_, err := harness.EnsureProjectService(t).AddOrigin(t.Context(), projectID, domain.Origin{Pattern: primaryOriginForTests, Kind: domain.OriginKindPrimary})
 	require.NoError(t, err)
 	ctx := service.WithAuthzListUnrestricted(t.Context())
@@ -34,7 +47,7 @@ func deployPrimary(t *testing.T, projectID string) {
 		Pointers:  releasePointers(pointers),
 	})
 	require.NoError(t, err)
-	_, err = harness.EnsureDeploymentService(t).Deploy(t.Context(), service.DeployInput{
+	_, err = harness.EnsureDeploymentService(t).Deploy(base, service.DeployInput{
 		ProjectID: projectID,
 		ReleaseID: created.Release.ID,
 		To:        domain.DeployToPrimary(),

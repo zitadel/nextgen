@@ -37,6 +37,8 @@ type ssoResolutionFixture struct {
 	// definitionName selects the definition flows start on; empty resolves
 	// by audience.
 	definitionName string
+	// lockingOut deploys over users no flow can sign in, on purpose.
+	lockingOut bool
 }
 
 func newSSOResolutionFixture(t *testing.T, connection api.Connection) *ssoResolutionFixture {
@@ -77,7 +79,11 @@ func (f *ssoResolutionFixture) startFlow(t *testing.T, session *domain.Session) 
 	if f.definitionName != "" {
 		req.FlowDefinitionName = api.NewOptString(f.definitionName)
 	}
-	deployPrimary(t, string(f.projectID()))
+	if f.lockingOut {
+		deployPrimaryLockingOut(t, string(f.projectID()))
+	} else {
+		deployPrimary(t, string(f.projectID()))
+	}
 	resp, err := f.client.CreateFlow(t.Context(), req, api.CreateFlowParams{ProjectID: f.projectID()})
 	require.NoError(t, err)
 	require.IsType(t, &api.FlowResponseHeaders{}, resp, helpers.MustMarshal(t, resp))
@@ -311,6 +317,7 @@ func TestSSOResolutionUnmetAuthenticationRequirements(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
+			f.lockingOut = true // the SSO user cannot meet MFA: that is the test
 			publishMFAEnabled(t, f.project)
 			// The preset's login flow, with the provider on its first step.
 			def := passwordPasskeyFlow(t)
@@ -494,6 +501,7 @@ func TestSSOResolutionStoresNoProviderToken(t *testing.T) {
 
 func TestSSOResolutionOtherSchemaReturns409(t *testing.T) {
 	f := newSSOResolutionFixture(t, helpers.OIDCConnection("google"))
+	f.lockingOut = true // no flow serves the staff user: that is the test
 	staffSchemaURL := f.createStaffSchema(t)
 	f.link(t, f.connection.ID, "sub-1", f.createUser(t, staffSchemaURL))
 	flow := f.startFlow(t, nil)

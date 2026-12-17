@@ -1,6 +1,7 @@
 package lockout
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -132,5 +133,42 @@ func TestCheckRefusesInputItCannotRead(t *testing.T) {
 			_, err := Check(t.Context(), input)
 			require.Error(t, err)
 		})
+	}
+}
+
+// BenchmarkCheck is a large project: 10 flows of 30 steps, 64 kinds of user.
+func BenchmarkCheck(b *testing.B) {
+	input := Input{MFAEnabled: true, Schemas: map[string]Schema{}}
+	creds := []string{"password", "passkey", "sso"}
+	for f := range 10 {
+		schema := fmt.Sprintf("schema-%d", f)
+		input.Schemas[schema] = Schema{Methods: creds}
+		flow := Flow{Name: schema, Schema: schema, Entry: "s0", Steps: map[string]Step{"done": {Complete: true}}}
+		for s := range 30 {
+			next := fmt.Sprintf("s%d", s+1)
+			if s == 29 {
+				next = "done"
+			}
+			flow.Steps[fmt.Sprintf("s%d", s)] = Step{Moves: []Move{
+				{Kind: "submit", Needs: creds[s%3], To: next},
+				{Kind: "passkey_register", Needs: "nothing", To: next},
+				{Kind: "back", Needs: "nothing", To: "s0"},
+			}}
+		}
+		input.Flows = append(input.Flows, flow)
+		for k := range 7 {
+			var has []string
+			for i, c := range creds {
+				if (k+1)&(1<<i) != 0 {
+					has = append(has, c)
+				}
+			}
+			input.UserKinds = append(input.UserKinds, UserKind{Schema: schema, Has: has, Count: 100_000})
+		}
+	}
+	for b.Loop() {
+		if _, err := Check(b.Context(), input); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
