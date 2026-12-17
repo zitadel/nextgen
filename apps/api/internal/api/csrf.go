@@ -49,7 +49,10 @@ type csrfRequestKey struct{}
 // csrfRequest is what the security handler needs from the HTTP request, which
 // ogen does not hand it.
 type csrfRequest struct {
-	unsafe    bool
+	unsafe bool
+	// read is a GET or HEAD: a cell may serve it with a stale answer of the
+	// platform while the platform is down (ADR 102 §6).
+	read      bool
 	originErr error
 	token     string
 }
@@ -60,7 +63,7 @@ type csrfRequest struct {
 // authenticated it, which only the security handler knows.
 func WithCSRFRequest(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		req := csrfRequest{token: r.Header.Get(CSRFHeader)}
+		req := csrfRequest{token: r.Header.Get(CSRFHeader), read: r.Method == http.MethodGet || r.Method == http.MethodHead}
 		if !httputil.IsSafeMethod(r.Method) {
 			req.unsafe = true
 			req.originErr = csrfOriginGuard.Check(effectiveHostRequest(r))
@@ -91,6 +94,13 @@ func effectiveHostRequest(r *http.Request) *http.Request {
 	shallow := *r
 	shallow.Host = u.Host
 	return &shallow
+}
+
+// readOnlyRequest reports whether the request WithCSRFRequest recorded is a
+// GET or HEAD. A request it did not record is taken for a write.
+func readOnlyRequest(ctx context.Context) bool {
+	req, ok := ctx.Value(csrfRequestKey{}).(csrfRequest)
+	return ok && req.read
 }
 
 // CSRFRequestRecorded reports whether WithCSRFRequest ran for the request

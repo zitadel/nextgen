@@ -7,10 +7,14 @@
 //
 // The wire is JSON of the internal/cell types. A refusal is 401 with the
 // error envelope's code; any other failure is the platform's fault, which the
-// client never turns into a refusal (internal/AGENTS.md, Errors). [Handler]
-// alone serves /_cp/v1/authorize unsigned, for tests and the in-memory
-// transport. Caching and outage behaviour (ADR 102 §6) come later, in this
-// package.
+// client never turns into a refusal (internal/AGENTS.md, Errors): it is
+// platform.unavailable, 503 with Retry-After. [Handler] alone serves
+// /_cp/v1/authorize unsigned, for tests and the in-memory transport.
+//
+// A [Client] made [WithCache] keeps the platform's answers as ADR 102 §6
+// says (cache.go), and its calls for the claim, a project's summary and
+// deletion and the events of platform people (calls.go) are what the cell's
+// outbox sends.
 package cphttp
 
 import (
@@ -22,6 +26,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/zitadel/nextgen/internal/cell"
 	"github.com/zitadel/nextgen/internal/domain"
@@ -91,44 +96,72 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 type Client struct {
 	baseURL string
 	http    *http.Client
+	// timeout bounds every question to the platform (ADR 102 §6: 800 ms).
+	timeout time.Duration
+	// now is the clock the cache reads; time.Now by default.
+	now func() time.Time
+	// cache keeps answers; nil asks the platform every time.
+	cache *answerCache
+}
+
+// Option configures a [Client].
+type Option func(*Client)
+
+// WithCache keeps the platform's answers as ADR 102 §6 says: an answer for
+// [AnswerFor], a refusal for [RefusalFor], an error never; and, for a read
+// ([cell.IsReadOnly]) the platform cannot answer, an answer at most
+// [StaleFor] old.
+func WithCache() Option {
+	return func(c *Client) { c.cache = newAnswerCache() }
+}
+
+// WithClock sets the clock the cache reads, for tests.
+func WithClock(now func() time.Time) Option {
+	return func(c *Client) { c.now = now }
+}
+
+// WithTimeout sets how long a question may take; [AskWithin] by default.
+func WithTimeout(d time.Duration) Option {
+	return func(c *Client) { c.timeout = d }
 }
 
 // NewClient asks the platform at baseURL (scheme and host, no path) with
-// httpClient, http.DefaultClient when nil.
-func NewClient(baseURL string, httpClient *http.Client) *Client {
+// httpClient, http.DefaultClient when nil. A cell passes a
+// [NewSignedClient].
+func NewClient(baseURL string, httpClient *http.Client, opts ...Option) *Client {
 	if httpClient == nil {
 		//egress:allow operator-configured platform URL a cell asks, not user-injectable (ADR 061, ADR 102)
 		httpClient = http.DefaultClient
 	}
-	return &Client{baseURL: strings.TrimSuffix(baseURL, "/"), http: httpClient}
+	c := &Client{baseURL: strings.TrimSuffix(baseURL, "/"), http: httpClient, timeout: AskWithin, now: time.Now}
+	for _, opt := range opts {
+		opt(c)
+	}
+	return c
 }
 
 var _ cell.PlatformAuthority = (*Client)(nil)
 
 // Authorize implements [cell.PlatformAuthority]. Only a 401 is a refusal
-// (cell.ErrRefused); a platform that does not answer, or answers anything
-// else, is unavailable (domain.ErrUnavailable, 503), never a refusal.
+// (cell.ErrRefused); a platform that does not answer within the timeout, or
+// answers anything else, is unavailable (domain.ErrPlatformUnavailable, 503),
+// never a refusal. With [WithCache] it answers from the cache first.
 func (c *Client) Authorize(ctx context.Context, req cell.AuthorizeRequest) (*cell.Answer, error) {
-	body, err := json.Marshal(req)
-	if err != nil {
-		return nil, domain.ErrInternal(err)
+	if c.cache == nil {
+		return c.ask(ctx, req)
 	}
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+cell.PathAuthorize, bytes.NewReader(body))
+	return c.cachedAuthorize(ctx, req)
+}
+
+// ask asks the platform once.
+func (c *Client) ask(ctx context.Context, req cell.AuthorizeRequest) (*cell.Answer, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	status, raw, err := c.send(ctx, cell.PathAuthorize, req)
 	if err != nil {
-		return nil, domain.ErrInternal(err)
+		return nil, err
 	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("Accept", "application/json")
-	resp, err := c.http.Do(httpReq)
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
-	if err != nil {
-		return nil, unavailable(err)
-	}
-	switch resp.StatusCode {
+	switch status {
 	case http.StatusOK:
 		var answer cell.Answer
 		if err := json.Unmarshal(raw, &answer); err != nil {
@@ -141,10 +174,35 @@ func (c *Client) Authorize(ctx context.Context, req cell.AuthorizeRequest) (*cel
 			return nil, fmt.Errorf("%w (%s)", cell.ErrRefused, e.Message)
 		}
 	}
-	return nil, unavailable(fmt.Errorf("the platform answered %d", resp.StatusCode))
+	return nil, unavailable(fmt.Errorf("the platform answered %d", status))
+}
+
+// send posts v as JSON to path and reads the answer. A platform that cannot
+// be reached, or whose answer cannot be read, is unavailable.
+func (c *Client) send(ctx context.Context, path string, v any) (int, []byte, error) {
+	body, err := json.Marshal(v)
+	if err != nil {
+		return 0, nil, domain.ErrInternal(err)
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, bytes.NewReader(body))
+	if err != nil {
+		return 0, nil, domain.ErrInternal(err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "application/json")
+	resp, err := c.http.Do(httpReq)
+	if err != nil {
+		return 0, nil, unavailable(err)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	if err != nil {
+		return 0, nil, unavailable(err)
+	}
+	return resp.StatusCode, raw, nil
 }
 
 // unavailable is a platform that could not answer.
 func unavailable(err error) error {
-	return domain.ErrUnavailable().WithParent(fmt.Errorf("cphttp: ask the platform: %w", err))
+	return domain.ErrPlatformUnavailable().WithParent(fmt.Errorf("cphttp: ask the platform: %w", err))
 }

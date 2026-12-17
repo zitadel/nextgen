@@ -178,6 +178,64 @@ func (a PlatformAccess) HoldingTeamFor(ctx context.Context, stmts AllStatements,
 	return team, nil
 }
 
+// TeamToHold is the team of the platform that a project userID claims on a
+// cell is held by (ADR 102 §4): teamID, which must be an active team of the
+// platform that userID admins, or, when teamID is empty, their personal team
+// as HoldingTeamFor resolves it.
+func (a PlatformAccess) TeamToHold(ctx context.Context, stmts AllStatements, userID, teamID string) (*domain.Team, error) {
+	if teamID == "" {
+		return a.HoldingTeamFor(ctx, stmts, userID)
+	}
+	team, err := stmts.GetTeamByID(ctx, a.platformProjectID, teamID)
+	if err != nil {
+		if _, ok := errors.AsType[*database.NoRowFoundError](err); ok {
+			return nil, domain.ErrTeamNotFound()
+		}
+		return nil, err
+	}
+	if team.Status != domain.TeamStatusActive {
+		return nil, domain.ErrTeamNotFound()
+	}
+	held, err := stmts.ListAuthzAssignments(ctx, a.platformProjectID, domain.AuthzPrincipalTypeUser, userID, false)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	if !slices.ContainsFunc(held, func(asgn *domain.AuthzAssignment) bool {
+		return asgn.HoldsTeamRole(teamID, domain.ProjectRoleAdmin, now)
+	}) {
+		return nil, domain.ErrPlatformPermissionDenied().WithMessage("Only an admin of the team may have it hold a project.")
+	}
+	return team, nil
+}
+
+// DropProject revokes every role a platform user, team or agent holds on
+// projectID, the team holding it included, records role_assignment.deleted
+// for each, and removes the project from the registry of projects: what the
+// platform does when the project's cell deleted it (ADR 102 §4). A project
+// it knows nothing of is left as it is.
+func (a PlatformAccess) DropProject(ctx context.Context, stmts AllStatements, projectID string) error {
+	relations := []string{domain.AuthzTuplesetTeam, domain.ProjectRoleAdmin, domain.ProjectRoleEditor, domain.ProjectRoleViewer}
+	for _, relation := range relations {
+		held, err := stmts.ListActiveAuthzAssignmentsByRelation(ctx, projectID, "project", relation)
+		if err != nil {
+			return err
+		}
+		for _, asgn := range held {
+			switch asgn.PrincipalType {
+			case domain.AuthzPrincipalTypeUser, domain.AuthzPrincipalTypeTeam, domain.AuthzPrincipalTypeAgent:
+				if err := a.Revoke(ctx, stmts, asgn); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if _, err := stmts.DeleteProjectRegistryEntry(ctx, projectID); err != nil {
+		return domain.ErrInternal(err).WithMessage("failed to remove the project from the registry of projects")
+	}
+	return nil
+}
+
 // Hold records teamID as the team that holds projectID (ADR 054 §2, ADR 102
 // §4): the owning-team grant, the registry's holding team, and
 // role_assignment.created in the platform's events. actorID, when set, is

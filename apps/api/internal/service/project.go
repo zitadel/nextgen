@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/ianlancetaylor/jsonschema"
 
@@ -111,14 +112,34 @@ func NewProjectService(
 	keyService KeyService,
 	hashers *crypto.HasherFactory,
 	sharedHosts map[string]*regexp.Regexp,
+	opts ...ProjectServiceOption,
 ) ProjectService {
-	return &projectService{
+	s := &projectService{
 		v2Pool:          v2Pool,
 		serverURL:       serverURL,
 		schemaValidator: schemaValidator,
 		keyService:      keyService,
 		hashers:         hashers,
 		originValidator: domain.OriginValidator{SharedHosts: sharedHosts},
+		platformSync:    NoPlatformSync{},
+	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
+}
+
+// ProjectServiceOption configures the project service.
+type ProjectServiceOption func(*projectService)
+
+// WithPlatformSync tells sync what the platform keeps of a project when it
+// changes: its summary after a rename or an origin change, and its deletion
+// (ADR 102 §4). Without it, a server is its own platform ([NoPlatformSync]).
+func WithPlatformSync(sync PlatformSync) ProjectServiceOption {
+	return func(s *projectService) {
+		if sync != nil {
+			s.platformSync = sync
+		}
 	}
 }
 
@@ -131,6 +152,8 @@ type projectService struct {
 	// whether a project may write with the method it asked for.
 	hashers         *crypto.HasherFactory
 	originValidator domain.OriginValidator
+	// platformSync is told what the platform keeps of a changed project.
+	platformSync PlatformSync
 }
 
 var _ ProjectService = (*projectService)(nil)
@@ -305,6 +328,16 @@ func registerProject(ctx context.Context, stmts ProjectRegistryStatements, proje
 		return domain.ErrInternal(err).WithMessage("failed to record the project in the registry of projects")
 	}
 	return nil
+}
+
+// projectChanged records a stored project's new name or origins where the
+// platform keeps them: the registry of projects, and, on a cell, the summary
+// the platform is sent.
+func (s *projectService) projectChanged(ctx context.Context, stmts AllStatements, project *domain.Project) error {
+	if err := updateRegisteredProject(ctx, stmts, project); err != nil {
+		return err
+	}
+	return s.platformSync.ProjectChanged(ctx, stmts, project)
 }
 
 // updateRegisteredProject carries a stored project's name and origins into its
@@ -547,7 +580,7 @@ func (s *projectService) Update(ctx context.Context, req UpdateProjectRequest) (
 			return err
 		}
 		*project = *updated
-		if err := updateRegisteredProject(ctx, tx.Statements(), project); err != nil {
+		if err := s.projectChanged(ctx, tx.Statements(), project); err != nil {
 			return err
 		}
 		return emitProjectUpdated(ctx, tx.Statements(), project.ID, updateProjectPayload(req))
@@ -849,6 +882,9 @@ func (s *projectService) Delete(ctx context.Context, id string) (err error) {
 		}
 		if _, err := tx.Statements().DeleteProjectRegistryEntry(ctx, id); err != nil {
 			return domain.ErrInternal(err).WithMessage("failed to remove the project from the registry of projects")
+		}
+		if err := s.platformSync.ProjectDeleted(ctx, tx.Statements(), id, time.Now()); err != nil {
+			return err
 		}
 		// Emit after confirmed delete: events.project_id is not an FK (audit
 		// must outlive the project row).
