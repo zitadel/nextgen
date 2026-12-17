@@ -512,7 +512,8 @@ type Invoker interface {
 	// A check copied from the session, a passkey registered in the attempt and an external sign-in do not
 	// count. An attempt that does not prove the change, or a user whose schema does not enable passkeys,
 	// answers `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the
-	// session.
+	// session. A user who has neither a passkey nor a password, such as one who signs in only through an
+	// external provider, cannot add a passkey here.
 	//
 	// The relying party is taken from the request's origin, which must be one the project allows. Finish
 	// the ceremony within five minutes. Nothing is stored for the user until then.
@@ -571,7 +572,8 @@ type Invoker interface {
 	// A check copied from the session, a passkey registered in the attempt and an external sign-in do not
 	// count. An attempt that does not prove the change, or a user whose schema does not enable passkeys,
 	// answers `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the
-	// session.
+	// session. A user who has neither a passkey nor a password, such as one who signs in only through an
+	// external provider, cannot add a passkey here.
 	//
 	// The relying party is taken from the request's origin, which must be one the project allows. Finish
 	// the ceremony within five minutes. Nothing is stored for the user until then.
@@ -7891,7 +7893,8 @@ func (c *Client) sendCreateInvitation(ctx context.Context, request CreateInvitat
 // A check copied from the session, a passkey registered in the attempt and an external sign-in do not
 // count. An attempt that does not prove the change, or a user whose schema does not enable passkeys,
 // answers `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the
-// session.
+// session. A user who has neither a passkey nor a password, such as one who signs in only through an
+// external provider, cannot add a passkey here.
 //
 // The relying party is taken from the request's origin, which must be one the project allows. Finish
 // the ceremony within five minutes. Nothing is stored for the user until then.
@@ -8239,7 +8242,8 @@ func (c *Client) sendCreateMyPersonalAccessToken(ctx context.Context, request *C
 // A check copied from the session, a passkey registered in the attempt and an external sign-in do not
 // count. An attempt that does not prove the change, or a user whose schema does not enable passkeys,
 // answers `409 att.unmet_authentication_requirements`. There is no fallback to the sign-in of the
-// session.
+// session. A user who has neither a passkey nor a password, such as one who signs in only through an
+// external provider, cannot add a passkey here.
 //
 // The relying party is taken from the request's origin, which must be one the project allows. Finish
 // the ceremony within five minutes. Nothing is stored for the user until then.
