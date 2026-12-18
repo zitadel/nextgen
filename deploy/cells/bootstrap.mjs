@@ -60,7 +60,7 @@ const files = {
   pat: join(stateDir, "root.pat"),
 };
 
-// Run as a script, a step; imported (e2e/cells), only signIn.
+// Run as a script: one step.
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const steps = { root, enroll, setup };
   const step = process.argv[2];
@@ -208,12 +208,12 @@ async function waitForResidency(id, seconds = 60) {
  * Signs a person of the platform in as the console's login widget does, the
  * root by default, at `at` (CELLS_URL) for the origin `from` (CELLS_ORIGIN),
  * and answers their session: its token, the CSRF token of its writes, and
- * `call`, which sends both. e2e/cells signs its people in with it.
+ * `call`, which sends both.
  *
  * @param {{ email: string, password: string }} [login]
  * @param {{ url?: string, origin?: string }} [where]
  */
-export async function signIn(login = readLogin(), { url: at = url, origin: from = origin } = {}) {
+async function signIn(login = readLogin(), { url: at = url, origin: from = origin } = {}) {
   const call = (method, path, body, headers) => callAt(at, method, path, body, headers);
   const runtime = await call("GET", "/console/runtime.json");
   if (runtime.platform_project_id !== PLATFORM_PROJECT_ID || !runtime.publishable_key) {

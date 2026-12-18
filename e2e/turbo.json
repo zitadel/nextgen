@@ -26,7 +26,7 @@
     // (frameworks.test.mjs derives each journey's edges from them).
     "typecheck": {
       "dependsOn": ["@zitadel/testing#build"],
-      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/scripts/*.mjs", "$TURBO_ROOT$/scripts/*.d.mts", "$TURBO_ROOT$/deploy/cells/bootstrap.mjs", "$TURBO_ROOT$/packages/config/bootstrap-user.mjs"]
+      "inputs": ["$TURBO_EXTENDS$", "$TURBO_ROOT$/scripts/*.mjs", "$TURBO_ROOT$/scripts/*.d.mts"]
     },
     "test": {
       "inputs": [

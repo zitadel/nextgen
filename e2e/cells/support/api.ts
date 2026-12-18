@@ -6,7 +6,6 @@ import {
   getDefaultLoginFlow,
 } from "@zitadel/config/defaults";
 
-import { signIn } from "../../../deploy/cells/bootstrap.mjs";
 import { stack } from "./stack";
 
 /** The server's session cookie under its canonical name (ADR 083). */
@@ -145,10 +144,93 @@ export interface Person {
   csrf: string;
 }
 
-/** Signs a person in to the platform with bootstrap.mjs's `signIn` (the console's login flow). */
+/**
+ * Signs a person in to the platform as the console does: the login flow with
+ * the console's publishable key and the router's Origin, the handoff
+ * exchange for a session, then the session's CSRF token.
+ */
 export async function signInPerson(login: { email: string; password: string }): Promise<Person> {
-  const session = await signIn(login, { url: stack.router, origin: stack.router });
-  return { email: login.email, token: session.token, csrf: session.csrf };
+  const runtime = expectStatus(await call(stack.router, "GET", "/console/runtime.json"), 200).body;
+  if (runtime?.platform_project_id !== "proj_platform" || !runtime?.publishable_key) {
+    throw new Error(`${stack.router}/console/runtime.json names no platform project`);
+  }
+  const key = { authorization: `Bearer ${runtime.publishable_key}`, origin: stack.router };
+  const handoff = await runLoginFlow("/api/v1/platform/flows", key, login, {
+    who: login.email,
+    sendSessionToken: false,
+  });
+  const exchanged = expectStatus(
+    await call(stack.router, "POST", "/api/v1/platform/sessions/exchange", {
+      headers: key,
+      body: { handoff_token: handoff },
+    }),
+    200,
+  );
+  const token: string = exchanged.body.session_token;
+  const csrf = expectStatus(
+    await call(stack.router, "GET", "/api/v1/platform/sessions/me/csrf", { session: { token } }),
+    200,
+  );
+  return { email: login.email, token, csrf: csrf.body.csrf_token };
+}
+
+/**
+ * Runs a login flow at `flows` through the router as `<zitadel-login>` does,
+ * submitting `values` for the fields each step asks for, and answers the
+ * handoff token. The flow keeps its state in a sealed `_zflow_<id>` cookie,
+ * re-set by every answer. `headers` carry the flow's credential and Origin.
+ */
+async function runLoginFlow(
+  flows: string,
+  headers: Record<string, string>,
+  login: { email: string; password: string },
+  { who, sendSessionToken }: { who: string; sendSessionToken: boolean },
+): Promise<string> {
+  let flowCookie = "";
+  const flow = async (path: string, body: unknown) => {
+    const response = await fetch(`${stack.router}${path}`, {
+      method: "POST",
+      signal: AbortSignal.timeout(15_000),
+      headers: {
+        "content-type": "application/json",
+        ...headers,
+        ...(flowCookie ? { cookie: flowCookie } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    for (const raw of response.headers.getSetCookie()) {
+      const [pair = ""] = raw.split(";", 1);
+      if (pair.startsWith("_zflow_") && !pair.endsWith("=")) {
+        flowCookie = pair;
+      }
+    }
+    const text = await response.text();
+    if (!response.ok) {
+      throw new Error(`POST ${path} → ${response.status} ${text}`);
+    }
+    return JSON.parse(text);
+  };
+  const values: Record<string, string> = { email: login.email, password: login.password };
+  let step = await flow(flows, { purpose: "login" });
+  for (let hop = 0; !step.handoff_token; hop += 1) {
+    if (hop === 6) {
+      throw new Error(`${who}'s login flow did not finish (last step: ${step.step?.name})`);
+    }
+    const fields: Record<string, string> = {};
+    for (const field of (step.step?.fields ?? []) as { name: string }[]) {
+      const value = values[field.name.split(/[#/.]/).at(-1)?.toLowerCase() ?? ""];
+      if (value === undefined) {
+        throw new Error(`${who}'s login flow asks for ${field.name}`);
+      }
+      fields[field.name] = value;
+    }
+    step = await flow(`${flows}/${step.id}/submit`, {
+      ...(sendSessionToken ? { session_token: step.session_token } : {}),
+      action: "submit",
+      fields,
+    });
+  }
+  return step.handoff_token;
 }
 
 /** A unique name for what a test creates. */
@@ -218,57 +300,16 @@ export async function signInEndUser(
   projectSecret: string,
   user: { email: string; password: string },
 ): Promise<string> {
-  const flows = `/api/v1/projects/${projectId}/flows`;
-  // The flow keeps its state in a sealed _zflow_<id> cookie, re-set by every answer.
-  let flowCookie = "";
-  const flow = async (path: string, body: unknown) => {
-    const response = await fetch(`${stack.router}${path}`, {
-      method: "POST",
-      signal: AbortSignal.timeout(15_000),
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${projectSecret}`,
-        origin: APP_ORIGIN,
-        ...(flowCookie ? { cookie: flowCookie } : {}),
-      },
-      body: JSON.stringify(body),
-    });
-    for (const raw of response.headers.getSetCookie()) {
-      const [pair = ""] = raw.split(";", 1);
-      if (pair.startsWith("_zflow_") && !pair.endsWith("=")) {
-        flowCookie = pair;
-      }
-    }
-    const text = await response.text();
-    if (!response.ok) {
-      throw new Error(`POST ${path} → ${response.status} ${text}`);
-    }
-    return JSON.parse(text);
-  };
-  const values: Record<string, string> = { email: user.email, password: user.password };
-  let step = await flow(flows, { purpose: "login" });
-  for (let hop = 0; !step.handoff_token; hop += 1) {
-    if (hop === 6) {
-      throw new Error(`the end user's login flow did not finish (last step: ${step.step?.name})`);
-    }
-    const fields: Record<string, string> = {};
-    for (const field of (step.step?.fields ?? []) as { name: string }[]) {
-      const value = values[field.name.split(/[#/.]/).at(-1)?.toLowerCase() ?? ""];
-      if (value === undefined) {
-        throw new Error(`the end user's login flow asks for ${field.name}`);
-      }
-      fields[field.name] = value;
-    }
-    step = await flow(`${flows}/${step.id}/submit`, {
-      session_token: step.session_token,
-      action: "submit",
-      fields,
-    });
-  }
+  const handoff = await runLoginFlow(
+    `/api/v1/projects/${projectId}/flows`,
+    { authorization: `Bearer ${projectSecret}`, origin: APP_ORIGIN },
+    user,
+    { who: "the end user", sendSessionToken: true },
+  );
   const exchanged = expectStatus(
     await call(stack.router, "POST", `/api/v1/projects/${projectId}/sessions/exchange`, {
       bearer: projectSecret,
-      body: { handoff_token: step.handoff_token },
+      body: { handoff_token: handoff },
     }),
     200,
   );
