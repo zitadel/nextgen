@@ -224,6 +224,25 @@ or are reissued.
 A per-client-address limit sits in front of the call to the platform.
 CSRF checks stay in the cell.
 
+A project's secret can only be opened by its cell, but a project's access
+is the platform's (§4). So a secret's requests on its project's access
+paths (`role_assignments`, `members`, `invitations`) and on
+`/projects/query` (the secret's own project) go to the secret's cell: the
+router reads the sealed token's protected header, as the table above does,
+and sends a secret of a `proj_us1_…` project there. The cell serves
+`/projects/query` itself. It opens the secret and forwards an access
+request to the platform, with its word for the secret in
+`X-Zitadel-Cell-Vouch` (the project, the secret's type, id, scopes and
+expiry, and the SHA-256 of the bearer). The request's assertion (§7) signs
+the word with the method, path, query and body. The platform takes the
+word only on that project's access paths, from the cell the project is
+placed on, for the bearer the request carries. It then serves the request
+as from the secret, holding on the project what every project's secret
+holds from its creation (`project.admin`, limited by the secret's scopes).
+That row is the cell's, so the platform does not read its own. The built-in
+cell takes the same way, in memory. Any other credential on these paths
+is the platform's, and the cell answers it `421` naming the platform.
+
 ### 6. Caching, and what a revocation waits for
 
 - A cell keeps the platform's answer in memory for `cache_for` (10 s),
@@ -307,7 +326,8 @@ with the release that serves both sides. The `residency` field, the
 - **A cell, before any lookup:** an id whose cell is another cell gets
   `421 cell.misdirected` naming that cell, read from the id alone. A
   project the cell does not hold gets `404`, like one that does not
-  exist. A cell never relays.
+  exist. A cell relays one thing only: its own project's secret on that
+  project's access paths, to the platform, with its word for it (§5).
 - **Project create** (`POST /api/v1/projects` with `residency`): the
   platform picks an active cell of that jurisdiction, mints the id,
   records the project `reserving`, asks the cell to create it (idempotent

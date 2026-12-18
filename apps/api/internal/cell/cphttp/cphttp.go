@@ -210,3 +210,35 @@ func (c *Client) send(ctx context.Context, path string, v any) (int, []byte, err
 func unavailable(err error) error {
 	return domain.ErrPlatformUnavailable().WithParent(fmt.Errorf("cphttp: ask the platform: %w", err))
 }
+
+// forwardedHeaders are the headers of a client's request [Client.Forward]
+// sends on: what the platform's API reads of a request served with a
+// bearer. Cookies, the CSRF token and every X-Zitadel-* header stay behind.
+var forwardedHeaders = []string{
+	"Authorization", "Content-Type", "Accept", "Accept-Language", "Idempotency-Key", "User-Agent",
+	"Traceparent", "Tracestate",
+}
+
+// Forward sends r, an API request of the platform's that the cell took for
+// a secret only it can open, to the platform at r's path and query, with
+// body (r's, read) and vouch, the cell's [cell.Vouch] as the
+// [cell.VouchHeader] carries it, both signed by the cell's assertion (ADR
+// 103 §5). The answer is the platform's, for the caller to copy back and
+// close. A platform that cannot be reached is unavailable (503).
+func (c *Client) Forward(ctx context.Context, r *http.Request, body []byte, vouch string) (*http.Response, error) {
+	out, err := http.NewRequestWithContext(ctx, r.Method, c.baseURL+r.URL.RequestURI(), bytes.NewReader(body))
+	if err != nil {
+		return nil, domain.ErrInternal(err)
+	}
+	for _, name := range forwardedHeaders {
+		for _, v := range r.Header.Values(name) {
+			out.Header.Add(name, v)
+		}
+	}
+	out.Header.Set(cell.VouchHeader, vouch)
+	resp, err := c.http.Do(out)
+	if err != nil {
+		return nil, unavailable(err)
+	}
+	return resp, nil
+}

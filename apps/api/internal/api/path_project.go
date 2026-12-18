@@ -16,6 +16,10 @@ import (
 
 type pathProjectKey struct{}
 
+// searchedProjectKey is the project a search names in its query
+// (searchedProject), which a cell asks the platform about.
+type searchedProjectKey struct{}
+
 // withPathProject records the project a request's path names.
 func withPathProject(ctx context.Context, projectID string) context.Context {
 	return context.WithValue(ctx, pathProjectKey{}, projectID)
@@ -68,17 +72,25 @@ func servePathProject(w http.ResponseWriter, r *http.Request, prefix, platformPr
 		r, path = onPath(r, served), served
 	}
 	if id, ok := httputil.ProjectOfPath(path, prefix); ok {
-		if refuseProjectCell(w, r, id, placement, SideOfPath(path) == SidePlatform) {
+		platformPath := SideOfPath(path) == SidePlatform
+		if refuseProjectCell(w, r, id, placement, platformPath) {
 			return
 		}
 		r = r.WithContext(withPathProject(r.Context(), id))
+		if platformPath && placement.Access != nil {
+			// Only a secret of the project takes its access to its cell.
+			placement.Access.ServeHTTP(w, r)
+			return
+		}
 	} else if id, ok := searchedProject(r, path, prefix); ok {
-		// A search names its project in the query, and is that project's
-		// as a path naming it is: served by its cell, asked about it.
+		// A search names its project in the query: it is served by the
+		// project's cell, which asks the platform about a person on it. The
+		// query is no path, so a secret of another project is not found,
+		// as on any server, not refused as on a path.
 		if refuseProjectCell(w, r, id, placement, false) {
 			return
 		}
-		r = r.WithContext(withPathProject(r.Context(), id))
+		r = r.WithContext(context.WithValue(r.Context(), searchedProjectKey{}, id))
 	}
 	next.ServeHTTP(w, r)
 }

@@ -15,7 +15,12 @@
 // A rewrite's has conditions are Vercel's, each {type, key, value}: host (the
 // host the client asked for, value required), header and query (key
 // present, or its first value matching value, an anchored regular
-// expression). methods, from Vercel's routes, limits a rewrite to those
+// expression). One is the router's own: bearer_project (value required)
+// matches a request whose bearer is a sealed token (a JWE) whose protected
+// header names, in zitadel_project, a project matching value: a project's
+// secret, sent to the cell that can open it (ADR 103 §5). The header is read
+// without decrypting anything, only to route; the cell checks the secret.
+// methods, from Vercel's routes, limits a rewrite to those
 // methods. Before a request goes to a service, the request headers
 // dropRequestHeaders names are removed, an entry ending in * naming every
 // header that starts with it, except those keepRequestHeaders names.
@@ -52,6 +57,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -255,7 +261,7 @@ type rewrite struct {
 
 // match is one has condition of a rewrite.
 type match struct {
-	kind  string // host, header or query
+	kind  string // host, header, query or bearer_project
 	key   string
 	value *regexp.Regexp // nil: the key need only be present; unused for host
 	host  string         // the host a host condition names, lowercase
@@ -434,6 +440,16 @@ func newMatch(cond condition) (match, error) {
 		}
 		m.host = strings.ToLower(cond.Value)
 		return m, nil
+	case "bearer_project":
+		if cond.Value == "" || cond.Key != "" {
+			return m, errors.New("a bearer_project condition takes a value and no key")
+		}
+		re, err := regexp.Compile("^(?:" + cond.Value + ")$")
+		if err != nil {
+			return m, fmt.Errorf("the bearer_project condition: %w", err)
+		}
+		m.value = re
+		return m, nil
 	case "header", "query":
 		if cond.Key == "" {
 			return m, fmt.Errorf("a %s condition takes a key", cond.Type)
@@ -447,7 +463,7 @@ func newMatch(cond condition) (match, error) {
 		}
 		return m, nil
 	}
-	return m, fmt.Errorf("condition type %q is not supported: host, header or query", cond.Type)
+	return m, fmt.Errorf("condition type %q is not supported: host, header, query or bearer_project", cond.Type)
 }
 
 func (m match) matches(req *http.Request, host string) bool {
@@ -455,6 +471,9 @@ func (m match) matches(req *http.Request, host string) bool {
 	switch m.kind {
 	case "host":
 		return m.host == host
+	case "bearer_project":
+		project, ok := bearerProject(req)
+		return ok && m.value.MatchString(project)
 	case "header":
 		values = req.Header.Values(m.key)
 	case "query":
@@ -684,4 +703,26 @@ func param(s string) (string, int, error) {
 
 func isWord(c byte) bool {
 	return c == '_' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
+
+// bearerProject is the project a request's bearer names, when the bearer is
+// a sealed token: a compact JWE (five parts) whose protected header names
+// it in zitadel_project. Nothing is decrypted or verified.
+func bearerProject(req *http.Request) (string, bool) {
+	raw, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
+	if !ok || strings.Count(raw, ".") != 4 {
+		return "", false
+	}
+	encoded, _, _ := strings.Cut(raw, ".")
+	decoded, err := base64.RawURLEncoding.DecodeString(encoded)
+	if err != nil {
+		return "", false
+	}
+	var header struct {
+		Project string `json:"zitadel_project"`
+	}
+	if json.Unmarshal(decoded, &header) != nil || header.Project == "" {
+		return "", false
+	}
+	return header.Project, true
 }

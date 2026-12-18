@@ -903,11 +903,17 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	// A project path names a project of this server's cell. In a deployment
 	// with cells another cell's project is misdirected, and the platform
 	// serves the access of every cell's projects (ADR 103 §8).
-	apiServers, err := newServers(securityHandler, api.ProjectPlacement{
+	placement := api.ProjectPlacement{
 		Cell:      cfg.Cell.ID,
 		Misdirect: cfg.Role != RoleAll,
 		Platform:  cfg.Role == RolePlatform,
-	})
+	}
+	if cfg.Role == RoleCell {
+		// A secret of the cell's project reaches its access, which the
+		// platform keeps, through the cell (ADR 103 §5).
+		placement.Access = api.SecretAccessForwarder(securityHandler, platformClaims)
+	}
+	apiServers, err := newServers(securityHandler, placement)
 	if err != nil {
 		return nil, err
 	}
@@ -1009,12 +1015,13 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 	}
 	// The cells' calls (ADR 103 §3, §4, §7), on the platform.
 	cells := service.NewCellService(serviceDBPool, platformProjectID)
+	cellCalls := service.NewCellCallService(serviceDBPool, platformProjectID, cfg.Cell.ID)
 	if cfg.Role == RolePlatform {
 		mounts = append(mounts, mountCellCalls(cphttp.PlatformConfig{
 			Authority: api.NewLocalPlatformAuthority(securityHandler, serviceDBPool).WithPlacement(cfg.Cell.ID),
 			Enroller:  cells,
 			Verifier:  &assertion.Verifier{Store: cells},
-			Cells:     service.NewCellCallService(serviceDBPool, platformProjectID, cfg.Cell.ID),
+			Cells:     cellCalls,
 		}))
 	}
 
@@ -1037,7 +1044,13 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		if err != nil {
 			return nil, fmt.Errorf("failed to build http mux: %w", err)
 		}
-		return api.ServeSide(serves, sideOf(cfg.Server), observeWith(cfg.Server, requestIDs), mux), nil
+		var next http.Handler = mux
+		if serves == api.SidePlatform {
+			// A cell forwards the access requests of its projects' secrets,
+			// which only it can open, with its word for them (ADR 103 §5).
+			next = api.WithCellVouches(api.CellVouches{Verifier: &assertion.Verifier{Store: cells}, Cells: cellCalls}, mux)
+		}
+		return api.ServeSide(serves, sideOf(cfg.Server), observeWith(cfg.Server, requestIDs), next), nil
 	}
 
 	var served http.Handler
@@ -1064,7 +1077,10 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		}
 		cellSecurity.WithPlatformAuthority(client)
 		platformClaims.set(client)
-		cellServers, err := newServers(cellSecurity, api.ProjectPlacement{Cell: cfg.Cell.ID, Misdirect: true})
+		cellServers, err := newServers(cellSecurity, api.ProjectPlacement{
+			Cell: cfg.Cell.ID, Misdirect: true,
+			Access: api.SecretAccessForwarder(cellSecurity, client),
+		})
 		if err != nil {
 			return nil, err
 		}
