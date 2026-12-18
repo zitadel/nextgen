@@ -241,9 +241,7 @@ describe("guardRoute() for signedIn", () => {
   it("throws for hash routing", async () => {
     await answeredWith(null);
 
-    await expect(
-      guardRoute("signedIn", { options: {}, url: "#/profile" }),
-    ).rejects.toMatchObject({
+    await expect(guardRoute("signedIn", { options: {}, url: "#/profile" })).rejects.toMatchObject({
       code: "E_ZITADEL_GUARD_HASH_ROUTING",
       message: expect.stringMatching(/does not support hash routing/),
     });
@@ -322,7 +320,9 @@ describe("guardRoute() after a redirect that read a signed-out answer", () => {
     });
     applySession(SIGNED_IN);
 
-    await expect(guardRoute("signedOut", { options: {}, url: "/login?next=%2Fprofile" })).resolves.toEqual({
+    await expect(
+      guardRoute("signedOut", { options: {}, url: "/login?next=%2Fprofile" }),
+    ).resolves.toEqual({
       action: "open",
     });
   });

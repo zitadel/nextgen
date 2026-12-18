@@ -7,13 +7,19 @@ import {
 /**
  * The part of a Vue Router route location that the guards read.
  *
- * `RouteLocationNormalized` has it, so `vue-router` stays out of this package's dependencies.
+ * A route location has both properties, so `vue-router` stays out of this package's dependencies.
  */
 interface ZitadelRouteLocation {
   /**
-   * The full URL of the location, with the router's base path, query and fragment.
+   * The path, query and fragment of the location, without the router's base path.
    */
-  readonly href: string;
+  readonly fullPath: string;
+
+  /**
+   * The full URL of the location, with the router's base path. The router sets it on the location
+   * a guard receives, but its type for a route's `beforeEnter` leaves it out.
+   */
+  readonly href?: string;
 }
 
 /**
@@ -54,7 +60,7 @@ export function signedIn(
   options: ZitadelSignedInOptions = {},
 ): (to: ZitadelRouteLocation) => Promise<true | string> {
   return async (to) => {
-    const result = await guardRoute("signedIn", { options, url: to.href });
+    const result = await guardRoute("signedIn", { options, url: to.href ?? to.fullPath });
     return result.action === "redirect" ? result.to : true;
   };
 }
@@ -89,7 +95,7 @@ export function signedOut(
   options: ZitadelSignedOutOptions = {},
 ): (to: ZitadelRouteLocation) => Promise<true | string> {
   return async (to) => {
-    const result = await guardRoute("signedOut", { options, url: to.href });
+    const result = await guardRoute("signedOut", { options, url: to.href ?? to.fullPath });
     return result.action === "redirect" ? result.to : true;
   };
 }

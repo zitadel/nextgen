@@ -176,9 +176,32 @@ export interface ZitadelSignedOutOptions {
  * - `open`: the navigation goes on.
  * - `redirect`: the navigation goes to `to`, a router URL without the base path.
  */
-export type ZitadelGuardResult =
-  | { readonly action: "open" }
-  | { readonly action: "redirect"; readonly to: string };
+export type ZitadelGuardResult = ZitadelGuardOpen | ZitadelGuardRedirect;
+
+/**
+ * The navigation goes on.
+ */
+export interface ZitadelGuardOpen {
+  /**
+   * The decision.
+   */
+  readonly action: "open";
+}
+
+/**
+ * The navigation goes to another router URL.
+ */
+export interface ZitadelGuardRedirect {
+  /**
+   * The decision.
+   */
+  readonly action: "redirect";
+
+  /**
+   * Where the navigation goes, as a router URL without the base path.
+   */
+  readonly to: string;
+}
 
 /**
  * The redirect that the last guard call made, so the call that follows can tell it came from it.

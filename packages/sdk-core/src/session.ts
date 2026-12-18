@@ -37,6 +37,8 @@ export {
   rereadsHeldAnswer,
   signedInVerdict,
   signedOutVerdict,
+  type ZitadelGuardOpen,
+  type ZitadelGuardRedirect,
   type ZitadelGuardResult,
   type ZitadelSignedInOptions,
   type ZitadelSignedInVerdict,

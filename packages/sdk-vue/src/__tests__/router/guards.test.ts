@@ -124,7 +124,9 @@ describe("signedIn() and signedOut()", () => {
   it("signedIn() drops a next that is not a path on the app's origin", async () => {
     await answeredWith(null);
 
-    await expect(signedIn()({ href: "//evil.example/profile" })).resolves.toBe("/login");
+    await expect(
+      signedIn()({ fullPath: "//evil.example/profile", href: "//evil.example/profile" }),
+    ).resolves.toBe("/login");
   });
 
   it("signedOut() sends a signed-in visitor to redirectTo", async () => {
