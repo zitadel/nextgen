@@ -85,6 +85,8 @@ export type {
 export { signIn, signOut } from "@zitadel/sdk-core/session";
 export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-core/session";
 
-/** The shared signed-in user read, re-exported by name. Browser only, like the session read. */
+/**
+ * The shared signed-in user read, re-exported by name. Browser only, like the session read.
+ */
 export { userStore } from "@zitadel/sdk-core/session";
 export type { ZitadelUserSnapshot, ZitadelUserStore } from "@zitadel/sdk-core/session";

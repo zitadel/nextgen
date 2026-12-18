@@ -1,9 +1,10 @@
 /**
- * The `getMe` contract (`@zitadel/server-sdk-contract/me`) for Astro: this file is the glue
+ * The `getMe` contract (`@zitadel/server-sdk-contract/me`) for Remix: this file is the glue
  * between its cases and a request that the middleware from `createZitadelMiddleware` judged.
  */
 
-import type { APIContext } from "astro";
+import { RequestContext } from "remix/router";
+
 import type { ZitadelMe } from "@zitadel/sdk-core/me";
 import type { GetMeRequest } from "@zitadel/server-sdk-contract/me";
 
@@ -14,27 +15,17 @@ import { createZitadelMiddleware } from "../middleware";
 import { getMe } from "../me";
 
 /**
- * Serves one request through the middleware, as Astro does, and calls `getMe` with its event.
+ * Serves one request through the middleware, as Remix does, and calls `getMe` with its context.
  *
  * @param request - The backend, the project and the session of the request.
  * @returns What `getMe` resolved with for the request.
  */
 async function readMe({ url, projectId, token }: GetMeRequest): Promise<ZitadelMe | null> {
-  const jar = new Map<string, string>(
-    token === null ? [] : [[sessionCookieName({ projectId, secure: false }), token]],
-  );
-  const context = {
-    url: new URL("http://localhost:3000/account"),
-    request: new Request("http://localhost:3000/account"),
-    cookies: {
-      get: (name: string) => {
-        const value = jar.get(name);
-        return value === undefined ? undefined : { value };
-      },
-    },
-    locals: {},
-    isPrerendered: false,
-  } as unknown as APIContext;
+  const headers = new Headers();
+  if (token !== null) {
+    headers.set("cookie", `${sessionCookieName({ projectId, secure: false })}=${token}`);
+  }
+  const context = new RequestContext(new Request("http://localhost:3000/account", { headers }));
   await createZitadelMiddleware({ url, projectId })(context, async () => {
     return new Response(null, { status: 204 });
   });

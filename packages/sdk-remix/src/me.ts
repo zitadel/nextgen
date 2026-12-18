@@ -20,22 +20,21 @@ import { getAuth, getConnection } from "./middleware.js";
  * It takes the framework's own request context, as {@link getAuth} does, and it is async because
  * its methods call the backend.
  *
- * @param context - The current Astro request context, which is `Astro` in a page and the
- *   argument of an endpoint.
+ * @param context - The current Remix request context, such as the context an action receives.
  * @returns The signed-in user's reads, or `null` when nobody is signed in.
  *
  * @example
- * ```astro
- * ---
+ * ```ts
  * import { getMe } from "@zitadel/sdk-remix/server";
  *
- * const me = await getMe(Astro);
- * if (me === null) {
- *   return Astro.redirect("/login");
+ * export async function profile(context) {
+ *   const me = await getMe(context);
+ *   if (me === null) {
+ *     return new Response(null, { status: 302, headers: { location: "/login" } });
+ *   }
+ *   const profile = await me.profile();
+ *   return new Response(profile.id);
  * }
- * const profile = await me.profile();
- * ---
- * <h1>{profile.id}</h1>
  * ```
  */
 export async function getMe(context: Pick<RequestContext, "get">): Promise<ZitadelMe | null> {

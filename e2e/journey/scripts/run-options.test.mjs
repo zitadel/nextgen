@@ -26,6 +26,7 @@ test("local journey defaults to the full framework matrix", () => {
       "solid-start",
       "qwik-router",
       "astro",
+      "remix",
     ],
     image: "",
     keep: false,

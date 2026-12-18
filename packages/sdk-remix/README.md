@@ -1,208 +1,134 @@
 # @zitadel/sdk-remix
 
-Astro middleware and helpers for Zitadel.
+Remix middleware and helpers for Zitadel. The middleware proxies the Zitadel backend on your own origin, verifies the session on every request and guards the routes you mark as protected. The `./components` entry registers the `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>` elements in the browser.
 
 ## Installation
 
-```bash
+Install the same version of the SDK that the other `@zitadel` packages in your app use:
+
+```sh
 pnpm add @zitadel/sdk-remix@latest
+```
+
+```sh
+npm install @zitadel/sdk-remix@latest
 ```
 
 ## Requirements
 
-Peer dependencies: `astro ^5.0.0 || ^6.0.0 || ^7.0.0`.
+Peer dependencies: `remix ^3.5.0`.
 
 TypeScript ≥ 5.0, the floor shared by every SDK; see the [compatibility notes](https://github.com/zitadel/nextgen/blob/main/packages/AGENTS.md).
 
-The app renders pages on demand: set `output: "server"` and an adapter in `astro.config.mjs`, or mark the pages that need a session with `export const prerender = false`. A page that Astro renders at build has no request, so the middleware passes it untouched.
+## Set up the project
 
-## Setup
+Run `zitadel project create` in the app's directory. It creates the project and writes `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET` to `.env.local`. Pass the origin your dev server listens on, for example `--origin http://localhost:3000`.
 
-### 1. Server middleware
+Read the settings on the server only, from the process environment. The project secret must never reach the browser.
 
-Declare the three server-only settings in `astro.config.mjs`, so Astro serves them from `astro:env/server`: from `.env.local` in dev, and from the platform's environment in production. An app that already has an `env` block adds the three entries to it:
+## Configure the asset server
 
-```js
-import { defineConfig, envField } from 'astro/config';
+Remix serves your client modules through its asset server. Allow the SDK's package and define `process.env.NODE_ENV` for the browser code, so the components load in the page:
 
-export default defineConfig({
-  output: 'server',
-  env: {
-    schema: {
-      ZITADEL_URL: envField.string({ context: 'server', access: 'secret' }),
-      ZITADEL_PROJECT_SECRET: envField.string({ context: 'server', access: 'secret' }),
-      ZITADEL_PROJECT_ID: envField.string({ context: 'server', access: 'secret' }),
-    },
+```ts
+import { createAssetServer } from "remix/assets";
+
+export const assets = createAssetServer({
+  // The rest of your configuration.
+  allowPackages: ["remix", "@zitadel/sdk-remix"],
+  scripts: {
+    define: { "process.env.NODE_ENV": JSON.stringify(nodeEnv) },
   },
 });
 ```
 
-Then create (or extend) `src/middleware.ts`:
+## Register the middleware
+
+Create the middleware once and put it in the middleware list of your router. It must run before any route that reads the session:
 
 ```ts
-import { ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET, ZITADEL_URL } from 'astro:env/server';
-import { createZitadelMiddleware } from '@zitadel/sdk-remix/server';
+import { createRouter } from "remix/router";
+import { createZitadelMiddleware } from "@zitadel/sdk-remix/server";
 
-export const onRequest = createZitadelMiddleware({
-  url: ZITADEL_URL,
-  projectSecret: ZITADEL_PROJECT_SECRET,
-  projectId: ZITADEL_PROJECT_ID,
-  protectedRoutes: ['/admin', '/dashboard*'],
-  loginPath: '/login',
+export const router = createRouter({
+  middleware: [
+    createZitadelMiddleware({
+      url: process.env.ZITADEL_URL,
+      projectId: process.env.ZITADEL_PROJECT_ID,
+      projectSecret: process.env.ZITADEL_PROJECT_SECRET,
+      protectedRoutes: ["/profile"],
+      loginPath: "/login",
+    }),
+  ],
 });
 ```
 
-Left out, `url`, `projectSecret` and `projectId` default to the same names on `process.env`, which Astro does not fill from `.env` files.
+Left out, `url`, `projectSecret` and `projectId` fall back to the same names on `process.env`.
 
-The middleware runs on every request and does three things in one pass:
+Remix gives middleware no client address, so the direct client IP joins the `X-Forwarded-For` chain only when something installs `clientAddress` on the request context. Otherwise the platform proxy's `X-Forwarded-For` is forwarded unchanged.
 
-1. **Proxies** `/__nextgen/*` requests to the auth backend. The project secret is attached as the bearer only on the `POST /projects/{project_id}/sessions/exchange` handoff, and never reaches the browser.
-2. **Verifies** the session JWT via JWKS using the Web Crypto API and writes the result to `context.locals.zitadelAuth`.
-3. **Redirects** unauthenticated requests to `loginPath` for protected routes, with the requested path and query string in `?next=`, where `<zitadel-login>` returns after sign-in.
+## Load the elements in the browser
 
-Compose it with your own middleware through `sequence()`:
+Import the components entry once in your client entry. The import registers the custom elements, and the stores and helpers come from the same module:
 
 ```ts
-import { sequence } from 'astro:middleware';
-import { createZitadelMiddleware } from '@zitadel/sdk-remix/server';
-
-export const onRequest = sequence(createZitadelMiddleware({ /* … */ }), myOtherMiddleware);
+import "@zitadel/sdk-remix/components";
 ```
 
-The proxy path has no page, so Astro answers it from its 404 route, and the middleware takes the request there. Keep that route on demand: do not add `export const prerender = true` to `src/pages/404.astro`, because a prerendered 404 page leaves the middleware nothing to run on and `/__nextgen/*` answers 404.
+Then render the elements as plain tags in your components. Pass the project id and the proxy path:
 
-### 2. Type the auth locals
-
-`@zitadel/sdk-remix/server` augments `App.Locals` with `zitadelAuth` automatically. Make sure `src/env.d.ts` keeps the Astro client types:
-
-```ts
-/// <reference types="astro/client" />
+```tsx
+<zitadel-login
+  project-id={projectId}
+  proxy-path="/__nextgen"
+  purpose="login"
+  post-sign-in-url="/profile"
+></zitadel-login>
 ```
 
-### 3. Reading auth in a page or endpoint
+`<zitadel-session>` and `<zitadel-logout>` take the same `project-id` and `proxy-path` attributes. The proxy path must be `/__nextgen`, the path the middleware answers.
 
-```astro
----
-import { getAuth } from '@zitadel/sdk-remix/server';
+For the JSX typings of the three elements, add `@zitadel/sdk-remix/jsx` to the `types` list in
+`compilerOptions` of `tsconfig.json`:
 
-const auth = getAuth(Astro);
-if (!auth.isAuthenticated) {
-  return Astro.redirect('/login');
-}
----
-<p>Signed in as {auth.session.identifier}</p>
-```
-
-`protectedRoutes` guards every request the middleware sees, which on Astro is every on-demand page load, including a view-transition navigation, because Astro fetches the next page from the server. A prerendered page does not run the middleware, so protect only pages that render on demand.
-
-Pass only client-safe fields from `getAuth()` to an island: island props are serialized into the page, and the result of `getAuth()` carries the session token.
-
-### 4. Render the login widget
-
-The widgets are the `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>` custom elements, and `@zitadel/sdk-remix/components` registers them in the browser. Use them as plain tags in an `.astro` page and configure them in a page `<script>`, which Astro bundles and runs once per page:
-
-```astro
----
-// src/pages/login.astro
-export const prerender = false;
----
-<zitadel-login purpose="login" post-sign-in-url="/admin"></zitadel-login>
-
-<script>
-  import { configureZitadel } from '@zitadel/sdk-remix/components';
-
-  const project = configureZitadel({
-    projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID,
-    proxyPath: '/__nextgen',
-  });
-  const login = document.querySelector('zitadel-login');
-  if (login) {
-    login.project = project;
+```json
+{
+  "compilerOptions": {
+    "types": ["node", "remix/assets/types/hmr", "@zitadel/sdk-remix/jsx"]
   }
-</script>
+}
 ```
 
-To read the project id from the environment, use `import.meta.env.PUBLIC_ZITADEL_PROJECT_ID`, which Astro exposes to the browser (`zitadel project create --public-prefix PUBLIC_` writes it to `.env.local`).
+The `./jsx` entry is types-only. It declares no values, and it adds the typings of `<zitadel-login>`,
+`<zitadel-logout>` and `<zitadel-session>` to JSX.
 
-`<zitadel-session>` renders the signed-in "signed in as" card with a sign-out button, and `<zitadel-logout>` a sign-out control on its own. Give them `project` the same way. The widgets fire DOM events, `zitadel-flow-step`, `zitadel-flow-input`, `zitadel-flow-complete`, `zitadel-flow-redirect`, `zitadel-flow-error` and `zitadel-signout`, which a page listens for with `addEventListener`. Set `login.locales = businessLocales` (exported from `@zitadel/sdk-remix/components`) to show work-email copy for a business audience.
+## Read the session on the server
 
-## No hooks
-
-Astro has no component lifecycle that a hook could attach to, so this SDK has no `useSession`, `useUser` or `useMy*`, and no `ZitadelSignedIn` or `ZitadelSignedOut` components. Every other SDK reads the same state, and this SDK gives it to you in the places where Astro runs code:
-
-- On the server, in a page, endpoint or action, read the session with `getAuth(Astro)` and the signed-in user's own data with `await getMe(Astro)`. Show or hide markup with a plain `{auth.isAuthenticated && …}`.
-- In the browser, in a `<script>` or any island, read `sessionStore()` and `userStore()` from `@zitadel/sdk-remix/components`. They are the shared stores that the hooks of the other SDKs bind to. They hold one read for the whole page: every `<script>` and island that calls `sessionStore()` gets the same store, so two separate components share one request and one answer, and a sign-in or sign-out in one place shows in all of them.
-
-```astro
-<span id="who"></span>
-
-<script>
-  import { sessionStore } from '@zitadel/sdk-remix/components';
-
-  const who = document.querySelector('#who');
-  sessionStore().subscribe((snapshot) => {
-    if (who) {
-      who.textContent = snapshot.session?.display ?? '';
-    }
-  });
-</script>
-```
-
-The snapshot has `status` (`loading`, `authenticated`, `unauthenticated` or `error`), `session`, `error`, `isRefreshing` and `refresh()`, as in every SDK. Treat `loading` as unknown, not as signed out, and do not redirect on `error`.
-
-A page that manages the user's own profile reads it on the server with `getMe(Astro)` and renders it, or mounts an island of a UI framework (React, Vue, Svelte, Solid) that uses that SDK's `useMyProfile`. The two work together: they read the same session.
-
-## Signing in and signing out
-
-`signIn` and `signOut` are plain functions: call them from an event handler or any other code in the browser. On a server `signIn` throws and `signOut` rejects.
+In an action or a component that receives the router context, read the verified session with `getAuth`. It never makes a network call, because the middleware has already verified the token:
 
 ```ts
-import { signIn, signOut } from '@zitadel/sdk-remix/components';
+import { getAuth } from "@zitadel/sdk-remix/server";
 
-signIn({ redirectTo: '/reports' });
-
-await signOut({ redirectTo: '/' });
+const auth = getAuth(context);
+if (!auth.isAuthenticated) {
+  return new Response(null, { status: 302, headers: { location: "/login" } });
+}
 ```
 
-`signIn({ redirectTo, loginPath })` sends the browser to `loginPath`, which is `/login` unless you pass another, with `?next=<redirectTo>` when you pass `redirectTo`. `signOut({ redirectTo })` revokes the session in the project of `configureZitadel()` and then navigates to `redirectTo` when you pass one. `configureZitadel()` must have run on the page that calls `signOut`.
+Read the signed-in user's own data with `getMe`. It resolves to `null` when nobody is signed in, and otherwise to an object with one method per read, such as `profile()`:
 
-## Serving under a base path
+```ts
+import { getMe } from "@zitadel/sdk-remix/server";
 
-If the app is served under a base path such as `/base`, serve the proxy under the base too: set `proxyPath` to `/base/__nextgen` in the middleware and in `configureZitadel`, and put the base in front of `protectedRoutes`, `loginPath` and the widgets' `post-sign-in-url` and `post-sign-out-url`. The two `proxyPath` values must match.
+const me = await getMe(context);
+const profile = me ? await me.profile() : null;
+```
 
-## Middleware options
+## Read the session in the browser
 
-An empty `url` or `projectSecret`, whether in the options or in the environment, counts as unset and falls back to the next source and then to the default (`http://localhost:8080` for `url`). A route in `protectedRoutes` matches the raw path and the percent-decoded path, so `/%61dmin` is protected like `/admin`.
+Import `sessionStore`, `userStore`, `signIn` and `signOut` from `@zitadel/sdk-remix/components`. The stores are shared by the whole page, so every component that reads them gets the same state. Use `signIn()` and `signOut()` as plain functions for your own buttons. The hooks that read the session inside a component take the component handle as their first argument, and they are listed with their return values in the SDK's hooks reference.
 
-| Option              | Type                 | Default              | Description                                                                                    |
-| ------------------- | -------------------- | -------------------- | ---------------------------------------------------------------------------------------------- |
-| `url`               | `string`             | `ZITADEL_URL` env    | Full URL of the Zitadel auth backend. A trailing slash is ignored.                             |
-| `projectSecret`     | `string`             | `ZITADEL_PROJECT_SECRET` env | Project secret, sent as the bearer on the handoff exchange only (server-only)               |
-| `projectId`         | `string`             | `ZITADEL_PROJECT_ID`, else `PUBLIC_ZITADEL_PROJECT_ID` env | The project this app signs its users in to. A session of any other project on the server reads as signed out and keeps its cookie; with no project, no session counts |
-| `proxyPath`         | `string`             | `"/__nextgen"`       | Path prefix proxied to the auth backend                                                        |
-| `protectedRoutes`   | `string[]`           | `[]`                 | Paths requiring a valid session. Trailing `*` matches sub-paths                                |
-| `ignoredRoutes`     | `string[]`           | `[]`                 | Paths skipped entirely, with no JWT check. Trailing `*` matches sub-paths                      |
-| `loginPath`         | `string`             | `"/login"`           | Where to redirect unauthenticated users                                                        |
-| `allowedAlgorithms` | `string[]`           | `["RS256", "ES256"]` | JWT `alg` values to accept. Other algorithms are rejected before JWKS is fetched               |
-| `allowedTokenTypes` | `string[]`           | `["JWT", "at+JWT"]`  | Accepted `typ` header values (case-insensitive). Set to `[]` to disable this check             |
-| `clockSkewMs`       | `number`             | `5000`               | Clock skew tolerance in ms for `exp`, `nbf`, `iat`                                              |
-| `jwksTimeoutMs`     | `number`             | `5000`               | Timeout in ms for JWKS endpoint requests                                                        |
-| `proxyTimeoutMs`    | `number`             | `5000`               | Timeout in ms for upstream proxy requests                                                       |
-| `audience`          | `string \| string[]` | not validated        | Expected `aud` claim value(s). When omitted, audience is not checked                           |
+## Protected routes
 
-A signed-out request for a protected route is redirected with an absolute URL on the origin of the request, such as `https://app.example.com/login?next=%2Fadmin`. The proxy forwards a client's `x-forwarded-host` and `x-forwarded-proto` unchanged and sets them from the request only when the client sent none. It cannot tell a trusted CDN or load balancer from a client, and the server builds the OAuth issuer and the `Secure` decision for session cookies from those headers, so strip them at the edge when clients can reach the app directly.
+Routes listed in `protectedRoutes` redirect to `loginPath` when no session is present. The redirect carries the requested path in `next`, and the login element returns there after sign-in. If the backend cannot say whether a session is live, the route answers `503` instead of sending a signed-in user to the login page.
 
-## How JWT verification works
-
-1. Bearer token from `Authorization` header is checked first; the app's session cookie, `__Host-zitadel_session_<projectId>` (`zitadel_session_<projectId>` over plain http to a loopback host), is the fallback
-2. Tokens with an `alg` not in `allowedAlgorithms` (`RS256`, `ES256` by default) are rejected before any JWKS fetch
-3. Tokens with a `typ` not in `allowedTokenTypes` are rejected immediately
-4. The public key is fetched from `{url}/auth/keys` (JWKS) via the Web Crypto API, cached for 5 minutes per `kid`
-5. The signature is verified **before** any claim checks
-6. `iss` must be present and must equal `url`
-7. `exp` must be present and in the future (with `clockSkewMs` tolerance); `nbf` and `iat` are validated when present
-8. Opaque (non-JWT) tokens fall back to validation via `GET /projects/{project_id}/sessions/me`
-
-## Testing
-
-To test an app that uses this SDK end to end, against a real local Zitadel server, use [`@zitadel/testing`](https://github.com/zitadel/nextgen/tree/main/packages/testing#readme) ([guide](https://preview.zitadel.com/docs/guides/test-your-app)).

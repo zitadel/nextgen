@@ -10,7 +10,7 @@ import type {
   ZitadelAuthState,
   ZitadelAuthSession,
   ZitadelUnauthState,
-} from "../index";
+} from "../types";
 
 // The package ships only what its build emits, so an `exports` target the build
 // misses breaks every consumer that imports it. `test` runs after `build`.
@@ -42,7 +42,7 @@ describe("package manifest", () => {
 
   it("declares its supported peer ranges", () => {
     expect(manifest.peerDependencies).toEqual({
-      astro: "^5.0.0 || ^6.0.0 || ^7.0.0",
+      remix: "^3.5.0",
     });
   });
 });
@@ -65,10 +65,15 @@ describe("wrapper config parity", () => {
 });
 
 describe("index entry", () => {
-  // A server route imports its helpers and their types from one place, as it
-  // does with every other server SDK.
+  // The browser entry exports the hooks; the server entry answers the server reads, and a server
+  // route imports its helpers and their types from there.
+  it("exports the session and user hooks", () => {
+    expect(typeof index.useSession).toBe("function");
+    expect(typeof index.useUser).toBe("function");
+  });
+
   it("exports the types its helpers answer with", () => {
-    expectTypeOf(index.getAuth).returns.toEqualTypeOf<ZitadelAuthResult>();
+    expectTypeOf(server.getAuth).returns.toEqualTypeOf<ZitadelAuthResult>();
     expectTypeOf<ZitadelAuthState["session"]>().toEqualTypeOf<ZitadelAuthSession>();
     expectTypeOf<ZitadelUnauthState["session"]>().toEqualTypeOf<null>();
   });

@@ -1,5 +1,5 @@
 /**
- * Re-exports the API configuration helpers for the browser side of an Astro app.
+ * Re-exports the API configuration helpers for the browser side of a Remix app.
  *
  * The login and logout widgets are the custom elements that `@zitadel/sdk-remix/components`
  * registers. This entry only re-exports {@link configureZitadel} so that an app can configure the

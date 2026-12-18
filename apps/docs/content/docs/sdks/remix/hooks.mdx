@@ -1,0 +1,49 @@
+---
+title: Remix hooks
+description: The session, user and account hooks of @zitadel/sdk-remix, which take the component handle as their first argument.
+---
+
+Remix 3 components have no React lifecycle, so `@zitadel/sdk-remix` has no separate UI SDK. Its hooks use the same names as the other UI SDKs, and each one takes the component handle as its first argument. Pass the handle that your component receives, so the hook can bind the session to that component.
+
+```tsx
+import { useSession } from "@zitadel/sdk-remix/components";
+
+export function Greeting(handle: Handle) {
+  const session = useSession(handle);
+  return () => (
+    <p>{session.status === "authenticated" ? `Hello ${session.session?.display}` : "Signed out"}</p>
+  );
+}
+```
+
+## Session and user
+
+| Hook | Returns | Use it for |
+| --- | --- | --- |
+| `useSession(handle)` | `status`, `session`, `error`, `isRefreshing`, `refresh()` | Header navigation, account menus, any UI that needs the session state. |
+| `useUser(handle)` | `status`, `user`, `error`, `isRefreshing`, `refresh()` | UI that needs only the signed-in user. |
+
+The fields and status values match the other UI SDKs. `status` is `loading`, `authenticated`, `unauthenticated` or `error`. Treat `loading` as unknown, not as signed out.
+
+## Account data
+
+These hooks read the signed-in user's own data in the browser, and each returns `status`, `data`, `error` and `refresh()`.
+
+| Hook | Use it for |
+| --- | --- |
+| `useMyProfile(handle)` | An account page that shows the user's profile. |
+| `useMyUserSchema(handle)` | A profile form that follows the user's schema. |
+| `useMySessionDetails(handle)` | A page that shows how and when the user signed in. |
+| `useMySessions(handle)` | A list of the devices the user is signed in on. |
+| `useMyPasskeys(handle)` | A security page that lists the user's passkeys. |
+| `useMyIdentityLinks(handle)` | A page that lists the accounts the user signs in with. |
+| `useMyConsents(handle)` | A privacy page that lists the apps the user granted access to. |
+| `useMyPasswordState(handle)` | A security page that offers to set or change the password. |
+| `useMyAccessTokens(handle)` | A developer settings page that lists the user's tokens. |
+| `useMyTeams(handle)` | A menu or page that lists the user's teams. |
+
+## Outside a component
+
+Code that is not inside a component reads `sessionStore()` and `userStore()` from `@zitadel/sdk-remix/components`. They are the same stores the hooks bind to, so a script and a component on one page share one read.
+
+On the server, use `getAuth(context)` for the session and `getMe(context)` for the user's own data, both from `@zitadel/sdk-remix/server`. The server reads run only on the server.

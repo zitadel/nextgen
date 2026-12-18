@@ -32,6 +32,7 @@
         "@zitadel/sdk-qwik#build",
         "@zitadel/sdk-sveltekit#build",
         "@zitadel/sdk-astro#build",
+        "@zitadel/sdk-remix#build",
         "@zitadel/sdk-solid-start#build",
         "@zitadel/sdk-qwik-router#build",
         "@zitadel/sdk-tanstack-start#build",

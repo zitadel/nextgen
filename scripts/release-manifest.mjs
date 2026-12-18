@@ -105,6 +105,10 @@ export const PUBLIC_RELEASE_PACKAGES = [
     dir: "packages/sdk-astro",
   },
   {
+    name: "@zitadel/sdk-remix",
+    dir: "packages/sdk-remix",
+  },
+  {
     name: "@zitadel/sdk-solid-start",
     dir: "packages/sdk-solid-start",
   },

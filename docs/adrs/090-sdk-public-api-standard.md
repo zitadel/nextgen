@@ -67,6 +67,7 @@ for each name sits in three places that must agree: the `why` in
 | `sdk-nuxt` | `createZitadelMiddleware` | Nuxt calls these server middleware; this factory returns the h3 event handler such a file exports. |
 | `sdk-next` | `zitadelMiddleware` | Next.js runs the function that `middleware.ts` (`proxy.ts` from Next.js 16) exports, with each request. `zitadelMiddleware(request, options)` is that function and handles the request itself, so it is not a factory and has no `create`. `createProxy` is the factory. |
 | `sdk-astro` | `createZitadelMiddleware` | Astro calls this layer middleware: it is the `onRequest` export of `src/middleware.ts`, composed with `sequence()`. A factory, so `create`. |
+| `sdk-remix` | `createZitadelMiddleware` | Remix 3 runs the middleware that the router's `middleware` list holds, and this factory returns one. A factory, so `create`. |
 
 The auth reader is `getAuth(event)` in every SDK that is handed the
 framework's event or context, which is synchronous. `sdk-next` differs in
@@ -131,6 +132,8 @@ itself, so the `<zitadel-*>` elements register in the browser, and re-exports
 `businessLocales` and the widget types by name. The stores are the ones the
 hooks of every other SDK bind to, one per page, so two scripts or islands that
 read them share one read. The server reads are `getAuth` and `getMe`.
+
+`sdk-remix` has no UI SDK to re-export from either. Its hooks take the component handle as their first argument (`useSession(handle)`) and keep the names of the other UI SDKs; its `./components` entry is kind `other`, as the Astro one is.
 
 Rules that follow:
 

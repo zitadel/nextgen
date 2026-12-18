@@ -37,16 +37,14 @@ const PROCESS_ENV: Record<string, string | undefined> =
   typeof process !== "undefined" && process.env ? process.env : {};
 
 /**
- * The type of the Astro middleware that {@link createZitadelMiddleware} returns.
+ * The type of the middleware that {@link createZitadelMiddleware} returns.
  *
- * The type is declared structurally from `APIContext` instead of importing `MiddlewareHandler`, so
- * a change in how Astro types its middleware does not change this package's declarations. The
- * shape is assignable to Astro's `MiddlewareHandler`, because it accepts a `next` function that
- * takes no argument and the middleware never passes one.
+ * The type is declared structurally from the router's request context and a `next` function, so a
+ * change in how the router types its middleware does not change this package's declarations.
  *
- * Use it to type a middleware that you compose with {@link createZitadelMiddleware} through
- * `sequence()` from `astro:middleware`. The middleware returns a `Promise` of a `Response` and
- * always receives the request context and the downstream `next` function.
+ * Use it to type a middleware that you add to the router's middleware list next to
+ * {@link createZitadelMiddleware}. The middleware returns a `Promise` of a `Response` and always
+ * receives the request context and the downstream `next` function.
  *
  * @example
  * ```ts
@@ -78,7 +76,7 @@ const CONNECTION_KEY = createContextKey<ZitadelServerConnection>();
  * `x-forwarded-host` and `x-forwarded-proto` are set only when absent, which preserves the values
  * that an upstream CDN injected.
  *
- * @param context - The current Astro request context.
+ * @param context - The current Remix request context.
  * @returns A `Headers` instance that is safe to forward to the backend.
  */
 function buildUpstreamHeaders(context: RequestContext): Headers {
@@ -89,6 +87,23 @@ function buildUpstreamHeaders(context: RequestContext): Headers {
       continue;
     }
     headers.set(key, value);
+  }
+
+  // Always append the direct client IP to the X-Forwarded-For chain so the
+  // upstream auth server sees the full proxy path. We never skip this even when
+  // a chain is already present: a load balancer may have set XFF before the
+  // request reached this server, and our hop must still be recorded.
+  let clientIp: string | undefined;
+  try {
+    clientIp = (context as RequestContext & { clientAddress?: string }).clientAddress;
+  } catch {
+    // clientAddress throws when the adapter cannot resolve a client address;
+    // treat that as "no IP" rather than failing the proxy.
+    clientIp = undefined;
+  }
+  if (clientIp) {
+    const existingXff = headers.get("x-forwarded-for");
+    headers.set("x-forwarded-for", existingXff ? `${existingXff}, ${clientIp}` : clientIp);
   }
 
   if (!headers.has("x-forwarded-host")) {
@@ -117,7 +132,7 @@ function buildUpstreamHeaders(context: RequestContext): Headers {
  * supplied is preserved. A response that sets a session cookie is marked as not cacheable by a
  * shared cache.
  *
- * @param context - The current Astro request context.
+ * @param context - The current Remix request context.
  * @param authUrl - The base URL of the auth backend.
  * @param route - Where the request goes ({@link proxyRoute}).
  * @param projectId - The project id this app signs its users in to.
@@ -226,8 +241,8 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
 /**
  * Verifies the session, records the result, and either continues the request or redirects.
  *
- * The function writes the auth result to `context.locals.zitadelAuth`, and the backend and
- * project it judged the session by to `context.locals.zitadelConnection`, then continues the
+ * The function writes the auth result to the router context, and the backend and
+ * project it judged the session by to the router context, then continues the
  * request through `next`, or redirects to the login page with status `302` on a protected route
  * that has no valid session. Either way the response carries the session cookies that the verdict
  * asks for. When the backend cannot say whether the session is live, a protected route answers
@@ -241,7 +256,7 @@ interface AuthHandlerOptions extends ZitadelResolveSessionOptions {
  * attribute given in full, because the response of a page may be built after the middleware
  * returns. Responses that set a session cookie are marked as not cacheable by a shared cache.
  *
- * @param context - The current Astro request context.
+ * @param context - The current Remix request context.
  * @param next - The downstream function from the middleware.
  * @param opts - The route policy and the session verification options.
  * @returns The response to send.
@@ -313,33 +328,28 @@ async function handleAuth(
 }
 
 /**
- * Creates the Astro middleware that proxies the auth backend, verifies sessions and protects
- * routes.
+ * Creates the middleware that proxies the auth backend, verifies sessions and protects routes.
  *
  * The middleware is the server half of Zitadel sign-in. It exists so the browser only ever talks
- * to your own origin, so the project secret never leaves the server, and so every page request
- * knows whether the visitor is signed in. Create it once per app in `src/middleware.ts`, export
- * it as `onRequest`, and compose it with your own middleware through `sequence()` from
- * `astro:middleware`. Pages that Astro renders ahead of time at build do not run it, because
- * they have no request to judge, so protect only pages that render on demand.
+ * to your own origin, so the project secret never leaves the server, and so every request knows
+ * whether the visitor is signed in. Create it once per app and add it to the router's middleware
+ * list, before any route that reads the session.
  *
  * For each request the middleware, in order:
  *
- * 1. passes a prerendered page straight to `next`, because the page has no request headers or
- *    cookies at build time;
- * 2. answers `400` to any request that carries `x-zitadel-auth-token`. The header is an internal
+ * 1. answers `400` to any request that carries `x-zitadel-auth-token`. The header is an internal
  *    channel that only the SDK writes after verifying a session, so a client has no reason to send
  *    it, and refusing it outright is safer than removing it, because no framework's header
  *    mutability matters then. The check covers every route, including ignored routes and the
  *    proxy path;
- * 3. passes requests that match {@link ZitadelMiddlewareOptions.ignoredRoutes} straight to
- *    `next`, without proxying, verification or `context.locals.zitadelAuth`;
- * 4. proxies requests under {@link ZitadelMiddlewareOptions.proxyPath} to
+ * 2. passes requests that match {@link ZitadelMiddlewareOptions.ignoredRoutes} straight to
+ *    `next`, without proxying, verification or storing a result on the router context;
+ * 3. proxies requests under {@link ZitadelMiddlewareOptions.proxyPath} to
  *    {@link ZitadelMiddlewareOptions.url}, so the browser talks to the auth backend same-origin.
  *    The project secret is attached as the bearer on the `POST /sessions/exchange` handoff alone
  *    and never reaches the browser;
- * 5. verifies the session token against the server's JWKS with Web Crypto, or asks the backend
- *    about an opaque token, and stores the result in `context.locals.zitadelAuth`. On a protected
+ * 4. verifies the session token against the server's JWKS with Web Crypto, or asks the backend
+ *    about an opaque token, and stores the result on the router context. On a protected
  *    route with no session it redirects to {@link ZitadelMiddlewareOptions.loginPath} with the
  *    requested path in `?next=`, so the user returns there after signing in. When the backend
  *    cannot say whether the session is live, a protected route answers `503` instead of sending a
@@ -348,9 +358,8 @@ async function handleAuth(
  * A session counts only in the app's own project, so a session of another project on the same
  * host does not sign anyone in.
  *
- * Settings that are left out fall back to the environment. Astro fills `import.meta.env` from
- * `.env` files and not `process.env`, so read the values from `astro:env/server` or
- * `import.meta.env` and pass them in, as in the example. An empty value counts as unset. The
+ * Settings that are left out fall back to the environment. Pass the values from `process.env` in,
+ * as in the example, so the router is built from explicit settings. An empty value counts as unset. The
  * fallbacks are `ZITADEL_URL` for `url` (then `http://localhost:8080`), `ZITADEL_PROJECT_SECRET`
  * for `projectSecret`, and `ZITADEL_PROJECT_ID` and then `PUBLIC_ZITADEL_PROJECT_ID` for
  * `projectId`. Without a `projectSecret` the session handoff cannot be exchanged. The values are
@@ -360,10 +369,13 @@ async function handleAuth(
  * reads `process.env` only when `process` exists. It therefore runs on Cloudflare Workers and
  * other edge adapters.
  *
- * Naming: Astro calls this layer middleware: it is the onRequest export of src/middleware.ts and
- * is composed with sequence(), so the name ends in Middleware and the call reads export const
- * onRequest = createZitadelMiddleware(...). It is a factory, called once to return the
- * middleware, so it starts with create.
+ * Naming: Remix calls this layer middleware: it is one entry of the router's middleware list, so the
+ * name ends in Middleware and the call reads `middleware: [createZitadelMiddleware(...)]`. It is a
+ * factory, called once to return the middleware, so it starts with create.
+ *
+ * Remix gives middleware no client address, so the direct client IP joins the X-Forwarded-For chain only
+ * when something installs `clientAddress` on the request context; otherwise the platform proxy's
+ * header is forwarded unchanged.
  *
  * A signed-out request for a protected route is redirected with an absolute URL on the origin of
  * the request, such as `https://app.example.com/login?next=%2Fadmin`.
@@ -375,32 +387,26 @@ async function handleAuth(
  *
  * @param options - The middleware settings, which are all optional. `projectSecret` is the
  *   project service key, sent as the bearer on the `POST /sessions/exchange` handoff only.
- * @returns An Astro middleware of type {@link ZitadelMiddleware}.
+ * @returns A middleware of type {@link ZitadelMiddleware}.
  * @throws Error when `loginPath` is not a relative path that starts with a single `/`, because an
  *   absolute or protocol-relative URL would let the login redirect leave the app, which is an
  *   open redirect.
  * @example
  * ```ts
- * import { ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET, ZITADEL_URL } from "astro:env/server";
+ * import { createRouter } from "remix/router";
  * import { createZitadelMiddleware } from "@zitadel/sdk-remix/server";
  *
- * export const onRequest = createZitadelMiddleware({
- *   url: ZITADEL_URL,
- *   projectSecret: ZITADEL_PROJECT_SECRET,
- *   projectId: ZITADEL_PROJECT_ID,
- *   protectedRoutes: ["/admin*", "/dashboard*"],
- *   loginPath: "/login",
+ * export const router = createRouter({
+ *   middleware: [
+ *     createZitadelMiddleware({
+ *       url: process.env.ZITADEL_URL,
+ *       projectId: process.env.ZITADEL_PROJECT_ID,
+ *       projectSecret: process.env.ZITADEL_PROJECT_SECRET,
+ *       protectedRoutes: ["/admin*", "/dashboard*"],
+ *       loginPath: "/login",
+ *     }),
+ *   ],
  * });
- * ```
- * @example
- * ```ts
- * import { sequence } from "astro:middleware";
- * import { createZitadelMiddleware } from "@zitadel/sdk-remix/server";
- *
- * export const onRequest = sequence(
- *   createZitadelMiddleware({ protectedRoutes: ["/admin*"] }),
- *   myMiddleware,
- * );
  * ```
  * @see {@link getAuth}
  */
@@ -466,9 +472,9 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
  * Reads the auth state of a request inside a page, endpoint or action.
  *
  * Call it after the middleware from {@link createZitadelMiddleware} has run. The function only
- * reads `context.locals.zitadelAuth`, so it performs no verification and no network call. When
- * the middleware has not written a result, for example on a route in
- * {@link ZitadelMiddlewareOptions.ignoredRoutes} or on a prerendered page, the function returns a
+ * reads the auth result that the middleware stored on the router context, so it performs no
+ * verification and no network call. When the middleware has not written a result, for example on a
+ * route in {@link ZitadelMiddlewareOptions.ignoredRoutes}, the function returns a
  * signed-out result instead of `undefined`. The result carries the session token, so keep it on
  * the server: pass only the fields you need to a client island, because island props are
  * serialized into the page.
@@ -477,21 +483,21 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
  * handler stored on it. It reads and never creates, so it is called getAuth, and it is
  * synchronous because the framework has already handed over the context.
  *
- * @param context - The current Astro request context, which is `Astro` in a page and the
- *   argument of an endpoint.
+ * @param context - The router request context that the middleware stored the auth result on, such as
+ *   the context an action receives.
  * @returns The current {@link ZitadelAuthResult}: signed in with a session, or signed out with a `null`
  *   session.
  * @example
- * ```astro
- * ---
+ * ```ts
  * import { getAuth } from "@zitadel/sdk-remix/server";
  *
- * const auth = getAuth(Astro);
- * if (!auth.isAuthenticated) {
- *   return Astro.redirect("/login");
+ * export function profile(context) {
+ *   const auth = getAuth(context);
+ *   if (!auth.isAuthenticated) {
+ *     return new Response(null, { status: 302, headers: { location: "/login" } });
+ *   }
+ *   return new Response(`Hello ${auth.session.userId}`);
  * }
- * ---
- * <p>Hello {auth.session.userId}</p>
  * ```
  * @see {@link createZitadelMiddleware}
  */

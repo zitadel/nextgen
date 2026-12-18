@@ -12,6 +12,7 @@ export const frameworkIds = [
   "solid-start",
   "qwik-router",
   "astro",
+  "remix",
 ];
 
 /**
@@ -26,6 +27,7 @@ export const ciExcludedFrameworkIds = [
   "solid-start",
   "qwik-router",
   "astro",
+  "remix",
 ];
 
 /** The frameworks the CI fresh-app matrix runs. */
@@ -199,6 +201,16 @@ export const frameworks = [
     displayName: "Astro",
     sdkPackageDir: "packages/sdk-astro",
     publicPrefix: "PUBLIC_",
+    readyPath: "/login",
+    expectsProtectedRouteRedirect: true,
+    devServerArgs: viteDevArgs,
+  },
+  {
+    id: "remix",
+    displayName: "Remix",
+    sdkPackageDir: "packages/sdk-remix",
+    // The app reads the project id on the server, so its browser code needs no public name.
+    publicPrefix: undefined,
     readyPath: "/login",
     expectsProtectedRouteRedirect: true,
     devServerArgs: viteDevArgs,

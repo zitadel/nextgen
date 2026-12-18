@@ -1,11 +1,10 @@
 /**
  * The server middleware contract (`@zitadel/server-sdk-contract/middleware`)
- * for Astro: this file is the glue between its cases and this SDK's middleware.
+ * for Remix: this file is the glue between its cases and this SDK's middleware.
  */
 
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { APIContext, MiddlewareHandler } from "astro";
 
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 
@@ -14,42 +13,30 @@ import type { Served, ServeInit, ServeOptions } from "@zitadel/server-sdk-contra
 
 import { describeServerMiddleware } from "@zitadel/server-sdk-contract/middleware";
 
-import { createZitadelMiddleware, getAuth } from "../middleware";
+import { RequestContext } from "remix/router";
+
+import { createZitadelMiddleware, getAuth, type ZitadelMiddleware } from "../middleware";
 
 /**
- * Builds the request context Astro hands to a middleware.
+ * The key the harness installs the client address under, as `context.clientAddress`.
+ */
+const CLIENT_ADDRESS_KEY = {};
+
+/**
+ * Builds the request context Remix hands to a middleware: the request, with its cookies and headers.
  *
  * @param url - The request URL.
- * @param init - The method, headers and client address of the request.
- * @param prerendered - Whether the page is rendered at build.
- * @returns The context, with the locals it will be written to.
+ * @param init - The method and headers of the request.
+ * @returns The request context the middleware reads and writes.
  */
-function contextFor(url: string, init: ServeInit = {}, prerendered = false): APIContext {
-  const jar = new Map<string, string>();
-  for (const part of (init.headers?.cookie ?? "").split(";")) {
-    const idx = part.indexOf("=");
-    if (idx !== -1) {
-      jar.set(part.slice(0, idx).trim(), part.slice(idx + 1).trim());
-    }
+function contextFor(url: string, init: ServeInit = {}): RequestContext {
+  const context = new RequestContext(
+    new Request(url, { method: init.method ?? "GET", headers: init.headers }),
+  );
+  if (init.clientIp !== undefined) {
+    context.set(CLIENT_ADDRESS_KEY, init.clientIp, { property: "clientAddress" });
   }
-  return {
-    url: new URL(url),
-    request: new Request(url, { method: init.method ?? "GET", headers: init.headers }),
-    cookies: {
-      get: (name: string) => {
-        const value = jar.get(name);
-        return value === undefined ? undefined : { value };
-      },
-    },
-    locals: {} as Record<string, unknown>,
-    isPrerendered: prerendered,
-    get clientAddress() {
-      if (!init.clientIp) {
-        throw new Error("Could not determine clientAddress");
-      }
-      return init.clientIp;
-    },
-  } as unknown as APIContext;
+  return context;
 }
 
 async function serve(
@@ -67,7 +54,7 @@ async function serve(
     answered: continued === 0,
     status: response.status,
     headers: new Headers(response.headers),
-    auth: context.locals.zitadelAuth as ZitadelAuthResult | undefined,
+    auth: getAuth(context),
     body: await response.text(),
   };
 }
@@ -84,13 +71,15 @@ function configureProject(configured?: string, environment?: string): ServeOptio
 }
 
 async function readAuth(context: unknown): Promise<ZitadelAuthResult> {
-  return getAuth({ locals: context ?? {} } as unknown as APIContext);
+  return context instanceof RequestContext
+    ? getAuth(context)
+    : { isAuthenticated: false, session: null };
 }
 
 function expectHandlerType(): void {
   expectTypeOf(
     createZitadelMiddleware({ url: "http://localhost:4000" }),
-  ).toExtend<MiddlewareHandler>();
+  ).toExtend<ZitadelMiddleware>();
 }
 
 describeServerMiddleware({
@@ -418,29 +407,9 @@ describe("a login redirect", () => {
   });
 });
 
-describe("a prerendered page", () => {
-  it("passes to the next step without reading the request or writing the locals", async () => {
-    const context = contextFor("http://localhost:3000/admin", {}, true);
-    let continued = 0;
-
-    const response = await createZitadelMiddleware({
-      url: "http://localhost:4000",
-      projectId: "project",
-      protectedRoutes: ["/admin*"],
-    })(context, async () => {
-      continued += 1;
-      return new Response("built");
-    });
-
-    expect(continued).toBe(1);
-    expect(await response.text()).toBe("built");
-    expect(context.locals.zitadelAuth).toBeUndefined();
-  });
-});
-
 describe("getAuth", () => {
   it("answers signed out when the middleware wrote nothing", () => {
-    expect(getAuth({ locals: {} } as unknown as APIContext)).toEqual({
+    expect(getAuth(new RequestContext(new Request("http://localhost:3000/")))).toEqual({
       isAuthenticated: false,
       session: null,
     });

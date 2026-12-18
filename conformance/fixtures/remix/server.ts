@@ -3,7 +3,15 @@ import { serve } from 'remix/node-fetch-server'
 import { assets } from './app/assets.ts'
 import { router } from './app/router.ts'
 
-const port = process.env.PORT ? Number.parseInt(process.env.PORT, 10) : 44100
+// The journey starts the app with `--port N` and no PORT, the conformance lane sets PORT,
+// so a `--port` argument wins, then PORT, then the default.
+const portArgIndex = process.argv.indexOf('--port')
+const portArg = portArgIndex === -1 ? undefined : process.argv[portArgIndex + 1]
+const port = portArg
+  ? Number.parseInt(portArg, 10)
+  : process.env.PORT
+    ? Number.parseInt(process.env.PORT, 10)
+    : 44100
 const hmrProxyPort = process.env.HMR_PROXY_PORT
   ? Number.parseInt(process.env.HMR_PROXY_PORT, 10)
   : null

@@ -1,163 +1,113 @@
 ---
 name: zitadel-sdk-remix
 description: >-
-  Integrate Zitadel authentication into an existing or custom Astro app with
+  Integrate Zitadel authentication into an existing or custom Remix 3 app with
   @zitadel/sdk-remix. Use when the user wants login, logout, session handling,
-  or protected routes in an Astro app: adding the middleware, reading auth
-  state in a page or endpoint, or rendering the `<zitadel-login>` and
-  `<zitadel-session>` widgets.
+  or protected routes in a Remix app: adding the middleware to the router,
+  reading auth state in an action or component, or rendering the
+  `<zitadel-login>` and `<zitadel-session>` elements.
 ---
 
 # @zitadel/sdk-remix
 
-An Astro middleware and helpers that add Zitadel auth to an Astro app. The
-middleware proxies auth traffic same-origin under `/__nextgen`, verifies the
-session JWT via JWKS on the server, writes the result to
-`context.locals.zitadelAuth`, and redirects unauthenticated requests on
-protected routes. `/components` registers the `<zitadel-*>` widgets in the
-browser, so one package is enough.
-
 ## When to use
 
-Use this skill to wire Zitadel sign-in into an Astro app, new or existing, or to
-change a wiring that is already there. It covers the app's code. The project,
-its secret, the env files and the login configuration come from
-`zitadel project create` and `zitadel deploy`: the `zitadel-add-login` skill
-takes you through the whole job and sends you here for the Astro part.
+Use this skill when a Remix 3 app needs Zitadel sign-in: a login and register page, a sign-out
+control, a session check on the server, or a route that only signed-in users may open. The app
+renders on the server through the Remix router. Its browser code loads the Zitadel elements from
+this package.
+
+Use this skill to wire Zitadel sign-in into a Remix app, new or existing, or to check that a
+Zitadel setup in a Remix app is correct. The package README has the install steps and every
+option; read it and the package's types for exact names and props.
 
 ## Install
 
-```bash
+Peer dependency: `remix ^3.5.0`. Install the SDK with the package manager the app uses:
+
+```sh
 pnpm add @zitadel/sdk-remix@latest
 ```
 
-Peer dependency: `astro ^5.0.0 || ^6.0.0 || ^7.0.0`. The app renders pages on
-demand: `output: 'server'` with an adapter, or `export const prerender = false`
-on the pages that need a session. The middleware passes prerendered pages
-untouched.
-
-The project admits the app by its origin, so run the dev server on that port
-and keep it there: set `server: { port: 4321 }` in `astro.config.mjs` and run
-`astro dev --port 4321`, or a server that finds the port taken moves to another
-one, whose origin sign-in refuses.
+Create the project with the CLI in the app's directory. It writes `ZITADEL_URL`,
+`ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET` to `.env.local`. Use the origin of the dev
+server. Do not invent a value for any of the three.
 
 ## Integrate
 
-**1. Server middleware.** Declare the settings in `astro.config.mjs` with
-`envField`, so Astro serves them from the server-only `astro:env/server`:
-
-```js
-import { defineConfig, envField } from 'astro/config';
-
-export default defineConfig({
-  output: 'server',
-  env: {
-    schema: {
-      ZITADEL_URL: envField.string({ context: 'server', access: 'secret' }),
-      ZITADEL_PROJECT_SECRET: envField.string({ context: 'server', access: 'secret' }),
-      ZITADEL_PROJECT_ID: envField.string({ context: 'server', access: 'secret' }),
-    },
-  },
-});
-```
-
-Then create or extend `src/middleware.ts`:
+**1. Asset server.** Allow the SDK's package and define `process.env.NODE_ENV` for browser code
+in the `createAssetServer` configuration. The browser needs the package to load the elements:
 
 ```ts
-import { ZITADEL_PROJECT_ID, ZITADEL_PROJECT_SECRET, ZITADEL_URL } from 'astro:env/server';
-import { createZitadelMiddleware } from '@zitadel/sdk-remix/server';
+allowPackages: ['remix', '@zitadel/sdk-remix'],
+scripts: {
+  define: { 'process.env.NODE_ENV': JSON.stringify(nodeEnv) },
+},
+```
 
-export const onRequest = createZitadelMiddleware({
-  url: ZITADEL_URL,
-  projectSecret: ZITADEL_PROJECT_SECRET,
-  projectId: ZITADEL_PROJECT_ID,
-  protectedRoutes: ['/admin', '/dashboard*'], // trailing * matches sub-paths
+**2. Middleware.** Create the middleware once and put it in the router's `middleware` list, before
+any route that reads the session. Read the three settings from `process.env`:
+
+```ts
+createZitadelMiddleware({
+  url: process.env.ZITADEL_URL,
+  projectId: process.env.ZITADEL_PROJECT_ID,
+  projectSecret: process.env.ZITADEL_PROJECT_SECRET,
+  protectedRoutes: ['/profile'],
   loginPath: '/login',
-});
+}),
 ```
 
-Do not read them from `process.env`: Astro never puts `.env` files there.
-Compose with other middleware via `sequence()` from `astro:middleware`.
-Sessions count only in the app's own project: `projectId`, else
-`ZITADEL_PROJECT_ID`, else `PUBLIC_ZITADEL_PROJECT_ID`. With none set, nobody is
-signed in.
+**3. Client entry.** Import the components entry once in the client entry, so the elements
+register in the browser:
 
-**2. Read auth server-side** with `getAuth(Astro)` in a page or endpoint, and
-pass only client-safe fields to an island, never the raw token:
-
-```astro
----
-import { getAuth } from '@zitadel/sdk-remix/server';
-
-const auth = getAuth(Astro);
-if (!auth.isAuthenticated) {
-  return Astro.redirect('/login');
-}
----
-<p>{auth.session.identifier}</p>
+```ts
+import '@zitadel/sdk-remix/components'
 ```
 
-`getMe(Astro)` reads the signed-in user's own data (`profile()` and the other
-reads) on the server.
+**4. Elements.** Render the elements as plain tags in JSX, passing the project id and the proxy
+path `/__nextgen`:
 
-**3. Render the widgets.** Use `<zitadel-login>`, `<zitadel-session>` and
-`<zitadel-logout>` as plain tags, and configure them in a page `<script>`,
-importing `@zitadel/sdk-remix/components`, which registers the elements:
-
-```astro
-<zitadel-login purpose="login" post-sign-in-url="/admin"></zitadel-login>
-
-<script>
-  import { configureZitadel } from '@zitadel/sdk-remix/components';
-
-  const project = configureZitadel({
-    projectId: import.meta.env.PUBLIC_ZITADEL_PROJECT_ID,
-    proxyPath: '/__nextgen',
-  });
-  const login = document.querySelector('zitadel-login');
-  if (login) {
-    login.project = project;
-  }
-</script>
+```tsx
+<zitadel-login
+  project-id={projectId}
+  proxy-path="/__nextgen"
+  purpose="login"
+  post-sign-in-url="/profile"
+></zitadel-login>
 ```
 
-**4. No hooks.** Astro has no component lifecycle, so there is no `useSession`, `useUser`,
-`useMy*`, `ZitadelSignedIn` or `ZitadelSignedOut`. Read the session on the
-server with `getAuth(Astro)` and render conditionally. In the browser, call
-`sessionStore()` and `userStore()` from `@zitadel/sdk-remix/components` in any
-`<script>` or island: they are one shared store for the whole page, so two
-separate components that read it share one request and one answer, and a
-sign-in or sign-out shows in both. `snapshot.status` is `loading`,
-`authenticated`, `unauthenticated` or `error`; `loading` means unknown and
-`error` means no answer yet, so never redirect on `error`.
+**5. Read auth on the server.** In an action, use `getAuth(context)` with the router context. It
+reads what the middleware already verified and makes no network call. Use `getMe(context)` for the
+signed-in user's own data, which resolves to `null` when nobody is signed in.
+
+**6. Read auth in the browser.** Import `sessionStore`, `userStore`, `signIn` and `signOut` from
+`@zitadel/sdk-remix/components`. The hooks take the component handle as their first argument.
 
 ## Widget props and events
 
-`<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>` take their settings as attributes in kebab-case (`purpose`, `post-sign-in-url`, `post-sign-out-url`) and as properties for objects (`project`, `locales`). Their events are DOM events: `zitadel-flow-step`, `zitadel-flow-input`, `zitadel-flow-complete`, `zitadel-flow-redirect`, `zitadel-flow-error` and `zitadel-signout`, which a script listens for with `addEventListener`. The types are exported from `@zitadel/sdk-remix/components`.
+The elements are `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>`. Their attributes
+and events are in the package README and in `components.ts` types. Do not guess an attribute name.
+Pass `project-id` and `proxy-path` to each element that talks to Zitadel.
+
+**JSX typings.** Add `@zitadel/sdk-remix/jsx` to the `types` list in `compilerOptions` of
+`tsconfig.json`. The entry is types-only: it declares the JSX typings of the three elements and no values.
 
 ## Read these, don't guess
 
-The package README at `node_modules/@zitadel/sdk-remix/README.md` and the
-`.d.ts` types under `dist/` (start at `dist/server.d.ts` and
-`dist/components.d.ts`) are authoritative and versioned with the installed
-package, so read them before wiring anything and let them override anything
-remembered. This skill teaches the pattern, not a full catalog of options or the
-shared JWT-verification pipeline (that lives in `@zitadel/sdk-core`).
+- The package README: install, setup and every option.
+- `src/components.ts` and `src/server.ts`: the exact exports and their types.
+- The package's `public-api.json`: which names each entry must export.
 
 ## Gotchas
 
-- **Signing in and out from your own UI.** Call `signIn()` and `signOut()` from
-  `@zitadel/sdk-remix/components` in an event handler in the browser. Do not
-  build the login URL or call the sessions API by hand.
-- **Import the browser entry only in a `<script>` or island.** `/server` and
-  `/client` load on edge runtimes and export no widgets; `/components` registers
-  custom elements and belongs in the browser.
-- **Set `project` as an element property in a script.** Server-rendered markup
-  cannot carry an object, so the page `<script>` assigns it.
-- **Never prerender `src/pages/404.astro`.** The proxy path has no page, so Astro answers it
-  from its 404 route and the middleware runs there; a prerendered 404 page leaves
-  `/__nextgen/*` answering 404.
-- **Prerendered pages are not protected.** They have no request when Astro builds
-  them, so the middleware skips them; protect only on-demand pages.
-- **Keep `App.Locals` declared.** The package merges `zitadelAuth` into it, so
-  `src/env.d.ts` must keep `/// <reference types="astro/client" />`.
+- **Never read the project secret in the browser.** It belongs in the server middleware only.
+- **Import the components entry once.** A second import adds nothing, and a missing one leaves
+  the elements unregistered.
+- **Client address.** Remix gives middleware no client address, so the direct client IP joins `X-Forwarded-For` only when something installs `clientAddress` on the request context; otherwise the platform proxy's header is forwarded unchanged.
+- **Keep the proxy path at `/__nextgen`.** The middleware answers that path, so the elements must
+  point at it.
+- **Pass `project-id` to every element.** Without it the element has no project to sign in to.
+- **Do not put the middleware after a route that reads the session.** The route would see no
+  verified session.
+- **Keep `.env.local` out of source control.** It holds the project secret.

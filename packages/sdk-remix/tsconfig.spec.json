@@ -3,7 +3,9 @@
   "compilerOptions": {
     "rootDir": ".",
     "noEmit": true,
-    "types": ["node", "vitest", "vitest/globals", "vitest/importMeta"]
+    "types": ["node", "vitest", "vitest/globals", "vitest/importMeta"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "remix/component"
   },
   "include": [
     "*.config.mts",

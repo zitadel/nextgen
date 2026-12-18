@@ -22,6 +22,7 @@ test("the CI matrix skips the meta-frameworks, which the conformance lane covers
     "solid-start",
     "qwik-router",
     "astro",
+    "remix",
   ]);
   assert.deepEqual(ciFrameworkIds, [
     "next",
@@ -56,6 +57,7 @@ test("framework registry lists every CLI journey target", () => {
       "solid-start",
       "qwik-router",
       "astro",
+      "remix",
     ],
   );
   assert.deepEqual(
@@ -85,6 +87,7 @@ test.each([
   ["solid-start", "VITE_"],
   ["qwik-router", "PUBLIC_"],
   ["astro", "PUBLIC_"],
+  ["remix", undefined],
 ])("framework registry gives %s the public prefix %s", (id, expected) => {
   assert.equal(frameworkForId(id).publicPrefix, expected);
 });
@@ -100,6 +103,7 @@ test.each([
   ["solid-start", true],
   ["qwik-router", true],
   ["astro", true],
+  ["remix", true],
   ["react", false],
   ["vue", false],
   ["angular", false],

@@ -99,7 +99,7 @@ drives the real login flow headlessly (the same Flow API the login UI renders),
 and injects the resulting session cookie into a dedicated browser context. It
 injects it under both names a session cookie can have on an app's origin, so it
 works for any app. Behind a server SDK (Next.js, Nuxt, SvelteKit, SolidStart,
-TanStack Start, Qwik Router, Astro), and behind the dev proxy an SPA's SDK docs show, the session is in `sessionCookieName(projectId, url)`,
+TanStack Start, Qwik Router, Astro, Remix), and behind the dev proxy an SPA's SDK docs show, the session is in `sessionCookieName(projectId, url)`,
 `__Host-zitadel_session_<projectId>`, so that the apps and the Console on one
 host each keep their own. Behind a proxy that passes the server's cookie
 through, it is the server's, `browserSessionCookieName(url)`:

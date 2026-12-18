@@ -3,20 +3,33 @@
     ".": {
       "source": "src/index.ts",
       "kind": "other",
+      "session": {
+        "name": "useSession",
+        "why": "Remix has no hooks, so a Remix component receives a handle and this hook takes it as its first argument. It returns a snapshot that the shared session subscription updates, so reading session.status during render stays current, and the name keeps the use prefix that the other UI SDKs share."
+      },
+      "user": {
+        "name": "useUser",
+        "why": "Remix has no hooks, so a Remix component receives a handle and this hook takes it as its first argument. It returns a snapshot that the shared session subscription updates, so reading user.status during render stays current, and the name keeps the use prefix that the other UI SDKs share."
+      },
       "extras": [
-        "ZitadelAuthResult",
-        "ZitadelAuthState",
-        "ZitadelClientAuthResult",
-        "ZitadelUnauthState",
-        "ZitadelAuthSession",
-        "ZitadelConfig",
-        "ZitadelMiddlewareOptions",
-        "ZitadelProject",
+        "ZitadelRemixHandle",
+        "ZitadelSessionResult",
+        "ZitadelUserResult",
         "configureZitadel",
-        "createZitadelMiddleware",
         "getApi",
-        "getAuth",
-        "getZitadelConfig"
+        "getZitadelConfig",
+        "ZitadelConfig",
+        "ZitadelProject",
+        "useMyProfile",
+        "useMyUserSchema",
+        "useMySessionDetails",
+        "useMySessions",
+        "useMyPasskeys",
+        "useMyIdentityLinks",
+        "useMyConsents",
+        "useMyPasswordState",
+        "useMyAccessTokens",
+        "useMyTeams"
       ]
     },
     "./server": {
@@ -24,7 +37,7 @@
       "kind": "server",
       "handler": {
         "name": "createZitadelMiddleware",
-        "why": "Astro calls this layer middleware: it is the onRequest export of src/middleware.ts and is composed with sequence(), so the name ends in Middleware and the call reads export const onRequest = createZitadelMiddleware(...). It is a factory, called once to return the middleware, so it starts with create."
+        "why": "Remix calls this layer middleware: it is the function a Remix app composes into its request handler, and the name ends in Middleware. It is a factory, called once to return the middleware, so it starts with create."
       },
       "authReader": {
         "name": "getAuth",
@@ -73,6 +86,11 @@
         "signOut",
         "userStore"
       ]
+    },
+    "./jsx": {
+      "source": "src/jsx.d.ts",
+      "kind": "other",
+      "extras": []
     }
   }
 }

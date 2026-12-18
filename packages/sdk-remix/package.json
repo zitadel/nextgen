@@ -1,7 +1,7 @@
 {
   "name": "@zitadel/sdk-remix",
   "version": "0.11.0",
-  "description": "Astro middleware and helpers for Zitadel",
+  "description": "Remix hooks, middleware and helpers for Zitadel",
   "homepage": "https://github.com/zitadel/nextgen/tree/main/packages/sdk-remix#readme",
   "bugs": {
     "url": "https://github.com/zitadel/nextgen/issues"
@@ -33,6 +33,9 @@
       "types": "./dist/components.d.ts",
       "import": "./dist/components.js",
       "default": "./dist/components.js"
+    },
+    "./jsx": {
+      "types": "./dist/jsx.d.ts"
     }
   },
   "files": [
@@ -64,9 +67,11 @@
     "@vitest/browser": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "@zitadel/api": "workspace:*",
     "@zitadel/api-mock": "workspace:*",
     "@zitadel/server-sdk-contract": "workspace:*",
     "@zitadel/vitest-config": "workspace:*",
+    "msw": "catalog:",
     "remix": "^3.5.0",
     "playwright": "catalog:",
     "typescript": "catalog:",

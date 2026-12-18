@@ -1,13 +1,13 @@
 /**
- * The browser entry of `@zitadel/sdk-remix`, for a page `<script>` or a client island.
+ * The browser entry of `@zitadel/sdk-remix`, for the client side of a Remix app.
  *
  * Importing this entry registers the `<zitadel-login>`, `<zitadel-logout>` and `<zitadel-session>`
- * custom elements, so an `.astro` page uses them as plain tags. Astro has no component lifecycle
- * that a hook could attach to, so this SDK has no `useSession` or `useMyProfile`. The session is
- * read from {@link sessionStore} and {@link userStore} instead, which are shared stores: every
- * `<script>` and island on the page that reads one reads the same state, and a sign-in or sign-out
- * in one place shows in all of them. On the server, a page reads the session with `getAuth` and
- * `getMe` from `@zitadel/sdk-remix/server`.
+ * custom elements, so a component renders them as plain tags. Outside a component, the session is read
+ * from {@link sessionStore} and {@link userStore}. Those are shared stores: every component on the page
+ * that reads one reads the same state, and a sign-in or sign-out in one place shows in all of them.
+ * Inside a component, the hooks from the package root take the component handle as their first
+ * argument. On the server, a route reads the session with `getAuth` and `getMe` from
+ * `@zitadel/sdk-remix/server`.
  *
  * Call {@link configureZitadel} before the elements connect, or give each element a `project`.
  * This entry is separate from the server entry on purpose. The server entry has to load on edge
@@ -15,15 +15,19 @@
  * server bundle.
  *
  * @example
- * ```astro
- * <zitadel-login id="login"></zitadel-login>
+ * ```tsx
+ * import "@zitadel/sdk-remix/components";
  *
- * <script>
- *   import { configureZitadel } from "@zitadel/sdk-remix/components";
- *
- *   const project = configureZitadel({ projectId: "…" });
- *   document.querySelector("zitadel-login").project = project;
- * </script>
+ * export function SignIn({ projectId }: { projectId: string }) {
+ *   return (
+ *     <zitadel-login
+ *       project-id={projectId}
+ *       proxy-path="/__nextgen"
+ *       purpose="login"
+ *       post-sign-in-url="/profile"
+ *     ></zitadel-login>
+ *   );
+ * }
  * ```
  *
  * @module
@@ -85,6 +89,11 @@ export type {
 export { signIn, signOut } from "@zitadel/sdk-core/session";
 export type { ZitadelSignInOptions, ZitadelSignOutOptions } from "@zitadel/sdk-core/session";
 
-/** The shared signed-in user read, re-exported by name. Browser only, like the session read. */
+/**
+ * The shared signed-in user read, re-exported by name.
+ *
+ * It reads the signed-in user in the browser only, like the session read. Use it in a component
+ * that shows the user's name or avatar; the server reads the same user with `getMe`.
+ */
 export { userStore } from "@zitadel/sdk-core/session";
 export type { ZitadelUserSnapshot, ZitadelUserStore } from "@zitadel/sdk-core/session";

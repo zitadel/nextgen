@@ -10,6 +10,7 @@
     "qwik-router",
     "tanstack-start",
     "astro",
+    "remix",
     "---SPA frameworks---",
     "react",
     "vue",
