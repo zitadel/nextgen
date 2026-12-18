@@ -15,7 +15,7 @@
  * server bundle.
  *
  * @example
- * ```astro
+ * ```html
  * <zitadel-login id="login"></zitadel-login>
  *
  * <script>

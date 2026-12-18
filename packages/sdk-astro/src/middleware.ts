@@ -531,7 +531,7 @@ export function createZitadelMiddleware(options: ZitadelMiddlewareOptions = {}):
  * @returns The current {@link ZitadelAuthResult}: signed in with a session, or signed out with a `null`
  *   session.
  * @example
- * ```astro
+ * ```html
  * ---
  * import { getAuth } from "@zitadel/sdk-astro/server";
  *

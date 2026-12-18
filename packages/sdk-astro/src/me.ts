@@ -25,7 +25,7 @@ import { getAuth } from "./middleware.js";
  * @returns The signed-in user's reads, or `null` when nobody is signed in.
  *
  * @example
- * ```astro
+ * ```html
  * ---
  * import { getMe } from "@zitadel/sdk-astro/server";
  *
