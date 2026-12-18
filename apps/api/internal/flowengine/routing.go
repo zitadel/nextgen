@@ -201,6 +201,7 @@ type dispatchResult struct {
 // challenges are submitted. Identifier precedes Password because the
 // auth-attempt domain requires the user to be identified first.
 var challengeDispatchOrder = []domain.FlowFieldChallenge{
+	domain.FlowFieldChallengeInvitation,
 	domain.FlowFieldChallengeIdentifier,
 	domain.FlowFieldChallengePassword,
 }
@@ -289,6 +290,36 @@ func (r *Runtime) dispatchChallenges(pc *processCtx, resolved domain.FlowResolve
 			if state.CurrentPurpose == domain.FlowDefinitionPurposeRegister {
 				return dispatchResult{Outcome: domain.FlowImplicitOutcomeUserAlreadyExists}, nil
 			}
+		case domain.FlowFieldChallengeInvitation:
+			// The redeem token is checked, not stored: [mergeCollected] may
+			// have banked it; drop it so later steps never see the secret.
+			delete(state.CollectedData.AuthMethods, domain.AuthMethodInvitation)
+			userID, err := r.authAttempts.SubmitInvitation(ctx, SubmitInvitationInput{
+				ProjectID:     state.ProjectID,
+				AttemptID:     state.AuthAttemptID,
+				Token:         value,
+				UserSchemaURL: state.UserSchemaURL,
+			})
+			// A later step resubmits the hidden token after this attempt
+			// already set a credential. The link is fine; keep the user.
+			if errors.Is(err, domain.ErrAuthAttemptInvitationReplay) {
+				continue
+			}
+			if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) ||
+				errors.Is(err, domain.ErrInvitationNotFound()) ||
+				errors.Is(err, domain.ErrInvitationNotPending()) ||
+				errors.Is(err, domain.ErrAuthAttemptInvalidRequest()) ||
+				errors.Is(err, domain.ErrInvitationUserAlreadyActive()) ||
+				errors.Is(err, domain.ErrInvitationUserNotActive()) ||
+				errors.Is(err, domain.ErrInvitationInviterNotAdmin()) ||
+				errors.Is(err, domain.ErrInvitationProjectUnclaimed()) {
+				clearUserBoundState(state)
+				return dispatchResult{StepError: domain.FlowStepFailed(StepErrorInvalidInvitation, err)}, nil
+			}
+			if err != nil {
+				return dispatchResult{}, fmt.Errorf("flow state machine: submit invitation: %w", err)
+			}
+			recordResolvedUser(state, userID)
 		case domain.FlowFieldChallengePassword:
 			if state.CurrentPurpose != domain.FlowDefinitionPurposeLogin {
 				continue

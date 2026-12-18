@@ -7,6 +7,7 @@ content:
         - $ref: '../../../../components/schemas/errors/att-not_found.yaml'
         - $ref: '../../../../components/schemas/errors/dep-not_found.yaml'
         - $ref: '../../../../components/schemas/errors/flow-not_found.yaml'
+        - $ref: '../../../../components/schemas/errors/inv-not_found.yaml'
         - $ref: '../../../../components/schemas/errors/rel-not_found.yaml'
         - $ref: '../../../../components/schemas/errors/user-not_found.yaml'
       discriminator:
@@ -15,6 +16,7 @@ content:
           att.not_found: '../../../../components/schemas/errors/att-not_found.yaml'
           dep.not_found: '../../../../components/schemas/errors/dep-not_found.yaml'
           flow.not_found: '../../../../components/schemas/errors/flow-not_found.yaml'
+          inv.not_found: '../../../../components/schemas/errors/inv-not_found.yaml'
           rel.not_found: '../../../../components/schemas/errors/rel-not_found.yaml'
           user.not_found: '../../../../components/schemas/errors/user-not_found.yaml'
     examples:
@@ -24,6 +26,8 @@ content:
         $ref: '../../../../components/examples/errors/dep-not_found.yaml'
       flow.not_found:
         $ref: '../../../../components/examples/errors/flow-not_found.yaml'
+      inv.not_found:
+        $ref: '../../../../components/examples/errors/inv-not_found.yaml'
       rel.not_found:
         $ref: '../../../../components/examples/errors/rel-not_found.yaml'
       user.not_found:

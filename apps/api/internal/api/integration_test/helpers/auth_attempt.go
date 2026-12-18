@@ -31,6 +31,7 @@ func (h *Harness) EnsureAuthAttemptService(t testing.TB) service.AuthAttemptServ
 			h.EnsureProjectHashers(t),
 			h.ensureHasher(t),
 			requirements,
+			h.EnsureInvitationService(t),
 		)
 	}
 	return h.authAttemptService.value

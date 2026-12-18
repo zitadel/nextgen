@@ -12,6 +12,9 @@ content:
         - $ref: '../../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
         - $ref: '../../../../components/schemas/errors/flow-restart_required.yaml'
         - $ref: '../../../../components/schemas/errors/flow-sso_user_schema_mismatch.yaml'
+        - $ref: '../../../../components/schemas/errors/inv-project_unclaimed.yaml'
+        - $ref: '../../../../components/schemas/errors/inv-user_already_active.yaml'
+        - $ref: '../../../../components/schemas/errors/inv-user_not_active.yaml'
         - $ref: '../../../../components/schemas/errors/proj-last_owner.yaml'
         - $ref: '../../../../components/schemas/errors/rel-not_deployed.yaml'
         - $ref: '../../../../components/schemas/errors/rel-revoked.yaml'
@@ -29,6 +32,9 @@ content:
           att.unmet_authentication_requirements: '../../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
           flow.restart_required: '../../../../components/schemas/errors/flow-restart_required.yaml'
           flow.sso_user_schema_mismatch: '../../../../components/schemas/errors/flow-sso_user_schema_mismatch.yaml'
+          inv.project_unclaimed: '../../../../components/schemas/errors/inv-project_unclaimed.yaml'
+          inv.user_already_active: '../../../../components/schemas/errors/inv-user_already_active.yaml'
+          inv.user_not_active: '../../../../components/schemas/errors/inv-user_not_active.yaml'
           proj.last_owner: '../../../../components/schemas/errors/proj-last_owner.yaml'
           rel.not_deployed: '../../../../components/schemas/errors/rel-not_deployed.yaml'
           rel.revoked: '../../../../components/schemas/errors/rel-revoked.yaml'
@@ -52,6 +58,12 @@ content:
         $ref: '../../../../components/examples/errors/flow-restart_required.yaml'
       flow.sso_user_schema_mismatch:
         $ref: '../../../../components/examples/errors/flow-sso_user_schema_mismatch.yaml'
+      inv.project_unclaimed:
+        $ref: '../../../../components/examples/errors/inv-project_unclaimed.yaml'
+      inv.user_already_active:
+        $ref: '../../../../components/examples/errors/inv-user_already_active.yaml'
+      inv.user_not_active:
+        $ref: '../../../../components/examples/errors/inv-user_not_active.yaml'
       proj.last_owner:
         $ref: '../../../../components/examples/errors/proj-last_owner.yaml'
       rel.not_deployed:

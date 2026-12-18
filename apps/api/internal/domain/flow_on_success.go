@@ -6,6 +6,11 @@ type FlowOnSuccessSpec struct {
 	// Manifest lists the credential kinds the mutation establishes; each must
 	// be collected on the step or upstream.
 	Manifest []FlowFieldChallenge
+	// Requires lists proof kinds that must already be collected on the step or
+	// upstream before the mutation may run. Distinct from Manifest: these are
+	// not credentials the mutation establishes (e.g. invitation redeem for
+	// invite-only reset_credential).
+	Requires []FlowFieldChallenge
 	// SpendsSignupProof marks a mutation that creates a user from the submitted
 	// values: the step announces the sign-up gate and its submission carries the proof.
 	SpendsSignupProof bool
@@ -22,6 +27,12 @@ var flowOnSuccessSpecs = map[FlowOnSuccess]FlowOnSuccessSpec{
 	},
 	FlowOnSuccessCreateUserWithSso: {
 		ProviderIdentity: true,
+	},
+	// Invite-only until recovery ships its own proof: password on the step,
+	// invitation redeem upstream (publish-time Requires catches a broken def).
+	FlowOnSuccessResetCredential: {
+		Manifest: []FlowFieldChallenge{FlowFieldChallengePassword},
+		Requires: []FlowFieldChallenge{FlowFieldChallengeInvitation},
 	},
 }
 

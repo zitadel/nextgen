@@ -20360,6 +20360,8 @@ type CompleteMyPasskeyRegistrationNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         CompleteMyPasskeyRegistrationNotFoundType
 	AttNotFound  AttNotFound
+	InvNotFound  InvNotFound
+	SchNotFound  SchNotFound
 	UserNotFound UserNotFound
 }
 
@@ -20369,12 +20371,24 @@ type CompleteMyPasskeyRegistrationNotFoundType string
 // Possible values for CompleteMyPasskeyRegistrationNotFoundType.
 const (
 	AttNotFoundCompleteMyPasskeyRegistrationNotFound  CompleteMyPasskeyRegistrationNotFoundType = "att.not_found"
+	InvNotFoundCompleteMyPasskeyRegistrationNotFound  CompleteMyPasskeyRegistrationNotFoundType = "inv.not_found"
+	SchNotFoundCompleteMyPasskeyRegistrationNotFound  CompleteMyPasskeyRegistrationNotFoundType = "sch.not_found"
 	UserNotFoundCompleteMyPasskeyRegistrationNotFound CompleteMyPasskeyRegistrationNotFoundType = "user.not_found"
 )
 
 // IsAttNotFound reports whether CompleteMyPasskeyRegistrationNotFound is AttNotFound.
 func (s CompleteMyPasskeyRegistrationNotFound) IsAttNotFound() bool {
 	return s.Type == AttNotFoundCompleteMyPasskeyRegistrationNotFound
+}
+
+// IsInvNotFound reports whether CompleteMyPasskeyRegistrationNotFound is InvNotFound.
+func (s CompleteMyPasskeyRegistrationNotFound) IsInvNotFound() bool {
+	return s.Type == InvNotFoundCompleteMyPasskeyRegistrationNotFound
+}
+
+// IsSchNotFound reports whether CompleteMyPasskeyRegistrationNotFound is SchNotFound.
+func (s CompleteMyPasskeyRegistrationNotFound) IsSchNotFound() bool {
+	return s.Type == SchNotFoundCompleteMyPasskeyRegistrationNotFound
 }
 
 // IsUserNotFound reports whether CompleteMyPasskeyRegistrationNotFound is UserNotFound.
@@ -20400,6 +20414,48 @@ func (s CompleteMyPasskeyRegistrationNotFound) GetAttNotFound() (v AttNotFound, 
 func NewAttNotFoundCompleteMyPasskeyRegistrationNotFound(v AttNotFound) CompleteMyPasskeyRegistrationNotFound {
 	var s CompleteMyPasskeyRegistrationNotFound
 	s.SetAttNotFound(v)
+	return s
+}
+
+// SetInvNotFound sets CompleteMyPasskeyRegistrationNotFound to InvNotFound.
+func (s *CompleteMyPasskeyRegistrationNotFound) SetInvNotFound(v InvNotFound) {
+	s.Type = InvNotFoundCompleteMyPasskeyRegistrationNotFound
+	s.InvNotFound = v
+}
+
+// GetInvNotFound returns InvNotFound and true boolean if CompleteMyPasskeyRegistrationNotFound is InvNotFound.
+func (s CompleteMyPasskeyRegistrationNotFound) GetInvNotFound() (v InvNotFound, ok bool) {
+	if !s.IsInvNotFound() {
+		return v, false
+	}
+	return s.InvNotFound, true
+}
+
+// NewInvNotFoundCompleteMyPasskeyRegistrationNotFound returns new CompleteMyPasskeyRegistrationNotFound from InvNotFound.
+func NewInvNotFoundCompleteMyPasskeyRegistrationNotFound(v InvNotFound) CompleteMyPasskeyRegistrationNotFound {
+	var s CompleteMyPasskeyRegistrationNotFound
+	s.SetInvNotFound(v)
+	return s
+}
+
+// SetSchNotFound sets CompleteMyPasskeyRegistrationNotFound to SchNotFound.
+func (s *CompleteMyPasskeyRegistrationNotFound) SetSchNotFound(v SchNotFound) {
+	s.Type = SchNotFoundCompleteMyPasskeyRegistrationNotFound
+	s.SchNotFound = v
+}
+
+// GetSchNotFound returns SchNotFound and true boolean if CompleteMyPasskeyRegistrationNotFound is SchNotFound.
+func (s CompleteMyPasskeyRegistrationNotFound) GetSchNotFound() (v SchNotFound, ok bool) {
+	if !s.IsSchNotFound() {
+		return v, false
+	}
+	return s.SchNotFound, true
+}
+
+// NewSchNotFoundCompleteMyPasskeyRegistrationNotFound returns new CompleteMyPasskeyRegistrationNotFound from SchNotFound.
+func NewSchNotFoundCompleteMyPasskeyRegistrationNotFound(v SchNotFound) CompleteMyPasskeyRegistrationNotFound {
+	var s CompleteMyPasskeyRegistrationNotFound
+	s.SetSchNotFound(v)
 	return s
 }
 
@@ -21365,6 +21421,7 @@ type CompleteUserPasskeyRegistrationNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         CompleteUserPasskeyRegistrationNotFoundType
 	AttNotFound  AttNotFound
+	InvNotFound  InvNotFound
 	UserNotFound UserNotFound
 }
 
@@ -21374,12 +21431,18 @@ type CompleteUserPasskeyRegistrationNotFoundType string
 // Possible values for CompleteUserPasskeyRegistrationNotFoundType.
 const (
 	AttNotFoundCompleteUserPasskeyRegistrationNotFound  CompleteUserPasskeyRegistrationNotFoundType = "att.not_found"
+	InvNotFoundCompleteUserPasskeyRegistrationNotFound  CompleteUserPasskeyRegistrationNotFoundType = "inv.not_found"
 	UserNotFoundCompleteUserPasskeyRegistrationNotFound CompleteUserPasskeyRegistrationNotFoundType = "user.not_found"
 )
 
 // IsAttNotFound reports whether CompleteUserPasskeyRegistrationNotFound is AttNotFound.
 func (s CompleteUserPasskeyRegistrationNotFound) IsAttNotFound() bool {
 	return s.Type == AttNotFoundCompleteUserPasskeyRegistrationNotFound
+}
+
+// IsInvNotFound reports whether CompleteUserPasskeyRegistrationNotFound is InvNotFound.
+func (s CompleteUserPasskeyRegistrationNotFound) IsInvNotFound() bool {
+	return s.Type == InvNotFoundCompleteUserPasskeyRegistrationNotFound
 }
 
 // IsUserNotFound reports whether CompleteUserPasskeyRegistrationNotFound is UserNotFound.
@@ -21405,6 +21468,27 @@ func (s CompleteUserPasskeyRegistrationNotFound) GetAttNotFound() (v AttNotFound
 func NewAttNotFoundCompleteUserPasskeyRegistrationNotFound(v AttNotFound) CompleteUserPasskeyRegistrationNotFound {
 	var s CompleteUserPasskeyRegistrationNotFound
 	s.SetAttNotFound(v)
+	return s
+}
+
+// SetInvNotFound sets CompleteUserPasskeyRegistrationNotFound to InvNotFound.
+func (s *CompleteUserPasskeyRegistrationNotFound) SetInvNotFound(v InvNotFound) {
+	s.Type = InvNotFoundCompleteUserPasskeyRegistrationNotFound
+	s.InvNotFound = v
+}
+
+// GetInvNotFound returns InvNotFound and true boolean if CompleteUserPasskeyRegistrationNotFound is InvNotFound.
+func (s CompleteUserPasskeyRegistrationNotFound) GetInvNotFound() (v InvNotFound, ok bool) {
+	if !s.IsInvNotFound() {
+		return v, false
+	}
+	return s.InvNotFound, true
+}
+
+// NewInvNotFoundCompleteUserPasskeyRegistrationNotFound returns new CompleteUserPasskeyRegistrationNotFound from InvNotFound.
+func NewInvNotFoundCompleteUserPasskeyRegistrationNotFound(v InvNotFound) CompleteUserPasskeyRegistrationNotFound {
+	var s CompleteUserPasskeyRegistrationNotFound
+	s.SetInvNotFound(v)
 	return s
 }
 
@@ -27510,6 +27594,7 @@ const (
 	CreateFlowRequestPurposeProfiling   CreateFlowRequestPurpose = "profiling"
 	CreateFlowRequestPurposeReauth      CreateFlowRequestPurpose = "reauth"
 	CreateFlowRequestPurposeLinkAccount CreateFlowRequestPurpose = "link_account"
+	CreateFlowRequestPurposeInvite      CreateFlowRequestPurpose = "invite"
 )
 
 // AllValues returns all CreateFlowRequestPurpose values.
@@ -27521,6 +27606,7 @@ func (CreateFlowRequestPurpose) AllValues() []CreateFlowRequestPurpose {
 		CreateFlowRequestPurposeProfiling,
 		CreateFlowRequestPurposeReauth,
 		CreateFlowRequestPurposeLinkAccount,
+		CreateFlowRequestPurposeInvite,
 	}
 }
 
@@ -27538,6 +27624,8 @@ func (s CreateFlowRequestPurpose) MarshalText() ([]byte, error) {
 	case CreateFlowRequestPurposeReauth:
 		return []byte(s), nil
 	case CreateFlowRequestPurposeLinkAccount:
+		return []byte(s), nil
+	case CreateFlowRequestPurposeInvite:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -27564,6 +27652,9 @@ func (s *CreateFlowRequestPurpose) UnmarshalText(data []byte) error {
 		return nil
 	case CreateFlowRequestPurposeLinkAccount:
 		*s = CreateFlowRequestPurposeLinkAccount
+		return nil
+	case CreateFlowRequestPurposeInvite:
+		*s = CreateFlowRequestPurposeInvite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -45037,6 +45128,9 @@ type FlowDefinitionStep struct {
 	//  - create_user_with_sso: creates the user record from the identity an external provider returned and
 	//    the values the step collected, and links it to that identity. A unique value another user holds
 	//    binds that user and routes user_already_exists instead.
+	//  - reset_credential: sets a password on the resolved user and records the password factor on the
+	//    auth attempt. Invite-only today: a verified invitation redeem must be collected upstream
+	//    (recovery is not shipped yet).
 	OnSuccess OptFlowDefinitionStepOnSuccess `json:"on_success"`
 	// Marks this as a terminal step. Tells the frontend what to do:
 	//
@@ -45210,11 +45304,15 @@ func (s *FlowDefinitionStepGates) init() FlowDefinitionStepGates {
 //   - create_user_with_sso: creates the user record from the identity an external provider returned and
 //     the values the step collected, and links it to that identity. A unique value another user holds
 //     binds that user and routes user_already_exists instead.
+//   - reset_credential: sets a password on the resolved user and records the password factor on the
+//     auth attempt. Invite-only today: a verified invitation redeem must be collected upstream
+//     (recovery is not shipped yet).
 type FlowDefinitionStepOnSuccess string
 
 const (
 	FlowDefinitionStepOnSuccessCreateUser        FlowDefinitionStepOnSuccess = "create_user"
 	FlowDefinitionStepOnSuccessCreateUserWithSSO FlowDefinitionStepOnSuccess = "create_user_with_sso"
+	FlowDefinitionStepOnSuccessResetCredential   FlowDefinitionStepOnSuccess = "reset_credential"
 )
 
 // AllValues returns all FlowDefinitionStepOnSuccess values.
@@ -45222,6 +45320,7 @@ func (FlowDefinitionStepOnSuccess) AllValues() []FlowDefinitionStepOnSuccess {
 	return []FlowDefinitionStepOnSuccess{
 		FlowDefinitionStepOnSuccessCreateUser,
 		FlowDefinitionStepOnSuccessCreateUserWithSSO,
+		FlowDefinitionStepOnSuccessResetCredential,
 	}
 }
 
@@ -45231,6 +45330,8 @@ func (s FlowDefinitionStepOnSuccess) MarshalText() ([]byte, error) {
 	case FlowDefinitionStepOnSuccessCreateUser:
 		return []byte(s), nil
 	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
+		return []byte(s), nil
+	case FlowDefinitionStepOnSuccessResetCredential:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -45245,6 +45346,9 @@ func (s *FlowDefinitionStepOnSuccess) UnmarshalText(data []byte) error {
 		return nil
 	case FlowDefinitionStepOnSuccessCreateUserWithSSO:
 		*s = FlowDefinitionStepOnSuccessCreateUserWithSSO
+		return nil
+	case FlowDefinitionStepOnSuccessResetCredential:
+		*s = FlowDefinitionStepOnSuccessResetCredential
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -45386,6 +45490,7 @@ const (
 	FlowDefinitionStepTransitionsItemPurposeProfiling   FlowDefinitionStepTransitionsItemPurpose = "profiling"
 	FlowDefinitionStepTransitionsItemPurposeReauth      FlowDefinitionStepTransitionsItemPurpose = "reauth"
 	FlowDefinitionStepTransitionsItemPurposeLinkAccount FlowDefinitionStepTransitionsItemPurpose = "link_account"
+	FlowDefinitionStepTransitionsItemPurposeInvite      FlowDefinitionStepTransitionsItemPurpose = "invite"
 )
 
 // AllValues returns all FlowDefinitionStepTransitionsItemPurpose values.
@@ -45397,6 +45502,7 @@ func (FlowDefinitionStepTransitionsItemPurpose) AllValues() []FlowDefinitionStep
 		FlowDefinitionStepTransitionsItemPurposeProfiling,
 		FlowDefinitionStepTransitionsItemPurposeReauth,
 		FlowDefinitionStepTransitionsItemPurposeLinkAccount,
+		FlowDefinitionStepTransitionsItemPurposeInvite,
 	}
 }
 
@@ -45414,6 +45520,8 @@ func (s FlowDefinitionStepTransitionsItemPurpose) MarshalText() ([]byte, error) 
 	case FlowDefinitionStepTransitionsItemPurposeReauth:
 		return []byte(s), nil
 	case FlowDefinitionStepTransitionsItemPurposeLinkAccount:
+		return []byte(s), nil
+	case FlowDefinitionStepTransitionsItemPurposeInvite:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -45440,6 +45548,9 @@ func (s *FlowDefinitionStepTransitionsItemPurpose) UnmarshalText(data []byte) er
 		return nil
 	case FlowDefinitionStepTransitionsItemPurposeLinkAccount:
 		*s = FlowDefinitionStepTransitionsItemPurposeLinkAccount
+		return nil
+	case FlowDefinitionStepTransitionsItemPurposeInvite:
+		*s = FlowDefinitionStepTransitionsItemPurposeInvite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -47966,6 +48077,7 @@ const (
 	FlowStepPurposeProfiling   FlowStepPurpose = "profiling"
 	FlowStepPurposeReauth      FlowStepPurpose = "reauth"
 	FlowStepPurposeLinkAccount FlowStepPurpose = "link_account"
+	FlowStepPurposeInvite      FlowStepPurpose = "invite"
 )
 
 // AllValues returns all FlowStepPurpose values.
@@ -47977,6 +48089,7 @@ func (FlowStepPurpose) AllValues() []FlowStepPurpose {
 		FlowStepPurposeProfiling,
 		FlowStepPurposeReauth,
 		FlowStepPurposeLinkAccount,
+		FlowStepPurposeInvite,
 	}
 }
 
@@ -47994,6 +48107,8 @@ func (s FlowStepPurpose) MarshalText() ([]byte, error) {
 	case FlowStepPurposeReauth:
 		return []byte(s), nil
 	case FlowStepPurposeLinkAccount:
+		return []byte(s), nil
+	case FlowStepPurposeInvite:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -48020,6 +48135,9 @@ func (s *FlowStepPurpose) UnmarshalText(data []byte) error {
 		return nil
 	case FlowStepPurposeLinkAccount:
 		*s = FlowStepPurposeLinkAccount
+		return nil
+	case FlowStepPurposeInvite:
+		*s = FlowStepPurposeInvite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -52040,6 +52158,7 @@ type GetFlowStepBadRequest struct {
 	FlowConsentScopesInvalid    FlowConsentScopesInvalid
 	FlowInvalidAction           FlowInvalidAction
 	FlowUnsupported             FlowUnsupported
+	InvInvalid                  InvInvalid
 	ReqInvalid                  ReqInvalid
 	UserInvalid                 UserInvalid
 	UserPasswordEmpty           UserPasswordEmpty
@@ -52058,6 +52177,7 @@ const (
 	FlowConsentScopesInvalidGetFlowStepBadRequest    GetFlowStepBadRequestType = "flow.consent_scopes_invalid"
 	FlowInvalidActionGetFlowStepBadRequest           GetFlowStepBadRequestType = "flow.invalid_action"
 	FlowUnsupportedGetFlowStepBadRequest             GetFlowStepBadRequestType = "flow.unsupported"
+	InvInvalidGetFlowStepBadRequest                  GetFlowStepBadRequestType = "inv.invalid"
 	ReqInvalidGetFlowStepBadRequest                  GetFlowStepBadRequestType = "req.invalid"
 	UserInvalidGetFlowStepBadRequest                 GetFlowStepBadRequestType = "user.invalid"
 	UserPasswordEmptyGetFlowStepBadRequest           GetFlowStepBadRequestType = "user.password_empty"
@@ -52092,6 +52212,9 @@ func (s GetFlowStepBadRequest) IsFlowInvalidAction() bool {
 func (s GetFlowStepBadRequest) IsFlowUnsupported() bool {
 	return s.Type == FlowUnsupportedGetFlowStepBadRequest
 }
+
+// IsInvInvalid reports whether GetFlowStepBadRequest is InvInvalid.
+func (s GetFlowStepBadRequest) IsInvInvalid() bool { return s.Type == InvInvalidGetFlowStepBadRequest }
 
 // IsReqInvalid reports whether GetFlowStepBadRequest is ReqInvalid.
 func (s GetFlowStepBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetFlowStepBadRequest }
@@ -52242,6 +52365,27 @@ func NewFlowUnsupportedGetFlowStepBadRequest(v FlowUnsupported) GetFlowStepBadRe
 	return s
 }
 
+// SetInvInvalid sets GetFlowStepBadRequest to InvInvalid.
+func (s *GetFlowStepBadRequest) SetInvInvalid(v InvInvalid) {
+	s.Type = InvInvalidGetFlowStepBadRequest
+	s.InvInvalid = v
+}
+
+// GetInvInvalid returns InvInvalid and true boolean if GetFlowStepBadRequest is InvInvalid.
+func (s GetFlowStepBadRequest) GetInvInvalid() (v InvInvalid, ok bool) {
+	if !s.IsInvInvalid() {
+		return v, false
+	}
+	return s.InvInvalid, true
+}
+
+// NewInvInvalidGetFlowStepBadRequest returns new GetFlowStepBadRequest from InvInvalid.
+func NewInvInvalidGetFlowStepBadRequest(v InvInvalid) GetFlowStepBadRequest {
+	var s GetFlowStepBadRequest
+	s.SetInvInvalid(v)
+	return s
+}
+
 // SetReqInvalid sets GetFlowStepBadRequest to ReqInvalid.
 func (s *GetFlowStepBadRequest) SetReqInvalid(v ReqInvalid) {
 	s.Type = ReqInvalidGetFlowStepBadRequest
@@ -52353,6 +52497,50 @@ func (*GetFlowStepBadRequest) getPlatformFlowStepRes() {}
 type GetFlowStepConflict ErrorDetails
 
 func (*GetFlowStepConflict) getFlowStepRes() {}
+
+// GetFlowStepForbidden represents sum type.
+type GetFlowStepForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type               GetFlowStepForbiddenType
+	InvInviterNotAdmin InvInviterNotAdmin
+}
+
+// GetFlowStepForbiddenType is oneOf type of GetFlowStepForbidden.
+type GetFlowStepForbiddenType string
+
+// Possible values for GetFlowStepForbiddenType.
+const (
+	InvInviterNotAdminGetFlowStepForbidden GetFlowStepForbiddenType = "inv.inviter_not_admin"
+)
+
+// IsInvInviterNotAdmin reports whether GetFlowStepForbidden is InvInviterNotAdmin.
+func (s GetFlowStepForbidden) IsInvInviterNotAdmin() bool {
+	return s.Type == InvInviterNotAdminGetFlowStepForbidden
+}
+
+// SetInvInviterNotAdmin sets GetFlowStepForbidden to InvInviterNotAdmin.
+func (s *GetFlowStepForbidden) SetInvInviterNotAdmin(v InvInviterNotAdmin) {
+	s.Type = InvInviterNotAdminGetFlowStepForbidden
+	s.InvInviterNotAdmin = v
+}
+
+// GetInvInviterNotAdmin returns InvInviterNotAdmin and true boolean if GetFlowStepForbidden is InvInviterNotAdmin.
+func (s GetFlowStepForbidden) GetInvInviterNotAdmin() (v InvInviterNotAdmin, ok bool) {
+	if !s.IsInvInviterNotAdmin() {
+		return v, false
+	}
+	return s.InvInviterNotAdmin, true
+}
+
+// NewInvInviterNotAdminGetFlowStepForbidden returns new GetFlowStepForbidden from InvInviterNotAdmin.
+func NewInvInviterNotAdminGetFlowStepForbidden(v InvInviterNotAdmin) GetFlowStepForbidden {
+	var s GetFlowStepForbidden
+	s.SetInvInviterNotAdmin(v)
+	return s
+}
+
+func (*GetFlowStepForbidden) getFlowStepRes()         {}
+func (*GetFlowStepForbidden) getPlatformFlowStepRes() {}
 
 type GetFlowStepGone ErrorDetails
 
@@ -63042,6 +63230,7 @@ const (
 	ListFlowDefinitionsPurposeProfiling   ListFlowDefinitionsPurpose = "profiling"
 	ListFlowDefinitionsPurposeReauth      ListFlowDefinitionsPurpose = "reauth"
 	ListFlowDefinitionsPurposeLinkAccount ListFlowDefinitionsPurpose = "link_account"
+	ListFlowDefinitionsPurposeInvite      ListFlowDefinitionsPurpose = "invite"
 )
 
 // AllValues returns all ListFlowDefinitionsPurpose values.
@@ -63053,6 +63242,7 @@ func (ListFlowDefinitionsPurpose) AllValues() []ListFlowDefinitionsPurpose {
 		ListFlowDefinitionsPurposeProfiling,
 		ListFlowDefinitionsPurposeReauth,
 		ListFlowDefinitionsPurposeLinkAccount,
+		ListFlowDefinitionsPurposeInvite,
 	}
 }
 
@@ -63070,6 +63260,8 @@ func (s ListFlowDefinitionsPurpose) MarshalText() ([]byte, error) {
 	case ListFlowDefinitionsPurposeReauth:
 		return []byte(s), nil
 	case ListFlowDefinitionsPurposeLinkAccount:
+		return []byte(s), nil
+	case ListFlowDefinitionsPurposeInvite:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -63096,6 +63288,9 @@ func (s *ListFlowDefinitionsPurpose) UnmarshalText(data []byte) error {
 		return nil
 	case ListFlowDefinitionsPurposeLinkAccount:
 		*s = ListFlowDefinitionsPurposeLinkAccount
+		return nil
+	case ListFlowDefinitionsPurposeInvite:
+		*s = ListFlowDefinitionsPurposeInvite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -64810,6 +65005,7 @@ const (
 	ListPlatformFlowDefinitionsPurposeProfiling   ListPlatformFlowDefinitionsPurpose = "profiling"
 	ListPlatformFlowDefinitionsPurposeReauth      ListPlatformFlowDefinitionsPurpose = "reauth"
 	ListPlatformFlowDefinitionsPurposeLinkAccount ListPlatformFlowDefinitionsPurpose = "link_account"
+	ListPlatformFlowDefinitionsPurposeInvite      ListPlatformFlowDefinitionsPurpose = "invite"
 )
 
 // AllValues returns all ListPlatformFlowDefinitionsPurpose values.
@@ -64821,6 +65017,7 @@ func (ListPlatformFlowDefinitionsPurpose) AllValues() []ListPlatformFlowDefiniti
 		ListPlatformFlowDefinitionsPurposeProfiling,
 		ListPlatformFlowDefinitionsPurposeReauth,
 		ListPlatformFlowDefinitionsPurposeLinkAccount,
+		ListPlatformFlowDefinitionsPurposeInvite,
 	}
 }
 
@@ -64838,6 +65035,8 @@ func (s ListPlatformFlowDefinitionsPurpose) MarshalText() ([]byte, error) {
 	case ListPlatformFlowDefinitionsPurposeReauth:
 		return []byte(s), nil
 	case ListPlatformFlowDefinitionsPurposeLinkAccount:
+		return []byte(s), nil
+	case ListPlatformFlowDefinitionsPurposeInvite:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -64864,6 +65063,9 @@ func (s *ListPlatformFlowDefinitionsPurpose) UnmarshalText(data []byte) error {
 		return nil
 	case ListPlatformFlowDefinitionsPurposeLinkAccount:
 		*s = ListPlatformFlowDefinitionsPurposeLinkAccount
+		return nil
+	case ListPlatformFlowDefinitionsPurposeInvite:
+		*s = ListPlatformFlowDefinitionsPurposeInvite
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -123445,6 +123647,9 @@ type SubmitFlowStepConflict struct {
 	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
 	FlowRestartRequired                FlowRestartRequired
 	FlowSSOUserSchemaMismatch          FlowSSOUserSchemaMismatch
+	InvProjectUnclaimed                InvProjectUnclaimed
+	InvUserAlreadyActive               InvUserAlreadyActive
+	InvUserNotActive                   InvUserNotActive
 	ProjLastOwner                      ProjLastOwner
 	RelNotDeployed                     RelNotDeployed
 	RelRevoked                         RelRevoked
@@ -123466,6 +123671,9 @@ const (
 	AttUnmetAuthenticationRequirementsSubmitFlowStepConflict SubmitFlowStepConflictType = "att.unmet_authentication_requirements"
 	FlowRestartRequiredSubmitFlowStepConflict                SubmitFlowStepConflictType = "flow.restart_required"
 	FlowSSOUserSchemaMismatchSubmitFlowStepConflict          SubmitFlowStepConflictType = "flow.sso_user_schema_mismatch"
+	InvProjectUnclaimedSubmitFlowStepConflict                SubmitFlowStepConflictType = "inv.project_unclaimed"
+	InvUserAlreadyActiveSubmitFlowStepConflict               SubmitFlowStepConflictType = "inv.user_already_active"
+	InvUserNotActiveSubmitFlowStepConflict                   SubmitFlowStepConflictType = "inv.user_not_active"
 	ProjLastOwnerSubmitFlowStepConflict                      SubmitFlowStepConflictType = "proj.last_owner"
 	RelNotDeployedSubmitFlowStepConflict                     SubmitFlowStepConflictType = "rel.not_deployed"
 	RelRevokedSubmitFlowStepConflict                         SubmitFlowStepConflictType = "rel.revoked"
@@ -123512,6 +123720,21 @@ func (s SubmitFlowStepConflict) IsFlowRestartRequired() bool {
 // IsFlowSSOUserSchemaMismatch reports whether SubmitFlowStepConflict is FlowSSOUserSchemaMismatch.
 func (s SubmitFlowStepConflict) IsFlowSSOUserSchemaMismatch() bool {
 	return s.Type == FlowSSOUserSchemaMismatchSubmitFlowStepConflict
+}
+
+// IsInvProjectUnclaimed reports whether SubmitFlowStepConflict is InvProjectUnclaimed.
+func (s SubmitFlowStepConflict) IsInvProjectUnclaimed() bool {
+	return s.Type == InvProjectUnclaimedSubmitFlowStepConflict
+}
+
+// IsInvUserAlreadyActive reports whether SubmitFlowStepConflict is InvUserAlreadyActive.
+func (s SubmitFlowStepConflict) IsInvUserAlreadyActive() bool {
+	return s.Type == InvUserAlreadyActiveSubmitFlowStepConflict
+}
+
+// IsInvUserNotActive reports whether SubmitFlowStepConflict is InvUserNotActive.
+func (s SubmitFlowStepConflict) IsInvUserNotActive() bool {
+	return s.Type == InvUserNotActiveSubmitFlowStepConflict
 }
 
 // IsProjLastOwner reports whether SubmitFlowStepConflict is ProjLastOwner.
@@ -123712,6 +123935,69 @@ func NewFlowSSOUserSchemaMismatchSubmitFlowStepConflict(v FlowSSOUserSchemaMisma
 	return s
 }
 
+// SetInvProjectUnclaimed sets SubmitFlowStepConflict to InvProjectUnclaimed.
+func (s *SubmitFlowStepConflict) SetInvProjectUnclaimed(v InvProjectUnclaimed) {
+	s.Type = InvProjectUnclaimedSubmitFlowStepConflict
+	s.InvProjectUnclaimed = v
+}
+
+// GetInvProjectUnclaimed returns InvProjectUnclaimed and true boolean if SubmitFlowStepConflict is InvProjectUnclaimed.
+func (s SubmitFlowStepConflict) GetInvProjectUnclaimed() (v InvProjectUnclaimed, ok bool) {
+	if !s.IsInvProjectUnclaimed() {
+		return v, false
+	}
+	return s.InvProjectUnclaimed, true
+}
+
+// NewInvProjectUnclaimedSubmitFlowStepConflict returns new SubmitFlowStepConflict from InvProjectUnclaimed.
+func NewInvProjectUnclaimedSubmitFlowStepConflict(v InvProjectUnclaimed) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetInvProjectUnclaimed(v)
+	return s
+}
+
+// SetInvUserAlreadyActive sets SubmitFlowStepConflict to InvUserAlreadyActive.
+func (s *SubmitFlowStepConflict) SetInvUserAlreadyActive(v InvUserAlreadyActive) {
+	s.Type = InvUserAlreadyActiveSubmitFlowStepConflict
+	s.InvUserAlreadyActive = v
+}
+
+// GetInvUserAlreadyActive returns InvUserAlreadyActive and true boolean if SubmitFlowStepConflict is InvUserAlreadyActive.
+func (s SubmitFlowStepConflict) GetInvUserAlreadyActive() (v InvUserAlreadyActive, ok bool) {
+	if !s.IsInvUserAlreadyActive() {
+		return v, false
+	}
+	return s.InvUserAlreadyActive, true
+}
+
+// NewInvUserAlreadyActiveSubmitFlowStepConflict returns new SubmitFlowStepConflict from InvUserAlreadyActive.
+func NewInvUserAlreadyActiveSubmitFlowStepConflict(v InvUserAlreadyActive) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetInvUserAlreadyActive(v)
+	return s
+}
+
+// SetInvUserNotActive sets SubmitFlowStepConflict to InvUserNotActive.
+func (s *SubmitFlowStepConflict) SetInvUserNotActive(v InvUserNotActive) {
+	s.Type = InvUserNotActiveSubmitFlowStepConflict
+	s.InvUserNotActive = v
+}
+
+// GetInvUserNotActive returns InvUserNotActive and true boolean if SubmitFlowStepConflict is InvUserNotActive.
+func (s SubmitFlowStepConflict) GetInvUserNotActive() (v InvUserNotActive, ok bool) {
+	if !s.IsInvUserNotActive() {
+		return v, false
+	}
+	return s.InvUserNotActive, true
+}
+
+// NewInvUserNotActiveSubmitFlowStepConflict returns new SubmitFlowStepConflict from InvUserNotActive.
+func NewInvUserNotActiveSubmitFlowStepConflict(v InvUserNotActive) SubmitFlowStepConflict {
+	var s SubmitFlowStepConflict
+	s.SetInvUserNotActive(v)
+	return s
+}
+
 // SetProjLastOwner sets SubmitFlowStepConflict to ProjLastOwner.
 func (s *SubmitFlowStepConflict) SetProjLastOwner(v ProjLastOwner) {
 	s.Type = ProjLastOwnerSubmitFlowStepConflict
@@ -123846,6 +124132,7 @@ type SubmitFlowStepForbidden struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                 SubmitFlowStepForbiddenType
 	FlowProofInvalid     FlowProofInvalid
+	InvInviterNotAdmin   InvInviterNotAdmin
 	ProjOriginNotAllowed ProjOriginNotAllowed
 	ProjPreviewNotLive   ProjPreviewNotLive
 	UserRootProtected    UserRootProtected
@@ -123857,6 +124144,7 @@ type SubmitFlowStepForbiddenType string
 // Possible values for SubmitFlowStepForbiddenType.
 const (
 	FlowProofInvalidSubmitFlowStepForbidden     SubmitFlowStepForbiddenType = "flow.proof_invalid"
+	InvInviterNotAdminSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "inv.inviter_not_admin"
 	ProjOriginNotAllowedSubmitFlowStepForbidden SubmitFlowStepForbiddenType = "proj.origin_not_allowed"
 	ProjPreviewNotLiveSubmitFlowStepForbidden   SubmitFlowStepForbiddenType = "proj.preview_not_live"
 	UserRootProtectedSubmitFlowStepForbidden    SubmitFlowStepForbiddenType = "user.root_protected"
@@ -123865,6 +124153,11 @@ const (
 // IsFlowProofInvalid reports whether SubmitFlowStepForbidden is FlowProofInvalid.
 func (s SubmitFlowStepForbidden) IsFlowProofInvalid() bool {
 	return s.Type == FlowProofInvalidSubmitFlowStepForbidden
+}
+
+// IsInvInviterNotAdmin reports whether SubmitFlowStepForbidden is InvInviterNotAdmin.
+func (s SubmitFlowStepForbidden) IsInvInviterNotAdmin() bool {
+	return s.Type == InvInviterNotAdminSubmitFlowStepForbidden
 }
 
 // IsProjOriginNotAllowed reports whether SubmitFlowStepForbidden is ProjOriginNotAllowed.
@@ -123900,6 +124193,27 @@ func (s SubmitFlowStepForbidden) GetFlowProofInvalid() (v FlowProofInvalid, ok b
 func NewFlowProofInvalidSubmitFlowStepForbidden(v FlowProofInvalid) SubmitFlowStepForbidden {
 	var s SubmitFlowStepForbidden
 	s.SetFlowProofInvalid(v)
+	return s
+}
+
+// SetInvInviterNotAdmin sets SubmitFlowStepForbidden to InvInviterNotAdmin.
+func (s *SubmitFlowStepForbidden) SetInvInviterNotAdmin(v InvInviterNotAdmin) {
+	s.Type = InvInviterNotAdminSubmitFlowStepForbidden
+	s.InvInviterNotAdmin = v
+}
+
+// GetInvInviterNotAdmin returns InvInviterNotAdmin and true boolean if SubmitFlowStepForbidden is InvInviterNotAdmin.
+func (s SubmitFlowStepForbidden) GetInvInviterNotAdmin() (v InvInviterNotAdmin, ok bool) {
+	if !s.IsInvInviterNotAdmin() {
+		return v, false
+	}
+	return s.InvInviterNotAdmin, true
+}
+
+// NewInvInviterNotAdminSubmitFlowStepForbidden returns new SubmitFlowStepForbidden from InvInviterNotAdmin.
+func NewInvInviterNotAdminSubmitFlowStepForbidden(v InvInviterNotAdmin) SubmitFlowStepForbidden {
+	var s SubmitFlowStepForbidden
+	s.SetInvInviterNotAdmin(v)
 	return s
 }
 
@@ -124300,6 +124614,7 @@ type SubmitFlowStepNotFound struct {
 	AttNotFound  AttNotFound
 	DepNotFound  DepNotFound
 	FlowNotFound FlowNotFound
+	InvNotFound  InvNotFound
 	RelNotFound  RelNotFound
 	UserNotFound UserNotFound
 }
@@ -124312,6 +124627,7 @@ const (
 	AttNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "att.not_found"
 	DepNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "dep.not_found"
 	FlowNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "flow.not_found"
+	InvNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "inv.not_found"
 	RelNotFoundSubmitFlowStepNotFound  SubmitFlowStepNotFoundType = "rel.not_found"
 	UserNotFoundSubmitFlowStepNotFound SubmitFlowStepNotFoundType = "user.not_found"
 )
@@ -124329,6 +124645,11 @@ func (s SubmitFlowStepNotFound) IsDepNotFound() bool {
 // IsFlowNotFound reports whether SubmitFlowStepNotFound is FlowNotFound.
 func (s SubmitFlowStepNotFound) IsFlowNotFound() bool {
 	return s.Type == FlowNotFoundSubmitFlowStepNotFound
+}
+
+// IsInvNotFound reports whether SubmitFlowStepNotFound is InvNotFound.
+func (s SubmitFlowStepNotFound) IsInvNotFound() bool {
+	return s.Type == InvNotFoundSubmitFlowStepNotFound
 }
 
 // IsRelNotFound reports whether SubmitFlowStepNotFound is RelNotFound.
@@ -124401,6 +124722,27 @@ func (s SubmitFlowStepNotFound) GetFlowNotFound() (v FlowNotFound, ok bool) {
 func NewFlowNotFoundSubmitFlowStepNotFound(v FlowNotFound) SubmitFlowStepNotFound {
 	var s SubmitFlowStepNotFound
 	s.SetFlowNotFound(v)
+	return s
+}
+
+// SetInvNotFound sets SubmitFlowStepNotFound to InvNotFound.
+func (s *SubmitFlowStepNotFound) SetInvNotFound(v InvNotFound) {
+	s.Type = InvNotFoundSubmitFlowStepNotFound
+	s.InvNotFound = v
+}
+
+// GetInvNotFound returns InvNotFound and true boolean if SubmitFlowStepNotFound is InvNotFound.
+func (s SubmitFlowStepNotFound) GetInvNotFound() (v InvNotFound, ok bool) {
+	if !s.IsInvNotFound() {
+		return v, false
+	}
+	return s.InvNotFound, true
+}
+
+// NewInvNotFoundSubmitFlowStepNotFound returns new SubmitFlowStepNotFound from InvNotFound.
+func NewInvNotFoundSubmitFlowStepNotFound(v InvNotFound) SubmitFlowStepNotFound {
+	var s SubmitFlowStepNotFound
+	s.SetInvNotFound(v)
 	return s
 }
 
@@ -137356,6 +137698,7 @@ type VerifyAuthAttemptChallengeNotFound struct {
 	// Type selects the active sum variant, switch on this field.
 	Type         VerifyAuthAttemptChallengeNotFoundType
 	AttNotFound  AttNotFound
+	InvNotFound  InvNotFound
 	UserNotFound UserNotFound
 }
 
@@ -137365,12 +137708,18 @@ type VerifyAuthAttemptChallengeNotFoundType string
 // Possible values for VerifyAuthAttemptChallengeNotFoundType.
 const (
 	AttNotFoundVerifyAuthAttemptChallengeNotFound  VerifyAuthAttemptChallengeNotFoundType = "att.not_found"
+	InvNotFoundVerifyAuthAttemptChallengeNotFound  VerifyAuthAttemptChallengeNotFoundType = "inv.not_found"
 	UserNotFoundVerifyAuthAttemptChallengeNotFound VerifyAuthAttemptChallengeNotFoundType = "user.not_found"
 )
 
 // IsAttNotFound reports whether VerifyAuthAttemptChallengeNotFound is AttNotFound.
 func (s VerifyAuthAttemptChallengeNotFound) IsAttNotFound() bool {
 	return s.Type == AttNotFoundVerifyAuthAttemptChallengeNotFound
+}
+
+// IsInvNotFound reports whether VerifyAuthAttemptChallengeNotFound is InvNotFound.
+func (s VerifyAuthAttemptChallengeNotFound) IsInvNotFound() bool {
+	return s.Type == InvNotFoundVerifyAuthAttemptChallengeNotFound
 }
 
 // IsUserNotFound reports whether VerifyAuthAttemptChallengeNotFound is UserNotFound.
@@ -137396,6 +137745,27 @@ func (s VerifyAuthAttemptChallengeNotFound) GetAttNotFound() (v AttNotFound, ok 
 func NewAttNotFoundVerifyAuthAttemptChallengeNotFound(v AttNotFound) VerifyAuthAttemptChallengeNotFound {
 	var s VerifyAuthAttemptChallengeNotFound
 	s.SetAttNotFound(v)
+	return s
+}
+
+// SetInvNotFound sets VerifyAuthAttemptChallengeNotFound to InvNotFound.
+func (s *VerifyAuthAttemptChallengeNotFound) SetInvNotFound(v InvNotFound) {
+	s.Type = InvNotFoundVerifyAuthAttemptChallengeNotFound
+	s.InvNotFound = v
+}
+
+// GetInvNotFound returns InvNotFound and true boolean if VerifyAuthAttemptChallengeNotFound is InvNotFound.
+func (s VerifyAuthAttemptChallengeNotFound) GetInvNotFound() (v InvNotFound, ok bool) {
+	if !s.IsInvNotFound() {
+		return v, false
+	}
+	return s.InvNotFound, true
+}
+
+// NewInvNotFoundVerifyAuthAttemptChallengeNotFound returns new VerifyAuthAttemptChallengeNotFound from InvNotFound.
+func NewInvNotFoundVerifyAuthAttemptChallengeNotFound(v InvNotFound) VerifyAuthAttemptChallengeNotFound {
+	var s VerifyAuthAttemptChallengeNotFound
+	s.SetInvNotFound(v)
 	return s
 }
 

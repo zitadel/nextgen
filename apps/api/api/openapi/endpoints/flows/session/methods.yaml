@@ -62,6 +62,9 @@ get:
         - att.unmet_authentication_requirements
         - flow.restart_required
         - flow.sso_user_schema_mismatch
+        - inv.project_unclaimed
+        - inv.user_already_active
+        - inv.user_not_active
         - proj.last_owner
         - rel.not_deployed
         - rel.revoked
@@ -135,6 +138,8 @@ get:
       $ref: ../../../components/responses/not-implemented-response.yaml
     '503':
       $ref: ../../../components/responses/service-unavailable-response.yaml
+    '403':
+      $ref: errors/getFlowStep-forbidden.yaml
     default:
       description: Any other error, with the shared error body.
       content:

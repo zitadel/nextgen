@@ -136,6 +136,7 @@ const (
 	FlowFieldChallengeMagicLink  FlowFieldChallenge = "magic_link"
 	FlowFieldChallengeSSO        FlowFieldChallenge = "sso"
 	FlowFieldChallengeOTP        FlowFieldChallenge = "otp"
+	FlowFieldChallengeInvitation FlowFieldChallenge = "invitation"
 )
 
 // HTML autofill tokens the engine puts on [FlowField.Autocomplete].
@@ -167,6 +168,7 @@ var passwordPurposes = map[FlowDefinitionPurpose]passwordPurpose{
 	FlowDefinitionPurposeLogin:    {autocomplete: AutocompleteCurrentPassword},
 	FlowDefinitionPurposeRegister: {autocomplete: AutocompleteNewPassword, chooses: true},
 	FlowDefinitionPurposeRecovery: {autocomplete: AutocompleteNewPassword, chooses: true},
+	FlowDefinitionPurposeInvite:   {autocomplete: AutocompleteNewPassword, chooses: true},
 }
 
 // AutocompleteForField returns the autofill token for a resolved field under
@@ -304,6 +306,10 @@ func (e FlowFieldValidationErrors) StepError() string {
 
 // FlowFieldPassword is the reserved field a flow collects a password in.
 const FlowFieldPassword = AuthMethodPrefix + AuthMethodPassword
+
+// FlowFieldInvitation is the reserved field a flow collects an invitation
+// redeem token in. The login widget fills it from the URL fragment.
+const FlowFieldInvitation = AuthMethodPrefix + AuthMethodInvitation
 
 // PasswordPolicyStepError renders a password policy violation for a flow
 // step: one field-validation key per failed rule on the password field

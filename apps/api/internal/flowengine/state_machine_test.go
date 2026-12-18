@@ -960,6 +960,7 @@ func TestFlowStepErrorContract(t *testing.T) {
 		flowengine.StepErrorSSOUserNotFound,
 		flowengine.StepErrorOutcomeUnhandled,
 		flowengine.StepErrorSignInFirst,
+		flowengine.StepErrorInvalidInvitation,
 	}
 	for _, key := range stepErrorConsts {
 		assert.True(t, strings.HasPrefix(key, "error."), "step-error const %q must honor the contract", key)
@@ -973,6 +974,7 @@ func TestFlowStepErrorContract(t *testing.T) {
 		domain.FlowFieldChallengeMagicLink,
 		domain.FlowFieldChallengeSSO,
 		domain.FlowFieldChallengeOTP,
+		domain.FlowFieldChallengeInvitation,
 	}
 	for _, challenge := range challenges {
 		for _, outcome := range domain.ImplicitOutcomesForChallenge(challenge) {

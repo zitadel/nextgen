@@ -3645,6 +3645,9 @@
           "401": {
             "$ref": "#/components/responses/getFlowStep-unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/getFlowStep-forbidden"
+          },
           "404": {
             "x-zitadel-error-codes": [
               "att.not_found",
@@ -3672,6 +3675,9 @@
               "att.unmet_authentication_requirements",
               "flow.restart_required",
               "flow.sso_user_schema_mismatch",
+              "inv.project_unclaimed",
+              "inv.user_already_active",
+              "inv.user_not_active",
               "proj.last_owner",
               "rel.not_deployed",
               "rel.revoked",
@@ -3756,7 +3762,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey,\nan external sign-in, or a user-activation invitation redeem. A password\non the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
         "tags": [
           "Flows"
         ],
@@ -3817,6 +3823,7 @@
               "flow.consent_scopes_invalid",
               "flow.invalid_action",
               "flow.unsupported",
+              "inv.invalid",
               "req.invalid",
               "user.invalid",
               "user.password_empty",
@@ -7349,7 +7356,8 @@
                 "recovery",
                 "profiling",
                 "reauth",
-                "link_account"
+                "link_account",
+                "invite"
               ]
             }
           },
@@ -17376,6 +17384,9 @@
           "401": {
             "$ref": "#/components/responses/getFlowStep-unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/getFlowStep-forbidden"
+          },
           "404": {
             "x-zitadel-error-codes": [
               "att.not_found",
@@ -17403,6 +17414,9 @@
               "att.unmet_authentication_requirements",
               "flow.restart_required",
               "flow.sso_user_schema_mismatch",
+              "inv.project_unclaimed",
+              "inv.user_already_active",
+              "inv.user_not_active",
               "proj.last_owner",
               "rel.not_deployed",
               "rel.revoked",
@@ -17488,7 +17502,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step on the platform",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `submitFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey,\nan external sign-in, or a user-activation invitation redeem. A password\non the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `submitFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -17546,6 +17560,7 @@
               "flow.consent_scopes_invalid",
               "flow.invalid_action",
               "flow.unsupported",
+              "inv.invalid",
               "req.invalid",
               "user.invalid",
               "user.password_empty",
@@ -20293,7 +20308,8 @@
                 "recovery",
                 "profiling",
                 "reauth",
-                "link_account"
+                "link_account",
+                "invite"
               ]
             }
           },
@@ -30401,6 +30417,26 @@
           }
         ]
       },
+      "inv-not_found": {
+        "description": "Invitation not found\n\nError code: inv.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "att-proof_rejected": {
         "description": "The proof was rejected.\n\nError code: att.proof_rejected\n",
         "allOf": [
@@ -30940,6 +30976,26 @@
             "example": "Work laptop"
           }
         }
+      },
+      "sch-not_found": {
+        "description": "Schema not found\n\nError code: sch.not_found\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "sch.not_found"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
       },
       "personal-access-token-id": {
         "type": "string",
@@ -32387,7 +32443,8 @@
               "recovery",
               "profiling",
               "reauth",
-              "link_account"
+              "link_account",
+              "invite"
             ],
             "description": "What the user is doing. It selects the entry step the flow definition lists for this purpose."
           },
@@ -32787,7 +32844,8 @@
               "recovery",
               "profiling",
               "reauth",
-              "link_account"
+              "link_account",
+              "invite"
             ],
             "description": "What the flow does on this step. A login moves between `login` and\n`register` by itself: an identifier with no account continues as a\nsign-up, and one with an account continues a sign-up as a sign-in.\nA page that titles the login itself follows this value rather than\nthe step's `name`, which the flow definition chooses.\n"
           },
@@ -33630,6 +33688,26 @@
           }
         ]
       },
+      "inv-invalid": {
+        "description": "The invitation request is invalid\n\nError code: inv.invalid\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "flow-cookie_expired": {
         "description": "Flow cookie has expired\n\nError code: flow.cookie_expired\n",
         "allOf": [
@@ -33662,6 +33740,26 @@
               "code": {
                 "type": "string",
                 "const": "flow.cookie_invalid"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "inv-inviter_not_admin": {
+        "description": "The inviter no longer administers the project\n\nError code: inv.inviter_not_admin\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.inviter_not_admin"
               }
             },
             "required": [
@@ -33944,6 +34042,66 @@
               "code": {
                 "type": "string",
                 "const": "flow.sso_user_schema_mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "inv-project_unclaimed": {
+        "description": "Claim the project before inviting into it\n\nError code: inv.project_unclaimed\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.project_unclaimed"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "inv-user_already_active": {
+        "description": "The user already has a sign-in method\n\nError code: inv.user_already_active\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.user_already_active"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "inv-user_not_active": {
+        "description": "The user is not active\n\nError code: inv.user_not_active\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "inv.user_not_active"
               }
             },
             "required": [
@@ -35749,26 +35907,6 @@
           }
         ]
       },
-      "sch-not_found": {
-        "description": "Schema not found\n\nError code: sch.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "sch.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "schema-url": {
         "title": "SchemaUrl",
         "type": "object",
@@ -36312,9 +36450,10 @@
             "type": "string",
             "enum": [
               "create_user",
-              "create_user_with_sso"
+              "create_user_with_sso",
+              "reset_credential"
             ],
-            "description": "Server-side mutation to execute when this step completes successfully.\nRuns after field validation passes, before the transition fires.\n\n- create_user: creates the user record (registration flows)\n- create_user_with_sso: creates the user record from the identity an\n  external provider returned and the values the step collected, and\n  links it to that identity. A unique value another user holds binds\n  that user and routes user_already_exists instead.\n",
+            "description": "Server-side mutation to execute when this step completes successfully.\nRuns after field validation passes, before the transition fires.\n\n- create_user: creates the user record (registration flows)\n- create_user_with_sso: creates the user record from the identity an\n  external provider returned and the values the step collected, and\n  links it to that identity. A unique value another user holds binds\n  that user and routes user_already_exists instead.\n- reset_credential: sets a password on the resolved user and records\n  the password factor on the auth attempt. Invite-only today: a\n  verified invitation redeem must be collected upstream (recovery is\n  not shipped yet).\n",
             "example": "create_user"
           },
           "complete": {
@@ -36364,7 +36503,8 @@
                         "recovery",
                         "profiling",
                         "reauth",
-                        "link_account"
+                        "link_account",
+                        "invite"
                       ]
                     },
                     {
@@ -36463,7 +36603,8 @@
                 "recovery",
                 "profiling",
                 "reauth",
-                "link_account"
+                "link_account",
+                "invite"
               ]
             },
             "additionalProperties": {
@@ -41173,26 +41314,6 @@
           }
         ]
       },
-      "inv-not_found": {
-        "description": "Invitation not found\n\nError code: inv.not_found\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "inv.not_found"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "create-invitation-common": {
         "title": "CreateInvitationCommon",
         "description": "Shared optional fields on every create-invitation request.",
@@ -41398,26 +41519,6 @@
           }
         }
       },
-      "inv-invalid": {
-        "description": "The invitation request is invalid\n\nError code: inv.invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "inv.invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
       "inv-login_url_invalid": {
         "description": "The invitation login URL is not allowed for this project\n\nError code: inv.login_url_invalid\n",
         "allOf": [
@@ -41510,66 +41611,6 @@
               "code": {
                 "type": "string",
                 "const": "inv.platform_required"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "inv-project_unclaimed": {
-        "description": "Claim the project before inviting into it\n\nError code: inv.project_unclaimed\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "inv.project_unclaimed"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "inv-user_already_active": {
-        "description": "The user already has a sign-in method\n\nError code: inv.user_already_active\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "inv.user_already_active"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "inv-user_not_active": {
-        "description": "The user is not active\n\nError code: inv.user_not_active\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "inv.user_not_active"
               }
             },
             "required": [
@@ -41762,26 +41803,6 @@
               "code": {
                 "type": "string",
                 "const": "inv.redeem_via_flow"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "inv-inviter_not_admin": {
-        "description": "The inviter no longer administers the project\n\nError code: inv.inviter_not_admin\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "inv.inviter_not_admin"
               }
             },
             "required": [
@@ -46489,6 +46510,13 @@
           "message": "The password is too long for the project's password hashing method."
         }
       },
+      "inv-not_found": {
+        "summary": "inv.not_found",
+        "value": {
+          "code": "inv.not_found",
+          "message": "invitation not found"
+        }
+      },
       "att-proof_rejected": {
         "summary": "att.proof_rejected",
         "value": {
@@ -46564,6 +46592,13 @@
         "value": {
           "code": "user.passkeys_not_enabled",
           "message": "The user's schema does not enable passkeys."
+        }
+      },
+      "sch-not_found": {
+        "summary": "sch.not_found",
+        "value": {
+          "code": "sch.not_found",
+          "message": "schema not found"
         }
       },
       "user-password_hashing_busy": {
@@ -46797,6 +46832,13 @@
           "message": "flow feature is not supported"
         }
       },
+      "inv-invalid": {
+        "summary": "inv.invalid",
+        "value": {
+          "code": "inv.invalid",
+          "message": "the invitation request is invalid"
+        }
+      },
       "flow-cookie_expired": {
         "summary": "flow.cookie_expired",
         "value": {
@@ -46809,6 +46851,13 @@
         "value": {
           "code": "flow.cookie_invalid",
           "message": "flow cookie is missing or invalid"
+        }
+      },
+      "inv-inviter_not_admin": {
+        "summary": "inv.inviter_not_admin",
+        "value": {
+          "code": "inv.inviter_not_admin",
+          "message": "the inviter no longer administers the project"
         }
       },
       "conn-endpoint_cleartext": {
@@ -46872,6 +46921,27 @@
         "value": {
           "code": "flow.sso_user_schema_mismatch",
           "message": "the linked account cannot sign in through this flow"
+        }
+      },
+      "inv-project_unclaimed": {
+        "summary": "inv.project_unclaimed",
+        "value": {
+          "code": "inv.project_unclaimed",
+          "message": "claim the project before inviting into it"
+        }
+      },
+      "inv-user_already_active": {
+        "summary": "inv.user_already_active",
+        "value": {
+          "code": "inv.user_already_active",
+          "message": "the user already has a sign-in method"
+        }
+      },
+      "inv-user_not_active": {
+        "summary": "inv.user_not_active",
+        "value": {
+          "code": "inv.user_not_active",
+          "message": "the user is not active"
         }
       },
       "proj-mismatch": {
@@ -47040,13 +47110,6 @@
         "value": {
           "code": "sch.permission_denied",
           "message": "the schema management API requires the project secret"
-        }
-      },
-      "sch-not_found": {
-        "summary": "sch.not_found",
-        "value": {
-          "code": "sch.not_found",
-          "message": "schema not found"
         }
       },
       "sch-fetch_denied": {
@@ -47448,20 +47511,6 @@
           "message": "insufficient permissions to manage invitations"
         }
       },
-      "inv-not_found": {
-        "summary": "inv.not_found",
-        "value": {
-          "code": "inv.not_found",
-          "message": "invitation not found"
-        }
-      },
-      "inv-invalid": {
-        "summary": "inv.invalid",
-        "value": {
-          "code": "inv.invalid",
-          "message": "the invitation request is invalid"
-        }
-      },
       "inv-login_url_invalid": {
         "summary": "inv.login_url_invalid",
         "value": {
@@ -47497,39 +47546,11 @@
           "message": "invitations require a platform project"
         }
       },
-      "inv-project_unclaimed": {
-        "summary": "inv.project_unclaimed",
-        "value": {
-          "code": "inv.project_unclaimed",
-          "message": "claim the project before inviting into it"
-        }
-      },
-      "inv-user_already_active": {
-        "summary": "inv.user_already_active",
-        "value": {
-          "code": "inv.user_already_active",
-          "message": "the user already has a sign-in method"
-        }
-      },
-      "inv-user_not_active": {
-        "summary": "inv.user_not_active",
-        "value": {
-          "code": "inv.user_not_active",
-          "message": "the user is not active"
-        }
-      },
       "inv-redeem_via_flow": {
         "summary": "inv.redeem_via_flow",
         "value": {
           "code": "inv.redeem_via_flow",
           "message": "redeem this invitation in the login flow with purpose invite"
-        }
-      },
-      "inv-inviter_not_admin": {
-        "summary": "inv.inviter_not_admin",
-        "value": {
-          "code": "inv.inviter_not_admin",
-          "message": "the inviter no longer administers the project"
         }
       },
       "inv-self_accept": {
@@ -49008,6 +49029,9 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
@@ -49015,6 +49039,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "inv.not_found": "#/components/schemas/inv-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
@@ -49022,6 +49047,9 @@
             "examples": {
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "inv.not_found": {
+                "$ref": "#/components/examples/inv-not_found"
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
@@ -50437,6 +50465,12 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/sch-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
@@ -50444,6 +50478,8 @@
                 "propertyName": "code",
                 "mapping": {
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "inv.not_found": "#/components/schemas/inv-not_found",
+                  "sch.not_found": "#/components/schemas/sch-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
@@ -50451,6 +50487,12 @@
             "examples": {
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "inv.not_found": {
+                "$ref": "#/components/examples/inv-not_found"
+              },
+              "sch.not_found": {
+                "$ref": "#/components/examples/sch-not_found"
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"
@@ -52052,6 +52094,9 @@
                   "$ref": "#/components/schemas/flow-unsupported"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-invalid"
+                },
+                {
                   "$ref": "#/components/schemas/req-invalid"
                 },
                 {
@@ -52076,6 +52121,7 @@
                   "flow.consent_scopes_invalid": "#/components/schemas/flow-consent_scopes_invalid",
                   "flow.invalid_action": "#/components/schemas/flow-invalid_action",
                   "flow.unsupported": "#/components/schemas/flow-unsupported",
+                  "inv.invalid": "#/components/schemas/inv-invalid",
                   "req.invalid": "#/components/schemas/req-invalid",
                   "user.invalid": "#/components/schemas/user-invalid",
                   "user.password_empty": "#/components/schemas/user-password_empty",
@@ -52102,6 +52148,9 @@
               },
               "flow.unsupported": {
                 "$ref": "#/components/examples/flow-unsupported"
+              },
+              "inv.invalid": {
+                "$ref": "#/components/examples/inv-invalid"
               },
               "req.invalid": {
                 "$ref": "#/components/examples/req-invalid"
@@ -52149,6 +52198,31 @@
               },
               "flow.cookie_invalid": {
                 "$ref": "#/components/examples/flow-cookie_invalid"
+              }
+            }
+          }
+        }
+      },
+      "getFlowStep-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/inv-inviter_not_admin"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "inv.inviter_not_admin": "#/components/schemas/inv-inviter_not_admin"
+                }
+              }
+            },
+            "examples": {
+              "inv.inviter_not_admin": {
+                "$ref": "#/components/examples/inv-inviter_not_admin"
               }
             }
           }
@@ -52291,6 +52365,9 @@
                   "$ref": "#/components/schemas/flow-proof_invalid"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-inviter_not_admin"
+                },
+                {
                   "$ref": "#/components/schemas/proj-origin_not_allowed"
                 },
                 {
@@ -52304,6 +52381,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "flow.proof_invalid": "#/components/schemas/flow-proof_invalid",
+                  "inv.inviter_not_admin": "#/components/schemas/inv-inviter_not_admin",
                   "proj.origin_not_allowed": "#/components/schemas/proj-origin_not_allowed",
                   "proj.preview_not_live": "#/components/schemas/proj-preview_not_live",
                   "user.root_protected": "#/components/schemas/user-root_protected"
@@ -52313,6 +52391,9 @@
             "examples": {
               "flow.proof_invalid": {
                 "$ref": "#/components/examples/flow-proof_invalid"
+              },
+              "inv.inviter_not_admin": {
+                "$ref": "#/components/examples/inv-inviter_not_admin"
               },
               "proj.origin_not_allowed": {
                 "$ref": "#/components/examples/proj-origin_not_allowed"
@@ -52343,6 +52424,9 @@
                   "$ref": "#/components/schemas/flow-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/rel-not_found"
                 },
                 {
@@ -52355,6 +52439,7 @@
                   "att.not_found": "#/components/schemas/att-not_found",
                   "dep.not_found": "#/components/schemas/dep-not_found",
                   "flow.not_found": "#/components/schemas/flow-not_found",
+                  "inv.not_found": "#/components/schemas/inv-not_found",
                   "rel.not_found": "#/components/schemas/rel-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
@@ -52369,6 +52454,9 @@
               },
               "flow.not_found": {
                 "$ref": "#/components/examples/flow-not_found"
+              },
+              "inv.not_found": {
+                "$ref": "#/components/examples/inv-not_found"
               },
               "rel.not_found": {
                 "$ref": "#/components/examples/rel-not_found"
@@ -52411,6 +52499,15 @@
                   "$ref": "#/components/schemas/flow-sso_user_schema_mismatch"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-project_unclaimed"
+                },
+                {
+                  "$ref": "#/components/schemas/inv-user_already_active"
+                },
+                {
+                  "$ref": "#/components/schemas/inv-user_not_active"
+                },
+                {
                   "$ref": "#/components/schemas/proj-last_owner"
                 },
                 {
@@ -52440,6 +52537,9 @@
                   "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
                   "flow.restart_required": "#/components/schemas/flow-restart_required",
                   "flow.sso_user_schema_mismatch": "#/components/schemas/flow-sso_user_schema_mismatch",
+                  "inv.project_unclaimed": "#/components/schemas/inv-project_unclaimed",
+                  "inv.user_already_active": "#/components/schemas/inv-user_already_active",
+                  "inv.user_not_active": "#/components/schemas/inv-user_not_active",
                   "proj.last_owner": "#/components/schemas/proj-last_owner",
                   "rel.not_deployed": "#/components/schemas/rel-not_deployed",
                   "rel.revoked": "#/components/schemas/rel-revoked",
@@ -52473,6 +52573,15 @@
               },
               "flow.sso_user_schema_mismatch": {
                 "$ref": "#/components/examples/flow-sso_user_schema_mismatch"
+              },
+              "inv.project_unclaimed": {
+                "$ref": "#/components/examples/inv-project_unclaimed"
+              },
+              "inv.user_already_active": {
+                "$ref": "#/components/examples/inv-user_already_active"
+              },
+              "inv.user_not_active": {
+                "$ref": "#/components/examples/inv-user_not_active"
               },
               "proj.last_owner": {
                 "$ref": "#/components/examples/proj-last_owner"
@@ -53066,6 +53175,9 @@
                   "$ref": "#/components/schemas/att-not_found"
                 },
                 {
+                  "$ref": "#/components/schemas/inv-not_found"
+                },
+                {
                   "$ref": "#/components/schemas/user-not_found"
                 }
               ],
@@ -53073,6 +53185,7 @@
                 "propertyName": "code",
                 "mapping": {
                   "att.not_found": "#/components/schemas/att-not_found",
+                  "inv.not_found": "#/components/schemas/inv-not_found",
                   "user.not_found": "#/components/schemas/user-not_found"
                 }
               }
@@ -53080,6 +53193,9 @@
             "examples": {
               "att.not_found": {
                 "$ref": "#/components/examples/att-not_found"
+              },
+              "inv.not_found": {
+                "$ref": "#/components/examples/inv-not_found"
               },
               "user.not_found": {
                 "$ref": "#/components/examples/user-not_found"

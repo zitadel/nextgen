@@ -5,6 +5,7 @@ content:
     schema:
       oneOf:
         - $ref: '../../../../components/schemas/errors/flow-proof_invalid.yaml'
+        - $ref: '../../../../components/schemas/errors/inv-inviter_not_admin.yaml'
         - $ref: '../../../../components/schemas/errors/proj-origin_not_allowed.yaml'
         - $ref: '../../../../components/schemas/errors/proj-preview_not_live.yaml'
         - $ref: '../../../../components/schemas/errors/user-root_protected.yaml'
@@ -12,12 +13,15 @@ content:
         propertyName: code
         mapping:
           flow.proof_invalid: '../../../../components/schemas/errors/flow-proof_invalid.yaml'
+          inv.inviter_not_admin: '../../../../components/schemas/errors/inv-inviter_not_admin.yaml'
           proj.origin_not_allowed: '../../../../components/schemas/errors/proj-origin_not_allowed.yaml'
           proj.preview_not_live: '../../../../components/schemas/errors/proj-preview_not_live.yaml'
           user.root_protected: '../../../../components/schemas/errors/user-root_protected.yaml'
     examples:
       flow.proof_invalid:
         $ref: '../../../../components/examples/errors/flow-proof_invalid.yaml'
+      inv.inviter_not_admin:
+        $ref: '../../../../components/examples/errors/inv-inviter_not_admin.yaml'
       proj.origin_not_allowed:
         $ref: '../../../../components/examples/errors/proj-origin_not_allowed.yaml'
       proj.preview_not_live:
