@@ -5,7 +5,7 @@ import { copyFile, cp, mkdir, open, readdir, readFile, rm, writeFile } from "nod
 import { dirname, join } from "node:path";
 
 // @boundaries-ignore root scripts/ belongs to the workspace root, which no package can depend on
-import { runCapture } from "../../../scripts/dev-process.mjs";
+import { runCapture, withWorkspaceTools } from "../../../scripts/dev-process.mjs";
 // @boundaries-ignore root scripts/ belongs to the workspace root, which no package can depend on
 import { packPublicPackages } from "../../../scripts/release-artifacts.mjs";
 // @boundaries-ignore root scripts/ belongs to the workspace root, which no package can depend on
@@ -182,11 +182,14 @@ export async function packPackageDirs(
   runCaptureFn = runCapture,
 ) {
   log(`packing npm tarballs into ${tarballsDir}`);
+  // The packs run a bare `pnpm`; on a machine with only corepack the shim
+  // that stands in for it has to be on the PATH this env carries.
+  const packEnv = withWorkspaceTools(env, { repoRoot });
   await packPublicPackages({
     repoRoot,
     dirs,
     tarballsDir,
-    run: (command, args, options) => runCaptureFn(command, args, { ...options, env }),
+    run: (command, args, options) => runCaptureFn(command, args, { ...options, env: packEnv }),
   });
 }
 
