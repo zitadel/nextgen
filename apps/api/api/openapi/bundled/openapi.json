@@ -3578,7 +3578,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
         "tags": [
           "Flows"
         ],
@@ -17126,7 +17126,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step on the platform",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `submitFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `submitFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -29501,6 +29501,26 @@
           }
         ]
       },
+      "att-unmet_authentication_requirements": {
+        "description": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt.\n\nError code: att.unmet_authentication_requirements\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "att.unmet_authentication_requirements"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "finish-user-passkey-registration-request": {
         "type": "object",
         "description": "The request body for completing a WebAuthn registration ceremony.",
@@ -30054,26 +30074,6 @@
               "code": {
                 "type": "string",
                 "const": "user.sign_in_required"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
-      },
-      "att-unmet_authentication_requirements": {
-        "description": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt.\n\nError code: att.unmet_authentication_requirements\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "att.unmet_authentication_requirements"
               }
             },
             "required": [
@@ -45285,6 +45285,13 @@
           "message": "The auth attempt is in an invalid state for the intended change."
         }
       },
+      "att-unmet_authentication_requirements": {
+        "summary": "att.unmet_authentication_requirements",
+        "value": {
+          "code": "att.unmet_authentication_requirements",
+          "message": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt."
+        }
+      },
       "att-invalid_proof": {
         "summary": "att.invalid_proof",
         "value": {
@@ -45381,13 +45388,6 @@
         "value": {
           "code": "user.sign_in_required",
           "message": "Sign in again, then retry."
-        }
-      },
-      "att-unmet_authentication_requirements": {
-        "summary": "att.unmet_authentication_requirements",
-        "value": {
-          "code": "att.unmet_authentication_requirements",
-          "message": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt."
         }
       },
       "tkn-pat_owner_not_platform": {
@@ -47618,13 +47618,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "att.already_handed_off": "#/components/schemas/att-already_handed_off",
-                  "att.invalid_state": "#/components/schemas/att-invalid_state"
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               }
             },
@@ -47634,6 +47638,9 @@
               },
               "att.invalid_state": {
                 "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               }
             }
           }
@@ -47808,6 +47815,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/att-stale_challenge"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               ],
               "discriminator": {
@@ -47816,7 +47826,8 @@
                   "att.already_handed_off": "#/components/schemas/att-already_handed_off",
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
-                  "att.stale_challenge": "#/components/schemas/att-stale_challenge"
+                  "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               }
             },
@@ -47832,6 +47843,9 @@
               },
               "att.stale_challenge": {
                 "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               }
             }
           }
@@ -51283,13 +51297,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "att.already_handed_off": "#/components/schemas/att-already_handed_off",
-                  "att.invalid_state": "#/components/schemas/att-invalid_state"
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               }
             },
@@ -51299,6 +51317,9 @@
               },
               "att.invalid_state": {
                 "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               }
             }
           }
@@ -51461,6 +51482,9 @@
                   "$ref": "#/components/schemas/att-stale_challenge"
                 },
                 {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
                   "$ref": "#/components/schemas/user-already_exists"
                 }
               ],
@@ -51471,6 +51495,7 @@
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
                   "user.already_exists": "#/components/schemas/user-already_exists"
                 }
               }
@@ -51487,6 +51512,9 @@
               },
               "att.stale_challenge": {
                 "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               },
               "user.already_exists": {
                 "$ref": "#/components/examples/user-already_exists"

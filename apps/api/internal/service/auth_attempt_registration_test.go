@@ -449,7 +449,7 @@ func TestAuthAttemptService_IssueChallenge_PasskeyRegistration_Labels(t *testing
 				RPOrigins: passkeyTestOrigins(t),
 			},
 		})
-		assert.ErrorIs(t, err, domain.ErrAuthAttemptInvalidRequest())
+		assert.ErrorIs(t, err, domain.ErrAuthAttemptUnmetAuthenticationRequirements())
 	})
 }
 

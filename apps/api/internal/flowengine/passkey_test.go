@@ -79,7 +79,7 @@ func TestFlowStateMachine_Process_PasskeyIssueThenVerify(t *testing.T) {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		IssueChallenge(gomock.Any(), issuesChallenge(func(in flowengine.IssueChallengeInput, params flowengine.PasskeyChallengeParams) bool {
 			return params.RPID == rpid && params.UserSchemaURL == defaultSchemaURL
@@ -143,7 +143,7 @@ func TestFlowStateMachine_Process_PasskeyProofRejectedKeepsStep(t *testing.T) {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		IssueChallenge(gomock.Any(), issuesChallenge[flowengine.PasskeyChallengeParams](nil)).
 		Return(flowengine.IssuedChallenge{ChallengeID: challengeID, Options: []byte(`{"publicKey":{}}`)}, nil)
@@ -229,8 +229,8 @@ func TestFlowStateMachine_Process_NavigateToIdentifierAfterRefusedPasskeyStartsN
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
 	gomock.InOrder(
-		w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil),
-		w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-2", nil),
+		w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil),
+		w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-2", "", nil),
 	)
 	w.authAttemptService.EXPECT().
 		IssueChallenge(gomock.Any(), issuesChallenge[flowengine.PasskeyChallengeParams](nil)).
@@ -326,7 +326,7 @@ func TestFlowStateMachine_Process_PasskeyAbandonedOnDifferentAction(t *testing.T
 	t.Parallel()
 	w := newFlowTestWorld(t)
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
@@ -416,7 +416,7 @@ func TestFlowStateMachine_Process_PasskeyAfterRejectionRebindsIdentifier(t *test
 	w := newFlowTestWorld(t)
 	def := passkeyIdentifierLoginDefinition()
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, "", nil)
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
@@ -515,7 +515,7 @@ func TestFlowStateMachine_Process_PasskeyResubmitSameIdentifierKeepsPendingChall
 	w := newFlowTestWorld(t)
 	def := passkeyIdentifierLoginDefinition()
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return(attemptID, "", nil)
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
@@ -662,7 +662,7 @@ func TestFlowStateMachine_Process_PasskeyRegisterIssueThenVerify(t *testing.T) {
 	w := newFlowTestWorld(t)
 	def := passkeyRegisterDefinition()
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		IssueChallenge(gomock.Any(), issuesChallenge(func(in flowengine.IssueChallengeInput, params flowengine.PasskeyRegistrationChallengeParams) bool {
 			return assert.Equal(t, "attempt-1", in.AttemptID) && assert.Empty(t, params.UserID)
@@ -737,7 +737,7 @@ func TestFlowStateMachine_Process_PasskeyRegisterTakesTheSignupProofOnlyWithTheA
 	t.Parallel()
 	w := newFlowTestWorld(t)
 	def := passkeyRegisterDefinition()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 
 	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
 		Definition:    def,
@@ -762,7 +762,7 @@ func TestFlowStateMachine_Process_SignupProofRefusedWithAnotherChallengeResponse
 	t.Parallel()
 	w := newFlowTestWorld(t)
 	def := passkeyRegisterDefinition()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 
 	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
 		Definition:    def,
@@ -801,7 +801,7 @@ func TestFlowStateMachine_Process_PasskeyRegisterAbandonedWithTheSignupProof(t *
 		Transitions: map[string]domain.FlowStepTransition{flowengine.ActionSubmit: {Target: "done"}},
 	})
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
@@ -851,7 +851,7 @@ func TestFlowStateMachine_Process_PasskeyRegisterRejectedKeepsStep(t *testing.T)
 	w := newFlowTestWorld(t)
 	def := passkeyRegisterDefinition()
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		IssueChallenge(gomock.Any(), issuesChallenge(func(in flowengine.IssueChallengeInput, params flowengine.PasskeyRegistrationChallengeParams) bool {
 			return assert.Equal(t, userID, params.UserID)
@@ -899,6 +899,70 @@ func TestFlowStateMachine_Process_PasskeyRegisterRejectedKeepsStep(t *testing.T)
 	assert.Equal(t, "register", rejected.State.CurrentStep)
 }
 
+// An enrollment for a user who completed no check in the flow's attempt, such
+// as one whose only checks came with the session, is refused on the step on
+// either leg of the ceremony: the user completes a check there and asks again.
+func TestFlowStateMachine_Process_PasskeyRegisterUnmetRequirementsKeepsStep(t *testing.T) {
+	t.Parallel()
+	const userID = "user_alice"
+	const challengeID = "reg-1"
+
+	w := newFlowTestWorld(t)
+	def := passkeyRegisterDefinition()
+
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
+	gomock.InOrder(
+		w.authAttemptService.EXPECT().
+			IssueChallenge(gomock.Any(), issuesChallenge[flowengine.PasskeyRegistrationChallengeParams](nil)).
+			Return(flowengine.IssuedChallenge{}, domain.ErrAuthAttemptUnmetAuthenticationRequirements()),
+		w.authAttemptService.EXPECT().
+			IssueChallenge(gomock.Any(), issuesChallenge[flowengine.PasskeyRegistrationChallengeParams](nil)).
+			Return(flowengine.IssuedChallenge{ChallengeID: challengeID, UserID: userID, Options: []byte(`{}`)}, nil),
+	)
+	w.authAttemptService.EXPECT().
+		VerifyChallenge(gomock.Any(), verifiesChallenge(domain.AuthCheckTypePasskeyRegistration, nil)).
+		Return("", domain.ErrAuthAttemptUnmetAuthenticationRequirements())
+
+	start, err := w.sm.Start(t.Context(), flowengine.StartInput{
+		Definition:    def,
+		Purpose:       domain.FlowDefinitionPurposeLogin,
+		Session:       flowengine.SessionRef{ID: "sess-1", Version: 1},
+		UserSchemaURL: defaultSchemaURL,
+	})
+	require.NoError(t, err)
+	start.State.CollectedData.UserID = userID
+	register := flowengine.SubmitInput{
+		Action:    flowengine.ActionPasskeyRegister,
+		PasskeyRP: &flowengine.PasskeyRP{RPID: "example.com", Origins: []string{"https://example.com"}},
+	}
+
+	refused, err := w.sm.Process(t.Context(), served(def), start.State, register)
+	require.NoError(t, err)
+	require.NotNil(t, refused.Step.Error)
+	assert.Equal(t, flowengine.StepErrorUnmetAuthenticationRequirements, *refused.Step.Error)
+	assert.Nil(t, refused.Step.Challenge)
+	assert.Nil(t, refused.State.PendingChallenge)
+	assert.Equal(t, "register", refused.State.CurrentStep)
+
+	issued, err := w.sm.Process(t.Context(), served(def), refused.State, register)
+	require.NoError(t, err)
+	require.NotNil(t, issued.State.PendingChallenge)
+
+	rejected, err := w.sm.Process(t.Context(), served(def), issued.State, flowengine.SubmitInput{
+		Action: flowengine.ActionPasskeyRegister,
+		ChallengeResponse: &flowengine.ChallengeResponse{
+			ChallengeID: challengeID,
+			Method:      flowengine.ChallengeMethodPasskeyRegister,
+			Proof:       []byte(`{}`),
+		},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, rejected.Step.Error)
+	assert.Equal(t, flowengine.StepErrorUnmetAuthenticationRequirements, *rejected.Step.Error)
+	assert.Nil(t, rejected.State.PendingChallenge)
+	assert.Equal(t, "register", rejected.State.CurrentStep)
+}
+
 // TestFlowStateMachine_Process_PasskeyRegisterGeneratesUserID verifies that
 // when no user is identified yet (passkey-only registration path), the attempt
 // service mints a provisional user handle (returned on the issue output) and
@@ -911,7 +975,7 @@ func TestFlowStateMachine_Process_PasskeyRegisterGeneratesUserID(t *testing.T) {
 	w := newFlowTestWorld(t)
 	def := passkeyRegisterDefinition()
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		IssueChallenge(gomock.Any(), issuesChallenge(func(in flowengine.IssueChallengeInput, params flowengine.PasskeyRegistrationChallengeParams) bool {
 			return assert.Empty(t, params.UserID) &&
@@ -950,7 +1014,7 @@ func TestFlowStateMachine_Process_PasskeyRegisterUsesCollectedIdentifierForDispl
 	w := newFlowTestWorld(t)
 	def := passkeyRegisterAfterIdentifierDefinition()
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
@@ -1120,7 +1184,7 @@ func passkeyRegisterConflictWorld(t *testing.T) (*flowTestWorld, *domain.FlowDef
 		},
 	})
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
@@ -1189,8 +1253,8 @@ func TestFlowStateMachine_Process_PasskeyRegisterConflictUnrouted(t *testing.T) 
 	def := passkeyRegisterAfterIdentifierDefinition()
 	rp := &flowengine.PasskeyRP{RPID: "example.com", Origins: []string{"https://example.com"}}
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-2", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-2", "", nil)
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
@@ -1289,7 +1353,7 @@ func TestFlowStateMachine_Process_PasskeyRegisterConflictOnSecondUniqueField(t *
 		},
 	})
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.schemaResolver.EXPECT().
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
@@ -1367,7 +1431,7 @@ func TestFlowStateMachine_Process_PasskeyRegisterStaleChallengeUnsticks(t *testi
 	w := newFlowTestWorld(t)
 	def := passkeyRegisterDefinition()
 
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		IssueChallenge(gomock.Any(), issuesChallenge[flowengine.PasskeyRegistrationChallengeParams](nil)).
 		Return(flowengine.IssuedChallenge{
@@ -1458,7 +1522,7 @@ func TestFlowStateMachine_Process_PasskeyOnPasswordStepSkipsPasswordCheck(t *tes
 				Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 				Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 				AnyTimes()
-			w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+			w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 			w.authAttemptService.EXPECT().
 				SubmitIdentifier(gomock.Any(), gomock.Any()).
 				Return("user_alice", nil).
@@ -1520,7 +1584,7 @@ func TestFlowStateMachine_Process_PasskeyStillIdentifies(t *testing.T) {
 		Resolve(gomock.Any(), gomock.Any(), gomock.Any(), defaultSchemaURL, gomock.Any()).
 		Return(mustUnmarshal[jsonschema.Schema](t, defaultSchemaContent), nil).
 		AnyTimes()
-	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", nil)
+	w.authAttemptService.EXPECT().Start(gomock.Any(), gomock.Any()).Return("attempt-1", "", nil)
 	w.authAttemptService.EXPECT().
 		SubmitIdentifier(gomock.Any(), gomock.Cond(func(in flowengine.SubmitIdentifierInput) bool {
 			return in.AttributeName == "email" && in.Value == email
