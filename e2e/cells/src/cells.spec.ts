@@ -128,7 +128,7 @@ test("an anonymous create lands in us1, a signed-in person claims it, and the pl
 });
 
 // The router cannot know a person's team default (it routes a create by its
-// query and the client's region alone, deploy/cells/README.md rule 4), so a
+// query and the client's region alone, deploy/cells/README.md rule 6), so a
 // signed-in create that names no residency reaches eu1, which answers 421
 // naming the team's default; the client resends there. The console hands
 // the CLI the default as `--residency` instead (PR 10).

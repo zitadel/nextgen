@@ -132,17 +132,18 @@ services:
       platform-db:
         condition: service_healthy
 
-  # The one public origin: deploy/cells/router.json, mounted so an edit
-  # applies at the next restart.
+  # The one public origin: the URL map Google's load balancer runs,
+  # deploy/cells/urlmap.json (generated from cells.json), mounted so a
+  # regenerated map applies at the next restart.
   router:
     <<: *image
     entrypoint: ["/usr/local/bin/nextgen-router"]
     environment:
-      ROUTER_CONFIG: /etc/nextgen/router.json
+      ROUTER_URLMAP: /etc/nextgen/urlmap.json
       ROUTER_SERVICES: platform=http://platform:8080,us1=http://us1:8080
       PORT: "8080"
     volumes:
-      - ./router.json:/etc/nextgen/router.json:ro
+      - ./urlmap.json:/etc/nextgen/urlmap.json:ro
     ports:
       - "${CELLS_PORT:-8080}:8080"
     # The router's readyz is the platform's.

@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/zitadel/nextgen/internal/domain"
 )
@@ -396,14 +397,16 @@ func (match MatchRule) matches(req *http.Request, path string) bool {
 	return true
 }
 
-var templates = map[string]*regexp.Regexp{}
+// templates are the templates read so far, by template: the router reads
+// them while it serves.
+var templates sync.Map
 
 // templateRegexp reads a path template as the load balancer does: * is one
 // non-empty segment, ** (last only) zero or more characters, slashes
 // included, and every other segment a literal.
 func templateRegexp(template string) (*regexp.Regexp, error) {
-	if re, ok := templates[template]; ok {
-		return re, nil
+	if re, ok := templates.Load(template); ok {
+		return re.(*regexp.Regexp), nil
 	}
 	if !strings.HasPrefix(template, "/") {
 		return nil, fmt.Errorf("template %s does not start with /", template)
@@ -433,7 +436,7 @@ func templateRegexp(template string) (*regexp.Regexp, error) {
 	if err != nil {
 		return nil, err
 	}
-	templates[template] = re
+	templates.Store(template, re)
 	return re, nil
 }
 

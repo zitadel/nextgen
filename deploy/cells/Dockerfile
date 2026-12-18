@@ -51,7 +51,7 @@ RUN groupadd --system --gid 65532 nonroot \
   && chown -R 65532:65532 /var/lib/zitadel
 COPY --from=server /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=server /out/nextgen /out/nextgen-router /usr/local/bin/
-COPY deploy/cells/router.json /etc/nextgen/router.json
+COPY deploy/cells/urlmap.json /etc/nextgen/urlmap.json
 COPY deploy/cells/healthcheck.sh /usr/local/bin/healthcheck
 ENV NEXTGEN_SERVER_DATA_DIR=/var/lib/zitadel/nextgen-data
 USER 65532:65532

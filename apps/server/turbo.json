@@ -45,7 +45,6 @@
         "!$TURBO_ROOT$/dist/**",
         "$TURBO_ROOT$/docs/product-analytics-events.yaml",
         "$TURBO_ROOT$/vercel.json",
-        "$TURBO_ROOT$/deploy/cells/router.json",
         "$TURBO_ROOT$/deploy/cells/cells.json",
         "$TURBO_ROOT$/deploy/cells/urlmap.json",
         "$TURBO_ROOT$/apps/cloud/build-launcher.sh",
