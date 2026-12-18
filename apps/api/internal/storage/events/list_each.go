@@ -35,14 +35,43 @@ func ListEach(
 	field domain.EventField,
 	values []string,
 ) (*database.ListResult[*domain.Event], error) {
+	return listMerged(ctx, opts, chunk(Unique(values), 1), func(ctx context.Context, opts *database.ListOptions[domain.EventField], batch []string) (*database.ListResult[*domain.Event], error) {
+		sub := *opts
+		sub.Filter = database.And(opts.Filter, database.Equal(database.Col(field), batch[0]))
+		return list(ctx, &sub)
+	})
+}
+
+// MaxValuesPerStatement bounds the values one ListEventsByValues statement
+// reads, one UNION ALL arm each: SQLite refuses a compound SELECT of more
+// than 500 terms, and the event_type parameter takes any number of values.
+const MaxValuesPerStatement = 100
+
+// ValuesListFunc reads the first page of the events whose field is any of
+// values in one statement: a dialect's bounded ListEventsByValues.
+type ValuesListFunc func(ctx context.Context, opts *database.ListOptions[domain.EventField], values []string) (*database.ListResult[*domain.Event], error)
+
+// ListBatched is ListEach over batches of at most size values, each read by
+// list in one statement: the page of each batch, merged in the page's order,
+// as ListEach merges the page of each value.
+func ListBatched(
+	ctx context.Context,
+	list ValuesListFunc,
+	opts *database.ListOptions[domain.EventField],
+	values []string,
+	size int,
+) (*database.ListResult[*domain.Event], error) {
+	return listMerged(ctx, opts, chunk(Unique(values), size), list)
+}
+
+// listMerged reads the first page of each batch and merges them into one.
+func listMerged(ctx context.Context, opts *database.ListOptions[domain.EventField], batches [][]string, list ValuesListFunc) (*database.ListResult[*domain.Event], error) {
 	page := opts.Pagination
 	var merged []*domain.Event
-	// A value that filled its own page may hold more behind it.
+	// A batch that filled its own page may hold more behind it.
 	more := false
-	for _, value := range unique(values) {
-		sub := *opts
-		sub.Filter = database.And(opts.Filter, database.Equal(database.Col(field), value))
-		res, err := list(ctx, &sub)
+	for _, batch := range batches {
+		res, err := list(ctx, opts, batch)
 		if err != nil {
 			return nil, err
 		}
@@ -58,7 +87,7 @@ func ListEach(
 		return order
 	})
 
-	// The first rows of the merge are the page: no value holds a row that
+	// The first rows of the merge are the page: no batch holds a row that
 	// belongs before the last of its own first page.
 	if page.Limit != 0 && uint64(len(merged)) > uint64(page.Limit) {
 		merged = merged[:page.Limit]
@@ -72,8 +101,17 @@ func ListEach(
 	return result, nil
 }
 
-// unique drops a value named twice, which would list its events twice.
-func unique(values []string) []string {
+// chunk splits values into batches of at most size.
+func chunk(values []string, size int) [][]string {
+	batches := make([][]string, 0, (len(values)+size-1)/size)
+	for batch := range slices.Chunk(values, size) {
+		batches = append(batches, batch)
+	}
+	return batches
+}
+
+// Unique drops a value named twice, which would list its events twice.
+func Unique(values []string) []string {
 	distinct := make([]string, 0, len(values))
 	for _, value := range values {
 		if !slices.Contains(distinct, value) {

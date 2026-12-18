@@ -1,6 +1,7 @@
 get:
   operationId: getUser
   x-zitadel-cli: user get
+  x-zitadel-availability: both
   summary: Get a user by ID
   description: |
     Returns a user by ID, with the attributes its schema defines.
@@ -10,6 +11,7 @@ get:
   tags:
     - Users
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     # Declared here rather than shared: `team_id` is the team parameter across
     # the API, but what it does is the resource's own business. On a user it is
     # membership, and saying so is the whole point of spelling it out locally.
@@ -76,6 +78,7 @@ get:
 patch:
   operationId: updateUser
   x-zitadel-cli: user update
+  x-zitadel-availability: both
   summary: Update a user by ID
   description: |
     Partially updates a user's schema-defined attributes, and optionally
@@ -102,15 +105,15 @@ patch:
     ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):
     an admin of the user's project. For a user of the deployment's platform
     project, the caller must also hold, on every other project, at least each
-    role the user holds there, and be a platform operator when the user is
+    role the user holds there, and be a platform admin when the user is
     one. A caller who does not answers `403 user.permission_denied`, with
     `details.details.reason` `target_holds_more` when the user holds more. On
-    the reserved platform project only an operator changes another user's
-    identifier (reason `operators_only`), or, on a deployment that names no
-    operator, its admins under the same check. A dry run answers the same.
+    the reserved platform project only a platform admin changes another user's
+    identifier (reason `platform_admins_only`). A dry run answers the same.
   tags:
     - Users
   parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
     - $ref: ../../../components/parameters/user-id.yaml
   security:
     - oauth2:
@@ -183,32 +186,33 @@ patch:
 delete:
     operationId: deleteUser
     x-zitadel-cli: user delete
+    x-zitadel-availability: both
     summary: Delete a user by ID
     description: |
       Deletes a user, removes them from every team they belong to, and revokes
-      every grant they hold, on any project.
+      every role assignment they hold, on any project.
 
       The user is removed, not deactivated, and the deletion emits `user.deleted`,
-      plus `authz.revoked` for each grant on that grant's project.
+      plus `role_assignment.deleted` for each role assignment, on its project.
       With a project secret the request is idempotent: deleting a user that exists
       in no project succeeds without changing anything. Deleting the last active
-      member of a project's owning team returns 409 `proj.last_owner` and changes
+      admin of a project's team returns 409 `proj.last_owner` and changes
       nothing.
 
       Who may call it ([ADR 094](https://github.com/zitadel/nextgen/blob/main/docs/adrs/094-project-permission-model.md) §4):
       an admin of the user's project. For a user of the deployment's platform
       project, the caller must also hold, on every other project, at least each
-      role the user holds there, and be a platform operator when the user is one;
+      role the user holds there, and be a platform admin when the user is one;
       a caller who does not answers `403 user.permission_denied` with
       `details.details.reason` `target_holds_more`, without saying what the user
       holds. On the reserved platform project another user is a customer account,
-      so only an operator may call it there (reason `operators_only`); on a
-      deployment that names no operator, its admins may, under the same check. A
+      so only a platform admin may call it there (reason `platform_admins_only`). A
       user of any other project is that project's to manage, whatever it holds
       elsewhere, and a user's own account is theirs.
     tags:
       - Users
     parameters:
+      - $ref: ../../../components/parameters/project-id-path.yaml
       - $ref: ../../../components/parameters/user-id.yaml
     security:
       - oauth2:
@@ -226,8 +230,8 @@ delete:
       '409':
         $ref: errors/deleteUser-conflict.yaml
         description: |
-          The user is the last active member of a project's owning team
-          (`proj.last_owner`). Add another member to that team, then retry.
+          The user is the last active admin of a project's team
+          (`proj.last_owner`). Make another member the team's admin, then retry.
           `details.details.project_ids` names the projects.
       '400':
         $ref: errors/deleteUser-bad-request.yaml

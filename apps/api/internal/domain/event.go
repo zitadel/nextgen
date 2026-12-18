@@ -178,10 +178,10 @@ const (
 	EventTypeApplicationUpdated             EventType = "application.updated"
 	EventTypeApplicationClientSecretRotated EventType = "application.client_secret.rotated"
 
-	EventTypeIDPCreated EventType = "idp.created"
-	EventTypeIDPUpdated EventType = "idp.updated"
+	EventTypeIDPCreated EventType = "connection.created"
+	EventTypeIDPUpdated EventType = "connection.updated"
 
-	EventTypeIDPIdentityLinkCreated EventType = "idp.identity_link.created"
+	EventTypeIDPIdentityLinkCreated EventType = "connection.identity_link.created"
 
 	EventTypeDeploymentCreated EventType = "deployment.created"
 
@@ -193,8 +193,8 @@ const (
 
 	EventTypePreviewRemoved EventType = "preview.removed"
 
-	EventTypeAuthzGranted EventType = "authz.granted"
-	EventTypeAuthzRevoked EventType = "authz.revoked"
+	EventTypeRoleAssignmentCreated EventType = "role_assignment.created"
+	EventTypeRoleAssignmentDeleted EventType = "role_assignment.deleted"
 
 	EventTypeInvitationCreated   EventType = "invitation.created"
 	EventTypeInvitationAccepted  EventType = "invitation.accepted"
@@ -203,6 +203,8 @@ const (
 
 	EventTypeAuthFactorPasswordSet     EventType = "auth.factor.password.set"
 	EventTypeAuthFactorPasskeyEnrolled EventType = "auth.factor.passkey.enrolled"
+	EventTypeAuthFactorPasskeyRemoved  EventType = "auth.factor.passkey.removed"
+	EventTypeAuthFactorPasskeyRenamed  EventType = "auth.factor.passkey.renamed"
 
 	// A project's claim started: a challenge the person claiming it answers
 	// in the console (ADR 046).
@@ -221,7 +223,7 @@ const (
 // WrittenEventTypes is every event type the server writes: the Path A and
 // Path B types of docs/design/api/events-catalog.md. A retired type is not in
 // it, since nothing writes it any more. A webhook's filter is checked against
-// it (ADR 101 §1). The catalog's producer test keeps it in step with the
+// it (ADR 103 §1). The catalog's producer test keeps it in step with the
 // catalog.
 func WrittenEventTypes() []EventType {
 	return []EventType{
@@ -247,9 +249,9 @@ func WrittenEventTypes() []EventType {
 		EventTypeOriginAdded, EventTypeOriginRemoved,
 		EventTypeVariableSet, EventTypeVariableRemoved,
 		EventTypePreviewRemoved,
-		EventTypeAuthzGranted, EventTypeAuthzRevoked,
+		EventTypeRoleAssignmentCreated, EventTypeRoleAssignmentDeleted,
 		EventTypeAuthzDelegationCreated, EventTypeAuthzDelegationRevoked,
-		EventTypeAuthFactorPasswordSet, EventTypeAuthFactorPasskeyEnrolled,
+		EventTypeAuthFactorPasswordSet, EventTypeAuthFactorPasskeyEnrolled, EventTypeAuthFactorPasskeyRemoved, EventTypeAuthFactorPasskeyRenamed,
 		EventTypeApplicationCreated, EventTypeApplicationUpdated, EventTypeApplicationClientSecretRotated,
 		EventTypeAuthRequestCreated, EventTypeAuthRequestExchangeFailed, EventTypeAuthRequestRefused,
 		EventTypeAuthConsentGranted, EventTypeOAuthSettingsCreated,
@@ -369,15 +371,9 @@ type EventAuthorizationMetadata struct {
 	ActorHomeProjectID string `json:"actor_home_project_id,omitempty"`
 }
 
-// EventAuthorizationPathPlatformOperator marks a request the platform operator
+// EventAuthorizationPathPlatformAdmin marks a request the platform admin
 // relation authorized (ADR 075 §5).
-const EventAuthorizationPathPlatformOperator = "platform_operator"
-
-// EventAuthorizationPathOwningTeamRecovery marks a member an admin of the
-// platform project added to an owning team with no active member, on a
-// deployment that names no operator: ADR 054 §8's recovery path, the one
-// exception to ADR 094 §7's team rule.
-const EventAuthorizationPathOwningTeamRecovery = "owning_team_recovery"
+const EventAuthorizationPathPlatformAdmin = "platform_admin"
 
 // EventField enumerates filterable/sortable Event columns.
 type EventField uint8

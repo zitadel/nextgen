@@ -1,6 +1,8 @@
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
+import { getPlatformProjectId } from "@/runtime/runtime";
+
 import { TEST_PROJECT_ID } from "./project-scope.fixture";
 
 /**
@@ -36,12 +38,12 @@ import { TEST_PROJECT_ID } from "./project-scope.fixture";
  * the handler themselves.
  */
 const shellHandlers = [
-  http.get("*/api/v1/users/me/projects", () =>
+  http.get("*/api/v1/platform/users/me/projects", () =>
     HttpResponse.json({ projects: [{ id: TEST_PROJECT_ID, name: "Test project" }] }),
   ),
   // The signed-in person's own schema (account settings' profile): the shipped
   // default, email only, nothing designated for display.
-  http.get("*/api/v1/users/me/schema", () =>
+  http.get("*/api/v1/projects/:project_id/users/me/schema", () =>
     HttpResponse.json({
       id: "https://example.test/default-human-user.json",
       schema: {
@@ -53,19 +55,59 @@ const shellHandlers = [
   ),
   // The person's own sign-in methods, on account settings' profile: none, and
   // no password.
-  http.get("*/api/v1/users/me/password", () => HttpResponse.json({})),
-  http.get("*/api/v1/users/me/passkeys", () => HttpResponse.json({ passkeys: [] })),
-  http.get("*/api/v1/users/me/identity_links", () => HttpResponse.json({ identity_links: [] })),
+  http.get("*/api/v1/projects/:project_id/users/me/password", () => HttpResponse.json({})),
+  http.get("*/api/v1/projects/:project_id/users/me/passkeys", () =>
+    HttpResponse.json({ passkeys: [] }),
+  ),
+  http.get("*/api/v1/projects/:project_id/users/me/identity_links", () =>
+    HttpResponse.json({ identity_links: [] }),
+  ),
   // The apps the person allowed to act for them, on the profile: none.
-  http.get("*/api/v1/users/me/consents", () => HttpResponse.json({ consents: [] })),
+  http.get("*/api/v1/projects/:project_id/users/me/consents", () =>
+    HttpResponse.json({ consents: [] }),
+  ),
   // The personal access tokens an app created, beside it on the profile: none.
-  http.get("*/api/v1/users/me/personal_access_tokens", () =>
+  http.get("*/api/v1/platform/users/me/personal_access_tokens", () =>
     HttpResponse.json({ personal_access_tokens: [] }),
   ),
   // The Users list, where the console lands, reads the project's schema
   // lineages for its filter (#1669). None by default: the filter stays off
   // the title row, and a spec about it serves its own list.
-  http.get("*/api/v1/schemas", () => HttpResponse.json({ schemas: [] })),
+  http.get("*/api/v1/projects/:project_id/schemas", () => HttpResponse.json({ schemas: [] })),
 ];
 
-export const server = setupServer(...shellHandlers);
+/**
+ * The /platform paths written by hand, which no project path serves (the
+ * server's `platformOwnPaths`): the rest of `/platform` is the platform
+ * project's.
+ */
+const PLATFORM_OWN_PATHS = [
+  /^\/users\/me\/projects$/,
+  /^\/users\/me\/personal_access_tokens(\/[^/]+)?$/,
+  /^\/search$/,
+  /^\/invitations\/(lookup|accept|reject)$/,
+];
+
+/**
+ * The platform's paths (`/platform`, `/platform/users`, `/platform/users/me/...`,
+ * `/platform/branding`), which the console calls for the platform project,
+ * answered by the platform project's handlers, as the server answers them: a
+ * spec mocks a project's users or branding once, whichever project it opens
+ * under.
+ */
+const platformPaths = http.all(/\/api\/v1\/platform(\/[^?]*)?(\?.*)?$/, async ({ request }) => {
+  const url = new URL(request.url);
+  const platform = getPlatformProjectId();
+  const below = url.pathname.replace(/^.*\/api\/v1\/platform/, "");
+  if (!platform || PLATFORM_OWN_PATHS.some((own) => own.test(below))) {
+    return undefined;
+  }
+  url.pathname = url.pathname.replace(
+    /\/api\/v1\/platform.*$/,
+    `/api/v1/projects/${platform}${below}`,
+  );
+  const body = ["GET", "HEAD"].includes(request.method) ? undefined : await request.arrayBuffer();
+  return fetch(url, { method: request.method, headers: request.headers, body });
+});
+
+export const server = setupServer(...shellHandlers, platformPaths);

@@ -1,3 +1,8 @@
+import { describeSessionComponents } from "@zitadel/client-sdk-contract/session-components";
+import { sessionStore } from "@zitadel/sdk-core/session";
+import { applySession } from "@zitadel/api-mock";
+import SessionComponentsHarness from "./SessionComponentsHarness.svelte";
+import SessionReadingHarness from "./SessionReadingHarness.svelte";
 import { it } from "@zitadel/api-mock/vitest-browser";
 import type {
   ZitadelLogin as ZitadelLoginElement,
@@ -16,7 +21,7 @@ import {
   type ZitadelWidgetName,
   widgetTags,
 } from "@zitadel/sdk-core/types";
-import { hydrate, unmount } from "svelte";
+import { flushSync, hydrate, mount, unmount } from "svelte";
 import { commands } from "vitest/browser";
 import { describe, expect, expectTypeOf } from "vitest";
 
@@ -71,6 +76,48 @@ function titleOf(root: ParentNode): string {
       ?.textContent?.trim() ?? ""
   );
 }
+
+describeSessionComponents({
+  it,
+  applySession,
+  store: sessionStore,
+  mount: async () => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const app = mount(SessionComponentsHarness, { target: host });
+    flushSync();
+    return {
+      root: host,
+      text: () => {
+        flushSync();
+        return host.textContent ?? "";
+      },
+      unmount: () => {
+        void unmount(app);
+        host.remove();
+      },
+    };
+  },
+  mountReading: async (read) => {
+    configureZitadel({ projectId: "session-components", proxyPath: "/__nextgen" });
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const app = mount(SessionReadingHarness, { target: host, props: { read } });
+    flushSync();
+    return {
+      root: host,
+      text: () => {
+        flushSync();
+        return host.textContent ?? "";
+      },
+      unmount: () => {
+        void unmount(app);
+        host.remove();
+      },
+    };
+  },
+});
 
 describeSharedConfigHelpers(sdk);
 

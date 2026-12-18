@@ -273,7 +273,7 @@ func (d *ClientDirectory) RequestClient(ctx context.Context, projectID, deployme
 	if err != nil {
 		return nil, domain.ErrInternal(err).WithMessage("failed to parse stored application")
 	}
-	name := cmp.Or(served.Document.Name, application.Name)
+	name := application.ClientDisplayName(served.Document)
 	digest, err := clientDigest(name, served.Document)
 	if err != nil {
 		return nil, err

@@ -3,7 +3,7 @@ import type { CallbackGuidance } from "./provider.js";
 import type { ConnectionSlug, DisplayName, Issuer, Scopes } from "./types.js";
 
 /**
- * Google, as `auth-method sso enable` scaffolds it.
+ * Google, as `connection add` scaffolds it.
  *
  * Everything here is Google's own documented behaviour, cross-checked against
  * its discovery document and the provider packages in zitadel/zitadel. It names

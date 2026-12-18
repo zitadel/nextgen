@@ -17,7 +17,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
 });
 
 const WEBHOOK_ID = "hook_1";
-const WEBHOOKS_URL = "http://localhost/api/v1/webhooks";
+const WEBHOOKS_URL = `http://localhost/api/v1/projects/${TEST_PROJECT_ID}/webhooks`;
 const WEBHOOK_URL = `${WEBHOOKS_URL}/${WEBHOOK_ID}`;
 const SECRET = "whsec_9bWm2xkq0n4OZ1p5cFh3TtYJ8sVdR7uEaLwGyPqHf6I=";
 /** A day from now: a rotation in progress. */

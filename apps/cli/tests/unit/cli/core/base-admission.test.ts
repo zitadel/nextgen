@@ -5,7 +5,9 @@ import { z } from "zod";
 import { type Admitted, BaseCommand } from "@/cli/core";
 import { reads, whole } from "@/cli/core/flags";
 import type { CommandResult } from "@/cli/core";
+import { Ttl, TtlError } from "@/lib/ttl";
 import { cliPackageRoot } from "@tests/helpers/oclif-build";
+import { rejectionOf } from "@tests/helpers/thrown-value";
 
 const config = await Config.load(cliPackageRoot);
 
@@ -19,6 +21,16 @@ class Admission extends BaseCommand {
         schema: whole.pipe(z.number().min(1).max(65_535)),
         refusal: {
           message: "{value} is not a TCP port",
+        },
+      }),
+    })(),
+    ttl: Flags.custom<Ttl>({
+      parse: reads({
+        schema: z.string().transform((input) => {
+          return Ttl.parse(input);
+        }),
+        refusal: {
+          message: "{problem}",
         },
       }),
     })(),
@@ -68,6 +80,19 @@ describe("the lifecycle every command shares", () => {
 
     await expect(admitted.run()).rejects.toMatchObject({
       message: "0 is not a TCP port",
+    });
+  });
+
+  it("puts back the message of a library error a flag's parser raised", async () => {
+    const admitted = command(["--ttl", "soon"]);
+
+    const error = await rejectionOf(() => {
+      return admitted.run();
+    });
+
+    expect(error).toBeInstanceOf(TtlError);
+    expect(error).toMatchObject({
+      message: "soon is not a valid ttl",
     });
   });
 });

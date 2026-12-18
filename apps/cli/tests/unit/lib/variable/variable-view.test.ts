@@ -23,7 +23,8 @@ describe("VariableView.parse", () => {
     (raw) => {
       expect(VariableView.parse(raw, "number")).toMatchObject({
         ok: false,
-        problem: expect.stringMatching(/Expected a number.*JSON number/),
+        problem: expect.stringMatching(/Expected a number/),
+        error: expect.objectContaining({ reason: "variable-not-number" }),
       });
     },
   );
@@ -32,7 +33,8 @@ describe("VariableView.parse", () => {
     // 2^53 + 1 has no exact double; stored as a number it would change digits.
     expect(VariableView.parse("9007199254740993", "number")).toMatchObject({
       ok: false,
-      problem: expect.stringMatching(/too large.*string/),
+      problem: expect.stringMatching(/too large/),
+      error: expect.objectContaining({ reason: "variable-number-too-large" }),
     });
     expect(VariableView.parse("9007199254740991", "number")).toEqual({
       ok: true,
@@ -48,7 +50,8 @@ describe("VariableView.parse", () => {
   it.each(["True", "1", "yes", ""])("refuses %j as a boolean", (raw) => {
     expect(VariableView.parse(raw, "boolean")).toMatchObject({
       ok: false,
-      problem: expect.stringMatching(/Expected true or false.*is exactly true or false/),
+      problem: expect.stringMatching(/Expected true or false/),
+      error: expect.objectContaining({ reason: "variable-not-boolean" }),
     });
   });
 });

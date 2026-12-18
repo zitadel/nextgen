@@ -142,8 +142,7 @@ func TestSearch_Teams(t *testing.T) {
 			stmts := servicemocks.NewMockAllStatements(ctrl)
 			pool.EXPECT().Statements().Return(stmts).AnyTimes()
 			// One gate for the project, whatever the search reads behind it.
-			stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
-			stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, nil)
+			stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(true, true, false, nil)
 			var previous *gomock.Call
 			for _, r := range tt.reads {
 				var call *gomock.Call
@@ -216,8 +215,7 @@ func TestSearch_ProjectOutOfReach(t *testing.T) {
 	pool := servicemocks.NewMockPool(ctrl)
 	stmts := servicemocks.NewMockAllStatements(ctrl)
 	pool.EXPECT().Statements().Return(stmts).AnyTimes()
-	stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
-	stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, false, nil)
+	stmts.EXPECT().CheckAuthz(gomock.Any(), gomock.Any()).Return(false, false, false, nil)
 	db := service.NewPool(pool)
 	h := Handler{pool: db, teamService: service.NewTeamService(db)}
 
@@ -254,7 +252,7 @@ func TestSearch_APersonsTokenSearchesTheTypesItsScopesCover(t *testing.T) {
 		refused string
 	}{
 		{name: "the search scope alone finds no users", ctx: token("project.read"), types: []api.SearchResultType{api.SearchResultTypeUser}, refused: "user.read"},
-		{name: "one type covered and one not", ctx: token("project.read", "user.read"), types: []api.SearchResultType{api.SearchResultTypeUser, api.SearchResultTypeIdp}, refused: "idp.read"},
+		{name: "one type covered and one not", ctx: token("project.read", "user.read"), types: []api.SearchResultType{api.SearchResultTypeUser, api.SearchResultTypeConnection}, refused: "connection.read"},
 		{name: "every type covered", ctx: token("project.read", "user.read", "team.read"), types: []api.SearchResultType{api.SearchResultTypeUser, api.SearchResultTypeTeam}},
 		{name: "a type no scope covers yet", ctx: token("project.read", "user.read"), types: []api.SearchResultType{"widget"}, refused: "no scope covers it yet"},
 		{
@@ -262,7 +260,7 @@ func TestSearch_APersonsTokenSearchesTheTypesItsScopesCover(t *testing.T) {
 			ctx: WithScopeContext(t.Context(), ScopeContext{
 				ProjectID: "proj_home", PrincipalType: domain.AuthzPrincipalTypeUser, PrincipalID: "user_alice",
 			}),
-			types: []api.SearchResultType{api.SearchResultTypeUser, api.SearchResultTypeIdp},
+			types: []api.SearchResultType{api.SearchResultTypeUser, api.SearchResultTypeConnection},
 		},
 		{name: "a credential without a scope context is not judged here", ctx: t.Context(), types: []api.SearchResultType{api.SearchResultTypeUser}},
 	} {
@@ -289,7 +287,7 @@ func TestSearchReadScopesAreTheListsOwn(t *testing.T) {
 		domain.SearchResultTypeTeam:           "QueryTeams",
 		domain.SearchResultTypeSchema:         "ListSchemas",
 		domain.SearchResultTypeFlowDefinition: "ListFlowDefinitions",
-		domain.SearchResultTypeIDP:            "QueryIdps",
+		domain.SearchResultTypeIDP:            "QueryConnections",
 		domain.SearchResultTypeApplication:    "QueryApplications",
 	}
 	spec := bundledOperations(t)

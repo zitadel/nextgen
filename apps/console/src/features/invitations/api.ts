@@ -61,8 +61,7 @@ export async function readInvitations(
   projectId: string,
   pageToken?: string,
 ): Promise<{ invitations: Invitation[]; nextPageToken?: string }> {
-  const page = await api.listInvitations({
-    project_id: projectId,
+  const page = await api.listInvitations(projectId, {
     limit: LIST_PAGE_SIZE,
     status: LISTED,
     expand: ["inviter"],
@@ -79,28 +78,25 @@ export async function readInvitations(
 export async function createProjectInvitation(
   projectId: string,
   invitation: {
-    relation: ProjectRelation;
+    role: ProjectRelation;
     /** Who the link is for, as a note to the administrators. */
     name?: string;
     /** The invitation this one replaces. */
     replaces?: string;
   },
 ): Promise<CreatedInvitation> {
-  const { relation, name, replaces } = invitation;
-  const created = await api.createInvitation(
-    {
-      type: "project_member",
-      project_member: { relation },
-      ...(name ? { metadata: { name } } : {}),
-      ...(replaces ? { replaces_invitation_id: replaces } : {}),
-    },
-    { project_id: projectId },
-  );
+  const { role, name, replaces } = invitation;
+  const created = await api.createInvitation(projectId, {
+    type: "project_member",
+    project_member: { role },
+    ...(name ? { metadata: { name } } : {}),
+    ...(replaces ? { replaces_invitation_id: replaces } : {}),
+  });
   trackEvent("invitation_created", {
     role: analyticsRole(created),
     invitation_journey_id: created.journey_id,
   });
-  return { relation, link: created.link };
+  return { role, link: created.link };
 }
 
 /**

@@ -1,5 +1,6 @@
 get:
   operationId: listWebhooks
+  x-zitadel-availability: both
   summary: List webhooks
   description: |
     Lists the webhooks of the project in `project_id`, newest first by
@@ -7,8 +8,8 @@ get:
 
     Each webhook carries the time of its last delivery and of its last
     failed attempt. None carries its signing secret: only `createWebhook`
-    (`POST /webhooks`) and `rotateWebhookSecret`
-    (`POST /webhooks/{webhook_id}/rotate_secret`) return it.
+    (`POST /projects/{project_id}/webhooks`) and `rotateWebhookSecret`
+    (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`) return it.
 
     Authenticate with a project secret (`oauth2`), or with the session cookie
     (`sessionCookie`) of a signed-in person who can read the project.
@@ -19,7 +20,7 @@ get:
         - webhook.read
     - sessionCookie: []
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/limit.yaml
     - $ref: ../../components/parameters/page-token.yaml
   responses:
@@ -92,6 +93,7 @@ get:
 
 post:
   operationId: createWebhook
+  x-zitadel-availability: both
   x-zitadel-returns-secret: true
   summary: Create a webhook
   description: |
@@ -114,16 +116,16 @@ post:
       is an event type the server writes, or `*`, and `*` stands alone.
     - A project holds at most 10 webhooks. One more answers `409`
       `webhook.limit_reached`: delete one with `deleteWebhook`
-      (`DELETE /webhooks/{webhook_id}`) first. Two webhooks may name the
+      (`DELETE /projects/{project_id}/webhooks/{webhook_id}`) first. Two webhooks may name the
       same `url`.
 
     The `secret` appears only in this response. Store it where the endpoint
     can read it, and verify each request with it.
 
     A repeated request creates a second webhook. To recover from a lost
-    response, find the webhook with `listWebhooks` (`GET /webhooks`) and
+    response, find the webhook with `listWebhooks` (`GET /projects/{project_id}/webhooks`) and
     issue a secret for it with `rotateWebhookSecret`
-    (`POST /webhooks/{webhook_id}/rotate_secret`), or delete it and create it again.
+    (`POST /projects/{project_id}/webhooks/{webhook_id}/rotate_secret`), or delete it and create it again.
 
     Authenticate with a project secret (`oauth2`), or with the session cookie
     (`sessionCookie`) of a signed-in person who can change the project.
@@ -135,7 +137,7 @@ post:
         - webhook.write
     - sessionCookie: []
   parameters:
-    - $ref: ../../components/parameters/project-id.yaml
+    - $ref: ../../components/parameters/project-id-path.yaml
   requestBody:
     required: true
     content:

@@ -105,7 +105,7 @@ func buildKindAllowed(ctx context.Context, scope string) bool {
 const (
 	buildScopeSchemas         = "schema.write"
 	buildScopeFlowDefinitions = "flow_definition.write"
-	buildScopeIdps            = "idp.write"
+	buildScopeIdps            = "connection.write"
 	buildScopeApplications    = "application.write"
 	buildScopePolicies        = "policy.write"
 	buildScopeBranding        = "branding.write"
@@ -126,7 +126,7 @@ func requireBuildKindScopes(ctx context.Context, bundle api.ConfigurationBundle)
 	}{
 		{len(bundle.Schemas) > 0, buildScopeSchemas, "schemas"},
 		{len(bundle.FlowDefinitions) > 0, buildScopeFlowDefinitions, "flow_definitions"},
-		{len(bundle.Idps) > 0, buildScopeIdps, "idps"},
+		{len(bundle.Connections) > 0, buildScopeIdps, "connections"},
 		{len(bundle.Applications) > 0, buildScopeApplications, "applications"},
 		{len(bundle.Policies) > 0, buildScopePolicies, "policies"},
 		{bundle.Branding.IsSet(), buildScopeBranding, "branding"},
@@ -177,9 +177,8 @@ func mapBuildReleaseRequest(projectID string, req *api.BuildReleaseRequest) (ser
 
 	for i, definition := range req.Bundle.FlowDefinitions {
 		svcReq, err := mapCreateRequestToService(&api.CreateFlowDefinitionRequest{
-			ProjectID:      api.ProjectID(projectID),
 			FlowDefinition: definition,
-		})
+		}, projectID)
 		if err != nil {
 			return input, err
 		}
@@ -189,10 +188,10 @@ func mapBuildReleaseRequest(projectID string, req *api.BuildReleaseRequest) (ser
 		})
 	}
 
-	for i, idp := range req.Bundle.Idps {
+	for i, idp := range req.Bundle.Connections {
 		doc, err := idp.MarshalJSON()
 		if err != nil {
-			return input, domain.ErrReleaseInvalid("idp is not serialisable", err)
+			return input, domain.ErrReleaseInvalid("connection is not serialisable", err)
 		}
 		input.IDPs = append(input.IDPs, service.BuildIDP{Index: i, Document: doc})
 	}

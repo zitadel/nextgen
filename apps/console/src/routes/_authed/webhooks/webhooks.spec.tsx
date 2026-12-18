@@ -16,7 +16,7 @@ vi.mock("@/auth/session", async (importOriginal) => {
   return { ...actual, fetchSession: vi.fn(async () => makeTestSession()) };
 });
 
-const WEBHOOKS_URL = "http://localhost/api/v1/webhooks";
+const WEBHOOKS_URL = `http://localhost/api/v1/projects/${TEST_PROJECT_ID}/webhooks`;
 const SECRET = "whsec_C2FVsBQIhrscChlQIMV+b5sSYspob7oDZJQk1o3DdH8=";
 
 function webhook(overrides: Record<string, unknown> = {}) {
@@ -55,7 +55,7 @@ async function rowOf(url: string) {
   return within(row as HTMLElement);
 }
 
-/** Records every `POST /webhooks` body and answers with `response`. */
+/** Records every `POST /projects/{project_id}/webhooks` body and answers with `response`. */
 function recordCreates(response: (body: Record<string, unknown>) => Response) {
   const bodies: Record<string, unknown>[] = [];
   server.use(
@@ -111,7 +111,6 @@ describe("webhooks screen", () => {
     expect(second.getByText("All events")).toBeInTheDocument();
     expect(second.getByText("Never")).toBeInTheDocument();
     // The selected project's, in one page of the most a project holds.
-    expect(requests[0]?.searchParams.get("project_id")).toBe(TEST_PROJECT_ID);
     expect(requests[0]?.searchParams.get("limit")).toBe("10");
   });
 

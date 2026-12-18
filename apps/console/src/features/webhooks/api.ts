@@ -7,7 +7,7 @@ import { createBody, type Webhook, WEBHOOK_LIMIT, type WebhookDraft } from "./mo
  * most {@link WEBHOOK_LIMIT}, so there is nothing to load after it.
  */
 export async function listWebhooks(projectId: string): Promise<Webhook[]> {
-  const page = await api.listWebhooks({ project_id: projectId, limit: WEBHOOK_LIMIT });
+  const page = await api.listWebhooks(projectId, { limit: WEBHOOK_LIMIT });
   return page.webhooks;
 }
 
@@ -18,12 +18,12 @@ export async function listWebhooks(projectId: string): Promise<Webhook[]> {
  * nowhere else: not with the webhook the loader reads, not in the URL.
  */
 export async function createWebhook(projectId: string, draft: WebhookDraft): Promise<string> {
-  const created = await api.createWebhook(createBody(draft), { project_id: projectId });
+  const created = await api.createWebhook(projectId, createBody(draft));
   return created.secret;
 }
 
 /** As {@link createWebhook}: the new secret alone. The previous one signs for 24 hours more. */
 export async function rotateWebhookSecret(projectId: string, webhookId: string): Promise<string> {
-  const rotated = await api.rotateWebhookSecret(webhookId, { project_id: projectId });
+  const rotated = await api.rotateWebhookSecret(projectId, webhookId);
   return rotated.secret;
 }

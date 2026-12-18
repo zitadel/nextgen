@@ -132,9 +132,15 @@ var SecretScopes = sync.OnceValues(func() ([]string, error) {
 	return scopes, nil
 })
 
+// notAsserted are read scopes a token issued on an identity assertion never
+// holds: who runs the deployment (platform.read, ADR 098 §3) is read only by
+// a person who signed in.
+var notAsserted = []string{"platform.read"}
+
 // AssertionScopes are the scopes a token issued on an identity assertion
 // (ID-JAG) for Zitadel's MCP endpoint may hold: the read scopes of
-// [PersonScopes], those ending in `.read`, without any of [SecretScopes]. No
+// [PersonScopes], those ending in `.read`, without any of [SecretScopes] or
+// notAsserted. No
 // person signed in for such a token, so it reads and changes nothing more;
 // changes wait for an approval a person gives.
 var AssertionScopes = sync.OnceValues(func() ([]string, error) {
@@ -148,7 +154,7 @@ var AssertionScopes = sync.OnceValues(func() ([]string, error) {
 	}
 	var scopes []string
 	for _, scope := range person {
-		if strings.HasSuffix(scope, ".read") && !slices.Contains(secret, scope) {
+		if strings.HasSuffix(scope, ".read") && !slices.Contains(secret, scope) && !slices.Contains(notAsserted, scope) {
 			scopes = append(scopes, scope)
 		}
 	}

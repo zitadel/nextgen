@@ -30,7 +30,6 @@ func TestCheckPath_Session(t *testing.T) {
 	ownQuestion := domain.AuthzSessionUserParams{ProjectID: project, SessionID: session, UserID: "user_alice"}
 	adminQuestion := func(req resolver.Request) domain.AuthzCheckParams {
 		return domain.AuthzCheckParams{
-			CatalogID:              domain.SystemCatalogID,
 			ProjectID:              req.ProjectID,
 			PrincipalHomeProjectID: req.HomeProjectID,
 			PrincipalType:          req.PrincipalType,
@@ -62,8 +61,7 @@ func TestCheckPath_Session(t *testing.T) {
 	t.Run("an admin of the session's project reads it", func(t *testing.T) {
 		stmts := newStmts(t)
 		stmts.EXPECT().CheckSessionUser(gomock.Any(), ownQuestion).Return(false, nil)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
-		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(reader)).Return(true, true, nil)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(reader)).Return(true, true, false, nil)
 		d, path, err := resolver.New().CheckPath(t.Context(), stmts, reader)
 		require.NoError(t, err)
 		assert.Equal(t, resolver.DecisionAllow, d)
@@ -73,8 +71,7 @@ func TestCheckPath_Session(t *testing.T) {
 	t.Run("a viewer of the project is refused with a foothold", func(t *testing.T) {
 		stmts := newStmts(t)
 		stmts.EXPECT().CheckSessionUser(gomock.Any(), ownQuestion).Return(false, nil)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
-		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(reader)).Return(false, true, nil)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(reader)).Return(false, true, false, nil)
 		d, _, err := resolver.New().CheckPath(t.Context(), stmts, reader)
 		require.NoError(t, err)
 		assert.Equal(t, resolver.DecisionForbidden, d)
@@ -83,8 +80,7 @@ func TestCheckPath_Session(t *testing.T) {
 	t.Run("a stranger is not told the session exists", func(t *testing.T) {
 		stmts := newStmts(t)
 		stmts.EXPECT().CheckSessionUser(gomock.Any(), ownQuestion).Return(false, nil)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
-		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(reader)).Return(false, false, nil)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(reader)).Return(false, false, false, nil)
 		d, _, err := resolver.New().CheckPath(t.Context(), stmts, reader)
 		require.NoError(t, err)
 		assert.Equal(t, resolver.DecisionNotFound, d)
@@ -96,16 +92,11 @@ func TestCheckPath_Session(t *testing.T) {
 		operator.HomeProjectID = platform
 		operator.PlatformProjectID = platform
 		stmts := newStmts(t)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
-		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(operator)).Return(false, false, nil)
-		stmts.EXPECT().CheckPlatformOperator(gomock.Any(), domain.AuthzPlatformCheckParams{
-			CatalogID: domain.SystemCatalogID, PlatformProjectID: platform, UserID: "user_op",
-			ObjectType: "project", Relation: domain.ProjectRoleAdmin,
-		}).Return(true, nil)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(operator)).Return(false, false, true, nil)
 		d, path, err := resolver.New().CheckPath(t.Context(), stmts, operator)
 		require.NoError(t, err)
 		assert.Equal(t, resolver.DecisionAllow, d)
-		assert.Equal(t, resolver.PathPlatformOperator, path, "an operator reads every session")
+		assert.Equal(t, resolver.PathPlatformAdmin, path, "an operator reads every session")
 	})
 
 	t.Run("the session user relation has no admin arm", func(t *testing.T) {
@@ -123,8 +114,7 @@ func TestCheckPath_Session(t *testing.T) {
 		secret.PrincipalType = domain.AuthzPrincipalTypeSKProj
 		secret.PrincipalID = project
 		stmts := newStmts(t)
-		stmts.EXPECT().ActiveSystemCatalogID(gomock.Any()).Return(domain.SystemCatalogID, nil)
-		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(secret)).Return(true, true, nil)
+		stmts.EXPECT().CheckAuthz(gomock.Any(), adminQuestion(secret)).Return(true, true, false, nil)
 		d, _, err := resolver.New().CheckPath(t.Context(), stmts, secret)
 		require.NoError(t, err)
 		assert.Equal(t, resolver.DecisionAllow, d)

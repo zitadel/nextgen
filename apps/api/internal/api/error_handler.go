@@ -115,6 +115,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return errorResponseWithStatusCode(http.StatusUnauthorized, e)
 	case e.Code == scopeInsufficientCode:
 		return errorResponseWithStatusCode(http.StatusForbidden, e)
+	case e.Code == projectMismatchCode:
+		return errorResponseWithStatusCode(http.StatusForbidden, e)
 	case strings.HasPrefix(e.Code, domain.PrefixAuthAttempt.ErrorCodePrefix("")):
 		return authAttemptErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixFlow.ErrorCodePrefix("")):
@@ -153,8 +155,8 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return teamErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixDelegation.ErrorCodePrefix("")):
 		return delegationErrorResponse(e)
-	case strings.HasPrefix(e.Code, domain.PrefixGrant.ErrorCodePrefix("")):
-		return grantErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixRoleAssignment.ErrorCodePrefix("")):
+		return roleAssignmentErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixInvitation.ErrorCodePrefix("")):
 		return invitationErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixConsent.ErrorCodePrefix("")):
@@ -163,6 +165,11 @@ func errorResponse(err error) *api.ErrorDetailsStatusCode {
 		return webhookErrorResponse(e)
 	case strings.HasPrefix(e.Code, domain.PrefixProject.ErrorCodePrefix("")):
 		return projectErrorResponse(e)
+	case strings.HasPrefix(e.Code, domain.PrefixPlatform.ErrorCodePrefix("")):
+		return platformErrorResponse(e)
+	case e.Code == domain.ErrRecentSignInRequired().Code:
+		// The session is still good, so no 401: an SDK clears its cookie on one.
+		return errorResponseWithStatusCode(http.StatusForbidden, e)
 	case e.Code == domain.ErrPersonalAccessTokenInvalid().Code:
 		return errorResponseWithStatusCode(http.StatusBadRequest, e)
 	case e.Code == domain.ErrPersonalAccessTokenOwnerNotPlatform().Code,
@@ -321,6 +328,12 @@ func apiError(err error) (status int, logged domain.Error, details api.ErrorDeta
 		return http.StatusForbidden, logged, domainErrorDetails(logged)
 	}
 
+	// A project secret on a path of another project is a good credential
+	// refused for where it was sent: 403, so a client does not retry it.
+	if hasDomain && logged.Code == projectMismatchCode {
+		return http.StatusForbidden, logged, domainErrorDetails(logged)
+	}
+
 	// Every other security failure is a missing or bad credential: 401.
 	if isSecurity {
 		logged = securityError(err)
@@ -417,6 +430,8 @@ var csrfInvalidCode = domain.ErrAuthCSRFInvalid().Code
 
 // scopeInsufficientCode is the other 403 the security handler answers.
 var scopeInsufficientCode = domain.ErrAuthScopeInsufficient().Code
+
+var projectMismatchCode = domain.ErrAuthProjectMismatch().Code
 
 // unavailableRetryAfter is what a 503 tells the client to wait, in seconds:
 // a writer change takes seconds, and a client retrying after one mostly
@@ -604,7 +619,7 @@ func fieldName(quoted string) (string, bool) {
 // appendFieldPaths appends the dotted paths of the fields ogen's validation
 // rejected, under prefix. For map-typed fields (for example claim_mapping,
 // verified_claims, static_authorize_parameters) the generated validator names
-// an entry by the client's own key, so a path like idp.claim_mapping.<key>
+// an entry by the client's own key, so a path like connection.claim_mapping.<key>
 // echoes client input as a name, never a value or decoder text, which ADR 030
 // allows.
 func appendFieldPaths(paths []string, prefix string, verr *validate.Error) []string {

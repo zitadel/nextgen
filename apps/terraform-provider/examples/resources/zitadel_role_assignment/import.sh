@@ -1,0 +1,2 @@
+# <project_id>:<role_assignment_id>
+terraform import zitadel_role_assignment.acme_admins proj_01JX2QE1K0YJKP0JTN428A6DPB:asgn_01JX4C2D4E6F8G0H2J4K6M8N0P

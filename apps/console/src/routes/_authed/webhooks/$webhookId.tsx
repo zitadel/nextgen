@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_authed/webhooks/$webhookId")({
     const projectId = requireProjectScope(deps.project);
     return {
       projectId,
-      webhook: await api.getWebhook(params.webhookId, { project_id: projectId }),
+      webhook: await api.getWebhook(projectId, params.webhookId),
     };
   },
   component: WebhookDetail,
@@ -117,7 +117,7 @@ function WebhookDetail() {
         action="Delete webhook"
         fallback="Could not delete the webhook."
         onConfirm={async () => {
-          await api.deleteWebhook(webhook.id, { project_id: projectId });
+          await api.deleteWebhook(projectId, webhook.id);
           // From the root-mounted toaster, so it outlives this screen.
           toast.success("Webhook deleted");
           await navigate({ to: "/webhooks" });

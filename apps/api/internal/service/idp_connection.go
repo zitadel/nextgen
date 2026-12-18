@@ -213,7 +213,7 @@ func matchingIDPRevision(
 // caller, which CreateOrRevise answers by revising the winner's connection.
 var errIDPSlugTaken = errors.New("identity provider connection slug taken")
 
-// validate checks document against the idp-connection.json schema and returns
+// validate checks document against the connection.json schema and returns
 // its slug. The request decoder cannot do this alone: its model drops the
 // schema's root allOf, which ties `protocol` to the `oidc` block and gives a
 // connection without them an `id_jag` block and no sign-in fields.
@@ -442,7 +442,7 @@ func emitIDPConnectionEvent(ctx context.Context, stmts AllStatements, eventType 
 		Type:       eventType,
 		Category:   domain.EventCategoryAdmin,
 		ProjectID:  entity.ProjectID,
-		EntityType: "idp_connection",
+		EntityType: "connection",
 		EntityID:   entity.ID,
 		Payload:    payload,
 	})
