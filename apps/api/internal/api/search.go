@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
@@ -626,4 +627,19 @@ func searchResultToAPI(result domain.SearchResult) api.SearchResult {
 		out.Subtitle = api.NewOptString(result.Subtitle)
 	}
 	return out
+}
+
+// SearchProject is [Handler.Search] in the path's project (ADR 103 §8): the
+// project's own cell serves it, so an edge routes it by its path alone, as
+// it routes every other path of the project.
+func (h *Handler) SearchProject(ctx context.Context, req *api.SearchRequest, params api.SearchProjectParams) (api.SearchProjectRes, error) {
+	res, err := h.Search(ctx, req, api.SearchParams{ProjectID: api.NewOptProjectID(params.ProjectID)})
+	if err != nil {
+		return nil, err
+	}
+	resp, ok := res.(*api.SearchResponse)
+	if !ok {
+		return nil, domain.ErrInternal(fmt.Errorf("search answered %T", res))
+	}
+	return resp, nil
 }

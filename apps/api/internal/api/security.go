@@ -336,6 +336,7 @@ var projectReads = map[api.OperationName]bool{
 	api.GetProjectOperation:         true,
 	api.ListProjectMembersOperation: true,
 	api.SearchOperation:             true,
+	api.SearchProjectOperation:      true,
 }
 
 const (
@@ -751,6 +752,7 @@ var userBoundSessionOperations = map[api.OperationName]bool{
 	api.QueryUsersOperation:           true,
 	api.QueryTeamsOperation:           true,
 	api.SearchOperation:               true,
+	api.SearchProjectOperation:        true,
 	api.GetTeamOperation:              true,
 	api.GetMyUserOperation:            true,
 	api.UpdateMyUserOperation:         true,

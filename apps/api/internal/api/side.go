@@ -90,19 +90,13 @@ func SideOfPath(path string) Side {
 }
 
 // SideOfRequest is the side that serves r: its path's (SideOfPath), except
-// that a search naming a project (/platform/search?project_id=…) is served
-// by that project's cell, which holds what it searches (ADR 103 §8), and a
-// secret of a cell's project on the platform's paths it uses is its cell's
-// (cellSecretOnPlatformPath). A search naming no project, or the platform
-// project, is the platform's.
+// that a secret of a cell's project on the platform's paths it uses is its
+// cell's (cellSecretOnPlatformPath). A search of one project is served at
+// the project's own path (searchProject), so its path routes it; a
+// search naming a project in its query is the platform's, which answers
+// 421 naming the project's cell when that is another one.
 func SideOfRequest(r *http.Request) Side {
 	path := r.URL.EscapedPath()
-	if _, ok := searchedProject(r, path, client.PathPrefix); ok {
-		return SideCell
-	}
-	if _, ok := searchedProject(r, path, ""); ok {
-		return SideCell
-	}
 	side := SideOfPath(path)
 	if side == SidePlatform && r.Header.Get(cell.VouchHeader) == "" {
 		if _, ok := cellSecretOnPlatformPath(r, path); ok {
@@ -115,7 +109,8 @@ func SideOfRequest(r *http.Request) Side {
 // cellSecretOnPlatformPath is the project of the secret r carries as its
 // bearer, when r, at path, is one of the platform's requests a secret of a
 // cell's project makes: the project's access (role assignments, members,
-// invitations), or the list of the secret's own project (/projects/query).
+// invitations), the list of the secret's own project (/projects/query), or
+// a search of it that names no project (/platform/search).
 // Only the secret's cell can open it, so its cell takes the request: it
 // serves the list itself and forwards the access, which the platform keeps,
 // with its word for the secret (ADR 103 §5, [cell.Vouch]). A request the
@@ -147,6 +142,11 @@ func cellSecretOnPlatformPath(r *http.Request, path string) (string, bool) {
 		rest = after
 	}
 	if rest == "/projects/query" {
+		return header.Project, true
+	}
+	// A secret's search naming no project searches its own project, whose
+	// rows only its cell holds.
+	if strings.TrimSuffix(rest, "/") == searchPath && !r.URL.Query().Has("project_id") {
 		return header.Project, true
 	}
 	// A secret of another project than the path's is the cell's to refuse

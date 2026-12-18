@@ -54791,6 +54791,7 @@ func (*InternalServerErrorResponse) revokeSessionRes()                          
 func (*InternalServerErrorResponse) revokeUserConsentsRes()                      {}
 func (*InternalServerErrorResponse) rotateApplicationClientSecretRes()           {}
 func (*InternalServerErrorResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*InternalServerErrorResponse) searchProjectRes()                           {}
 func (*InternalServerErrorResponse) searchRes()                                  {}
 func (*InternalServerErrorResponse) setPlatformTeamRoleRes()                     {}
 func (*InternalServerErrorResponse) setPlatformUserPasswordRes()                 {}
@@ -65528,6 +65529,7 @@ func (*MisdirectedRequestResponse) rollbackDeploymentRes()                      
 func (*MisdirectedRequestResponse) rollbackPlatformDeploymentRes()              {}
 func (*MisdirectedRequestResponse) rotateApplicationClientSecretRes()           {}
 func (*MisdirectedRequestResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*MisdirectedRequestResponse) searchProjectRes()                           {}
 func (*MisdirectedRequestResponse) searchRes()                                  {}
 func (*MisdirectedRequestResponse) setPlatformTeamRoleRes()                     {}
 func (*MisdirectedRequestResponse) setPlatformUserPasswordRes()                 {}
@@ -66066,6 +66068,7 @@ func (*NotImplementedResponse) rollbackDeploymentRes()                      {}
 func (*NotImplementedResponse) rollbackPlatformDeploymentRes()              {}
 func (*NotImplementedResponse) rotateApplicationClientSecretRes()           {}
 func (*NotImplementedResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*NotImplementedResponse) searchProjectRes()                           {}
 func (*NotImplementedResponse) searchRes()                                  {}
 func (*NotImplementedResponse) setPlatformTeamRoleRes()                     {}
 func (*NotImplementedResponse) setPlatformUserPasswordRes()                 {}
@@ -117050,6 +117053,402 @@ func NewTeamProjectNotFoundSearchNotFound(v TeamProjectNotFound) SearchNotFound 
 
 func (*SearchNotFound) searchRes() {}
 
+// SearchProjectBadRequest represents sum type.
+type SearchProjectBadRequest struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                    SearchProjectBadRequestType
+	FlowdefInvalid          FlowdefInvalid
+	FlowdefMissingProjectID FlowdefMissingProjectID
+	ReqInvalid              ReqInvalid
+}
+
+// SearchProjectBadRequestType is oneOf type of SearchProjectBadRequest.
+type SearchProjectBadRequestType string
+
+// Possible values for SearchProjectBadRequestType.
+const (
+	FlowdefInvalidSearchProjectBadRequest          SearchProjectBadRequestType = "flowdef.invalid"
+	FlowdefMissingProjectIDSearchProjectBadRequest SearchProjectBadRequestType = "flowdef.missing_project_id"
+	ReqInvalidSearchProjectBadRequest              SearchProjectBadRequestType = "req.invalid"
+)
+
+// IsFlowdefInvalid reports whether SearchProjectBadRequest is FlowdefInvalid.
+func (s SearchProjectBadRequest) IsFlowdefInvalid() bool {
+	return s.Type == FlowdefInvalidSearchProjectBadRequest
+}
+
+// IsFlowdefMissingProjectID reports whether SearchProjectBadRequest is FlowdefMissingProjectID.
+func (s SearchProjectBadRequest) IsFlowdefMissingProjectID() bool {
+	return s.Type == FlowdefMissingProjectIDSearchProjectBadRequest
+}
+
+// IsReqInvalid reports whether SearchProjectBadRequest is ReqInvalid.
+func (s SearchProjectBadRequest) IsReqInvalid() bool {
+	return s.Type == ReqInvalidSearchProjectBadRequest
+}
+
+// SetFlowdefInvalid sets SearchProjectBadRequest to FlowdefInvalid.
+func (s *SearchProjectBadRequest) SetFlowdefInvalid(v FlowdefInvalid) {
+	s.Type = FlowdefInvalidSearchProjectBadRequest
+	s.FlowdefInvalid = v
+}
+
+// GetFlowdefInvalid returns FlowdefInvalid and true boolean if SearchProjectBadRequest is FlowdefInvalid.
+func (s SearchProjectBadRequest) GetFlowdefInvalid() (v FlowdefInvalid, ok bool) {
+	if !s.IsFlowdefInvalid() {
+		return v, false
+	}
+	return s.FlowdefInvalid, true
+}
+
+// NewFlowdefInvalidSearchProjectBadRequest returns new SearchProjectBadRequest from FlowdefInvalid.
+func NewFlowdefInvalidSearchProjectBadRequest(v FlowdefInvalid) SearchProjectBadRequest {
+	var s SearchProjectBadRequest
+	s.SetFlowdefInvalid(v)
+	return s
+}
+
+// SetFlowdefMissingProjectID sets SearchProjectBadRequest to FlowdefMissingProjectID.
+func (s *SearchProjectBadRequest) SetFlowdefMissingProjectID(v FlowdefMissingProjectID) {
+	s.Type = FlowdefMissingProjectIDSearchProjectBadRequest
+	s.FlowdefMissingProjectID = v
+}
+
+// GetFlowdefMissingProjectID returns FlowdefMissingProjectID and true boolean if SearchProjectBadRequest is FlowdefMissingProjectID.
+func (s SearchProjectBadRequest) GetFlowdefMissingProjectID() (v FlowdefMissingProjectID, ok bool) {
+	if !s.IsFlowdefMissingProjectID() {
+		return v, false
+	}
+	return s.FlowdefMissingProjectID, true
+}
+
+// NewFlowdefMissingProjectIDSearchProjectBadRequest returns new SearchProjectBadRequest from FlowdefMissingProjectID.
+func NewFlowdefMissingProjectIDSearchProjectBadRequest(v FlowdefMissingProjectID) SearchProjectBadRequest {
+	var s SearchProjectBadRequest
+	s.SetFlowdefMissingProjectID(v)
+	return s
+}
+
+// SetReqInvalid sets SearchProjectBadRequest to ReqInvalid.
+func (s *SearchProjectBadRequest) SetReqInvalid(v ReqInvalid) {
+	s.Type = ReqInvalidSearchProjectBadRequest
+	s.ReqInvalid = v
+}
+
+// GetReqInvalid returns ReqInvalid and true boolean if SearchProjectBadRequest is ReqInvalid.
+func (s SearchProjectBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
+	if !s.IsReqInvalid() {
+		return v, false
+	}
+	return s.ReqInvalid, true
+}
+
+// NewReqInvalidSearchProjectBadRequest returns new SearchProjectBadRequest from ReqInvalid.
+func NewReqInvalidSearchProjectBadRequest(v ReqInvalid) SearchProjectBadRequest {
+	var s SearchProjectBadRequest
+	s.SetReqInvalid(v)
+	return s
+}
+
+func (*SearchProjectBadRequest) searchProjectRes() {}
+
+// SearchProjectForbidden represents sum type.
+type SearchProjectForbidden struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                  SearchProjectForbiddenType
+	AuthCsrfInvalid       AuthCsrfInvalid
+	AuthProjectMismatch   AuthProjectMismatch
+	AuthScopeInsufficient AuthScopeInsufficient
+	ProjPermissionDenied  ProjPermissionDenied
+	SessProjectMismatch   SessProjectMismatch
+}
+
+// SearchProjectForbiddenType is oneOf type of SearchProjectForbidden.
+type SearchProjectForbiddenType string
+
+// Possible values for SearchProjectForbiddenType.
+const (
+	AuthCsrfInvalidSearchProjectForbidden       SearchProjectForbiddenType = "auth.csrf_invalid"
+	AuthProjectMismatchSearchProjectForbidden   SearchProjectForbiddenType = "auth.project_mismatch"
+	AuthScopeInsufficientSearchProjectForbidden SearchProjectForbiddenType = "auth.scope_insufficient"
+	ProjPermissionDeniedSearchProjectForbidden  SearchProjectForbiddenType = "proj.permission_denied"
+	SessProjectMismatchSearchProjectForbidden   SearchProjectForbiddenType = "sess.project_mismatch"
+)
+
+// IsAuthCsrfInvalid reports whether SearchProjectForbidden is AuthCsrfInvalid.
+func (s SearchProjectForbidden) IsAuthCsrfInvalid() bool {
+	return s.Type == AuthCsrfInvalidSearchProjectForbidden
+}
+
+// IsAuthProjectMismatch reports whether SearchProjectForbidden is AuthProjectMismatch.
+func (s SearchProjectForbidden) IsAuthProjectMismatch() bool {
+	return s.Type == AuthProjectMismatchSearchProjectForbidden
+}
+
+// IsAuthScopeInsufficient reports whether SearchProjectForbidden is AuthScopeInsufficient.
+func (s SearchProjectForbidden) IsAuthScopeInsufficient() bool {
+	return s.Type == AuthScopeInsufficientSearchProjectForbidden
+}
+
+// IsProjPermissionDenied reports whether SearchProjectForbidden is ProjPermissionDenied.
+func (s SearchProjectForbidden) IsProjPermissionDenied() bool {
+	return s.Type == ProjPermissionDeniedSearchProjectForbidden
+}
+
+// IsSessProjectMismatch reports whether SearchProjectForbidden is SessProjectMismatch.
+func (s SearchProjectForbidden) IsSessProjectMismatch() bool {
+	return s.Type == SessProjectMismatchSearchProjectForbidden
+}
+
+// SetAuthCsrfInvalid sets SearchProjectForbidden to AuthCsrfInvalid.
+func (s *SearchProjectForbidden) SetAuthCsrfInvalid(v AuthCsrfInvalid) {
+	s.Type = AuthCsrfInvalidSearchProjectForbidden
+	s.AuthCsrfInvalid = v
+}
+
+// GetAuthCsrfInvalid returns AuthCsrfInvalid and true boolean if SearchProjectForbidden is AuthCsrfInvalid.
+func (s SearchProjectForbidden) GetAuthCsrfInvalid() (v AuthCsrfInvalid, ok bool) {
+	if !s.IsAuthCsrfInvalid() {
+		return v, false
+	}
+	return s.AuthCsrfInvalid, true
+}
+
+// NewAuthCsrfInvalidSearchProjectForbidden returns new SearchProjectForbidden from AuthCsrfInvalid.
+func NewAuthCsrfInvalidSearchProjectForbidden(v AuthCsrfInvalid) SearchProjectForbidden {
+	var s SearchProjectForbidden
+	s.SetAuthCsrfInvalid(v)
+	return s
+}
+
+// SetAuthProjectMismatch sets SearchProjectForbidden to AuthProjectMismatch.
+func (s *SearchProjectForbidden) SetAuthProjectMismatch(v AuthProjectMismatch) {
+	s.Type = AuthProjectMismatchSearchProjectForbidden
+	s.AuthProjectMismatch = v
+}
+
+// GetAuthProjectMismatch returns AuthProjectMismatch and true boolean if SearchProjectForbidden is AuthProjectMismatch.
+func (s SearchProjectForbidden) GetAuthProjectMismatch() (v AuthProjectMismatch, ok bool) {
+	if !s.IsAuthProjectMismatch() {
+		return v, false
+	}
+	return s.AuthProjectMismatch, true
+}
+
+// NewAuthProjectMismatchSearchProjectForbidden returns new SearchProjectForbidden from AuthProjectMismatch.
+func NewAuthProjectMismatchSearchProjectForbidden(v AuthProjectMismatch) SearchProjectForbidden {
+	var s SearchProjectForbidden
+	s.SetAuthProjectMismatch(v)
+	return s
+}
+
+// SetAuthScopeInsufficient sets SearchProjectForbidden to AuthScopeInsufficient.
+func (s *SearchProjectForbidden) SetAuthScopeInsufficient(v AuthScopeInsufficient) {
+	s.Type = AuthScopeInsufficientSearchProjectForbidden
+	s.AuthScopeInsufficient = v
+}
+
+// GetAuthScopeInsufficient returns AuthScopeInsufficient and true boolean if SearchProjectForbidden is AuthScopeInsufficient.
+func (s SearchProjectForbidden) GetAuthScopeInsufficient() (v AuthScopeInsufficient, ok bool) {
+	if !s.IsAuthScopeInsufficient() {
+		return v, false
+	}
+	return s.AuthScopeInsufficient, true
+}
+
+// NewAuthScopeInsufficientSearchProjectForbidden returns new SearchProjectForbidden from AuthScopeInsufficient.
+func NewAuthScopeInsufficientSearchProjectForbidden(v AuthScopeInsufficient) SearchProjectForbidden {
+	var s SearchProjectForbidden
+	s.SetAuthScopeInsufficient(v)
+	return s
+}
+
+// SetProjPermissionDenied sets SearchProjectForbidden to ProjPermissionDenied.
+func (s *SearchProjectForbidden) SetProjPermissionDenied(v ProjPermissionDenied) {
+	s.Type = ProjPermissionDeniedSearchProjectForbidden
+	s.ProjPermissionDenied = v
+}
+
+// GetProjPermissionDenied returns ProjPermissionDenied and true boolean if SearchProjectForbidden is ProjPermissionDenied.
+func (s SearchProjectForbidden) GetProjPermissionDenied() (v ProjPermissionDenied, ok bool) {
+	if !s.IsProjPermissionDenied() {
+		return v, false
+	}
+	return s.ProjPermissionDenied, true
+}
+
+// NewProjPermissionDeniedSearchProjectForbidden returns new SearchProjectForbidden from ProjPermissionDenied.
+func NewProjPermissionDeniedSearchProjectForbidden(v ProjPermissionDenied) SearchProjectForbidden {
+	var s SearchProjectForbidden
+	s.SetProjPermissionDenied(v)
+	return s
+}
+
+// SetSessProjectMismatch sets SearchProjectForbidden to SessProjectMismatch.
+func (s *SearchProjectForbidden) SetSessProjectMismatch(v SessProjectMismatch) {
+	s.Type = SessProjectMismatchSearchProjectForbidden
+	s.SessProjectMismatch = v
+}
+
+// GetSessProjectMismatch returns SessProjectMismatch and true boolean if SearchProjectForbidden is SessProjectMismatch.
+func (s SearchProjectForbidden) GetSessProjectMismatch() (v SessProjectMismatch, ok bool) {
+	if !s.IsSessProjectMismatch() {
+		return v, false
+	}
+	return s.SessProjectMismatch, true
+}
+
+// NewSessProjectMismatchSearchProjectForbidden returns new SearchProjectForbidden from SessProjectMismatch.
+func NewSessProjectMismatchSearchProjectForbidden(v SessProjectMismatch) SearchProjectForbidden {
+	var s SearchProjectForbidden
+	s.SetSessProjectMismatch(v)
+	return s
+}
+
+func (*SearchProjectForbidden) searchProjectRes() {}
+
+// SearchProjectNotFound represents sum type.
+type SearchProjectNotFound struct {
+	// Type selects the active sum variant, switch on this field.
+	Type                SearchProjectNotFoundType
+	ProjNotFound        ProjNotFound
+	TeamProjectNotFound TeamProjectNotFound
+}
+
+// SearchProjectNotFoundType is oneOf type of SearchProjectNotFound.
+type SearchProjectNotFoundType string
+
+// Possible values for SearchProjectNotFoundType.
+const (
+	ProjNotFoundSearchProjectNotFound        SearchProjectNotFoundType = "proj.not_found"
+	TeamProjectNotFoundSearchProjectNotFound SearchProjectNotFoundType = "team.project_not_found"
+)
+
+// IsProjNotFound reports whether SearchProjectNotFound is ProjNotFound.
+func (s SearchProjectNotFound) IsProjNotFound() bool {
+	return s.Type == ProjNotFoundSearchProjectNotFound
+}
+
+// IsTeamProjectNotFound reports whether SearchProjectNotFound is TeamProjectNotFound.
+func (s SearchProjectNotFound) IsTeamProjectNotFound() bool {
+	return s.Type == TeamProjectNotFoundSearchProjectNotFound
+}
+
+// SetProjNotFound sets SearchProjectNotFound to ProjNotFound.
+func (s *SearchProjectNotFound) SetProjNotFound(v ProjNotFound) {
+	s.Type = ProjNotFoundSearchProjectNotFound
+	s.ProjNotFound = v
+}
+
+// GetProjNotFound returns ProjNotFound and true boolean if SearchProjectNotFound is ProjNotFound.
+func (s SearchProjectNotFound) GetProjNotFound() (v ProjNotFound, ok bool) {
+	if !s.IsProjNotFound() {
+		return v, false
+	}
+	return s.ProjNotFound, true
+}
+
+// NewProjNotFoundSearchProjectNotFound returns new SearchProjectNotFound from ProjNotFound.
+func NewProjNotFoundSearchProjectNotFound(v ProjNotFound) SearchProjectNotFound {
+	var s SearchProjectNotFound
+	s.SetProjNotFound(v)
+	return s
+}
+
+// SetTeamProjectNotFound sets SearchProjectNotFound to TeamProjectNotFound.
+func (s *SearchProjectNotFound) SetTeamProjectNotFound(v TeamProjectNotFound) {
+	s.Type = TeamProjectNotFoundSearchProjectNotFound
+	s.TeamProjectNotFound = v
+}
+
+// GetTeamProjectNotFound returns TeamProjectNotFound and true boolean if SearchProjectNotFound is TeamProjectNotFound.
+func (s SearchProjectNotFound) GetTeamProjectNotFound() (v TeamProjectNotFound, ok bool) {
+	if !s.IsTeamProjectNotFound() {
+		return v, false
+	}
+	return s.TeamProjectNotFound, true
+}
+
+// NewTeamProjectNotFoundSearchProjectNotFound returns new SearchProjectNotFound from TeamProjectNotFound.
+func NewTeamProjectNotFoundSearchProjectNotFound(v TeamProjectNotFound) SearchProjectNotFound {
+	var s SearchProjectNotFound
+	s.SetTeamProjectNotFound(v)
+	return s
+}
+
+func (*SearchProjectNotFound) searchProjectRes() {}
+
+// SearchProjectUnauthorized represents sum type.
+type SearchProjectUnauthorized struct {
+	// Type selects the active sum variant, switch on this field.
+	Type             SearchProjectUnauthorizedType
+	AuthUnauthorized AuthUnauthorized
+	SessTokenInvalid SessTokenInvalid
+}
+
+// SearchProjectUnauthorizedType is oneOf type of SearchProjectUnauthorized.
+type SearchProjectUnauthorizedType string
+
+// Possible values for SearchProjectUnauthorizedType.
+const (
+	AuthUnauthorizedSearchProjectUnauthorized SearchProjectUnauthorizedType = "auth.unauthorized"
+	SessTokenInvalidSearchProjectUnauthorized SearchProjectUnauthorizedType = "sess.token_invalid"
+)
+
+// IsAuthUnauthorized reports whether SearchProjectUnauthorized is AuthUnauthorized.
+func (s SearchProjectUnauthorized) IsAuthUnauthorized() bool {
+	return s.Type == AuthUnauthorizedSearchProjectUnauthorized
+}
+
+// IsSessTokenInvalid reports whether SearchProjectUnauthorized is SessTokenInvalid.
+func (s SearchProjectUnauthorized) IsSessTokenInvalid() bool {
+	return s.Type == SessTokenInvalidSearchProjectUnauthorized
+}
+
+// SetAuthUnauthorized sets SearchProjectUnauthorized to AuthUnauthorized.
+func (s *SearchProjectUnauthorized) SetAuthUnauthorized(v AuthUnauthorized) {
+	s.Type = AuthUnauthorizedSearchProjectUnauthorized
+	s.AuthUnauthorized = v
+}
+
+// GetAuthUnauthorized returns AuthUnauthorized and true boolean if SearchProjectUnauthorized is AuthUnauthorized.
+func (s SearchProjectUnauthorized) GetAuthUnauthorized() (v AuthUnauthorized, ok bool) {
+	if !s.IsAuthUnauthorized() {
+		return v, false
+	}
+	return s.AuthUnauthorized, true
+}
+
+// NewAuthUnauthorizedSearchProjectUnauthorized returns new SearchProjectUnauthorized from AuthUnauthorized.
+func NewAuthUnauthorizedSearchProjectUnauthorized(v AuthUnauthorized) SearchProjectUnauthorized {
+	var s SearchProjectUnauthorized
+	s.SetAuthUnauthorized(v)
+	return s
+}
+
+// SetSessTokenInvalid sets SearchProjectUnauthorized to SessTokenInvalid.
+func (s *SearchProjectUnauthorized) SetSessTokenInvalid(v SessTokenInvalid) {
+	s.Type = SessTokenInvalidSearchProjectUnauthorized
+	s.SessTokenInvalid = v
+}
+
+// GetSessTokenInvalid returns SessTokenInvalid and true boolean if SearchProjectUnauthorized is SessTokenInvalid.
+func (s SearchProjectUnauthorized) GetSessTokenInvalid() (v SessTokenInvalid, ok bool) {
+	if !s.IsSessTokenInvalid() {
+		return v, false
+	}
+	return s.SessTokenInvalid, true
+}
+
+// NewSessTokenInvalidSearchProjectUnauthorized returns new SearchProjectUnauthorized from SessTokenInvalid.
+func NewSessTokenInvalidSearchProjectUnauthorized(v SessTokenInvalid) SearchProjectUnauthorized {
+	var s SearchProjectUnauthorized
+	s.SetSessTokenInvalid(v)
+	return s
+}
+
+func (*SearchProjectUnauthorized) searchProjectRes() {}
+
 // Request to search a project.
 // Ref: #
 type SearchRequest struct {
@@ -117151,7 +117550,8 @@ func (s *SearchResponse) SetSearchedProjectIds(val []ProjectID) {
 	s.SearchedProjectIds = val
 }
 
-func (*SearchResponse) searchRes() {}
+func (*SearchResponse) searchProjectRes() {}
+func (*SearchResponse) searchRes()        {}
 
 // One match: a reference to a resource, not the resource. Every type has this shape.
 // Ref: #
@@ -117713,6 +118113,7 @@ func (*ServiceUnavailableResponse) rollbackDeploymentRes()                      
 func (*ServiceUnavailableResponse) rollbackPlatformDeploymentRes()              {}
 func (*ServiceUnavailableResponse) rotateApplicationClientSecretRes()           {}
 func (*ServiceUnavailableResponse) rotatePlatformApplicationClientSecretRes()   {}
+func (*ServiceUnavailableResponse) searchProjectRes()                           {}
 func (*ServiceUnavailableResponse) searchRes()                                  {}
 func (*ServiceUnavailableResponse) setPlatformTeamRoleRes()                     {}
 func (*ServiceUnavailableResponse) setPlatformUserPasswordRes()                 {}

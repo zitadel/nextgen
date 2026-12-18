@@ -629,6 +629,9 @@ var oauth2ScopesOAuth2 = map[string][]string{
 	SearchOperation: []string{
 		"project.write",
 	},
+	SearchProjectOperation: []string{
+		"project.write",
+	},
 	SetPlatformTeamRoleOperation: []string{
 		"team_membership.write",
 	},
@@ -841,6 +844,7 @@ var operationRolesSessionCookie = map[string][]string{
 	RollbackDeploymentOperation:             []string{},
 	RollbackPlatformDeploymentOperation:     []string{},
 	SearchOperation:                         []string{},
+	SearchProjectOperation:                  []string{},
 	SetPlatformTeamRoleOperation:            []string{},
 	SetPlatformUserPasswordOperation:        []string{},
 	SetUserPasswordOperation:                []string{},

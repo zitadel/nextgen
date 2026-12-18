@@ -8206,6 +8206,96 @@
         }
       }
     },
+    "/projects/{project_id}/search": {
+      "post": {
+        "operationId": "searchProject",
+        "x-zitadel-availability": "project",
+        "x-zitadel-read-only": true,
+        "x-zitadel-lists": "results",
+        "x-zitadel-agent-note": "Searches one project. To search the projects a person can act on, or a project secret's own project without naming it, use `search`.",
+        "summary": "Search a project's resources",
+        "description": "Finds the resources of one project that match a text, across resource\ntypes. It answers as `search` (`POST /platform/search`) does with\n`project_id` set to the path's project, and is served by the project's\nown cell (ADR 103 §8), so an edge routes it by its path.\n\n`query`, `types` and `limit_per_type` work as they do for `search`.\n`searched_project_ids` names the path's project, and `more_projects` is\nalways false.\n\nAuthenticate with the project secret (`oauth2`) or a console session\ncookie (`sessionCookie`). A secret of another project is refused with\n`403` `auth.project_mismatch`, as on every path of a project. An access\ntoken issued for a person also needs the read scope of each type it\nnames in `types`.\n",
+        "tags": [
+          "Search"
+        ],
+        "security": [
+          {
+            "oauth2": [
+              "project.write"
+            ]
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/project-id-path"
+          }
+        ],
+        "requestBody": {
+          "description": "The text to find and the types to look for.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/search-request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The best matches of each requested type in the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/search-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/searchProject-bad-request",
+            "description": "Invalid request, for example no `types`."
+          },
+          "401": {
+            "$ref": "#/components/responses/searchProject-unauthorized",
+            "description": "Missing or invalid credentials."
+          },
+          "403": {
+            "$ref": "#/components/responses/searchProject-forbidden",
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "$ref": "#/components/responses/searchProject-not-found",
+            "description": "Project not found."
+          },
+          "421": {
+            "$ref": "#/components/responses/misdirected-request-response"
+          },
+          "500": {
+            "$ref": "#/components/responses/internal-server-error-response"
+          },
+          "501": {
+            "$ref": "#/components/responses/not-implemented-response"
+          },
+          "503": {
+            "$ref": "#/components/responses/service-unavailable-response"
+          },
+          "default": {
+            "description": "Any other error, with the shared error body.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error-details"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{project_id}/branding": {
       "post": {
         "operationId": "publishBranding",
@@ -55935,6 +56025,162 @@
         }
       },
       "search-not-found": {
+        "description": "Not Found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/proj-not_found"
+                },
+                {
+                  "$ref": "#/components/schemas/team-project_not_found"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "proj.not_found": "#/components/schemas/proj-not_found",
+                  "team.project_not_found": "#/components/schemas/team-project_not_found"
+                }
+              }
+            },
+            "examples": {
+              "proj.not_found": {
+                "$ref": "#/components/examples/proj-not_found"
+              },
+              "team.project_not_found": {
+                "$ref": "#/components/examples/team-project_not_found"
+              }
+            }
+          }
+        }
+      },
+      "searchProject-bad-request": {
+        "description": "Bad Request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/flowdef-invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/flowdef-missing_project_id"
+                },
+                {
+                  "$ref": "#/components/schemas/req-invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "flowdef.invalid": "#/components/schemas/flowdef-invalid",
+                  "flowdef.missing_project_id": "#/components/schemas/flowdef-missing_project_id",
+                  "req.invalid": "#/components/schemas/req-invalid"
+                }
+              }
+            },
+            "examples": {
+              "flowdef.invalid": {
+                "$ref": "#/components/examples/flowdef-invalid"
+              },
+              "flowdef.missing_project_id": {
+                "$ref": "#/components/examples/flowdef-missing_project_id"
+              },
+              "req.invalid": {
+                "$ref": "#/components/examples/req-invalid"
+              }
+            }
+          }
+        }
+      },
+      "searchProject-unauthorized": {
+        "description": "Unauthorized",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-unauthorized"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-token_invalid"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.unauthorized": "#/components/schemas/auth-unauthorized",
+                  "sess.token_invalid": "#/components/schemas/sess-token_invalid"
+                }
+              }
+            },
+            "examples": {
+              "auth.unauthorized": {
+                "$ref": "#/components/examples/auth-unauthorized"
+              },
+              "sess.token_invalid": {
+                "$ref": "#/components/examples/sess-token_invalid"
+              }
+            }
+          }
+        }
+      },
+      "searchProject-forbidden": {
+        "description": "Forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/auth-csrf_invalid"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-project_mismatch"
+                },
+                {
+                  "$ref": "#/components/schemas/auth-scope_insufficient"
+                },
+                {
+                  "$ref": "#/components/schemas/proj-permission_denied"
+                },
+                {
+                  "$ref": "#/components/schemas/sess-project_mismatch"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "code",
+                "mapping": {
+                  "auth.csrf_invalid": "#/components/schemas/auth-csrf_invalid",
+                  "auth.project_mismatch": "#/components/schemas/auth-project_mismatch",
+                  "auth.scope_insufficient": "#/components/schemas/auth-scope_insufficient",
+                  "proj.permission_denied": "#/components/schemas/proj-permission_denied",
+                  "sess.project_mismatch": "#/components/schemas/sess-project_mismatch"
+                }
+              }
+            },
+            "examples": {
+              "auth.csrf_invalid": {
+                "$ref": "#/components/examples/auth-csrf_invalid"
+              },
+              "auth.project_mismatch": {
+                "$ref": "#/components/examples/auth-project_mismatch"
+              },
+              "auth.scope_insufficient": {
+                "$ref": "#/components/examples/auth-scope_insufficient"
+              },
+              "proj.permission_denied": {
+                "$ref": "#/components/examples/proj-permission_denied"
+              },
+              "sess.project_mismatch": {
+                "$ref": "#/components/examples/sess-project_mismatch"
+              }
+            }
+          }
+        }
+      },
+      "searchProject-not-found": {
         "description": "Not Found",
         "content": {
           "application/json": {

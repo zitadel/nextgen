@@ -159,9 +159,12 @@ func TestSideOfRequest(t *testing.T) {
 	t.Parallel()
 	const p = "proj_us1_01KWH1P4MYS7F0N9WD3P2E4YM5"
 	for target, want := range map[string]Side{
-		"/api/v1/platform/search?project_id=" + p:                   SideCell,
-		"/platform/search?project_id=" + p + "&limit_per_type=3":    SideCell,
-		"/api/v1/platform/search/?project_id=" + p:                  SideCell,
+		// A project's search is served at its own path; one naming the
+		// project in its query is the platform's, which answers 421.
+		"/api/v1/projects/" + p + "/search":                         SideCell,
+		"/projects/" + p + "/search":                                SideCell,
+		"/api/v1/platform/search?project_id=" + p:                   SidePlatform,
+		"/platform/search?project_id=" + p + "&limit_per_type=3":    SidePlatform,
 		"/api/v1/platform/search":                                   SidePlatform,
 		"/api/v1/platform/search?project_id=proj_platform":          SidePlatform,
 		"/api/v1/platform/search?project_id=team_1":                 SidePlatform,
@@ -201,6 +204,11 @@ func TestSideOfRequest(t *testing.T) {
 		{"/api/v1/projects/query", prefixed("us1", p), "", SideCell},
 		{"/api/v1/projects/" + p + "/members", prefixed("eu1", p), "", SidePlatform},
 		{"/api/v1/projects/query", prefixed("us1", "proj_platform"), "", SidePlatform},
+		// A secret's search naming no project searches its own, on its cell.
+		{"/api/v1/platform/search", prefixed("us1", p), "", SideCell},
+		{"/platform/search", sealed(p), "", SideCell},
+		{"/api/v1/platform/search?project_id=" + p, prefixed("us1", p), "", SidePlatform},
+		{"/api/v1/platform/search", sealed("proj_platform"), "", SidePlatform},
 	} {
 		req := httptest.NewRequest(http.MethodGet, tc.target, nil)
 		req.Header.Set("Authorization", tc.bearer)

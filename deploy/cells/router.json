@@ -7,7 +7,12 @@
 
     {
       "source": "/:api(api/v1)?/platform/search",
-      "has": [{ "type": "query", "key": "project_id", "value": "proj_us1_[^/_]+" }],
+      "has": [{ "type": "query", "key": "project_id" }],
+      "destination": { "service": "platform" }
+    },
+    {
+      "source": "/:api(api/v1)?/platform/search",
+      "has": [{ "type": "bearer_project", "value": "proj_us1_[^/_]+" }],
       "destination": { "service": "us1" }
     },
     {

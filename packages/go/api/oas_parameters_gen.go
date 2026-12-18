@@ -1899,6 +1899,13 @@ type SearchParams struct {
 	ProjectID OptProjectID `json:",omitempty,omitzero"`
 }
 
+// SearchProjectParams is parameters of searchProject operation.
+type SearchProjectParams struct {
+	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
+	// `zitadel project create` also prints as `project_id`.
+	ProjectID ProjectID
+}
+
 // SetPlatformTeamRoleParams is parameters of setPlatformTeamRole operation.
 type SetPlatformTeamRoleParams struct {
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)

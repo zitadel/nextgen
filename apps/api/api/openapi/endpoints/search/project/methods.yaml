@@ -1,0 +1,73 @@
+post:
+  operationId: searchProject
+  x-zitadel-availability: project
+  x-zitadel-read-only: true
+  x-zitadel-lists: results
+  x-zitadel-agent-note: >-
+    Searches one project. To search the projects a person can act on, or a
+    project secret's own project without naming it, use `search`.
+  summary: Search a project's resources
+  description: |
+    Finds the resources of one project that match a text, across resource
+    types. It answers as `search` (`POST /platform/search`) does with
+    `project_id` set to the path's project, and is served by the project's
+    own cell (ADR 103 §8), so an edge routes it by its path.
+
+    `query`, `types` and `limit_per_type` work as they do for `search`.
+    `searched_project_ids` names the path's project, and `more_projects` is
+    always false.
+
+    Authenticate with the project secret (`oauth2`) or a console session
+    cookie (`sessionCookie`). A secret of another project is refused with
+    `403` `auth.project_mismatch`, as on every path of a project. An access
+    token issued for a person also needs the read scope of each type it
+    names in `types`.
+  tags:
+    - Search
+  security:
+    - oauth2:
+        # project.write, not project.read, as for `search`.
+        - project.write
+    - sessionCookie: []
+  parameters:
+    - $ref: ../../../components/parameters/project-id-path.yaml
+  requestBody:
+    description: The text to find and the types to look for.
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../search-request.yaml
+  responses:
+    '200':
+      description: The best matches of each requested type in the project.
+      content:
+        application/json:
+          schema:
+            $ref: ../search-response.yaml
+    '400':
+      $ref: errors/searchProject-bad-request.yaml
+      description: Invalid request, for example no `types`.
+    '401':
+      $ref: errors/searchProject-unauthorized.yaml
+      description: Missing or invalid credentials.
+    '403':
+      $ref: errors/searchProject-forbidden.yaml
+      description: Insufficient permissions.
+    '404':
+      $ref: errors/searchProject-not-found.yaml
+      description: Project not found.
+    '500':
+      $ref: ../../../components/responses/internal-server-error-response.yaml
+    '501':
+      $ref: ../../../components/responses/not-implemented-response.yaml
+    '503':
+      $ref: ../../../components/responses/service-unavailable-response.yaml
+    '421':
+      $ref: ../../../components/responses/misdirected-request-response.yaml
+    default:
+      description: Any other error, with the shared error body.
+      content:
+        application/json:
+          schema:
+            $ref: ../../../components/error-details.yaml
