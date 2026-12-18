@@ -179,7 +179,9 @@ func (r *Runtime) dropResolvedUser(pc *processCtx, reason string) error {
 		sid := pc.state.SessionID
 		attemptInput.SessionID = &sid
 	}
-	attemptID, err := r.authAttempts.Start(pc.ctx, attemptInput)
+	// The new attempt carries the same session, so the user Start reports
+	// is the SessionUserID the flow already holds.
+	attemptID, _, err := r.authAttempts.Start(pc.ctx, attemptInput)
 	if err != nil {
 		return fmt.Errorf("flow state machine: rotate auth attempt on %s: %w", reason, err)
 	}
@@ -291,29 +293,46 @@ func (r *Runtime) dispatchChallenges(pc *processCtx, resolved domain.FlowResolve
 			if state.CurrentPurpose != domain.FlowDefinitionPurposeLogin {
 				continue
 			}
-			// A sign-in password is checked, not stored: [mergeCollected]
-			// has already banked it, so it is dropped here rather than
-			// carried into whatever the flow resolves next. The only
-			// on_success a login step can run is create_user, which would
-			// store it on a new account rather than the one it verified.
-			delete(state.CollectedData.AuthMethods, domain.AuthMethodPassword)
-			if state.CollectedData.UserID == "" {
-				return dispatchResult{StepError: domain.FlowStepFailed(StepErrorSignInFirst, nil)}, nil
-			}
-			err := r.authAttempts.SubmitPassword(ctx, SubmitPasswordInput{
-				ProjectID: state.ProjectID,
-				AttemptID: state.AuthAttemptID,
-				Plain:     value,
-			})
-			if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) {
-				return dispatchResult{StepError: domain.FlowStepFailed(StepErrorInvalidCredentials, err)}, nil
-			}
-			if err != nil {
-				return dispatchResult{}, fmt.Errorf("flow state machine: submit password: %w", err)
+			failure, err := r.verifySignInPassword(pc, value)
+			if err != nil || failure != nil {
+				return dispatchResult{StepError: failure}, err
 			}
 		}
 	}
 	return dispatchResult{}, nil
+}
+
+// verifySignInPassword checks a sign-in password against the flow's user, or
+// else the user of the session the flow was started for, and makes that user
+// the flow's user once it matches. A failure is the step error to render.
+//
+// A sign-in password is checked, not stored: [mergeCollected] has already
+// banked it, so it is dropped here rather than carried into whatever the flow
+// resolves next. The only on_success a login step can run is create_user,
+// which would store it on a new account rather than the one it verified.
+func (r *Runtime) verifySignInPassword(pc *processCtx, password string) (*domain.FlowStepFailure, error) {
+	state := pc.state
+	delete(state.CollectedData.AuthMethods, domain.AuthMethodPassword)
+	userID := state.CollectedData.UserID
+	if userID == "" {
+		userID = state.SessionUserID
+	}
+	if userID == "" {
+		return domain.FlowStepFailed(StepErrorSignInFirst, nil), nil
+	}
+	err := r.authAttempts.SubmitPassword(pc.ctx, SubmitPasswordInput{
+		ProjectID: state.ProjectID,
+		AttemptID: state.AuthAttemptID,
+		Plain:     password,
+	})
+	if errors.Is(err, domain.ErrAuthAttemptProofRejected(nil)) {
+		return domain.FlowStepFailed(StepErrorInvalidCredentials, err), nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("flow state machine: submit password: %w", err)
+	}
+	recordResolvedUser(state, userID)
+	return nil, nil
 }
 
 // uniqueFieldValues returns every uniquely-keyed field with a collected

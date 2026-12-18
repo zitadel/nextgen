@@ -64,7 +64,10 @@ type AuthAttemptService interface {
 	// For passkey challenges, the user check must already be verified, so the user ID is known
 	// for retrieving registered credentials.
 	//
-	// errors: domain.ErrAuthAttemptNotFound, domain.ErrAuthAttemptInvalidRequest, domain.ErrAuthAttemptInvalidState, domain.ErrAuthAttemptAlreadyHandedOff, domain.ErrInternal
+	// A passkey registration for an existing user takes a check verified in
+	// the attempt; one the attempt inherited from its session does not count.
+	//
+	// errors: domain.ErrAuthAttemptNotFound, domain.ErrAuthAttemptInvalidRequest, domain.ErrAuthAttemptInvalidState, domain.ErrAuthAttemptAlreadyHandedOff, domain.ErrAuthAttemptUnmetAuthenticationRequirements, domain.ErrInternal
 	IssueChallenge(ctx context.Context, input IssueChallengeInput) (*domain.AuthAttempt, error)
 
 	// IssueSSOState mints the single-use state record an external sign-in
@@ -109,7 +112,7 @@ type AuthAttemptService interface {
 	// The ChallengeID must match the ID returned by IssueChallenge to prevent use of
 	// stale proofs after a challenge is re-issued.
 	//
-	// errors: domain.ErrAuthAttemptNotFound, domain.ErrAuthAttemptStaleChallenge, domain.ErrAuthAttemptInvalidRequest, domain.ErrAuthAttemptProofRejected, domain.ErrAuthAttemptInvalidState, domain.ErrAuthAttemptAlreadyHandedOff, domain.ErrInternal
+	// errors: domain.ErrAuthAttemptNotFound, domain.ErrAuthAttemptStaleChallenge, domain.ErrAuthAttemptInvalidRequest, domain.ErrAuthAttemptProofRejected, domain.ErrAuthAttemptInvalidState, domain.ErrAuthAttemptAlreadyHandedOff, domain.ErrAuthAttemptUnmetAuthenticationRequirements, domain.ErrInternal
 	VerifyProof(ctx context.Context, input VerifyProofInput) (*domain.AuthAttempt, error)
 
 	// Handoff mints a single-use handoff token for a completed attempt.
@@ -1245,7 +1248,7 @@ func (s *authAttemptService) verify(ctx context.Context, attempt *domain.AuthAtt
 		case verifyErr != nil:
 			// The caller gave up while the check waited for its slot.
 			return nil, nil, nil, domain.ErrInternal(verifyErr)
-		case updated != "":
+		case !updated.IsZero():
 			// Best-effort: the password already matched, and the next sign-in
 			// rehashes again.
 			if err := s.stmts.Statements().UpdateUserPasswordHash(ctx, password, updated); err != nil {
