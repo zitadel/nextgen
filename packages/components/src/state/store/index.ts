@@ -1,1 +1,2 @@
-export { REREAD, Store } from "./store.js";
+export { refreshOn } from "./refresh-on.js";
+export { Store } from "./store.js";

@@ -1,8 +1,5 @@
 import { atom, onMount, type ReadableAtom } from "nanostores";
 
-import type { Plugin } from "./plugin.js";
-import { BroadcastPlugin, type Transport } from "./plugins/broadcast.js";
-
 /**
  * What a store knows right now.
  *
@@ -28,216 +25,173 @@ export type Snapshot<T> =
       readonly refreshing: boolean;
     };
 
+const LOADING: Snapshot<never> = Object.freeze({
+  status: "loading",
+  data: undefined,
+  error: undefined,
+  refreshing: false,
+});
+
 /**
- * What to do once a mutation's action is done.
+ * A store of one piece of remote data, as one nanostores atom. It reads the data when the first
+ * subscriber arrives, shares one read between callers, and lets only the newest read publish.
  *
  * @typeParam T - The data the store holds.
- * @typeParam M - The messages the store's plugins take.
  */
-export const REREAD: unique symbol = Symbol("reread");
+export class Store<T> {
+  private readonly atom = atom<Snapshot<T>>(LOADING);
 
-/**
- * What {@link MutateOptions.result} answers when the store has to read the data again.
- */
-type Reread = typeof REREAD;
-
-/**
- * What a mutation tells the store.
- */
-export type MutateOptions<T, M> = {
-  /**
-   * Handed to every plugin.
-   */
-  readonly messages?: readonly M[];
-  /**
-   * Returns the data to show instead of reading it again, or {@link REREAD} to read it.
-   */
-  readonly result?: () => T | Reread;
-};
-
-/**
- * A generic store of one piece of remote data. It knows how to read, share and re-read the data, and
- * nothing about what the data is. Abilities such as talking to other tabs are added as plugins.
- *
- * @typeParam T - The data the store holds.
- * @typeParam M - The messages a mutation can carry. A store with no plugins accepts none.
- */
-export class Store<T, M = never> {
-  private readonly state = atom<Snapshot<T>>({
-    status: "loading",
-    data: undefined,
-    error: undefined,
-    refreshing: false,
-  });
-
-  private readonly fetcher: () => Promise<T>;
-
-  private readonly plugins: readonly Plugin<M>[];
-
-  private request: Promise<T> | null = null;
+  private readonly fetch: () => Promise<T>;
 
   /**
-   * @param options - How to read the data, and which plugins to run.
+   * Counts the reads started. A read publishes only while its number is still the latest.
    */
-  constructor(options: {
-    readonly fetch: () => Promise<T>;
-    readonly plugins?: readonly Plugin<M>[];
-  }) {
-    this.fetcher = options.fetch;
-    this.plugins = options.plugins ?? [];
-    onMount(this.state, () => {
-      void Promise.resolve().then(() => {
-        if (!this.request) {
-          void this.load();
-        }
-      });
-      const stops = this.plugins.map((plugin) => {
-        return plugin.start(() => {
-          void this.refresh();
-        });
-      });
-      return () => {
-        stops.forEach((stop) => {
-          stop();
-        });
-      };
+  private latest = 0;
+
+  /**
+   * The read that is running, or `null`.
+   */
+  private running: Promise<void> | null = null;
+
+  /**
+   * @param fetch - Reads the data.
+   */
+  constructor(fetch: () => Promise<T>) {
+    this.fetch = fetch;
+    onMount(this.atom, () => {
+      void this.load();
     });
-  }
-
-  /**
-   * The plugin that keeps a store in step with the other tabs.
-   *
-   * @param transport - The line to the other tabs.
-   * @returns The plugin.
-   */
-  static broadcast<M>(transport: Transport<M>): Plugin<M> {
-    return new BroadcastPlugin<M>(transport);
   }
 
   /**
    * The snapshot as a nanostores atom, so any framework binding for nanostores works with it.
    */
   get snapshot(): ReadableAtom<Snapshot<T>> {
-    return this.state;
+    return this.atom;
   }
 
   /**
-   * Reads the data, or joins the read that is already running. It does not show that it reads, and a
-   * retry of a read that never succeeded changes nothing if it fails again. It never rejects.
+   * Reads the data, or joins the read that is already running. It does not show that it reads. It
+   * never rejects.
    */
-  async load(): Promise<void> {
-    const request = this.request ?? Promise.resolve().then(this.fetcher);
-    this.request = request;
-    try {
-      const data = await request;
-      if (this.request === request) {
-        this.request = null;
-        this.set(data);
-      }
-    } catch (error) {
-      if (this.request === request) {
-        this.request = null;
-        const held = this.state.value;
-        if (held?.status !== "failed" || held.data !== undefined || held.refreshing) {
-          this.state.set(
-            Object.freeze({ status: "failed", data: held?.data, error, refreshing: false }),
-          );
-        }
-      }
-    }
+  load(): Promise<void> {
+    return this.running ?? this.read();
   }
 
   /**
-   * Reads the data again and shows that it does. A read that is already running is dropped, because
-   * its answer is old. It never rejects.
+   * Reads the data again and shows that it does. The answer of a read that is already running is
+   * old, so it is dropped. It resolves once no read runs. It never rejects.
    */
   async refresh(): Promise<void> {
-    this.request = null;
-    const loading = this.load();
-    const held = this.state.value;
-    if (held && held.status !== "loading") {
-      this.state.set(Object.freeze({ ...held, refreshing: true }));
+    const held = this.current;
+    const read = this.read();
+    if (held.status !== "loading") {
+      this.atom.set(Object.freeze({ ...held, refreshing: true }));
     }
-    await loading;
+    await read;
     await this.idle();
   }
 
   /**
-   * Waits until no read is running, however many reads replace one another meanwhile.
-   */
-  private async idle(): Promise<void> {
-    const request = this.request;
-    if (!request) {
-      return;
-    }
-    await request.then(
-      () => undefined,
-      () => undefined,
-    );
-    await this.idle();
-  }
-
-  /**
-   * Waits until no read is running, and reads if nothing was ever read successfully. It never
-   * rejects.
+   * Resolves once no read runs, and reads first if nothing was ever answered. It never rejects.
    */
   async settled(): Promise<void> {
-    if (
-      !this.request &&
-      this.state.value?.data === undefined &&
-      this.state.value?.status !== "ready"
-    ) {
+    const held = this.current;
+    if (!this.running && held.status !== "ready" && held.data === undefined) {
       await this.load();
     }
     await this.idle();
   }
 
   /**
-   * Shows `data` as the answer. A read that is running is dropped.
+   * Shows `data` as the answer, without a read. A read that is running is dropped.
    *
    * @param data - The new data.
    */
-  private set(data: T): void {
-    this.request = null;
-    const held = this.state.value;
-    if (held?.status === "ready" && held.data === data && !held.refreshing) {
+  show(data: T): void {
+    this.drop();
+    const held = this.current;
+    if (held.status === "ready" && held.data === data && !held.refreshing) {
       return;
     }
-    this.state.set(Object.freeze({ status: "ready", data, error: undefined, refreshing: false }));
+    this.atom.set(Object.freeze({ status: "ready", data, error: undefined, refreshing: false }));
   }
 
   /**
-   * Forgets the answer, so nothing is shown until the next read.
+   * Forgets the answer, so nothing is shown until the next read. A read that is running is dropped.
    */
   reset(): void {
-    this.request = null;
-    this.state.set(
-      Object.freeze({ status: "loading", data: undefined, error: undefined, refreshing: false }),
-    );
+    this.drop();
+    this.atom.set(LOADING);
   }
 
   /**
-   * Runs an action that changes the data on the server, then reads the data again, unless
-   * `options.result` already knows it.
-   *
-   * @param action - The change.
-   * @param options - What to tell the plugins, and what to show.
-   * @returns What the action returned.
-   * @throws What the action threw. Nothing is read and no plugin is told.
+   * What the store shows now.
    */
-  async mutate<R>(action: () => Promise<R>, options: MutateOptions<T, M> = {}): Promise<R> {
-    const value = await action();
-    for (const message of options.messages ?? []) {
-      for (const plugin of this.plugins) {
-        plugin.changed(message);
-      }
+  private get current(): Snapshot<T> {
+    return this.atom.value ?? LOADING;
+  }
+
+  /**
+   * Makes the answer of the running read count for nothing.
+   */
+  private drop(): void {
+    this.latest += 1;
+    this.running = null;
+  }
+
+  /**
+   * Starts a read that replaces every read before it.
+   *
+   * @returns Resolves when that read has published or been dropped.
+   */
+  private read(): Promise<void> {
+    this.latest += 1;
+    const mine = this.latest;
+    const run: Promise<void> = Promise.resolve()
+      .then(() => {
+        return this.fetch();
+      })
+      .then(
+        (data) => {
+          if (mine === this.latest) {
+            this.show(data);
+          }
+        },
+        (error: unknown) => {
+          if (mine === this.latest) {
+            this.fail(error);
+          }
+        },
+      )
+      .finally(() => {
+        if (this.running === run) {
+          this.running = null;
+        }
+      });
+    this.running = run;
+    return run;
+  }
+
+  /**
+   * Shows that a read failed. The same failure of a first read shows nothing new.
+   *
+   * @param error - Why the read failed.
+   */
+  private fail(error: unknown): void {
+    const held = this.current;
+    if (held.status === "failed" && held.data === undefined && !held.refreshing) {
+      return;
     }
-    const known = options.result?.() ?? REREAD;
-    if (known === REREAD) {
-      void this.refresh();
-    } else {
-      this.set(known);
+    this.atom.set(Object.freeze({ status: "failed", data: held.data, error, refreshing: false }));
+  }
+
+  /**
+   * Waits until no read runs, however many reads replace one another meanwhile.
+   */
+  private async idle(): Promise<void> {
+    while (this.running) {
+      await this.running;
     }
-    return value;
   }
 }

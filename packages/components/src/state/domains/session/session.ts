@@ -11,7 +11,7 @@ import {
   type SessionIdentity,
 } from "../../../orchestrator/api-client.js";
 import { SessionBroadcast } from "../../../session/broadcast.js";
-import { REREAD, Store } from "../../store/index.js";
+import { refreshOn, Store } from "../../store/index.js";
 
 /**
  * Who the session cookie belongs to, as far as one project is concerned. `user` is `null` when
@@ -56,11 +56,6 @@ export type SignOutOptions = {
 };
 
 /**
- * What the other tabs can be told about the session.
- */
-type SessionChange = "signed-in" | "signed-out";
-
-/**
  * The data of a project nobody is signed in to.
  */
 const NOBODY: SessionData = Object.freeze({
@@ -82,7 +77,7 @@ export class Session {
 
   private readonly project: SessionProject;
 
-  private readonly store: Store<SessionData, SessionChange>;
+  private readonly store: Store<SessionData>;
 
   private revoking: Promise<boolean> | null = null;
 
@@ -96,34 +91,25 @@ export class Session {
   constructor(project: SessionProject, events: EventTarget, timeoutMs = 10_000) {
     this.project = project;
     this.client = getClient(project).with({ timeoutMs });
-    this.store = new Store<SessionData, SessionChange>({
-      fetch: async () => {
-        try {
-          const session = await getSession(this.client, project);
-          if (session === null) {
-            return Object.freeze({ user: null, otherProject: true });
-          }
-          return session.user_id ? Object.freeze({ user: session, otherProject: false }) : NOBODY;
-        } catch (error) {
-          if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) {
-            return NOBODY;
-          }
-          throw error;
+    this.store = new Store<SessionData>(async () => {
+      try {
+        const session = await getSession(this.client, project);
+        if (session === null) {
+          return Object.freeze({ user: null, otherProject: true });
         }
-      },
-      plugins: [
-        Store.broadcast<SessionChange>({
-          listen: (listener) => {
-            events.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, listener);
-            return () => {
-              events.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, listener);
-            };
-          },
-          send: (message) => {
-            SessionBroadcast.shared()?.announce(message);
-          },
-        }),
-      ],
+        return session.user_id ? Object.freeze({ user: session, otherProject: false }) : NOBODY;
+      } catch (error) {
+        if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) {
+          return NOBODY;
+        }
+        throw error;
+      }
+    });
+    refreshOn(this.store, (signal) => {
+      events.addEventListener(ZITADEL_SESSION_CHANGED_EVENT, signal);
+      return () => {
+        events.removeEventListener(ZITADEL_SESSION_CHANGED_EVENT, signal);
+      };
     });
   }
 
@@ -209,14 +195,11 @@ export class Session {
    *
    * @param exchange - Turns the finished login into the session cookie, if that is still to do.
    */
-  signIn(exchange: () => Promise<void> = () => Promise.resolve()): Promise<void> {
-    return this.store.mutate(
-      async () => {
-        await exchange();
-        this.store.reset();
-      },
-      { messages: ["signed-in"] },
-    );
+  async signIn(exchange: () => Promise<void> = () => Promise.resolve()): Promise<void> {
+    await exchange();
+    this.store.reset();
+    SessionBroadcast.shared()?.announce("signed-in");
+    void this.store.refresh();
   }
 
   /**
@@ -248,26 +231,25 @@ export class Session {
     const wanted = options.redirectTo || undefined;
     const redirectTo = removed || (wanted && !Session.allows(wanted)) ? undefined : wanted;
     const host = target === undefined || removed ? document : target;
-    await this.store.mutate(
-      async () => {
-        if (ended || (options.always && first)) {
-          const detail = options.detail ?? { display: "", identifier: "" };
-          void emit(host, "zitadel-signout", detail);
-        }
-      },
-      {
-        messages: ended || (first && asked.data?.user) ? ["signed-out"] : [],
-        result: () => {
-          if (this.get() !== asked) {
-            return REREAD;
-          }
-          if (!ended && asked.data?.otherProject) {
-            return asked.data;
-          }
-          return redirectTo && leavesDocument(redirectTo) ? (this.get().data ?? REREAD) : NOBODY;
-        },
-      },
-    );
+    if (ended || (options.always && first)) {
+      const detail = options.detail ?? { display: "", identifier: "" };
+      void emit(host, "zitadel-signout", detail);
+    }
+    if (ended || (first && asked.data?.user)) {
+      SessionBroadcast.shared()?.announce("signed-out");
+    }
+    const keepsShown =
+      (!ended && asked.data?.otherProject === true) ||
+      (redirectTo !== undefined && leavesDocument(redirectTo));
+    if (this.get() !== asked) {
+      void this.store.refresh();
+    } else if (keepsShown && asked.data) {
+      this.store.show(asked.data);
+    } else if (keepsShown) {
+      void this.store.refresh();
+    } else {
+      this.store.show(NOBODY);
+    }
     if (redirectTo) {
       window.location.href = redirectTo;
     }
