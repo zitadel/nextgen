@@ -56,120 +56,6 @@ export type SignOutOptions = {
 };
 
 /**
- * One sign-out call's place among the calls that share a single revoke.
- */
-class Revoke {
-  /**
-   * @param owner - Whether this call started the revoke the others joined.
-   * @param revoked - Whether the server ended a session.
-   */
-  constructor(owner: boolean, revoked: boolean) {
-    this.owner = owner;
-    this.revoked = revoked;
-  }
-
-  private readonly owner: boolean;
-
-  private readonly revoked: boolean;
-
-  /**
-   * Whether this call, and not one it joined, ended the session.
-   */
-  get ended(): boolean {
-    return this.revoked && this.owner;
-  }
-
-  /**
-   * Whether this call started the revoke.
-   */
-  get started(): boolean {
-    return this.owner;
-  }
-}
-
-/**
- * What a finished sign-out sets in motion.
- */
-class SignOutOutcome {
-  /**
-   * @param revoke - This call's place among the shared revoke.
-   * @param asked - What the page showed when the call began.
-   * @param always - Whether the event fires also when nothing ended.
-   */
-  constructor(revoke: Revoke, asked: SessionSnapshot, always: boolean) {
-    this.revoke = revoke;
-    this.asked = asked;
-    this.always = always;
-  }
-
-  private readonly revoke: Revoke;
-
-  private readonly asked: SessionSnapshot;
-
-  private readonly always: boolean;
-
-  /**
-   * Whether `zitadel-signout` fires.
-   */
-  get firesEvent(): boolean {
-    return this.revoke.ended || (this.always && this.revoke.started);
-  }
-
-  /**
-   * Whether the other tabs hear of it: the call ended a session, or found it gone while the page
-   * still showed a user, which happens when an earlier revoke lost its response.
-   */
-  get tellsOtherTabs(): boolean {
-    return this.revoke.ended || (this.revoke.started && Boolean(this.asked.data?.user));
-  }
-}
-
-/**
- * Where a sign-out lands: the element that hears the event and the page it goes to.
- */
-class Landing {
-  /**
-   * Where `zitadel-signout` fires.
-   */
-  readonly host: EventTarget;
-
-  /**
-   * The http or https page to go to, or `undefined` to stay.
-   */
-  readonly destination: string | undefined;
-
-  /**
-   * Read after the revoke answered, because an element can leave the page while it runs. One that
-   * left fires on `document` and does not navigate.
-   *
-   * @param options - What the call asked for.
-   */
-  constructor(options: SignOutOptions) {
-    const { target } = options;
-    const removed = target !== undefined && target instanceof Node && !target.isConnected;
-    const wanted = options.redirectTo || undefined;
-    this.host = target === undefined || removed ? document : target;
-    this.destination = removed || (wanted && !Session.allows(wanted)) ? undefined : wanted;
-  }
-
-  /**
-   * Whether going there ends the page the user is on.
-   */
-  get leavesPage(): boolean {
-    return this.destination !== undefined && leavesDocument(this.destination);
-  }
-
-  /**
-   * Goes there, if there is a place to go.
-   */
-  go(): void {
-    if (this.destination) {
-      window.location.href = this.destination;
-    }
-  }
-}
-
-/**
  * What the other tabs can be told about the session.
  */
 type SessionChange = "signed-in" | "signed-out";
@@ -352,34 +238,39 @@ export class Session {
    */
   async signOut(options: SignOutOptions = {}): Promise<boolean> {
     const asked = this.get();
-    const owner = this.revoking === null;
+    const first = this.revoking === null;
     this.revoking ??= revokeSession(this.client, this.project).finally(() => {
       this.revoking = null;
     });
-    const revoke = new Revoke(owner, await this.revoking);
-    const landing = new Landing(options);
-    const outcome = new SignOutOutcome(revoke, asked, options.always === true);
+    const ended = (await this.revoking) && first;
+    const { target } = options;
+    const removed = target !== undefined && target instanceof Node && !target.isConnected;
+    const wanted = options.redirectTo || undefined;
+    const redirectTo = removed || (wanted && !Session.allows(wanted)) ? undefined : wanted;
+    const host = target === undefined || removed ? document : target;
     await this.store.mutate(
       async () => {
-        if (outcome.firesEvent) {
+        if (ended || (options.always && first)) {
           const detail = options.detail ?? { display: "", identifier: "" };
-          void emit(landing.host, "zitadel-signout", detail);
+          void emit(host, "zitadel-signout", detail);
         }
       },
       {
-        messages: outcome.tellsOtherTabs ? ["signed-out"] : [],
+        messages: ended || (first && asked.data?.user) ? ["signed-out"] : [],
         result: () => {
           if (this.get() !== asked) {
             return REREAD;
           }
-          if (!revoke.ended && asked.data?.otherProject) {
+          if (!ended && asked.data?.otherProject) {
             return asked.data;
           }
-          return landing.leavesPage ? (this.get().data ?? REREAD) : NOBODY;
+          return redirectTo && leavesDocument(redirectTo) ? (this.get().data ?? REREAD) : NOBODY;
         },
       },
     );
-    landing.go();
-    return revoke.ended;
+    if (redirectTo) {
+      window.location.href = redirectTo;
+    }
+    return ended;
   }
 }
