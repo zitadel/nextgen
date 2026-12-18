@@ -1,0 +1,13 @@
+{
+  "policy": "client_admission",
+  "config": {
+    "document_hosts": [
+      "claude.ai",
+      "chatgpt.com",
+      "vscode.dev",
+      "zed.dev",
+      "goose-docs.ai",
+      "antigravity.google"
+    ]
+  }
+}
