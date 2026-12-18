@@ -3647,7 +3647,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n",
         "tags": [
           "Flows"
         ],
@@ -3794,7 +3794,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-plane": "app",
         "summary": "Create an authentication attempt",
-        "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`, which means every factor in\n   `required_factors` is verified.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n",
+        "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays\n   `in_progress` after a verified password, passkey or external sign-in, `required_factors` names the methods that can complete it.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n",
         "tags": [
           "Authentication Attempts"
         ],
@@ -3875,7 +3875,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-plane": "app",
         "summary": "Get an authentication attempt by ID",
-        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, available factors for the next\nchallenge, challenges issued so far, and any errors preventing progress.\n\nUse it to poll during long-running factor verifications, for example waiting\nfor a federated identity provider (IdP) callback or a device flow.\n",
+        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nUse it to poll during long-running factor verifications, for example waiting\nfor a federated identity provider (IdP) callback or a device flow.\n",
         "tags": [
           "Authentication Attempts"
         ],
@@ -4028,7 +4028,7 @@
         "x-zitadel-availability": "both",
         "x-zitadel-plane": "app",
         "summary": "Verify a challenge proof",
-        "description": "Verifies a challenge by submitting its proof: the credential, code or assertion for the factor.\n\nThe proof format depends on the challenge method. For example:\n\n- `password` method: { password: \"…\" }\n- `totp` method: { totp: { code: \"123456\" } }\n- `passkey` method: { passkey: { assertion: \"…\" } }\n- `recovery_code` method: { recovery_code: \"…\" }\n\nOn success, the factor is recorded on the authentication attempt. The\nattempt moves to the next pending challenge, or completes when every required\nfactor is verified. Then call `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).\n\nA `409` with `att.proof_rejected` means the proof was wrong. Check it and try\nagain. There is no retry limit: you can retry until the attempt expires.\n",
+        "description": "Verifies a challenge by submitting its proof: the credential, code or assertion for the factor.\n\nThe proof format depends on the challenge method. For example:\n\n- `password` method: { password: \"…\" }\n- `totp` method: { totp: { code: \"123456\" } }\n- `passkey` method: { passkey: { assertion: \"…\" } }\n- `recovery_code` method: { recovery_code: \"…\" }\n\nOn success, the factor is recorded on the authentication attempt, and the\nresponse holds the attempt. Once its state is `completed`, call\n`createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).\nWhile it stays `in_progress`, issue a challenge for one of the methods in\n`required_factors`.\n\nA `409` with `att.proof_rejected` means the proof was wrong. Check it and try\nagain. There is no retry limit: you can retry until the attempt expires.\n",
         "tags": [
           "Authentication Attempts"
         ],
@@ -4135,7 +4135,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Complete an authentication attempt and create a handoff token",
-        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this after every required factor is verified and\nthe attempt is in `completed` state. Otherwise it answers `409` with\n`att.not_completed`: verify the remaining factors, then call again.\n\nThe release the attempt was created under can hold an `authentication`\npolicy, for example with `mfa_enabled`. When the verified factors do not\nmeet that policy, the attempt stays `in_progress` and this call returns\n`409` with `att.unmet_authentication_requirements`: verify another factor,\nsuch as a passkey after a password, then call again. The refusal is\nrecorded as a `policy.evaluate.denied` event, which the webhook of the\nsame name delivers. The event is best-effort, and it is not recorded when\nthe server records no denied decisions.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n",
+        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this once the attempt is in `completed`\nstate. An attempt with no verified password, passkey or external sign-in\nanswers `409` with `att.not_completed`: verify one, then call again.\n\nThe release the attempt was created under can hold an `authentication`\npolicy, for example with `mfa_enabled`. When the verified factors do not\nmeet that policy, the attempt stays `in_progress` and this call returns\n`409` with `att.unmet_authentication_requirements`: verify one of the\nmethods in `required_factors`, such as a passkey after a password, then\ncall again. The refusal is\nrecorded as a `policy.evaluate.denied` event, which the webhook of the\nsame name delivers. The event is best-effort, and it is not recorded when\nthe server records no denied decisions.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n",
         "tags": [
           "Authentication Attempts"
         ],
@@ -4183,7 +4183,7 @@
           },
           "409": {
             "$ref": "#/components/responses/createAuthAttemptHandoff-conflict",
-            "description": "The attempt is not complete (`att.not_completed`). Verify the\nremaining required factors, then call again.\n"
+            "description": "The attempt is not complete (`att.not_completed`), or its verified\nfactors do not meet the `authentication` policy\n(`att.unmet_authentication_requirements`). Verify another factor, one\nof `required_factors` for the latter, then call again.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -17262,7 +17262,7 @@
         "x-zitadel-cookie": "_zflow_{flow_id}",
         "x-zitadel-returns-secret": true,
         "summary": "Submit a flow step on the platform",
-        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `submitFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Submits the user's input for the current step of a flow. The server\nvalidates it, processes it (for example, verifies a credential), advances\nthe flow through any invisible steps, and returns the next visible step.\nThe flow endpoints are the runtime calls the login component\n(`<zitadel-login>`) makes, step by step; `createFlow` (`POST /flows`) starts a flow.\n\nThe browser sends the flow's encrypted `HttpOnly` cookie,\n`_zflow_{flow_id}`, and the response sets it again with the new flow\nstate. The server is stateless: all orchestration state is carried in\nthis cookie between requests. A request without it answers `401` with\n`flow.cookie_invalid`.\n\nSign-up additionally requires a single-use `gate_proofs.signup_pow`\nsolution for `step.gates.signup_pow`: a password sign-up (`create_user`)\nsends it with the submit, and a passkey registration that creates its user\nsends it with the attestation in `challenge_response`. Pending\nchallenges and rate counters are stored on the server. Invalid or spent\nproofs return `403 flow.proof_invalid`; exhausted per-flow budgets return\n`429 flow.rate_limited`. GET the current step to obtain or refresh its\nchallenge before solving. Start and Submit announce the gate without a puzzle.\n\n**Important:** The `id` in the response may differ from the `id` used in\nthe request. This happens when a flow pivots (pushes a new flow onto the\nstack) or when a stacked flow completes (auto-pops to the parent flow).\nAlways use the `id` from the latest response for the next request: the\ncookie moves with it, to `_zflow_{id}`, and the response deletes the\none under the old `id`.\n\n## Flow completion\n\nWhen `step.type` is `complete`, the flow is terminal. The `step.behavior`\nfield tells the frontend what to do:\n\n| `behavior`   | Action                                                     |\n|------------- |------------------------------------------------------------|\n| `redirect`   | Navigate to `redirect_uri` (OIDC/SAML auth request done). |\n| `show`       | Render the step as a success screen, such as registration. |\n\nA `complete` step is only returned when the **entire flow stack** is done.\nIf a stacked flow (for example, recovery pivoted from login) finishes, the\nserver auto-pops to the parent flow and returns the parent's next step.\nThe frontend never sees a `complete` for intermediate flows.\n\n## External sign-in\n\n`{action: \"sso\", sso_provider_id, return_target}` on a step that offers\n`sso_providers` returns the server-emitted `sso-redirect` step, whose\n`redirect_url` the frontend navigates to.\n\n- The flow state does not change, but its cookie is re-sealed like on\n  every response, so its ten-minute window restarts at this submission;\n  the external sign-in and the return must complete within it.\n- A second `Set-Cookie` line carries the browser-binding cookie the\n  callback checks: `HttpOnly`, `Path=/`, `SameSite=Lax`.\n- On every host except http loopback it is `__Host-_zsso` with `Secure`.\n- When the request host is http loopback (local development, where\n  Safari rejects `Secure`), it is `_zsso` with no `Secure`; the\n  `__Host-` prefix is dropped because it requires `Secure`.\n\nAn identity provider (an external sign-in such as Google) whose\n`client_id` is a `${{ NAME }}` reference has it filled from the project's\nvariables. A provider the server cannot start a sign-in with, including a\nreference with no variable behind it, re-renders the step with\n`error.sso_unavailable`.\n\nThe release the flow started under can hold an `authentication` policy,\nfor example with `mfa_enabled`. When an action would complete the flow\nand the verified checks do not meet that policy, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\n`handoff_token`. The user then verifies another check, such as a passkey\nafter a password, or repeats a passkey with user verification. A step\nthat asks for the identifier continues on a new auth attempt, so the\nuser identifies again there. The refusal is recorded as a\n`policy.evaluate.denied` event, as for `createAuthAttemptHandoff`.\n\nA `passkey_register` action that adds a passkey to an existing user\nneeds a check the user completed in this flow: a password, a passkey or\nan external sign-in. A password on the same step is checked first. The\nchecks of the session a flow was started for (`createFlow` with\n`session_id`) do not count. Without such a check, the response is the\nstep of the action with `error.unmet_authentication_requirements` and no\nchallenge, and no passkey is stored. The user completes a check and asks\nagain.\n\nA login flow started for a session checks a password against the\nsession's user, when the flow's user schema is theirs, so its first step\nneeds no identifier. The flow hands off only after a check in the flow.\n\nReuses the deployment sealed into the flow's cookie at `createFlow`; it\ndoes not re-resolve from `Origin`. If that release was revoked since the attempt\nstarted, the response is `409` with `rel.revoked`.\n\nThe platform's own `submitFlowStep`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -17407,7 +17407,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-plane": "app",
         "summary": "Create an authentication attempt on the platform",
-        "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`, which means every factor in\n   `required_factors` is verified.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n\nThe platform's own `createAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Creates an authentication attempt, one sign-in round that expires 15 minutes after creation.\n\nAn authentication attempt collects the proofs for one sign-in and ends in a\nhandoff token. A handoff token is the short-lived, single-use credential that\na completed attempt hands to the session exchange. A client makes these calls\nin order:\n\n1. `createAuthAttempt` (`POST /auth_attempts`) creates the attempt.\n2. `createAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges`) issues a challenge, a request to prove one factor such as\n   `identifier`, `password` or `passkey`.\n3. `verifyAuthAttemptChallenge` (`POST /auth_attempts/{attempt_id}/challenges/{challenge_id}/verify`) submits the proof for that challenge: the\n   credential, code or assertion. Repeat steps 2 and 3 until\n   `getAuthAttempt` (`GET /auth_attempts/{attempt_id}`) reports state `completed`. While the attempt stays\n   `in_progress` after a verified password, passkey or external sign-in, `required_factors` names the methods that can complete it.\n4. `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`) completes the attempt and returns the `handoff_token`.\n5. `exchangeHandoff` (`POST /sessions/exchange`) exchanges the handoff token\n   for the session and its `session_token`.\n\nThe body takes a `project_id` and a `challenge_nonce` (from\n`POST /bootstrap/challenge`). For step-up authentication, which adds factors\nto an existing session, also send that session's `session_id` and its\n`session_token`, as `createSession` (`POST /sessions`) or `exchangeHandoff` returned them.\nThe attempt's `attempt_id` in the response is the ID every later call takes.\n\nThe project comes from the project secret. A body `project_id` that names\nanother project answers `403` with `proj.mismatch`: send the credential's own\nproject. The attempt seals the project's newest primary deployment, whatever\nthe caller's `Origin`. With none it answers `409` with `rel.no_default`, and a\nrevoked release answers `409` with `rel.revoked`.\n\nThe platform's own `createAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -17484,7 +17484,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-plane": "app",
         "summary": "Get an authentication attempt by ID on the platform",
-        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, available factors for the next\nchallenge, challenges issued so far, and any errors preventing progress.\n\nUse it to poll during long-running factor verifications, for example waiting\nfor a federated identity provider (IdP) callback or a device flow.\n\nThe platform's own `getAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Returns the current state of an authentication attempt, one sign-in round.\n\nThe response holds the attempt's state, the factors verified and the\nchallenges issued so far. While the `authentication` policy refuses the\nverified factors, `required_factors` names the methods that can complete\nthe attempt.\n\nUse it to poll during long-running factor verifications, for example waiting\nfor a federated identity provider (IdP) callback or a device flow.\n\nThe platform's own `getAuthAttempt`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -17633,7 +17633,7 @@
         "x-zitadel-availability": "platform",
         "x-zitadel-plane": "app",
         "summary": "Verify a challenge proof on the platform",
-        "description": "Verifies a challenge by submitting its proof: the credential, code or assertion for the factor.\n\nThe proof format depends on the challenge method. For example:\n\n- `password` method: { password: \"…\" }\n- `totp` method: { totp: { code: \"123456\" } }\n- `passkey` method: { passkey: { assertion: \"…\" } }\n- `recovery_code` method: { recovery_code: \"…\" }\n\nOn success, the factor is recorded on the authentication attempt. The\nattempt moves to the next pending challenge, or completes when every required\nfactor is verified. Then call `createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).\n\nA `409` with `att.proof_rejected` means the proof was wrong. Check it and try\nagain. There is no retry limit: you can retry until the attempt expires.\n\nThe platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Verifies a challenge by submitting its proof: the credential, code or assertion for the factor.\n\nThe proof format depends on the challenge method. For example:\n\n- `password` method: { password: \"…\" }\n- `totp` method: { totp: { code: \"123456\" } }\n- `passkey` method: { passkey: { assertion: \"…\" } }\n- `recovery_code` method: { recovery_code: \"…\" }\n\nOn success, the factor is recorded on the authentication attempt, and the\nresponse holds the attempt. Once its state is `completed`, call\n`createAuthAttemptHandoff` (`POST /auth_attempts/{attempt_id}/handoff`).\nWhile it stays `in_progress`, issue a challenge for one of the methods in\n`required_factors`.\n\nA `409` with `att.proof_rejected` means the proof was wrong. Check it and try\nagain. There is no retry limit: you can retry until the attempt expires.\n\nThe platform's own `verifyAuthAttemptChallenge`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -17738,7 +17738,7 @@
         "x-zitadel-plane": "app",
         "x-zitadel-returns-secret": true,
         "summary": "Complete an authentication attempt and create a handoff token on the platform",
-        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this after every required factor is verified and\nthe attempt is in `completed` state. Otherwise it answers `409` with\n`att.not_completed`: verify the remaining factors, then call again.\n\nThe release the attempt was created under can hold an `authentication`\npolicy, for example with `mfa_enabled`. When the verified factors do not\nmeet that policy, the attempt stays `in_progress` and this call returns\n`409` with `att.unmet_authentication_requirements`: verify another factor,\nsuch as a passkey after a password, then call again. The refusal is\nrecorded as a `policy.evaluate.denied` event, which the webhook of the\nsame name delivers. The event is best-effort, and it is not recorded when\nthe server records no denied decisions.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n\nThe platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Completes an authentication attempt and mints a `handoff_token`.\n\nA handoff token is the short-lived credential that a completed attempt hands\nto the session exchange. Call this once the attempt is in `completed`\nstate. An attempt with no verified password, passkey or external sign-in\nanswers `409` with `att.not_completed`: verify one, then call again.\n\nThe release the attempt was created under can hold an `authentication`\npolicy, for example with `mfa_enabled`. When the verified factors do not\nmeet that policy, the attempt stays `in_progress` and this call returns\n`409` with `att.unmet_authentication_requirements`: verify one of the\nmethods in `required_factors`, such as a passkey after a password, then\ncall again. The refusal is\nrecorded as a `policy.evaluate.denied` event, which the webhook of the\nsame name delivers. The event is best-effort, and it is not recorded when\nthe server records no denied decisions.\n\nExchange the token at `POST /sessions/exchange` (`exchangeHandoff` (`POST /sessions/exchange`)) within 60\nseconds to receive the session and its `session_token`. The handoff token is:\n\n- Single-use: exchange it once, with no retry.\n- Bound to the project: the exchange needs the same project's credential.\n- Created once: a second call answers `409 att.already_handed_off`, even\n  with the same idempotency key.\n\nA revoked release is refused when the handoff is exchanged, not here. A\nrelease is the configuration that `zitadel deploy` publishes.\n\nThe platform's own `createAuthAttemptHandoff`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -17783,7 +17783,7 @@
           },
           "409": {
             "$ref": "#/components/responses/createAuthAttemptHandoff-conflict",
-            "description": "The attempt is not complete (`att.not_completed`). Verify the\nremaining required factors, then call again.\n"
+            "description": "The attempt is not complete (`att.not_completed`), or its verified\nfactors do not meet the `authentication` policy\n(`att.unmet_authentication_requirements`). Verify another factor, one\nof `required_factors` for the latter, then call again.\n"
           },
           "500": {
             "$ref": "#/components/responses/internal-server-error-response"
@@ -29666,6 +29666,26 @@
           }
         ]
       },
+      "att-unmet_authentication_requirements": {
+        "description": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt.\n\nError code: att.unmet_authentication_requirements\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "att.unmet_authentication_requirements"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
       "finish-user-passkey-registration-request": {
         "type": "object",
         "description": "The request body for completing a WebAuthn registration ceremony.",
@@ -30272,26 +30292,6 @@
         "x-zitadel-pattern-message": "must be an attempt ID: att_ followed by letters, digits, _ or -",
         "example": "att_01J0Z9KX7Y0Q2Y7JX5M9K2YF3C",
         "description": "The unique identifier of this authentication attempt, an opaque string with an `att_` prefix."
-      },
-      "att-unmet_authentication_requirements": {
-        "description": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt.\n\nError code: att.unmet_authentication_requirements\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "att.unmet_authentication_requirements"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "update-my-passkey-request": {
         "type": "object",
@@ -33513,7 +33513,7 @@
           },
           "state": {
             "type": "string",
-            "description": "Overall state of the authentication attempt:\n- `in_progress`: factors are still being collected; continue issuing challenges.\n  An attempt also stays `in_progress` while its verified factors do not meet the\n  `authentication` policy of the release it was created under.\n- `completed`: all required factors have been verified; the attempt is ready for handoff.\n- `failed`: the attempt has failed, for example after too many failed proofs, and cannot be continued.\n- `expired`: the attempt's 15-minute lifetime has passed.\n",
+            "description": "Overall state of the authentication attempt:\n- `in_progress`: factors are still being collected; continue issuing challenges.\n  An attempt also stays `in_progress` while its verified factors do not meet the\n  `authentication` policy of the release it was created under.\n- `completed`: a `password`, a `passkey` or an `sso` factor is verified (an `identifier`\n  alone never completes), and the verified factors meet the `authentication` policy of\n  the release the attempt was created under, or the release has none. The attempt is\n  ready for handoff, and `required_factors` is empty.\n- `failed`: the attempt has failed, for example after too many failed proofs, and cannot be continued.\n- `expired`: the attempt's 15-minute lifetime has passed.\n",
             "enum": [
               "in_progress",
               "completed",
@@ -33546,13 +33546,12 @@
           },
           "required_factors": {
             "type": "array",
-            "description": "The authentication factor methods that the project policy requires to\ncomplete this attempt. The server computes them from the project's\nauthentication policy. Use them to decide which challenges still need to be issued.\n",
+            "description": "The methods the user can verify next to complete this attempt: those the user\nhas enrolled whose check would meet the `authentication` policy of the release\nthe attempt was created under. Issue a challenge for one of them.\n\nThe list is filled only for an `in_progress` attempt with a verified `password`,\n`passkey` or `sso` factor, which a step-up attempt can take over from its session.\nIt is empty before that, after an `identifier` too, so it does not show which\nmethods a user has. It is empty for an attempt that is not `in_progress`, and under\na release with no `authentication` policy or with `mfa_enabled: false`.\n\nAny one of the listed methods completes the attempt. `passkey` is listed after a\npasskey verified without user verification too: the next passkey challenge asks\nfor user verification as `required`, and a passkey check with it completes the\nattempt. An empty list on an `in_progress` attempt with a verified `password`,\n`passkey` or `sso` factor means no enrolled method can complete it: the user has\nto enroll one, which starts from a login flow.\n",
             "items": {
               "$ref": "#/components/schemas/factor-method"
             },
             "example": [
-              "identifier",
-              "password"
+              "passkey"
             ]
           },
           "completed_factors": {
@@ -33638,7 +33637,7 @@
               },
               "user_verification": {
                 "type": "string",
-                "description": "The user verification the caller asks for. When the release the auth\nattempt was created under sets `mfa_enabled: true` in its\n`authentication` policy, the server raises it. It becomes `required`\nwhen the user of the attempt is known and their user schema does not\nenable `password`. Otherwise it becomes at least `preferred`, also for\na challenge issued before a user is known. The response field\n`payload.public_key.user_verification` holds the value the challenge\nuses.\n",
+                "description": "The user verification the caller asks for. When the release the auth\nattempt was created under sets `mfa_enabled: true` in its\n`authentication` policy, the server raises it. It becomes `required`\nwhen the user of the attempt is known and their user schema does not\nenable `password`, and when the attempt holds a passkey verified\nwithout user verification and no password, so only a passkey with\nuser verification can complete it. Otherwise it becomes at least\n`preferred`, also for a challenge issued before a user is known. The\nresponse field `payload.public_key.user_verification` holds the value\nthe challenge uses.\n",
                 "enum": [
                   "required",
                   "preferred",
@@ -45545,6 +45544,13 @@
           "message": "The auth attempt is in an invalid state for the intended change."
         }
       },
+      "att-unmet_authentication_requirements": {
+        "summary": "att.unmet_authentication_requirements",
+        "value": {
+          "code": "att.unmet_authentication_requirements",
+          "message": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt."
+        }
+      },
       "att-invalid_proof": {
         "summary": "att.invalid_proof",
         "value": {
@@ -45655,13 +45661,6 @@
         "value": {
           "code": "user.last_sign_in_method",
           "message": "This is the only way the user can sign in. Add a passkey or another sign-in method first."
-        }
-      },
-      "att-unmet_authentication_requirements": {
-        "summary": "att.unmet_authentication_requirements",
-        "value": {
-          "code": "att.unmet_authentication_requirements",
-          "message": "The verified checks do not meet the authentication policy. Verify another check on the auth attempt."
         }
       },
       "tkn-pat_owner_not_platform": {
@@ -47892,13 +47891,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "att.already_handed_off": "#/components/schemas/att-already_handed_off",
-                  "att.invalid_state": "#/components/schemas/att-invalid_state"
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               }
             },
@@ -47908,6 +47911,9 @@
               },
               "att.invalid_state": {
                 "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               }
             }
           }
@@ -48082,6 +48088,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/att-stale_challenge"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               ],
               "discriminator": {
@@ -48090,7 +48099,8 @@
                   "att.already_handed_off": "#/components/schemas/att-already_handed_off",
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
-                  "att.stale_challenge": "#/components/schemas/att-stale_challenge"
+                  "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               }
             },
@@ -48106,6 +48116,9 @@
               },
               "att.stale_challenge": {
                 "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               }
             }
           }
@@ -51713,13 +51726,17 @@
                 },
                 {
                   "$ref": "#/components/schemas/att-invalid_state"
+                },
+                {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               ],
               "discriminator": {
                 "propertyName": "code",
                 "mapping": {
                   "att.already_handed_off": "#/components/schemas/att-already_handed_off",
-                  "att.invalid_state": "#/components/schemas/att-invalid_state"
+                  "att.invalid_state": "#/components/schemas/att-invalid_state",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements"
                 }
               }
             },
@@ -51729,6 +51746,9 @@
               },
               "att.invalid_state": {
                 "$ref": "#/components/examples/att-invalid_state"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               }
             }
           }
@@ -51891,6 +51911,9 @@
                   "$ref": "#/components/schemas/att-stale_challenge"
                 },
                 {
+                  "$ref": "#/components/schemas/att-unmet_authentication_requirements"
+                },
+                {
                   "$ref": "#/components/schemas/user-already_exists"
                 }
               ],
@@ -51901,6 +51924,7 @@
                   "att.invalid_state": "#/components/schemas/att-invalid_state",
                   "att.proof_rejected": "#/components/schemas/att-proof_rejected",
                   "att.stale_challenge": "#/components/schemas/att-stale_challenge",
+                  "att.unmet_authentication_requirements": "#/components/schemas/att-unmet_authentication_requirements",
                   "user.already_exists": "#/components/schemas/user-already_exists"
                 }
               }
@@ -51917,6 +51941,9 @@
               },
               "att.stale_challenge": {
                 "$ref": "#/components/examples/att-stale_challenge"
+              },
+              "att.unmet_authentication_requirements": {
+                "$ref": "#/components/examples/att-unmet_authentication_requirements"
               },
               "user.already_exists": {
                 "$ref": "#/components/examples/user-already_exists"

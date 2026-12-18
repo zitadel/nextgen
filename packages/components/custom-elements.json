@@ -6293,7 +6293,7 @@
             {
               "name": "host",
               "type": {
-                "text": "HTMLElement"
+                "text": "EventTarget"
               }
             },
             {
@@ -6761,6 +6761,58 @@
           "declaration": {
             "name": "property",
             "module": "src/internal/property.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/internal/sign-out-target.ts",
+      "declarations": [
+        {
+          "kind": "variable",
+          "name": "REFUSED",
+          "type": {
+            "text": "string"
+          },
+          "default": "\"Refused to navigate: the target URL must use http or https.\"",
+          "description": "Shown when a `post-sign-out-url` may not be opened."
+        },
+        {
+          "kind": "function",
+          "name": "isHttpUrl",
+          "return": {
+            "type": {
+              "text": ""
+            }
+          },
+          "parameters": [
+            {
+              "name": "target",
+              "type": {
+                "text": "string"
+              },
+              "description": "The URL, resolved against the document base."
+            }
+          ],
+          "description": "Whether an app-supplied URL may be navigated to."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "REFUSED",
+          "declaration": {
+            "name": "REFUSED",
+            "module": "src/internal/sign-out-target.ts"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "isHttpUrl",
+          "declaration": {
+            "name": "isHttpUrl",
+            "module": "src/internal/sign-out-target.ts"
           }
         }
       ]
@@ -7335,7 +7387,7 @@
               "description": "The project whose session to revoke."
             }
           ],
-          "description": "Revokes the current session (`DELETE /projects/{project_id}/sessions/me`)\nwith credentials. The\nserver deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.\nSign-out is a write, so it carries the session's CSRF token (ADR 053 §5),\nread first from `GET .../sessions/me/csrf` and sent on this one request only:\nthe element shares the page with the host app's own API client.\n\nBoth calls name the element's project. Two refusals leave nothing of this\napp's to revoke, so the call resolves: a session that is already gone, signed\nout in another tab or expired (`401 auth.unauthorized`), and a session of\nanother project on the same server (`403 sess.project_mismatch`), which stays\nlive and keeps its cookie. Any other failure rejects."
+          "description": "Revokes the current session (`DELETE /projects/{project_id}/sessions/me`)\nwith credentials. The\nserver deletes the session and clears the cookie via `Set-Cookie: Max-Age=0`.\nSign-out is a write, so it carries the session's CSRF token (ADR 053 §5),\nread first from `GET .../sessions/me/csrf` and sent on this one request only:\nthe element shares the page with the host app's own API client.\n\nBoth calls name the element's project. Two refusals leave nothing of this\napp's to revoke, so the call resolves: a session that is already gone, signed\nout in another tab or expired (`401 auth.unauthorized`, or `404 sess.not_found` when it ended\nbetween the two requests), and a session of\nanother project on the same server (`403 sess.project_mismatch`), which stays\nlive and keeps its cookie. Any other failure rejects."
         }
       ],
       "exports": [
@@ -9506,42 +9558,9 @@
       "declarations": [
         {
           "kind": "class",
-          "description": "The signed-in identity and the sign-out call shared by `<zitadel-session>`\nand `<zitadel-logout>`: `GET /projects/{project_id}/sessions/me` once a project\nis resolvable, again on re-attach and on `zitadel-session-changed`, and\n`DELETE /projects/{project_id}/sessions/me` that fires `zitadel-signout` on\nsuccess.",
+          "description": "Shows one project's Session in `<zitadel-session>` and `<zitadel-logout>`, and signs\nout through it. The session store owns the read, the answer and the revoke, so this controller\nholds only what the element renders.",
           "name": "SessionController",
           "members": [
-            {
-              "kind": "field",
-              "name": "display",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "identifier",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "userId",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "signedOut",
-              "type": {
-                "text": "boolean"
-              },
-              "default": "false",
-              "description": "`true` once the last read found no session for this host, so there is no one to show."
-            },
             {
               "kind": "field",
               "name": "loading",
@@ -9560,37 +9579,53 @@
             },
             {
               "kind": "field",
-              "name": "currentRead",
+              "name": "session",
               "type": {
-                "text": "AbortController | undefined"
+                "text": "Session | undefined"
               },
               "privacy": "private",
-              "description": "The read of who is signed in for this attachment of the host. A stopped read drops its answer,\nand no other starts until it is reset. A read waits until a project resolves, at connect time\nor once a framework assigns `project` after mounting."
+              "description": "The session store this attachment of the host shows. It is set once a project resolves, at\nconnect time or after a framework assigns `project`."
+            },
+            {
+              "kind": "field",
+              "name": "unsubscribe",
+              "type": {
+                "text": "() => void | undefined"
+              },
+              "privacy": "private",
+              "description": "Stops hearing SessionController.page."
+            },
+            {
+              "kind": "field",
+              "name": "reported",
+              "type": {
+                "text": "unknown"
+              },
+              "privacy": "private",
+              "default": "null",
+              "description": "The read failure already reported, so one failure fires one `zitadel-session-error`."
+            },
+            {
+              "kind": "field",
+              "name": "projectOfSession",
+              "type": {
+                "text": "SessionProject | undefined"
+              },
+              "privacy": "private",
+              "description": "The project the held session was found for, so an update that resolves the same project does not\nlook the session up again."
+            },
+            {
+              "kind": "field",
+              "name": "shownIdentity",
+              "privacy": "private",
+              "description": "The identity the host was last told about, so it hears of a change once."
             },
             {
               "kind": "field",
               "name": "onSessionChanged",
               "privacy": "private",
               "readonly": true,
-              "description": "Drops the error shown and reads the identity again once another tab has changed the session.",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              }
-            },
-            {
-              "kind": "field",
-              "name": "onSignedOut",
-              "privacy": "private",
-              "readonly": true,
-              "description": "Reads the identity again once something else on the page has signed the user out. The host's\nown sign-out is handled by SessionController.signOut.",
-              "parameters": [
-                {
-                  "description": "The `zitadel-signout` event.",
-                  "name": "event"
-                }
-              ]
+              "description": "Drops the error shown once another tab has changed the session. The session store reads again\nby itself."
             },
             {
               "kind": "field",
@@ -9633,7 +9668,7 @@
                   "text": "void"
                 }
               },
-              "description": "Reads the identity and starts hearing other tabs' session changes."
+              "description": "Starts showing the session store."
             },
             {
               "kind": "method",
@@ -9643,7 +9678,7 @@
                   "text": "void"
                 }
               },
-              "description": "Stops hearing other tabs and drops the answer of a read still running. Attaching it again reads\nafresh."
+              "description": "Stops showing the session store."
             },
             {
               "kind": "method",
@@ -9653,7 +9688,59 @@
                   "text": "void"
                 }
               },
-              "description": "Starts the read once a project resolves after the host first rendered."
+              "description": "Attaches once a project resolves after the host first rendered."
+            },
+            {
+              "kind": "field",
+              "name": "user",
+              "privacy": "private",
+              "description": "The user the session shows, or `null` for nobody.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "userId",
+              "type": {
+                "text": "string"
+              },
+              "description": "The signed-in user's id, or an empty string.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "display",
+              "type": {
+                "text": "string"
+              },
+              "description": "The signed-in user's display name, or an empty string.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "identifier",
+              "type": {
+                "text": "string"
+              },
+              "description": "The signed-in user's identifier, or an empty string.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "signedOut",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "`true` once the last read found no session for this host, so there is no one to show.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "refusedRedirect",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "`true` while the host explains a `post-sign-out-url` it refused to open, which it does after\nthe sign-out has already ended the session.",
+              "readonly": true
             },
             {
               "kind": "field",
@@ -9675,16 +9762,6 @@
             },
             {
               "kind": "method",
-              "name": "clearIdentity",
-              "return": {
-                "type": {
-                  "text": "void"
-                }
-              },
-              "description": "Forgets the identity the last read named, so a host that renders only for\na signed-in visitor stops rendering once the session is revoked."
-            },
-            {
-              "kind": "method",
               "name": "signOut",
               "return": {
                 "type": {
@@ -9693,56 +9770,59 @@
               },
               "parameters": [
                 {
-                  "name": "onRevoked",
-                  "optional": true,
+                  "name": "redirectTo",
                   "type": {
-                    "text": "() => void"
+                    "text": "string | undefined"
                   },
-                  "description": "Called once the revoke call has resolved, before\n`zitadel-signout` fires; `<zitadel-logout>` uses it to close its menu."
+                  "description": "Where to go once signed out, or `undefined` to stay."
                 }
               ],
-              "description": "Revokes the session in the host's project with credentials; the server\nclears the cookie. Fires `zitadel-signout` (after `onRevoked`) and resolves\n`true` on success; on failure sets `errorMessage` and resolves `false`.\nIt also resolves `false` when the host was removed from the page before the\nrevoke answered, so the caller does not navigate a page the host has left.\nThe revoke is sent whatever the identity read found, since the cookie may\nhave changed since: a session that is already gone, or one of another\nproject that the server refuses to revoke, leaves nobody signed in here, so\nsign-out completes and the other project's session stays. Other tabs are\ntold only when this call revoked a session. Once revoked, a\nread still running is stopped, so its answer cannot show the user again."
+              "description": "Signs out through the session store of the host's project, which fires `zitadel-signout` from the\nhost and navigates. A `redirectTo` that may not be opened still signs out, and is shown as the\nerror; a failure is shown too."
             },
             {
               "kind": "method",
-              "name": "startRead",
+              "name": "attach",
               "privacy": "private",
               "return": {
                 "type": {
                   "text": "void"
                 }
               },
-              "description": "Starts a read unless one is running or the host is detached; a host whose project does not\nresolve yet waits for its next update."
+              "description": "Subscribes to the session of the host's project and shows its answer, unless the host is\ndetached, already shows that session or has no project yet. A host that was given another\nproject lets go of the previous one and what it showed of it."
             },
             {
               "kind": "method",
-              "name": "loadIdentity",
+              "name": "apply",
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": ""
+                  "text": "void"
                 }
               },
               "parameters": [
                 {
-                  "name": "{ client, project }",
+                  "name": "snapshot",
                   "type": {
-                    "text": "Resolved"
+                    "text": "SessionSnapshot"
                   }
                 },
                 {
-                  "name": "signal",
-                  "type": {
-                    "text": "AbortSignal"
-                  },
-                  "description": "Aborts once the read is stopped."
-                },
-                {
-                  "description": "The host's API client and project.",
-                  "name": "resolved"
+                  "description": "The session store's state.",
+                  "name": "state"
                 }
               ],
-              "description": "Reads who is signed in and shows it. A read that was stopped drops its answer."
+              "description": "Renders what the session store says."
+            },
+            {
+              "kind": "method",
+              "name": "announceIdentity",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Redraws the host, and tells it when the identity it shows is a different one."
             }
           ],
           "events": [
@@ -9750,7 +9830,7 @@
               "type": {
                 "text": "CustomEvent<ZitadelSignoutDetail>"
               },
-              "description": "The session was revoked; carries the display and identifier.",
+              "description": "The sign-out completed; carries the display and identifier.",
               "name": "zitadel-signout"
             },
             {
@@ -12209,34 +12289,7 @@
                   "text": ""
                 }
               },
-              "description": "Signs out and closes the menu, then navigates to `postSignOutUrl` when one\nis set, or otherwise stops rendering, since nobody is signed in any more.\nA refused `postSignOutUrl` keeps the avatar menu, which shows why; a\nprojected template has nowhere to show it, so it stops rendering too."
-            },
-            {
-              "kind": "method",
-              "name": "navigateTo",
-              "privacy": "private",
-              "return": {
-                "type": {
-                  "text": ""
-                }
-              },
-              "parameters": [
-                {
-                  "name": "target",
-                  "type": {
-                    "text": "string"
-                  },
-                  "description": "The app-supplied URL to navigate to."
-                },
-                {
-                  "name": "assign",
-                  "type": {
-                    "text": "(url: string) => void"
-                  },
-                  "description": "Performs the navigation once the scheme is allowed."
-                }
-              ],
-              "description": "Navigates the browser to `target` when it resolves to an `http:` or\n`https:` URL against the document base; any other scheme (`javascript:`,\n`data:`, …) is refused and shown as the error message in the open menu."
+              "description": "Signs out. A refused `postSignOutUrl` is shown in the open menu; a projected template has nowhere\nto show it, so it stops rendering."
             },
             {
               "kind": "method",
@@ -12499,37 +12552,10 @@
               "privacy": "private",
               "return": {
                 "type": {
-                  "text": "Promise<void>"
-                }
-              },
-              "description": "Signs out, then optionally navigates to `postSignOutUrl`; a failure stays put. A page that is\nnot left stops showing the identity."
-            },
-            {
-              "kind": "method",
-              "name": "navigateTo",
-              "privacy": "private",
-              "return": {
-                "type": {
                   "text": ""
                 }
               },
-              "parameters": [
-                {
-                  "name": "target",
-                  "type": {
-                    "text": "string"
-                  },
-                  "description": "The app-supplied URL to navigate to."
-                },
-                {
-                  "name": "assign",
-                  "type": {
-                    "text": "(url: string) => void"
-                  },
-                  "description": "Performs the navigation once the scheme is allowed."
-                }
-              ],
-              "description": "Navigates the browser to `target` when it resolves to an `http:` or\n`https:` URL against the document base; any other scheme (`javascript:`,\n`data:`, …) is refused and shown as the error message."
+              "description": "Signs out. A refused `postSignOutUrl` is shown as the error message."
             },
             {
               "kind": "method",
@@ -13297,6 +13323,563 @@
           "declaration": {
             "name": "SessionBroadcast",
             "module": "src/session/broadcast.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/state/domains/session/index.ts",
+      "declarations": [],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "refreshOn",
+          "declaration": {
+            "name": "refreshOn",
+            "module": "../../store/refresh-on.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "StoreSnapshot",
+          "declaration": {
+            "name": "Snapshot",
+            "module": "../../store/store.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "Store",
+          "declaration": {
+            "name": "Store",
+            "module": "../../store/store.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "Session",
+          "declaration": {
+            "name": "Session",
+            "module": "./session.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionData",
+          "declaration": {
+            "name": "SessionData",
+            "module": "./session.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionProject",
+          "declaration": {
+            "name": "SessionProject",
+            "module": "./session.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SessionSnapshot",
+          "declaration": {
+            "name": "SessionSnapshot",
+            "module": "./session.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "SignOutOptions",
+          "declaration": {
+            "name": "SignOutOptions",
+            "module": "./session.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/state/domains/session/session.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "Everything about the signed-in session of one project. The business logic is here. Holding the\ndata is left to a generic Store.",
+          "name": "Session",
+          "members": [
+            {
+              "kind": "field",
+              "name": "client",
+              "type": {
+                "text": "ZitadelClient"
+              },
+              "privacy": "private",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "project",
+              "type": {
+                "text": "SessionProject"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "default": "project"
+            },
+            {
+              "kind": "field",
+              "name": "store",
+              "type": {
+                "text": "Store<SessionData>"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "default": "new Store<SessionData>(async () => { try { const session = await getSession(this.client, project); if (session === null) { return Object.freeze({ user: null, otherProject: true, }); } if (!session.user_id) { return NOBODY; } const held = this.store.snapshot.value?.data; const same = held?.user?.user_id === session.user_id && held.user.user?.display === session.user?.display && held.user.user?.identifier === session.user?.identifier && held.user.user?.identifier_property === session.user?.identifier_property; if (held?.user && same) { return held; } return Object.freeze({ user: session, otherProject: false, }); } catch (error) { if (error instanceof AuthUnauthorizedError || error instanceof SessNotFoundError) { return NOBODY; } throw error; } })"
+            },
+            {
+              "kind": "field",
+              "name": "revoking",
+              "type": {
+                "text": "Promise<boolean> | null"
+              },
+              "privacy": "private",
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "firing",
+              "type": {
+                "text": "boolean"
+              },
+              "privacy": "private",
+              "default": "false",
+              "description": "Whether `zitadel-signout` is being dispatched. A listener that calls `signOut()` again meanwhile\ngets `false` at once, so it neither fires the event again nor sends another request."
+            },
+            {
+              "kind": "field",
+              "name": "keptEnded",
+              "type": {
+                "text": "SessionData | undefined"
+              },
+              "privacy": "private",
+              "description": "The data of the user a sign-out already ended while the page kept showing them, so a later call\nfor the same shown user does not fire the event or tell the other tabs again."
+            },
+            {
+              "kind": "method",
+              "name": "of",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "project",
+                  "type": {
+                    "text": "SessionProject"
+                  },
+                  "description": "The project whose session to return."
+                }
+              ],
+              "description": "Returns the page's session of `project`, creating it on first use."
+            },
+            {
+              "kind": "method",
+              "name": "allows",
+              "static": true,
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "url",
+                  "type": {
+                    "text": "string"
+                  },
+                  "description": "The target."
+                }
+              ],
+              "description": "Whether a redirect target is safe to navigate to."
+            },
+            {
+              "kind": "method",
+              "name": "get",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "subscribe",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "listener",
+                  "type": {
+                    "text": "() => void"
+                  },
+                  "description": "Called after each change."
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "refresh",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Reads the session again and shows that it does. It never rejects."
+            },
+            {
+              "kind": "method",
+              "name": "revalidate",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Checks the answer again without showing that it does. A component calls this when it mounts."
+            },
+            {
+              "kind": "method",
+              "name": "settled",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Waits for an answer, reading one only if there is none. It never rejects."
+            },
+            {
+              "kind": "method",
+              "name": "signIn",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "exchange",
+                  "default": "() => Promise.resolve()",
+                  "type": {
+                    "text": "() => Promise<void>"
+                  },
+                  "description": "Turns the finished login into the session cookie, if that is still to do."
+                }
+              ],
+              "description": "Signs in: forgets the previous user, tells the other tabs and reads the new user."
+            },
+            {
+              "kind": "method",
+              "name": "signOut",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "parameters": [
+                {
+                  "name": "options",
+                  "default": "{}",
+                  "type": {
+                    "text": "SignOutOptions"
+                  },
+                  "description": "Where to fire the event and where to go afterwards."
+                }
+              ],
+              "description": "Signs out: ends the session, fires `zitadel-signout`, tells the other tabs, and then either goes\nto `redirectTo` or shows the user as signed out. A page that is about to be left keeps showing\nwhat it showed. Nothing waits for the listeners of the event.\n\nCalls made at the same time share one request and fire one event, and only the first of them\nended the session. If what the page shows changed while the request ran, for example through a\nsign-in, the answer is read again instead of assumed.\nThe other tabs are told when this call ended the session, and also when it found the session\ngone while the page still showed a user: an earlier revoke can succeed and lose its response.\nA `target` that was removed from the page while the request ran does not navigate, and neither\ndoes a `redirectTo` that is not an http or https target."
+            }
+          ],
+          "events": [
+            {
+              "name": "zitadel-signout"
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "Session",
+          "declaration": {
+            "name": "Session",
+            "module": "src/state/domains/session/session.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/state/store/index.ts",
+      "declarations": [],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "refreshOn",
+          "declaration": {
+            "name": "refreshOn",
+            "module": "./refresh-on.js"
+          }
+        },
+        {
+          "kind": "js",
+          "name": "Store",
+          "declaration": {
+            "name": "Store",
+            "module": "./store.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/state/store/refresh-on.ts",
+      "declarations": [
+        {
+          "kind": "function",
+          "name": "refreshOn",
+          "return": {
+            "type": {
+              "text": "void"
+            }
+          },
+          "parameters": [
+            {
+              "name": "store",
+              "type": {
+                "text": "Store<T>"
+              },
+              "description": "The store to refresh."
+            },
+            {
+              "name": "listen",
+              "type": {
+                "text": "(signal: () => void) => () => void"
+              },
+              "description": "Starts listening for the signal and returns the function that stops it."
+            }
+          ],
+          "description": "Makes a store read again whenever a signal arrives, for as long as the store has a subscriber."
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "refreshOn",
+          "declaration": {
+            "name": "refreshOn",
+            "module": "src/state/store/refresh-on.ts"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/state/store/store.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "description": "A store of one piece of remote data, as one nanostores atom. It reads the data when the first\nsubscriber arrives, shares one read between callers, and lets only the newest read publish.",
+          "name": "Store",
+          "members": [
+            {
+              "kind": "field",
+              "name": "atom",
+              "privacy": "private",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "fetch",
+              "type": {
+                "text": "() => Promise<T>"
+              },
+              "privacy": "private",
+              "readonly": true,
+              "default": "fetch"
+            },
+            {
+              "kind": "field",
+              "name": "latest",
+              "type": {
+                "text": "number"
+              },
+              "privacy": "private",
+              "default": "0",
+              "description": "Counts the reads started. A read publishes only while its number is still the latest."
+            },
+            {
+              "kind": "field",
+              "name": "running",
+              "type": {
+                "text": "Promise<void> | null"
+              },
+              "privacy": "private",
+              "default": "null",
+              "description": "The read that is running, or `null`."
+            },
+            {
+              "kind": "field",
+              "name": "cancel",
+              "type": {
+                "text": "() => void"
+              },
+              "privacy": "private",
+              "description": "Ends the wait on the running read, because a newer read or an answer replaced it."
+            },
+            {
+              "kind": "field",
+              "name": "snapshot",
+              "type": {
+                "text": "ReadableAtom<Snapshot<T>>"
+              },
+              "description": "The snapshot as a nanostores atom, so any framework binding for nanostores works with it.",
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "load",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Reads the data, or joins the read that is already running. It does not show that it reads. It\nnever rejects."
+            },
+            {
+              "kind": "method",
+              "name": "refresh",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Reads the data again and shows that it does. The answer of a read that is already running is\nold, so it is dropped, and a refresh waiting on it moves on to the newest read. It resolves once no\nread runs. It never rejects."
+            },
+            {
+              "kind": "method",
+              "name": "settled",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Resolves once no read runs, and reads first if nothing was ever answered. It never rejects."
+            },
+            {
+              "kind": "method",
+              "name": "show",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "data",
+                  "type": {
+                    "text": "T"
+                  },
+                  "description": "The new data."
+                }
+              ],
+              "description": "Shows `data` as the answer, without a read. A read that is running is dropped."
+            },
+            {
+              "kind": "method",
+              "name": "reset",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Forgets the answer, so nothing is shown until the next read. A read that is running is dropped."
+            },
+            {
+              "kind": "field",
+              "name": "current",
+              "type": {
+                "text": "Snapshot<T>"
+              },
+              "privacy": "private",
+              "description": "What the store shows now.",
+              "readonly": true
+            },
+            {
+              "kind": "method",
+              "name": "drop",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "description": "Makes the answer of the running read count for nothing."
+            },
+            {
+              "kind": "method",
+              "name": "read",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": ""
+                }
+              },
+              "description": "Starts a read that replaces every read before it. A caller waiting on a replaced read is let go,\neven when that read never answers."
+            },
+            {
+              "kind": "method",
+              "name": "fail",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              },
+              "parameters": [
+                {
+                  "name": "error",
+                  "type": {
+                    "text": "unknown"
+                  },
+                  "description": "Why the read failed."
+                }
+              ],
+              "description": "Shows that a read failed. The same failure of a first read shows nothing new."
+            },
+            {
+              "kind": "method",
+              "name": "idle",
+              "privacy": "private",
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              },
+              "description": "Waits until no read runs, however many reads replace one another meanwhile."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "Store",
+          "declaration": {
+            "name": "Store",
+            "module": "src/state/store/store.ts"
           }
         }
       ]

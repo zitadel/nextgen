@@ -14,6 +14,7 @@ import (
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
+	"github.com/zitadel/nextgen/internal/storage/database"
 )
 
 // fakeAuthAttempts captures the AuthAttemptService calls FlowAuthAttempts
@@ -66,6 +67,12 @@ func (f *fakeAuthAttempts) CheckRequirements(_ context.Context, attempt *domain.
 	f.refusing = refusing
 	attempt.RequirementsUnmet = f.requirementsUnmet
 	return nil
+}
+
+// ListCompletingMethods fails: a flow lists no completing methods, so it
+// must not pay for their reads.
+func (f *fakeAuthAttempts) ListCompletingMethods(context.Context, *domain.AuthAttempt) ([]domain.AuthCheckType, error) {
+	return nil, errors.New("flows list no completing methods")
 }
 
 func (f *fakeAuthAttempts) IssueChallenge(_ context.Context, in service.IssueChallengeInput) (*domain.AuthAttempt, error) {
@@ -138,14 +145,63 @@ func TestFlowAuthAttempts_Start_ReturnsAttemptID(t *testing.T) {
 	}
 	flowAttempts := service.NewFlowAuthAttempts(fake, nil, nil, nil)
 
-	id, err := flowAttempts.Start(context.Background(), flowengine.CreateAttemptInput{
+	id, userID, err := flowAttempts.Start(context.Background(), flowengine.CreateAttemptInput{
 		ProjectID: "proj-1",
 		FlowID:    "flow-1",
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "att-1", id)
+	assert.Empty(t, userID, "an attempt without a session carries no user")
 	assert.Equal(t, "proj-1", fake.createIn.ProjectID)
 	assert.Equal(t, "flow-1", fake.createIn.FlowID)
+}
+
+// An attempt for a signed-in session starts with the session's checks. Start
+// reports the session's user to the flow only when the flow's definition
+// signs in users like them: active, and of its schema (ADR 058 §5).
+func TestFlowAuthAttempts_Start_ReportsTheSessionUserOfTheFlowSchema(t *testing.T) {
+	const schemaURL = "https://example.com/schemas/human/v1"
+	sessionAttempt := func() *domain.AuthAttempt {
+		return &domain.AuthAttempt{ProjectID: "proj-1", ID: "att-1", SessionID: new("ses-1"), Checks: []domain.AuthCheck{
+			&domain.AuthFactorUser{UserID: "user-1"}, &domain.AuthFactorPassword{},
+		}}
+	}
+	for name, tc := range map[string]struct {
+		schemaURL string
+		// user is what the active-user read returns; nil for none.
+		user *domain.User
+		want string
+	}{
+		"a user of the flow's schema":                 {schemaURL: schemaURL, user: &domain.User{ID: "user-1", SchemaURL: schemaURL}, want: "user-1"},
+		"a user of another schema":                    {schemaURL: schemaURL, user: &domain.User{ID: "user-1", SchemaURL: "https://example.com/schemas/employee/v1"}},
+		"a user who is no longer active":              {schemaURL: schemaURL},
+		"a flow that names no schema asks for no one": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			pool := servicemocks.NewMockPool(ctrl)
+			stmts := servicemocks.NewMockAllStatements(ctrl)
+			pool.EXPECT().Statements().Return(stmts).AnyTimes()
+			if tc.schemaURL != "" {
+				if tc.user != nil {
+					stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(tc.user, nil)
+					stmts.EXPECT().ListUserSchemaRevisionURLs(gomock.Any(), "proj-1", schemaURL).Return([]string{schemaURL}, nil)
+				} else {
+					stmts.EXPECT().GetUser(gomock.Any(), gomock.Any(), gomock.Any()).Return(nil, new(database.NoRowFoundError))
+				}
+			}
+			flowAttempts := service.NewFlowAuthAttempts(&fakeAuthAttempts{createAttempt: sessionAttempt()}, service.NewPool(pool), nil, nil)
+
+			attemptID, userID, err := flowAttempts.Start(context.Background(), flowengine.CreateAttemptInput{
+				ProjectID:     "proj-1",
+				SessionID:     new("ses-1"),
+				UserSchemaURL: tc.schemaURL,
+			})
+			require.NoError(t, err)
+			assert.Equal(t, "att-1", attemptID)
+			assert.Equal(t, tc.want, userID)
+		})
+	}
 }
 
 // attemptDB answers one read of the attempt att-1 in project proj.

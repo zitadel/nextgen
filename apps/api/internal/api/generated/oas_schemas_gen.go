@@ -4971,7 +4971,10 @@ type AuthAttemptResponse struct {
 	//  - `in_progress`: factors are still being collected; continue issuing challenges. An attempt also
 	//    stays `in_progress` while its verified factors do not meet the `authentication` policy of the
 	//    release it was created under.
-	//  - `completed`: all required factors have been verified; the attempt is ready for handoff.
+	//  - `completed`: a `password`, a `passkey` or an `sso` factor is verified (an `identifier` alone
+	//    never completes), and the verified factors meet the `authentication` policy of the release the
+	//    attempt was created under, or the release has none. The attempt is ready for handoff, and
+	//    `required_factors` is empty.
 	//  - `failed`: the attempt has failed, for example after too many failed proofs, and cannot be
 	//    continued.
 	//  - `expired`: the attempt's 15-minute lifetime has passed.
@@ -4982,9 +4985,20 @@ type AuthAttemptResponse struct {
 	// The user ID, if known at this point in the flow. Null until an identifier challenge has been
 	// verified.
 	UserID OptNilUserID `json:"user_id"`
-	// The authentication factor methods that the project policy requires to complete this attempt. The
-	// server computes them from the project's authentication policy. Use them to decide which challenges
-	// still need to be issued.
+	// The methods the user can verify next to complete this attempt: those the user has enrolled whose
+	// check would meet the `authentication` policy of the release the attempt was created under. Issue a
+	// challenge for one of them.
+	//
+	// The list is filled only for an `in_progress` attempt with a verified `password`, `passkey` or `sso`
+	// factor, which a step-up attempt can take over from its session. It is empty before that, after an
+	// `identifier` too, so it does not show which methods a user has. It is empty for an attempt that is
+	// not `in_progress`, and under a release with no `authentication` policy or with `mfa_enabled: false`.
+	//
+	// Any one of the listed methods completes the attempt. `passkey` is listed after a passkey verified
+	// without user verification too: the next passkey challenge asks for user verification as `required`,
+	// and a passkey check with it completes the attempt. An empty list on an `in_progress` attempt with a
+	// verified `password`, `passkey` or `sso` factor means no enrolled method can complete it: the user
+	// has to enroll one, which starts from a login flow.
 	RequiredFactors []FactorMethod `json:"required_factors"`
 	// The factors verified in this attempt so far. Each item includes method-specific metadata in the
 	// `payload` field.
@@ -5116,7 +5130,10 @@ func (*AuthAttemptResponse) verifyPlatformAuthAttemptChallengeRes() {}
 //   - `in_progress`: factors are still being collected; continue issuing challenges. An attempt also
 //     stays `in_progress` while its verified factors do not meet the `authentication` policy of the
 //     release it was created under.
-//   - `completed`: all required factors have been verified; the attempt is ready for handoff.
+//   - `completed`: a `password`, a `passkey` or an `sso` factor is verified (an `identifier` alone
+//     never completes), and the verified factors meet the `authentication` policy of the release the
+//     attempt was created under, or the release has none. The attempt is ready for handoff, and
+//     `required_factors` is empty.
 //   - `failed`: the attempt has failed, for example after too many failed proofs, and cannot be
 //     continued.
 //   - `expired`: the attempt's 15-minute lifetime has passed.
@@ -20338,11 +20355,12 @@ func (*CompleteUserPasskeyRegistrationBadRequest) completeUserPasskeyRegistratio
 // CompleteUserPasskeyRegistrationConflict represents sum type.
 type CompleteUserPasskeyRegistrationConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                CompleteUserPasskeyRegistrationConflictType
-	AttAlreadyHandedOff AttAlreadyHandedOff
-	AttInvalidState     AttInvalidState
-	AttProofRejected    AttProofRejected
-	AttStaleChallenge   AttStaleChallenge
+	Type                               CompleteUserPasskeyRegistrationConflictType
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidState                    AttInvalidState
+	AttProofRejected                   AttProofRejected
+	AttStaleChallenge                  AttStaleChallenge
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
 }
 
 // CompleteUserPasskeyRegistrationConflictType is oneOf type of CompleteUserPasskeyRegistrationConflict.
@@ -20350,10 +20368,11 @@ type CompleteUserPasskeyRegistrationConflictType string
 
 // Possible values for CompleteUserPasskeyRegistrationConflictType.
 const (
-	AttAlreadyHandedOffCompleteUserPasskeyRegistrationConflict CompleteUserPasskeyRegistrationConflictType = "att.already_handed_off"
-	AttInvalidStateCompleteUserPasskeyRegistrationConflict     CompleteUserPasskeyRegistrationConflictType = "att.invalid_state"
-	AttProofRejectedCompleteUserPasskeyRegistrationConflict    CompleteUserPasskeyRegistrationConflictType = "att.proof_rejected"
-	AttStaleChallengeCompleteUserPasskeyRegistrationConflict   CompleteUserPasskeyRegistrationConflictType = "att.stale_challenge"
+	AttAlreadyHandedOffCompleteUserPasskeyRegistrationConflict                CompleteUserPasskeyRegistrationConflictType = "att.already_handed_off"
+	AttInvalidStateCompleteUserPasskeyRegistrationConflict                    CompleteUserPasskeyRegistrationConflictType = "att.invalid_state"
+	AttProofRejectedCompleteUserPasskeyRegistrationConflict                   CompleteUserPasskeyRegistrationConflictType = "att.proof_rejected"
+	AttStaleChallengeCompleteUserPasskeyRegistrationConflict                  CompleteUserPasskeyRegistrationConflictType = "att.stale_challenge"
+	AttUnmetAuthenticationRequirementsCompleteUserPasskeyRegistrationConflict CompleteUserPasskeyRegistrationConflictType = "att.unmet_authentication_requirements"
 )
 
 // IsAttAlreadyHandedOff reports whether CompleteUserPasskeyRegistrationConflict is AttAlreadyHandedOff.
@@ -20374,6 +20393,11 @@ func (s CompleteUserPasskeyRegistrationConflict) IsAttProofRejected() bool {
 // IsAttStaleChallenge reports whether CompleteUserPasskeyRegistrationConflict is AttStaleChallenge.
 func (s CompleteUserPasskeyRegistrationConflict) IsAttStaleChallenge() bool {
 	return s.Type == AttStaleChallengeCompleteUserPasskeyRegistrationConflict
+}
+
+// IsAttUnmetAuthenticationRequirements reports whether CompleteUserPasskeyRegistrationConflict is AttUnmetAuthenticationRequirements.
+func (s CompleteUserPasskeyRegistrationConflict) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsCompleteUserPasskeyRegistrationConflict
 }
 
 // SetAttAlreadyHandedOff sets CompleteUserPasskeyRegistrationConflict to AttAlreadyHandedOff.
@@ -20457,6 +20481,27 @@ func (s CompleteUserPasskeyRegistrationConflict) GetAttStaleChallenge() (v AttSt
 func NewAttStaleChallengeCompleteUserPasskeyRegistrationConflict(v AttStaleChallenge) CompleteUserPasskeyRegistrationConflict {
 	var s CompleteUserPasskeyRegistrationConflict
 	s.SetAttStaleChallenge(v)
+	return s
+}
+
+// SetAttUnmetAuthenticationRequirements sets CompleteUserPasskeyRegistrationConflict to AttUnmetAuthenticationRequirements.
+func (s *CompleteUserPasskeyRegistrationConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsCompleteUserPasskeyRegistrationConflict
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if CompleteUserPasskeyRegistrationConflict is AttUnmetAuthenticationRequirements.
+func (s CompleteUserPasskeyRegistrationConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsCompleteUserPasskeyRegistrationConflict returns new CompleteUserPasskeyRegistrationConflict from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsCompleteUserPasskeyRegistrationConflict(v AttUnmetAuthenticationRequirements) CompleteUserPasskeyRegistrationConflict {
+	var s CompleteUserPasskeyRegistrationConflict
+	s.SetAttUnmetAuthenticationRequirements(v)
 	return s
 }
 
@@ -24817,9 +24862,10 @@ func (*CreateAuthAttemptChallengeBadRequest) createPlatformAuthAttemptChallengeR
 // CreateAuthAttemptChallengeConflict represents sum type.
 type CreateAuthAttemptChallengeConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                CreateAuthAttemptChallengeConflictType
-	AttAlreadyHandedOff AttAlreadyHandedOff
-	AttInvalidState     AttInvalidState
+	Type                               CreateAuthAttemptChallengeConflictType
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidState                    AttInvalidState
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
 }
 
 // CreateAuthAttemptChallengeConflictType is oneOf type of CreateAuthAttemptChallengeConflict.
@@ -24827,8 +24873,9 @@ type CreateAuthAttemptChallengeConflictType string
 
 // Possible values for CreateAuthAttemptChallengeConflictType.
 const (
-	AttAlreadyHandedOffCreateAuthAttemptChallengeConflict CreateAuthAttemptChallengeConflictType = "att.already_handed_off"
-	AttInvalidStateCreateAuthAttemptChallengeConflict     CreateAuthAttemptChallengeConflictType = "att.invalid_state"
+	AttAlreadyHandedOffCreateAuthAttemptChallengeConflict                CreateAuthAttemptChallengeConflictType = "att.already_handed_off"
+	AttInvalidStateCreateAuthAttemptChallengeConflict                    CreateAuthAttemptChallengeConflictType = "att.invalid_state"
+	AttUnmetAuthenticationRequirementsCreateAuthAttemptChallengeConflict CreateAuthAttemptChallengeConflictType = "att.unmet_authentication_requirements"
 )
 
 // IsAttAlreadyHandedOff reports whether CreateAuthAttemptChallengeConflict is AttAlreadyHandedOff.
@@ -24839,6 +24886,11 @@ func (s CreateAuthAttemptChallengeConflict) IsAttAlreadyHandedOff() bool {
 // IsAttInvalidState reports whether CreateAuthAttemptChallengeConflict is AttInvalidState.
 func (s CreateAuthAttemptChallengeConflict) IsAttInvalidState() bool {
 	return s.Type == AttInvalidStateCreateAuthAttemptChallengeConflict
+}
+
+// IsAttUnmetAuthenticationRequirements reports whether CreateAuthAttemptChallengeConflict is AttUnmetAuthenticationRequirements.
+func (s CreateAuthAttemptChallengeConflict) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsCreateAuthAttemptChallengeConflict
 }
 
 // SetAttAlreadyHandedOff sets CreateAuthAttemptChallengeConflict to AttAlreadyHandedOff.
@@ -24880,6 +24932,27 @@ func (s CreateAuthAttemptChallengeConflict) GetAttInvalidState() (v AttInvalidSt
 func NewAttInvalidStateCreateAuthAttemptChallengeConflict(v AttInvalidState) CreateAuthAttemptChallengeConflict {
 	var s CreateAuthAttemptChallengeConflict
 	s.SetAttInvalidState(v)
+	return s
+}
+
+// SetAttUnmetAuthenticationRequirements sets CreateAuthAttemptChallengeConflict to AttUnmetAuthenticationRequirements.
+func (s *CreateAuthAttemptChallengeConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsCreateAuthAttemptChallengeConflict
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if CreateAuthAttemptChallengeConflict is AttUnmetAuthenticationRequirements.
+func (s CreateAuthAttemptChallengeConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsCreateAuthAttemptChallengeConflict returns new CreateAuthAttemptChallengeConflict from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsCreateAuthAttemptChallengeConflict(v AttUnmetAuthenticationRequirements) CreateAuthAttemptChallengeConflict {
+	var s CreateAuthAttemptChallengeConflict
+	s.SetAttUnmetAuthenticationRequirements(v)
 	return s
 }
 
@@ -32965,9 +33038,10 @@ func (*CreateUserPasskeyRegistrationBadRequest) createUserPasskeyRegistrationRes
 // CreateUserPasskeyRegistrationConflict represents sum type.
 type CreateUserPasskeyRegistrationConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                CreateUserPasskeyRegistrationConflictType
-	AttAlreadyHandedOff AttAlreadyHandedOff
-	AttInvalidState     AttInvalidState
+	Type                               CreateUserPasskeyRegistrationConflictType
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidState                    AttInvalidState
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
 }
 
 // CreateUserPasskeyRegistrationConflictType is oneOf type of CreateUserPasskeyRegistrationConflict.
@@ -32975,8 +33049,9 @@ type CreateUserPasskeyRegistrationConflictType string
 
 // Possible values for CreateUserPasskeyRegistrationConflictType.
 const (
-	AttAlreadyHandedOffCreateUserPasskeyRegistrationConflict CreateUserPasskeyRegistrationConflictType = "att.already_handed_off"
-	AttInvalidStateCreateUserPasskeyRegistrationConflict     CreateUserPasskeyRegistrationConflictType = "att.invalid_state"
+	AttAlreadyHandedOffCreateUserPasskeyRegistrationConflict                CreateUserPasskeyRegistrationConflictType = "att.already_handed_off"
+	AttInvalidStateCreateUserPasskeyRegistrationConflict                    CreateUserPasskeyRegistrationConflictType = "att.invalid_state"
+	AttUnmetAuthenticationRequirementsCreateUserPasskeyRegistrationConflict CreateUserPasskeyRegistrationConflictType = "att.unmet_authentication_requirements"
 )
 
 // IsAttAlreadyHandedOff reports whether CreateUserPasskeyRegistrationConflict is AttAlreadyHandedOff.
@@ -32987,6 +33062,11 @@ func (s CreateUserPasskeyRegistrationConflict) IsAttAlreadyHandedOff() bool {
 // IsAttInvalidState reports whether CreateUserPasskeyRegistrationConflict is AttInvalidState.
 func (s CreateUserPasskeyRegistrationConflict) IsAttInvalidState() bool {
 	return s.Type == AttInvalidStateCreateUserPasskeyRegistrationConflict
+}
+
+// IsAttUnmetAuthenticationRequirements reports whether CreateUserPasskeyRegistrationConflict is AttUnmetAuthenticationRequirements.
+func (s CreateUserPasskeyRegistrationConflict) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsCreateUserPasskeyRegistrationConflict
 }
 
 // SetAttAlreadyHandedOff sets CreateUserPasskeyRegistrationConflict to AttAlreadyHandedOff.
@@ -33028,6 +33108,27 @@ func (s CreateUserPasskeyRegistrationConflict) GetAttInvalidState() (v AttInvali
 func NewAttInvalidStateCreateUserPasskeyRegistrationConflict(v AttInvalidState) CreateUserPasskeyRegistrationConflict {
 	var s CreateUserPasskeyRegistrationConflict
 	s.SetAttInvalidState(v)
+	return s
+}
+
+// SetAttUnmetAuthenticationRequirements sets CreateUserPasskeyRegistrationConflict to AttUnmetAuthenticationRequirements.
+func (s *CreateUserPasskeyRegistrationConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsCreateUserPasskeyRegistrationConflict
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if CreateUserPasskeyRegistrationConflict is AttUnmetAuthenticationRequirements.
+func (s CreateUserPasskeyRegistrationConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsCreateUserPasskeyRegistrationConflict returns new CreateUserPasskeyRegistrationConflict from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsCreateUserPasskeyRegistrationConflict(v AttUnmetAuthenticationRequirements) CreateUserPasskeyRegistrationConflict {
+	var s CreateUserPasskeyRegistrationConflict
+	s.SetAttUnmetAuthenticationRequirements(v)
 	return s
 }
 
@@ -59870,9 +59971,11 @@ type IssueChallengeRequestPasskeyOptions struct {
 	RpOrigins []url.URL `json:"rp_origins"`
 	// The user verification the caller asks for. When the release the auth attempt was created under sets
 	// `mfa_enabled: true` in its `authentication` policy, the server raises it. It becomes `required` when
-	// the user of the attempt is known and their user schema does not enable `password`. Otherwise it
-	// becomes at least `preferred`, also for a challenge issued before a user is known. The response field
-	// `payload.public_key.user_verification` holds the value the challenge uses.
+	// the user of the attempt is known and their user schema does not enable `password`, and when the
+	// attempt holds a passkey verified without user verification and no password, so only a passkey with
+	// user verification can complete it. Otherwise it becomes at least `preferred`, also for a challenge
+	// issued before a user is known. The response field `payload.public_key.user_verification` holds the
+	// value the challenge uses.
 	UserVerification OptIssueChallengeRequestPasskeyOptionsUserVerification `json:"user_verification"`
 }
 
@@ -59908,9 +60011,11 @@ func (s *IssueChallengeRequestPasskeyOptions) SetUserVerification(val OptIssueCh
 
 // The user verification the caller asks for. When the release the auth attempt was created under sets
 // `mfa_enabled: true` in its `authentication` policy, the server raises it. It becomes `required` when
-// the user of the attempt is known and their user schema does not enable `password`. Otherwise it
-// becomes at least `preferred`, also for a challenge issued before a user is known. The response field
-// `payload.public_key.user_verification` holds the value the challenge uses.
+// the user of the attempt is known and their user schema does not enable `password`, and when the
+// attempt holds a passkey verified without user verification and no password, so only a passkey with
+// user verification can complete it. Otherwise it becomes at least `preferred`, also for a challenge
+// issued before a user is known. The response field `payload.public_key.user_verification` holds the
+// value the challenge uses.
 type IssueChallengeRequestPasskeyOptionsUserVerification string
 
 const (
@@ -134871,12 +134976,13 @@ func (*VerifyAuthAttemptChallengeBadRequest) verifyPlatformAuthAttemptChallengeR
 // VerifyAuthAttemptChallengeConflict represents sum type.
 type VerifyAuthAttemptChallengeConflict struct {
 	// Type selects the active sum variant, switch on this field.
-	Type                VerifyAuthAttemptChallengeConflictType
-	AttAlreadyHandedOff AttAlreadyHandedOff
-	AttInvalidState     AttInvalidState
-	AttProofRejected    AttProofRejected
-	AttStaleChallenge   AttStaleChallenge
-	UserAlreadyExists   UserAlreadyExists
+	Type                               VerifyAuthAttemptChallengeConflictType
+	AttAlreadyHandedOff                AttAlreadyHandedOff
+	AttInvalidState                    AttInvalidState
+	AttProofRejected                   AttProofRejected
+	AttStaleChallenge                  AttStaleChallenge
+	AttUnmetAuthenticationRequirements AttUnmetAuthenticationRequirements
+	UserAlreadyExists                  UserAlreadyExists
 }
 
 // VerifyAuthAttemptChallengeConflictType is oneOf type of VerifyAuthAttemptChallengeConflict.
@@ -134884,11 +134990,12 @@ type VerifyAuthAttemptChallengeConflictType string
 
 // Possible values for VerifyAuthAttemptChallengeConflictType.
 const (
-	AttAlreadyHandedOffVerifyAuthAttemptChallengeConflict VerifyAuthAttemptChallengeConflictType = "att.already_handed_off"
-	AttInvalidStateVerifyAuthAttemptChallengeConflict     VerifyAuthAttemptChallengeConflictType = "att.invalid_state"
-	AttProofRejectedVerifyAuthAttemptChallengeConflict    VerifyAuthAttemptChallengeConflictType = "att.proof_rejected"
-	AttStaleChallengeVerifyAuthAttemptChallengeConflict   VerifyAuthAttemptChallengeConflictType = "att.stale_challenge"
-	UserAlreadyExistsVerifyAuthAttemptChallengeConflict   VerifyAuthAttemptChallengeConflictType = "user.already_exists"
+	AttAlreadyHandedOffVerifyAuthAttemptChallengeConflict                VerifyAuthAttemptChallengeConflictType = "att.already_handed_off"
+	AttInvalidStateVerifyAuthAttemptChallengeConflict                    VerifyAuthAttemptChallengeConflictType = "att.invalid_state"
+	AttProofRejectedVerifyAuthAttemptChallengeConflict                   VerifyAuthAttemptChallengeConflictType = "att.proof_rejected"
+	AttStaleChallengeVerifyAuthAttemptChallengeConflict                  VerifyAuthAttemptChallengeConflictType = "att.stale_challenge"
+	AttUnmetAuthenticationRequirementsVerifyAuthAttemptChallengeConflict VerifyAuthAttemptChallengeConflictType = "att.unmet_authentication_requirements"
+	UserAlreadyExistsVerifyAuthAttemptChallengeConflict                  VerifyAuthAttemptChallengeConflictType = "user.already_exists"
 )
 
 // IsAttAlreadyHandedOff reports whether VerifyAuthAttemptChallengeConflict is AttAlreadyHandedOff.
@@ -134909,6 +135016,11 @@ func (s VerifyAuthAttemptChallengeConflict) IsAttProofRejected() bool {
 // IsAttStaleChallenge reports whether VerifyAuthAttemptChallengeConflict is AttStaleChallenge.
 func (s VerifyAuthAttemptChallengeConflict) IsAttStaleChallenge() bool {
 	return s.Type == AttStaleChallengeVerifyAuthAttemptChallengeConflict
+}
+
+// IsAttUnmetAuthenticationRequirements reports whether VerifyAuthAttemptChallengeConflict is AttUnmetAuthenticationRequirements.
+func (s VerifyAuthAttemptChallengeConflict) IsAttUnmetAuthenticationRequirements() bool {
+	return s.Type == AttUnmetAuthenticationRequirementsVerifyAuthAttemptChallengeConflict
 }
 
 // IsUserAlreadyExists reports whether VerifyAuthAttemptChallengeConflict is UserAlreadyExists.
@@ -134997,6 +135109,27 @@ func (s VerifyAuthAttemptChallengeConflict) GetAttStaleChallenge() (v AttStaleCh
 func NewAttStaleChallengeVerifyAuthAttemptChallengeConflict(v AttStaleChallenge) VerifyAuthAttemptChallengeConflict {
 	var s VerifyAuthAttemptChallengeConflict
 	s.SetAttStaleChallenge(v)
+	return s
+}
+
+// SetAttUnmetAuthenticationRequirements sets VerifyAuthAttemptChallengeConflict to AttUnmetAuthenticationRequirements.
+func (s *VerifyAuthAttemptChallengeConflict) SetAttUnmetAuthenticationRequirements(v AttUnmetAuthenticationRequirements) {
+	s.Type = AttUnmetAuthenticationRequirementsVerifyAuthAttemptChallengeConflict
+	s.AttUnmetAuthenticationRequirements = v
+}
+
+// GetAttUnmetAuthenticationRequirements returns AttUnmetAuthenticationRequirements and true boolean if VerifyAuthAttemptChallengeConflict is AttUnmetAuthenticationRequirements.
+func (s VerifyAuthAttemptChallengeConflict) GetAttUnmetAuthenticationRequirements() (v AttUnmetAuthenticationRequirements, ok bool) {
+	if !s.IsAttUnmetAuthenticationRequirements() {
+		return v, false
+	}
+	return s.AttUnmetAuthenticationRequirements, true
+}
+
+// NewAttUnmetAuthenticationRequirementsVerifyAuthAttemptChallengeConflict returns new VerifyAuthAttemptChallengeConflict from AttUnmetAuthenticationRequirements.
+func NewAttUnmetAuthenticationRequirementsVerifyAuthAttemptChallengeConflict(v AttUnmetAuthenticationRequirements) VerifyAuthAttemptChallengeConflict {
+	var s VerifyAuthAttemptChallengeConflict
+	s.SetAttUnmetAuthenticationRequirements(v)
 	return s
 }
 

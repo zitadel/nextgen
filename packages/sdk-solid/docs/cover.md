@@ -50,8 +50,7 @@ The widgets call the Zitadel API through a same-origin proxy path, `/__nextgen`
 by default. Your app's host or dev proxy must forward that path to the
 backend. Widget events (`zitadel-flow-complete`, `zitadel-signout` and the
 others) reach your optional callbacks as the event `detail`; when a callback
-for a navigating event returns a promise, the widget waits for it (up to two
-seconds) before it navigates.
+for `zitadel-flow-complete` or `zitadel-flow-redirect` returns a promise, the widget waits for it (up to two seconds) before it navigates. Nothing waits for an `onSignout` callback.
 
 ## Edge runtimes
 
