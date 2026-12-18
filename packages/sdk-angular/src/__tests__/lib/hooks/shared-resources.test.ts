@@ -227,6 +227,43 @@ describe("SharedResources", () => {
     }
   });
 
+  it("waits for the project that an app initializer configures when a guard asks during startup", async () => {
+    applySession(SIGNED_IN);
+    let projectId: string | undefined;
+    const events = new EventTarget();
+    const store = createSessionStore({
+      config: () => {
+        return projectId ? { projectId, proxyPath: "/__nextgen" } : null;
+      },
+      events,
+    });
+    const answers: string[] = [];
+    document.body.replaceChildren(document.createElement("app-root"));
+
+    const appRef = await bootstrapApplication(Root, {
+      providers: [
+        provideAppInitializer(async () => {
+          const snapshot = await inject(SharedResources).settled(store);
+          answers.push(snapshot.status);
+        }),
+        provideAppInitializer(async () => {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 100);
+          });
+          projectId = PROJECT_ID;
+          events.dispatchEvent(new Event(ZITADEL_CONFIGURED_EVENT));
+        }),
+      ],
+    });
+
+    try {
+      expect(answers).toEqual(["authenticated"]);
+    } finally {
+      appRef.destroy();
+      document.body.replaceChildren();
+    }
+  });
+
   it("can be injected by the factory of an APP_INITIALIZER", async () => {
     applySession(SIGNED_IN);
     await sessionStore().refresh();

@@ -30,7 +30,8 @@ import { injectUserStore } from "./user-store.token.js";
 @Injectable({ providedIn: "root" })
 export class ZitadelUserService {
   private readonly store = injectUserStore();
-  private readonly bound = inject(SharedResources).bind(this.store);
+  private readonly resources = inject(SharedResources);
+  private readonly bound = this.resources.bind(this.store);
 
   /**
    * Where the read stands.
@@ -76,6 +77,6 @@ export class ZitadelUserService {
    * ```
    */
   settled(): Promise<ZitadelUserSnapshot> {
-    return this.store.settled();
+    return this.resources.settled(this.store);
   }
 }

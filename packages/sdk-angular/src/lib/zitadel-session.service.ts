@@ -54,7 +54,8 @@ import { ZITADEL_SESSION_STORE } from "./session-store.token.js";
 @Injectable({ providedIn: "root" })
 export class ZitadelSessionService {
   private readonly store = inject(ZITADEL_SESSION_STORE);
-  private readonly bound = inject(SharedResources).bind(this.store);
+  private readonly resources = inject(SharedResources);
+  private readonly bound = this.resources.bind(this.store);
 
   /**
    * Where the read stands.
@@ -98,7 +99,9 @@ export class ZitadelSessionService {
    *
    * Use it in a resolver or any other code that cannot continue on `loading`. A failed read is an
    * answer too and is kept, so call {@link ZitadelSessionService.refresh} to try again. On a server
-   * it resolves with `loading` at once. It never rejects.
+   * it resolves with `loading` at once. While the application's initializers still run, it waits for
+   * the project that one of them configures instead of answering `session.no_project`. It never
+   * rejects.
    *
    * @returns The newest snapshot.
    * @example
@@ -107,6 +110,6 @@ export class ZitadelSessionService {
    * ```
    */
   settled(): Promise<ZitadelSessionSnapshot> {
-    return this.store.settled();
+    return this.resources.settled(this.store);
   }
 }

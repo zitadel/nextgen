@@ -66,6 +66,17 @@ function awaitsProject(snapshot: object): boolean {
 }
 
 /**
+ * A store that can say when its answer is settled.
+ *
+ * @typeParam S - The snapshot of the resource.
+ */
+interface SettlingStore<S> {
+  readonly getSnapshot: () => S;
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly settled: () => Promise<S>;
+}
+
+/**
  * The bindings of environment injectors, one per injector and store.
  *
  * A route guard, a resolver and a root service run in an environment injection context, whose
@@ -101,6 +112,36 @@ export class SharedResources {
       };
       void this.injector.get(ApplicationInitStatus).donePromise.then(finished, finished);
     });
+  }
+
+  /**
+   * Resolves with a store's newest answer once no read is running.
+   *
+   * While the application's initializers still run, a `session.no_project` answer is not final: an
+   * initializer may be about to call `configureZitadel()`, as it does when the first navigation is
+   * blocking and a guard asks. This waits for the store's next answer then, which the store reads
+   * by itself once the project is configured. After the initializers have finished, it returns the
+   * answer as it is.
+   *
+   * @param store - The store to wait for, such as `sessionStore()`.
+   * @returns The newest snapshot of the store.
+   */
+  async settled<S extends object>(store: SettlingStore<S>): Promise<S> {
+    const snapshot = await store.settled();
+    if (this.initialized() || !awaitsProject(snapshot)) {
+      return snapshot;
+    }
+    await new Promise<void>((resolve) => {
+      const stop = store.subscribe(() => {
+        if (!awaitsProject(store.getSnapshot())) {
+          resolve();
+          queueMicrotask(() => {
+            stop();
+          });
+        }
+      });
+    });
+    return store.settled();
   }
 
   /**
