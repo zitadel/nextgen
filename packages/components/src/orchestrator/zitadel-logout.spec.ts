@@ -409,6 +409,24 @@ describe("<zitadel-logout>", () => {
     expect(element.querySelector("button[data-action='logout']")).toBeNull();
   });
 
+  it("shows only the refusal, without an empty avatar, when post-sign-out-url is refused", async () => {
+    signIn({ display: "Alice", identifier: "alice@acme.com" });
+    const element = mount(
+      '<zitadel-logout post-sign-out-url="javascript:alert(1)"></zitadel-logout>',
+    );
+    await flush(element);
+    shadowQuery<HTMLButtonElement>(element, ".trigger").click();
+    await element.updateComplete;
+    shadowQuery<HTMLButtonElement>(element, ".signout-btn").click();
+    await new Promise((resolve) => setTimeout(resolve, 32));
+    await element.updateComplete;
+
+    expect([
+      element.shadowRoot?.querySelector(".trigger") ?? null,
+      element.shadowRoot?.querySelector(".error-bar")?.textContent?.trim(),
+    ]).toEqual([null, "Refused to navigate: the target URL must use http or https."]);
+  });
+
   it("projects no template when there is no active session", async () => {
     clearSession();
     const element = mount(`

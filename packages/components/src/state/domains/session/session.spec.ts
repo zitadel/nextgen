@@ -280,6 +280,28 @@ describe("Session.signOut", () => {
     expect(signouts).toEqual([detail]);
   });
 
+  it("fires with the shown user when no detail was given", async ({
+    server,
+    session,
+    target,
+    signouts,
+  }) => {
+    server.use(
+      http.get("*/sessions/me", () => {
+        return HttpResponse.json({
+          project_id: PROJECT.projectId,
+          user_id: "alice",
+          user: { display: "Alice", identifier: "alice@example.com" },
+        });
+      }),
+    );
+    await session.settled();
+
+    await session.signOut({ target });
+
+    expect(signouts).toEqual([{ display: "Alice", identifier: "alice@example.com" }]);
+  });
+
   it("fires while the user is still shown, so a listener on screen hears it", async ({
     session,
     target,

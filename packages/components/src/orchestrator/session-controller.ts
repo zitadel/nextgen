@@ -72,7 +72,7 @@ export class SessionController implements ReactiveController {
   /**
    * The identity the host was last told about, so it hears of a change once.
    */
-  private shownIdentity = "";
+  private shownIdentity = ["", "", ""].join("\n");
 
   /**
    * Drops the error shown once another tab has changed the session. The session store reads again

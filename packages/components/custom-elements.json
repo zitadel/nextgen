@@ -9608,11 +9608,7 @@
             {
               "kind": "field",
               "name": "shownIdentity",
-              "type": {
-                "text": "string"
-              },
               "privacy": "private",
-              "default": "\"\"",
               "description": "The identity the host was last told about, so it hears of a change once."
             },
             {

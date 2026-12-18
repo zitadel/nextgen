@@ -232,7 +232,11 @@ export class Session {
     const redirectTo = removed || (wanted && !Session.allows(wanted)) ? undefined : wanted;
     const host = target === undefined || removed ? document : target;
     if (ended || (options.always && first)) {
-      const detail = options.detail ?? { display: "", identifier: "" };
+      const shown = asked.data?.user?.user;
+      const detail = options.detail ?? {
+        display: shown?.display ?? "",
+        identifier: shown?.identifier ?? "",
+      };
       void emit(host, "zitadel-signout", detail);
     }
     if (ended || (first && asked.data?.user)) {
