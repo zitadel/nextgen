@@ -23,8 +23,8 @@ var (
 	)
 )
 
-// IntegrityRefusal turns a refused bundle build into the refusal an integrity
-// mode answers with. ok is false for an error that is not a refusal.
+// IntegrityRefusal turns a refused bundle build into the refusal a save
+// answers with. ok is false for an error that is not a refusal.
 func IntegrityRefusal(err error) (_ domain.Error, ok bool) {
 	if bundleErr, isBundle := errors.AsType[*BundleValidationError](err); isBundle {
 		var failures []domain.IntegrityFailure

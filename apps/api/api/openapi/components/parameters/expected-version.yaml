@@ -1,10 +1,8 @@
 name: expected_version
 description: |
-  The `version` the caller last saw. Only for a project whose
-  `integrity_mode` is `validate_on_save`: when the project's configuration
-  has changed since, the save answers `409` with
-  `integrity.version_conflict`, naming the current version, and writes
-  nothing. Other projects ignore it.
+  The `version` the caller last saw. When the project's configuration has
+  changed since, the save answers `409` with `integrity.version_conflict`,
+  naming the current version, and writes nothing.
 in: query
 required: false
 schema:

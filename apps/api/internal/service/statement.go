@@ -146,12 +146,13 @@ type ProjectStatements interface {
 	// the project to the deployment default. Returns a [database.NoRowFoundError]
 	// when no project carries the id.
 	SetProjectPasswordHashPolicy(ctx context.Context, projectID string, policy *domain.PasswordHashPolicy) error
-	// GetProjectIntegrityMode reads the project's integrity mode. Returns a
+	// GetProjectAppliedRevisions reads the revision of each resource that
+	// configuration files (`zitadel apply`) last saved. Returns a
 	// [database.NoRowFoundError] when no project carries the id.
-	GetProjectIntegrityMode(ctx context.Context, projectID string) (domain.IntegrityMode, error)
-	// SetProjectIntegrityMode writes the project's integrity mode. Returns a
-	// [database.NoRowFoundError] when no project carries the id.
-	SetProjectIntegrityMode(ctx context.Context, projectID string, mode domain.IntegrityMode) error
+	GetProjectAppliedRevisions(ctx context.Context, projectID string) ([]domain.ReleasePointer, error)
+	// SetProjectAppliedRevisions writes what GetProjectAppliedRevisions reads.
+	// Returns a [database.NoRowFoundError] when no project carries the id.
+	SetProjectAppliedRevisions(ctx context.Context, projectID string, revisions []domain.ReleasePointer) error
 	ListProjects(ctx context.Context, filter *database.ListOptions[domain.ProjectField]) (*database.ListResult[*domain.Project], error)
 	// DeleteProjectByID removes the project. changed is false when no row matched.
 	DeleteProjectByID(ctx context.Context, id string) (changed bool, err error)

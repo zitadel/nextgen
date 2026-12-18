@@ -3197,22 +3197,26 @@ type Invoker interface {
 	PublishBranding(ctx context.Context, request *Branding, params PublishBrandingParams) (PublishBrandingRes, error)
 	// PublishConfiguration invokes publishConfiguration operation.
 	//
-	// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
-	// `integrity_mode` is `validate_on_save`; any other project answers `409` with
-	// `integrity.mode_mismatch`.
+	// Saves the resources of a bundle and makes them live, in one step. This is what `zitadel apply`
+	// sends.
 	//
 	// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
-	// stays as it is. The change is checked against all of it: a schema against the flows that collect its
-	// fields, a flow against its schema and the authentication policy, a policy against the flows that
-	// have to meet it.
+	// stays as it is: a resource the bundle does not hold is never removed. The change is checked against
+	// all of it.
 	//
-	// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
-	// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
-	// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
-	// resource it finds.
+	// A change is refused only for what is wrong with a resource it saves: its document, or a link it
+	// makes to another resource, such as a flow field its schema does not have. That answers `422` with
+	// `integrity.would_break`, writes nothing, and `details.details.failures` names each resource with the
+	// `rule` it breaks. What the change leaves wrong with a resource it does not save, and the
+	// requirements of the authentication policy, do not refuse it: they come back in `warnings`. Send
+	// `strict` to refuse on those too.
 	//
-	// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
-	// writing it.
+	// A change that would overwrite a resource changed through the API or the console since configuration
+	// files last saved it answers `409` with `integrity.would_overwrite` and writes nothing. Send `force`
+	// to overwrite it.
+	//
+	// An accepted change answers `200` and is live for the next sign-in. Send `expected_version` to make
+	// the write conditional, and `dry_run` to check a change without writing it.
 	//
 	// POST /projects/{project_id}/apply
 	PublishConfiguration(ctx context.Context, request *ApplyRequest, params PublishConfigurationParams) (PublishConfigurationRes, error)
@@ -3335,22 +3339,26 @@ type Invoker interface {
 	PublishPlatformBranding(ctx context.Context, request *Branding, params PublishPlatformBrandingParams) (PublishPlatformBrandingRes, error)
 	// PublishPlatformConfiguration invokes publishPlatformConfiguration operation.
 	//
-	// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
-	// `integrity_mode` is `validate_on_save`; any other project answers `409` with
-	// `integrity.mode_mismatch`.
+	// Saves the resources of a bundle and makes them live, in one step. This is what `zitadel apply`
+	// sends.
 	//
 	// The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
-	// stays as it is. The change is checked against all of it: a schema against the flows that collect its
-	// fields, a flow against its schema and the authentication policy, a policy against the flows that
-	// have to meet it.
+	// stays as it is: a resource the bundle does not hold is never removed. The change is checked against
+	// all of it.
 	//
-	// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
-	// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
-	// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
-	// resource it finds.
+	// A change is refused only for what is wrong with a resource it saves: its document, or a link it
+	// makes to another resource, such as a flow field its schema does not have. That answers `422` with
+	// `integrity.would_break`, writes nothing, and `details.details.failures` names each resource with the
+	// `rule` it breaks. What the change leaves wrong with a resource it does not save, and the
+	// requirements of the authentication policy, do not refuse it: they come back in `warnings`. Send
+	// `strict` to refuse on those too.
 	//
-	// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
-	// writing it.
+	// A change that would overwrite a resource changed through the API or the console since configuration
+	// files last saved it answers `409` with `integrity.would_overwrite` and writes nothing. Send `force`
+	// to overwrite it.
+	//
+	// An accepted change answers `200` and is live for the next sign-in. Send `expected_version` to make
+	// the write conditional, and `dry_run` to check a change without writing it.
 	//
 	// The platform's own `publishConfiguration`: the same operation for the platform project, which signs
 	// in the people who use the console, the CLI and other clients of the platform.
@@ -34519,6 +34527,23 @@ func (c *Client) sendPublishBranding(ctx context.Context, request *Branding, par
 			return res, errors.Wrap(err, "encode query")
 		}
 	}
+	{
+		// Encode "strict" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Strict.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
 	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
@@ -34588,22 +34613,26 @@ func (c *Client) sendPublishBranding(ctx context.Context, request *Branding, par
 
 // PublishConfiguration invokes publishConfiguration operation.
 //
-// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
-// `integrity_mode` is `validate_on_save`; any other project answers `409` with
-// `integrity.mode_mismatch`.
+// Saves the resources of a bundle and makes them live, in one step. This is what `zitadel apply`
+// sends.
 //
 // The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
-// stays as it is. The change is checked against all of it: a schema against the flows that collect its
-// fields, a flow against its schema and the authentication policy, a policy against the flows that
-// have to meet it.
+// stays as it is: a resource the bundle does not hold is never removed. The change is checked against
+// all of it.
 //
-// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
-// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
-// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
-// resource it finds.
+// A change is refused only for what is wrong with a resource it saves: its document, or a link it
+// makes to another resource, such as a flow field its schema does not have. That answers `422` with
+// `integrity.would_break`, writes nothing, and `details.details.failures` names each resource with the
+// `rule` it breaks. What the change leaves wrong with a resource it does not save, and the
+// requirements of the authentication policy, do not refuse it: they come back in `warnings`. Send
+// `strict` to refuse on those too.
 //
-// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
-// writing it.
+// A change that would overwrite a resource changed through the API or the console since configuration
+// files last saved it answers `409` with `integrity.would_overwrite` and writes nothing. Send `force`
+// to overwrite it.
+//
+// An accepted change answers `200` and is live for the next sign-in. Send `expected_version` to make
+// the write conditional, and `dry_run` to check a change without writing it.
 //
 // POST /projects/{project_id}/apply
 func (c *Client) PublishConfiguration(ctx context.Context, request *ApplyRequest, params PublishConfigurationParams) (PublishConfigurationRes, error) {
@@ -34887,6 +34916,23 @@ func (c *Client) sendPublishConnection(ctx context.Context, request *PublishConn
 			return res, errors.Wrap(err, "encode query")
 		}
 	}
+	{
+		// Encode "strict" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Strict.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
 	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
@@ -35063,6 +35109,23 @@ func (c *Client) sendPublishFlowDefinition(ctx context.Context, request *CreateF
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.ExpectedVersion.Get(); ok {
 				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "strict" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Strict.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -35398,6 +35461,23 @@ func (c *Client) sendPublishPlatformBranding(ctx context.Context, request *Brand
 			return res, errors.Wrap(err, "encode query")
 		}
 	}
+	{
+		// Encode "strict" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Strict.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
 	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
@@ -35467,22 +35547,26 @@ func (c *Client) sendPublishPlatformBranding(ctx context.Context, request *Brand
 
 // PublishPlatformConfiguration invokes publishPlatformConfiguration operation.
 //
-// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
-// `integrity_mode` is `validate_on_save`; any other project answers `409` with
-// `integrity.mode_mismatch`.
+// Saves the resources of a bundle and makes them live, in one step. This is what `zitadel apply`
+// sends.
 //
 // The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
-// stays as it is. The change is checked against all of it: a schema against the flows that collect its
-// fields, a flow against its schema and the authentication policy, a policy against the flows that
-// have to meet it.
+// stays as it is: a resource the bundle does not hold is never removed. The change is checked against
+// all of it.
 //
-// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
-// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
-// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
-// resource it finds.
+// A change is refused only for what is wrong with a resource it saves: its document, or a link it
+// makes to another resource, such as a flow field its schema does not have. That answers `422` with
+// `integrity.would_break`, writes nothing, and `details.details.failures` names each resource with the
+// `rule` it breaks. What the change leaves wrong with a resource it does not save, and the
+// requirements of the authentication policy, do not refuse it: they come back in `warnings`. Send
+// `strict` to refuse on those too.
 //
-// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
-// writing it.
+// A change that would overwrite a resource changed through the API or the console since configuration
+// files last saved it answers `409` with `integrity.would_overwrite` and writes nothing. Send `force`
+// to overwrite it.
+//
+// An accepted change answers `200` and is live for the next sign-in. Send `expected_version` to make
+// the write conditional, and `dry_run` to check a change without writing it.
 //
 // The platform's own `publishConfiguration`: the same operation for the platform project, which signs
 // in the people who use the console, the CLI and other clients of the platform.
@@ -35728,6 +35812,23 @@ func (c *Client) sendPublishPlatformConnection(ctx context.Context, request *Pub
 			return res, errors.Wrap(err, "encode query")
 		}
 	}
+	{
+		// Encode "strict" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Strict.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
 	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
@@ -35885,6 +35986,23 @@ func (c *Client) sendPublishPlatformFlowDefinition(ctx context.Context, request 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.ExpectedVersion.Get(); ok {
 				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "strict" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Strict.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -36058,6 +36176,23 @@ func (c *Client) sendPublishPlatformPolicy(ctx context.Context, request PublishP
 			return res, errors.Wrap(err, "encode query")
 		}
 	}
+	{
+		// Encode "strict" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Strict.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
 	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
@@ -36212,6 +36347,23 @@ func (c *Client) sendPublishPlatformSchema(ctx context.Context, request PublishP
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.ExpectedVersion.Get(); ok {
 				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "strict" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Strict.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -36424,6 +36576,23 @@ func (c *Client) sendPublishPolicy(ctx context.Context, request PublishPolicyReq
 			return res, errors.Wrap(err, "encode query")
 		}
 	}
+	{
+		// Encode "strict" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Strict.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
 	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
@@ -36597,6 +36766,23 @@ func (c *Client) sendPublishSchema(ctx context.Context, request PublishSchemaReq
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.ExpectedVersion.Get(); ok {
 				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "strict" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Strict.Get(); ok {
+				return e.EncodeValue(conv.BoolToString(val))
 			}
 			return nil
 		}); err != nil {

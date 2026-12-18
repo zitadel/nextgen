@@ -26,7 +26,7 @@ func (h *Handler) PublishSchema(ctx context.Context, req api.PublishSchemaReq, p
 		if output, ok, err := h.integritySave(ctx, service.BuildReleaseInput{
 			ProjectID: string(params.ProjectID),
 			Schemas:   []service.BuildSchema{{Document: schemabs}},
-		}, params.ExpectedVersion); ok || err != nil {
+		}, params.ExpectedVersion, params.Strict); ok || err != nil {
 			if err != nil {
 				return nil, err
 			}

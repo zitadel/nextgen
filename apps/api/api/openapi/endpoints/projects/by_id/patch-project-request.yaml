@@ -13,5 +13,3 @@ properties:
     oneOf:
       - $ref: ../password-hash-policy.yaml
       - type: 'null'
-  integrity_mode:
-    $ref: ../integrity-mode.yaml

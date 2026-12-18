@@ -5,6 +5,7 @@ required:
   - version
   - live
   - resources
+  - warnings
 properties:
   version:
     type: string
@@ -23,3 +24,11 @@ properties:
       type: string
       description: The resource's kind and handle.
       example: flow_definition/default-login
+  warnings:
+    type: array
+    description: |
+      What the live configuration breaks that did not refuse the change: a
+      resource the change left unfit, and the requirements of the
+      authentication policy. `strict` refuses the change on any of them.
+    items:
+      $ref: configuration-warning.yaml

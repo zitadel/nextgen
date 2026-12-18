@@ -8,6 +8,14 @@ func (s *ApplyRequest) setDefaults() {
 		val := bool(false)
 		s.DryRun.SetTo(val)
 	}
+	{
+		val := bool(false)
+		s.Strict.SetTo(val)
+	}
+	{
+		val := bool(false)
+		s.Force.SetTo(val)
+	}
 }
 
 // setDefaults set default value of fields.

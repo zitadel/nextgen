@@ -20,5 +20,3 @@ allOf:
         oneOf:
           - $ref: ../../components/schemas/team-id.yaml
           - type: 'null'
-      integrity_mode:
-        $ref: integrity-mode.yaml

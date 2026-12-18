@@ -34,7 +34,7 @@ func (h *Handler) PublishPolicy(ctx context.Context, req api.PublishPolicyReques
 	if output, ok, err := h.integritySave(ctx, service.BuildReleaseInput{
 		ProjectID: string(params.ProjectID),
 		Policies:  []service.BuildPolicy{{Name: name, Config: config}},
-	}, params.ExpectedVersion); ok || err != nil {
+	}, params.ExpectedVersion, params.Strict); ok || err != nil {
 		if err != nil {
 			return nil, err
 		}

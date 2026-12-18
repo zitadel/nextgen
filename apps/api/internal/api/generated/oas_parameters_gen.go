@@ -25567,11 +25567,15 @@ type PublishBrandingParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 func unpackPublishBrandingParams(packed middleware.Parameters) (params PublishBrandingParams) {
@@ -25589,6 +25593,15 @@ func unpackPublishBrandingParams(packed middleware.Parameters) (params PublishBr
 		}
 		if v, ok := packed[key]; ok {
 			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "strict",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Strict = v.(OptBool)
 		}
 	}
 	return params
@@ -25724,6 +25737,52 @@ func decodePublishBrandingParams(args [1]string, argsEscaped bool, r *http.Reque
 			Err:  err,
 		}
 	}
+	// Set default value for query: strict.
+	{
+		val := bool(false)
+		params.Strict.SetTo(val)
+	}
+	// Decode query: strict.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStrictVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStrictVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Strict.SetTo(paramsDotStrictVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "strict",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
@@ -25814,11 +25873,15 @@ type PublishConnectionParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 func unpackPublishConnectionParams(packed middleware.Parameters) (params PublishConnectionParams) {
@@ -25836,6 +25899,15 @@ func unpackPublishConnectionParams(packed middleware.Parameters) (params Publish
 		}
 		if v, ok := packed[key]; ok {
 			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "strict",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Strict = v.(OptBool)
 		}
 	}
 	return params
@@ -25971,6 +26043,52 @@ func decodePublishConnectionParams(args [1]string, argsEscaped bool, r *http.Req
 			Err:  err,
 		}
 	}
+	// Set default value for query: strict.
+	{
+		val := bool(false)
+		params.Strict.SetTo(val)
+	}
+	// Decode query: strict.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStrictVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStrictVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Strict.SetTo(paramsDotStrictVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "strict",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
@@ -25979,11 +26097,15 @@ type PublishFlowDefinitionParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 func unpackPublishFlowDefinitionParams(packed middleware.Parameters) (params PublishFlowDefinitionParams) {
@@ -26001,6 +26123,15 @@ func unpackPublishFlowDefinitionParams(packed middleware.Parameters) (params Pub
 		}
 		if v, ok := packed[key]; ok {
 			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "strict",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Strict = v.(OptBool)
 		}
 	}
 	return params
@@ -26136,6 +26267,52 @@ func decodePublishFlowDefinitionParams(args [1]string, argsEscaped bool, r *http
 			Err:  err,
 		}
 	}
+	// Set default value for query: strict.
+	{
+		val := bool(false)
+		params.Strict.SetTo(val)
+	}
+	// Decode query: strict.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStrictVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStrictVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Strict.SetTo(paramsDotStrictVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "strict",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
@@ -26206,11 +26383,15 @@ func decodePublishPlatformApplicationParams(args [0]string, argsEscaped bool, r 
 
 // PublishPlatformBrandingParams is parameters of publishPlatformBranding operation.
 type PublishPlatformBrandingParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 func unpackPublishPlatformBrandingParams(packed middleware.Parameters) (params PublishPlatformBrandingParams) {
@@ -26221,6 +26402,15 @@ func unpackPublishPlatformBrandingParams(packed middleware.Parameters) (params P
 		}
 		if v, ok := packed[key]; ok {
 			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "strict",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Strict = v.(OptBool)
 		}
 	}
 	return params
@@ -26296,16 +26486,66 @@ func decodePublishPlatformBrandingParams(args [0]string, argsEscaped bool, r *ht
 			Err:  err,
 		}
 	}
+	// Set default value for query: strict.
+	{
+		val := bool(false)
+		params.Strict.SetTo(val)
+	}
+	// Decode query: strict.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStrictVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStrictVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Strict.SetTo(paramsDotStrictVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "strict",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
 // PublishPlatformConnectionParams is parameters of publishPlatformConnection operation.
 type PublishPlatformConnectionParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 func unpackPublishPlatformConnectionParams(packed middleware.Parameters) (params PublishPlatformConnectionParams) {
@@ -26316,6 +26556,15 @@ func unpackPublishPlatformConnectionParams(packed middleware.Parameters) (params
 		}
 		if v, ok := packed[key]; ok {
 			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "strict",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Strict = v.(OptBool)
 		}
 	}
 	return params
@@ -26391,16 +26640,66 @@ func decodePublishPlatformConnectionParams(args [0]string, argsEscaped bool, r *
 			Err:  err,
 		}
 	}
+	// Set default value for query: strict.
+	{
+		val := bool(false)
+		params.Strict.SetTo(val)
+	}
+	// Decode query: strict.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStrictVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStrictVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Strict.SetTo(paramsDotStrictVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "strict",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
 // PublishPlatformFlowDefinitionParams is parameters of publishPlatformFlowDefinition operation.
 type PublishPlatformFlowDefinitionParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 func unpackPublishPlatformFlowDefinitionParams(packed middleware.Parameters) (params PublishPlatformFlowDefinitionParams) {
@@ -26411,6 +26710,15 @@ func unpackPublishPlatformFlowDefinitionParams(packed middleware.Parameters) (pa
 		}
 		if v, ok := packed[key]; ok {
 			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "strict",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Strict = v.(OptBool)
 		}
 	}
 	return params
@@ -26486,16 +26794,66 @@ func decodePublishPlatformFlowDefinitionParams(args [0]string, argsEscaped bool,
 			Err:  err,
 		}
 	}
+	// Set default value for query: strict.
+	{
+		val := bool(false)
+		params.Strict.SetTo(val)
+	}
+	// Decode query: strict.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStrictVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStrictVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Strict.SetTo(paramsDotStrictVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "strict",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
 // PublishPlatformPolicyParams is parameters of publishPlatformPolicy operation.
 type PublishPlatformPolicyParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 func unpackPublishPlatformPolicyParams(packed middleware.Parameters) (params PublishPlatformPolicyParams) {
@@ -26506,6 +26864,15 @@ func unpackPublishPlatformPolicyParams(packed middleware.Parameters) (params Pub
 		}
 		if v, ok := packed[key]; ok {
 			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "strict",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Strict = v.(OptBool)
 		}
 	}
 	return params
@@ -26581,16 +26948,66 @@ func decodePublishPlatformPolicyParams(args [0]string, argsEscaped bool, r *http
 			Err:  err,
 		}
 	}
+	// Set default value for query: strict.
+	{
+		val := bool(false)
+		params.Strict.SetTo(val)
+	}
+	// Decode query: strict.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStrictVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStrictVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Strict.SetTo(paramsDotStrictVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "strict",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
 // PublishPlatformSchemaParams is parameters of publishPlatformSchema operation.
 type PublishPlatformSchemaParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
@@ -26604,6 +27021,15 @@ func unpackPublishPlatformSchemaParams(packed middleware.Parameters) (params Pub
 		}
 		if v, ok := packed[key]; ok {
 			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "strict",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Strict = v.(OptBool)
 		}
 	}
 	{
@@ -26688,6 +27114,52 @@ func decodePublishPlatformSchemaParams(args [0]string, argsEscaped bool, r *http
 			Err:  err,
 		}
 	}
+	// Set default value for query: strict.
+	{
+		val := bool(false)
+		params.Strict.SetTo(val)
+	}
+	// Decode query: strict.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStrictVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStrictVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Strict.SetTo(paramsDotStrictVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "strict",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	// Decode query: team_id.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
@@ -26759,11 +27231,15 @@ type PublishPolicyParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 func unpackPublishPolicyParams(packed middleware.Parameters) (params PublishPolicyParams) {
@@ -26781,6 +27257,15 @@ func unpackPublishPolicyParams(packed middleware.Parameters) (params PublishPoli
 		}
 		if v, ok := packed[key]; ok {
 			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "strict",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Strict = v.(OptBool)
 		}
 	}
 	return params
@@ -26916,6 +27401,52 @@ func decodePublishPolicyParams(args [1]string, argsEscaped bool, r *http.Request
 			Err:  err,
 		}
 	}
+	// Set default value for query: strict.
+	{
+		val := bool(false)
+		params.Strict.SetTo(val)
+	}
+	// Decode query: strict.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStrictVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStrictVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Strict.SetTo(paramsDotStrictVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "strict",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	return params, nil
 }
 
@@ -26924,11 +27455,15 @@ type PublishSchemaParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
@@ -26949,6 +27484,15 @@ func unpackPublishSchemaParams(packed middleware.Parameters) (params PublishSche
 		}
 		if v, ok := packed[key]; ok {
 			params.ExpectedVersion = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "strict",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Strict = v.(OptBool)
 		}
 	}
 	{
@@ -27089,6 +27633,52 @@ func decodePublishSchemaParams(args [1]string, argsEscaped bool, r *http.Request
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "expected_version",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: strict.
+	{
+		val := bool(false)
+		params.Strict.SetTo(val)
+	}
+	// Decode query: strict.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "strict",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStrictVal bool
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToBool(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStrictVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Strict.SetTo(paramsDotStrictVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "strict",
 			In:   "query",
 			Err:  err,
 		}

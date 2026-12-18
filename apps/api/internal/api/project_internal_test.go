@@ -41,10 +41,6 @@ func (s stubProjectService) CreateOwned(_ context.Context, _ string, _ []domain.
 func (s stubProjectService) CreateWithID(context.Context, string, string, []domain.Origin, bool) (*domain.Project, error) {
 	return s.created, nil
 }
-func (stubProjectService) IntegrityMode(context.Context, string) (domain.IntegrityMode, error) {
-	return domain.IntegrityModeOff, nil
-}
-
 func (stubProjectService) Get(context.Context, string, service.ProjectQueryOptions) (*domain.Project, error) {
 	return nil, domain.ErrProjectNotFound()
 }

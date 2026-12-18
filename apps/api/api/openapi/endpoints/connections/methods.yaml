@@ -63,6 +63,7 @@ post:
   parameters:
     - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/expected-version.yaml
+    - $ref: ../../components/parameters/strict.yaml
   requestBody:
     required: true
     content:
@@ -276,7 +277,6 @@ post:
         - dep.variables_not_secret
         - evt.invalid
         - flowdef.invalid
-        - integrity.mode_invalid
         - pol.invalid
         - rel.invalid
         - rel.revision_not_found

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	api "github.com/zitadel/nextgen/internal/api/generated"
@@ -14,41 +15,36 @@ func integrityErrorResponse(err domain.Error) *api.ErrorDetailsStatusCode {
 	case domain.ErrIntegrityWouldBreak(nil).Code:
 		return errorResponseWithStatusCode(http.StatusUnprocessableEntity, err)
 	case domain.ErrIntegrityVersionConflict("").Code,
-		domain.ErrIntegrityModeMismatch("").Code:
+		domain.ErrIntegrityWouldOverwrite(nil).Code:
 		return errorResponseWithStatusCode(http.StatusConflict, err)
-	case domain.ErrIntegrityModeInvalid().Code:
-		return errorResponseWithStatusCode(http.StatusBadRequest, err)
 	default:
 		return internalErrorResponse(err)
 	}
 }
 
-// IntegrityVersionHeader carries the live configuration's version on a save
-// to a project in the validate_on_save mode.
+// IntegrityVersionHeader carries the live configuration's version on a save.
 const IntegrityVersionHeader = "Zitadel-Version"
 
-// WithIntegrityService wires the validate_on_save mode. A chainable setter,
-// so NewHandler's call sites stay unchanged; without it every project saves
-// as with the mode off.
+// IntegrityWarningsHeader carries, on a save, what the live configuration
+// breaks that did not refuse the save: a JSON array of
+// domain.IntegrityFailure. Absent when there is nothing to warn about.
+const IntegrityWarningsHeader = "Zitadel-Warnings"
+
+// WithIntegrityService makes every save live at once. A chainable setter, so
+// NewHandler's call sites stay unchanged; without it a save writes a revision
+// that a release and a deployment make live, which tests of those still use.
 func (h *Handler) WithIntegrityService(s *service.IntegrityService) *Handler {
 	h.integrityService = s
 	return h
 }
 
-// integritySave saves one resource through the validate_on_save mode. ok is
-// false when the project is not in that mode and the caller saves as usual.
-func (h *Handler) integritySave(ctx context.Context, bundle service.BuildReleaseInput, expected api.OptString) (_ *service.IntegrityApplyOutput, ok bool, _ error) {
+// integritySave saves one resource and makes it live. ok is false when the
+// handler has no integrity service and the caller saves as before.
+func (h *Handler) integritySave(ctx context.Context, bundle service.BuildReleaseInput, expected api.OptString, strict api.OptBool) (_ *service.IntegrityApplyOutput, ok bool, _ error) {
 	if h.integrityService == nil {
 		return nil, false, nil
 	}
-	mode, err := h.integrityService.Mode(ctx, bundle.ProjectID)
-	if err != nil {
-		return nil, false, err
-	}
-	if mode != domain.IntegrityModeValidateOnSave {
-		return nil, false, nil
-	}
-	input := service.IntegrityApplyInput{Bundle: bundle}
+	input := service.IntegrityApplyInput{Bundle: bundle, Strict: strict.Or(false)}
 	if version, set := expected.Get(); set {
 		input.ExpectedVersion = &version
 	}
@@ -58,6 +54,7 @@ func (h *Handler) integritySave(ctx context.Context, bundle service.BuildRelease
 	}
 	if holder, held := ctx.Value(integrityVersionKey{}).(*integrityVersionHolder); held {
 		holder.version = output.Version
+		holder.warnings = output.Warnings
 	}
 	return output, true, nil
 }
@@ -71,20 +68,19 @@ func (h *Handler) PublishConfiguration(ctx context.Context, req *api.ApplyReques
 		return nil, err
 	}
 	if h.integrityService == nil {
-		return nil, domain.ErrIntegrityModeMismatch(domain.IntegrityModeOff)
-	}
-	mode, err := h.integrityService.Mode(ctx, projectID)
-	if err != nil {
-		return nil, err
-	}
-	if mode != domain.IntegrityModeValidateOnSave {
-		return nil, domain.ErrIntegrityModeMismatch(mode)
+		return nil, domain.ErrNotImplemented()
 	}
 	bundle, err := mapBuildReleaseRequest(projectID, &api.BuildReleaseRequest{Bundle: req.Bundle})
 	if err != nil {
 		return nil, err
 	}
-	input := service.IntegrityApplyInput{Bundle: bundle, DryRun: req.DryRun.Or(false)}
+	input := service.IntegrityApplyInput{
+		Bundle:    bundle,
+		DryRun:    req.DryRun.Or(false),
+		Strict:    req.Strict.Or(false),
+		FromFiles: true,
+		Force:     req.Force.Or(false),
+	}
 	if version, set := req.ExpectedVersion.Get(); set {
 		input.ExpectedVersion = &version
 	}
@@ -100,16 +96,27 @@ func (h *Handler) PublishConfiguration(ctx context.Context, req *api.ApplyReques
 	for i, pointer := range pointers {
 		resources[i] = pointer.Kind.String() + "/" + pointer.Handle
 	}
-	return &api.ApplyResponse{Version: output.Version, Live: !input.DryRun, Resources: resources}, nil
+	warnings := make([]api.ConfigurationWarning, len(output.Warnings))
+	for i, warning := range output.Warnings {
+		warnings[i] = api.ConfigurationWarning{Resource: warning.Resource, Rule: warning.Rule, Message: warning.Message}
+		if warning.Field != "" {
+			warnings[i].Field = api.NewOptString(warning.Field)
+		}
+	}
+	return &api.ApplyResponse{Version: output.Version, Live: !input.DryRun, Resources: resources, Warnings: warnings}, nil
 }
 
 type integrityVersionKey struct{}
 
-// integrityVersionHolder takes the version a save made live, for the router
-// to put in the answer's header.
-type integrityVersionHolder struct{ version string }
+// integrityVersionHolder takes the version a save made live and its
+// warnings, for the router to put in the answer's headers.
+type integrityVersionHolder struct {
+	version  string
+	warnings []domain.IntegrityFailure
+}
 
-// integrityVersionOperations are the saves that answer IntegrityVersionHeader.
+// integrityVersionOperations are the saves that answer IntegrityVersionHeader
+// and IntegrityWarningsHeader.
 var integrityVersionOperations = map[api.OperationName]bool{
 	api.PublishSchemaOperation:         true,
 	api.PublishFlowDefinitionOperation: true,
@@ -119,8 +126,8 @@ var integrityVersionOperations = map[api.OperationName]bool{
 }
 
 // withIntegrityVersion lets a per-resource save answer the version it made
-// live in IntegrityVersionHeader. Any other request reaches its operation
-// untouched.
+// live in IntegrityVersionHeader and its warnings in IntegrityWarningsHeader.
+// Any other request reaches its operation untouched.
 func withIntegrityVersion(next Router) Router {
 	return integrityVersionRouter{next}
 }
@@ -147,6 +154,11 @@ type integrityVersionWriter struct {
 func (w *integrityVersionWriter) WriteHeader(status int) {
 	if !w.wrote && w.holder.version != "" {
 		w.Header().Set(IntegrityVersionHeader, w.holder.version)
+		if len(w.holder.warnings) > 0 {
+			if encoded, err := json.Marshal(w.holder.warnings); err == nil {
+				w.Header().Set(IntegrityWarningsHeader, string(encoded))
+			}
+		}
 	}
 	w.wrote = true
 	w.ResponseWriter.WriteHeader(status)

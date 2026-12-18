@@ -1,34 +1,7 @@
 package domain
 
-// IntegrityMode is how a project keeps its sign-in configuration consistent.
-type IntegrityMode string
-
-const (
-	// IntegrityModeOff leaves releases and deployments to the caller.
-	IntegrityModeOff IntegrityMode = "off"
-	// IntegrityModeValidateOnSave makes every accepted save the live version.
-	IntegrityModeValidateOnSave IntegrityMode = "validate_on_save"
-	// IntegrityModePinnedLogins moves a Login to newer revisions only on request.
-	IntegrityModePinnedLogins IntegrityMode = "pinned_logins"
-)
-
-// PrefixIntegrity is the error code prefix of the integrity modes' refusals.
+// PrefixIntegrity is the error code prefix of a save's refusals.
 const PrefixIntegrity ResourcePrefix = "integrity"
-
-// ParseIntegrityMode reads a stored or sent mode; the empty string is off.
-func ParseIntegrityMode(value string) (IntegrityMode, error) {
-	switch mode := IntegrityMode(value); mode {
-	case "":
-		return IntegrityModeOff, nil
-	case IntegrityModeOff, IntegrityModeValidateOnSave, IntegrityModePinnedLogins:
-		return mode, nil
-	}
-	return "", ErrIntegrityModeInvalid()
-}
-
-func ErrIntegrityModeInvalid() Error {
-	return newError(PrefixIntegrity.ErrorCodePrefix("mode_invalid"), "integrity_mode is one of off, validate_on_save, pinned_logins", nil, nil)
-}
 
 // Rule slugs an IntegrityFailure names.
 const (
@@ -37,6 +10,9 @@ const (
 	IntegrityRuleSecondFactorMissing       = "second_factor_missing"
 	IntegrityRuleUnresolvedReference       = "unresolved_reference"
 	IntegrityRuleInvalid                   = "invalid"
+	// IntegrityRuleChangedOutsideApply names a live resource an apply would
+	// overwrite although it was last changed through the API or the console.
+	IntegrityRuleChangedOutsideApply = "changed_outside_apply"
 )
 
 // IntegrityFailure is one resource a change would break, or one that is
@@ -68,7 +44,9 @@ func ErrIntegrityVersionConflict(current string) Error {
 	return newError(PrefixIntegrity.ErrorCodePrefix("version_conflict"), "The configuration changed since expected_version.", IntegrityVersionDetails{Version: current}, nil)
 }
 
-// ErrIntegrityModeMismatch refuses an operation the project's mode does not offer.
-func ErrIntegrityModeMismatch(mode IntegrityMode) Error {
-	return newError(PrefixIntegrity.ErrorCodePrefix("mode_mismatch"), "The project's integrity_mode does not offer this operation.", map[string]string{"integrity_mode": string(mode)}, nil)
+// ErrIntegrityWouldOverwrite refuses an apply that would overwrite what was
+// changed through the API or the console since the last apply. Nothing was
+// written; the apply's force overwrites it.
+func ErrIntegrityWouldOverwrite(failures []IntegrityFailure) Error {
+	return newError(PrefixIntegrity.ErrorCodePrefix("would_overwrite"), "The change was not saved: it would overwrite changes made outside an apply.", IntegrityRefusalDetails{Failures: failures}, nil)
 }

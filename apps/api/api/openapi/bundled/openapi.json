@@ -4343,7 +4343,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/getProject-bad-request"
+            "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response",
@@ -6025,6 +6025,9 @@
             "$ref": "#/components/parameters/expected-version"
           },
           {
+            "$ref": "#/components/parameters/strict"
+          },
+          {
             "$ref": "#/components/parameters/team-id"
           }
         ],
@@ -6492,6 +6495,9 @@
           },
           {
             "$ref": "#/components/parameters/expected-version"
+          },
+          {
+            "$ref": "#/components/parameters/strict"
           }
         ],
         "security": [
@@ -8047,6 +8053,9 @@
           },
           {
             "$ref": "#/components/parameters/expected-version"
+          },
+          {
+            "$ref": "#/components/parameters/strict"
           }
         ],
         "security": [
@@ -8391,6 +8400,9 @@
           },
           {
             "$ref": "#/components/parameters/expected-version"
+          },
+          {
+            "$ref": "#/components/parameters/strict"
           }
         ],
         "requestBody": {
@@ -8655,7 +8667,6 @@
               "dep.variables_not_secret",
               "evt.invalid",
               "flowdef.invalid",
-              "integrity.mode_invalid",
               "pol.invalid",
               "rel.invalid",
               "rel.revision_not_found",
@@ -10269,6 +10280,9 @@
           },
           {
             "$ref": "#/components/parameters/expected-version"
+          },
+          {
+            "$ref": "#/components/parameters/strict"
           }
         ],
         "security": [
@@ -11569,7 +11583,7 @@
         "x-zitadel-cli": "apply",
         "x-zitadel-availability": "both",
         "summary": "Publish configuration and make it live",
-        "description": "Saves the resources of a bundle and makes them live, in one step. Only for\na project whose `integrity_mode` is `validate_on_save`; any other project\nanswers `409` with `integrity.mode_mismatch`.\n\nThe bundle may hold the whole `.zitadel/` folder or a single resource.\nEverything else that is live stays as it is. The change is checked against\nall of it: a schema against the flows that collect its fields, a flow\nagainst its schema and the authentication policy, a policy against the\nflows that have to meet it.\n\nAn accepted change answers `200` and is live for the next sign-in. A\nrefused change answers `422` with `integrity.would_break` and writes\nnothing. `details.details.failures` names each affected resource with the `rule`\nit breaks. A check that runs on the whole configuration reports the\nfirst resource it finds.\n\nSend `expected_version` to make the write conditional, and `dry_run` to\ncheck a change without writing it.\n",
+        "description": "Saves the resources of a bundle and makes them live, in one step. This is\nwhat `zitadel apply` sends.\n\nThe bundle may hold the whole `.zitadel/` folder or a single resource.\nEverything else that is live stays as it is: a resource the bundle does\nnot hold is never removed. The change is checked against all of it.\n\nA change is refused only for what is wrong with a resource it saves: its\ndocument, or a link it makes to another resource, such as a flow field\nits schema does not have. That answers `422` with\n`integrity.would_break`, writes nothing, and\n`details.details.failures` names each resource with the `rule` it\nbreaks. What the change leaves wrong with a resource it does not save,\nand the requirements of the authentication policy, do not refuse it:\nthey come back in `warnings`. Send `strict` to refuse on those too.\n\nA change that would overwrite a resource changed through the API or the\nconsole since configuration files last saved it answers `409` with\n`integrity.would_overwrite` and writes nothing. Send `force` to\noverwrite it.\n\nAn accepted change answers `200` and is live for the next sign-in. Send\n`expected_version` to make the write conditional, and `dry_run` to\ncheck a change without writing it.\n",
         "tags": [
           "Projects"
         ],
@@ -17837,7 +17851,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/getProject-bad-request"
+            "$ref": "#/components/responses/bad-request-response"
           },
           "401": {
             "$ref": "#/components/responses/unauthorized-response",
@@ -18932,6 +18946,9 @@
             "$ref": "#/components/parameters/expected-version"
           },
           {
+            "$ref": "#/components/parameters/strict"
+          },
+          {
             "$ref": "#/components/parameters/team-id"
           }
         ],
@@ -19391,6 +19408,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/expected-version"
+          },
+          {
+            "$ref": "#/components/parameters/strict"
           }
         ],
         "security": [
@@ -20826,6 +20846,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/expected-version"
+          },
+          {
+            "$ref": "#/components/parameters/strict"
           }
         ],
         "security": [
@@ -21159,6 +21182,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/expected-version"
+          },
+          {
+            "$ref": "#/components/parameters/strict"
           }
         ],
         "requestBody": {
@@ -21423,7 +21449,6 @@
               "dep.variables_not_secret",
               "evt.invalid",
               "flowdef.invalid",
-              "integrity.mode_invalid",
               "pol.invalid",
               "rel.invalid",
               "rel.revision_not_found",
@@ -23006,6 +23031,9 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/expected-version"
+          },
+          {
+            "$ref": "#/components/parameters/strict"
           }
         ],
         "security": [
@@ -24283,7 +24311,7 @@
         "operationId": "publishPlatformConfiguration",
         "x-zitadel-availability": "platform",
         "summary": "Publish configuration and make it live on the platform",
-        "description": "Saves the resources of a bundle and makes them live, in one step. Only for\na project whose `integrity_mode` is `validate_on_save`; any other project\nanswers `409` with `integrity.mode_mismatch`.\n\nThe bundle may hold the whole `.zitadel/` folder or a single resource.\nEverything else that is live stays as it is. The change is checked against\nall of it: a schema against the flows that collect its fields, a flow\nagainst its schema and the authentication policy, a policy against the\nflows that have to meet it.\n\nAn accepted change answers `200` and is live for the next sign-in. A\nrefused change answers `422` with `integrity.would_break` and writes\nnothing. `details.details.failures` names each affected resource with the `rule`\nit breaks. A check that runs on the whole configuration reports the\nfirst resource it finds.\n\nSend `expected_version` to make the write conditional, and `dry_run` to\ncheck a change without writing it.\n\nThe platform's own `publishConfiguration`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
+        "description": "Saves the resources of a bundle and makes them live, in one step. This is\nwhat `zitadel apply` sends.\n\nThe bundle may hold the whole `.zitadel/` folder or a single resource.\nEverything else that is live stays as it is: a resource the bundle does\nnot hold is never removed. The change is checked against all of it.\n\nA change is refused only for what is wrong with a resource it saves: its\ndocument, or a link it makes to another resource, such as a flow field\nits schema does not have. That answers `422` with\n`integrity.would_break`, writes nothing, and\n`details.details.failures` names each resource with the `rule` it\nbreaks. What the change leaves wrong with a resource it does not save,\nand the requirements of the authentication policy, do not refuse it:\nthey come back in `warnings`. Send `strict` to refuse on those too.\n\nA change that would overwrite a resource changed through the API or the\nconsole since configuration files last saved it answers `409` with\n`integrity.would_overwrite` and writes nothing. Send `force` to\noverwrite it.\n\nAn accepted change answers `200` and is live for the next sign-in. Send\n`expected_version` to make the write conditional, and `dry_run` to\ncheck a change without writing it.\n\nThe platform's own `publishConfiguration`: the same operation for the platform project, which signs in\nthe people who use the console, the CLI and other clients of the platform.\n",
         "tags": [
           "Platform"
         ],
@@ -34123,16 +34151,6 @@
           }
         ]
       },
-      "integrity-mode": {
-        "type": "string",
-        "description": "How the project keeps its sign-in configuration consistent. `off` unless set.\n\n- `off`: a save writes a revision, and nothing is served until it is released\n  and deployed.\n- `validate_on_save`: a save is checked against everything else that is\n  live. An accepted save is live at once, and a refused one writes nothing.\n- `pinned_logins`: a save never changes what a Login serves. A Login moves\n  to newer revisions only when it is updated.\n",
-        "enum": [
-          "off",
-          "validate_on_save",
-          "pinned_logins"
-        ],
-        "example": "validate_on_save"
-      },
       "project-detail-response": {
         "description": "The current state of one project. It adds the owning team to the fields\nevery project listing carries.\n",
         "allOf": [
@@ -34155,31 +34173,8 @@
                     "type": "null"
                   }
                 ]
-              },
-              "integrity_mode": {
-                "$ref": "#/components/schemas/integrity-mode"
               }
             }
-          }
-        ]
-      },
-      "integrity-mode_invalid": {
-        "description": "Integrity_mode is one of off, validate_on_save, pinned_logins\n\nError code: integrity.mode_invalid\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "integrity.mode_invalid"
-              }
-            },
-            "required": [
-              "code"
-            ]
           }
         ]
       },
@@ -34207,9 +34202,6 @@
                 "type": "null"
               }
             ]
-          },
-          "integrity_mode": {
-            "$ref": "#/components/schemas/integrity-mode"
           }
         }
       },
@@ -35698,6 +35690,26 @@
               "code": {
                 "type": "string",
                 "const": "integrity.version_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ]
+          }
+        ]
+      },
+      "integrity-would_overwrite": {
+        "description": "The change was not saved: it would overwrite changes made outside an apply.\n\nError code: integrity.would_overwrite\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/error-details"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "const": "integrity.would_overwrite"
               }
             },
             "required": [
@@ -39653,6 +39665,48 @@
             "type": "boolean",
             "default": false,
             "description": "Check the change and write nothing."
+          },
+          "strict": {
+            "type": "boolean",
+            "default": false,
+            "description": "Refuse the change on a warning too, with `422` and\n`integrity.would_break`.\n"
+          },
+          "force": {
+            "type": "boolean",
+            "default": false,
+            "description": "Overwrite resources that were changed through the API or the console\nsince configuration files last saved them. Without it, such a change\nanswers `409` with `integrity.would_overwrite` and writes nothing.\n"
+          }
+        }
+      },
+      "configuration-warning": {
+        "title": "ConfigurationWarning",
+        "type": "object",
+        "description": "One rule a resource of the live configuration breaks.",
+        "required": [
+          "resource",
+          "rule",
+          "message"
+        ],
+        "properties": {
+          "resource": {
+            "type": "string",
+            "description": "The resource's kind and handle.",
+            "example": "flow_definition/default-login"
+          },
+          "rule": {
+            "type": "string",
+            "description": "The rule it breaks: `required_field_not_collected`, `unknown_field`,\n`second_factor_missing`, `unresolved_reference` or `invalid`.\n",
+            "example": "required_field_not_collected"
+          },
+          "field": {
+            "type": "string",
+            "description": "The schema field the rule is about, when it names one.",
+            "example": "company"
+          },
+          "message": {
+            "type": "string",
+            "description": "What is wrong, in words.",
+            "example": "no step collects the required field company"
           }
         }
       },
@@ -39663,7 +39717,8 @@
         "required": [
           "version",
           "live",
-          "resources"
+          "resources",
+          "warnings"
         ],
         "properties": {
           "version": {
@@ -39683,28 +39738,15 @@
               "description": "The resource's kind and handle.",
               "example": "flow_definition/default-login"
             }
+          },
+          "warnings": {
+            "type": "array",
+            "description": "What the live configuration breaks that did not refuse the change: a\nresource the change left unfit, and the requirements of the\nauthentication policy. `strict` refuses the change on any of them.\n",
+            "items": {
+              "$ref": "#/components/schemas/configuration-warning"
+            }
           }
         }
-      },
-      "integrity-mode_mismatch": {
-        "description": "The project's integrity_mode does not offer this operation.\n\nError code: integrity.mode_mismatch\n",
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/error-details"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "const": "integrity.mode_mismatch"
-              }
-            },
-            "required": [
-              "code"
-            ]
-          }
-        ]
       },
       "deployment-id": {
         "type": "string",
@@ -46215,13 +46257,6 @@
           "message": "the project management API requires the project secret"
         }
       },
-      "integrity-mode_invalid": {
-        "summary": "integrity.mode_invalid",
-        "value": {
-          "code": "integrity.mode_invalid",
-          "message": "integrity_mode is one of off, validate_on_save, pinned_logins"
-        }
-      },
       "proj-password_hash_invalid": {
         "summary": "proj.password_hash_invalid",
         "value": {
@@ -46502,6 +46537,13 @@
           "message": "The configuration changed since expected_version."
         }
       },
+      "integrity-would_overwrite": {
+        "summary": "integrity.would_overwrite",
+        "value": {
+          "code": "integrity.would_overwrite",
+          "message": "The change was not saved: it would overwrite changes made outside an apply."
+        }
+      },
       "sch-already_exists": {
         "summary": "sch.already_exists",
         "value": {
@@ -46724,13 +46766,6 @@
         "value": {
           "code": "rel.permission_denied",
           "message": "release: requires an operator-grade token bound to the project (project.write or a release.* scope)"
-        }
-      },
-      "integrity-mode_mismatch": {
-        "summary": "integrity.mode_mismatch",
-        "value": {
-          "code": "integrity.mode_mismatch",
-          "message": "The project's integrity_mode does not offer this operation."
         }
       },
       "role_assignment-invalid": {
@@ -52427,38 +52462,6 @@
           }
         }
       },
-      "getProject-bad-request": {
-        "description": "Bad Request",
-        "content": {
-          "application/json": {
-            "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/integrity-mode_invalid"
-                },
-                {
-                  "$ref": "#/components/schemas/req-invalid"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "code",
-                "mapping": {
-                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
-                  "req.invalid": "#/components/schemas/req-invalid"
-                }
-              }
-            },
-            "examples": {
-              "integrity.mode_invalid": {
-                "$ref": "#/components/examples/integrity-mode_invalid"
-              },
-              "req.invalid": {
-                "$ref": "#/components/examples/req-invalid"
-              }
-            }
-          }
-        }
-      },
       "getProject-forbidden": {
         "description": "Forbidden",
         "content": {
@@ -52533,9 +52536,6 @@
                   "$ref": "#/components/schemas/evt-invalid"
                 },
                 {
-                  "$ref": "#/components/schemas/integrity-mode_invalid"
-                },
-                {
                   "$ref": "#/components/schemas/proj-missing_id"
                 },
                 {
@@ -52552,7 +52552,6 @@
                 "propertyName": "code",
                 "mapping": {
                   "evt.invalid": "#/components/schemas/evt-invalid",
-                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "proj.missing_id": "#/components/schemas/proj-missing_id",
                   "proj.name_invalid": "#/components/schemas/proj-name_invalid",
                   "proj.password_hash_invalid": "#/components/schemas/proj-password_hash_invalid",
@@ -52563,9 +52562,6 @@
             "examples": {
               "evt.invalid": {
                 "$ref": "#/components/examples/evt-invalid"
-              },
-              "integrity.mode_invalid": {
-                "$ref": "#/components/examples/integrity-mode_invalid"
               },
               "proj.missing_id": {
                 "$ref": "#/components/examples/proj-missing_id"
@@ -54169,9 +54165,6 @@
                   "$ref": "#/components/schemas/conn-field_immutable"
                 },
                 {
-                  "$ref": "#/components/schemas/integrity-mode_invalid"
-                },
-                {
                   "$ref": "#/components/schemas/sch-fetch_denied"
                 },
                 {
@@ -54222,7 +54215,6 @@
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
                   "conn.field_immutable": "#/components/schemas/conn-field_immutable",
-                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "sch.fetch_denied": "#/components/schemas/sch-fetch_denied",
                   "sch.fetch_downgrade": "#/components/schemas/sch-fetch_downgrade",
                   "sch.fetch_timeout": "#/components/schemas/sch-fetch_timeout",
@@ -54263,9 +54255,6 @@
               },
               "conn.field_immutable": {
                 "$ref": "#/components/examples/conn-field_immutable"
-              },
-              "integrity.mode_invalid": {
-                "$ref": "#/components/examples/integrity-mode_invalid"
               },
               "sch.fetch_denied": {
                 "$ref": "#/components/examples/sch-fetch_denied"
@@ -54431,6 +54420,9 @@
                   "$ref": "#/components/schemas/integrity-version_conflict"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-would_overwrite"
+                },
+                {
                   "$ref": "#/components/schemas/sch-already_exists"
                 },
                 {
@@ -54451,6 +54443,7 @@
                   "dep.conflict": "#/components/schemas/dep-conflict",
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
                   "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "integrity.would_overwrite": "#/components/schemas/integrity-would_overwrite",
                   "sch.already_exists": "#/components/schemas/sch-already_exists",
                   "sch.revision_conflict": "#/components/schemas/sch-revision_conflict",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
@@ -54473,6 +54466,9 @@
               },
               "integrity.version_conflict": {
                 "$ref": "#/components/examples/integrity-version_conflict"
+              },
+              "integrity.would_overwrite": {
+                "$ref": "#/components/examples/integrity-would_overwrite"
               },
               "sch.already_exists": {
                 "$ref": "#/components/examples/sch-already_exists"
@@ -54766,9 +54762,6 @@
                   "$ref": "#/components/schemas/conn-field_immutable"
                 },
                 {
-                  "$ref": "#/components/schemas/integrity-mode_invalid"
-                },
-                {
                   "$ref": "#/components/schemas/sch-fetch_denied"
                 },
                 {
@@ -54816,7 +54809,6 @@
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
                   "conn.field_immutable": "#/components/schemas/conn-field_immutable",
-                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "sch.fetch_denied": "#/components/schemas/sch-fetch_denied",
                   "sch.fetch_downgrade": "#/components/schemas/sch-fetch_downgrade",
                   "sch.fetch_timeout": "#/components/schemas/sch-fetch_timeout",
@@ -54856,9 +54848,6 @@
               },
               "conn.field_immutable": {
                 "$ref": "#/components/examples/conn-field_immutable"
-              },
-              "integrity.mode_invalid": {
-                "$ref": "#/components/examples/integrity-mode_invalid"
               },
               "sch.fetch_denied": {
                 "$ref": "#/components/examples/sch-fetch_denied"
@@ -55031,6 +55020,9 @@
                   "$ref": "#/components/schemas/integrity-version_conflict"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-would_overwrite"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 },
                 {
@@ -55046,6 +55038,7 @@
                   "flowdef.revision_conflict": "#/components/schemas/flowdef-revision_conflict",
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
                   "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "integrity.would_overwrite": "#/components/schemas/integrity-would_overwrite",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
@@ -55069,6 +55062,9 @@
               },
               "integrity.version_conflict": {
                 "$ref": "#/components/examples/integrity-version_conflict"
+              },
+              "integrity.would_overwrite": {
+                "$ref": "#/components/examples/integrity-would_overwrite"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
@@ -56335,9 +56331,6 @@
                   "$ref": "#/components/schemas/conn-field_immutable"
                 },
                 {
-                  "$ref": "#/components/schemas/integrity-mode_invalid"
-                },
-                {
                   "$ref": "#/components/schemas/sch-fetch_denied"
                 },
                 {
@@ -56387,7 +56380,6 @@
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
                   "conn.field_immutable": "#/components/schemas/conn-field_immutable",
-                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "sch.fetch_denied": "#/components/schemas/sch-fetch_denied",
                   "sch.fetch_downgrade": "#/components/schemas/sch-fetch_downgrade",
                   "sch.fetch_timeout": "#/components/schemas/sch-fetch_timeout",
@@ -56433,9 +56425,6 @@
               },
               "conn.field_immutable": {
                 "$ref": "#/components/examples/conn-field_immutable"
-              },
-              "integrity.mode_invalid": {
-                "$ref": "#/components/examples/integrity-mode_invalid"
               },
               "sch.fetch_denied": {
                 "$ref": "#/components/examples/sch-fetch_denied"
@@ -56605,6 +56594,9 @@
                   "$ref": "#/components/schemas/integrity-version_conflict"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-would_overwrite"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 },
                 {
@@ -56619,6 +56611,7 @@
                   "dep.conflict": "#/components/schemas/dep-conflict",
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
                   "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "integrity.would_overwrite": "#/components/schemas/integrity-would_overwrite",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
@@ -56639,6 +56632,9 @@
               },
               "integrity.version_conflict": {
                 "$ref": "#/components/examples/integrity-version_conflict"
+              },
+              "integrity.would_overwrite": {
+                "$ref": "#/components/examples/integrity-would_overwrite"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
@@ -56966,6 +56962,9 @@
                   "$ref": "#/components/schemas/integrity-version_conflict"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-would_overwrite"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 },
                 {
@@ -56981,6 +56980,7 @@
                   "conn.revision_conflict": "#/components/schemas/conn-revision_conflict",
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
                   "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "integrity.would_overwrite": "#/components/schemas/integrity-would_overwrite",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
@@ -57004,6 +57004,9 @@
               },
               "integrity.version_conflict": {
                 "$ref": "#/components/examples/integrity-version_conflict"
+              },
+              "integrity.would_overwrite": {
+                "$ref": "#/components/examples/integrity-would_overwrite"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
@@ -57945,9 +57948,6 @@
                   "$ref": "#/components/schemas/conn-field_immutable"
                 },
                 {
-                  "$ref": "#/components/schemas/integrity-mode_invalid"
-                },
-                {
                   "$ref": "#/components/schemas/sch-fetch_denied"
                 },
                 {
@@ -57995,7 +57995,6 @@
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
                   "conn.field_immutable": "#/components/schemas/conn-field_immutable",
-                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "sch.fetch_denied": "#/components/schemas/sch-fetch_denied",
                   "sch.fetch_downgrade": "#/components/schemas/sch-fetch_downgrade",
                   "sch.fetch_timeout": "#/components/schemas/sch-fetch_timeout",
@@ -58035,9 +58034,6 @@
               },
               "conn.field_immutable": {
                 "$ref": "#/components/examples/conn-field_immutable"
-              },
-              "integrity.mode_invalid": {
-                "$ref": "#/components/examples/integrity-mode_invalid"
               },
               "sch.fetch_denied": {
                 "$ref": "#/components/examples/sch-fetch_denied"
@@ -58207,6 +58203,9 @@
                   "$ref": "#/components/schemas/integrity-version_conflict"
                 },
                 {
+                  "$ref": "#/components/schemas/integrity-would_overwrite"
+                },
+                {
                   "$ref": "#/components/schemas/pol-revision_conflict"
                 },
                 {
@@ -58221,6 +58220,7 @@
                   "dep.conflict": "#/components/schemas/dep-conflict",
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
                   "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "integrity.would_overwrite": "#/components/schemas/integrity-would_overwrite",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
@@ -58241,6 +58241,9 @@
               },
               "integrity.version_conflict": {
                 "$ref": "#/components/examples/integrity-version_conflict"
+              },
+              "integrity.would_overwrite": {
+                "$ref": "#/components/examples/integrity-would_overwrite"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
@@ -59025,9 +59028,6 @@
                   "$ref": "#/components/schemas/conn-field_immutable"
                 },
                 {
-                  "$ref": "#/components/schemas/integrity-mode_invalid"
-                },
-                {
                   "$ref": "#/components/schemas/sch-fetch_denied"
                 },
                 {
@@ -59075,7 +59075,6 @@
                   "evt.invalid": "#/components/schemas/evt-invalid",
                   "flowdef.invalid": "#/components/schemas/flowdef-invalid",
                   "conn.field_immutable": "#/components/schemas/conn-field_immutable",
-                  "integrity.mode_invalid": "#/components/schemas/integrity-mode_invalid",
                   "sch.fetch_denied": "#/components/schemas/sch-fetch_denied",
                   "sch.fetch_downgrade": "#/components/schemas/sch-fetch_downgrade",
                   "sch.fetch_timeout": "#/components/schemas/sch-fetch_timeout",
@@ -59115,9 +59114,6 @@
               },
               "conn.field_immutable": {
                 "$ref": "#/components/examples/conn-field_immutable"
-              },
-              "integrity.mode_invalid": {
-                "$ref": "#/components/examples/integrity-mode_invalid"
               },
               "sch.fetch_denied": {
                 "$ref": "#/components/examples/sch-fetch_denied"
@@ -59277,10 +59273,10 @@
                   "$ref": "#/components/schemas/conn-issuer_taken"
                 },
                 {
-                  "$ref": "#/components/schemas/integrity-mode_mismatch"
+                  "$ref": "#/components/schemas/integrity-version_conflict"
                 },
                 {
-                  "$ref": "#/components/schemas/integrity-version_conflict"
+                  "$ref": "#/components/schemas/integrity-would_overwrite"
                 },
                 {
                   "$ref": "#/components/schemas/pol-revision_conflict"
@@ -59296,8 +59292,8 @@
                   "app.revision_conflict": "#/components/schemas/app-revision_conflict",
                   "dep.conflict": "#/components/schemas/dep-conflict",
                   "conn.issuer_taken": "#/components/schemas/conn-issuer_taken",
-                  "integrity.mode_mismatch": "#/components/schemas/integrity-mode_mismatch",
                   "integrity.version_conflict": "#/components/schemas/integrity-version_conflict",
+                  "integrity.would_overwrite": "#/components/schemas/integrity-would_overwrite",
                   "pol.revision_conflict": "#/components/schemas/pol-revision_conflict",
                   "rel.revoked": "#/components/schemas/rel-revoked"
                 }
@@ -59316,11 +59312,11 @@
               "conn.issuer_taken": {
                 "$ref": "#/components/examples/conn-issuer_taken"
               },
-              "integrity.mode_mismatch": {
-                "$ref": "#/components/examples/integrity-mode_mismatch"
-              },
               "integrity.version_conflict": {
                 "$ref": "#/components/examples/integrity-version_conflict"
+              },
+              "integrity.would_overwrite": {
+                "$ref": "#/components/examples/integrity-would_overwrite"
               },
               "pol.revision_conflict": {
                 "$ref": "#/components/examples/pol-revision_conflict"
@@ -62266,13 +62262,23 @@
       },
       "expected-version": {
         "name": "expected_version",
-        "description": "The `version` the caller last saw. Only for a project whose\n`integrity_mode` is `validate_on_save`: when the project's configuration\nhas changed since, the save answers `409` with\n`integrity.version_conflict`, naming the current version, and writes\nnothing. Other projects ignore it.\n",
+        "description": "The `version` the caller last saw. When the project's configuration has\nchanged since, the save answers `409` with `integrity.version_conflict`,\nnaming the current version, and writes nothing.\n",
         "in": "query",
         "required": false,
         "schema": {
           "type": "string",
           "maxLength": 128,
           "example": "dep_01KX3RG8A7F0N9WD3P2E4YM5C1"
+        }
+      },
+      "strict": {
+        "name": "strict",
+        "description": "Refuse the save on a warning too. A save is refused only for what is\nwrong with the resource it saves: its document, or a link it makes to\nanother resource. What it leaves wrong with other resources, and the\nauthentication policy's requirements, do not stop it: they come back in\nthe `Zitadel-Warnings` header, a JSON array of `{resource, rule, field,\nmessage}`. With `strict`, they refuse the save with `422` and\n`integrity.would_break`, and nothing is written.\n",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "boolean",
+          "default": false
         }
       },
       "team-id": {

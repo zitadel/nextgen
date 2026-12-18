@@ -39,7 +39,7 @@ get:
       $ref: ../../../projects/by_id/errors/getProject-not-found.yaml
       description: Project not found.
     '400':
-      $ref: ../../../projects/by_id/errors/getProject-bad-request.yaml
+      $ref: ../../../../components/responses/bad-request-response.yaml
     '403':
       $ref: ../../../projects/by_id/errors/getProject-forbidden.yaml
     '500':

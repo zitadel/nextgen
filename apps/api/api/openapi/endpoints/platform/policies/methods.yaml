@@ -110,6 +110,7 @@ post:
     - Platform
   parameters:
     - $ref: ../../../components/parameters/expected-version.yaml
+    - $ref: ../../../components/parameters/strict.yaml
   security:
     - oauth2:
         - policy.write

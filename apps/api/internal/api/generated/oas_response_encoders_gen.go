@@ -12015,7 +12015,7 @@ func encodeGetPlatformResponse(response GetPlatformRes, w http.ResponseWriter, s
 
 		return nil
 
-	case *GetProjectBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 
@@ -15520,7 +15520,7 @@ func encodeGetProjectResponse(response GetProjectRes, w http.ResponseWriter, spa
 
 		return nil
 
-	case *GetProjectBadRequest:
+	case *BadRequestResponse:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(400)
 

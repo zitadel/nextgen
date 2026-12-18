@@ -28,7 +28,7 @@ func (h *Handler) PublishConnection(ctx context.Context, req *api.PublishConnect
 	if output, ok, err := h.integritySave(ctx, service.BuildReleaseInput{
 		ProjectID: string(params.ProjectID),
 		IDPs:      []service.BuildIDP{{Document: document}},
-	}, params.ExpectedVersion); ok || err != nil {
+	}, params.ExpectedVersion, params.Strict); ok || err != nil {
 		if err != nil {
 			return nil, err
 		}

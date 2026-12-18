@@ -1678,11 +1678,15 @@ type PublishBrandingParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishConfigurationParams is parameters of publishConfiguration operation.
@@ -1697,11 +1701,15 @@ type PublishConnectionParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishFlowDefinitionParams is parameters of publishFlowDefinition operation.
@@ -1709,11 +1717,15 @@ type PublishFlowDefinitionParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishPlatformApplicationParams is parameters of publishPlatformApplication operation.
@@ -1726,47 +1738,67 @@ type PublishPlatformApplicationParams struct {
 
 // PublishPlatformBrandingParams is parameters of publishPlatformBranding operation.
 type PublishPlatformBrandingParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishPlatformConnectionParams is parameters of publishPlatformConnection operation.
 type PublishPlatformConnectionParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishPlatformFlowDefinitionParams is parameters of publishPlatformFlowDefinition operation.
 type PublishPlatformFlowDefinitionParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishPlatformPolicyParams is parameters of publishPlatformPolicy operation.
 type PublishPlatformPolicyParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishPlatformSchemaParams is parameters of publishPlatformSchema operation.
 type PublishPlatformSchemaParams struct {
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`
@@ -1777,11 +1809,15 @@ type PublishPolicyParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 }
 
 // PublishSchemaParams is parameters of publishSchema operation.
@@ -1789,11 +1825,15 @@ type PublishSchemaParams struct {
 	// The project ID: the `id` that `createProject` (`POST /projects`) returns, which
 	// `zitadel project create` also prints as `project_id`.
 	ProjectID ProjectID
-	// The `version` the caller last saw. Only for a project whose `integrity_mode` is `validate_on_save`:
-	// when the project's configuration has changed since, the save answers `409` with
-	// `integrity.version_conflict`, naming the current version, and writes nothing. Other projects ignore
-	// it.
+	// The `version` the caller last saw. When the project's configuration has changed since, the save
+	// answers `409` with `integrity.version_conflict`, naming the current version, and writes nothing.
 	ExpectedVersion OptString `json:",omitempty,omitzero"`
+	// Refuse the save on a warning too. A save is refused only for what is wrong with the resource it
+	// saves: its document, or a link it makes to another resource. What it leaves wrong with other
+	// resources, and the authentication policy's requirements, do not stop it: they come back in the
+	// `Zitadel-Warnings` header, a JSON array of `{resource, rule, field, message}`. With `strict`, they
+	// refuse the save with `422` and `integrity.would_break`, and nothing is written.
+	Strict OptBool `json:",omitempty,omitzero"`
 	// The team ID: the `id` that `createTeam` (`POST /teams`) or `queryTeams` (`POST /teams/query`)
 	// returns.
 	TeamID OptTeamID `json:",omitempty,omitzero"`

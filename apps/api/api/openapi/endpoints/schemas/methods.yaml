@@ -23,6 +23,7 @@ post:
   parameters:
     - $ref: ../../components/parameters/project-id-path.yaml
     - $ref: ../../components/parameters/expected-version.yaml
+    - $ref: ../../components/parameters/strict.yaml
     - $ref: ../../components/parameters/team-id.yaml
   security:
     - oauth2:

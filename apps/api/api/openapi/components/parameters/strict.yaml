@@ -1,0 +1,14 @@
+name: strict
+description: |
+  Refuse the save on a warning too. A save is refused only for what is
+  wrong with the resource it saves: its document, or a link it makes to
+  another resource. What it leaves wrong with other resources, and the
+  authentication policy's requirements, do not stop it: they come back in
+  the `Zitadel-Warnings` header, a JSON array of `{resource, rule, field,
+  message}`. With `strict`, they refuse the save with `422` and
+  `integrity.would_break`, and nothing is written.
+in: query
+required: false
+schema:
+  type: boolean
+  default: false

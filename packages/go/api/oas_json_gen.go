@@ -6360,12 +6360,26 @@ func (s *ApplyRequest) encodeFields(e *jx.Encoder) {
 			s.DryRun.Encode(e)
 		}
 	}
+	{
+		if s.Strict.Set {
+			e.FieldStart("strict")
+			s.Strict.Encode(e)
+		}
+	}
+	{
+		if s.Force.Set {
+			e.FieldStart("force")
+			s.Force.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfApplyRequest = [3]string{
+var jsonFieldsNameOfApplyRequest = [5]string{
 	0: "bundle",
 	1: "expected_version",
 	2: "dry_run",
+	3: "strict",
+	4: "force",
 }
 
 // Decode decodes ApplyRequest from json.
@@ -6407,6 +6421,26 @@ func (s *ApplyRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"dry_run\"")
+			}
+		case "strict":
+			if err := func() error {
+				s.Strict.Reset()
+				if err := s.Strict.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"strict\"")
+			}
+		case "force":
+			if err := func() error {
+				s.Force.Reset()
+				if err := s.Force.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"force\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -6489,12 +6523,21 @@ func (s *ApplyResponse) encodeFields(e *jx.Encoder) {
 		}
 		e.ArrEnd()
 	}
+	{
+		e.FieldStart("warnings")
+		e.ArrStart()
+		for _, elem := range s.Warnings {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
 }
 
-var jsonFieldsNameOfApplyResponse = [3]string{
+var jsonFieldsNameOfApplyResponse = [4]string{
 	0: "version",
 	1: "live",
 	2: "resources",
+	3: "warnings",
 }
 
 // Decode decodes ApplyResponse from json.
@@ -6550,6 +6593,24 @@ func (s *ApplyResponse) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"resources\"")
 			}
+		case "warnings":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Warnings = make([]ConfigurationWarning, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ConfigurationWarning
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Warnings = append(s.Warnings, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"warnings\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -6560,7 +6621,7 @@ func (s *ApplyResponse) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -34536,6 +34597,153 @@ func (s ConfigurationBundleSchemasItem) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ConfigurationBundleSchemasItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ConfigurationWarning) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ConfigurationWarning) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("resource")
+		e.Str(s.Resource)
+	}
+	{
+		e.FieldStart("rule")
+		e.Str(s.Rule)
+	}
+	{
+		if s.Field.Set {
+			e.FieldStart("field")
+			s.Field.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+}
+
+var jsonFieldsNameOfConfigurationWarning = [4]string{
+	0: "resource",
+	1: "rule",
+	2: "field",
+	3: "message",
+}
+
+// Decode decodes ConfigurationWarning from json.
+func (s *ConfigurationWarning) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ConfigurationWarning to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "resource":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Resource = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"resource\"")
+			}
+		case "rule":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Rule = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"rule\"")
+			}
+		case "field":
+			if err := func() error {
+				s.Field.Reset()
+				if err := s.Field.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"field\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ConfigurationWarning")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfConfigurationWarning) {
+					name = jsonFieldsNameOfConfigurationWarning[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ConfigurationWarning) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ConfigurationWarning) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -94268,120 +94476,6 @@ func (s *GetPolicyRevisionNotFound) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes GetProjectBadRequest as json.
-func (s GetProjectBadRequest) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-func (s GetProjectBadRequest) encodeFields(e *jx.Encoder) {
-	switch s.Type {
-	case IntegrityModeInvalidGetProjectBadRequest:
-		e.FieldStart("code")
-		e.Str("integrity.mode_invalid")
-		{
-			s := s.IntegrityModeInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	case ReqInvalidGetProjectBadRequest:
-		e.FieldStart("code")
-		e.Str("req.invalid")
-		{
-			s := s.ReqInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
-	}
-}
-
-// Decode decodes GetProjectBadRequest from json.
-func (s *GetProjectBadRequest) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode GetProjectBadRequest to nil")
-	}
-	// Sum type discriminator.
-	if typ := d.Next(); typ != jx.Object {
-		return errors.Errorf("unexpected json type %q", typ)
-	}
-
-	var found bool
-	if err := d.Capture(func(d *jx.Decoder) error {
-		return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
-			if found {
-				return d.Skip()
-			}
-			switch string(key) {
-			case "code":
-				typ, err := d.Str()
-				if err != nil {
-					return err
-				}
-				switch typ {
-				case "integrity.mode_invalid":
-					s.Type = IntegrityModeInvalidGetProjectBadRequest
-					found = true
-				case "req.invalid":
-					s.Type = ReqInvalidGetProjectBadRequest
-					found = true
-				default:
-					return errors.Errorf("unknown type %s", typ)
-				}
-				return nil
-			}
-			return d.Skip()
-		})
-	}); err != nil {
-		return errors.Wrap(err, "capture")
-	}
-	if !found {
-		return errors.New("unable to detect sum type variant")
-	}
-	switch s.Type {
-	case IntegrityModeInvalidGetProjectBadRequest:
-		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
-			return err
-		}
-	case ReqInvalidGetProjectBadRequest:
-		if err := s.ReqInvalid.Decode(d); err != nil {
-			return err
-		}
-	default:
-		return errors.Errorf("inferred invalid type: %s", s.Type)
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s GetProjectBadRequest) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *GetProjectBadRequest) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes GetProjectClaimStatusForbidden as json.
 func (s GetProjectClaimStatusForbidden) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -97441,424 +97535,6 @@ func (s *InitClaimResponse) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes IntegrityMode as json.
-func (s IntegrityMode) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes IntegrityMode from json.
-func (s *IntegrityMode) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode IntegrityMode to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch IntegrityMode(v) {
-	case IntegrityModeOff:
-		*s = IntegrityModeOff
-	case IntegrityModeValidateOnSave:
-		*s = IntegrityModeValidateOnSave
-	case IntegrityModePinnedLogins:
-		*s = IntegrityModePinnedLogins
-	default:
-		*s = IntegrityMode(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s IntegrityMode) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *IntegrityMode) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *IntegrityModeInvalid) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *IntegrityModeInvalid) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("integrity.mode_invalid")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfIntegrityModeInvalid = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes IntegrityModeInvalid from json.
-func (s *IntegrityModeInvalid) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode IntegrityModeInvalid to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode IntegrityModeInvalid")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfIntegrityModeInvalid) {
-					name = jsonFieldsNameOfIntegrityModeInvalid[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *IntegrityModeInvalid) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *IntegrityModeInvalid) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s IntegrityModeInvalidDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s IntegrityModeInvalidDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes IntegrityModeInvalidDetails from json.
-func (s *IntegrityModeInvalidDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode IntegrityModeInvalidDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode IntegrityModeInvalidDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s IntegrityModeInvalidDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *IntegrityModeInvalidDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *IntegrityModeMismatch) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *IntegrityModeMismatch) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("code")
-		e.Str("integrity.mode_mismatch")
-	}
-	{
-		e.FieldStart("message")
-		e.Str(s.Message)
-	}
-	{
-		if s.Details.Set {
-			e.FieldStart("details")
-			s.Details.Encode(e)
-		}
-	}
-}
-
-var jsonFieldsNameOfIntegrityModeMismatch = [3]string{
-	0: "code",
-	1: "message",
-	2: "details",
-}
-
-// Decode decodes IntegrityModeMismatch from json.
-func (s *IntegrityModeMismatch) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode IntegrityModeMismatch to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "code":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Code = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"code\"")
-			}
-		case "message":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Message = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"message\"")
-			}
-		case "details":
-			if err := func() error {
-				s.Details.Reset()
-				if err := s.Details.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"details\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode IntegrityModeMismatch")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfIntegrityModeMismatch) {
-					name = jsonFieldsNameOfIntegrityModeMismatch[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *IntegrityModeMismatch) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *IntegrityModeMismatch) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s IntegrityModeMismatchDetails) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s IntegrityModeMismatchDetails) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		if len(elem) != 0 {
-			e.Raw(elem)
-		}
-	}
-}
-
-// Decode decodes IntegrityModeMismatchDetails from json.
-func (s *IntegrityModeMismatchDetails) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode IntegrityModeMismatchDetails to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem jx.Raw
-		if err := func() error {
-			v, err := d.RawAppend(nil)
-			elem = jx.Raw(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode IntegrityModeMismatchDetails")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s IntegrityModeMismatchDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *IntegrityModeMismatchDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode implements json.Marshaler.
 func (s *IntegrityVersionConflict) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -98231,6 +97907,194 @@ func (s IntegrityWouldBreakDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *IntegrityWouldBreakDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *IntegrityWouldOverwrite) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *IntegrityWouldOverwrite) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("code")
+		e.Str("integrity.would_overwrite")
+	}
+	{
+		e.FieldStart("message")
+		e.Str(s.Message)
+	}
+	{
+		if s.Details.Set {
+			e.FieldStart("details")
+			s.Details.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfIntegrityWouldOverwrite = [3]string{
+	0: "code",
+	1: "message",
+	2: "details",
+}
+
+// Decode decodes IntegrityWouldOverwrite from json.
+func (s *IntegrityWouldOverwrite) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IntegrityWouldOverwrite to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "code":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "message":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Message = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"message\"")
+			}
+		case "details":
+			if err := func() error {
+				s.Details.Reset()
+				if err := s.Details.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"details\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode IntegrityWouldOverwrite")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfIntegrityWouldOverwrite) {
+					name = jsonFieldsNameOfIntegrityWouldOverwrite[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *IntegrityWouldOverwrite) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IntegrityWouldOverwrite) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s IntegrityWouldOverwriteDetails) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s IntegrityWouldOverwriteDetails) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		if len(elem) != 0 {
+			e.Raw(elem)
+		}
+	}
+}
+
+// Decode decodes IntegrityWouldOverwriteDetails from json.
+func (s *IntegrityWouldOverwriteDetails) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode IntegrityWouldOverwriteDetails to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem jx.Raw
+		if err := func() error {
+			v, err := d.RawAppend(nil)
+			elem = jx.Raw(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode IntegrityWouldOverwriteDetails")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s IntegrityWouldOverwriteDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *IntegrityWouldOverwriteDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -123559,107 +123423,6 @@ func (s *OptInt64) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes IntegrityMode as json.
-func (o OptIntegrityMode) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	e.Str(string(o.Value))
-}
-
-// Decode decodes IntegrityMode from json.
-func (o *OptIntegrityMode) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptIntegrityMode to nil")
-	}
-	o.Set = true
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptIntegrityMode) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptIntegrityMode) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes IntegrityModeInvalidDetails as json.
-func (o OptIntegrityModeInvalidDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes IntegrityModeInvalidDetails from json.
-func (o *OptIntegrityModeInvalidDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptIntegrityModeInvalidDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(IntegrityModeInvalidDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptIntegrityModeInvalidDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptIntegrityModeInvalidDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes IntegrityModeMismatchDetails as json.
-func (o OptIntegrityModeMismatchDetails) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes IntegrityModeMismatchDetails from json.
-func (o *OptIntegrityModeMismatchDetails) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptIntegrityModeMismatchDetails to nil")
-	}
-	o.Set = true
-	o.Value = make(IntegrityModeMismatchDetails)
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptIntegrityModeMismatchDetails) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptIntegrityModeMismatchDetails) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes IntegrityVersionConflictDetails as json.
 func (o OptIntegrityVersionConflictDetails) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -123724,6 +123487,40 @@ func (s OptIntegrityWouldBreakDetails) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptIntegrityWouldBreakDetails) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes IntegrityWouldOverwriteDetails as json.
+func (o OptIntegrityWouldOverwriteDetails) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes IntegrityWouldOverwriteDetails from json.
+func (o *OptIntegrityWouldOverwriteDetails) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptIntegrityWouldOverwriteDetails to nil")
+	}
+	o.Set = true
+	o.Value = make(IntegrityWouldOverwriteDetails)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptIntegrityWouldOverwriteDetails) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptIntegrityWouldOverwriteDetails) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -140195,18 +139992,11 @@ func (s *PatchProjectRequest) encodeFields(e *jx.Encoder) {
 			s.PasswordHash.Encode(e)
 		}
 	}
-	{
-		if s.IntegrityMode.Set {
-			e.FieldStart("integrity_mode")
-			s.IntegrityMode.Encode(e)
-		}
-	}
 }
 
-var jsonFieldsNameOfPatchProjectRequest = [3]string{
+var jsonFieldsNameOfPatchProjectRequest = [2]string{
 	0: "name",
 	1: "password_hash",
-	2: "integrity_mode",
 }
 
 // Decode decodes PatchProjectRequest from json.
@@ -140236,16 +140026,6 @@ func (s *PatchProjectRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"password_hash\"")
-			}
-		case "integrity_mode":
-			if err := func() error {
-				s.IntegrityMode.Reset()
-				if err := s.IntegrityMode.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"integrity_mode\"")
 			}
 		default:
 			return d.Skip()
@@ -150306,15 +150086,9 @@ func (s *ProjectDetailResponse) encodeFields(e *jx.Encoder) {
 		e.FieldStart("owning_team_id")
 		s.OwningTeamID.Encode(e)
 	}
-	{
-		if s.IntegrityMode.Set {
-			e.FieldStart("integrity_mode")
-			s.IntegrityMode.Encode(e)
-		}
-	}
 }
 
-var jsonFieldsNameOfProjectDetailResponse = [8]string{
+var jsonFieldsNameOfProjectDetailResponse = [7]string{
 	0: "id",
 	1: "name",
 	2: "origins",
@@ -150322,7 +150096,6 @@ var jsonFieldsNameOfProjectDetailResponse = [8]string{
 	4: "updated_at",
 	5: "password_hash",
 	6: "owning_team_id",
-	7: "integrity_mode",
 }
 
 // Decode decodes ProjectDetailResponse from json.
@@ -150419,16 +150192,6 @@ func (s *ProjectDetailResponse) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"owning_team_id\"")
-			}
-		case "integrity_mode":
-			if err := func() error {
-				s.IntegrityMode.Reset()
-				if err := s.IntegrityMode.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"integrity_mode\"")
 			}
 		default:
 			return d.Skip()
@@ -153059,22 +152822,6 @@ func (s PublishBrandingBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case IntegrityModeInvalidPublishBrandingBadRequest:
-		e.FieldStart("code")
-		e.Str("integrity.mode_invalid")
-		{
-			s := s.IntegrityModeInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case SchFetchDeniedPublishBrandingBadRequest:
 		e.FieldStart("code")
 		e.Str("sch.fetch_denied")
@@ -153323,9 +153070,6 @@ func (s *PublishBrandingBadRequest) Decode(d *jx.Decoder) error {
 				case "conn.field_immutable":
 					s.Type = ConnFieldImmutablePublishBrandingBadRequest
 					found = true
-				case "integrity.mode_invalid":
-					s.Type = IntegrityModeInvalidPublishBrandingBadRequest
-					found = true
 				case "sch.fetch_denied":
 					s.Type = SchFetchDeniedPublishBrandingBadRequest
 					found = true
@@ -153414,10 +153158,6 @@ func (s *PublishBrandingBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case ConnFieldImmutablePublishBrandingBadRequest:
 		if err := s.ConnFieldImmutable.Decode(d); err != nil {
-			return err
-		}
-	case IntegrityModeInvalidPublishBrandingBadRequest:
-		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
 			return err
 		}
 	case SchFetchDeniedPublishBrandingBadRequest:
@@ -153576,6 +153316,22 @@ func (s PublishBrandingConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case IntegrityWouldOverwritePublishBrandingConflict:
+		e.FieldStart("code")
+		e.Str("integrity.would_overwrite")
+		{
+			s := s.IntegrityWouldOverwrite
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case PolRevisionConflictPublishBrandingConflict:
 		e.FieldStart("code")
 		e.Str("pol.revision_conflict")
@@ -153649,6 +153405,9 @@ func (s *PublishBrandingConflict) Decode(d *jx.Decoder) error {
 				case "integrity.version_conflict":
 					s.Type = IntegrityVersionConflictPublishBrandingConflict
 					found = true
+				case "integrity.would_overwrite":
+					s.Type = IntegrityWouldOverwritePublishBrandingConflict
+					found = true
 				case "pol.revision_conflict":
 					s.Type = PolRevisionConflictPublishBrandingConflict
 					found = true
@@ -153687,6 +153446,10 @@ func (s *PublishBrandingConflict) Decode(d *jx.Decoder) error {
 		}
 	case IntegrityVersionConflictPublishBrandingConflict:
 		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityWouldOverwritePublishBrandingConflict:
+		if err := s.IntegrityWouldOverwrite.Decode(d); err != nil {
 			return err
 		}
 	case PolRevisionConflictPublishBrandingConflict:
@@ -154447,22 +154210,6 @@ func (s PublishConfigurationBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case IntegrityModeInvalidPublishConfigurationBadRequest:
-		e.FieldStart("code")
-		e.Str("integrity.mode_invalid")
-		{
-			s := s.IntegrityModeInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case SchFetchDeniedPublishConfigurationBadRequest:
 		e.FieldStart("code")
 		e.Str("sch.fetch_denied")
@@ -154705,9 +154452,6 @@ func (s *PublishConfigurationBadRequest) Decode(d *jx.Decoder) error {
 				case "conn.field_immutable":
 					s.Type = ConnFieldImmutablePublishConfigurationBadRequest
 					found = true
-				case "integrity.mode_invalid":
-					s.Type = IntegrityModeInvalidPublishConfigurationBadRequest
-					found = true
 				case "sch.fetch_denied":
 					s.Type = SchFetchDeniedPublishConfigurationBadRequest
 					found = true
@@ -154788,10 +154532,6 @@ func (s *PublishConfigurationBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case ConnFieldImmutablePublishConfigurationBadRequest:
 		if err := s.ConnFieldImmutable.Decode(d); err != nil {
-			return err
-		}
-	case IntegrityModeInvalidPublishConfigurationBadRequest:
-		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
 			return err
 		}
 	case SchFetchDeniedPublishConfigurationBadRequest:
@@ -154934,11 +154674,11 @@ func (s PublishConfigurationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case IntegrityModeMismatchPublishConfigurationConflict:
+	case IntegrityVersionConflictPublishConfigurationConflict:
 		e.FieldStart("code")
-		e.Str("integrity.mode_mismatch")
+		e.Str("integrity.version_conflict")
 		{
-			s := s.IntegrityModeMismatch
+			s := s.IntegrityVersionConflict
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -154950,11 +154690,11 @@ func (s PublishConfigurationConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case IntegrityVersionConflictPublishConfigurationConflict:
+	case IntegrityWouldOverwritePublishConfigurationConflict:
 		e.FieldStart("code")
-		e.Str("integrity.version_conflict")
+		e.Str("integrity.would_overwrite")
 		{
-			s := s.IntegrityVersionConflict
+			s := s.IntegrityWouldOverwrite
 			{
 				e.FieldStart("message")
 				e.Str(s.Message)
@@ -155036,11 +154776,11 @@ func (s *PublishConfigurationConflict) Decode(d *jx.Decoder) error {
 				case "conn.issuer_taken":
 					s.Type = ConnIssuerTakenPublishConfigurationConflict
 					found = true
-				case "integrity.mode_mismatch":
-					s.Type = IntegrityModeMismatchPublishConfigurationConflict
-					found = true
 				case "integrity.version_conflict":
 					s.Type = IntegrityVersionConflictPublishConfigurationConflict
+					found = true
+				case "integrity.would_overwrite":
+					s.Type = IntegrityWouldOverwritePublishConfigurationConflict
 					found = true
 				case "pol.revision_conflict":
 					s.Type = PolRevisionConflictPublishConfigurationConflict
@@ -155078,12 +154818,12 @@ func (s *PublishConfigurationConflict) Decode(d *jx.Decoder) error {
 		if err := s.ConnIssuerTaken.Decode(d); err != nil {
 			return err
 		}
-	case IntegrityModeMismatchPublishConfigurationConflict:
-		if err := s.IntegrityModeMismatch.Decode(d); err != nil {
-			return err
-		}
 	case IntegrityVersionConflictPublishConfigurationConflict:
 		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityWouldOverwritePublishConfigurationConflict:
+		if err := s.IntegrityWouldOverwrite.Decode(d); err != nil {
 			return err
 		}
 	case PolRevisionConflictPublishConfigurationConflict:
@@ -155789,6 +155529,22 @@ func (s PublishConnectionConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case IntegrityWouldOverwritePublishConnectionConflict:
+		e.FieldStart("code")
+		e.Str("integrity.would_overwrite")
+		{
+			s := s.IntegrityWouldOverwrite
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case PolRevisionConflictPublishConnectionConflict:
 		e.FieldStart("code")
 		e.Str("pol.revision_conflict")
@@ -155865,6 +155621,9 @@ func (s *PublishConnectionConflict) Decode(d *jx.Decoder) error {
 				case "integrity.version_conflict":
 					s.Type = IntegrityVersionConflictPublishConnectionConflict
 					found = true
+				case "integrity.would_overwrite":
+					s.Type = IntegrityWouldOverwritePublishConnectionConflict
+					found = true
 				case "pol.revision_conflict":
 					s.Type = PolRevisionConflictPublishConnectionConflict
 					found = true
@@ -155907,6 +155666,10 @@ func (s *PublishConnectionConflict) Decode(d *jx.Decoder) error {
 		}
 	case IntegrityVersionConflictPublishConnectionConflict:
 		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityWouldOverwritePublishConnectionConflict:
+		if err := s.IntegrityWouldOverwrite.Decode(d); err != nil {
 			return err
 		}
 	case PolRevisionConflictPublishConnectionConflict:
@@ -156814,22 +156577,6 @@ func (s PublishFlowDefinitionBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case IntegrityModeInvalidPublishFlowDefinitionBadRequest:
-		e.FieldStart("code")
-		e.Str("integrity.mode_invalid")
-		{
-			s := s.IntegrityModeInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case SchFetchDeniedPublishFlowDefinitionBadRequest:
 		e.FieldStart("code")
 		e.Str("sch.fetch_denied")
@@ -157072,9 +156819,6 @@ func (s *PublishFlowDefinitionBadRequest) Decode(d *jx.Decoder) error {
 				case "conn.field_immutable":
 					s.Type = ConnFieldImmutablePublishFlowDefinitionBadRequest
 					found = true
-				case "integrity.mode_invalid":
-					s.Type = IntegrityModeInvalidPublishFlowDefinitionBadRequest
-					found = true
 				case "sch.fetch_denied":
 					s.Type = SchFetchDeniedPublishFlowDefinitionBadRequest
 					found = true
@@ -157155,10 +156899,6 @@ func (s *PublishFlowDefinitionBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case ConnFieldImmutablePublishFlowDefinitionBadRequest:
 		if err := s.ConnFieldImmutable.Decode(d); err != nil {
-			return err
-		}
-	case IntegrityModeInvalidPublishFlowDefinitionBadRequest:
-		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
 			return err
 		}
 	case SchFetchDeniedPublishFlowDefinitionBadRequest:
@@ -157333,6 +157073,22 @@ func (s PublishFlowDefinitionConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case IntegrityWouldOverwritePublishFlowDefinitionConflict:
+		e.FieldStart("code")
+		e.Str("integrity.would_overwrite")
+		{
+			s := s.IntegrityWouldOverwrite
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case PolRevisionConflictPublishFlowDefinitionConflict:
 		e.FieldStart("code")
 		e.Str("pol.revision_conflict")
@@ -157409,6 +157165,9 @@ func (s *PublishFlowDefinitionConflict) Decode(d *jx.Decoder) error {
 				case "integrity.version_conflict":
 					s.Type = IntegrityVersionConflictPublishFlowDefinitionConflict
 					found = true
+				case "integrity.would_overwrite":
+					s.Type = IntegrityWouldOverwritePublishFlowDefinitionConflict
+					found = true
 				case "pol.revision_conflict":
 					s.Type = PolRevisionConflictPublishFlowDefinitionConflict
 					found = true
@@ -157451,6 +157210,10 @@ func (s *PublishFlowDefinitionConflict) Decode(d *jx.Decoder) error {
 		}
 	case IntegrityVersionConflictPublishFlowDefinitionConflict:
 		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityWouldOverwritePublishFlowDefinitionConflict:
+		if err := s.IntegrityWouldOverwrite.Decode(d); err != nil {
 			return err
 		}
 	case PolRevisionConflictPublishFlowDefinitionConflict:
@@ -158506,22 +158269,6 @@ func (s PublishPolicyBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case IntegrityModeInvalidPublishPolicyBadRequest:
-		e.FieldStart("code")
-		e.Str("integrity.mode_invalid")
-		{
-			s := s.IntegrityModeInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case SchFetchDeniedPublishPolicyBadRequest:
 		e.FieldStart("code")
 		e.Str("sch.fetch_denied")
@@ -158764,9 +158511,6 @@ func (s *PublishPolicyBadRequest) Decode(d *jx.Decoder) error {
 				case "conn.field_immutable":
 					s.Type = ConnFieldImmutablePublishPolicyBadRequest
 					found = true
-				case "integrity.mode_invalid":
-					s.Type = IntegrityModeInvalidPublishPolicyBadRequest
-					found = true
 				case "sch.fetch_denied":
 					s.Type = SchFetchDeniedPublishPolicyBadRequest
 					found = true
@@ -158847,10 +158591,6 @@ func (s *PublishPolicyBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case ConnFieldImmutablePublishPolicyBadRequest:
 		if err := s.ConnFieldImmutable.Decode(d); err != nil {
-			return err
-		}
-	case IntegrityModeInvalidPublishPolicyBadRequest:
-		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
 			return err
 		}
 	case SchFetchDeniedPublishPolicyBadRequest:
@@ -159009,6 +158749,22 @@ func (s PublishPolicyConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case IntegrityWouldOverwritePublishPolicyConflict:
+		e.FieldStart("code")
+		e.Str("integrity.would_overwrite")
+		{
+			s := s.IntegrityWouldOverwrite
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case PolRevisionConflictPublishPolicyConflict:
 		e.FieldStart("code")
 		e.Str("pol.revision_conflict")
@@ -159082,6 +158838,9 @@ func (s *PublishPolicyConflict) Decode(d *jx.Decoder) error {
 				case "integrity.version_conflict":
 					s.Type = IntegrityVersionConflictPublishPolicyConflict
 					found = true
+				case "integrity.would_overwrite":
+					s.Type = IntegrityWouldOverwritePublishPolicyConflict
+					found = true
 				case "pol.revision_conflict":
 					s.Type = PolRevisionConflictPublishPolicyConflict
 					found = true
@@ -159120,6 +158879,10 @@ func (s *PublishPolicyConflict) Decode(d *jx.Decoder) error {
 		}
 	case IntegrityVersionConflictPublishPolicyConflict:
 		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityWouldOverwritePublishPolicyConflict:
+		if err := s.IntegrityWouldOverwrite.Decode(d); err != nil {
 			return err
 		}
 	case PolRevisionConflictPublishPolicyConflict:
@@ -160033,22 +159796,6 @@ func (s PublishSchemaBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case IntegrityModeInvalidPublishSchemaBadRequest:
-		e.FieldStart("code")
-		e.Str("integrity.mode_invalid")
-		{
-			s := s.IntegrityModeInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case SchFetchDeniedPublishSchemaBadRequest:
 		e.FieldStart("code")
 		e.Str("sch.fetch_denied")
@@ -160307,9 +160054,6 @@ func (s *PublishSchemaBadRequest) Decode(d *jx.Decoder) error {
 				case "conn.field_immutable":
 					s.Type = ConnFieldImmutablePublishSchemaBadRequest
 					found = true
-				case "integrity.mode_invalid":
-					s.Type = IntegrityModeInvalidPublishSchemaBadRequest
-					found = true
 				case "sch.fetch_denied":
 					s.Type = SchFetchDeniedPublishSchemaBadRequest
 					found = true
@@ -160393,10 +160137,6 @@ func (s *PublishSchemaBadRequest) Decode(d *jx.Decoder) error {
 		}
 	case ConnFieldImmutablePublishSchemaBadRequest:
 		if err := s.ConnFieldImmutable.Decode(d); err != nil {
-			return err
-		}
-	case IntegrityModeInvalidPublishSchemaBadRequest:
-		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
 			return err
 		}
 	case SchFetchDeniedPublishSchemaBadRequest:
@@ -160559,6 +160299,22 @@ func (s PublishSchemaConflict) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
+	case IntegrityWouldOverwritePublishSchemaConflict:
+		e.FieldStart("code")
+		e.Str("integrity.would_overwrite")
+		{
+			s := s.IntegrityWouldOverwrite
+			{
+				e.FieldStart("message")
+				e.Str(s.Message)
+			}
+			{
+				if s.Details.Set {
+					e.FieldStart("details")
+					s.Details.Encode(e)
+				}
+			}
+		}
 	case SchAlreadyExistsPublishSchemaConflict:
 		e.FieldStart("code")
 		e.Str("sch.already_exists")
@@ -160664,6 +160420,9 @@ func (s *PublishSchemaConflict) Decode(d *jx.Decoder) error {
 				case "integrity.version_conflict":
 					s.Type = IntegrityVersionConflictPublishSchemaConflict
 					found = true
+				case "integrity.would_overwrite":
+					s.Type = IntegrityWouldOverwritePublishSchemaConflict
+					found = true
 				case "sch.already_exists":
 					s.Type = SchAlreadyExistsPublishSchemaConflict
 					found = true
@@ -160708,6 +160467,10 @@ func (s *PublishSchemaConflict) Decode(d *jx.Decoder) error {
 		}
 	case IntegrityVersionConflictPublishSchemaConflict:
 		if err := s.IntegrityVersionConflict.Decode(d); err != nil {
+			return err
+		}
+	case IntegrityWouldOverwritePublishSchemaConflict:
+		if err := s.IntegrityWouldOverwrite.Decode(d); err != nil {
 			return err
 		}
 	case SchAlreadyExistsPublishSchemaConflict:
@@ -203886,22 +203649,6 @@ func (s UpdateProjectBadRequest) encodeFields(e *jx.Encoder) {
 				}
 			}
 		}
-	case IntegrityModeInvalidUpdateProjectBadRequest:
-		e.FieldStart("code")
-		e.Str("integrity.mode_invalid")
-		{
-			s := s.IntegrityModeInvalid
-			{
-				e.FieldStart("message")
-				e.Str(s.Message)
-			}
-			{
-				if s.Details.Set {
-					e.FieldStart("details")
-					s.Details.Encode(e)
-				}
-			}
-		}
 	case ProjMissingIDUpdateProjectBadRequest:
 		e.FieldStart("code")
 		e.Str("proj.missing_id")
@@ -203995,9 +203742,6 @@ func (s *UpdateProjectBadRequest) Decode(d *jx.Decoder) error {
 				case "evt.invalid":
 					s.Type = EvtInvalidUpdateProjectBadRequest
 					found = true
-				case "integrity.mode_invalid":
-					s.Type = IntegrityModeInvalidUpdateProjectBadRequest
-					found = true
 				case "proj.missing_id":
 					s.Type = ProjMissingIDUpdateProjectBadRequest
 					found = true
@@ -204026,10 +203770,6 @@ func (s *UpdateProjectBadRequest) Decode(d *jx.Decoder) error {
 	switch s.Type {
 	case EvtInvalidUpdateProjectBadRequest:
 		if err := s.EvtInvalid.Decode(d); err != nil {
-			return err
-		}
-	case IntegrityModeInvalidUpdateProjectBadRequest:
-		if err := s.IntegrityModeInvalid.Decode(d); err != nil {
 			return err
 		}
 	case ProjMissingIDUpdateProjectBadRequest:

@@ -1,5 +1,6 @@
-// Package project holds the shared encoding for the projects table's one JSON
-// column -- the password hashing policy -- used by every dialect's statements.
+// Package project holds the shared encoding for the projects table's JSON
+// columns -- the password hashing policy and the applied revisions -- used by
+// every dialect's statements.
 package project
 
 import (

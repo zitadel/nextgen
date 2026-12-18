@@ -9,6 +9,7 @@ content:
         - $ref: '../../../components/schemas/errors/dep-conflict.yaml'
         - $ref: '../../../components/schemas/errors/conn-issuer_taken.yaml'
         - $ref: '../../../components/schemas/errors/integrity-version_conflict.yaml'
+        - $ref: '../../../components/schemas/errors/integrity-would_overwrite.yaml'
         - $ref: '../../../components/schemas/errors/pol-revision_conflict.yaml'
         - $ref: '../../../components/schemas/errors/rel-revoked.yaml'
       discriminator:
@@ -19,6 +20,7 @@ content:
           dep.conflict: '../../../components/schemas/errors/dep-conflict.yaml'
           conn.issuer_taken: '../../../components/schemas/errors/conn-issuer_taken.yaml'
           integrity.version_conflict: '../../../components/schemas/errors/integrity-version_conflict.yaml'
+          integrity.would_overwrite: '../../../components/schemas/errors/integrity-would_overwrite.yaml'
           pol.revision_conflict: '../../../components/schemas/errors/pol-revision_conflict.yaml'
           rel.revoked: '../../../components/schemas/errors/rel-revoked.yaml'
     examples:
@@ -32,6 +34,8 @@ content:
         $ref: '../../../components/examples/errors/conn-issuer_taken.yaml'
       integrity.version_conflict:
         $ref: '../../../components/examples/errors/integrity-version_conflict.yaml'
+      integrity.would_overwrite:
+        $ref: '../../../components/examples/errors/integrity-would_overwrite.yaml'
       pol.revision_conflict:
         $ref: '../../../components/examples/errors/pol-revision_conflict.yaml'
       rel.revoked:

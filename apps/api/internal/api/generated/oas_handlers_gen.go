@@ -35791,6 +35791,10 @@ func (s *Server) handlePublishBrandingRequest(args [1]string, argsEscaped bool, 
 					Name: "expected_version",
 					In:   "query",
 				}: params.ExpectedVersion,
+				{
+					Name: "strict",
+					In:   "query",
+				}: params.Strict,
 			},
 			Raw: r,
 		}
@@ -35833,22 +35837,26 @@ func (s *Server) handlePublishBrandingRequest(args [1]string, argsEscaped bool, 
 
 // handlePublishConfigurationRequest handles publishConfiguration operation.
 //
-// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
-// `integrity_mode` is `validate_on_save`; any other project answers `409` with
-// `integrity.mode_mismatch`.
+// Saves the resources of a bundle and makes them live, in one step. This is what `zitadel apply`
+// sends.
 //
 // The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
-// stays as it is. The change is checked against all of it: a schema against the flows that collect its
-// fields, a flow against its schema and the authentication policy, a policy against the flows that
-// have to meet it.
+// stays as it is: a resource the bundle does not hold is never removed. The change is checked against
+// all of it.
 //
-// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
-// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
-// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
-// resource it finds.
+// A change is refused only for what is wrong with a resource it saves: its document, or a link it
+// makes to another resource, such as a flow field its schema does not have. That answers `422` with
+// `integrity.would_break`, writes nothing, and `details.details.failures` names each resource with the
+// `rule` it breaks. What the change leaves wrong with a resource it does not save, and the
+// requirements of the authentication policy, do not refuse it: they come back in `warnings`. Send
+// `strict` to refuse on those too.
 //
-// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
-// writing it.
+// A change that would overwrite a resource changed through the API or the console since configuration
+// files last saved it answers `409` with `integrity.would_overwrite` and writes nothing. Send `force`
+// to overwrite it.
+//
+// An accepted change answers `200` and is live for the next sign-in. Send `expected_version` to make
+// the write conditional, and `dry_run` to check a change without writing it.
 //
 // POST /projects/{project_id}/apply
 func (s *Server) handlePublishConfigurationRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -36252,6 +36260,10 @@ func (s *Server) handlePublishConnectionRequest(args [1]string, argsEscaped bool
 					Name: "expected_version",
 					In:   "query",
 				}: params.ExpectedVersion,
+				{
+					Name: "strict",
+					In:   "query",
+				}: params.Strict,
 			},
 			Raw: r,
 		}
@@ -36472,6 +36484,10 @@ func (s *Server) handlePublishFlowDefinitionRequest(args [1]string, argsEscaped 
 					Name: "expected_version",
 					In:   "query",
 				}: params.ExpectedVersion,
+				{
+					Name: "strict",
+					In:   "query",
+				}: params.Strict,
 			},
 			Raw: r,
 		}
@@ -36917,6 +36933,10 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 					Name: "expected_version",
 					In:   "query",
 				}: params.ExpectedVersion,
+				{
+					Name: "strict",
+					In:   "query",
+				}: params.Strict,
 			},
 			Raw: r,
 		}
@@ -36959,22 +36979,26 @@ func (s *Server) handlePublishPlatformBrandingRequest(args [0]string, argsEscape
 
 // handlePublishPlatformConfigurationRequest handles publishPlatformConfiguration operation.
 //
-// Saves the resources of a bundle and makes them live, in one step. Only for a project whose
-// `integrity_mode` is `validate_on_save`; any other project answers `409` with
-// `integrity.mode_mismatch`.
+// Saves the resources of a bundle and makes them live, in one step. This is what `zitadel apply`
+// sends.
 //
 // The bundle may hold the whole `.zitadel/` folder or a single resource. Everything else that is live
-// stays as it is. The change is checked against all of it: a schema against the flows that collect its
-// fields, a flow against its schema and the authentication policy, a policy against the flows that
-// have to meet it.
+// stays as it is: a resource the bundle does not hold is never removed. The change is checked against
+// all of it.
 //
-// An accepted change answers `200` and is live for the next sign-in. A refused change answers `422`
-// with `integrity.would_break` and writes nothing. `details.details.failures` names each affected
-// resource with the `rule` it breaks. A check that runs on the whole configuration reports the first
-// resource it finds.
+// A change is refused only for what is wrong with a resource it saves: its document, or a link it
+// makes to another resource, such as a flow field its schema does not have. That answers `422` with
+// `integrity.would_break`, writes nothing, and `details.details.failures` names each resource with the
+// `rule` it breaks. What the change leaves wrong with a resource it does not save, and the
+// requirements of the authentication policy, do not refuse it: they come back in `warnings`. Send
+// `strict` to refuse on those too.
 //
-// Send `expected_version` to make the write conditional, and `dry_run` to check a change without
-// writing it.
+// A change that would overwrite a resource changed through the API or the console since configuration
+// files last saved it answers `409` with `integrity.would_overwrite` and writes nothing. Send `force`
+// to overwrite it.
+//
+// An accepted change answers `200` and is live for the next sign-in. Send `expected_version` to make
+// the write conditional, and `dry_run` to check a change without writing it.
 //
 // The platform's own `publishConfiguration`: the same operation for the platform project, which signs
 // in the people who use the console, the CLI and other clients of the platform.
@@ -37365,6 +37389,10 @@ func (s *Server) handlePublishPlatformConnectionRequest(args [0]string, argsEsca
 					Name: "expected_version",
 					In:   "query",
 				}: params.ExpectedVersion,
+				{
+					Name: "strict",
+					In:   "query",
+				}: params.Strict,
 			},
 			Raw: r,
 		}
@@ -37584,6 +37612,10 @@ func (s *Server) handlePublishPlatformFlowDefinitionRequest(args [0]string, args
 					Name: "expected_version",
 					In:   "query",
 				}: params.ExpectedVersion,
+				{
+					Name: "strict",
+					In:   "query",
+				}: params.Strict,
 			},
 			Raw: r,
 		}
@@ -37807,6 +37839,10 @@ func (s *Server) handlePublishPlatformPolicyRequest(args [0]string, argsEscaped 
 					Name: "expected_version",
 					In:   "query",
 				}: params.ExpectedVersion,
+				{
+					Name: "strict",
+					In:   "query",
+				}: params.Strict,
 			},
 			Raw: r,
 		}
@@ -38023,6 +38059,10 @@ func (s *Server) handlePublishPlatformSchemaRequest(args [0]string, argsEscaped 
 					Name: "expected_version",
 					In:   "query",
 				}: params.ExpectedVersion,
+				{
+					Name: "strict",
+					In:   "query",
+				}: params.Strict,
 				{
 					Name: "team_id",
 					In:   "query",
@@ -38251,6 +38291,10 @@ func (s *Server) handlePublishPolicyRequest(args [1]string, argsEscaped bool, w 
 					Name: "expected_version",
 					In:   "query",
 				}: params.ExpectedVersion,
+				{
+					Name: "strict",
+					In:   "query",
+				}: params.Strict,
 			},
 			Raw: r,
 		}
@@ -38468,6 +38512,10 @@ func (s *Server) handlePublishSchemaRequest(args [1]string, argsEscaped bool, w 
 					Name: "expected_version",
 					In:   "query",
 				}: params.ExpectedVersion,
+				{
+					Name: "strict",
+					In:   "query",
+				}: params.Strict,
 				{
 					Name: "team_id",
 					In:   "query",

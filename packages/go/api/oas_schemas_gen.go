@@ -3507,6 +3507,12 @@ type ApplyRequest struct {
 	ExpectedVersion OptString `json:"expected_version"`
 	// Check the change and write nothing.
 	DryRun OptBool `json:"dry_run"`
+	// Refuse the change on a warning too, with `422` and `integrity.would_break`.
+	Strict OptBool `json:"strict"`
+	// Overwrite resources that were changed through the API or the console since configuration files last
+	// saved them. Without it, such a change answers `409` with `integrity.would_overwrite` and writes
+	// nothing.
+	Force OptBool `json:"force"`
 }
 
 // GetBundle returns the value of Bundle.
@@ -3524,6 +3530,16 @@ func (s *ApplyRequest) GetDryRun() OptBool {
 	return s.DryRun
 }
 
+// GetStrict returns the value of Strict.
+func (s *ApplyRequest) GetStrict() OptBool {
+	return s.Strict
+}
+
+// GetForce returns the value of Force.
+func (s *ApplyRequest) GetForce() OptBool {
+	return s.Force
+}
+
 // SetBundle sets the value of Bundle.
 func (s *ApplyRequest) SetBundle(val ConfigurationBundle) {
 	s.Bundle = val
@@ -3539,6 +3555,16 @@ func (s *ApplyRequest) SetDryRun(val OptBool) {
 	s.DryRun = val
 }
 
+// SetStrict sets the value of Strict.
+func (s *ApplyRequest) SetStrict(val OptBool) {
+	s.Strict = val
+}
+
+// SetForce sets the value of Force.
+func (s *ApplyRequest) SetForce(val OptBool) {
+	s.Force = val
+}
+
 // The outcome of an accepted change.
 // Ref: #
 type ApplyResponse struct {
@@ -3549,6 +3575,9 @@ type ApplyResponse struct {
 	Live bool `json:"live"`
 	// Every resource of the live configuration, the saved ones included.
 	Resources []string `json:"resources"`
+	// What the live configuration breaks that did not refuse the change: a resource the change left unfit,
+	// and the requirements of the authentication policy. `strict` refuses the change on any of them.
+	Warnings []ConfigurationWarning `json:"warnings"`
 }
 
 // GetVersion returns the value of Version.
@@ -3566,6 +3595,11 @@ func (s *ApplyResponse) GetResources() []string {
 	return s.Resources
 }
 
+// GetWarnings returns the value of Warnings.
+func (s *ApplyResponse) GetWarnings() []ConfigurationWarning {
+	return s.Warnings
+}
+
 // SetVersion sets the value of Version.
 func (s *ApplyResponse) SetVersion(val string) {
 	s.Version = val
@@ -3579,6 +3613,11 @@ func (s *ApplyResponse) SetLive(val bool) {
 // SetResources sets the value of Resources.
 func (s *ApplyResponse) SetResources(val []string) {
 	s.Resources = val
+}
+
+// SetWarnings sets the value of Warnings.
+func (s *ApplyResponse) SetWarnings(val []ConfigurationWarning) {
+	s.Warnings = val
 }
 
 func (*ApplyResponse) publishConfigurationRes()         {}
@@ -15160,6 +15199,7 @@ func (*BadRequestResponse) getPlatformOAuthSettingsRes()        {}
 func (*BadRequestResponse) getPlatformPolicyRes()               {}
 func (*BadRequestResponse) getPlatformPolicyRevisionRes()       {}
 func (*BadRequestResponse) getPlatformReleaseRes()              {}
+func (*BadRequestResponse) getPlatformRes()                     {}
 func (*BadRequestResponse) getPlatformSchemaRes()               {}
 func (*BadRequestResponse) getPlatformSessionRes()              {}
 func (*BadRequestResponse) getPlatformTeamRes()                 {}
@@ -15171,6 +15211,7 @@ func (*BadRequestResponse) getPolicyRes()                       {}
 func (*BadRequestResponse) getPolicyRevisionRes()               {}
 func (*BadRequestResponse) getProjectClaimStatusRes()           {}
 func (*BadRequestResponse) getProjectClaimWindowRes()           {}
+func (*BadRequestResponse) getProjectRes()                      {}
 func (*BadRequestResponse) getReadyRes()                        {}
 func (*BadRequestResponse) getReleaseRes()                      {}
 func (*BadRequestResponse) getRoleAssignmentRes()               {}
@@ -21161,6 +21202,60 @@ func NewSchemaURLConfigurationBundleSchemasItem(v SchemaURL) ConfigurationBundle
 	var s ConfigurationBundleSchemasItem
 	s.SetSchemaURL(v)
 	return s
+}
+
+// One rule a resource of the live configuration breaks.
+// Ref: #
+type ConfigurationWarning struct {
+	// The resource's kind and handle.
+	Resource string `json:"resource"`
+	// The rule it breaks: `required_field_not_collected`, `unknown_field`, `second_factor_missing`,
+	// `unresolved_reference` or `invalid`.
+	Rule string `json:"rule"`
+	// The schema field the rule is about, when it names one.
+	Field OptString `json:"field"`
+	// What is wrong, in words.
+	Message string `json:"message"`
+}
+
+// GetResource returns the value of Resource.
+func (s *ConfigurationWarning) GetResource() string {
+	return s.Resource
+}
+
+// GetRule returns the value of Rule.
+func (s *ConfigurationWarning) GetRule() string {
+	return s.Rule
+}
+
+// GetField returns the value of Field.
+func (s *ConfigurationWarning) GetField() OptString {
+	return s.Field
+}
+
+// GetMessage returns the value of Message.
+func (s *ConfigurationWarning) GetMessage() string {
+	return s.Message
+}
+
+// SetResource sets the value of Resource.
+func (s *ConfigurationWarning) SetResource(val string) {
+	s.Resource = val
+}
+
+// SetRule sets the value of Rule.
+func (s *ConfigurationWarning) SetRule(val string) {
+	s.Rule = val
+}
+
+// SetField sets the value of Field.
+func (s *ConfigurationWarning) SetField(val OptString) {
+	s.Field = val
+}
+
+// SetMessage sets the value of Message.
+func (s *ConfigurationWarning) SetMessage(val string) {
+	s.Message = val
 }
 
 // Merged schema.
@@ -52205,76 +52300,6 @@ func NewPolNotFoundGetPolicyRevisionNotFound(v PolNotFound) GetPolicyRevisionNot
 func (*GetPolicyRevisionNotFound) getPlatformPolicyRevisionRes() {}
 func (*GetPolicyRevisionNotFound) getPolicyRevisionRes()         {}
 
-// GetProjectBadRequest represents sum type.
-type GetProjectBadRequest struct {
-	// Type selects the active sum variant, switch on this field.
-	Type                 GetProjectBadRequestType
-	IntegrityModeInvalid IntegrityModeInvalid
-	ReqInvalid           ReqInvalid
-}
-
-// GetProjectBadRequestType is oneOf type of GetProjectBadRequest.
-type GetProjectBadRequestType string
-
-// Possible values for GetProjectBadRequestType.
-const (
-	IntegrityModeInvalidGetProjectBadRequest GetProjectBadRequestType = "integrity.mode_invalid"
-	ReqInvalidGetProjectBadRequest           GetProjectBadRequestType = "req.invalid"
-)
-
-// IsIntegrityModeInvalid reports whether GetProjectBadRequest is IntegrityModeInvalid.
-func (s GetProjectBadRequest) IsIntegrityModeInvalid() bool {
-	return s.Type == IntegrityModeInvalidGetProjectBadRequest
-}
-
-// IsReqInvalid reports whether GetProjectBadRequest is ReqInvalid.
-func (s GetProjectBadRequest) IsReqInvalid() bool { return s.Type == ReqInvalidGetProjectBadRequest }
-
-// SetIntegrityModeInvalid sets GetProjectBadRequest to IntegrityModeInvalid.
-func (s *GetProjectBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
-	s.Type = IntegrityModeInvalidGetProjectBadRequest
-	s.IntegrityModeInvalid = v
-}
-
-// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if GetProjectBadRequest is IntegrityModeInvalid.
-func (s GetProjectBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
-	if !s.IsIntegrityModeInvalid() {
-		return v, false
-	}
-	return s.IntegrityModeInvalid, true
-}
-
-// NewIntegrityModeInvalidGetProjectBadRequest returns new GetProjectBadRequest from IntegrityModeInvalid.
-func NewIntegrityModeInvalidGetProjectBadRequest(v IntegrityModeInvalid) GetProjectBadRequest {
-	var s GetProjectBadRequest
-	s.SetIntegrityModeInvalid(v)
-	return s
-}
-
-// SetReqInvalid sets GetProjectBadRequest to ReqInvalid.
-func (s *GetProjectBadRequest) SetReqInvalid(v ReqInvalid) {
-	s.Type = ReqInvalidGetProjectBadRequest
-	s.ReqInvalid = v
-}
-
-// GetReqInvalid returns ReqInvalid and true boolean if GetProjectBadRequest is ReqInvalid.
-func (s GetProjectBadRequest) GetReqInvalid() (v ReqInvalid, ok bool) {
-	if !s.IsReqInvalid() {
-		return v, false
-	}
-	return s.ReqInvalid, true
-}
-
-// NewReqInvalidGetProjectBadRequest returns new GetProjectBadRequest from ReqInvalid.
-func NewReqInvalidGetProjectBadRequest(v ReqInvalid) GetProjectBadRequest {
-	var s GetProjectBadRequest
-	s.SetReqInvalid(v)
-	return s
-}
-
-func (*GetProjectBadRequest) getPlatformRes() {}
-func (*GetProjectBadRequest) getProjectRes()  {}
-
 // GetProjectClaimStatusForbidden represents sum type.
 type GetProjectClaimStatusForbidden struct {
 	// Type selects the active sum variant, switch on this field.
@@ -54076,169 +54101,6 @@ func (s *InitClaimResponse) SetExpiresAt(val time.Time) {
 
 func (*InitClaimResponse) createProjectClaimRes() {}
 
-// How the project keeps its sign-in configuration consistent. `off` unless set.
-//
-//   - `off`: a save writes a revision, and nothing is served until it is released and deployed.
-//   - `validate_on_save`: a save is checked against everything else that is live. An accepted save is
-//     live at once, and a refused one writes nothing.
-//   - `pinned_logins`: a save never changes what a Login serves. A Login moves to newer revisions only
-//     when it is updated.
-//
-// Ref: #
-type IntegrityMode string
-
-const (
-	IntegrityModeOff            IntegrityMode = "off"
-	IntegrityModeValidateOnSave IntegrityMode = "validate_on_save"
-	IntegrityModePinnedLogins   IntegrityMode = "pinned_logins"
-)
-
-// AllValues returns all IntegrityMode values.
-func (IntegrityMode) AllValues() []IntegrityMode {
-	return []IntegrityMode{
-		IntegrityModeOff,
-		IntegrityModeValidateOnSave,
-		IntegrityModePinnedLogins,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s IntegrityMode) MarshalText() ([]byte, error) {
-	switch s {
-	case IntegrityModeOff:
-		return []byte(s), nil
-	case IntegrityModeValidateOnSave:
-		return []byte(s), nil
-	case IntegrityModePinnedLogins:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *IntegrityMode) UnmarshalText(data []byte) error {
-	switch IntegrityMode(data) {
-	case IntegrityModeOff:
-		*s = IntegrityModeOff
-		return nil
-	case IntegrityModeValidateOnSave:
-		*s = IntegrityModeValidateOnSave
-		return nil
-	case IntegrityModePinnedLogins:
-		*s = IntegrityModePinnedLogins
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Merged schema.
-// Ref: #
-type IntegrityModeInvalid struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptIntegrityModeInvalidDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *IntegrityModeInvalid) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *IntegrityModeInvalid) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *IntegrityModeInvalid) GetDetails() OptIntegrityModeInvalidDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *IntegrityModeInvalid) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *IntegrityModeInvalid) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *IntegrityModeInvalid) SetDetails(val OptIntegrityModeInvalidDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type IntegrityModeInvalidDetails map[string]jx.Raw
-
-func (s *IntegrityModeInvalidDetails) init() IntegrityModeInvalidDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #
-type IntegrityModeMismatch struct {
-	// Merged property.
-	Code string `json:"code"`
-	// Human-readable explanation of the error.
-	Message string `json:"message"`
-	// Additional error-specific context.
-	Details OptIntegrityModeMismatchDetails `json:"details"`
-}
-
-// GetCode returns the value of Code.
-func (s *IntegrityModeMismatch) GetCode() string {
-	return s.Code
-}
-
-// GetMessage returns the value of Message.
-func (s *IntegrityModeMismatch) GetMessage() string {
-	return s.Message
-}
-
-// GetDetails returns the value of Details.
-func (s *IntegrityModeMismatch) GetDetails() OptIntegrityModeMismatchDetails {
-	return s.Details
-}
-
-// SetCode sets the value of Code.
-func (s *IntegrityModeMismatch) SetCode(val string) {
-	s.Code = val
-}
-
-// SetMessage sets the value of Message.
-func (s *IntegrityModeMismatch) SetMessage(val string) {
-	s.Message = val
-}
-
-// SetDetails sets the value of Details.
-func (s *IntegrityModeMismatch) SetDetails(val OptIntegrityModeMismatchDetails) {
-	s.Details = val
-}
-
-// Additional error-specific context.
-type IntegrityModeMismatchDetails map[string]jx.Raw
-
-func (s *IntegrityModeMismatchDetails) init() IntegrityModeMismatchDetails {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
 // Merged schema.
 // Ref: #
 type IntegrityVersionConflict struct {
@@ -54337,6 +54199,59 @@ func (s *IntegrityWouldBreak) SetDetails(val OptIntegrityWouldBreakDetails) {
 type IntegrityWouldBreakDetails map[string]jx.Raw
 
 func (s *IntegrityWouldBreakDetails) init() IntegrityWouldBreakDetails {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Merged schema.
+// Ref: #
+type IntegrityWouldOverwrite struct {
+	// Merged property.
+	Code string `json:"code"`
+	// Human-readable explanation of the error.
+	Message string `json:"message"`
+	// Additional error-specific context.
+	Details OptIntegrityWouldOverwriteDetails `json:"details"`
+}
+
+// GetCode returns the value of Code.
+func (s *IntegrityWouldOverwrite) GetCode() string {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *IntegrityWouldOverwrite) GetMessage() string {
+	return s.Message
+}
+
+// GetDetails returns the value of Details.
+func (s *IntegrityWouldOverwrite) GetDetails() OptIntegrityWouldOverwriteDetails {
+	return s.Details
+}
+
+// SetCode sets the value of Code.
+func (s *IntegrityWouldOverwrite) SetCode(val string) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *IntegrityWouldOverwrite) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetDetails sets the value of Details.
+func (s *IntegrityWouldOverwrite) SetDetails(val OptIntegrityWouldOverwriteDetails) {
+	s.Details = val
+}
+
+// Additional error-specific context.
+type IntegrityWouldOverwriteDetails map[string]jx.Raw
+
+func (s *IntegrityWouldOverwriteDetails) init() IntegrityWouldOverwriteDetails {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
@@ -74634,144 +74549,6 @@ func (o OptInt64) Or(d int64) int64 {
 	return d
 }
 
-// NewOptIntegrityMode returns new OptIntegrityMode with value set to v.
-func NewOptIntegrityMode(v IntegrityMode) OptIntegrityMode {
-	return OptIntegrityMode{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIntegrityMode is optional IntegrityMode.
-type OptIntegrityMode struct {
-	Value IntegrityMode
-	Set   bool
-}
-
-// IsSet returns true if OptIntegrityMode was set.
-func (o OptIntegrityMode) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIntegrityMode) Reset() {
-	var v IntegrityMode
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIntegrityMode) SetTo(v IntegrityMode) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIntegrityMode) Get() (v IntegrityMode, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIntegrityMode) Or(d IntegrityMode) IntegrityMode {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIntegrityModeInvalidDetails returns new OptIntegrityModeInvalidDetails with value set to v.
-func NewOptIntegrityModeInvalidDetails(v IntegrityModeInvalidDetails) OptIntegrityModeInvalidDetails {
-	return OptIntegrityModeInvalidDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIntegrityModeInvalidDetails is optional IntegrityModeInvalidDetails.
-type OptIntegrityModeInvalidDetails struct {
-	Value IntegrityModeInvalidDetails
-	Set   bool
-}
-
-// IsSet returns true if OptIntegrityModeInvalidDetails was set.
-func (o OptIntegrityModeInvalidDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIntegrityModeInvalidDetails) Reset() {
-	var v IntegrityModeInvalidDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIntegrityModeInvalidDetails) SetTo(v IntegrityModeInvalidDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIntegrityModeInvalidDetails) Get() (v IntegrityModeInvalidDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIntegrityModeInvalidDetails) Or(d IntegrityModeInvalidDetails) IntegrityModeInvalidDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptIntegrityModeMismatchDetails returns new OptIntegrityModeMismatchDetails with value set to v.
-func NewOptIntegrityModeMismatchDetails(v IntegrityModeMismatchDetails) OptIntegrityModeMismatchDetails {
-	return OptIntegrityModeMismatchDetails{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptIntegrityModeMismatchDetails is optional IntegrityModeMismatchDetails.
-type OptIntegrityModeMismatchDetails struct {
-	Value IntegrityModeMismatchDetails
-	Set   bool
-}
-
-// IsSet returns true if OptIntegrityModeMismatchDetails was set.
-func (o OptIntegrityModeMismatchDetails) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptIntegrityModeMismatchDetails) Reset() {
-	var v IntegrityModeMismatchDetails
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptIntegrityModeMismatchDetails) SetTo(v IntegrityModeMismatchDetails) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptIntegrityModeMismatchDetails) Get() (v IntegrityModeMismatchDetails, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptIntegrityModeMismatchDetails) Or(d IntegrityModeMismatchDetails) IntegrityModeMismatchDetails {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptIntegrityVersionConflictDetails returns new OptIntegrityVersionConflictDetails with value set to v.
 func NewOptIntegrityVersionConflictDetails(v IntegrityVersionConflictDetails) OptIntegrityVersionConflictDetails {
 	return OptIntegrityVersionConflictDetails{
@@ -74858,6 +74635,52 @@ func (o OptIntegrityWouldBreakDetails) Get() (v IntegrityWouldBreakDetails, ok b
 
 // Or returns value if set, or given parameter if does not.
 func (o OptIntegrityWouldBreakDetails) Or(d IntegrityWouldBreakDetails) IntegrityWouldBreakDetails {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptIntegrityWouldOverwriteDetails returns new OptIntegrityWouldOverwriteDetails with value set to v.
+func NewOptIntegrityWouldOverwriteDetails(v IntegrityWouldOverwriteDetails) OptIntegrityWouldOverwriteDetails {
+	return OptIntegrityWouldOverwriteDetails{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptIntegrityWouldOverwriteDetails is optional IntegrityWouldOverwriteDetails.
+type OptIntegrityWouldOverwriteDetails struct {
+	Value IntegrityWouldOverwriteDetails
+	Set   bool
+}
+
+// IsSet returns true if OptIntegrityWouldOverwriteDetails was set.
+func (o OptIntegrityWouldOverwriteDetails) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptIntegrityWouldOverwriteDetails) Reset() {
+	var v IntegrityWouldOverwriteDetails
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptIntegrityWouldOverwriteDetails) SetTo(v IntegrityWouldOverwriteDetails) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptIntegrityWouldOverwriteDetails) Get() (v IntegrityWouldOverwriteDetails, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptIntegrityWouldOverwriteDetails) Or(d IntegrityWouldOverwriteDetails) IntegrityWouldOverwriteDetails {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -93804,8 +93627,7 @@ type PatchProjectRequest struct {
 	Name OptNilString `json:"name"`
 	// The method this project's passwords are hashed with. Send `null` to drop the project's own method
 	// and go back to the server default. Leave the field out to keep whatever the project has.
-	PasswordHash  OptNilPasswordHashPolicy `json:"password_hash"`
-	IntegrityMode OptIntegrityMode         `json:"integrity_mode"`
+	PasswordHash OptNilPasswordHashPolicy `json:"password_hash"`
 }
 
 // GetName returns the value of Name.
@@ -93818,11 +93640,6 @@ func (s *PatchProjectRequest) GetPasswordHash() OptNilPasswordHashPolicy {
 	return s.PasswordHash
 }
 
-// GetIntegrityMode returns the value of IntegrityMode.
-func (s *PatchProjectRequest) GetIntegrityMode() OptIntegrityMode {
-	return s.IntegrityMode
-}
-
 // SetName sets the value of Name.
 func (s *PatchProjectRequest) SetName(val OptNilString) {
 	s.Name = val
@@ -93831,11 +93648,6 @@ func (s *PatchProjectRequest) SetName(val OptNilString) {
 // SetPasswordHash sets the value of PasswordHash.
 func (s *PatchProjectRequest) SetPasswordHash(val OptNilPasswordHashPolicy) {
 	s.PasswordHash = val
-}
-
-// SetIntegrityMode sets the value of IntegrityMode.
-func (s *PatchProjectRequest) SetIntegrityMode(val OptIntegrityMode) {
-	s.IntegrityMode = val
 }
 
 // A partial update, merged into the user's current state. At least one of `schema` and `attributes`
@@ -99146,8 +98958,7 @@ type ProjectDetailResponse struct {
 	// The team lives in the platform project, so treat this ID as opaque.
 	// `GET /projects/{project_id}/members?role=admin` lists the people who administer the project, through
 	// it or through a role assignment.
-	OwningTeamID  NilTeamID        `json:"owning_team_id"`
-	IntegrityMode OptIntegrityMode `json:"integrity_mode"`
+	OwningTeamID NilTeamID `json:"owning_team_id"`
 }
 
 // GetID returns the value of ID.
@@ -99185,11 +98996,6 @@ func (s *ProjectDetailResponse) GetOwningTeamID() NilTeamID {
 	return s.OwningTeamID
 }
 
-// GetIntegrityMode returns the value of IntegrityMode.
-func (s *ProjectDetailResponse) GetIntegrityMode() OptIntegrityMode {
-	return s.IntegrityMode
-}
-
 // SetID sets the value of ID.
 func (s *ProjectDetailResponse) SetID(val string) {
 	s.ID = val
@@ -99223,11 +99029,6 @@ func (s *ProjectDetailResponse) SetPasswordHash(val OptNilPasswordHashPolicy) {
 // SetOwningTeamID sets the value of OwningTeamID.
 func (s *ProjectDetailResponse) SetOwningTeamID(val NilTeamID) {
 	s.OwningTeamID = val
-}
-
-// SetIntegrityMode sets the value of IntegrityMode.
-func (s *ProjectDetailResponse) SetIntegrityMode(val OptIntegrityMode) {
-	s.IntegrityMode = val
 }
 
 func (*ProjectDetailResponse) getPlatformRes()    {}
@@ -100675,7 +100476,6 @@ type PublishBrandingBadRequest struct {
 	EvtInvalid               EvtInvalid
 	FlowdefInvalid           FlowdefInvalid
 	ConnFieldImmutable       ConnFieldImmutable
-	IntegrityModeInvalid     IntegrityModeInvalid
 	SchFetchDenied           SchFetchDenied
 	SchFetchDowngrade        SchFetchDowngrade
 	SchFetchTimeout          SchFetchTimeout
@@ -100705,7 +100505,6 @@ const (
 	EvtInvalidPublishBrandingBadRequest               PublishBrandingBadRequestType = "evt.invalid"
 	FlowdefInvalidPublishBrandingBadRequest           PublishBrandingBadRequestType = "flowdef.invalid"
 	ConnFieldImmutablePublishBrandingBadRequest       PublishBrandingBadRequestType = "conn.field_immutable"
-	IntegrityModeInvalidPublishBrandingBadRequest     PublishBrandingBadRequestType = "integrity.mode_invalid"
 	SchFetchDeniedPublishBrandingBadRequest           PublishBrandingBadRequestType = "sch.fetch_denied"
 	SchFetchDowngradePublishBrandingBadRequest        PublishBrandingBadRequestType = "sch.fetch_downgrade"
 	SchFetchTimeoutPublishBrandingBadRequest          PublishBrandingBadRequestType = "sch.fetch_timeout"
@@ -100768,11 +100567,6 @@ func (s PublishBrandingBadRequest) IsFlowdefInvalid() bool {
 // IsConnFieldImmutable reports whether PublishBrandingBadRequest is ConnFieldImmutable.
 func (s PublishBrandingBadRequest) IsConnFieldImmutable() bool {
 	return s.Type == ConnFieldImmutablePublishBrandingBadRequest
-}
-
-// IsIntegrityModeInvalid reports whether PublishBrandingBadRequest is IntegrityModeInvalid.
-func (s PublishBrandingBadRequest) IsIntegrityModeInvalid() bool {
-	return s.Type == IntegrityModeInvalidPublishBrandingBadRequest
 }
 
 // IsSchFetchDenied reports whether PublishBrandingBadRequest is SchFetchDenied.
@@ -101045,27 +100839,6 @@ func NewConnFieldImmutablePublishBrandingBadRequest(v ConnFieldImmutable) Publis
 	return s
 }
 
-// SetIntegrityModeInvalid sets PublishBrandingBadRequest to IntegrityModeInvalid.
-func (s *PublishBrandingBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
-	s.Type = IntegrityModeInvalidPublishBrandingBadRequest
-	s.IntegrityModeInvalid = v
-}
-
-// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if PublishBrandingBadRequest is IntegrityModeInvalid.
-func (s PublishBrandingBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
-	if !s.IsIntegrityModeInvalid() {
-		return v, false
-	}
-	return s.IntegrityModeInvalid, true
-}
-
-// NewIntegrityModeInvalidPublishBrandingBadRequest returns new PublishBrandingBadRequest from IntegrityModeInvalid.
-func NewIntegrityModeInvalidPublishBrandingBadRequest(v IntegrityModeInvalid) PublishBrandingBadRequest {
-	var s PublishBrandingBadRequest
-	s.SetIntegrityModeInvalid(v)
-	return s
-}
-
 // SetSchFetchDenied sets PublishBrandingBadRequest to SchFetchDenied.
 func (s *PublishBrandingBadRequest) SetSchFetchDenied(v SchFetchDenied) {
 	s.Type = SchFetchDeniedPublishBrandingBadRequest
@@ -101330,6 +101103,7 @@ type PublishBrandingConflict struct {
 	DepConflict              DepConflict
 	ConnIssuerTaken          ConnIssuerTaken
 	IntegrityVersionConflict IntegrityVersionConflict
+	IntegrityWouldOverwrite  IntegrityWouldOverwrite
 	PolRevisionConflict      PolRevisionConflict
 	RelRevoked               RelRevoked
 }
@@ -101344,6 +101118,7 @@ const (
 	DepConflictPublishBrandingConflict              PublishBrandingConflictType = "dep.conflict"
 	ConnIssuerTakenPublishBrandingConflict          PublishBrandingConflictType = "conn.issuer_taken"
 	IntegrityVersionConflictPublishBrandingConflict PublishBrandingConflictType = "integrity.version_conflict"
+	IntegrityWouldOverwritePublishBrandingConflict  PublishBrandingConflictType = "integrity.would_overwrite"
 	PolRevisionConflictPublishBrandingConflict      PublishBrandingConflictType = "pol.revision_conflict"
 	RelRevokedPublishBrandingConflict               PublishBrandingConflictType = "rel.revoked"
 )
@@ -101371,6 +101146,11 @@ func (s PublishBrandingConflict) IsConnIssuerTaken() bool {
 // IsIntegrityVersionConflict reports whether PublishBrandingConflict is IntegrityVersionConflict.
 func (s PublishBrandingConflict) IsIntegrityVersionConflict() bool {
 	return s.Type == IntegrityVersionConflictPublishBrandingConflict
+}
+
+// IsIntegrityWouldOverwrite reports whether PublishBrandingConflict is IntegrityWouldOverwrite.
+func (s PublishBrandingConflict) IsIntegrityWouldOverwrite() bool {
+	return s.Type == IntegrityWouldOverwritePublishBrandingConflict
 }
 
 // IsPolRevisionConflict reports whether PublishBrandingConflict is PolRevisionConflict.
@@ -101485,6 +101265,27 @@ func (s PublishBrandingConflict) GetIntegrityVersionConflict() (v IntegrityVersi
 func NewIntegrityVersionConflictPublishBrandingConflict(v IntegrityVersionConflict) PublishBrandingConflict {
 	var s PublishBrandingConflict
 	s.SetIntegrityVersionConflict(v)
+	return s
+}
+
+// SetIntegrityWouldOverwrite sets PublishBrandingConflict to IntegrityWouldOverwrite.
+func (s *PublishBrandingConflict) SetIntegrityWouldOverwrite(v IntegrityWouldOverwrite) {
+	s.Type = IntegrityWouldOverwritePublishBrandingConflict
+	s.IntegrityWouldOverwrite = v
+}
+
+// GetIntegrityWouldOverwrite returns IntegrityWouldOverwrite and true boolean if PublishBrandingConflict is IntegrityWouldOverwrite.
+func (s PublishBrandingConflict) GetIntegrityWouldOverwrite() (v IntegrityWouldOverwrite, ok bool) {
+	if !s.IsIntegrityWouldOverwrite() {
+		return v, false
+	}
+	return s.IntegrityWouldOverwrite, true
+}
+
+// NewIntegrityWouldOverwritePublishBrandingConflict returns new PublishBrandingConflict from IntegrityWouldOverwrite.
+func NewIntegrityWouldOverwritePublishBrandingConflict(v IntegrityWouldOverwrite) PublishBrandingConflict {
+	var s PublishBrandingConflict
+	s.SetIntegrityWouldOverwrite(v)
 	return s
 }
 
@@ -102001,7 +101802,6 @@ type PublishConfigurationBadRequest struct {
 	EvtInvalid               EvtInvalid
 	FlowdefInvalid           FlowdefInvalid
 	ConnFieldImmutable       ConnFieldImmutable
-	IntegrityModeInvalid     IntegrityModeInvalid
 	SchFetchDenied           SchFetchDenied
 	SchFetchDowngrade        SchFetchDowngrade
 	SchFetchTimeout          SchFetchTimeout
@@ -102029,7 +101829,6 @@ const (
 	EvtInvalidPublishConfigurationBadRequest               PublishConfigurationBadRequestType = "evt.invalid"
 	FlowdefInvalidPublishConfigurationBadRequest           PublishConfigurationBadRequestType = "flowdef.invalid"
 	ConnFieldImmutablePublishConfigurationBadRequest       PublishConfigurationBadRequestType = "conn.field_immutable"
-	IntegrityModeInvalidPublishConfigurationBadRequest     PublishConfigurationBadRequestType = "integrity.mode_invalid"
 	SchFetchDeniedPublishConfigurationBadRequest           PublishConfigurationBadRequestType = "sch.fetch_denied"
 	SchFetchDowngradePublishConfigurationBadRequest        PublishConfigurationBadRequestType = "sch.fetch_downgrade"
 	SchFetchTimeoutPublishConfigurationBadRequest          PublishConfigurationBadRequestType = "sch.fetch_timeout"
@@ -102082,11 +101881,6 @@ func (s PublishConfigurationBadRequest) IsFlowdefInvalid() bool {
 // IsConnFieldImmutable reports whether PublishConfigurationBadRequest is ConnFieldImmutable.
 func (s PublishConfigurationBadRequest) IsConnFieldImmutable() bool {
 	return s.Type == ConnFieldImmutablePublishConfigurationBadRequest
-}
-
-// IsIntegrityModeInvalid reports whether PublishConfigurationBadRequest is IntegrityModeInvalid.
-func (s PublishConfigurationBadRequest) IsIntegrityModeInvalid() bool {
-	return s.Type == IntegrityModeInvalidPublishConfigurationBadRequest
 }
 
 // IsSchFetchDenied reports whether PublishConfigurationBadRequest is SchFetchDenied.
@@ -102314,27 +102108,6 @@ func (s PublishConfigurationBadRequest) GetConnFieldImmutable() (v ConnFieldImmu
 func NewConnFieldImmutablePublishConfigurationBadRequest(v ConnFieldImmutable) PublishConfigurationBadRequest {
 	var s PublishConfigurationBadRequest
 	s.SetConnFieldImmutable(v)
-	return s
-}
-
-// SetIntegrityModeInvalid sets PublishConfigurationBadRequest to IntegrityModeInvalid.
-func (s *PublishConfigurationBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
-	s.Type = IntegrityModeInvalidPublishConfigurationBadRequest
-	s.IntegrityModeInvalid = v
-}
-
-// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if PublishConfigurationBadRequest is IntegrityModeInvalid.
-func (s PublishConfigurationBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
-	if !s.IsIntegrityModeInvalid() {
-		return v, false
-	}
-	return s.IntegrityModeInvalid, true
-}
-
-// NewIntegrityModeInvalidPublishConfigurationBadRequest returns new PublishConfigurationBadRequest from IntegrityModeInvalid.
-func NewIntegrityModeInvalidPublishConfigurationBadRequest(v IntegrityModeInvalid) PublishConfigurationBadRequest {
-	var s PublishConfigurationBadRequest
-	s.SetIntegrityModeInvalid(v)
 	return s
 }
 
@@ -102601,8 +102374,8 @@ type PublishConfigurationConflict struct {
 	AppRevisionConflict      AppRevisionConflict
 	DepConflict              DepConflict
 	ConnIssuerTaken          ConnIssuerTaken
-	IntegrityModeMismatch    IntegrityModeMismatch
 	IntegrityVersionConflict IntegrityVersionConflict
+	IntegrityWouldOverwrite  IntegrityWouldOverwrite
 	PolRevisionConflict      PolRevisionConflict
 	RelRevoked               RelRevoked
 }
@@ -102616,8 +102389,8 @@ const (
 	AppRevisionConflictPublishConfigurationConflict      PublishConfigurationConflictType = "app.revision_conflict"
 	DepConflictPublishConfigurationConflict              PublishConfigurationConflictType = "dep.conflict"
 	ConnIssuerTakenPublishConfigurationConflict          PublishConfigurationConflictType = "conn.issuer_taken"
-	IntegrityModeMismatchPublishConfigurationConflict    PublishConfigurationConflictType = "integrity.mode_mismatch"
 	IntegrityVersionConflictPublishConfigurationConflict PublishConfigurationConflictType = "integrity.version_conflict"
+	IntegrityWouldOverwritePublishConfigurationConflict  PublishConfigurationConflictType = "integrity.would_overwrite"
 	PolRevisionConflictPublishConfigurationConflict      PublishConfigurationConflictType = "pol.revision_conflict"
 	RelRevokedPublishConfigurationConflict               PublishConfigurationConflictType = "rel.revoked"
 )
@@ -102642,14 +102415,14 @@ func (s PublishConfigurationConflict) IsConnIssuerTaken() bool {
 	return s.Type == ConnIssuerTakenPublishConfigurationConflict
 }
 
-// IsIntegrityModeMismatch reports whether PublishConfigurationConflict is IntegrityModeMismatch.
-func (s PublishConfigurationConflict) IsIntegrityModeMismatch() bool {
-	return s.Type == IntegrityModeMismatchPublishConfigurationConflict
-}
-
 // IsIntegrityVersionConflict reports whether PublishConfigurationConflict is IntegrityVersionConflict.
 func (s PublishConfigurationConflict) IsIntegrityVersionConflict() bool {
 	return s.Type == IntegrityVersionConflictPublishConfigurationConflict
+}
+
+// IsIntegrityWouldOverwrite reports whether PublishConfigurationConflict is IntegrityWouldOverwrite.
+func (s PublishConfigurationConflict) IsIntegrityWouldOverwrite() bool {
+	return s.Type == IntegrityWouldOverwritePublishConfigurationConflict
 }
 
 // IsPolRevisionConflict reports whether PublishConfigurationConflict is PolRevisionConflict.
@@ -102746,27 +102519,6 @@ func NewConnIssuerTakenPublishConfigurationConflict(v ConnIssuerTaken) PublishCo
 	return s
 }
 
-// SetIntegrityModeMismatch sets PublishConfigurationConflict to IntegrityModeMismatch.
-func (s *PublishConfigurationConflict) SetIntegrityModeMismatch(v IntegrityModeMismatch) {
-	s.Type = IntegrityModeMismatchPublishConfigurationConflict
-	s.IntegrityModeMismatch = v
-}
-
-// GetIntegrityModeMismatch returns IntegrityModeMismatch and true boolean if PublishConfigurationConflict is IntegrityModeMismatch.
-func (s PublishConfigurationConflict) GetIntegrityModeMismatch() (v IntegrityModeMismatch, ok bool) {
-	if !s.IsIntegrityModeMismatch() {
-		return v, false
-	}
-	return s.IntegrityModeMismatch, true
-}
-
-// NewIntegrityModeMismatchPublishConfigurationConflict returns new PublishConfigurationConflict from IntegrityModeMismatch.
-func NewIntegrityModeMismatchPublishConfigurationConflict(v IntegrityModeMismatch) PublishConfigurationConflict {
-	var s PublishConfigurationConflict
-	s.SetIntegrityModeMismatch(v)
-	return s
-}
-
 // SetIntegrityVersionConflict sets PublishConfigurationConflict to IntegrityVersionConflict.
 func (s *PublishConfigurationConflict) SetIntegrityVersionConflict(v IntegrityVersionConflict) {
 	s.Type = IntegrityVersionConflictPublishConfigurationConflict
@@ -102785,6 +102537,27 @@ func (s PublishConfigurationConflict) GetIntegrityVersionConflict() (v Integrity
 func NewIntegrityVersionConflictPublishConfigurationConflict(v IntegrityVersionConflict) PublishConfigurationConflict {
 	var s PublishConfigurationConflict
 	s.SetIntegrityVersionConflict(v)
+	return s
+}
+
+// SetIntegrityWouldOverwrite sets PublishConfigurationConflict to IntegrityWouldOverwrite.
+func (s *PublishConfigurationConflict) SetIntegrityWouldOverwrite(v IntegrityWouldOverwrite) {
+	s.Type = IntegrityWouldOverwritePublishConfigurationConflict
+	s.IntegrityWouldOverwrite = v
+}
+
+// GetIntegrityWouldOverwrite returns IntegrityWouldOverwrite and true boolean if PublishConfigurationConflict is IntegrityWouldOverwrite.
+func (s PublishConfigurationConflict) GetIntegrityWouldOverwrite() (v IntegrityWouldOverwrite, ok bool) {
+	if !s.IsIntegrityWouldOverwrite() {
+		return v, false
+	}
+	return s.IntegrityWouldOverwrite, true
+}
+
+// NewIntegrityWouldOverwritePublishConfigurationConflict returns new PublishConfigurationConflict from IntegrityWouldOverwrite.
+func NewIntegrityWouldOverwritePublishConfigurationConflict(v IntegrityWouldOverwrite) PublishConfigurationConflict {
+	var s PublishConfigurationConflict
+	s.SetIntegrityWouldOverwrite(v)
 	return s
 }
 
@@ -103271,6 +103044,7 @@ type PublishConnectionConflict struct {
 	ConnRevisionConflict     ConnRevisionConflict
 	ConnIssuerTaken          ConnIssuerTaken
 	IntegrityVersionConflict IntegrityVersionConflict
+	IntegrityWouldOverwrite  IntegrityWouldOverwrite
 	PolRevisionConflict      PolRevisionConflict
 	RelRevoked               RelRevoked
 }
@@ -103286,6 +103060,7 @@ const (
 	ConnRevisionConflictPublishConnectionConflict     PublishConnectionConflictType = "conn.revision_conflict"
 	ConnIssuerTakenPublishConnectionConflict          PublishConnectionConflictType = "conn.issuer_taken"
 	IntegrityVersionConflictPublishConnectionConflict PublishConnectionConflictType = "integrity.version_conflict"
+	IntegrityWouldOverwritePublishConnectionConflict  PublishConnectionConflictType = "integrity.would_overwrite"
 	PolRevisionConflictPublishConnectionConflict      PublishConnectionConflictType = "pol.revision_conflict"
 	RelRevokedPublishConnectionConflict               PublishConnectionConflictType = "rel.revoked"
 )
@@ -103318,6 +103093,11 @@ func (s PublishConnectionConflict) IsConnIssuerTaken() bool {
 // IsIntegrityVersionConflict reports whether PublishConnectionConflict is IntegrityVersionConflict.
 func (s PublishConnectionConflict) IsIntegrityVersionConflict() bool {
 	return s.Type == IntegrityVersionConflictPublishConnectionConflict
+}
+
+// IsIntegrityWouldOverwrite reports whether PublishConnectionConflict is IntegrityWouldOverwrite.
+func (s PublishConnectionConflict) IsIntegrityWouldOverwrite() bool {
+	return s.Type == IntegrityWouldOverwritePublishConnectionConflict
 }
 
 // IsPolRevisionConflict reports whether PublishConnectionConflict is PolRevisionConflict.
@@ -103453,6 +103233,27 @@ func (s PublishConnectionConflict) GetIntegrityVersionConflict() (v IntegrityVer
 func NewIntegrityVersionConflictPublishConnectionConflict(v IntegrityVersionConflict) PublishConnectionConflict {
 	var s PublishConnectionConflict
 	s.SetIntegrityVersionConflict(v)
+	return s
+}
+
+// SetIntegrityWouldOverwrite sets PublishConnectionConflict to IntegrityWouldOverwrite.
+func (s *PublishConnectionConflict) SetIntegrityWouldOverwrite(v IntegrityWouldOverwrite) {
+	s.Type = IntegrityWouldOverwritePublishConnectionConflict
+	s.IntegrityWouldOverwrite = v
+}
+
+// GetIntegrityWouldOverwrite returns IntegrityWouldOverwrite and true boolean if PublishConnectionConflict is IntegrityWouldOverwrite.
+func (s PublishConnectionConflict) GetIntegrityWouldOverwrite() (v IntegrityWouldOverwrite, ok bool) {
+	if !s.IsIntegrityWouldOverwrite() {
+		return v, false
+	}
+	return s.IntegrityWouldOverwrite, true
+}
+
+// NewIntegrityWouldOverwritePublishConnectionConflict returns new PublishConnectionConflict from IntegrityWouldOverwrite.
+func NewIntegrityWouldOverwritePublishConnectionConflict(v IntegrityWouldOverwrite) PublishConnectionConflict {
+	var s PublishConnectionConflict
+	s.SetIntegrityWouldOverwrite(v)
 	return s
 }
 
@@ -103969,7 +103770,6 @@ type PublishFlowDefinitionBadRequest struct {
 	EvtInvalid               EvtInvalid
 	FlowdefInvalid           FlowdefInvalid
 	ConnFieldImmutable       ConnFieldImmutable
-	IntegrityModeInvalid     IntegrityModeInvalid
 	SchFetchDenied           SchFetchDenied
 	SchFetchDowngrade        SchFetchDowngrade
 	SchFetchTimeout          SchFetchTimeout
@@ -103997,7 +103797,6 @@ const (
 	EvtInvalidPublishFlowDefinitionBadRequest               PublishFlowDefinitionBadRequestType = "evt.invalid"
 	FlowdefInvalidPublishFlowDefinitionBadRequest           PublishFlowDefinitionBadRequestType = "flowdef.invalid"
 	ConnFieldImmutablePublishFlowDefinitionBadRequest       PublishFlowDefinitionBadRequestType = "conn.field_immutable"
-	IntegrityModeInvalidPublishFlowDefinitionBadRequest     PublishFlowDefinitionBadRequestType = "integrity.mode_invalid"
 	SchFetchDeniedPublishFlowDefinitionBadRequest           PublishFlowDefinitionBadRequestType = "sch.fetch_denied"
 	SchFetchDowngradePublishFlowDefinitionBadRequest        PublishFlowDefinitionBadRequestType = "sch.fetch_downgrade"
 	SchFetchTimeoutPublishFlowDefinitionBadRequest          PublishFlowDefinitionBadRequestType = "sch.fetch_timeout"
@@ -104050,11 +103849,6 @@ func (s PublishFlowDefinitionBadRequest) IsFlowdefInvalid() bool {
 // IsConnFieldImmutable reports whether PublishFlowDefinitionBadRequest is ConnFieldImmutable.
 func (s PublishFlowDefinitionBadRequest) IsConnFieldImmutable() bool {
 	return s.Type == ConnFieldImmutablePublishFlowDefinitionBadRequest
-}
-
-// IsIntegrityModeInvalid reports whether PublishFlowDefinitionBadRequest is IntegrityModeInvalid.
-func (s PublishFlowDefinitionBadRequest) IsIntegrityModeInvalid() bool {
-	return s.Type == IntegrityModeInvalidPublishFlowDefinitionBadRequest
 }
 
 // IsSchFetchDenied reports whether PublishFlowDefinitionBadRequest is SchFetchDenied.
@@ -104282,27 +104076,6 @@ func (s PublishFlowDefinitionBadRequest) GetConnFieldImmutable() (v ConnFieldImm
 func NewConnFieldImmutablePublishFlowDefinitionBadRequest(v ConnFieldImmutable) PublishFlowDefinitionBadRequest {
 	var s PublishFlowDefinitionBadRequest
 	s.SetConnFieldImmutable(v)
-	return s
-}
-
-// SetIntegrityModeInvalid sets PublishFlowDefinitionBadRequest to IntegrityModeInvalid.
-func (s *PublishFlowDefinitionBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
-	s.Type = IntegrityModeInvalidPublishFlowDefinitionBadRequest
-	s.IntegrityModeInvalid = v
-}
-
-// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if PublishFlowDefinitionBadRequest is IntegrityModeInvalid.
-func (s PublishFlowDefinitionBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
-	if !s.IsIntegrityModeInvalid() {
-		return v, false
-	}
-	return s.IntegrityModeInvalid, true
-}
-
-// NewIntegrityModeInvalidPublishFlowDefinitionBadRequest returns new PublishFlowDefinitionBadRequest from IntegrityModeInvalid.
-func NewIntegrityModeInvalidPublishFlowDefinitionBadRequest(v IntegrityModeInvalid) PublishFlowDefinitionBadRequest {
-	var s PublishFlowDefinitionBadRequest
-	s.SetIntegrityModeInvalid(v)
 	return s
 }
 
@@ -104571,6 +104344,7 @@ type PublishFlowDefinitionConflict struct {
 	FlowdefRevisionConflict  FlowdefRevisionConflict
 	ConnIssuerTaken          ConnIssuerTaken
 	IntegrityVersionConflict IntegrityVersionConflict
+	IntegrityWouldOverwrite  IntegrityWouldOverwrite
 	PolRevisionConflict      PolRevisionConflict
 	RelRevoked               RelRevoked
 }
@@ -104586,6 +104360,7 @@ const (
 	FlowdefRevisionConflictPublishFlowDefinitionConflict  PublishFlowDefinitionConflictType = "flowdef.revision_conflict"
 	ConnIssuerTakenPublishFlowDefinitionConflict          PublishFlowDefinitionConflictType = "conn.issuer_taken"
 	IntegrityVersionConflictPublishFlowDefinitionConflict PublishFlowDefinitionConflictType = "integrity.version_conflict"
+	IntegrityWouldOverwritePublishFlowDefinitionConflict  PublishFlowDefinitionConflictType = "integrity.would_overwrite"
 	PolRevisionConflictPublishFlowDefinitionConflict      PublishFlowDefinitionConflictType = "pol.revision_conflict"
 	RelRevokedPublishFlowDefinitionConflict               PublishFlowDefinitionConflictType = "rel.revoked"
 )
@@ -104618,6 +104393,11 @@ func (s PublishFlowDefinitionConflict) IsConnIssuerTaken() bool {
 // IsIntegrityVersionConflict reports whether PublishFlowDefinitionConflict is IntegrityVersionConflict.
 func (s PublishFlowDefinitionConflict) IsIntegrityVersionConflict() bool {
 	return s.Type == IntegrityVersionConflictPublishFlowDefinitionConflict
+}
+
+// IsIntegrityWouldOverwrite reports whether PublishFlowDefinitionConflict is IntegrityWouldOverwrite.
+func (s PublishFlowDefinitionConflict) IsIntegrityWouldOverwrite() bool {
+	return s.Type == IntegrityWouldOverwritePublishFlowDefinitionConflict
 }
 
 // IsPolRevisionConflict reports whether PublishFlowDefinitionConflict is PolRevisionConflict.
@@ -104753,6 +104533,27 @@ func (s PublishFlowDefinitionConflict) GetIntegrityVersionConflict() (v Integrit
 func NewIntegrityVersionConflictPublishFlowDefinitionConflict(v IntegrityVersionConflict) PublishFlowDefinitionConflict {
 	var s PublishFlowDefinitionConflict
 	s.SetIntegrityVersionConflict(v)
+	return s
+}
+
+// SetIntegrityWouldOverwrite sets PublishFlowDefinitionConflict to IntegrityWouldOverwrite.
+func (s *PublishFlowDefinitionConflict) SetIntegrityWouldOverwrite(v IntegrityWouldOverwrite) {
+	s.Type = IntegrityWouldOverwritePublishFlowDefinitionConflict
+	s.IntegrityWouldOverwrite = v
+}
+
+// GetIntegrityWouldOverwrite returns IntegrityWouldOverwrite and true boolean if PublishFlowDefinitionConflict is IntegrityWouldOverwrite.
+func (s PublishFlowDefinitionConflict) GetIntegrityWouldOverwrite() (v IntegrityWouldOverwrite, ok bool) {
+	if !s.IsIntegrityWouldOverwrite() {
+		return v, false
+	}
+	return s.IntegrityWouldOverwrite, true
+}
+
+// NewIntegrityWouldOverwritePublishFlowDefinitionConflict returns new PublishFlowDefinitionConflict from IntegrityWouldOverwrite.
+func NewIntegrityWouldOverwritePublishFlowDefinitionConflict(v IntegrityWouldOverwrite) PublishFlowDefinitionConflict {
+	var s PublishFlowDefinitionConflict
+	s.SetIntegrityWouldOverwrite(v)
 	return s
 }
 
@@ -105354,7 +105155,6 @@ type PublishPolicyBadRequest struct {
 	EvtInvalid               EvtInvalid
 	FlowdefInvalid           FlowdefInvalid
 	ConnFieldImmutable       ConnFieldImmutable
-	IntegrityModeInvalid     IntegrityModeInvalid
 	SchFetchDenied           SchFetchDenied
 	SchFetchDowngrade        SchFetchDowngrade
 	SchFetchTimeout          SchFetchTimeout
@@ -105382,7 +105182,6 @@ const (
 	EvtInvalidPublishPolicyBadRequest               PublishPolicyBadRequestType = "evt.invalid"
 	FlowdefInvalidPublishPolicyBadRequest           PublishPolicyBadRequestType = "flowdef.invalid"
 	ConnFieldImmutablePublishPolicyBadRequest       PublishPolicyBadRequestType = "conn.field_immutable"
-	IntegrityModeInvalidPublishPolicyBadRequest     PublishPolicyBadRequestType = "integrity.mode_invalid"
 	SchFetchDeniedPublishPolicyBadRequest           PublishPolicyBadRequestType = "sch.fetch_denied"
 	SchFetchDowngradePublishPolicyBadRequest        PublishPolicyBadRequestType = "sch.fetch_downgrade"
 	SchFetchTimeoutPublishPolicyBadRequest          PublishPolicyBadRequestType = "sch.fetch_timeout"
@@ -105435,11 +105234,6 @@ func (s PublishPolicyBadRequest) IsFlowdefInvalid() bool {
 // IsConnFieldImmutable reports whether PublishPolicyBadRequest is ConnFieldImmutable.
 func (s PublishPolicyBadRequest) IsConnFieldImmutable() bool {
 	return s.Type == ConnFieldImmutablePublishPolicyBadRequest
-}
-
-// IsIntegrityModeInvalid reports whether PublishPolicyBadRequest is IntegrityModeInvalid.
-func (s PublishPolicyBadRequest) IsIntegrityModeInvalid() bool {
-	return s.Type == IntegrityModeInvalidPublishPolicyBadRequest
 }
 
 // IsSchFetchDenied reports whether PublishPolicyBadRequest is SchFetchDenied.
@@ -105667,27 +105461,6 @@ func (s PublishPolicyBadRequest) GetConnFieldImmutable() (v ConnFieldImmutable, 
 func NewConnFieldImmutablePublishPolicyBadRequest(v ConnFieldImmutable) PublishPolicyBadRequest {
 	var s PublishPolicyBadRequest
 	s.SetConnFieldImmutable(v)
-	return s
-}
-
-// SetIntegrityModeInvalid sets PublishPolicyBadRequest to IntegrityModeInvalid.
-func (s *PublishPolicyBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
-	s.Type = IntegrityModeInvalidPublishPolicyBadRequest
-	s.IntegrityModeInvalid = v
-}
-
-// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if PublishPolicyBadRequest is IntegrityModeInvalid.
-func (s PublishPolicyBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
-	if !s.IsIntegrityModeInvalid() {
-		return v, false
-	}
-	return s.IntegrityModeInvalid, true
-}
-
-// NewIntegrityModeInvalidPublishPolicyBadRequest returns new PublishPolicyBadRequest from IntegrityModeInvalid.
-func NewIntegrityModeInvalidPublishPolicyBadRequest(v IntegrityModeInvalid) PublishPolicyBadRequest {
-	var s PublishPolicyBadRequest
-	s.SetIntegrityModeInvalid(v)
 	return s
 }
 
@@ -105955,6 +105728,7 @@ type PublishPolicyConflict struct {
 	DepConflict              DepConflict
 	ConnIssuerTaken          ConnIssuerTaken
 	IntegrityVersionConflict IntegrityVersionConflict
+	IntegrityWouldOverwrite  IntegrityWouldOverwrite
 	PolRevisionConflict      PolRevisionConflict
 	RelRevoked               RelRevoked
 }
@@ -105969,6 +105743,7 @@ const (
 	DepConflictPublishPolicyConflict              PublishPolicyConflictType = "dep.conflict"
 	ConnIssuerTakenPublishPolicyConflict          PublishPolicyConflictType = "conn.issuer_taken"
 	IntegrityVersionConflictPublishPolicyConflict PublishPolicyConflictType = "integrity.version_conflict"
+	IntegrityWouldOverwritePublishPolicyConflict  PublishPolicyConflictType = "integrity.would_overwrite"
 	PolRevisionConflictPublishPolicyConflict      PublishPolicyConflictType = "pol.revision_conflict"
 	RelRevokedPublishPolicyConflict               PublishPolicyConflictType = "rel.revoked"
 )
@@ -105996,6 +105771,11 @@ func (s PublishPolicyConflict) IsConnIssuerTaken() bool {
 // IsIntegrityVersionConflict reports whether PublishPolicyConflict is IntegrityVersionConflict.
 func (s PublishPolicyConflict) IsIntegrityVersionConflict() bool {
 	return s.Type == IntegrityVersionConflictPublishPolicyConflict
+}
+
+// IsIntegrityWouldOverwrite reports whether PublishPolicyConflict is IntegrityWouldOverwrite.
+func (s PublishPolicyConflict) IsIntegrityWouldOverwrite() bool {
+	return s.Type == IntegrityWouldOverwritePublishPolicyConflict
 }
 
 // IsPolRevisionConflict reports whether PublishPolicyConflict is PolRevisionConflict.
@@ -106108,6 +105888,27 @@ func (s PublishPolicyConflict) GetIntegrityVersionConflict() (v IntegrityVersion
 func NewIntegrityVersionConflictPublishPolicyConflict(v IntegrityVersionConflict) PublishPolicyConflict {
 	var s PublishPolicyConflict
 	s.SetIntegrityVersionConflict(v)
+	return s
+}
+
+// SetIntegrityWouldOverwrite sets PublishPolicyConflict to IntegrityWouldOverwrite.
+func (s *PublishPolicyConflict) SetIntegrityWouldOverwrite(v IntegrityWouldOverwrite) {
+	s.Type = IntegrityWouldOverwritePublishPolicyConflict
+	s.IntegrityWouldOverwrite = v
+}
+
+// GetIntegrityWouldOverwrite returns IntegrityWouldOverwrite and true boolean if PublishPolicyConflict is IntegrityWouldOverwrite.
+func (s PublishPolicyConflict) GetIntegrityWouldOverwrite() (v IntegrityWouldOverwrite, ok bool) {
+	if !s.IsIntegrityWouldOverwrite() {
+		return v, false
+	}
+	return s.IntegrityWouldOverwrite, true
+}
+
+// NewIntegrityWouldOverwritePublishPolicyConflict returns new PublishPolicyConflict from IntegrityWouldOverwrite.
+func NewIntegrityWouldOverwritePublishPolicyConflict(v IntegrityWouldOverwrite) PublishPolicyConflict {
+	var s PublishPolicyConflict
+	s.SetIntegrityWouldOverwrite(v)
 	return s
 }
 
@@ -106781,7 +106582,6 @@ type PublishSchemaBadRequest struct {
 	EvtInvalid               EvtInvalid
 	FlowdefInvalid           FlowdefInvalid
 	ConnFieldImmutable       ConnFieldImmutable
-	IntegrityModeInvalid     IntegrityModeInvalid
 	SchFetchDenied           SchFetchDenied
 	SchFetchDowngrade        SchFetchDowngrade
 	SchFetchTimeout          SchFetchTimeout
@@ -106810,7 +106610,6 @@ const (
 	EvtInvalidPublishSchemaBadRequest               PublishSchemaBadRequestType = "evt.invalid"
 	FlowdefInvalidPublishSchemaBadRequest           PublishSchemaBadRequestType = "flowdef.invalid"
 	ConnFieldImmutablePublishSchemaBadRequest       PublishSchemaBadRequestType = "conn.field_immutable"
-	IntegrityModeInvalidPublishSchemaBadRequest     PublishSchemaBadRequestType = "integrity.mode_invalid"
 	SchFetchDeniedPublishSchemaBadRequest           PublishSchemaBadRequestType = "sch.fetch_denied"
 	SchFetchDowngradePublishSchemaBadRequest        PublishSchemaBadRequestType = "sch.fetch_downgrade"
 	SchFetchTimeoutPublishSchemaBadRequest          PublishSchemaBadRequestType = "sch.fetch_timeout"
@@ -106864,11 +106663,6 @@ func (s PublishSchemaBadRequest) IsFlowdefInvalid() bool {
 // IsConnFieldImmutable reports whether PublishSchemaBadRequest is ConnFieldImmutable.
 func (s PublishSchemaBadRequest) IsConnFieldImmutable() bool {
 	return s.Type == ConnFieldImmutablePublishSchemaBadRequest
-}
-
-// IsIntegrityModeInvalid reports whether PublishSchemaBadRequest is IntegrityModeInvalid.
-func (s PublishSchemaBadRequest) IsIntegrityModeInvalid() bool {
-	return s.Type == IntegrityModeInvalidPublishSchemaBadRequest
 }
 
 // IsSchFetchDenied reports whether PublishSchemaBadRequest is SchFetchDenied.
@@ -107101,27 +106895,6 @@ func (s PublishSchemaBadRequest) GetConnFieldImmutable() (v ConnFieldImmutable, 
 func NewConnFieldImmutablePublishSchemaBadRequest(v ConnFieldImmutable) PublishSchemaBadRequest {
 	var s PublishSchemaBadRequest
 	s.SetConnFieldImmutable(v)
-	return s
-}
-
-// SetIntegrityModeInvalid sets PublishSchemaBadRequest to IntegrityModeInvalid.
-func (s *PublishSchemaBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
-	s.Type = IntegrityModeInvalidPublishSchemaBadRequest
-	s.IntegrityModeInvalid = v
-}
-
-// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if PublishSchemaBadRequest is IntegrityModeInvalid.
-func (s PublishSchemaBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
-	if !s.IsIntegrityModeInvalid() {
-		return v, false
-	}
-	return s.IntegrityModeInvalid, true
-}
-
-// NewIntegrityModeInvalidPublishSchemaBadRequest returns new PublishSchemaBadRequest from IntegrityModeInvalid.
-func NewIntegrityModeInvalidPublishSchemaBadRequest(v IntegrityModeInvalid) PublishSchemaBadRequest {
-	var s PublishSchemaBadRequest
-	s.SetIntegrityModeInvalid(v)
 	return s
 }
 
@@ -107410,6 +107183,7 @@ type PublishSchemaConflict struct {
 	DepConflict              DepConflict
 	ConnIssuerTaken          ConnIssuerTaken
 	IntegrityVersionConflict IntegrityVersionConflict
+	IntegrityWouldOverwrite  IntegrityWouldOverwrite
 	SchAlreadyExists         SchAlreadyExists
 	SchRevisionConflict      SchRevisionConflict
 	PolRevisionConflict      PolRevisionConflict
@@ -107426,6 +107200,7 @@ const (
 	DepConflictPublishSchemaConflict              PublishSchemaConflictType = "dep.conflict"
 	ConnIssuerTakenPublishSchemaConflict          PublishSchemaConflictType = "conn.issuer_taken"
 	IntegrityVersionConflictPublishSchemaConflict PublishSchemaConflictType = "integrity.version_conflict"
+	IntegrityWouldOverwritePublishSchemaConflict  PublishSchemaConflictType = "integrity.would_overwrite"
 	SchAlreadyExistsPublishSchemaConflict         PublishSchemaConflictType = "sch.already_exists"
 	SchRevisionConflictPublishSchemaConflict      PublishSchemaConflictType = "sch.revision_conflict"
 	PolRevisionConflictPublishSchemaConflict      PublishSchemaConflictType = "pol.revision_conflict"
@@ -107455,6 +107230,11 @@ func (s PublishSchemaConflict) IsConnIssuerTaken() bool {
 // IsIntegrityVersionConflict reports whether PublishSchemaConflict is IntegrityVersionConflict.
 func (s PublishSchemaConflict) IsIntegrityVersionConflict() bool {
 	return s.Type == IntegrityVersionConflictPublishSchemaConflict
+}
+
+// IsIntegrityWouldOverwrite reports whether PublishSchemaConflict is IntegrityWouldOverwrite.
+func (s PublishSchemaConflict) IsIntegrityWouldOverwrite() bool {
+	return s.Type == IntegrityWouldOverwritePublishSchemaConflict
 }
 
 // IsSchAlreadyExists reports whether PublishSchemaConflict is SchAlreadyExists.
@@ -107577,6 +107357,27 @@ func (s PublishSchemaConflict) GetIntegrityVersionConflict() (v IntegrityVersion
 func NewIntegrityVersionConflictPublishSchemaConflict(v IntegrityVersionConflict) PublishSchemaConflict {
 	var s PublishSchemaConflict
 	s.SetIntegrityVersionConflict(v)
+	return s
+}
+
+// SetIntegrityWouldOverwrite sets PublishSchemaConflict to IntegrityWouldOverwrite.
+func (s *PublishSchemaConflict) SetIntegrityWouldOverwrite(v IntegrityWouldOverwrite) {
+	s.Type = IntegrityWouldOverwritePublishSchemaConflict
+	s.IntegrityWouldOverwrite = v
+}
+
+// GetIntegrityWouldOverwrite returns IntegrityWouldOverwrite and true boolean if PublishSchemaConflict is IntegrityWouldOverwrite.
+func (s PublishSchemaConflict) GetIntegrityWouldOverwrite() (v IntegrityWouldOverwrite, ok bool) {
+	if !s.IsIntegrityWouldOverwrite() {
+		return v, false
+	}
+	return s.IntegrityWouldOverwrite, true
+}
+
+// NewIntegrityWouldOverwritePublishSchemaConflict returns new PublishSchemaConflict from IntegrityWouldOverwrite.
+func NewIntegrityWouldOverwritePublishSchemaConflict(v IntegrityWouldOverwrite) PublishSchemaConflict {
+	var s PublishSchemaConflict
+	s.SetIntegrityWouldOverwrite(v)
 	return s
 }
 
@@ -131822,7 +131623,6 @@ type UpdateProjectBadRequest struct {
 	// Type selects the active sum variant, switch on this field.
 	Type                    UpdateProjectBadRequestType
 	EvtInvalid              EvtInvalid
-	IntegrityModeInvalid    IntegrityModeInvalid
 	ProjMissingID           ProjMissingID
 	ProjNameInvalid         ProjNameInvalid
 	ProjPasswordHashInvalid ProjPasswordHashInvalid
@@ -131835,7 +131635,6 @@ type UpdateProjectBadRequestType string
 // Possible values for UpdateProjectBadRequestType.
 const (
 	EvtInvalidUpdateProjectBadRequest              UpdateProjectBadRequestType = "evt.invalid"
-	IntegrityModeInvalidUpdateProjectBadRequest    UpdateProjectBadRequestType = "integrity.mode_invalid"
 	ProjMissingIDUpdateProjectBadRequest           UpdateProjectBadRequestType = "proj.missing_id"
 	ProjNameInvalidUpdateProjectBadRequest         UpdateProjectBadRequestType = "proj.name_invalid"
 	ProjPasswordHashInvalidUpdateProjectBadRequest UpdateProjectBadRequestType = "proj.password_hash_invalid"
@@ -131845,11 +131644,6 @@ const (
 // IsEvtInvalid reports whether UpdateProjectBadRequest is EvtInvalid.
 func (s UpdateProjectBadRequest) IsEvtInvalid() bool {
 	return s.Type == EvtInvalidUpdateProjectBadRequest
-}
-
-// IsIntegrityModeInvalid reports whether UpdateProjectBadRequest is IntegrityModeInvalid.
-func (s UpdateProjectBadRequest) IsIntegrityModeInvalid() bool {
-	return s.Type == IntegrityModeInvalidUpdateProjectBadRequest
 }
 
 // IsProjMissingID reports whether UpdateProjectBadRequest is ProjMissingID.
@@ -131890,27 +131684,6 @@ func (s UpdateProjectBadRequest) GetEvtInvalid() (v EvtInvalid, ok bool) {
 func NewEvtInvalidUpdateProjectBadRequest(v EvtInvalid) UpdateProjectBadRequest {
 	var s UpdateProjectBadRequest
 	s.SetEvtInvalid(v)
-	return s
-}
-
-// SetIntegrityModeInvalid sets UpdateProjectBadRequest to IntegrityModeInvalid.
-func (s *UpdateProjectBadRequest) SetIntegrityModeInvalid(v IntegrityModeInvalid) {
-	s.Type = IntegrityModeInvalidUpdateProjectBadRequest
-	s.IntegrityModeInvalid = v
-}
-
-// GetIntegrityModeInvalid returns IntegrityModeInvalid and true boolean if UpdateProjectBadRequest is IntegrityModeInvalid.
-func (s UpdateProjectBadRequest) GetIntegrityModeInvalid() (v IntegrityModeInvalid, ok bool) {
-	if !s.IsIntegrityModeInvalid() {
-		return v, false
-	}
-	return s.IntegrityModeInvalid, true
-}
-
-// NewIntegrityModeInvalidUpdateProjectBadRequest returns new UpdateProjectBadRequest from IntegrityModeInvalid.
-func NewIntegrityModeInvalidUpdateProjectBadRequest(v IntegrityModeInvalid) UpdateProjectBadRequest {
-	var s UpdateProjectBadRequest
-	s.SetIntegrityModeInvalid(v)
 	return s
 }
 

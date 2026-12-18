@@ -12,7 +12,6 @@ content:
         - $ref: '../../../components/schemas/errors/evt-invalid.yaml'
         - $ref: '../../../components/schemas/errors/flowdef-invalid.yaml'
         - $ref: '../../../components/schemas/errors/conn-field_immutable.yaml'
-        - $ref: '../../../components/schemas/errors/integrity-mode_invalid.yaml'
         - $ref: '../../../components/schemas/errors/sch-fetch_denied.yaml'
         - $ref: '../../../components/schemas/errors/sch-fetch_downgrade.yaml'
         - $ref: '../../../components/schemas/errors/sch-fetch_timeout.yaml'
@@ -36,7 +35,6 @@ content:
           evt.invalid: '../../../components/schemas/errors/evt-invalid.yaml'
           flowdef.invalid: '../../../components/schemas/errors/flowdef-invalid.yaml'
           conn.field_immutable: '../../../components/schemas/errors/conn-field_immutable.yaml'
-          integrity.mode_invalid: '../../../components/schemas/errors/integrity-mode_invalid.yaml'
           sch.fetch_denied: '../../../components/schemas/errors/sch-fetch_denied.yaml'
           sch.fetch_downgrade: '../../../components/schemas/errors/sch-fetch_downgrade.yaml'
           sch.fetch_timeout: '../../../components/schemas/errors/sch-fetch_timeout.yaml'
@@ -66,8 +64,6 @@ content:
         $ref: '../../../components/examples/errors/flowdef-invalid.yaml'
       conn.field_immutable:
         $ref: '../../../components/examples/errors/conn-field_immutable.yaml'
-      integrity.mode_invalid:
-        $ref: '../../../components/examples/errors/integrity-mode_invalid.yaml'
       sch.fetch_denied:
         $ref: '../../../components/examples/errors/sch-fetch_denied.yaml'
       sch.fetch_downgrade:
