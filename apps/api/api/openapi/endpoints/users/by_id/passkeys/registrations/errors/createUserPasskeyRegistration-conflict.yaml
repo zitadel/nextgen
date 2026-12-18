@@ -6,13 +6,17 @@ content:
       oneOf:
         - $ref: '../../../../../../components/schemas/errors/att-already_handed_off.yaml'
         - $ref: '../../../../../../components/schemas/errors/att-invalid_state.yaml'
+        - $ref: '../../../../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
       discriminator:
         propertyName: code
         mapping:
           att.already_handed_off: '../../../../../../components/schemas/errors/att-already_handed_off.yaml'
           att.invalid_state: '../../../../../../components/schemas/errors/att-invalid_state.yaml'
+          att.unmet_authentication_requirements: '../../../../../../components/schemas/errors/att-unmet_authentication_requirements.yaml'
     examples:
       att.already_handed_off:
         $ref: '../../../../../../components/examples/errors/att-already_handed_off.yaml'
       att.invalid_state:
         $ref: '../../../../../../components/examples/errors/att-invalid_state.yaml'
+      att.unmet_authentication_requirements:
+        $ref: '../../../../../../components/examples/errors/att-unmet_authentication_requirements.yaml'
