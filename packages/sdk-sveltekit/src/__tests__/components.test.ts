@@ -29,6 +29,11 @@ describe("@zitadel/sdk-sveltekit/components", () => {
     expect(entry.userStore).toBe(ui.userStore);
   });
 
+  it("re-exports signIn and signOut from the UI SDK, not a copy", () => {
+    expect(entry.signIn).toBe(ui.signIn);
+    expect(entry.signOut).toBe(ui.signOut);
+  });
+
   it("exports nothing besides the widgets and the helpers", () => {
     expect(Object.keys(entry).sort()).toEqual([
       "ZitadelLogin",
@@ -39,6 +44,8 @@ describe("@zitadel/sdk-sveltekit/components", () => {
       "businessLocales",
       "configureZitadel",
       "sessionStore",
+      "signIn",
+      "signOut",
       "useMyAccessTokens",
       "useMyConsents",
       "useMyIdentityLinks",

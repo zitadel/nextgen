@@ -71,9 +71,8 @@ The widgets are **browser** components. In SvelteKit, mount them in a
   server and during hydration it is `loading`, which is unknown, not signed out,
   and its `error` status means no answer yet, so never redirect to sign-in on
   `error` and keep no auth state of your own. A sign-out in place updates every
-  component by itself: the stock session and logout components fire their
-  sign-out event after the server cleared the session, and the hook reads again
-  on it. It does not read again on the flow-complete event, which fires before
+  component by itself: the hook shares the session with `signOut()` and the stock session and logout
+  components, so it shows their sign-out without another read. It does not read again on the flow-complete event, which fires before
   the sign-in is exchanged for the session cookie; an app that completes a
   sign-in in place and exchanges the handoff itself calls `refresh` once its
   exchange is done. It reads the project that `configureZitadel()` set up in
@@ -174,7 +173,7 @@ Each widget event reaches the callback in the last column, which receives the ev
 <ZitadelLogin {project} theme="light" onFlowComplete={(detail) => track(detail)} />
 ```
 
-When your callback for `zitadel-flow-complete`, `zitadel-flow-redirect` or `zitadel-signout` returns a promise, the widget waits for it to settle (up to two seconds) before it navigates.
+When your callback for `zitadel-flow-complete` or `zitadel-flow-redirect` returns a promise, the widget waits for it to settle (up to two seconds) before it navigates. Nothing waits for a `zitadel-signout` callback, because that event carries no `waitUntil`.
 
 ## Read these, don't guess
 
@@ -196,6 +195,9 @@ The public exports are `ZitadelLogin`, `ZitadelLogout`, `ZitadelSession`,
 
 ## Gotchas
 
+- **Signing in and out from your own UI.** Call `signIn()` and `signOut()`, the plain functions the
+  SDK exports beside its session read, from an event handler in the browser. They are not hooks. Do
+  not build the login URL or call the sessions API by hand. The README has the options.
 - **Server rendering.** If your app renders on the server, mount the widget on the client only, after hydration, or pass `projectId` and `proxyPath` to the `ZitadelLogin` wrapper as strings (it writes them as the `project-id` and `proxy-path` attributes; use those hyphenated names only on a raw `<zitadel-login>` element), because a widget that starts before its configuration arrives shows an error instead of the flow.
 - **Production SPA deployment is not yet supported.** The same-origin proxy path
   must come from your hosting platform (see ADR 036 and zitadel/nextgen#560).

@@ -396,9 +396,9 @@ func TestAccessTokenSearchesWithinItsScopes(t *testing.T) {
 	status, body = bearerCall(t, token("project.read", "user.read"), http.MethodPost, search, users)
 	require.Equal(t, http.StatusOK, status, body)
 
-	status, body = bearerCall(t, token("project.read", "user.read"), http.MethodPost, search, `{"query":"abc","types":["user","idp"]}`)
+	status, body = bearerCall(t, token("project.read", "user.read"), http.MethodPost, search, `{"query":"abc","types":["user","connection"]}`)
 	require.Equal(t, http.StatusForbidden, status, body)
-	assert.Contains(t, body, "idp.read")
+	assert.Contains(t, body, "connection.read")
 
 	status, body = bearerCall(t, token("user.read"), http.MethodPost, search, users)
 	require.Equal(t, http.StatusForbidden, status, body)

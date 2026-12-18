@@ -205,22 +205,27 @@ describe("toZitadelError", () => {
 
   it("maps a request that got no response to E_NETWORK", () => {
     const err = new UnavailableError(
-      "GET http://localhost:8080/idps got no response (ECONNREFUSED)",
+      "GET http://localhost:8080/connections got no response (ECONNREFUSED)",
       {
-        url: "http://localhost:8080/idps",
+        url: "http://localhost:8080/connections",
         why: "unreachable",
       },
     );
     const result = toZitadelError(err);
     expect(result.code).toBe("E_NETWORK");
     expect(result.exitCode).toBe(4);
-    expect(result.message).toBe("GET http://localhost:8080/idps got no response (ECONNREFUSED)");
-    expect(result.details).toEqual({ url: "http://localhost:8080/idps", reason: "unreachable" });
+    expect(result.message).toBe(
+      "GET http://localhost:8080/connections got no response (ECONNREFUSED)",
+    );
+    expect(result.details).toEqual({
+      url: "http://localhost:8080/connections",
+      reason: "unreachable",
+    });
   });
 
   it("maps a request that timed out to E_NETWORK", () => {
     const err = new UnavailableError("GET … timed out", {
-      url: "http://localhost:8080/idps",
+      url: "http://localhost:8080/connections",
       why: "timeout",
     });
     expect(toZitadelError(err).code).toBe("E_NETWORK");
@@ -228,15 +233,18 @@ describe("toZitadelError", () => {
 
   it("maps a response whose body could not be read to E_NETWORK", () => {
     const err = new UnavailableError(
-      "GET http://localhost:8080/idps answered 200, but its body could not be read",
+      "GET http://localhost:8080/connections answered 200, but its body could not be read",
       {
-        url: "http://localhost:8080/idps",
+        url: "http://localhost:8080/connections",
         why: "unreadable",
       },
     );
     const result = toZitadelError(err);
     expect(result.code).toBe("E_NETWORK");
-    expect(result.details).toEqual({ url: "http://localhost:8080/idps", reason: "unreadable" });
+    expect(result.details).toEqual({
+      url: "http://localhost:8080/connections",
+      reason: "unreadable",
+    });
   });
 
   it("does not guess a network failure from a TypeError's message", () => {
@@ -412,8 +420,8 @@ describe("toZitadelError", () => {
   it("refuses a connection that left endpoints out as E_VALIDATION", () => {
     const err = responseFailure(
       400,
-      "http://localhost:8140/idps?project_id=p",
-      { code: "idp.endpoints_partial", details: { details: { missing: ["token_endpoint"] } } },
+      "http://localhost:8140/connections?project_id=p",
+      { code: "conn.endpoints_partial", details: { details: { missing: ["token_endpoint"] } } },
       "Bad Request",
     );
 

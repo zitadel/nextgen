@@ -29,6 +29,14 @@ var PasskeyRelyingParty = virtualwebauthn.RelyingParty{
 // The user factor alone would only identify the user, which enrols nothing.
 func (h *Harness) RegisterPasskey(t testing.TB, projectID, userID, passkeyName string) {
 	t.Helper()
+	h.RegisterPasskeyCredential(t, projectID, userID, passkeyName)
+}
+
+// RegisterPasskeyCredential is [Harness.RegisterPasskey], and returns the
+// virtual authenticator and the credential it registered, for a test that
+// signs in with the passkey afterwards.
+func (h *Harness) RegisterPasskeyCredential(t testing.TB, projectID, userID, passkeyName string) (virtualwebauthn.Authenticator, virtualwebauthn.Credential) {
+	t.Helper()
 
 	svc := h.EnsureAuthAttemptService(t)
 	rp := PasskeyRelyingParty
@@ -81,4 +89,5 @@ func (h *Harness) RegisterPasskey(t testing.TB, projectID, userID, passkeyName s
 		},
 	})
 	require.NoError(t, err)
+	return authenticator, credential
 }
