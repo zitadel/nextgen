@@ -16,7 +16,9 @@ name: artifacts
 #   The release neither waits for these checks nor turns red when one fails,
 #   and release-publish.yml is not involved. A release published right
 #   after the npm publish waits, in each install, for its platform packages
-#   to reach the registry.
+#   to reach the registry. Any other published GitHub Release (its tag not
+#   `v<version>`, such as one a coding agent publishes to host demo media)
+#   ships nothing: every job skips and no issue opens.
 #
 # The start, published, target and report jobs run the scripts without an install:
 # they and the modules they import take only Node built-ins.
@@ -72,6 +74,7 @@ env:
 
 jobs:
   target:
+    if: ${{ github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
