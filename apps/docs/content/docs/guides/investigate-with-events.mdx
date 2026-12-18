@@ -217,13 +217,13 @@ npx @zitadel/cli@latest event list --filter event_type=policy.updated --fields o
   2026-11-30T19:54:20.093Z   password   {"min_length":16}   req_01M8Q0BHHWZ04Y7AFMHN1E2C7G
 ```
 
-A `deploy` authenticates with the project secret, so its events name no person: their `actor_type` is `service`. The release names the change instead: its message and the commit it was built from. List the deployments with why each happened:
+A `deploy` authenticates with the project secret, so its events name no person: their `actor_type` is `service`. The live configuration names the change instead: its message and the commit it came from.
 
 ```sh
-npx @zitadel/cli@latest deployment list --fields metadata.reason,metadata.message,deployed_at
+npx @zitadel/cli@latest api getConfiguration
 ```
 
-Then read the release a deployment made live with `release get <release-id>`: `metadata.git_sha` is the commit, and `git log` names its author. [Deploy](/docs/guides/deploy#read-the-deployment-history) shows the history and how to roll a change back.
+`git_sha` is the commit, and `git log` names its author. [Deploy](/docs/guides/deploy#find-who-changed-what) shows how to roll a change back.
 
 ## Check it works
 

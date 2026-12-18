@@ -1,0 +1,36 @@
+---
+title: Deploys and revisions
+description: What a deploy makes live, how revisions keep what users run stable, and how to roll back by deploying earlier files.
+---
+
+A deploy makes the files in `.zitadel/` what your project serves on its primary [origins](/docs/concepts/origins-and-previews). It is how an edit to your configuration reaches users. The [deploy guide](/docs/guides/deploy) has the commands.
+
+## One step, all or nothing
+
+`zitadel deploy` sends every file in `.zitadel/` at once. The project then serves all of them, or the deploy fails and the project serves what it served before. A login flow and the schema it names therefore always go live together.
+
+A deploy never removes a resource: a file you removed stays served, and an application or connection added through the API or the console stays as it is. Remove a resource through the API, or its own command where there is one, such as `zitadel connection remove`.
+
+A deploy is refused only for what is wrong with the files it saves: a document that is not valid, or a reference that does not resolve or does not fit. What it leaves wrong with a resource it does not save comes back as a warning, and `deploy --strict` refuses on those too.
+
+A deploy also records a message saying why, the commit the files came from (`git_sha`), and whether the files had uncommitted changes (`git_dirty`).
+
+## Revisions
+
+Each schema, login flow, policy, identity provider connection, application, branding and OAuth setting has revisions. A revision never changes. When you deploy a file, the server compares it with the project's recent revisions of the same resource: a match reuses that revision, and new content gets a new one. A policy is compared with its newest revision only, so a policy changed back gets a new revision with the same rules.
+
+What the project serves as a whole has a version, such as `dep_01KX3RG8A7F0N9WD3P2E4YM5C2`. Every save that changes what the project serves, a deploy or a change through the API or the console, makes a new version. Deploying unchanged files keeps the version and changes nothing.
+
+Users keep the schema revision they were created with until you [migrate them](/docs/guides/migrate-user-schema).
+
+## What a running sign-in sees
+
+A sign-in stays on the configuration it started with, even if a deploy lands meanwhile. The next sign-in gets the new configuration. A request with no origin, such as the CLI's or your backend's, and the console get what the primary origins serve. Before the first deploy they are refused (`rel.no_default`).
+
+A deploy freezes the project's [variables](/docs/concepts/repo-config#variables) with it. A changed variable reaches users with the next deploy.
+
+## Rollback
+
+Your repository holds the history. To roll back, deploy the earlier files, for example after `git revert`. Because matching content reuses its revision, the project serves the same revisions it served then, under a new version, and the same rules for a policy. A resource added since stays served, because a deploy removes nothing. A rollback changes only configuration: users keep their data and schema revision.
+
+Every origin of a project shares the same users and sessions. Users that must stay apart, such as staging's, belong in a second project: a separate [environment](/docs/concepts/repo-config#environments).

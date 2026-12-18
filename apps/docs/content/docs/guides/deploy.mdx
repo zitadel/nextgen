@@ -1,24 +1,24 @@
 ---
 title: Deploy
-description: Build a release from your local Zitadel configuration, deploy it to your primary origins, check it is live, roll it back, and read the deployment history.
+description: Deploy your local Zitadel configuration to your primary origins, check it is live, roll it back, and find who changed what.
 ---
 
-`.zitadel/schemas/*.json`, `.zitadel/flows/*.json`, `.zitadel/policies/*.json`, `.zitadel/branding/`, `.zitadel/applications/` and `.zitadel/oauth/` are the source of truth for your project's user schemas, login flows, policies, branding, [declared Applications](/docs/guides/connect-website-backend) and [OAuth authorization server](/docs/guides/enable-oauth) switch. Edit them, then publish with `deploy`. It builds the files into one immutable release, a snapshot of `.zitadel/`, and makes it live on your project's primary origins.
+`.zitadel/schemas/*.json`, `.zitadel/flows/*.json`, `.zitadel/policies/*.json`, `.zitadel/branding/`, `.zitadel/applications/` and `.zitadel/oauth/` are the source of truth for your project's user schemas, login flows, policies, branding, [declared Applications](/docs/guides/connect-website-backend) and [OAuth authorization server](/docs/guides/enable-oauth) switch. Edit them, then publish with `deploy`. It makes the files what your project's primary origins serve, in one step.
 
 [Edit the login flow](/docs/guides/edit-login-flow) walks through the common edits: a new field, the order of fields, a new step, and a second flow selected by name.
 
-A **primary origin** is a URL your app is served from, such as `https://app.acme.com`. `project create` registers the origins you pass it as primary ones, and `origin add <url> --kind primary` adds more. Preview origins, for pull-request builds, are a separate kind.
+A **primary origin** is a URL your app is served from, such as `https://app.acme.com`. `project create` registers the origins you pass it as primary ones, and `origin add <url> --kind primary` adds more.
 
 ## Before you start
 
 - **A project from `project create`** ([Quickstart](/docs/get-started/quickstart)). `project create` writes the server, project and credentials `deploy` reads to `.env.development.local`, and the project secret to `.env.local` and `.zitadel/secret` ([Configuration as code](/docs/concepts/repo-config)).
-- **A git checkout.** `deploy` diffs `.zitadel/` against the commit the live release was built from. Commit `.zitadel/` before the first deploy.
+- **A git checkout.** `deploy` diffs `.zitadel/` against the commit the live configuration was deployed from. Commit `.zitadel/` before the first deploy.
 - **A primary origin.** `npx @zitadel/cli@latest origin list` shows each origin's `kind`. `deploy` needs one `primary`.
 - **A healthy project.** `npx @zitadel/cli@latest doctor` verifies the local runtime and project state. For a local project, run these from the directory you ran `start` in ([Run Zitadel locally](/docs/guides/local-runtime)).
 
 ## Deploy your configuration
 
-Preview first. `--dry-run` validates the configuration, prints the git diff against the live release, and writes nothing.
+Preview first. `--dry-run` validates the configuration, prints the git diff against the live configuration, and writes nothing.
 
 ```sh
 npx @zitadel/cli@latest deploy --dry-run
@@ -29,145 +29,86 @@ It ends with `Would deploy <n> resources (dry run)`
 Then deploy:
 
 ```sh
-npx @zitadel/cli@latest deploy -m "<why this release changes>"
+npx @zitadel/cli@latest deploy -m "<what this deploy changes>"
 ```
 
-`-m` records why on the release and the deployment ([Messages](#messages)). A non-interactive run, such as CI, fails without it unless a pull request title or a clean git commit supplies one. A release carries a content digest, so re-running `deploy` on unchanged configuration returns the same release.
+The server saves the files and makes them live in one step: your project saves all of them, or the deploy fails and the project serves what it served before. A deploy never removes what `.zitadel/` does not hold: an application or connection added through the API or the console stays.
 
-On success it prints how many resources the release pins (includes), then the start of its digest and each origin it went live on:
+`-m` records why with what the project serves ([Messages](#messages)). A non-interactive run, such as CI, fails without it unless a pull request title or a clean git commit supplies one. What the project serves has a version, and every save that changes it makes a new one, so re-running `deploy` on unchanged configuration keeps the same version and changes nothing.
+
+On success it prints how many resources it deployed, then the version and each origin it went live on:
 
 ```text
 Deployed <n> resources
-Release sha256:<first 12 digits> is now live on <origin>.
+Version dep_<id> is now live on <origin>.
 ```
 
-The full digest is `content_hash` in the `--json` envelope.
+Under `--json` the result is one envelope on stdout. `data` carries `version`, `changed`, `resources`, `origins`, `warnings` and `diff`, and `data.next_commands` suggests committing `.zitadel/` when it has uncommitted changes. `diff.files` lists each changed file with its `status` and its `patch`, the file's part of the diff. It is `null` when there is nothing to diff against yet, such as before the first deploy, and `diff.note` says why.
 
-Under `--json` the result is one envelope on stdout. `data` carries `release_id`, `content_hash`, `deployment_id`, `resources`, `origins` and `diff`, and `data.next_commands` suggests `deployment list`. `diff.files` lists each changed file with its `status` and its `patch`, the file's part of the diff. It is `null` when there is nothing to diff against yet, such as before the first deploy, and `diff.note` says why.
+`warnings` lists what went wrong without stopping the deploy, such as uncommitted `.zitadel/` changes (the project records its commit as approximate, `git_dirty`, and the next `deploy --dry-run` shows no diff until you deploy from a committed tree), non-blocking guidance on your flows, or what the saved files leave wrong with a resource the deploy does not save, such as another flow that no longer collects a field a changed schema requires. `data.warnings` lists the last kind as `{resource, rule, field?, message}`. The deploy still happened. Fix each cause and deploy again before you report success, or pass `--strict` to refuse the deploy on them.
 
-`warnings` lists what went wrong without stopping the deploy, such as uncommitted `.zitadel/` changes (the release records its commit as approximate, and the next `deploy --dry-run` shows no diff until a release is built from a committed tree) or non-blocking guidance on your flows. The deploy still happened. Fix each cause and deploy again before you report success.
+When a resource the deploy saves was changed through the API or the console since your files last saved it, `deploy` names it and asks before it overwrites the change. A non-interactive run refuses with `E_CONFIRMATION_REQUIRED`. Copy the change into your files when it should stay, or pass `--force` to overwrite it.
 
-When the release would leave existing users unable to sign in, such as users who lack the identifier the login flow now looks them up by, `deploy` lists them and asks before it deploys. A non-interactive run, `deploy --dry-run` included, refuses with `E_CONFIRMATION_REQUIRED`. Migrate the users first, or pass `--force` to deploy anyway.
+When the change would leave existing users unable to sign in, such as users who lack the identifier the login flow now looks them up by, `deploy` lists them and asks before it deploys. A non-interactive run, `deploy --dry-run` included, refuses with `E_CONFIRMATION_REQUIRED`. Migrate the users first, or pass `--force` to deploy anyway.
 
 Keep `zitadel.json` and `.zitadel/**` in source control, and `.zitadel/local/**` out of it.
 
 ### Policies
 
-A policy file, `.zitadel/policies/<policy>.json`, holds the settings of one policy. `project create` writes two: `password.json`, the password policy, and `sign_up.json`, the sign-up policy. Policies ship in the same release as your schemas, flows and branding: edit the file, then run `deploy --dry-run` and `deploy`, or `preview` on a pull request. The server publishes a new revision of a policy only when its config changed, and the release pins it.
+A policy file, `.zitadel/policies/<policy>.json`, holds the settings of one policy. `project create` writes two: `password.json`, the password policy, and `sign_up.json`, the sign-up policy. Policies deploy with your schemas, flows and branding: edit the file, then run `deploy --dry-run` and `deploy`. The server publishes a new revision of a policy only when its config changed.
 
-A test file beside a policy, `<policy>.test.json`, is never part of a release. `zitadel policy test` runs its cases against the server: see [Test a policy](/docs/guides/test-policies).
+A test file beside a policy, `<policy>.test.json`, is never deployed. `zitadel policy test` runs its cases against the server: see [Test a policy](/docs/guides/test-policies).
 
 ### Check that it is live
 
 ```sh
-npx @zitadel/cli@latest deployment list --live
+npx @zitadel/cli@latest api getConfiguration
 ```
 
-Your origin appears in the `origins` column. The terminal output of `deploy` shows only the digest, so to match a row's `release_id`, run `deploy --json` and compare it with `data.release_id`. Reload your app to see the change on the sign-in itself.
+It answers the `version` your primary origins serve, when it was saved (`applied_at`), its `message`, `git_sha` and `git_dirty`, each resource's revision, and the `origins` that serve it. Your origin appears in `origins`, and `version` matches `data.version` of `deploy --json`. Reload your app to see the change on the sign-in itself.
 
 ### Recover from a refusal
 
 `deploy` refuses before it uploads anything, or stops with a conflict. Each error names its fix in `hint`, and most also in `next_commands`.
 
 - `E_VALIDATION`, "The project has no primary origin to deploy to": run `origin add <url> --kind primary` with your app's URL, then deploy. If the hint says the issuer is held as a preview origin, an older CLI registered its URL that way. Run the commands the hint names. For the project setup recorded, that is `doctor --fix`, which asks first (non-interactive, add `--force`). For another project, it is `origin rm <url> --force`, then `origin add <url> --kind primary`.
-- `E_VALIDATION`, "A deploy needs a message in non-interactive mode": pass `-m "<why this release changes>"`.
+- `E_VALIDATION`, "A deploy needs a message in non-interactive mode": pass `-m "<what this deploy changes>"`.
 - `E_VALIDATION`, "Configuration validation failed (N issues)": the configuration breaks a rule ([What deploy checks](#what-deploy-checks-before-it-publishes)). Each issue names its file; with `--json`, `details.issues` lists `{rule, path, steps?, message}`. Fix the files it names, then run `deploy --dry-run`.
-- `E_CONFLICT`, "Another deploy changed the targets since this one was prepared": run `deployment list --live` to see it, then run `deploy` again.
-- `E_CONFLICT`, "This content was already released as `<release>`, which is revoked": a revoked release can never be served again. Change the configuration so it builds a new release, then deploy.
+- `E_VALIDATION`, "Not deployed. It would break:": the server refused what the files save, and lists each failure on its own line as `<kind>/<handle> <field>: <reason> (<rule>)`; with `--json`, `details.failures` lists `{resource, rule, field?, message}`. A refusal is only ever for what is wrong with the files the deploy saves. Fix them, then run `deploy` again.
+- `E_CONFLICT`, "Another save changed what the project serves since this deploy was prepared": `deploy` compared your files with what was live, and something else went live before it finished, so it changed nothing. `details.current_version` is the version the project serves now. Run `deploy --dry-run` to see what changed, then run `deploy` again.
 
 ## Roll back a deploy
 
-Undo the last deploy by deploying the release before it:
+Your files are the history. To undo a deploy, revert the commit that changed `.zitadel/`, then deploy:
 
 ```sh
-npx @zitadel/cli@latest deployment rollback
+git revert <commit>
+npx @zitadel/cli@latest deploy -m "Revert <what the commit changed>"
 ```
 
-It asks first. Add `--force` when non-interactive and `-m "<why>"` to record the reason. `--dry-run` prints "Would roll back deployment `<deployment id>` (dry run)" and changes nothing. To restore a specific deployment, pass its ID from `deployment list`.
+The server reuses a revision whose content matches one of the project's recent revisions of the same resource. So deploying the earlier files serves the earlier revisions again, under a new `version`. A policy is the exception: it reuses only its newest revision, so a policy changed back gets a new revision with the same rules. A resource the commit added stays live after the revert, because a deploy never removes one: remove it through the API, or its own command where there is one, such as `zitadel connection remove`.
 
-It prints `Rolled back to <release id>` and the origins it is live on, then a table of the revisions that release pins (`kind`, `handle`, `revision_id`). A revision is one immutable version of a schema, flow or branding resource. The `schema` row is the revision new registrations use. With `--json`, `data` carries `deployment_id`, `release_id`, `rolled_back_to`, `origins` and `pointers`.
+A rollback restores configuration, not user data. Users keep the schema revision and attributes they have, including users you migrated to a newer revision.
 
-A rollback restores every origin that deployment froze, including listed ones the live deployment left out, which serve its release again. A primary origin it leaves out refuses sign-in until the next `deploy`. Both `deployment rollback` and the console name these origins first.
+## Find who changed what
 
-A rollback restores configuration, not user data. Users keep the schema revision and attributes they have, including users you migrated to a newer revision. Your files in `.zitadel/` stay as they are, so the next `deploy` builds from them again. With only one deployment, it stops with `E_VALIDATION`: "There is no earlier deployment to roll back to". With none, the message is "There is no deployment to roll back".
-
-## Read the deployment history
-
-List the deployments, newest first, with what made each one and why:
-
-```sh
-npx @zitadel/cli@latest deployment list --fields metadata.reason,metadata.message,deployed_at
-```
-
-```text
-  reason     message                                       deployed_at
- ───────────────────────────────────────────────────────────────────────────────
-  rollback   Keep 15 characters until support is briefed   2026-11-30T19:55:09Z
-  deploy     Require 16-character passwords                2026-11-30T19:54:20Z
-  deploy     Default configuration                         2026-11-30T19:52:06Z
-```
-
-`reason` is the command that made the deployment, and `message` is its `-m` ([Messages](#messages)). To see which commit a change came from, read the deployment's release:
-
-```sh
-npx @zitadel/cli@latest release get <release-id>
-```
-
-Take the release ID from `release_id` in `deployment list --json`. It prints the release's `message`, `git_sha`, the commit it was built from, and `git_dirty`, `true` when `.zitadel/` had uncommitted changes, then the revisions it pins. With `--json` they are under `data.metadata`. A release built with the project secret, as `deploy` does, has `created_by_type` `service` and no `created_by`: `git log` on `git_sha` names who made the change. The project's events record each deploy too ([Find out who changed the configuration](/docs/guides/investigate-with-events#find-out-who-changed-the-configuration)).
-
-
-## Releases, deployments and rollback
-
-- A **release** is an immutable snapshot of `.zitadel/`, identified by a `rel_` ID and a content digest. `release create` builds one without deploying it. `release revoke` stops it from ever being served again.
-- A **deployment** makes a release live on a set of origins. `deploy` creates one to every primary origin, so you never name primary origins one by one. `deployment create --release <id>` deploys an existing release.
-- `deployment list` shows the history, newest first, and `deployment get <id>` reads one. For `deployment rollback`, see [Roll back a deploy](#roll-back-a-deploy).
+`git log -- .zitadel` lists each change to your configuration, with its author and message. `api getConfiguration` names the commit (`git_sha`) and the `message` of the deploy that made the live configuration live; a revert deploy names the revert. A deploy authenticates with the project secret, so the project's events name no person: `git log` on `git_sha` does ([Find out who changed the configuration](/docs/guides/investigate-with-events#find-out-who-changed-the-configuration)).
 
 ## Messages
 
-`deploy -m` and `preview -m` record a short summary on the release and on the deployment. Without `-m`, both use the first that applies:
+`deploy -m` records a short summary with what the project serves. Without `-m`, it uses the first that applies:
 
 - the title of the pull request, on a GitHub pull request build;
 - Vercel's commit message, on a Vercel build;
 - the subject of the current git commit, when there are no uncommitted changes.
 
-With none of these, a non-interactive `deploy` fails without `-m`. Record why a rollback happened with `deployment rollback -m`. A release keeps the message of the run that first built its content. When a pull request's `preview` built it, the `deploy` after merge reuses that release and records its message on the deployment only.
+With none of these, a non-interactive `deploy` fails without `-m`. A deploy that changes nothing records nothing, so the live configuration keeps the message it was deployed with.
 
 ## Deploy from GitHub Actions
 
-Run `preview` on pull requests and `deploy` on pushes to the main branch. `preview` deploys the release to the pull request's preview URL for a limited time (`--ttl`). Set `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET` to the values `project create` wrote to your env files, as repository variables and a secret.
-
-Before the first pull request, register a preview pattern that covers your hosting platform's preview URLs. You do this once, not in the workflow:
-
-```sh
-npx @zitadel/cli@latest origin add 'https://*-<your-team>.vercel.app' --kind preview
-```
-
-Without a matching pattern, `preview` is refused because the preview URL is not an origin of the project ([Origins and previews](/docs/concepts/origins-and-previews#previews)).
-
-You can also run `preview` from your machine, for example to try a branch before CI does. Pass the build's preview URL with `--origin`:
-
-```sh
-npx @zitadel/cli@latest preview --origin https://<your-project>-git-<branch>-<your-team>.vercel.app
-```
-
-The URL must match a preview pattern. A loopback URL such as `http://localhost:3000` is refused.
-
-The workflows:
+Run `deploy` on pushes to the main branch. Set `ZITADEL_URL`, `ZITADEL_PROJECT_ID` and `ZITADEL_PROJECT_SECRET` to the values `project create` wrote to your env files, as repository variables and a secret.
 
 ```yaml
-# .github/workflows/zitadel-preview.yml, on: pull_request
-- uses: actions/checkout@v4
-# Your hosting deploy, reporting the preview URL as an output named url.
-- id: host
-  run: echo "url=https://your-preview.example.com" >> "$GITHUB_OUTPUT"
-- run: npx @zitadel/cli@latest preview --origin "$PREVIEW_URL" --non-interactive --json
-  env:
-    ZITADEL_ENV: preview
-    ZITADEL_URL: ${{ vars.ZITADEL_URL }}
-    ZITADEL_PROJECT_ID: ${{ vars.ZITADEL_PROJECT_ID }}
-    ZITADEL_PROJECT_SECRET: ${{ secrets.ZITADEL_PROJECT_SECRET }}
-    PREVIEW_URL: ${{ steps.host.outputs.url }}
-
 # .github/workflows/zitadel-deploy.yml, on: push to main
 - uses: actions/checkout@v4
   with:
@@ -180,10 +121,7 @@ The workflows:
     ZITADEL_PROJECT_SECRET: ${{ secrets.ZITADEL_PROJECT_SECRET }}
 ```
 
-- GitHub Actions sets no environment name, so `preview` needs `ZITADEL_ENV=preview`. Without it, the preview is skipped.
-- `preview` detects preview URLs only on Vercel and Netlify. Pass `--origin` with the URL your hosting step reports.
 - `fetch-depth: 0` keeps the history `deploy` diffs against. With the default shallow checkout, the diff is not shown.
-- When a pull request's `preview` built the release, it records GitHub's merge commit, which is not in the main branch's history. The `deploy` after merge shows no diff either.
 - To pass your own message, put it in `env:` and use `-m "$MESSAGE"`. Never write `${{ github.event.head_commit.message }}` into `run:`: the shell would run whatever the commit message contains.
 
 ## What deploy checks before it publishes
@@ -196,7 +134,7 @@ The workflows:
   nothing, so it fails before upload, naming the schema, the property and the
   key, and the keyword it is closest to. `zitadel doctor` runs the same check. Keys inside `items`, `$defs` or a
   combinator such as `oneOf` are not checked yet.
-- **Policy files are validated** against `.zitadel/meta/policy.json`: an unknown setting, a value outside its bounds or a file not named after its policy fails before upload. The server checks the rules that relate settings to each other, such as `min_length` above `max_length`, when it builds the release.
+- **Policy files are validated** against `.zitadel/meta/policy.json`: an unknown setting, a value outside its bounds or a file not named after its policy fails before upload. The server checks the rules that relate settings to each other, such as `min_length` above `max_length`, when you deploy.
 - **The server reuses a revision when the content matches** and allocates a new one otherwise, so an unchanged resource is never re-revisioned.
 - **Every `${VAR}` and `*_env` reference is checked** against the running environment, so a missing variable fails locally rather than shipping a placeholder. It is one issue (`environment/missing-variable`) for each file that references it, in the same `E_VALIDATION` as every other finding.
 - **`"$schema": "../meta/flow-definition.json"` in flow files** points at the flow dialect spec `project create` copies into `.zitadel/meta/`, so editors validate offline. It is stripped before upload. `deploy` never rewrites your files.

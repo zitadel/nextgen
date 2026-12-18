@@ -43,13 +43,13 @@ it. An empty list means the user has no such method yet. Let them create a
 passkey in a login step after the password, as the `password-passkey` preset
 does ([Enable passkeys](/docs/guides/sign-in-methods#enable-passkeys)).
 
-A sign-in follows the policy of the release it started under. A token refresh
+A sign-in follows the policy that was live when it started. A token refresh
 and a session read do not evaluate the policy yet. You can
 [test](/docs/guides/test-policies#test-the-authentication-policy) what the
 policy decides.
 
 With `"mfa_enabled": true`, Zitadel refuses a
-[release](/docs/concepts/releases-and-deployments) unless all of these hold:
+[deploy](/docs/concepts/deploys-and-revisions) unless all of these hold:
 
 - The `factor_enrollment` policy sets `first_enrollment`.
 - Every user schema that enables `password`, `passkey` or `sso` also enables
@@ -87,13 +87,12 @@ Zitadel does without a setting depends on the policy:
 - The sign-up policy's protection applies with or without its file. Deleting it
   changes nothing; the file shows the protection beside your other settings.
 
-## Releases
+## Deploys
 
-A policy is one of the resources a release pins, like your schemas and flows. A
-changed file becomes a new revision of the policy when you build a release, and
-the change applies once that release is deployed.
-[Releases and deployments](/docs/concepts/releases-and-deployments) explains
-which release a request is checked against, and what a rollback brings back.
+A policy deploys with your schemas and flows. A changed file becomes a new
+revision of the policy when you deploy, and the change applies from then on.
+[Deploys and revisions](/docs/concepts/deploys-and-revisions) explains which
+configuration a request is checked against, and how to roll back.
 
 ## Tests
 
@@ -104,7 +103,7 @@ states the completed checks of a sign-in instead of an input. Zitadel evaluates 
 operation's own check, exactly as a real call would be checked, and stores and
 changes nothing.
 
-A test runs against your local policy files, or against the revisions a release
-pins. It never becomes part of a release, and `zitadel deploy` does not run it:
+A test runs against your local policy files, or against the revisions the
+project serves. It is never deployed, and `zitadel deploy` does not run it:
 run `zitadel policy test` yourself before you deploy, or in CI.
 [Test a policy](/docs/guides/test-policies) shows how.
