@@ -18,60 +18,59 @@ import (
 // project-admin check createInvitation shares with project_member.
 // credentialTierOperations classifies by operation, so it cannot see a gate
 // that applies to one request type.
+//
+// The platform project secret can make that write, and the cover check still
+// holds it to what the target holds elsewhere.
 func TestUserActivationCreateRequiresCredentialTier(t *testing.T) {
 	t.Parallel()
 	platform := harness.EnsurePlatformProject(t)
+	secret := harness.ProjectSecret(t, platform)
+	path := helpers.ProjectPath(platform.ID, "/invitations")
 
 	activation := func(userID string) string {
 		return `{"type":"user_activation","user_activation":{"user_id":"` + userID + `"}}`
 	}
-	post := func(t *testing.T, token, projectID, userID string) (int, string) {
+	post := func(t *testing.T, token, userID string) (int, string) {
 		t.Helper()
-		return bearerCall(t, token, http.MethodPost, "/invitations?project_id="+projectID, activation(userID))
+		return bearerCall(t, token, http.MethodPost, path, activation(userID))
 	}
 
-	t.Run("a grant.create token without admin on the user's project is refused", func(t *testing.T) {
+	t.Run("a role_assignment.create token without admin on the platform is refused", func(t *testing.T) {
 		t.Parallel()
-		// Admin of the invitation's project, viewer of the user's: the
-		// invitation gate allows them, the credential tier does not.
-		home, session := personOn(t, harness.SeedProjectAdmin)
-		harness.SeedProjectViewer(t, platform.ID, *session.UserID)
-		target := platformUser(t)
-		token := harness.AccessToken(t, session, helpers.APIAudience, "grant.create")
+		_, session := personOn(t, harness.SeedProjectAdmin)
+		token := harness.AccessToken(t, session, helpers.APIAudience, "role_assignment.create")
 
-		status, body := post(t, token, home.ID, target)
-		code, _ := coverRefusal(t, status, body)
-		assert.Equal(t, "user.permission_denied", code)
+		status, body := post(t, token, platformUser(t))
+		require.Equal(t, http.StatusNotFound, status, body)
+		assert.Equal(t, "inv.not_found", errorCode([]byte(body)), body)
 	})
 
 	t.Run("the cover check refuses a target who holds more than the caller", func(t *testing.T) {
 		t.Parallel()
-		adminID := platformUser(t)
-		harness.SeedProjectAdmin(t, platform.ID, adminID)
-		admin := harness.CreateActiveSession(t, platform.ID, adminID)
-		token := harness.AccessToken(t, admin, helpers.APIAudience, "grant.create")
-
 		elsewhere, err := harness.EnsureProjectService(t).Create(t.Context(), helpers.ProjectName(), nil, true)
 		require.NoError(t, err)
 		target := platformUser(t)
 		harness.SeedProjectViewer(t, elsewhere.ID, target)
 
-		status, body := post(t, token, platform.ID, target)
+		status, body := post(t, secret, target)
 		code, reason := coverRefusal(t, status, body)
 		assert.Equal(t, "user.permission_denied", code)
 		assert.Equal(t, domain.AuthzRefusalTargetHoldsMore, reason)
 	})
 
-	t.Run("an admin passes the gate for a user who holds nothing elsewhere", func(t *testing.T) {
+	t.Run("the platform secret passes the gate for a user who holds nothing elsewhere", func(t *testing.T) {
 		t.Parallel()
-		adminID := platformUser(t)
-		harness.SeedProjectAdmin(t, platform.ID, adminID)
-		admin := harness.CreateActiveSession(t, platform.ID, adminID)
-		token := harness.AccessToken(t, admin, helpers.APIAudience, "grant.create")
-
-		status, body := post(t, token, platform.ID, platformUser(t))
-		require.NotEqual(t, http.StatusForbidden, status, "the credential tier let an admin by: %s", body)
+		status, body := post(t, secret, platformUser(t))
+		require.NotEqual(t, http.StatusForbidden, status, "the credential tier let the platform secret by: %s", body)
 		assert.NotEqual(t, http.StatusCreated, status, body)
-		assert.Contains(t, []string{"inv.project_unclaimed", "inv.login_url_required"}, errorCode([]byte(body)))
+		assert.Equal(t, "inv.login_url_required", errorCode([]byte(body)), body)
+	})
+
+	t.Run("a project_member invitation is still refused on the platform", func(t *testing.T) {
+		t.Parallel()
+		status, body := bearerCall(t, secret, http.MethodPost, path, `{"type":"project_member","project_member":{"role":"viewer"}}`)
+		require.Equal(t, http.StatusBadRequest, status, body)
+		assert.Equal(t, "inv.invalid", errorCode([]byte(body)), body)
+		assert.Contains(t, body, "no roles of its own")
 	})
 }

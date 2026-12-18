@@ -26,6 +26,13 @@ type CancelInvitationParams struct {
 	ProjectID ProjectID
 }
 
+// CancelPlatformInvitationParams is parameters of cancelPlatformInvitation operation.
+type CancelPlatformInvitationParams struct {
+	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
+	// or `listInvitations` (`GET /invitations`) lists.
+	InvitationID InvitationID
+}
+
 // CompletePlatformUserPasskeyRegistrationParams is parameters of completePlatformUserPasskeyRegistration operation.
 type CompletePlatformUserPasskeyRegistrationParams struct {
 	// The user ID: the `id` that `createUser` (`POST /users`) or `queryUsers` (`POST /users/query`)
@@ -669,6 +676,13 @@ type GetPlatformFlowStepParams struct {
 	// change between responses when a flow pivot or pop occurs — always use the `id` from the latest
 	// response.
 	FlowID string
+}
+
+// GetPlatformInvitationParams is parameters of getPlatformInvitation operation.
+type GetPlatformInvitationParams struct {
+	// The invitation ID (`inv_<opaque>`): the `id` that `createInvitation` (`POST /invitations`) returns
+	// or `listInvitations` (`GET /invitations`) lists.
+	InvitationID InvitationID
 }
 
 // GetPlatformOAuthSettingsParams is parameters of getPlatformOAuthSettings operation.
@@ -1364,6 +1378,22 @@ type ListPlatformFlowDefinitionsParams struct {
 	Revisions OptListPlatformFlowDefinitionsRevisions `json:",omitempty,omitzero"`
 	// Related entities to embed on each returned flow definition.
 	Expand []FlowDefinitionExpand `json:",omitempty"`
+}
+
+// ListPlatformInvitationsParams is parameters of listPlatformInvitations operation.
+type ListPlatformInvitationsParams struct {
+	// Maximum number of items to return.
+	Limit OptLimit `json:",omitempty,omitzero"`
+	// Token for fetching the next page of results. Obtain this value from `next_page_token` in the
+	// previous response. Omit to start from the beginning. Its format is opaque and may change between
+	// releases.
+	PageToken OptPageToken `json:",omitempty,omitzero"`
+	// Only invitations with this status. Repeat the parameter to match any of several statuses.
+	Status []InvitationStatus `json:",omitempty"`
+	// Only invitations of this type.
+	Type OptListPlatformInvitationsType `json:",omitempty,omitzero"`
+	// Related objects to embed on each returned invitation.
+	Expand []InvitationExpand `json:",omitempty"`
 }
 
 // ListPlatformPoliciesParams is parameters of listPlatformPolicies operation.

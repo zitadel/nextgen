@@ -9,8 +9,10 @@
 //
 // Each operation a project path serves says where it is available
 // (x-zitadel-availability): `both` gets a twin here, `project` (a claim, role
-// assignments, members, invitations: ADR 099 gives nobody a role on the
-// platform project) has none. Operations only the platform has are written
+// assignments, members: ADR 099 gives nobody a role on the platform project)
+// has none. Invitations are `both` so a platform user can be invited to
+// activate; a project_member invitation on the platform is still refused.
+// Operations only the platform has are written
 // by hand under /platform and say `platform`. An operation without the
 // marker fails generation, so a new one is placed on purpose.
 // The signed-in person is /platform/users/me, as it is
