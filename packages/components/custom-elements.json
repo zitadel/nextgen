@@ -13715,6 +13715,15 @@
             },
             {
               "kind": "field",
+              "name": "cancel",
+              "type": {
+                "text": "() => void"
+              },
+              "privacy": "private",
+              "description": "Ends the wait on the running read, because a newer read or an answer replaced it."
+            },
+            {
+              "kind": "field",
               "name": "snapshot",
               "type": {
                 "text": "ReadableAtom<Snapshot<T>>"
@@ -13811,7 +13820,7 @@
                   "text": ""
                 }
               },
-              "description": "Starts a read that replaces every read before it."
+              "description": "Starts a read that replaces every read before it. A caller waiting on a replaced read is let go,\neven when that read never answers."
             },
             {
               "kind": "method",
