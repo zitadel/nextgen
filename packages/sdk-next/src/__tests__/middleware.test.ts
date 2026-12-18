@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { NextRequest } from "next/server";
 
-import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 
 import type { ZitadelAuthResult } from "@zitadel/sdk-core/middleware";
 import type { Served, ServeInit, ServeOptions } from "@zitadel/server-sdk-contract/middleware";
@@ -22,6 +22,20 @@ const mockHeaders = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({
   headers: vi.fn(() => Promise.resolve({ get: (name: string) => mockHeaders.get(name) ?? null })),
 }));
+
+// A cold import of auth.ts inside readAuth can consume the first test's entire timeout.
+const loadAuth = vi.hoisted(() => vi.fn());
+vi.mock("../auth.js", async (importOriginal) => {
+  loadAuth();
+  return importOriginal();
+});
+
+beforeAll(() => {
+  expect(
+    loadAuth,
+    "Import getAuth at module scope before the middleware tests run",
+  ).toHaveBeenCalled();
+});
 
 async function serve(
   url: string,

@@ -617,7 +617,7 @@ func fieldName(quoted string) (string, bool) {
 // appendFieldPaths appends the dotted paths of the fields ogen's validation
 // rejected, under prefix. For map-typed fields (for example claim_mapping,
 // verified_claims, static_authorize_parameters) the generated validator names
-// an entry by the client's own key, so a path like idp.claim_mapping.<key>
+// an entry by the client's own key, so a path like connection.claim_mapping.<key>
 // echoes client input as a name, never a value or decoder text, which ADR 030
 // allows.
 func appendFieldPaths(paths []string, prefix string, verr *validate.Error) []string {

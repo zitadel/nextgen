@@ -108,7 +108,10 @@ describe("while no read has succeeded", () => {
   it("signedIn() fails the navigation and does not redirect", async ({ worker }) => {
     worker.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 502 })));
 
-    await expect(visit("/profile")).rejects.toThrow(/could not tell whether a user is signed in/);
+    await expect(visit("/profile")).rejects.toMatchObject({
+      code: "E_ZITADEL_GUARD_SESSION_UNKNOWN",
+      message: expect.stringMatching(/could not tell whether a user is signed in/),
+    });
     expect(TestBed.inject(Router).url).toBe("/");
   });
 
@@ -243,9 +246,10 @@ describe("signedIn()", () => {
       providers: [provideRouter(ROUTES, withHashLocation())],
     });
 
-    await expect(TestBed.inject(Router).navigateByUrl("/profile")).rejects.toThrow(
-      /does not support hash routing/,
-    );
+    await expect(TestBed.inject(Router).navigateByUrl("/profile")).rejects.toMatchObject({
+      code: "E_ZITADEL_GUARD_HASH_ROUTING",
+      message: expect.stringMatching(/does not support hash routing/),
+    });
   });
 
   it("leaves the navigation's info to the application", async () => {
@@ -328,7 +332,10 @@ describe("with an answer kept from before a failed read", () => {
     worker.use(http.get("*/sessions/me", () => new HttpResponse(null, { status: 502 })));
     await sessionStore().refresh();
 
-    await expect(visit("/profile")).rejects.toThrow(/could not tell whether a user is signed in/);
+    await expect(visit("/profile")).rejects.toMatchObject({
+      code: "E_ZITADEL_GUARD_SESSION_UNKNOWN",
+      message: expect.stringMatching(/could not tell whether a user is signed in/),
+    });
   });
 
   it("signedIn() keeps the route open for a visitor who was signed in while the reads keep failing", async ({
@@ -397,6 +404,7 @@ describe("a guard whose redirect comes back to it", () => {
     opened: false,
     reported: [
       expect.objectContaining({
+        code: "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
         message: expect.stringMatching(/the sign-in route is behind this guard/),
       }),
     ],
@@ -501,6 +509,36 @@ describe("a guard whose redirect comes back to it", () => {
     const opened = await TestBed.inject(Router).navigateByUrl("/login");
 
     expect({ opened, reported }).toEqual(behindTheGuard);
+  });
+
+  it("signedIn() does not report a loop when another guard of the route refused the earlier visit", async () => {
+    await answeredWith(null);
+    const reported: unknown[] = [];
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: "login", component: Page },
+          { path: "admin", component: Page, canActivate: [() => false, signedIn()] },
+        ]),
+        {
+          provide: ErrorHandler,
+          useValue: {
+            handleError: (error: unknown) => {
+              reported.push(error);
+            },
+          },
+        },
+      ],
+    });
+    const router = TestBed.inject(Router);
+
+    await expect(router.navigateByUrl("/admin")).resolves.toBe(false);
+    await router.navigateByUrl("/admin");
+
+    expect({ url: router.url, reported }).toEqual({
+      url: "/",
+      reported: [],
+    });
   });
 
   it("signedIn() records nothing for a navigation that another one replaced", async ({

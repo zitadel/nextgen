@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 
+	"github.com/ianlancetaylor/jsonschema"
 	"github.com/zitadel/nextgen/internal/domain"
 	"github.com/zitadel/nextgen/internal/storage/database"
 )
@@ -95,6 +96,34 @@ func newestUserSchema(ctx context.Context, stmts userSchemaStatements, bases dom
 // minted sch_ id) is a revision of. Every revision of a schema shares it.
 func userSchemaObjectType(ctx context.Context, stmts userSchemaReader, projectID, schemaID string) (string, error) {
 	return schemaObjectType(stmts.GetJSONSchemaByID(ctx, projectID, schemaID))
+}
+
+// pinnedUserSchema returns the document of the revision pins holds for the
+// objectType schemaURL is a revision of, nil when pins holds none of that
+// objectType. declared is false when the schema declares no objectType, which
+// the caller decides: a passkey check refuses it, a password read takes it as
+// on. Every failure is an internal error.
+func pinnedUserSchema(ctx context.Context, stmts userSchemaReader, pins domain.ReleasePins, projectID, schemaURL string) (document *jsonschema.Schema, declared bool, err error) {
+	objectType, err := userSchemaObjectType(ctx, stmts, projectID, schemaURL)
+	if errors.Is(err, domain.ErrJSONSchemaNotFound()) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, true, domain.ErrInternal(err).WithMessage("failed to get the user schema")
+	}
+	pin, ok := pins[objectType]
+	if !ok {
+		return nil, true, nil
+	}
+	schema, err := stmts.GetJSONSchemaByID(ctx, projectID, pin.RevisionID)
+	if err != nil {
+		return nil, true, domain.ErrInternal(err).WithMessage("failed to get the user schema the release pins")
+	}
+	document, err = schema.Document()
+	if err != nil {
+		return nil, true, domain.ErrInternal(err).WithMessage("failed to parse the user schema the release pins")
+	}
+	return document, true, nil
 }
 
 // schemaObjectType maps a schema read onto the objectType it declares.

@@ -34,7 +34,7 @@ func TestParseConnection(t *testing.T) {
 				}
 			}`,
 			want: Connection{
-				RevisionID:   "idprev_1",
+				RevisionID:   "connrev_1",
 				SubjectClaim: "sub",
 				OIDC: OIDCConnection{
 					Issuer:                  "https://accounts.example.test",
@@ -71,7 +71,7 @@ func TestParseConnection(t *testing.T) {
 				}
 			}`,
 			want: Connection{
-				RevisionID:   "idprev_1",
+				RevisionID:   "connrev_1",
 				SubjectClaim: "oid",
 				ClaimMapping: map[string]string{"email": "email", "givenName": "name"},
 				VerifiedClaims: map[string]VerificationSource{
@@ -112,7 +112,7 @@ func TestParseConnection(t *testing.T) {
 				}
 			}`,
 			want: Connection{
-				RevisionID:   "idprev_1",
+				RevisionID:   "connrev_1",
 				SubjectClaim: "sub",
 				OIDC: OIDCConnection{
 					Issuer:                  "http://localhost:8080",
@@ -221,7 +221,7 @@ func TestParseConnection(t *testing.T) {
 				}
 			}`,
 			want: Connection{
-				RevisionID:   "idprev_1",
+				RevisionID:   "connrev_1",
 				SubjectClaim: "sub",
 				OIDC: OIDCConnection{
 					Issuer:                  "https://idp.example.test",
@@ -275,7 +275,7 @@ func TestParseConnection(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseConnection("idprev_1", []byte(tt.body))
+			got, err := ParseConnection("connrev_1", []byte(tt.body))
 
 			if tt.wantErr != nil {
 				de, ok := errors.AsType[domain.Error](err)
@@ -317,14 +317,14 @@ func provisioningBody(provisioning string) []byte {
 
 func TestParseConnection_ProvisioningCreationDefaultsToAuto(t *testing.T) {
 	for _, provisioning := range []string{"", `{}`, `{"creation": "auto"}`} {
-		conn, err := ParseConnection("idprev_1", provisioningBody(provisioning))
+		conn, err := ParseConnection("connrev_1", provisioningBody(provisioning))
 		require.NoError(t, err)
 		assert.False(t, conn.CreationDisabled, "provisioning %q", provisioning)
 	}
 }
 
 func TestParseConnection_ProvisioningCreationDisabled(t *testing.T) {
-	conn, err := ParseConnection("idprev_1", provisioningBody(`{"creation": "disabled"}`))
+	conn, err := ParseConnection("connrev_1", provisioningBody(`{"creation": "disabled"}`))
 	require.NoError(t, err)
 	assert.True(t, conn.CreationDisabled)
 }

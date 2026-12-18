@@ -284,24 +284,27 @@ module-scope code in the browser, so the app calls `configureZitadel()` inside a
 component that renders the hook, and the hook reads again once that call runs.
 Unsubscribing happens when the owner is destroyed.
 
-The store is one nanostores atom per page: the first subscriber, `settled()` or `refresh()` starts listening
-for the page events below and a read of `GET /sessions/me`, and every hook shares it. The answer is kept for
-the rest of the page's life, so a subscriber that comes later reuses it instead of asking again.
-`getSnapshot()` has no side effect: it never starts a read; only subscribing, `settled()` and `refresh()` do.
+The page holds one session per project, in `@zitadel/components/session`: the answer, the read of
+`GET /sessions/me` and the sign-out. The session store, `signOut()` and the session and logout widgets all use it, so a
+change made through any of them shows in the others without an event or another read. While a subscriber is
+attached the answer is kept, so a subscriber that comes later reuses it instead of asking again.
+`getSnapshot()` never starts a read; only subscribing, `settled()` and `refresh()` do, and a widget when it is attached.
 `settled()` resolves once no read runs, reading first when the store has no answer.
 
-Besides `refresh()`, the store reads again by itself in these cases. `configureZitadel()` dispatches `zitadel-configured` on
+A sign-out that revoked a session outranks every read that
+started before it answered, and reads again if one of them started after it asked. A sign-out that found no session outranks every read, except one that started after
+it asked and has already answered, because the user can sign in while `signOut()` waits for the server. A failed
+read never replaces a sign-out's answer.
+
+Besides `refresh()`, the session is read again in these cases. `configureZitadel()` dispatches `zitadel-configured` on
 `document` when it stores a configuration for the first time, so a hook that showed `session.no_project`
-moves to its real answer. The logout and session widgets fire `zitadel-signout` after the server cleared the
-session, so a sign-out in place updates every hook. `@zitadel/components` fires `zitadel-session-changed` on
-`document` when another tab signs in or out, and when the Back button restores the page, so open tabs
-follow without a reload. The store does not read again on `zitadel-flow-complete`,
+moves to its real answer. `@zitadel/components` fires `zitadel-session-changed` on `document` when another tab signs
+in or out, and when the Back button restores the page, so open tabs follow without a reload. `zitadel-signout` is a
+notification for apps and nothing in the SDKs listens to it. The store does not read again on `zitadel-flow-complete`,
 because that event fires before the sign-in is exchanged for the session cookie, and a read then would answer
 signed out. A sign-in normally navigates (`post-sign-in-url`), so the next page reads fresh; an app that
 completes a sign-in in place and exchanges the handoff itself calls `refresh()` once its exchange is done.
-A failed read is an answer: a later subscriber or `settled()` does not read again, so mounting a component
-never starts a read after the first one, and only `refresh()`, a sign-out, a session change or the
-configuration retries. A
+A failed first read is tried again by the next subscriber or `settled()`, and if it fails again the snapshot stays as it was. A
 read never rejects: a configuration that cannot be read becomes the `error` snapshot with the code
 `session.read_failed`.
 
@@ -328,6 +331,8 @@ cannot capture a function.
 
 Every UI SDK exports a user hook beside its session hook, for code that needs only the signed-in identity: `useUser` in every UI SDK except Angular, which has `injectUser`. `userStore` is the user view of the session store: the same atom's answer, with the user in place of the session, so a page that uses both makes one request. Its `refresh` and `settled` are the session store's, and it reads again whenever the session store does. Subscribing to the view starts the session store's read, and the answer is kept for the rest of the page's life, as the session store's is. Each user hook is one call of the same `bindResource` as the session hook, with `userStore` in place of `sessionStore`, and takes no arguments; every UI SDK and widget entry exports `userStore`, `ZitadelUserResult`, `ZitadelUserSnapshot` and `ZitadelUserStore`. Its status rules are those of the session hook, and its shared snapshot is frozen, so one component cannot change what another sees; the hook's result is typed read-only. `sdk-core` exports `userStore` for the same view outside components. The meta-framework SDKs re-export the hook and the store from their `components` entry.
 
+Angular also exports `ZitadelSessionService` and `ZitadelUserService`, root-provided services over the same stores, for code that is not a component: a resolver, an interceptor or another service. The suffix is `Service` because `ZitadelSession` is the widget and Angular's auth libraries name an injectable `<X>Service`. A service has no render to wait for, so it is the one exception to the hydration rule above: it can show the answer in its first render if the answer arrived before it, and a component that must match the server markup reads the hook instead. The route guards `signedIn()` and `signedOut()` live on the optional `./router` entry, because `@angular/router` is an optional peer.
+
 ## Signing in and out
 
 Reading state is a hook; doing something is a function. Every UI SDK and every widget entry exports `signIn`, `signOut` and their options types `ZitadelSignInOptions` and `ZitadelSignOutOptions`, which the contract spec requires of all of them. There is no `useSignIn` or `useSignOut`: an action holds no state for a framework to bind.
@@ -335,9 +340,9 @@ Reading state is a hook; doing something is a function. Every UI SDK and every w
 | Function | Options | Behavior |
 | --- | --- | --- |
 | `signIn` | `redirectTo`, `loginPath` (default `/login`) | navigates to `loginPath` with `?next=<redirectTo>`; `redirectTo` is a same-origin path, checked with the same rule `<zitadel-login>` uses to read `next` |
-| `signOut` | `redirectTo` | revokes the session of the project of `configureZitadel()`, tells the other tabs, fires `zitadel-signout` on `document`, on which the stores and widgets read the session again, then navigates to an http(s) `redirectTo` |
+| `signOut` | `redirectTo` | revokes the session of the project of `configureZitadel()`; if that ended a session, or found the session of the shown user already gone, fires `zitadel-signout` on `document`, otherwise fires nothing; it tells the other tabs when it ended a session or found it already gone while the page showed a user, so an app listener can call `signOut()`; either way the widgets and the session store show signed out, because they share the page's session with it; then navigates to an http(s) `redirectTo`. Each request times out after 10 s; calls made at the same time share one request and only one fires the event |
 
-Both live in `@zitadel/sdk-core/session` and are re-exported as they are; no SDK has an implementation of its own. `signOut` calls the generated endpoints itself and speaks the same `zitadel-signout` event and `zitadel-session` channel as `<zitadel-logout>`. `@zitadel/api` stays the HTTP client and holds none of it.
+Both live in `@zitadel/sdk-core/session` and are re-exported as they are; no SDK has an implementation of its own. `signOut` ends the session through `@zitadel/components/session`, as the widgets do, and speaks the same `zitadel-signout` event and `zitadel-session` channel as `<zitadel-logout>`. `@zitadel/api` stays the HTTP client and holds none of it.
 
 ## Reading the signed-in person's own data
 
@@ -368,7 +373,7 @@ These rules apply to every exported type, interface and class of every SDK,
    `EventMap`, `Handlers`, `Result`, `State`, `Status`, `Error` and
    `ErrorCode`, `Snapshot`. Anything else needs a reason in the TSDoc.
 4. **`Options` is named after the function, `Result` after the function that
-   returns it** (`getSession`, `ZitadelGetSessionOptions`). Never `Input`,
+   returns it** (`signOut`, `ZitadelSignOutOptions`). Never `Input`,
    `Params`, `Args` or `Decision`.
 5. **`Error` ends a name only for a failure:** a class extending `Error` with a
    stable `code`, or a plain `{ code, message }` reported as data. A code union
@@ -414,7 +419,7 @@ These rules apply to every exported type, interface and class of every SDK,
 | `QwikRequestEvent`, `QwikCookieValue`, `QwikCookieOptions`, `SolidFetchEvent`, `SolidMiddlewareConfig` | `ZitadelQwikRequestEvent`, `ZitadelQwikCookieValue`, `ZitadelQwikCookieOptions`, `ZitadelSolidFetchEvent`, `ZitadelSolidMiddlewareConfig` (rule 10) |
 | `RequestMiddlewareContext` (`sdk-tanstack-start`) | `ZitadelRequestMiddlewareContext` |
 | `UseSessionResult` | `ZitadelSessionResult`, the result of every session hook, named the same in every SDK |
-| `GetSessionOptions` as an export of `sdk-react` | not re-exported by any UI SDK; it is `ZitadelGetSessionOptions` in `@zitadel/sdk-core/session` (rule 4) |
+| `GetSessionOptions` as an export of `sdk-react` | none: `getSession` and its options are removed; read the session with `sessionStore()` |
 | `SessionError`, `SessionErrorCode`, `SessionStatus`, `SessionSnapshot`, `SessionStore` | the same names with the `Zitadel` prefix; they name the browser store (rule 11) |
 | `SessionStoreOptions`, and the options of `sessionStore()` and of every session hook | none: the store and the hooks take no arguments and read the project from `configureZitadel()` |
 | `auth()` (`sdk-next`) | `getAuth()`, the name of every server read |

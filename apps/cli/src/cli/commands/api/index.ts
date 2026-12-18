@@ -598,7 +598,7 @@ export default class Api extends Telemetered(
       this.meta.source ||= named ?? ZitadelRuntime.DEFAULT;
     }
     // What is called as you here is the platform's, which names no project
-    // (`getMyPlatformUser`, `getPlatformIdp`); the project secret is never
+    // (`getMyPlatformUser`, `getPlatformConnection`); the project secret is never
     // sent to `/platform`.
     const projectId = operation.asYou
       ? undefined

@@ -11,9 +11,6 @@ import { injectUserStore } from "./user-store.token.js";
  * `user` in place of `session`, and the same status rules. It is provided in the root injector, so
  * it needs no registration.
  *
- * The name ends in `Service`, a suffix outside the usual ones of this SDK family: it pairs with `ZitadelSessionService`, and
- * Angular's auth libraries name their injectable `<X>Service`.
- *
  * @example
  * ```ts
  * import { Component, inject } from "@angular/core";
@@ -33,7 +30,8 @@ import { injectUserStore } from "./user-store.token.js";
 @Injectable({ providedIn: "root" })
 export class ZitadelUserService {
   private readonly store = injectUserStore();
-  private readonly bound = inject(SharedResources).bind(this.store);
+  private readonly resources = inject(SharedResources);
+  private readonly bound = this.resources.bind(this.store);
 
   /**
    * Where the read stands.
@@ -79,6 +77,6 @@ export class ZitadelUserService {
    * ```
    */
   settled(): Promise<ZitadelUserSnapshot> {
-    return this.store.settled();
+    return this.resources.settled(this.store);
   }
 }

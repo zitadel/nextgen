@@ -17,8 +17,7 @@ framework wrapper.
   issuer's key set, without a Node-only dependency.
 - {@link middleware!proxySessionCookies}: carries the app's session cookie across the
   same-origin proxy, in both directions.
-- {@link session!getSession} and {@link session!sessionStore}: the browser's one read of the
-  current session, and the shared, subscribable store the SPA SDKs bind their
+- {@link session!sessionStore}: the shared, subscribable store of the current session, which the SPA SDKs bind their
   hooks and composables to.
 - {@link types!ZitadelLoginProps}, {@link types!ZitadelLogoutProps} and
   {@link types!ZitadelSessionProps}: the props every framework wrapper exposes for
@@ -36,7 +35,7 @@ callback props derived from them. Defining it once means a change to an event
 reaches every SDK, and the SDKs cannot drift apart.
 
 Nothing in the browser talks to the auth backend directly. The widgets and
-{@link session!getSession} call a same-origin proxy under the path `/__nextgen`
+{@link session!sessionStore} call a same-origin proxy under the path `/__nextgen`
 (configurable with `proxyPath`), which the SDK's server middleware serves. The
 session cookie is therefore first-party and needs no CORS setup. The app keeps
 one session cookie per project, so apps and the Console on one host do not read

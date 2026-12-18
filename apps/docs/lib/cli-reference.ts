@@ -37,7 +37,7 @@ export type CliFlag = {
 export type CliArg = { name: string; description?: string; required?: true; options?: string[] };
 
 export type CliCommand = {
-  /** The command after the bin: `auth-method sso enable`. */
+  /** The command after the bin: `connection add`. */
   id: string;
   group: string;
   description: string;

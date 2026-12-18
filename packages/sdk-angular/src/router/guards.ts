@@ -15,7 +15,15 @@ import {
   UrlTree,
 } from "@angular/router";
 import { ZitadelSessionService } from "../lib/zitadel-session.service.js";
-import type { ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
+import {
+  hasPendingSignIn,
+  rereadsHeldAnswer,
+  sameOriginPath,
+  signedInVerdict,
+  signedOutVerdict,
+  ZitadelRuntimeError,
+  type ZitadelSessionSnapshot,
+} from "@zitadel/sdk-core/session";
 
 /**
  * A guard that fits both `canActivate` and `canActivateChild`.
@@ -60,9 +68,14 @@ interface GuardRedirects {
  * The router numbers its navigations and starts a redirect as the next one, and a route's
  * `redirectTo` stays inside that navigation. The number is used instead of the URL tree, which a
  * custom `UrlHandlingStrategy` can replace, and instead of the navigation's `info`, which belongs to
- * the application.
+ * the application. The record also holds the serialized target, because another guard of the same
+ * route can still turn the redirect into a refusal: only a navigation that starts at that target
+ * came from the redirect.
  */
-const redirects = new WeakMap<Router, GuardRedirects & { readonly navigation: number }>();
+const redirects = new WeakMap<
+  Router,
+  GuardRedirects & { readonly navigation: number; readonly target: string }
+>();
 
 /**
  * The redirects of these guards that led to the navigation that is running.
@@ -73,7 +86,12 @@ const redirects = new WeakMap<Router, GuardRedirects & { readonly navigation: nu
 function redirectsSoFar(router: Router): GuardRedirects {
   const navigation = router.getCurrentNavigation();
   const known = redirects.get(router);
-  if (known && known.navigation === navigation?.id) {
+  if (
+    known &&
+    navigation &&
+    known.navigation === navigation.id &&
+    known.target === router.serializeUrl(navigation.initialUrl)
+  ) {
     return known;
   }
   return { guards: new Set(), signedOut: false };
@@ -106,6 +124,7 @@ function redirect(
   if (asked !== undefined && router.getCurrentNavigation()?.id === asked) {
     redirects.set(router, {
       navigation: asked + 1,
+      target: router.serializeUrl(target),
       guards: new Set([...before.guards, guard]),
       signedOut,
     });
@@ -147,18 +166,9 @@ async function answer(
  */
 function returnQuery(location: Location, document: Document, url: string): { next?: string } {
   const { origin } = document.location;
-  const target = new URL(location.prepareExternalUrl(url), origin);
-  if (target.origin !== origin || target.pathname.startsWith("//")) {
-    return {};
-  }
-  return { next: `${target.pathname}${target.search}${target.hash}` };
+  const next = sameOriginPath(new URL(location.prepareExternalUrl(url), origin), origin);
+  return next === undefined ? {} : { next };
 }
-
-/**
- * The query parameters that open the sign-in page with work to finish: an authorization request of
- * another application, and a sign-in coming back from an identity provider.
- */
-const PENDING_SIGN_IN_PARAMS = ["auth_request", "flow"];
 
 /**
  * The options of {@link signedIn}.
@@ -170,8 +180,9 @@ const PENDING_SIGN_IN_PARAMS = ["auth_request", "flow"];
  */
 export interface ZitadelSignedInOptions {
   /**
-   * The path of the app's sign-in route, as a router URL: without the base href. It may carry a
-   * query of its own.
+   * The path of the app's sign-in route, as a router URL: without the base href, unlike the
+   * `loginPath` of `signIn()`, which navigates the browser and includes it. It may carry a query of
+   * its own.
    *
    * @defaultValue `"/login"`
    * @example
@@ -232,7 +243,7 @@ export interface ZitadelSignedOutOptions {
  *
  * @param options - Where the sign-in route is.
  * @returns A guard for `canActivate` or `canActivateChild`.
- * @throws {Error} When the session stays unknown after a second read, on a server, and with hash
+ * @throws {ZitadelRuntimeError} When the session stays unknown after a second read, on a server, and with hash
  *   routing.
  * @example
  * ```ts
@@ -250,12 +261,14 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
   const guard = `signedIn:${loginPath}`;
   return routeGuard(async (state) => {
     if (!isPlatformBrowser(inject(PLATFORM_ID))) {
-      throw new Error(
+      throw new ZitadelRuntimeError(
+        "E_ZITADEL_GUARD_SERVER_RENDER",
         `signedIn() cannot protect "${state.url}" during server rendering, because the session is read in the browser. Give this route renderMode: RenderMode.Client in app.routes.server.ts. An app without Angular's server routing has to add it, or not server-render this route.`,
       );
     }
     if (inject(LocationStrategy) instanceof HashLocationStrategy) {
-      throw new Error(
+      throw new ZitadelRuntimeError(
+        "E_ZITADEL_GUARD_HASH_ROUTING",
         "signedIn() does not support hash routing, because <zitadel-auth-login> returns to a path and cannot read a next parameter from the fragment. Use path routing, or write a guard of your own on ZitadelSessionService.",
       );
     }
@@ -266,15 +279,17 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     const asked = router.getCurrentNavigation()?.id;
     const before = redirectsSoFar(router);
     const snapshot = await answer(inject(ZitadelSessionService), (status) => {
-      return status === "unauthenticated" && !before.signedOut;
+      return rereadsHeldAnswer("signedIn", status, before.signedOut);
     });
-    if (snapshot.status === "authenticated") {
+    const verdict = signedInVerdict(snapshot);
+    if (verdict === "open") {
       return true;
     }
-    if (snapshot.status === "unauthenticated" && !snapshot.error) {
+    if (verdict === "sign_in") {
       if (before.guards.has(guard)) {
         errors.handleError(
-          new Error(
+          new ZitadelRuntimeError(
+            "E_ZITADEL_GUARD_LOGIN_BEHIND_GUARD",
             `signedIn() sent a signed-out visitor to "${loginPath}" and was asked again for "${state.url}", so the sign-in route is behind this guard. Move the sign-in route out of the guarded routes, or set loginPath to it.`,
           ),
         );
@@ -288,7 +303,8 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
       );
       return redirect(router, asked, target, before, guard, true);
     }
-    throw new Error(
+    throw new ZitadelRuntimeError(
+      "E_ZITADEL_GUARD_SESSION_UNKNOWN",
       `signedIn() could not tell whether a user is signed in, so it did not open "${state.url}"${snapshot.error ? `: ${snapshot.error.message}` : "."}`,
     );
   });
@@ -334,7 +350,7 @@ export function signedOut(
     const pageQuery = new URLSearchParams(
       hash && !router.navigated ? document.location.search : "",
     );
-    if (PENDING_SIGN_IN_PARAMS.some((param) => query.has(param) || pageQuery.has(param))) {
+    if (hasPendingSignIn(query, pageQuery)) {
       return true;
     }
     const asked = router.getCurrentNavigation()?.id;
@@ -343,9 +359,9 @@ export function signedOut(
       return true;
     }
     const snapshot = await answer(inject(ZitadelSessionService), (status) => {
-      return status === "authenticated" || !before.signedOut;
+      return rereadsHeldAnswer("signedOut", status, before.signedOut);
     });
-    if (snapshot.status === "authenticated" && !snapshot.error) {
+    if (signedOutVerdict(snapshot) === "leave") {
       return redirect(router, asked, router.parseUrl(redirectTo), before, guard, false);
     }
     return true;

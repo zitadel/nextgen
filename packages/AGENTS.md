@@ -181,7 +181,7 @@ and `inject<Resource>` in Angular, with the same resource word everywhere.
 - A server read runs only on the server: the session read is `getAuth`, and the
   signed-in person's own data comes from one signed-in client, `getMe()`.
 - No UI or meta-framework SDK exports a browser one-shot read, and no two functions
-  share a name; `sdk-core/session` keeps `getSession`, the read its stores run.
+  share a name.
 - Write each hook as one call of its SDK's `bindResource` (`hooks/bind-resource.ts`;
   `useBindResource` in React); change the hook shape there, in all six SDKs.
 - A new resource is a store, a hook per framework and a server read, all

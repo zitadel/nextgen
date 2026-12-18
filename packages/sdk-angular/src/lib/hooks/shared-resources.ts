@@ -11,6 +11,7 @@ import {
   signal,
 } from "@angular/core";
 import {
+  awaitsProject,
   type ZitadelBindableStore,
   createResourceBinding,
   type ZitadelResourceRefresh,
@@ -47,22 +48,14 @@ export function boundResource<S extends object>(
 }
 
 /**
- * Whether a snapshot says no more than that no project is configured yet.
+ * A store that can say when its answer is settled.
  *
- * @param snapshot - A snapshot of any bound resource.
- * @returns `true` for the session's and the user's `session.no_project` answer.
+ * @typeParam S - The snapshot of the resource.
  */
-function awaitsProject(snapshot: object): boolean {
-  if (!("error" in snapshot)) {
-    return false;
-  }
-  const { error } = snapshot;
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    error.code === "session.no_project"
-  );
+interface SettlingStore<S> {
+  readonly getSnapshot: () => S;
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly settled: () => Promise<S>;
 }
 
 /**
@@ -79,6 +72,7 @@ export class SharedResources {
   private readonly injector = inject(Injector);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly initialized = signal(false);
+  private readonly finished: Promise<void>;
 
   /**
    * Waits for the application's initializers to finish, whether they succeed or not.
@@ -92,15 +86,53 @@ export class SharedResources {
     inject(DestroyRef).onDestroy(() => {
       lifetime.destroyed = true;
     });
-    queueMicrotask(() => {
-      if (lifetime.destroyed) {
-        return;
-      }
-      const finished = (): void => {
-        this.initialized.set(true);
-      };
-      void this.injector.get(ApplicationInitStatus).donePromise.then(finished, finished);
+    this.finished = new Promise<void>((resolve) => {
+      queueMicrotask(() => {
+        if (lifetime.destroyed) {
+          return;
+        }
+        const finished = (): void => {
+          this.initialized.set(true);
+          resolve();
+        };
+        void this.injector.get(ApplicationInitStatus).donePromise.then(finished, finished);
+      });
     });
+  }
+
+  /**
+   * Resolves with a store's newest answer once no read is running.
+   *
+   * While the application's initializers still run, a `session.no_project` answer is not final: an
+   * initializer may be about to call `configureZitadel()`, as it does when the first navigation is
+   * blocking and a guard asks. This waits for the store's next answer then, which the store reads
+   * by itself once the project is configured. After the initializers have finished, it returns the
+   * answer as it is. An initializer that awaits this call is one of the initializers it waits
+   * for, so it only gets an answer once another initializer has configured the project.
+   *
+   * @param store - The store to wait for, such as `sessionStore()`.
+   * @returns The newest snapshot of the store.
+   */
+  async settled<S extends object>(store: SettlingStore<S>): Promise<S> {
+    const snapshot = await store.settled();
+    if (this.initialized() || !awaitsProject(snapshot)) {
+      return snapshot;
+    }
+    await new Promise<void>((resolve) => {
+      const stop = store.subscribe(() => {
+        if (!awaitsProject(store.getSnapshot())) {
+          resolve();
+          queueMicrotask(() => {
+            stop();
+          });
+        }
+      });
+      void this.finished.then(() => {
+        resolve();
+        stop();
+      });
+    });
+    return store.settled();
   }
 
   /**
@@ -112,8 +144,8 @@ export class SharedResources {
    * server never connects.
    *
    * A binding can be made before an app initializer has called `configureZitadel()`, and the store
-   * then answers `session.no_project`. Until the initializers have finished, that answer shows as `loading`; the
-   * store reads again by itself once the project is configured.
+   * then answers `session.no_project`, as in every SDK. The store reads again by itself once the
+   * project is configured.
    *
    * @param store - The store to bind, such as `sessionStore()`.
    * @param owner - The environment injector that asks. The application's own, if left out.
@@ -146,11 +178,7 @@ export class SharedResources {
         },
       );
     }
-    const shown = computed(() => {
-      const snapshot = state();
-      return !this.initialized() && awaitsProject(snapshot) ? binding.initial : snapshot;
-    });
-    const result = boundResource(shown, binding.fields, binding.refresh);
+    const result = boundResource(state, binding.fields, binding.refresh);
     bindings.set(store, result);
     return result;
   }
