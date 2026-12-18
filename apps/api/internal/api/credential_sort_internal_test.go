@@ -56,6 +56,7 @@ func TestClassifyCredential(t *testing.T) {
 		{name: "sealed token on a path naming no project", raw: sealedFixture(sortProject), want: credentialProjectSealed},
 		{name: "sealed token without the header", raw: sealedFixture(""), pathProject: sortProject, wantErr: refused},
 		{name: "sealed token without the header on a path naming no project", raw: sealedFixture(""), wantErr: refused},
+		{name: "sealed token without the header on the path of a project created before cells", raw: sealedFixture(""), pathProject: "proj_01JAAAAAAAAAAAAAAAAAAAAAAA", want: credentialProjectSealed},
 		{name: "sealed token whose header does not decode", raw: "not-base64!.key.iv.ciphertext.tag", wantErr: refused},
 		{name: "sealed token whose header is no JSON object", raw: segment("proj") + ".key.iv.ciphertext.tag", wantErr: refused},
 		{
