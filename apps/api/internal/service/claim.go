@@ -107,6 +107,9 @@ type claimService struct {
 // cell.ErrRefused; a platform that cannot be reached a server fault.
 type PlatformClaimer interface {
 	CompleteClaim(ctx context.Context, req cell.ClaimCompleteRequest) (*cell.ClaimCompleteResponse, error)
+	// ForgetProject drops the platform's answers the cell keeps about
+	// projectID: those from before a claim give no grant on it.
+	ForgetProject(projectID string)
 }
 
 // ClaimServiceOption configures the claim service.
@@ -348,6 +351,9 @@ func (s *claimService) completeOnPlatform(ctx context.Context, input ClaimComple
 		}
 		return emitClaimCompleted(ctx, stmts, projectID, challengeIDHash, held.TeamID, input.UserID)
 	})
+	// The team holds the project on the platform from here, whatever this
+	// cell recorded: what it kept from before gives no grant on it.
+	s.platform.ForgetProject(projectID)
 	if err != nil {
 		return nil, s.completeError(ctx, projectID, err)
 	}
@@ -368,6 +374,7 @@ func (s *claimService) ClaimCreated(ctx context.Context, project *domain.Project
 	err = s.v2Pool.Transaction(ctx, func(ctx context.Context, tx Statementer[AllStatements]) error {
 		return markClaimedHere(ctx, tx.Statements(), held)
 	})
+	s.platform.ForgetProject(project.ID)
 	if err != nil {
 		if de, ok := errors.AsType[domain.Error](mapStorageError(err)); ok {
 			return nil, de
