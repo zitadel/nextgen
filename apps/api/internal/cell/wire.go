@@ -17,6 +17,7 @@ const (
 	PathProjectSummary  = "/_cp/v1/projects/{project_id}/summary"
 	PathProjectDeletion = "/_cp/v1/projects/{project_id}/deletion"
 	PathEvents          = "/_cp/v1/events"
+	PathCellState       = "/_cp/v1/cells/state"
 )
 
 // AssertionHeader carries the sender's signed assertion on every call.
@@ -146,3 +147,13 @@ const (
 // ErrJoinRefused is the platform's "no" to a join; it answers it with 401
 // [ErrCodeJoinRefused].
 var ErrJoinRefused = errors.New("cell: the platform refused the join")
+
+// CellStateResponse is the platform's answer to a cell asking about itself
+// (PathCellState): where the cell is in its life, and the cells the platform
+// takes new projects in (its active ones). A cell that is not active takes
+// no new project, not even an anonymous one (ADR 103 §11).
+type CellStateResponse struct {
+	CellID      string    `json:"cell_id"`
+	State       CellState `json:"state"`
+	Residencies []string  `json:"residencies"`
+}
