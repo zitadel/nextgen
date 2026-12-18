@@ -1,4 +1,4 @@
-import type { ZitadelProject } from "@zitadel/sdk-core/config";
+import { proxyPathAttr, type ZitadelProject } from "@zitadel/sdk-core/config";
 import type { ZitadelSession as ZitadelSessionElement } from "@zitadel/components";
 import type { ZitadelSessionHandlers, ZitadelSignoutDetail } from "@zitadel/sdk-core/types";
 
@@ -8,7 +8,7 @@ import "@zitadel/components";
 
 import type { WithZitadelWidgetAttributes } from "../types.js";
 import { widgetHandlers } from "./events";
-import { forceAttr, proxyPathAttr } from "./forceAttr";
+import { forceAttr } from "./forceAttr";
 
 /**
  * The component that {@link ZitadelSession} is typed from, before the standard HTML attributes are added to

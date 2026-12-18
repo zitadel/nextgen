@@ -3,8 +3,10 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 
 import {
   configureZitadel,
+  flagAttr,
   getApi,
   getZitadelConfig,
+  proxyPathAttr,
   type ZitadelConfig,
   type ZitadelProject,
 } from "../config.js";
@@ -64,5 +66,25 @@ describe("getZitadelConfig", () => {
 describe("getApi", () => {
   it("returns the same client for the same handle", () => {
     expect(getApi(project)).toBe(getApi(project));
+  });
+});
+
+describe("proxyPathAttr()", () => {
+  it.each([
+    ["an empty path as the root", "", "/"],
+    ["a path as it is", "/px", "/px"],
+    ["an unset path as unset", undefined, undefined],
+  ])("keeps %s", (_name, path, expected) => {
+    expect(proxyPathAttr(path)).toBe(expected);
+  });
+});
+
+describe("flagAttr()", () => {
+  it.each([
+    ["true as an empty attribute", true, ""],
+    ["false as no attribute", false, undefined],
+    ["an unset flag as no attribute", undefined, undefined],
+  ])("maps %s", (_name, value, expected) => {
+    expect(flagAttr(value)).toBe(expected);
   });
 });

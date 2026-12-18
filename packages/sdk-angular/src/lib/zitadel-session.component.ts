@@ -5,7 +5,7 @@ import { withDetail } from "@zitadel/sdk-core/types";
 
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, input, viewChild } from "@angular/core";
 
-import type { ZitadelProject } from "@zitadel/sdk-core/config";
+import { proxyPathAttr, type ZitadelProject } from "@zitadel/sdk-core/config";
 
 import "@zitadel/components";
 
@@ -220,7 +220,7 @@ export class ZitadelSession {
    */
   protected readonly proxyPathAttr = computed(() => {
     const path = this.project()?.proxyPath ?? this.proxyPath();
-    return path === "" ? "/" : (path ?? null);
+    return proxyPathAttr(path) ?? null;
   });
 
   private readonly elementRef = viewChild<ElementRef<ZitadelSessionElement>>("el");

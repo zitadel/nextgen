@@ -16,6 +16,7 @@ import { sessionGate } from "@zitadel/sdk-core/session";
 import { withDetail, standardAttributes, widgetTags } from "@zitadel/sdk-core/types";
 import {
   configureZitadel,
+  flagAttr,
   getApi,
   getZitadelConfig,
   type ZitadelConfig,
@@ -287,16 +288,6 @@ function projectAttributes(props: {
 }
 
 /**
- * Maps a boolean prop to the value of a boolean attribute.
- *
- * @param value - The prop value.
- * @returns An empty string (attribute present) when `true`, otherwise `undefined` (omitted).
- */
-function flag(value: boolean | undefined): string | undefined {
-  return value ? "" : undefined;
-}
-
-/**
  * The props of {@link ZitadelLogin}: the widget props from `@zitadel/sdk-core`, the standard HTML
  * attributes and a `ref`.
  *
@@ -523,12 +514,12 @@ export function ZitadelLogin(props: ZitadelLoginProps): JSX.Element {
       purpose={props.purpose ?? "login"}
       flow-name={props.flowName}
       post-sign-in-url={props.postSignInUrl || undefined}
-      attr:force-post-sign-in-url={flag(props.forcePostSignInUrl)}
+      attr:force-post-sign-in-url={flagAttr(props.forcePostSignInUrl)}
       resume-flow-id={props.resumeFlowId || undefined}
       variant={props.variant}
       theme={props.theme}
-      attr:suppress-header={flag(props.suppressHeader)}
-      attr:suppress-password-toggle={flag(props.suppressPasswordToggle)}
+      attr:suppress-header={flagAttr(props.suppressHeader)}
+      attr:suppress-password-toggle={flagAttr(props.suppressPasswordToggle)}
       on:zitadel-flow-step={(event) => withDetail(event, props.onFlowStep)}
       on:zitadel-flow-input={(event) => withDetail(event, props.onFlowInput)}
       on:zitadel-flow-complete={(event) => withDetail(event, props.onFlowComplete)}
@@ -624,7 +615,7 @@ export function ZitadelSession(props: ZitadelSessionProps): JSX.Element {
       logout-label={props.logoutLabel}
       variant={props.variant}
       theme={props.theme}
-      attr:suppress-header={flag(props.suppressHeader)}
+      attr:suppress-header={flagAttr(props.suppressHeader)}
       on:zitadel-signout={(event) => withDetail(event, props.onSignout)}
       on:zitadel-session-error={(event) => withDetail(event, props.onSessionError)}
     />
