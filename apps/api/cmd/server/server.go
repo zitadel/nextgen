@@ -1091,12 +1091,24 @@ func startApp(ctx context.Context, cfg Config, userFiles []string, do phases, te
 		served = bySide(sideOf(cfg.Server), platformSide, cellSide)
 	case RoleCell:
 		cellKeys := service.NewCellKeyService(serviceDBPool, keyService, cfg.Cell.ID)
+		// What carries the cell's calls to the platform: the network, with a
+		// Google ID token on Cloud Run (cell.platform_auth).
+		toPlatform, err := cphttp.PlatformTransport(cfg.Cell.PlatformAuth, cfg.Cell.PlatformURL, nil)
+		if err != nil {
+			return nil, err
+		}
+		//egress:allow operator-configured platform URL a cell joins, not user-injectable (ADR 061, ADR 103)
+		var joinClient *http.Client
+		if toPlatform != nil {
+			//egress:allow operator-configured platform URL a cell joins, not user-injectable (ADR 061, ADR 103)
+			joinClient = &http.Client{Transport: toPlatform, Timeout: 10 * time.Second}
+		}
 		// A cell joins the platform with its one-time token at its first
 		// start; its key, kept in its database, signs every call after.
-		if err := cphttp.Join(ctx, nil, cfg.Cell.PlatformURL, cfg.Cell.ID, cfg.Cell.JoinToken, cellKeys); err != nil {
+		if err := cphttp.Join(ctx, joinClient, cfg.Cell.PlatformURL, cfg.Cell.ID, cfg.Cell.JoinToken, cellKeys); err != nil {
 			return nil, fmt.Errorf("join the platform at %s as cell %s: %w", cfg.Cell.PlatformURL, cfg.Cell.ID, err)
 		}
-		client, err := startCell(ctx, cfg.Cell, cfg.Cell.PlatformURL, cellKeys, nil, serviceDBPool, jobsEngine)
+		client, err := startCell(ctx, cfg.Cell, cfg.Cell.PlatformURL, cellKeys, toPlatform, serviceDBPool, jobsEngine)
 		if err != nil {
 			return nil, err
 		}

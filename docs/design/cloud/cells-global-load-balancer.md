@@ -1,9 +1,29 @@
 # Plan: route cells with Google's global load balancer
 
-**Status: plan, to try out.** It lives on its own branch on top of the cells
-prototype (PR 13, `claude/project-thread-vzrkr8-pr13`). Nothing here goes into
-the stack's branches until the try-out says it works. ADR 103 is not
-amended yet.
+**Status: steps 1 to 5 implemented, step 6 (the try-out) to do.** It lives
+on its own branch on top of the cells prototype (PR 13,
+`claude/project-thread-vzrkr8-pr13`). Nothing here goes into the stack's
+branches until the try-out says it works. ADR 103 is not amended yet.
+
+Where the implementation differs from the steps below:
+
+- Step 1: the platform's built-in cell's secrets get the prefix too
+  (`zs_eu1_…`); only the `local` cell of an `all` server gets none.
+- Step 3: the generator is `nextgen-router cells-urlmap CELLS_JSON`, a
+  command of its own beside `urlmap`. The URL map lists the cells and the
+  backends with their cells, so OpenTofu and the router read only it.
+  Priorities come in blocks per kind of rule, so a new cell adds rules
+  without moving any.
+- Step 4: the router picks a `cells-nearest` cell by `X-Client-Region`
+  against each cell's jurisdiction, else the platform's cell, so the e2e
+  lane's anonymous creates stay as they are. `bearer_project` is removed
+  with `router.json`.
+- Step 5: the ID token transport sits under the cell's assertion, as its
+  base, and the join uses it too. The service templates are in
+  `cells-trial/services/`, not `release/services/`, and the trial's
+  Cloud Run services keep invoker IAM off: Cloud Run checks an ID token
+  only with invoker IAM on, which the load balancer's anonymous requests
+  rule out on the same service (`cells-trial/README.md`).
 
 ## Goal
 
