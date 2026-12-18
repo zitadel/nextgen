@@ -14,6 +14,7 @@ import (
 
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/service"
 	servicemocks "github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/nextgen/internal/storage/database"
@@ -226,7 +227,7 @@ func TestInvitationService_Create(t *testing.T) {
 
 		token, ok := strings.CutPrefix(got.Link, invitationConsole+"/invitations/accept#token=")
 		require.True(t, ok, got.Link)
-		assert.Equal(t, domain.HashSecret(token), written.TokenHash)
+		assert.Equal(t, domain.HashOf(token), written.TokenHash)
 		assert.Equal(t, "editor", written.ProjectMember.Relation)
 		assert.NotEmpty(t, written.JourneyID)
 		assert.WithinDuration(t, time.Now().Add(domain.InvitationExpiration), written.ExpiresAt, time.Minute)
@@ -358,7 +359,7 @@ func TestInvitationService_CreateUserActivation(t *testing.T) {
 		require.True(t, strings.HasPrefix(got.Link, activationLoginURL+"?purpose=invite#token="), got.Link)
 		token, ok := strings.CutPrefix(got.Link, activationLoginURL+"?purpose=invite#token=")
 		require.True(t, ok, got.Link)
-		assert.Equal(t, domain.HashSecret(token), written.TokenHash)
+		assert.Equal(t, domain.HashOf(token), written.TokenHash)
 		assert.Equal(t, domain.InvitationTypeUserActivation, written.Type)
 		require.NotNil(t, written.UserActivation)
 		assert.Equal(t, "user_inactive", written.UserActivation.UserID)
@@ -420,7 +421,7 @@ func TestInvitationService_CreateUserActivation(t *testing.T) {
 					ID:        "user_active",
 					Metadata:  domain.UserMetadata{Status: domain.UserStatusActive},
 				}, nil)
-				s.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: "hash"}, nil)
+				s.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: domaintest.Hashed(t, "hash")}, nil)
 			},
 			wantErr: domain.ErrInvitationUserAlreadyActive(),
 		},

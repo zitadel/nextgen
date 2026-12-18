@@ -3,8 +3,8 @@
 The hosted cloud on Google Cloud. [`base/`](base/README.md) is the OpenTofu
 for the projects, identities, registries, databases and load balancer;
 [`release/`](release/README.md) takes a component to staging or production;
-`image/` and `web/` build the images. Vercel still serves `zitadel.ai`:
-Google runs the previews and staging, and production stays off until the
+`image/` and `web/` build the images. Google runs the previews, staging and
+production (`preview.zitadel.com`); production deploys stay off until the
 repository variable `CLOUD_PRODUCTION` is `on`. These rules also cover the
 workflows that run this tree: `.github/workflows/cloud-*.yml`, `infra.yml`
 and `.github/actions/cloud-images/`.
@@ -34,7 +34,7 @@ and `.github/actions/cloud-images/`.
 - Bind a new GitHub identity in `github.tf` to the repository id, one
   workflow on `main` and its GitHub environment. Only preview's deployer
   takes any branch; it reaches the `cloud` registry and the preview project.
-- Regenerate `base/staging-routes.json` after a `vercel.json` change:
+- Regenerate `base/routes.json` after a `vercel.json` change:
   `go test ./cmd/cloud-router -update` in `apps/api`.
 
 ## Workflows
