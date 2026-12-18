@@ -393,9 +393,12 @@ These decisions replace the parts of §1 to §10 they contradict.
   included (`NEXTGEN_CELL_ID`, `local` by default for `all`). The server
   stores it in its database on first start and refuses to start when the
   configuration names another. Every project id is `proj_<cell>_<ulid>`;
-  an id without a cell is refused. `proj_platform` is the one exception:
-  it belongs to the platform, never to a cell. Deployments start from an
-  empty database, so no id is rewritten. A move between cells, when it
+  an id without a cell is refused, except by a server of the default cell
+  (`local`): an `all` server upgraded from a release before cells holds the
+  projects that release created, and serves them under their ids.
+  `proj_platform` is the one exception: it belongs to the platform, never
+  to a cell. Deployments with cells start from an empty database, so no id
+  is rewritten. A move between cells, when it
   comes, keeps the id: the registry records the new cell and the edge
   checks a map of moved projects before its static rule.
 - **Projects are created in a cell and claimed on the platform.** This
