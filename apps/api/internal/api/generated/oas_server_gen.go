@@ -1140,8 +1140,8 @@ type Handler interface {
 	// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
 	// `404` `user.identity_link_not_found`.
 	//
-	// Removing it ends the user's personal access tokens, as setting a password does, and emits
-	// `idp.identity_link.deleted`. Their other sessions stay open.
+	// Removing it ends the user's personal access tokens for the project that issues them, as setting a
+	// password does, and emits `connection.identity_link.deleted`. Their other sessions stay open.
 	//
 	// With `project_id`, the link is removed only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.
@@ -1205,8 +1205,8 @@ type Handler interface {
 	// the removal, not under its lock. A link that does not exist, or belongs to another user, answers
 	// `404` `user.identity_link_not_found`.
 	//
-	// Removing it ends the user's personal access tokens, as setting a password does, and emits
-	// `idp.identity_link.deleted`. Their other sessions stay open.
+	// Removing it ends the user's personal access tokens for the project that issues them, as setting a
+	// password does, and emits `connection.identity_link.deleted`. Their other sessions stay open.
 	//
 	// With `project_id`, the link is removed only when the session belongs to that project. The request
 	// carries the `X-Zitadel-CSRF` header that `GET /sessions/me/csrf` returns.

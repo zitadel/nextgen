@@ -102,7 +102,7 @@ func (o *UnlinkIdentityUserAction) Apply(ctx context.Context, stmts AllStatement
 		Type:       domain.EventTypeIDPIdentityLinkDeleted,
 		Category:   domain.EventCategoryEntity,
 		ProjectID:  o.ProjectID,
-		EntityType: "idp_identity_link",
+		EntityType: "identity_link",
 		EntityID:   link.ID,
 		UserID:     o.UserID,
 		SessionID:  optionalString(o.SessionID),

@@ -13195,7 +13195,9 @@ type AuthTokenRevokedPayload struct {
 	// `client_id` the event names. `admin_revoked`: an administrator disconnected every app of the person
 	// (`revokeUserConsents`). `client_revoked`: the client revoked its refresh token at the revocation
 	// endpoint (RFC 7009), which ended its grant. `user_deleted`: the user was deleted, which ended their
-	// sessions, refresh grants and personal access tokens. Absent for a token that ended otherwise.
+	// sessions, refresh grants and personal access tokens. `identity_unlinked`: the person unlinked a
+	// provider account, which ended their personal access tokens for the project that issues them. Absent
+	// for a token that ended otherwise.
 	Reason OptAuthTokenRevokedPayloadReason `json:"reason"`
 	// The kind of token that ended, with `reason`.
 	Type OptAuthTokenRevokedPayloadType `json:"type"`
@@ -13241,7 +13243,9 @@ func (s *AuthTokenRevokedPayload) SetCount(val OptInt64) {
 // `client_id` the event names. `admin_revoked`: an administrator disconnected every app of the person
 // (`revokeUserConsents`). `client_revoked`: the client revoked its refresh token at the revocation
 // endpoint (RFC 7009), which ended its grant. `user_deleted`: the user was deleted, which ended their
-// sessions, refresh grants and personal access tokens. Absent for a token that ended otherwise.
+// sessions, refresh grants and personal access tokens. `identity_unlinked`: the person unlinked a
+// provider account, which ended their personal access tokens for the project that issues them. Absent
+// for a token that ended otherwise.
 type AuthTokenRevokedPayloadReason string
 
 const (
@@ -13252,6 +13256,7 @@ const (
 	AuthTokenRevokedPayloadReasonAdminRevoked     AuthTokenRevokedPayloadReason = "admin_revoked"
 	AuthTokenRevokedPayloadReasonClientRevoked    AuthTokenRevokedPayloadReason = "client_revoked"
 	AuthTokenRevokedPayloadReasonUserDeleted      AuthTokenRevokedPayloadReason = "user_deleted"
+	AuthTokenRevokedPayloadReasonIdentityUnlinked AuthTokenRevokedPayloadReason = "identity_unlinked"
 )
 
 // AllValues returns all AuthTokenRevokedPayloadReason values.
@@ -13264,6 +13269,7 @@ func (AuthTokenRevokedPayloadReason) AllValues() []AuthTokenRevokedPayloadReason
 		AuthTokenRevokedPayloadReasonAdminRevoked,
 		AuthTokenRevokedPayloadReasonClientRevoked,
 		AuthTokenRevokedPayloadReasonUserDeleted,
+		AuthTokenRevokedPayloadReasonIdentityUnlinked,
 	}
 }
 
@@ -13283,6 +13289,8 @@ func (s AuthTokenRevokedPayloadReason) MarshalText() ([]byte, error) {
 	case AuthTokenRevokedPayloadReasonClientRevoked:
 		return []byte(s), nil
 	case AuthTokenRevokedPayloadReasonUserDeleted:
+		return []byte(s), nil
+	case AuthTokenRevokedPayloadReasonIdentityUnlinked:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -13312,6 +13320,9 @@ func (s *AuthTokenRevokedPayloadReason) UnmarshalText(data []byte) error {
 		return nil
 	case AuthTokenRevokedPayloadReasonUserDeleted:
 		*s = AuthTokenRevokedPayloadReasonUserDeleted
+		return nil
+	case AuthTokenRevokedPayloadReasonIdentityUnlinked:
+		*s = AuthTokenRevokedPayloadReasonIdentityUnlinked
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

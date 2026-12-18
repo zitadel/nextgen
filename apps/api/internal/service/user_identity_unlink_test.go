@@ -100,7 +100,7 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		require.NotNil(t, event.UserID)
 		assert.Equal(t, user, *event.UserID)
 		require.NotNil(t, event.EntityType)
-		assert.Equal(t, "idp_identity_link", *event.EntityType)
+		assert.Equal(t, "identity_link", *event.EntityType)
 		require.NotNil(t, event.EntityID)
 		assert.Equal(t, link, *event.EntityID)
 		assert.JSONEq(t, `{"connection_id":"conn_1","user_id":"user_1"}`, string(event.Payload))
@@ -218,15 +218,4 @@ func TestUnlinkIdentityUserAction(t *testing.T) {
 		action.EndPersonalAccessTokensIn("proj_platform")
 		require.NoError(t, action.Apply(t.Context(), stmts))
 	})
-}
-
-// changePasswordFixture is a user service around one person who asks to change
-// their own password from the session sess_own.
-type changePasswordFixture struct {
-	svc   service.UserService
-	stmts *servicemocks.MockAllStatements
-	self  domain.Self
-	// steps is the order of the sign-in lock, the sign-in read and the password
-	// write, as the change makes them.
-	steps *[]string
 }
