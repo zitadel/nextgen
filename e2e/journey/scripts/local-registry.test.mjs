@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, delimiter, join } from "node:path";
 import { afterEach, test } from "vitest";
 
 // @boundaries-ignore root scripts/ belongs to the workspace root, which no package can depend on
 import { APP_RELEASE_PACKAGES } from "../../../scripts/release-manifest.mjs";
+import { withWorkspaceTools } from "../../../scripts/dev-process.mjs";
 import {
   localRegistryPaths,
   localRegistryPort,
@@ -237,7 +238,9 @@ test("builds and packs only what a generated app installs for the app package se
   for (const call of packs) {
     assert.equal(call.command, "pnpm");
     assert.deepEqual(call.args.slice(2), ["pack", "--pack-destination", paths.tarballsDir]);
-    assert.equal(call.options.env, env);
+    assert.deepEqual(call.options.env, withWorkspaceTools(env, { repoRoot }));
+    // With no pnpm on "/bin", the shim that runs `corepack pnpm` stands in for it.
+    assert.equal(call.options.env.PATH.split(delimiter)[0], join(repoRoot, "scripts", "shims"));
   }
   assert.deepEqual(
     runCalls.find((call) => call.args[0] === "e2e/journey/scripts/verify-tarballs.mjs").args,
