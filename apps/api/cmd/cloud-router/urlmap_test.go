@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-var update = flag.Bool("update", false, "rewrite deploy/cloud/base/staging-routes.json")
+var update = flag.Bool("update", false, "rewrite deploy/cloud/base/staging-routes.json and deploy/cells/urlmap.json")
 
 // stagingBackends is how staging runs vercel.json's services: one Cloud Run
 // service each, with the console embedded in the server.

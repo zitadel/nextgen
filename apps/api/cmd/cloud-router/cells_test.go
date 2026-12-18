@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -19,7 +18,6 @@ import (
 	"github.com/zitadel/nextgen/api/openapi/bundled"
 	"github.com/zitadel/nextgen/internal/api"
 	"github.com/zitadel/nextgen/internal/domain"
-	"github.com/zitadel/nextgen/internal/httputil"
 )
 
 // The cells prototype's services (deploy/cells/README.md): the platform with
@@ -46,13 +44,6 @@ func cellsRouter(t *testing.T) *Router {
 		t.Fatal(err)
 	}
 	return router
-}
-
-// sealed is a bearer shaped as a sealed token of project: a compact JWE
-// whose protected header names it. Nothing else of it is read to route.
-func sealed(project string) string {
-	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"dir","enc":"A256GCM","kid":"enc_key_1","zitadel_project":"` + project + `"}`))
-	return header + "..iv.ciphertext.tag"
 }
 
 // decided is where the router sends req: a service, "refused <status>", or
@@ -318,20 +309,6 @@ func checkSecretSide(t *testing.T, router *Router, method, path, project string)
 	if got := decided(router, req); got != want {
 		t.Errorf("%s %s with a secret of %s (side %s): routed to %q, want %q", method, path, project, api.SideOfRequest(req), got, want)
 	}
-}
-
-// projectOf is the project a cell's path names, as SideOfPath reads it.
-func projectOf(path string) string {
-	rest := strings.TrimPrefix(path, client.PathPrefix)
-	if id, ok := httputil.ProjectOfPath(rest, ""); ok {
-		return id
-	}
-	for segment := range strings.SplitSeq(path, "/") {
-		if domain.PrefixProject.Matches(segment) {
-			return segment
-		}
-	}
-	return ""
 }
 
 func TestRouterMatchesMethodsAndHasConditions(t *testing.T) {
