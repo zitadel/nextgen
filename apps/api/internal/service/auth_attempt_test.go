@@ -13,18 +13,20 @@ import (
 	"github.com/descope/virtualwebauthn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.uber.org/mock/gomock"
+
 	"github.com/zitadel/nextgen/internal/api/middleware"
 	"github.com/zitadel/nextgen/internal/audit"
 	"github.com/zitadel/nextgen/internal/crypto"
 	cryptomock "github.com/zitadel/nextgen/internal/crypto/mock"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/flowengine"
 	"github.com/zitadel/nextgen/internal/policy"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/service/mocks"
 	"github.com/zitadel/nextgen/internal/storage/database"
-	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-	"go.uber.org/mock/gomock"
 )
 
 func expectListUserPasskeys(stmts *mocks.MockAllStatements, keys []*domain.UserPasskey) {
@@ -920,13 +922,13 @@ func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
 			password := &domain.UserPassword{
 				ProjectID:   "proj",
 				UserID:      "user-1",
-				EncodedHash: "encoded",
+				EncodedHash: domaintest.Hashed(t, "encoded"),
 			}
 			stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(password, nil)
 			hashers.EXPECT().HasherForProject(gomock.Any(), "proj").Return(projectHasher, nil)
 			projectHasher.EXPECT().VerifyAndRehash(gomock.Any(), "encoded", "secret").Return(tt.updated, tt.verifyErr)
 			if tt.wantStore {
-				stmts.EXPECT().UpdateUserPasswordHash(gomock.Any(), password, tt.updated).Return(tt.storeErr)
+				stmts.EXPECT().UpdateUserPasswordHash(gomock.Any(), password, domaintest.Hashed(t, tt.updated)).Return(tt.storeErr)
 			}
 			stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _, _ string) error {
 				succeededFactor = factor
@@ -959,7 +961,7 @@ func TestAuthAttemptService_VerifyProof_Password(t *testing.T) {
 		stmts.EXPECT().GetAuthAttemptByID(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, string, string) (*domain.AuthAttempt, error) {
 			return newPasswordChallengeAttempt(), nil
 		})
-		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: "encoded"}, nil)
+		stmts.EXPECT().GetUserPassword(gomock.Any(), gomock.Any()).Return(&domain.UserPassword{EncodedHash: domaintest.Hashed(t, "encoded")}, nil)
 		hashers.EXPECT().HasherForProject(gomock.Any(), "proj").Return(nil, errors.New("policy unavailable"))
 		defaultVerifier.EXPECT().VerifyHash(gomock.Any(), "encoded", "secret").Return(nil)
 		stmts.EXPECT().AuthAttemptChallengeSucceeded(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _, _ string, factor domain.AuthFactor, _, _ string) error {

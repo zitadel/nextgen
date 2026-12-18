@@ -40,8 +40,8 @@ func TestNewPersonalAccessToken(t *testing.T) {
 	assert.True(t, tok.ExpiresAt.Equal(now.Add(30*24*time.Hour)))
 	assert.Empty(t, tok.TokenID, "storage mints the id")
 	assert.Len(t, secret, 43, "43 base62 characters carry 256 bits")
-	assert.Equal(t, HashSecret(secret), tok.SecretHash, "the record keeps the secret's hash")
-	assert.NotContains(t, tok.SecretHash, secret)
+	assert.Equal(t, HashOf(secret), tok.SecretHash, "the record keeps the secret's hash")
+	assert.False(t, tok.SecretHash.Matches("not-"+secret))
 	require.NoError(t, tok.ValidatePersisted())
 
 	_, other, err := NewPersonalAccessToken(input, now)

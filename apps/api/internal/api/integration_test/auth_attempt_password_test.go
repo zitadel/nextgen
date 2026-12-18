@@ -9,12 +9,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	api "go.zitadel.com/zitadel/v5/api"
+
 	apischemas "github.com/zitadel/nextgen/api/openapi/endpoints/schemas"
 	"github.com/zitadel/nextgen/internal/api/integration_test/helpers"
 	"github.com/zitadel/nextgen/internal/domain"
+	"github.com/zitadel/nextgen/internal/domain/domaintest"
 	"github.com/zitadel/nextgen/internal/service"
 	"github.com/zitadel/nextgen/internal/storage/events"
-	api "go.zitadel.com/zitadel/v5/api"
 )
 
 // The auth-attempt REST surface is how a client that renders no login step
@@ -285,7 +287,7 @@ func setAttemptPassword(t *testing.T, project *domain.Project, userID, password 
 	require.NoError(t, harness.EnsureUserFixture(t).SetPassword(t.Context(), &domain.SetUserPassword{
 		ProjectID:   project.ID,
 		UserID:      userID,
-		EncodedHash: encodedHash,
+		EncodedHash: domaintest.Hashed(t, encodedHash),
 	}))
 }
 
