@@ -63,7 +63,7 @@ func sideOf(cfg ServerConfig) func(*http.Request) api.Side {
 		if path == consoleRuntimePath || (consolePath != "" && (path == consolePath || strings.HasPrefix(path, consolePath+"/"))) {
 			return api.SidePlatform
 		}
-		return api.SideOfPath(path)
+		return api.SideOfRequest(r)
 	}
 }
 

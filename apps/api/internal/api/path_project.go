@@ -72,6 +72,13 @@ func servePathProject(w http.ResponseWriter, r *http.Request, prefix, platformPr
 			return
 		}
 		r = r.WithContext(withPathProject(r.Context(), id))
+	} else if id, ok := searchedProject(r, path, prefix); ok {
+		// A search names its project in the query, and is that project's
+		// as a path naming it is: served by its cell, asked about it.
+		if refuseProjectCell(w, r, id, placement, false) {
+			return
+		}
+		r = r.WithContext(withPathProject(r.Context(), id))
 	}
 	next.ServeHTTP(w, r)
 }

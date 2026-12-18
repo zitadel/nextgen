@@ -92,7 +92,7 @@ func (p person) pat(t *testing.T, platform *app) (token, tokenID string) {
 			ProjectID: domain.PlatformProjectID,
 			UserID:    p.userID,
 			Name:      "CI " + time.Now().Format(time.RFC3339Nano),
-			Scopes:    []string{"project.write", "team.write"},
+			Scopes:    []string{"project.write", "team.write", "team.read"},
 			ExpiresAt: time.Now().Add(time.Hour),
 			SessionID: p.session.ID,
 		})
@@ -285,6 +285,29 @@ func TestProjectsAreCreatedInACellAndClaimedOnThePlatform(t *testing.T) {
 		set = call(t, platformServer, http.MethodPatch, "/api/v1/platform/teams/"+ada.teamID, token, `{"default_residency":null}`)
 		require.Equal(t, http.StatusOK, set.status, set.body)
 		assert.Nil(t, set.body["default_residency"])
+	})
+
+	t.Run("a project's search is served by its cell", func(t *testing.T) {
+		token, _ := ada.pat(t, platform)
+		got := create(t, us1Server, token, "?residency=us1")
+		require.Equal(t, http.StatusCreated, got.status, got.body)
+		id := got.body["id"].(string)
+		name := unique("searchable")
+		team := call(t, us1Server, http.MethodPost, "/api/v1/projects/"+id+"/teams", token, `{"name":"`+name+`"}`)
+		require.Equal(t, http.StatusCreated, team.status, team.body)
+
+		found := call(t, us1Server, http.MethodPost, "/api/v1/platform/search?project_id="+id, token,
+			`{"query":"`+name+`","types":["team"]}`)
+		require.Equal(t, http.StatusOK, found.status, found.body)
+		assert.Equal(t, []any{id}, found.body["searched_project_ids"])
+		results, _ := found.body["results"].([]any)
+		require.Len(t, results, 1, found.body)
+		assert.Equal(t, team.body["id"], results[0].(map[string]any)["id"])
+
+		elsewhere := call(t, platformServer, http.MethodPost, "/api/v1/platform/search?project_id="+id, token,
+			`{"query":"`+name+`","types":["team"]}`)
+		assert.Equal(t, http.StatusMisdirectedRequest, elsewhere.status, elsewhere.body)
+		assert.Equal(t, map[string]any{"served_by": "cell", "cell_id": "us1"}, elsewhere.misdirectedTo())
 	})
 
 	t.Run("a team's default residency that takes no new projects is refused, not moved", func(t *testing.T) {
