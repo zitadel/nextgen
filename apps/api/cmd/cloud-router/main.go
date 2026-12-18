@@ -706,11 +706,23 @@ func isWord(c byte) bool {
 }
 
 // bearerProject is the project a request's bearer names, when the bearer is
-// a sealed token: a compact JWE (five parts) whose protected header names
-// it in zitadel_project. Nothing is decrypted or verified.
+// a sealed token: a compact JWE (five parts), after any zs_<cell>_ prefix,
+// whose protected header names it in zitadel_project. Nothing is decrypted
+// or verified.
 func bearerProject(req *http.Request) (string, bool) {
 	raw, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer ")
-	if !ok || strings.Count(raw, ".") != 4 {
+	if !ok {
+		return "", false
+	}
+	// A project secret of a cell's project starts with zs_<cell>_ (ADR 103
+	// §8); the server holds the prefix to the header, so routing reads the
+	// header past it.
+	if rest, prefixed := strings.CutPrefix(raw, "zs_"); prefixed {
+		if _, sealed, found := strings.Cut(rest, "_"); found {
+			raw = sealed
+		}
+	}
+	if strings.Count(raw, ".") != 4 {
 		return "", false
 	}
 	encoded, _, _ := strings.Cut(raw, ".")

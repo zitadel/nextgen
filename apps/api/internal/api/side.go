@@ -124,12 +124,16 @@ func SideOfRequest(r *http.Request) Side {
 // The protected header is read without decrypting anything, only to route,
 // as the router does: whoever opens the secret holds it to its header.
 func cellSecretOnPlatformPath(r *http.Request, path string) (string, bool) {
-	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if !ok || strings.Count(raw, ".") != 4 {
+	bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok {
+		return "", false
+	}
+	cellID, raw, prefixed := domain.SplitCellSecret(bearer)
+	if strings.Count(raw, ".") != 4 {
 		return "", false
 	}
 	header, err := domain.DecodeJWEHeader(raw)
-	if err != nil {
+	if err != nil || !domain.CellSecretMatches(cellID, prefixed, header.Project) {
 		return "", false
 	}
 	if _, ok := domain.ProjectCell(header.Project); !ok {

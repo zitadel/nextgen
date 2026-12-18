@@ -60,6 +60,10 @@ type credentialSorter struct {
 // order:
 //
 //   - `zpat_…`: a platform PAT.
+//   - `zs_<cell>_…`: a project secret of a cell's project: the prefix is
+//     taken off, and must name the cell of the project the sealed token's
+//     header names ([domain.CellSecretMatches]); anything else is refused,
+//     401.
 //   - three dot-separated parts, a signed token: its `iss`, read unverified
 //     and only to route, is the platform's issuer: a platform access token;
 //     any other issuer, or none: refused, 401.
@@ -76,15 +80,22 @@ func (c credentialSorter) classifyCredential(raw, pathProject string) (credentia
 	if strings.HasPrefix(raw, domain.PersonalAccessTokenPrefix) {
 		return credentialPlatformPAT, nil
 	}
+	cellID, raw, prefixed := domain.SplitCellSecret(raw)
+	if prefixed && cellID == "" {
+		return credentialRefused, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+	}
 	switch strings.Count(raw, ".") {
 	case 2:
+		if prefixed {
+			return credentialRefused, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
 		if c.platformIssuer != "" && unverifiedIssuer(raw) == c.platformIssuer {
 			return credentialPlatformAccessToken, nil
 		}
 		return credentialRefused, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 	case 4:
 		header, err := domain.DecodeJWEHeader(raw)
-		if err != nil || header.Project == "" {
+		if err != nil || header.Project == "" || !domain.CellSecretMatches(cellID, prefixed, header.Project) {
 			return credentialRefused, ogenerrors.ErrSecurityRequirementIsNotSatisfied
 		}
 		switch {

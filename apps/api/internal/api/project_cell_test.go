@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -175,6 +176,9 @@ func TestSideOfRequest(t *testing.T) {
 	sealed := func(project string) string {
 		return "Bearer " + base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"dir","enc":"A256GCM","zitadel_project":"`+project+`"}`)) + "..iv.ct.tag"
 	}
+	prefixed := func(cellID, project string) string {
+		return "Bearer zs_" + cellID + "_" + strings.TrimPrefix(sealed(project), "Bearer ")
+	}
 	for _, tc := range []struct {
 		target, bearer, vouch string
 		want                  Side
@@ -192,6 +196,11 @@ func TestSideOfRequest(t *testing.T) {
 		{"/api/v1/projects/query", sealed("proj_platform"), "", SidePlatform},
 		{"/api/v1/projects/query/members", sealed(p), "", SidePlatform},
 		{"/api/v1/platform/users/me", sealed(p), "", SidePlatform},
+		// The same with the cell's prefix (ADR 103 §8): read past it, held to it.
+		{"/api/v1/projects/" + p + "/members", prefixed("us1", p), "", SideCell},
+		{"/api/v1/projects/query", prefixed("us1", p), "", SideCell},
+		{"/api/v1/projects/" + p + "/members", prefixed("eu1", p), "", SidePlatform},
+		{"/api/v1/projects/query", prefixed("us1", "proj_platform"), "", SidePlatform},
 	} {
 		req := httptest.NewRequest(http.MethodGet, tc.target, nil)
 		req.Header.Set("Authorization", tc.bearer)

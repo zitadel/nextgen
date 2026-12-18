@@ -167,6 +167,72 @@ func TestParseAndValidateToken(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrInvalidToken())
 	})
 
+	t.Run("a secret of a cell's project carries its cell and opens", func(t *testing.T) {
+		t.Parallel()
+		const project = "proj_us1_01JAAAAAAAAAAAAAAAAAAAAAAA"
+		cellCrypter := domain.NewProjectCrypter([32]byte{1}, kid, project)
+		for _, typ := range []domain.TokenType{domain.TokenTypeProjectToken, domain.TokenTypeProjectPreview} {
+			sealed, err := (&domain.Token{ProjectID: project, Type: typ}).JWE(cellCrypter)
+			require.NoError(t, err)
+			require.True(t, strings.HasPrefix(sealed, "zs_us1_eyJ"), "%s: %s", typ, sealed)
+			got, err := domain.ParseAndValidateToken(t.Context(), sealed,
+				func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) { return cellCrypter, nil })
+			require.NoError(t, err)
+			require.Equal(t, project, got.ProjectID)
+
+			// The same secret without its prefix, as one minted before it.
+			_, unprefixed, _ := domain.SplitCellSecret(sealed)
+			_, err = domain.ParseAndValidateToken(t.Context(), unprefixed,
+				func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) { return cellCrypter, nil })
+			require.NoError(t, err)
+		}
+	})
+
+	t.Run("only secrets of a cell's project carry a prefix", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			project string
+			typ     domain.TokenType
+		}{
+			{"proj_us1_01JAAAAAAAAAAAAAAAAAAAAAAA", domain.TokenTypeSessionToken},
+			{"proj_us1_01JAAAAAAAAAAAAAAAAAAAAAAA", domain.TokenTypePersonalAccessToken},
+			{"proj_platform", domain.TokenTypeProjectToken},
+			{"proj_1", domain.TokenTypeProjectPreview},
+			{"proj_" + domain.DefaultCellID + "_01JAAAAAAAAAAAAAAAAAAAAAAA", domain.TokenTypeProjectToken},
+		} {
+			sealed, err := (&domain.Token{ProjectID: tc.project, Type: tc.typ}).JWE(domain.NewProjectCrypter([32]byte{1}, kid, tc.project))
+			require.NoError(t, err)
+			require.True(t, strings.HasPrefix(sealed, "eyJ"), "%s of %s: %s", tc.typ, tc.project, sealed)
+		}
+	})
+
+	t.Run("refuses a prefix that names another cell without looking up a key", func(t *testing.T) {
+		t.Parallel()
+		const project = "proj_us1_01JAAAAAAAAAAAAAAAAAAAAAAA"
+		sealed, err := (&domain.Token{ProjectID: project, Type: domain.TokenTypeProjectToken}).JWE(domain.NewProjectCrypter([32]byte{1}, kid, project))
+		require.NoError(t, err)
+		_, rest, _ := domain.SplitCellSecret(sealed)
+		for _, forged := range []string{"zs_eu1_" + rest, "zs_US1_" + rest, "zs_us1" + rest} {
+			_, err = domain.ParseAndValidateToken(t.Context(), forged,
+				func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) {
+					t.Errorf("the key lookup must not see %q", forged[:8])
+					return nil, domain.ErrInternal(nil)
+				})
+			require.ErrorIs(t, err, domain.ErrInvalidToken(), forged[:8])
+		}
+	})
+
+	t.Run("refuses a prefix on a token that is no secret", func(t *testing.T) {
+		t.Parallel()
+		const project = "proj_us1_01JAAAAAAAAAAAAAAAAAAAAAAA"
+		cellCrypter := domain.NewProjectCrypter([32]byte{1}, kid, project)
+		sealed, err := (&domain.Token{ProjectID: project, Type: domain.TokenTypeSessionToken}).JWE(cellCrypter)
+		require.NoError(t, err)
+		_, err = domain.ParseAndValidateToken(t.Context(), "zs_us1_"+sealed,
+			func(context.Context, string, jose.ContentEncryption) (op.Decrypter, error) { return cellCrypter, nil })
+		require.ErrorIs(t, err, domain.ErrInvalidToken())
+	})
+
 	for _, tc := range storedKeyHeaderRefusals {
 		t.Run("refuses "+tc.name+" without looking up a key", func(t *testing.T) {
 			t.Parallel()
