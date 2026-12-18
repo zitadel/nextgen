@@ -15,7 +15,14 @@ import {
   UrlTree,
 } from "@angular/router";
 import { ZitadelSessionService } from "../lib/zitadel-session.service.js";
-import { ZitadelRuntimeError, type ZitadelSessionSnapshot } from "@zitadel/sdk-core/session";
+import {
+  hasPendingSignIn,
+  rereadsHeldAnswer,
+  signedInVerdict,
+  signedOutVerdict,
+  ZitadelRuntimeError,
+  type ZitadelSessionSnapshot,
+} from "@zitadel/sdk-core/session";
 
 /**
  * A guard that fits both `canActivate` and `canActivateChild`.
@@ -166,12 +173,6 @@ function returnQuery(location: Location, document: Document, url: string): { nex
 }
 
 /**
- * The query parameters that open the sign-in page with work to finish: an authorization request of
- * another application, and a sign-in coming back from an identity provider.
- */
-const PENDING_SIGN_IN_PARAMS = ["auth_request", "flow"];
-
-/**
  * The options of {@link signedIn}.
  *
  * @example
@@ -280,12 +281,13 @@ export function signedIn(options: ZitadelSignedInOptions = {}): CanActivateFn & 
     const asked = router.getCurrentNavigation()?.id;
     const before = redirectsSoFar(router);
     const snapshot = await answer(inject(ZitadelSessionService), (status) => {
-      return status === "unauthenticated" && !before.signedOut;
+      return rereadsHeldAnswer("signedIn", status, before.signedOut);
     });
-    if (snapshot.status === "authenticated") {
+    const verdict = signedInVerdict(snapshot);
+    if (verdict === "open") {
       return true;
     }
-    if (snapshot.status === "unauthenticated" && !snapshot.error) {
+    if (verdict === "sign_in") {
       if (before.guards.has(guard)) {
         errors.handleError(
           new ZitadelRuntimeError(
@@ -350,7 +352,7 @@ export function signedOut(
     const pageQuery = new URLSearchParams(
       hash && !router.navigated ? document.location.search : "",
     );
-    if (PENDING_SIGN_IN_PARAMS.some((param) => query.has(param) || pageQuery.has(param))) {
+    if (hasPendingSignIn(query, pageQuery)) {
       return true;
     }
     const asked = router.getCurrentNavigation()?.id;
@@ -359,9 +361,9 @@ export function signedOut(
       return true;
     }
     const snapshot = await answer(inject(ZitadelSessionService), (status) => {
-      return status === "authenticated" || !before.signedOut;
+      return rereadsHeldAnswer("signedOut", status, before.signedOut);
     });
-    if (snapshot.status === "authenticated" && !snapshot.error) {
+    if (signedOutVerdict(snapshot) === "leave") {
       return redirect(router, asked, router.parseUrl(redirectTo), before, guard, false);
     }
     return true;
